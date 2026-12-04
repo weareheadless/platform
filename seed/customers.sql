@@ -23,6 +23,7 @@ INSERT INTO bindings (customer_id, system, value, note) VALUES
   ('susimacdonald', 'editorial_tenant', 'susimacdonald', NULL),
   ('susimacdonald', 'cicero_brand',     'susimacdonald', NULL),
   ('susimacdonald', 'wix_site',         '56c47f5c-d185-462a-9587-bccb201763a9', NULL),
+  ('susimacdonald', 'hubspot_portal',   '21881116', NULL),
   ('susimacdonald', 'platform',         'wix', NULL),
   -- atelier-harmonie
   ('atelier-harmonie', 'crawlseo_project', 'cmulsoose000soyqfuk5fji4m', NULL),

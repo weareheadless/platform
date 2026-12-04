@@ -6,7 +6,10 @@
  * has no constant-time compare of its own.
  */
 
-const ITERATIONS = 210_000;
+// Workers' WebCrypto refuses PBKDF2 iteration counts above 100,000, while Node accepts more
+// (210,000 was tried and a deployed Worker answered "iteration counts above 100000 are not
+// supported"). The runtime is the floor, so the format and both sides use its maximum.
+const ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 
 function toBase64(bytes: Uint8Array): string {
@@ -39,7 +42,7 @@ export async function verifyPassword(password: string, stored: string | undefine
   const [scheme, iterationsRaw, saltRaw, hashRaw] = stored.split("$");
   if (scheme !== "pbkdf2" || !iterationsRaw || !saltRaw || !hashRaw) return false;
   const iterations = Number(iterationsRaw);
-  if (!Number.isInteger(iterations) || iterations < 100_000) return false;
+  if (!Number.isInteger(iterations) || iterations < 50_000 || iterations > 100_000) return false;
   const expected = fromBase64(hashRaw);
   const actual = await derive(password, fromBase64(saltRaw), iterations);
   if (expected.length !== actual.length) return false;

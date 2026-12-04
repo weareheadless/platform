@@ -1,15 +1,21 @@
 {
   "name": "headless-platform",
   "private": true,
-  "workspaces": ["apps/web", "packages/*", "collector"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/web",
+    "packages/*",
+    "collector"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "build": "npm run build -w apps/web",
-    "db:local": "wrangler d1 migrations apply headless-platform --local",
-    "db:remote": "wrangler d1 migrations apply headless-platform --remote",
+    "build": "npm run build -w apps/web && cd apps/web && opennextjs-cloudflare build",
+    "db:local": "wrangler d1 migrations apply headless-platform --local --config apps/web/wrangler.jsonc --persist-to apps/web/.wrangler/state",
+    "db:remote": "wrangler d1 migrations apply headless-platform --remote --config apps/web/wrangler.jsonc",
     "dev": "npm run dev -w apps/web"
   },
   "devDependencies": {

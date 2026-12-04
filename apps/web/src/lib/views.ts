@@ -20,6 +20,8 @@ export type Lane = {
   name: string;
   description: string;
   staleAfterH: number;
+  /** The stage that is this lane's own cycle; NULL means every run counts. */
+  cycleStage: string | null;
 };
 
 export type LaneRow = Lane & {
@@ -72,7 +74,7 @@ export async function readCustomer(db: D1Database, id: string): Promise<Customer
 
 export async function readLanes(db: D1Database, customerId: string | null): Promise<LaneRow[]> {
   const lanes = await db
-    .prepare("SELECT id, name, description, stale_after_h AS staleAfterH FROM lanes ORDER BY rowid")
+    .prepare("SELECT id, name, description, stale_after_h AS staleAfterH, cycle_stage AS cycleStage FROM lanes ORDER BY rowid")
     .all<Lane>();
 
   const results: LaneRow[] = [];
@@ -86,13 +88,16 @@ export async function readLanes(db: D1Database, customerId: string | null): Prom
           .first<{ enabled: number; schedule_text: string | null; schedule_controlled: number; adapter: string | null }>()
       : null;
 
-    // "All customers": the newest run of this lane across every customer.
+    // "All customers": the newest run of this lane across every customer. When the lane names
+    // a cycle stage, the headline is the cycle — a failure there cannot be hidden by a newer
+    // item that merely passed through another stage of the same lane.
     const scope = customerId ? "AND customer_id = ?1" : "";
     const params = customerId ? [customerId] : [];
+    const cycle = lane.cycleStage ? `AND stage = '${lane.cycleStage.replace(/'/g, "''")}'` : "";
     const last = await db
       .prepare(
         `SELECT status, started_at AS startedAt, summary, customer_id AS customerId
-           FROM runs WHERE lane_id = '${lane.id}' ${scope}
+           FROM runs WHERE lane_id = '${lane.id}' ${cycle} ${scope}
           ORDER BY COALESCE(started_at, observed_at) DESC LIMIT 1`,
       )
       .bind(...params)
@@ -285,7 +290,15 @@ export type RunRow = {
 
 export async function readRuns(
   db: D1Database,
-  filter: { customerId: string | null; lane?: string; status?: string; unmapped?: boolean; page: number; perPage: number },
+  filter: {
+    customerId: string | null;
+    lane?: string;
+    stage?: string;
+    status?: string;
+    unmapped?: boolean;
+    page: number;
+    perPage: number;
+  },
 ): Promise<{ rows: RunRow[]; total: number }> {
   const where: string[] = [];
   const params: (string | number)[] = [];
@@ -298,6 +311,10 @@ export async function readRuns(
   if (filter.lane) {
     where.push(`r.lane_id = ?${params.length + 1}`);
     params.push(filter.lane);
+  }
+  if (filter.stage) {
+    where.push(`r.stage = ?${params.length + 1}`);
+    params.push(filter.stage);
   }
   if (filter.status) {
     where.push(`r.status = ?${params.length + 1}`);

@@ -1,0 +1,5 @@
+SESSION_SECRET=generate-32-random-bytes
+INGEST_TOKEN=generate-another
+OPERATOR_PASSWORD_HASH=<run scripts/hash-password.mjs; format pbkdf2$100000$...>
+CRAWLSEO_URL=http://127.0.0.1:3071/crawlseo
+PLATFORM_INTERNAL_TOKEN=<the same value as on CrawlSEO>

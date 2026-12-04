@@ -14,7 +14,7 @@ export default async function RunsPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ lane?: string; status?: string; unmapped?: string; page?: string }>;
+  searchParams: Promise<{ lane?: string; stage?: string; status?: string; unmapped?: string; page?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -26,6 +26,7 @@ export default async function RunsPage({
     customerId: customerId === "all" ? (unmapped ? null : null) : customerId,
     unmapped: customerId === "all" && unmapped,
     lane: query.lane,
+    stage: query.stage,
     status: query.status,
     page,
     perPage: PER_PAGE,
@@ -34,7 +35,7 @@ export default async function RunsPage({
 
   const link = (changes: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
-    for (const [key, value] of Object.entries({ lane: query.lane, status: query.status, unmapped: query.unmapped, ...changes })) {
+    for (const [key, value] of Object.entries({ lane: query.lane, stage: query.stage, status: query.status, unmapped: query.unmapped, ...changes })) {
       if (value) next.set(key, value);
     }
     const suffix = next.toString();
@@ -46,6 +47,7 @@ export default async function RunsPage({
       <h1>Runs</h1>
       <p className="sub">
         Showing {rows.length} of {total}
+        {query.stage ? ` ${query.stage} runs` : ""}
         {unmapped ? " unmapped runs" : ""}
         {rows.length < total ? " — page " + page + " of " + pages : ""}
       </p>

@@ -15,6 +15,20 @@ function windowStart(now: Date): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  try {
+    return await handle(request);
+  } catch (error) {
+    // A 500 with an empty body is unreadable from the outside; say what broke, without
+    // echoing any value. The log line is what the operator sees in `wrangler tail`.
+    console.error("login failed:", error instanceof Error ? error.message : String(error));
+    return NextResponse.json(
+      { error: "login_failed", message: error instanceof Error ? error.message.slice(0, 200) : "unknown" },
+      { status: 500 },
+    );
+  }
+}
+
+async function handle(request: Request): Promise<Response> {
   const form = await request.formData().catch(() => null);
   const password = typeof form?.get("password") === "string" ? String(form.get("password")) : "";
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";

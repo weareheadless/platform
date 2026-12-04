@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { SESSION_COOKIE } from "@/lib/session";
 
 import "./globals.css";
 
@@ -50,4 +49,3 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   );
 }
 
-export { SESSION_COOKIE };

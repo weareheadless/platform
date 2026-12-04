@@ -555,7 +555,7 @@ This page is shown only when the customer has a `crawlseo_project` binding. Othe
 
 ## 9. Auth, phase 1
 
-- Worker secrets: `OPERATOR_PASSWORD_HASH` (PBKDF2-SHA256, 210,000 iterations, 16-byte salt,
+- Worker secrets: `OPERATOR_PASSWORD_HASH` (PBKDF2-SHA256, 100,000 iterations, 16-byte salt,
   stored as `pbkdf2$<iter>$<salt b64>$<hash b64>`) and `SESSION_SECRET` (32 random bytes).
   Add `scripts/hash-password.ts` to produce the hash.
 - `POST /login` takes a password form field. On success it sets the cookie `hp_session`

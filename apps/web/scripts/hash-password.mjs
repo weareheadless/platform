@@ -9,7 +9,7 @@
  */
 import { webcrypto } from "node:crypto";
 
-const ITERATIONS = 210_000;
+const ITERATIONS = 100_000; // Workers refuses a higher count; keep this equal to lib/password.ts.
 
 function toBase64(bytes) {
   return Buffer.from(bytes).toString("base64");

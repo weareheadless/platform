@@ -55,7 +55,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ custo
           {lanes.map((lane) => (
             <tr key={lane.id}>
               <td>
-                <Link href={`/c/${customerId}/runs?lane=${lane.id}`}>{lane.name}</Link>
+                <Link href={`/c/${customerId}/runs?lane=${lane.id}${lane.cycleStage ? `&stage=${lane.cycleStage}` : ""}`}>{lane.name}</Link>
                 <div className="note">{lane.description}</div>
               </td>
               <td>
