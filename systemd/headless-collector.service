@@ -1,12 +1,15 @@
 [Unit]
 Description=Headless platform collector — read each lane's record and push runs to the ledger
 Documentation=https://github.com/weareheadless/platform
+# The collector reads SQLite through `node:sqlite`, which needs Node 22. The system node is 20.
+# Pin the interpreter rather than relying on PATH, which systemd resolves differently.
 
 [Service]
 Type=oneshot
 User=admin
 WorkingDirectory=/home/admin/headless-platform/collector
 EnvironmentFile=/SOCIAL/configs/headless-collector.env
-ExecStart=/usr/bin/env npx tsx src/index.ts
+Environment=PATH=/home/admin/.local/bin:/usr/bin:/bin
+ExecStart=/home/admin/.local/bin/node --import tsx src/index.ts
 Nice=10
 TimeoutStartSec=600
