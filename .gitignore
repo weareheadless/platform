@@ -1,0 +1,14 @@
+node_modules
+.next
+.open-next
+.wrangler
+.env
+.env.*
+!.env.example
+*.log
+dist
+coverage
+.tsbuildinfo
+.dev.vars
+.dump*
+*.sqlite

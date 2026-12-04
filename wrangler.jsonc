@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "headless-platform",
+  "main": "apps/web/.open-next/worker.js",
+  "compatibility_date": "2025-08-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": "apps/web/.open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://app.weareheadless.com",
+    "RELEASE_SHA": "dev"
+  },
+  "routes": [{ "pattern": "app.weareheadless.com", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "headless-platform",
+      "database_id": "56b0ffe4-7d75-45ce-b6f3-a0398e52a473",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

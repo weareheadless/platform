@@ -1,0 +1,23 @@
+{
+  "name": "@platform/collector",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@platform/contracts": "0.0.0",
+    "better-sqlite3": "11.10.0",
+    "tsx": "4.20.6",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "7.6.13",
+    "@types/node": "22.18.1",
+    "typescript": "5.7.3",
+    "vitest": "3.2.4"
+  }
+}

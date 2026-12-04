@@ -182,6 +182,7 @@ CREATE INDEX runs_status ON runs(status, started_at DESC);
 
 CREATE TABLE run_artifacts (
   run_id        TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  artifact_key  TEXT NOT NULL,          -- sha256 of kind:url:externalId; SQLite cannot key on NULLs
   kind          TEXT NOT NULL CHECK (kind IN ('url','post','draft','render','report')),
   label         TEXT,
   url           TEXT,
@@ -189,7 +190,7 @@ CREATE TABLE run_artifacts (
   live_status   INTEGER,                  -- HTTP status of a HEAD without redirects
   live_location TEXT,                     -- Location header when 3xx
   checked_at    TEXT,
-  PRIMARY KEY (run_id, kind, url, external_id)
+  PRIMARY KEY (run_id, artifact_key)
 );
 
 CREATE TABLE login_attempts (

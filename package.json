@@ -1,0 +1,18 @@
+{
+  "name": "headless-platform",
+  "private": true,
+  "workspaces": ["apps/web", "packages/*", "collector"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build -w apps/web",
+    "db:local": "wrangler d1 migrations apply headless-platform --local",
+    "db:remote": "wrangler d1 migrations apply headless-platform --remote",
+    "dev": "npm run dev -w apps/web"
+  },
+  "devDependencies": {
+    "wrangler": "4.130.0"
+  }
+}
