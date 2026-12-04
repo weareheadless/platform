@@ -66,9 +66,9 @@ export default async function OpportunityPage({
         <dd>{brief.successMeasure ?? "not recorded"}</dd>
         <dt>Measured queries</dt>
         <dd>
-          {brief.queries.length === 0
+          {brief.pageQueries.length === 0
             ? "none recorded"
-            : brief.queries
+            : brief.pageQueries
                 .map((query) => `${query.query} — ${query.impressions} impressions${query.position != null ? `, position ${query.position}` : ""}`)
                 .join("; ")}
           {brief.pageQueryWindowDays ? ` (${brief.pageQueryWindowDays} day window)` : ""}

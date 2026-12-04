@@ -65,19 +65,19 @@ export function renderAgentPrompt(brief: WorkBrief, ctx: PromptContext): string 
 
   lines.push("## Evidence");
   const window = brief.pageQueryWindowDays;
-  if (brief.queries.length === 0) {
+  if (brief.pageQueries.length === 0) {
     lines.push("No measured queries were recorded for this page.");
   } else {
     lines.push(
       window ? `What this page was seen for, from Search Console over ${window} days:` : "What this page was seen for, from Search Console:",
     );
-    for (const query of brief.queries) {
+    for (const query of brief.pageQueries) {
       const position = typeof query.position === "number" ? `position ${query.position}` : "position not recorded";
       lines.push(`- "${query.query}": ${query.impressions} impressions, ${position}`);
     }
     const count = brief.pageQueryCount;
-    if (typeof count === "number" && count > brief.queries.length) {
-      lines.push(`(${count - brief.queries.length} more queries were not listed here.)`);
+    if (count > brief.pageQueries.length) {
+      lines.push(`(${count - brief.pageQueries.length} more queries were not listed here.)`);
     }
   }
   lines.push("");

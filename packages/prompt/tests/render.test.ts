@@ -11,9 +11,10 @@ const brief: WorkBrief = {
   status: "accepted",
   pageUrl: "https://www.example.com/tulum",
   newPage: false,
-  queries: [
-    { query: "tulum deposit", impressions: 420, position: 8.2 },
-    { query: "tulum condo deposit", impressions: 130, position: null },
+  queries: ["tulum deposit"],
+  pageQueries: [
+    { query: "tulum deposit", impressions: 420, clicks: 12, position: 8.2 },
+    { query: "tulum condo deposit", impressions: 130, clicks: 1, position: null },
   ],
   action: "Add a section that explains what a buyer can verify before a deposit.",
   successMeasure: "Position for 'tulum deposit' improves by at least 3 places in 28 days.",
@@ -40,15 +41,22 @@ describe("agent prompt", () => {
       action: null,
       successMeasure: null,
       pageUrl: null,
-      queries: [],
+      queries: null,
+      pageQueries: [],
       newPage: null,
-      pageQueryCount: null,
-      pageQueryWindowDays: null,
+      pageQueryCount: 0,
+      pageQueryWindowDays: 0,
     };
     const text = renderAgentPrompt(sparse, { domain: "www.example.com", platform: "unknown" });
     expect(text).toContain("not recorded");
     expect(text).toContain("No measured queries were recorded for this page.");
     expect(text).not.toContain("undefined");
+  });
+
+  it("keeps the brief's measured queries: a payload field is never defaulted away", () => {
+    const text = renderAgentPrompt(brief, { domain: "www.example.com", platform: "wix" });
+    expect(text).not.toContain("No measured queries were recorded");
+    expect(text).toContain("over 28 days");
   });
 
   it("names a new page when the brief has no URL yet", () => {
