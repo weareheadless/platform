@@ -1,0 +1,551 @@
+[
+	{
+		"slug": "volt_hero",
+		"label": "Volt · Hero",
+		"description": "The opening: a restrained condensed headline beside a tall photo on a warm paper field, a small spinning stamp, and an optional countdown to the next drop.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label (e.g. Drop 07 / Spring)",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (2 to 5 short words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "highlight",
+						"label": "One word of the headline to underline in the accent colour",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Photo (a product on a plain colour background works best)",
+						"type": "image",
+						"required": true
+					},
+					{
+						"slug": "image_label",
+						"label": "Small caption on the photo (e.g. Shot in the studio)",
+						"type": "string"
+					},
+					{
+						"slug": "side_text",
+						"label": "Vertical note beside the photo (e.g. Spring 2027 · Vol. 07)",
+						"type": "string"
+					},
+					{
+						"slug": "sticker",
+						"label": "Stamp text (1 to 3 words, e.g. New drop)",
+						"type": "string"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_label",
+						"label": "Second link text",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_url",
+						"label": "Second link",
+						"type": "string"
+					},
+					{
+						"slug": "drop_label",
+						"label": "Countdown label (e.g. Next drop in)",
+						"type": "string"
+					},
+					{
+						"slug": "drop_date",
+						"label": "Countdown date (YYYY-MM-DD HH:MM, leave empty for none)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_ticker",
+		"label": "Volt · Ticker",
+		"description": "Two crossing tape strips of short words that run faster when visitors scroll.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "items",
+						"label": "Words",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 3,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "text",
+									"label": "Text (1 to 4 words)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_rail",
+		"label": "Volt · Product rail",
+		"description": "Products from the Products & services collection slide sideways while visitors scroll down, over a giant outlined word moving at another speed.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (2 to 6 words)",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "outline_text",
+						"label": "Giant background word (1 or 2 words)",
+						"type": "string"
+					},
+					{
+						"slug": "limit",
+						"label": "How many products (6 to 8 looks best)",
+						"type": "integer"
+					},
+					{
+						"slug": "link_label",
+						"label": "Link to the shop (e.g. Shop all)",
+						"type": "string"
+					},
+					{
+						"slug": "link_url",
+						"label": "Shop link (e.g. /shop)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_index",
+		"label": "Volt · Product index",
+		"description": "Products as a big typographic list; on a computer the product photo follows the cursor, on phones it becomes a swipeable row.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (2 to 6 words)",
+						"type": "string"
+					},
+					{
+						"slug": "limit",
+						"label": "How many products (5 to 8)",
+						"type": "integer"
+					},
+					{
+						"slug": "link_label",
+						"label": "Link to the shop",
+						"type": "string"
+					},
+					{
+						"slug": "link_url",
+						"label": "Shop link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_feature",
+		"label": "Volt · Feature",
+		"description": "One product or idea up close: a large photo, a short text and a spec sheet.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (3 to 7 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "body",
+						"label": "Text (one or two short paragraphs, blank line between)",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Large photo",
+						"type": "image",
+						"required": true
+					},
+					{
+						"slug": "image_small",
+						"label": "Small photo (a detail)",
+						"type": "image"
+					},
+					{
+						"slug": "specs",
+						"label": "Spec sheet",
+						"type": "repeater",
+						"validation": {
+							"minItems": 0,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "label",
+									"label": "Label (1 to 3 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "value",
+									"label": "Value (short)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_perks",
+		"label": "Volt · Perks",
+		"description": "Three or four short promises (shipping, returns, sizing…) on a full-width ink band.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "items",
+						"label": "Perks",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 2,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "title",
+									"label": "Title (2 to 4 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "text",
+									"label": "One short sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_questions",
+		"label": "Volt · Questions",
+		"description": "Questions and answers from the Questions collection, beside a sticky title.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_contact",
+		"label": "Volt · Contact",
+		"description": "A loud closing block in the accent colour with every way to reach the business.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (2 to 5 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "email",
+						"label": "Email",
+						"type": "string"
+					},
+					{
+						"slug": "phone",
+						"label": "Phone",
+						"type": "string"
+					},
+					{
+						"slug": "address",
+						"label": "Address",
+						"type": "text"
+					},
+					{
+						"slug": "hours",
+						"label": "Opening hours",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "image",
+						"label": "Photo (optional, shown as a tilted card)",
+						"type": "image"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "volt_shop",
+		"label": "Volt · Shop",
+		"description": "The whole catalogue from Products & services, with a count and filters by badge.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (1 to 4 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	}
+]
