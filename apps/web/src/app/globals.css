@@ -367,3 +367,11 @@ h2 { font-size: 1.3rem; margin-top: 2.5rem; margin-bottom: 0.9rem; }
 .chat-input { width: 100%; resize: vertical; font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem 0.85rem; }
 .chat-input:focus { outline: 2px solid rgba(34, 230, 240, 0.4); }
 .chat-working { color: var(--muted); font-size: 0.9rem; }
+.inline-form { display: inline-flex; }
+.btn-quiet { background: none; border: 1px solid var(--line-2); color: var(--ink); border-radius: 999px; padding: 0.3rem 0.8rem; font: inherit; font-size: 0.88rem; cursor: pointer; text-decoration: none; }
+.btn-quiet:hover { border-color: rgba(34, 230, 240, 0.5); }
+.btn-quiet:disabled, .btn:disabled { opacity: 0.6; cursor: progress; }
+.history { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.history li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.history li > span:first-child { margin-right: auto; }
+.panel > .panel-title { margin-top: 0; }
