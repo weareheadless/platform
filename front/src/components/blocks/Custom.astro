@@ -1,0 +1,18 @@
+---
+/**
+ * A section written by the webmaster: its own HTML, CSS and JavaScript, stored as content
+ * (drafts, preview, publish, undo). The JavaScript runs as a module, so it can import
+ * libraries such as GSAP from a CDN.
+ */
+interface Props {
+	value: { html: string; css?: string | null; js?: string | null; anchor_id?: string | null; _key?: string };
+}
+
+const { html, css, js, anchor_id } = Astro.props.value;
+---
+
+<section id={anchor_id || undefined} class="custom-section" data-custom-section>
+	<Fragment set:html={html} />
+</section>
+{css && <style is:inline set:html={css} />}
+{js && <script type="module" is:inline set:html={js} />}

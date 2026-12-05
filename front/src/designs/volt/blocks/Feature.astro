@@ -1,0 +1,34 @@
+---
+/** One product or idea up close: a large photo that opens as it arrives, and a spec sheet. */
+import { Image } from "emdash/ui";
+import { toParagraphs } from "../../../utils/text";
+import Btn from "../parts/Btn.astro";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const specs = (value.specs ?? []).filter((spec: any) => spec?.label && spec?.value);
+---
+
+<section id={value.anchor_id || undefined} class="vo-section vo-feature">
+	<div class="vo-feature__media">
+		<div class="vo-feature__frame" data-vo-clip>
+			{value.image && <Image image={value.image} alt={value.image.alt ?? ""} width={1300} height={1625} sizes="(max-width: 960px) 100vw, 48vw" data-vo-parallax />}
+		</div>
+		{value.image_small && (
+			<div class="vo-feature__small" data-vo-float>
+				<Image image={value.image_small} alt={value.image_small.alt ?? ""} width={520} height={520} sizes="(max-width: 960px) 36vw, 14vw" />
+			</div>
+		)}
+	</div>
+	<div class="vo-feature__copy">
+		<Kicker number={value.number} label={value.eyebrow} />
+		<h2 class="vo-h2" data-vo-reveal>{value.headline}</h2>
+		<div class="vo-feature__body">{toParagraphs(value.body ?? "").map((paragraph) => <p>{paragraph}</p>)}</div>
+		{specs.length > 0 && (
+			<dl class="vo-specs">
+				{specs.map((spec: any) => <div><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}
+			</dl>
+		)}
+		{value.cta_label && <Btn href={value.cta_url || "/shop"} label={value.cta_label} variant="ink" />}
+	</div>
+</section>

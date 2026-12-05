@@ -26,7 +26,7 @@ import { openRelease, r2RestStore, RELEASES_BUCKET } from "../src/release.ts";
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_API_TOKEN };
 if (!account.accountId || !account.apiToken) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required");
 const cf = cloudflare(account);
-const dist = fileURLToPath(new URL("../../../site/dist/", import.meta.url));
+const dist = process.env.SITE_DIST ?? fileURLToPath(new URL("../../../site/dist/", import.meta.url));
 const promote = !process.argv.includes("--no-promote");
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));

@@ -1,0 +1,40 @@
+---
+import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import { productPageOf } from "../../designs";
+import { resolveTheme } from "../../utils/theme";
+
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) return Astro.rewrite("/404");
+const { entry, error, cacheHint } = await getEmDashEntry("products" as never, slug);
+if (error) throw error;
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+if (!entry) return Astro.rewrite("/404");
+const data = entry.data as Record<string, any>;
+const seo = getSeoMeta(entry as never, { siteUrl: Astro.url.origin, path: "/products/" + entry.id });
+const DesignPage = productPageOf((await resolveTheme()).design?.id);
+const photo = data.image;
+---
+
+<Base title={seo.title} pageTitle={data.title} description={seo.description ?? data.summary} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots} content={{ collection: "products", id: data.id, slug: entry.id }}>
+	{DesignPage ? <DesignPage entry={entry} /> : (
+	<article class="container section entry">
+		<p class="eyebrow"><a href="/products">Products & services</a></p>
+		<h1 class="display entry__title">{data.title}</h1>
+		{data.summary && <p class="lead entry__lead">{data.summary}</p>}
+		{"price" in data && data.price && <p class="entry__price">{data.price}</p>}
+		{photo && <Image image={photo} alt={photo.alt ?? ""} width={1200} height={760} class="entry__photo" sizes="(max-width: 900px) 100vw, 900px" />}
+		{data.body && <div class="entry__body"><PortableText value={data.body} /></div>}
+	</article>
+	)}
+</Base>
+
+<style>
+	.entry { max-width: 900px; }
+	.entry__title { margin-block: 12px 20px; }
+	.entry__lead { max-width: 60ch; color: var(--color-text-secondary); }
+	.entry__price { font-weight: 600; font-size: 1.15rem; margin-block-start: 16px; }
+	.entry__photo { width: 100%; height: auto; border-radius: var(--radius-lg); margin-block: 36px; }
+	.entry__body { max-width: 68ch; }
+</style>

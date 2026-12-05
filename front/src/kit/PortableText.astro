@@ -1,0 +1,10 @@
+---
+/** Rich text, rendered by the front with astro-portabletext. */
+import { PortableText as Base, mergeComponents } from "astro-portabletext";
+import PtImage from "./PtImage.astro";
+const { value = [], components, ...rest } = Astro.props as { value?: unknown; components?: Record<string, unknown>; [key: string]: unknown };
+const base = { type: { image: PtImage } };
+const merged = components ? mergeComponents(base as never, components as never) : base;
+const list = Array.isArray(value) ? value : value ? [value] : [];
+---
+<Base value={list as never} components={merged as never} listNestingMode="html" {...rest} />

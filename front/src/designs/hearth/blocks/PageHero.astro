@@ -1,0 +1,41 @@
+---
+/** A compact page opening (it carries the page's h1): headline with a coloured second part,
+ * one sentence, a button, and a wide photo in an arch (the page's LCP). */
+import { Image } from "emdash/ui";
+import Arrow from "../parts/Arrow.astro";
+import Star from "../parts/Star.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+---
+
+<section id={value.anchor_id || undefined} class:list={["he-phero", { "he-phero--bare": !value.image }]}>
+	<div class="he-phero__copy">
+		{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+		<h1 class="he-phero__title he-h1">
+			<span data-he-pop>{value.headline}</span>
+			{value.headline_accent && (
+				<>
+					{" "}
+					<span class="he-hero__accent" data-he-pop>
+						<span>{value.headline_accent}</span>
+						<svg class="he-scribble" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 15c40-8 78-10 118-7 34 2.5 62 6 96 4 26-1.6 50-5 78-9" pathLength="1" /></svg>
+					</span>
+				</>
+			)}
+		</h1>
+		{value.text && <p class="he-hero__text">{value.text}</p>}
+		{value.cta_label && (
+			<div class="he-actions">
+				<a class="he-btn he-btn--brand he-btn--lg" href={value.cta_url || "#"}><span>{value.cta_label}</span><Arrow /></a>
+			</div>
+		)}
+	</div>
+	{value.image && (
+		<div class="he-phero__art">
+			<div class="he-arch he-arch--wide he-phero__frame">
+				<Image image={value.image} alt={value.image.alt ?? ""} width={1400} height={1000} sizes="(max-width: 900px) 92vw, 50vw" class="he-phero__img" loading="eager" fetchpriority="high" />
+			</div>
+			<Star class="he-phero__star" kind="burst" />
+		</div>
+	)}
+</section>

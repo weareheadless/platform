@@ -1,0 +1,38 @@
+---
+/** How working with the business goes: a photo uncovered by a precise wipe, and 2 to 4 steps. */
+import { Image } from "emdash/ui";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const steps = (value.steps ?? []).filter((step: any) => step?.title);
+---
+
+<section id={value.anchor_id || undefined} class:list={["me-section me-approach me-band--tint", { "has-image": value.image }]}>
+	<div class="me-wrap me-approach__grid">
+		{value.image && (
+			<div class="me-approach__media">
+				<div class="me-approach__frame" data-me-wipe="left">
+					<Image image={value.image} alt={value.image.alt ?? ""} width={1200} height={1500} sizes="(max-width: 860px) 100vw, 40vw" class="me-approach__img" />
+				</div>
+				{value.image.alt && <p class="me-approach__caption me-meta">{value.image.alt}</p>}
+			</div>
+		)}
+		<div class="me-approach__copy">
+			{value.eyebrow && <p class="me-eyebrow">{value.eyebrow}</p>}
+			<h2 class="me-h2" data-me-reveal>{value.headline}</h2>
+			{value.text && <p class="me-lead">{value.text}</p>}
+			{steps.length > 0 && (
+				<ol class="me-steps" role="list">
+					{steps.map((step: any, index: number) => (
+						<li class="me-step" data-me-rise>
+							<span class="me-step__n me-num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+							<div>
+								<h3 class="me-step__title">{step.title}</h3>
+								{step.text && <p class="me-step__text">{step.text}</p>}
+							</div>
+						</li>
+					))}
+				</ol>
+			)}
+		</div>
+	</div>
+</section>

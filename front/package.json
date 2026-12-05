@@ -1,0 +1,6 @@
+{
+  "name": "@platform/front",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "astro build" }
+}

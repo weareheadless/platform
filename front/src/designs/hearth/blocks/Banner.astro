@@ -1,0 +1,34 @@
+---
+/** A big coloured invitation with one button and a sticker. */
+import Arrow from "../parts/Arrow.astro";
+import Star from "../parts/Star.astro";
+import Sticker from "../parts/Sticker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+// The copy's second paragraph becomes the small note in the right column.
+const [lead, ...rest] = String(value.text ?? "").split(/\n\s*\n/);
+const note = rest.join("\n").trim();
+const kind = String(value.cta_url ?? "").startsWith("tel:") ? "phone" : String(value.cta_url ?? "").startsWith("mailto:") ? "mail" : "arrow";
+---
+
+<section id={value.anchor_id || undefined} class="he-section he-banner-wrap">
+	<div class="he-banner">
+		{value.sticker && <Sticker text={value.sticker} tone="sun" class="he-banner__sticker" />}
+		<Star class="he-banner__star he-banner__star--a" />
+		<Star class="he-banner__star he-banner__star--b" kind="spark" />
+		<div class="he-banner__grid">
+		<div class="he-banner__copy">
+			{value.eyebrow && <p class="he-tag he-tag--on-brand">{value.eyebrow}</p>}
+			<h2 class="he-banner__title" data-he-rise>{value.headline}</h2>
+			{lead && <p class="he-banner__text">{lead}</p>}
+			{value.cta_label && (
+				<a class="he-btn he-btn--light he-btn--lg" href={value.cta_url || "#"}>
+					<span>{value.cta_label}</span>
+					<Arrow kind={kind} />
+				</a>
+			)}
+		</div>
+		{note && <p class="he-banner__note">{note}</p>}
+		</div>
+	</div>
+</section>

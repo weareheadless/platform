@@ -1,0 +1,62 @@
+---
+/** The whole catalogue: a big title, a count, filters by badge (work without reloading) and a grid. */
+import { entriesOf } from "../../../utils/collections";
+import Card from "../parts/Card.astro";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const products = await entriesOf("products");
+const badges = [...new Set(products.map((product) => product.data.badge).filter(Boolean))] as string[];
+// The grid runs four wide on a computer and two on a phone: fill a short last row with a note.
+const filler = products.length > 0 && products.length % 4 !== 0 ? 4 - (products.length % 4) : 0;
+---
+
+<section id={value.anchor_id || undefined} class="vo-section vo-shop">
+	<header class="vo-shop__head">
+		<div class="vo-shop__top">
+			<Kicker number={value.number} label={value.eyebrow} />
+			<p class="vo-shop__count"><span>{String(products.length).padStart(2, "0")}</span> {products.length === 1 ? "item" : "items"}</p>
+		</div>
+		<h1 class="vo-shop__title" data-vo-reveal>{value.headline}</h1>
+		<div class="vo-shop__bar">
+			{value.text && <p class="vo-muted">{value.text}</p>}
+			{badges.length > 0 && (
+				<div class="vo-chips" role="group" aria-label="Filter" data-vo-filter>
+					<button type="button" aria-pressed="true" data-filter="">All</button>
+					{badges.map((badge) => <button type="button" aria-pressed="false" data-filter={badge}>{badge}</button>)}
+				</div>
+			)}
+		</div>
+	</header>
+	{products.length === 0 ? (
+		<p class="vo-shop__empty">The shelves are being stocked. Check back soon.</p>
+	) : (
+		<ul class="vo-shop__grid" role="list">
+			{products.map((product, index) => (
+				<li data-badge={product.data.badge ?? ""} data-vo-rise>
+					<Card product={product} eager={index < 4} sizes="(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw" />
+				</li>
+			))}
+			{filler > 0 && (
+				<li class="vo-shop__note">
+					<p class="vo-shop__noteNum">—</p>
+					<p class="vo-shop__noteTitle">Not sure of your size?</p>
+					<p class="vo-shop__noteText">Write to us with the pair and your usual size. We answer the same day.</p>
+					<a class="vo-link" href="/#contact">Ask us <span aria-hidden="true">↗</span></a>
+				</li>
+			)}
+		</ul>
+	)}
+</section>
+
+<script>
+	for (const group of document.querySelectorAll<HTMLElement>("[data-vo-filter]")) {
+		group.addEventListener("click", (event) => {
+			const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-filter]");
+			if (!button) return;
+			for (const other of group.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
+			const want = button.dataset.filter;
+			for (const item of document.querySelectorAll<HTMLElement>(".vo-shop__grid > li")) item.hidden = Boolean(want) && item.dataset.badge !== want;
+		});
+	}
+</script>

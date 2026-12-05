@@ -1,0 +1,13 @@
+---
+/** An image inside rich text. */
+import { resolveMedia } from "./media";
+const { node } = Astro.props as { node: { asset?: { _ref?: string; url?: string; provider?: string; meta?: Record<string, any> }; alt?: string; caption?: string; width?: number; height?: number } };
+const asset = node?.asset;
+const r = asset ? resolveMedia({ id: asset._ref, src: asset.provider && asset.provider !== "local" ? undefined : asset.url, provider: asset.provider, meta: asset.meta, width: node.width, height: node.height, alt: node.alt }) : null;
+---
+{r && r.src && (
+	<figure class="emdash-image">
+		<img src={r.src} srcset={r.srcset} sizes={r.sizes} width={r.width} height={r.height} alt={node.alt ?? ""} loading="lazy" decoding="async" style={r.style || undefined} />
+		{node.caption && <figcaption>{node.caption}</figcaption>}
+	</figure>
+)}

@@ -1,0 +1,27 @@
+---
+/** The page's SEO tags, rendered by the front from its page context and the site settings. */
+import { getSiteSettings } from "./emdash";
+const { page } = Astro.props as { page: Record<string, any> };
+const settings = await getSiteSettings();
+const robots = settings?.staging ? "noindex, nofollow" : page.seo?.robots || undefined;
+const title = page.title as string;
+const description = page.description as string | undefined;
+const image = (page.image || page.seo?.ogImage) as string | undefined;
+const canonical = page.canonical as string | undefined;
+const isHome = page.path === "/";
+const jsonLd = isHome ? JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", "@id": `${page.origin}/#website`, name: page.siteName, url: page.origin }) : null;
+---
+{robots && <meta name="robots" content={robots} />}
+{description && <meta name="description" content={description} />}
+<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+<meta name="twitter:title" content={title} />
+{description && <meta name="twitter:description" content={description} />}
+{image && <meta name="twitter:image" content={image} />}
+<meta property="og:type" content={page.pageType ?? "website"} />
+<meta property="og:title" content={title} />
+{description && <meta property="og:description" content={description} />}
+{canonical && <meta property="og:url" content={canonical} />}
+{image && <meta property="og:image" content={image} />}
+<meta property="og:site_name" content={page.siteName} />
+{canonical && <link rel="canonical" href={canonical} />}
+{jsonLd && <script type="application/ld+json" set:html={jsonLd} />}

@@ -1,0 +1,836 @@
+{
+	"theme": {
+		"motion": "none"
+	},
+	"tagline": "Small-batch ceramics, thrown and fired by hand.",
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Shop",
+					"url": "/shop"
+				},
+				{
+					"type": "custom",
+					"label": "Story",
+					"url": "/#story"
+				},
+				{
+					"type": "custom",
+					"label": "Visit",
+					"url": "/#contact"
+				},
+				{
+					"type": "custom",
+					"label": "Shop the collection",
+					"url": "/shop",
+					"cssClasses": "button"
+				}
+			]
+		},
+		{
+			"name": "footer_product",
+			"label": "Shop",
+			"items": [
+				{
+					"type": "custom",
+					"label": "All pieces",
+					"url": "/shop"
+				},
+				{
+					"type": "custom",
+					"label": "New",
+					"url": "/shop"
+				}
+			]
+		},
+		{
+			"name": "footer_company",
+			"label": "Studio",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Our story",
+					"url": "/#story"
+				},
+				{
+					"type": "custom",
+					"label": "Visit",
+					"url": "/#contact"
+				}
+			]
+		},
+		{
+			"name": "footer_support",
+			"label": "Help",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Questions",
+					"url": "/#questions"
+				},
+				{
+					"type": "custom",
+					"label": "Contact",
+					"url": "/#contact"
+				}
+			]
+		}
+	],
+	"pages": [
+		{
+			"id": "home",
+			"data": {
+				"title": "Home",
+				"content": [
+					{
+						"_type": "atelier_hero",
+						"_version": 1,
+						"_key": "hero",
+						"slides": [
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "tSkPbVkiCqY",
+									"previewUrl": "https://images.unsplash.com/photo-1677761640321-b80251be00ca?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-tSkPbVkiCqY.jpg",
+									"mimeType": "image/jpeg",
+									"width": 5464,
+									"height": 8192,
+									"alt": "Two stoneware vases in warm late sun",
+									"caption": "Photo by Tamara Harhai on Unsplash",
+									"dominantColor": "#d9c0a6",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1677761640321-b80251be00ca?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+										"photographer": "Tamara Harhai",
+										"photographerUrl": "https://unsplash.com/@toma_ha",
+										"photoUrl": "https://unsplash.com/photos/a-couple-of-vases-sitting-on-top-of-a-table-tSkPbVkiCqY"
+									}
+								},
+								"eyebrow": "New collection",
+								"headline": "Objects shaped by hand",
+								"text": "Small-batch ceramics, thrown and fired in our studio."
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "-cfd9px-GV8",
+									"previewUrl": "https://images.unsplash.com/photo-1677761821976-4a2b4ed29437?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fGNlcmFtaWMlMjB2YXNlcyUyMHN0aWxsJTIwbGlmZSUyMG1pbmltYWx8ZW58MXx8fHwxNzk2NDk3MTg1fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash--cfd9px-GV8.jpg",
+									"mimeType": "image/jpeg",
+									"width": 5342,
+									"height": 8009,
+									"alt": "Three speckled vases on linen in soft light",
+									"caption": "Photo by Tamara Harhai on Unsplash",
+									"dominantColor": "#c0a68c",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1677761821976-4a2b4ed29437?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fGNlcmFtaWMlMjB2YXNlcyUyMHN0aWxsJTIwbGlmZSUyMG1pbmltYWx8ZW58MXx8fHwxNzk2NDk3MTg1fDA&ixlib=rb-4.1.0",
+										"photographer": "Tamara Harhai",
+										"photographerUrl": "https://unsplash.com/@toma_ha",
+										"photoUrl": "https://unsplash.com/photos/a-couple-of-vases-sitting-on-top-of-a-table--cfd9px-GV8"
+									}
+								},
+								"eyebrow": "The glazes",
+								"headline": "Every glaze, a slow fire",
+								"text": "Ash, iron and salt, layered over days."
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "8QIAj5tHDdc",
+									"previewUrl": "https://images.unsplash.com/photo-1572853566597-b83cde546912?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-8QIAj5tHDdc.jpg",
+									"mimeType": "image/jpeg",
+									"width": 2538,
+									"height": 4512,
+									"alt": "A white vase beside a fold of linen",
+									"caption": "Photo by WARION Taipei on Unsplash",
+									"dominantColor": "#8c7373",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1572853566597-b83cde546912?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+										"photographer": "WARION Taipei",
+										"photographerUrl": "https://unsplash.com/@wariontaipei",
+										"photoUrl": "https://unsplash.com/photos/minimalist-photography-of-two-white-ceramic-vases-8QIAj5tHDdc"
+									}
+								},
+								"eyebrow": "For the table",
+								"headline": "Made to be used daily",
+								"text": "Pieces for long dinners and quiet mornings."
+							}
+						],
+						"cta_label": "Shop the collection",
+						"cta_url": "/shop",
+						"secondary_label": "Our story",
+						"secondary_url": "/#story"
+					},
+					{
+						"_type": "atelier_marquee",
+						"_version": 1,
+						"_key": "marquee",
+						"items": [
+							{
+								"text": "Thrown by hand"
+							},
+							{
+								"text": "Fired slowly"
+							},
+							{
+								"text": "Small batches"
+							},
+							{
+								"text": "Made to last"
+							},
+							{
+								"text": "Free returns"
+							}
+						]
+					},
+					{
+						"_type": "atelier_products",
+						"_version": 1,
+						"_key": "featured",
+						"eyebrow": "The collection",
+						"headline": "Pieces for the everyday table",
+						"text": "Each one is made in a batch of a few dozen, then never again.",
+						"limit": 4,
+						"link_label": "Shop all",
+						"link_url": "/shop",
+						"anchor_id": "shop"
+					},
+					{
+						"_type": "atelier_story",
+						"_version": 1,
+						"_key": "story",
+						"eyebrow": "The studio",
+						"headline": "Clay, fire and a great deal of patience",
+						"body": "Every piece starts as a block of local clay on the wheel. It is trimmed by hand, dried for a week and fired twice.\n\nWe make in small batches, so glazes shift from one firing to the next. That is the point: no two pieces are quite alike.",
+						"image": {
+							"provider": "unsplash",
+							"id": "iUbsw_VOkbM",
+							"previewUrl": "https://images.unsplash.com/photo-1607556671927-78a6605e290b?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NXx8cG90dGVyeSUyMHN0dWRpbyUyMGhhbmRzJTIwY2xheSUyMHdoZWVsfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-iUbsw_VOkbM.jpg",
+							"mimeType": "image/jpeg",
+							"width": 4242,
+							"height": 2828,
+							"alt": "Hands shaping a bowl on a spinning potter's wheel",
+							"caption": "Photo by Earl Wilcox on Unsplash",
+							"dominantColor": "#735940",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1607556671927-78a6605e290b?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NXx8cG90dGVyeSUyMHN0dWRpbyUyMGhhbmRzJTIwY2xheSUyMHdoZWVsfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+								"photographer": "Earl Wilcox",
+								"photographerUrl": "https://unsplash.com/@earl_plannerzone",
+								"photoUrl": "https://unsplash.com/photos/person-making-clay-pot-on-white-round-plate-iUbsw_VOkbM"
+							}
+						},
+						"image_small": {
+							"provider": "unsplash",
+							"id": "BshM9VkzGw8",
+							"previewUrl": "https://images.unsplash.com/photo-1620140036708-455ed5c0426a?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8cG90dGVyeSUyMHN0dWRpbyUyMGhhbmRzJTIwY2xheSUyMHdoZWVsfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-BshM9VkzGw8.jpg",
+							"mimeType": "image/jpeg",
+							"width": 3747,
+							"height": 5621,
+							"alt": "Trimming tool carving rings into a clay pot",
+							"caption": "Photo by Aedrian Salazar on Unsplash",
+							"dominantColor": "#402626",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1620140036708-455ed5c0426a?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8cG90dGVyeSUyMHN0dWRpbyUyMGhhbmRzJTIwY2xheSUyMHdoZWVsfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+								"photographer": "Aedrian Salazar",
+								"photographerUrl": "https://unsplash.com/@aedrian",
+								"photoUrl": "https://unsplash.com/photos/person-holding-white-plastic-cup-with-brown-liquid-BshM9VkzGw8"
+							}
+						},
+						"signature": "The studio",
+						"cta_label": "Visit the studio",
+						"cta_url": "/#contact",
+						"anchor_id": "story"
+					},
+					{
+						"_type": "atelier_lookbook",
+						"_version": 1,
+						"_key": "lookbook",
+						"eyebrow": "Lookbook",
+						"headline": "At home with our pieces",
+						"items": [
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "Uo2W75MB8uU",
+									"previewUrl": "https://images.unsplash.com/photo-1660721671073-e139688fa3cf?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-Uo2W75MB8uU.jpg",
+									"mimeType": "image/jpeg",
+									"width": 2500,
+									"height": 2500,
+									"alt": "Black, rust and blue vases on a ribbed stand",
+									"caption": "Photo by OMK on Unsplash",
+									"dominantColor": "#c0a68c",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1660721671073-e139688fa3cf?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+										"photographer": "OMK",
+										"photographerUrl": "https://unsplash.com/@whyomywhy",
+										"photoUrl": "https://unsplash.com/photos/a-stack-of-bowls-and-a-vase-Uo2W75MB8uU"
+									}
+								},
+								"caption": "Colour, used sparingly"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "R0qthXq3jec",
+									"previewUrl": "https://images.unsplash.com/photo-1597696929736-6d13bed8e6a8?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8M3x8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-R0qthXq3jec.jpg",
+									"mimeType": "image/jpeg",
+									"width": 5881,
+									"height": 3921,
+									"alt": "A long shelf of mixed ceramic vases",
+									"caption": "Photo by Chloe Bolton on Unsplash",
+									"dominantColor": "#d9d9d9",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1597696929736-6d13bed8e6a8?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8M3x8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+										"photographer": "Chloe Bolton",
+										"photographerUrl": "https://unsplash.com/@crystalmind_design",
+										"photoUrl": "https://unsplash.com/photos/ceramic-vases-on-wooden-surface-R0qthXq3jec"
+									}
+								},
+								"caption": "A season of firings"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "5w9g3iCGSbY",
+									"previewUrl": "https://images.unsplash.com/photo-1703748867757-d45b0b905fb5?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTB8fGNlcmFtaWMlMjB2YXNlcyUyMHN0aWxsJTIwbGlmZSUyMG1pbmltYWx8ZW58MXx8fHwxNzk2NDk3MTg1fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-5w9g3iCGSbY.jpg",
+									"mimeType": "image/jpeg",
+									"width": 7680,
+									"height": 4320,
+									"alt": "Bright orange and blue sculptural vases",
+									"caption": "Photo by Nigel Hoare on Unsplash",
+									"dominantColor": "#c0c0c0",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1703748867757-d45b0b905fb5?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTB8fGNlcmFtaWMlMjB2YXNlcyUyMHN0aWxsJTIwbGlmZSUyMG1pbmltYWx8ZW58MXx8fHwxNzk2NDk3MTg1fDA&ixlib=rb-4.1.0",
+										"photographer": "Nigel Hoare",
+										"photographerUrl": "https://unsplash.com/@dementedpixel",
+										"photoUrl": "https://unsplash.com/photos/a-group-of-vases-sitting-on-top-of-a-table-5w9g3iCGSbY"
+									}
+								},
+								"caption": "Shapes that hold a room"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "Vrztewqmi4Q",
+									"previewUrl": "https://images.unsplash.com/photo-1571987530791-58e3e7744d99?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-Vrztewqmi4Q.jpg",
+									"mimeType": "image/jpeg",
+									"width": 5833,
+									"height": 3889,
+									"alt": "A cream plate and two brown bowls on white linen",
+									"caption": "Photo by Callum Shaw on Unsplash",
+									"dominantColor": "#f3f3f3",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1571987530791-58e3e7744d99?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+										"photographer": "Callum Shaw",
+										"photographerUrl": "https://unsplash.com/@callumshaw",
+										"photoUrl": "https://unsplash.com/photos/white-tray-and-two-brown-bowls-Vrztewqmi4Q"
+									}
+								},
+								"caption": "The everyday set"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "ypi0l7vP0Vw",
+									"previewUrl": "https://images.unsplash.com/photo-1577576223085-3eb295cd414f?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fGhhbmRtYWRlJTIwY2VyYW1pYyUyMGJvd2wlMjBwbGF0ZXxlbnwxfHx8fDE3OTY0OTcxODZ8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-ypi0l7vP0Vw.jpg",
+									"mimeType": "image/jpeg",
+									"width": 2048,
+									"height": 3072,
+									"alt": "Many small glazed bowls on a pink surface",
+									"caption": "Photo by khloe arledge on Unsplash",
+									"dominantColor": "#d9a6a6",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1577576223085-3eb295cd414f?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fGhhbmRtYWRlJTIwY2VyYW1pYyUyMGJvd2wlMjBwbGF0ZXxlbnwxfHx8fDE3OTY0OTcxODZ8MA&ixlib=rb-4.1.0",
+										"photographer": "khloe arledge",
+										"photographerUrl": "https://unsplash.com/@khloephoto",
+										"photoUrl": "https://unsplash.com/photos/assorted-bowls-on-brown-surface-ypi0l7vP0Vw"
+									}
+								},
+								"caption": "Glaze tests"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "X2TRduCQgOQ",
+									"previewUrl": "https://images.unsplash.com/photo-1587560555570-4d3f84dcee05?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGhhbmRtYWRlJTIwY2VyYW1pYyUyMGJvd2wlMjBwbGF0ZXxlbnwxfHx8fDE3OTY0OTcxODZ8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-X2TRduCQgOQ.jpg",
+									"mimeType": "image/jpeg",
+									"width": 4000,
+									"height": 6000,
+									"alt": "Celadon bowls on white marble",
+									"caption": "Photo by Frédéric Dupont on Unsplash",
+									"dominantColor": "#c0d9d9",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1587560555570-4d3f84dcee05?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGhhbmRtYWRlJTIwY2VyYW1pYyUyMGJvd2wlMjBwbGF0ZXxlbnwxfHx8fDE3OTY0OTcxODZ8MA&ixlib=rb-4.1.0",
+										"photographer": "Frédéric Dupont",
+										"photographerUrl": "https://unsplash.com/@fdcdupont",
+										"photoUrl": "https://unsplash.com/photos/white-and-brown-ceramic-bowl-X2TRduCQgOQ"
+									}
+								},
+								"caption": "Celadon, from above"
+							}
+						]
+					},
+					{
+						"_type": "atelier_promises",
+						"_version": 1,
+						"_key": "promises",
+						"items": [
+							{
+								"title": "Wrapped by hand",
+								"text": "Every order is packed in recycled paper and wool."
+							},
+							{
+								"title": "Free returns",
+								"text": "Change your mind within 30 days."
+							},
+							{
+								"title": "Made to last",
+								"text": "Food safe, oven safe and dishwasher safe."
+							}
+						]
+					},
+					{
+						"_type": "atelier_journal",
+						"_version": 1,
+						"_key": "journal",
+						"eyebrow": "Journal",
+						"headline": "Notes from the studio",
+						"limit": 3
+					},
+					{
+						"_type": "atelier_questions",
+						"_version": 1,
+						"_key": "questions",
+						"eyebrow": "Good to know",
+						"headline": "Questions, answered",
+						"text": "Anything else? Write to us, we answer within a day."
+					},
+					{
+						"_type": "atelier_contact",
+						"_version": 1,
+						"_key": "contact",
+						"eyebrow": "Visit or write",
+						"headline": "Come and see the kiln",
+						"text": "The studio shop is open on weekends. Or write to us about a piece, a commission or a wholesale order.",
+						"email": "hello@example.com",
+						"address": "Studio & shop\n12 Rue des Potiers",
+						"hours": "Saturday and Sunday\n10am to 6pm",
+						"cta_label": "Write to us",
+						"cta_url": "mailto:hello@example.com",
+						"image": {
+							"provider": "unsplash",
+							"id": "T24w1_pxkqg",
+							"previewUrl": "https://images.unsplash.com/photo-1595446472901-b0988e150f9c?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-T24w1_pxkqg.jpg",
+							"mimeType": "image/jpeg",
+							"width": 4480,
+							"height": 6720,
+							"alt": "Clay trimmings around a bowl on the wheel",
+							"caption": "Photo by Taylor Heery on Unsplash",
+							"dominantColor": "#a6a6a6",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1595446472901-b0988e150f9c?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+								"photographer": "Taylor Heery",
+								"photographerUrl": "https://unsplash.com/@taylorheeryphoto",
+								"photoUrl": "https://unsplash.com/photos/brown-powder-in-white-round-container-T24w1_pxkqg"
+							}
+						},
+						"anchor_id": "contact"
+					}
+				]
+			}
+		},
+		{
+			"id": "shop",
+			"data": {
+				"title": "Shop",
+				"content": [
+					{
+						"_type": "atelier_shop",
+						"_version": 1,
+						"_key": "shop",
+						"eyebrow": "Shop",
+						"headline": "The collection",
+						"text": "Thrown, glazed and fired by hand, in small batches."
+					},
+					{
+						"_type": "atelier_promises",
+						"_version": 1,
+						"_key": "promises",
+						"items": [
+							{
+								"title": "Wrapped by hand",
+								"text": "Packed in recycled paper and wool."
+							},
+							{
+								"title": "Free returns",
+								"text": "Change your mind within 30 days."
+							},
+							{
+								"title": "Secure checkout",
+								"text": "Pay safely by card through Stripe."
+							}
+						]
+					},
+					{
+						"_type": "atelier_contact",
+						"_version": 1,
+						"_key": "contact",
+						"eyebrow": "Questions about a piece?",
+						"headline": "We are happy to help",
+						"email": "hello@example.com",
+						"cta_label": "Write to us",
+						"cta_url": "mailto:hello@example.com",
+						"anchor_id": "contact"
+					}
+				]
+			}
+		}
+	],
+	"collections": {
+		"products": [
+			{
+				"id": "dune-vase",
+				"data": {
+					"title": "Dune vase",
+					"summary": "Hand-thrown in raw stoneware and left unglazed, so it keeps the texture of the clay.",
+					"price": "$148",
+					"image": {
+						"provider": "unsplash",
+						"id": "zeGT9j4ltRA",
+						"previewUrl": "https://images.unsplash.com/photo-1631125915902-d8abe9225ff2?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-zeGT9j4ltRA.jpg",
+						"mimeType": "image/jpeg",
+						"width": 4160,
+						"height": 6240,
+						"alt": "Three unglazed stoneware vases on a plinth",
+						"caption": "Photo by Yana Hurska on Unsplash",
+						"dominantColor": "#8c8c73",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1631125915902-d8abe9225ff2?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+							"photographer": "Yana Hurska",
+							"photographerUrl": "https://unsplash.com/@yana_hurska",
+							"photoUrl": "https://unsplash.com/photos/3-brown-clay-vases-on-white-concrete-table-zeGT9j4ltRA"
+						}
+					},
+					"badge": "Bestseller",
+					"image_2": {
+						"provider": "unsplash",
+						"id": "O4sAutEMPNM",
+						"previewUrl": "https://images.unsplash.com/photo-1631125915597-adf46a94e436?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGNlcmFtaWMlMjB2YXNlcyUyMHN0aWxsJTIwbGlmZSUyMG1pbmltYWx8ZW58MXx8fHwxNzk2NDk3MTg1fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-O4sAutEMPNM.jpg",
+						"mimeType": "image/jpeg",
+						"width": 4160,
+						"height": 6240,
+						"alt": "Unglazed vases in soft daylight",
+						"caption": "Photo by Yana Hurska on Unsplash",
+						"dominantColor": "#8c8c73",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1631125915597-adf46a94e436?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGNlcmFtaWMlMjB2YXNlcyUyMHN0aWxsJTIwbGlmZSUyMG1pbmltYWx8ZW58MXx8fHwxNzk2NDk3MTg1fDA&ixlib=rb-4.1.0",
+							"photographer": "Yana Hurska",
+							"photographerUrl": "https://unsplash.com/@yana_hurska",
+							"photoUrl": "https://unsplash.com/photos/brown-clay-vase-on-white-wooden-shelf-O4sAutEMPNM"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Hand-thrown in raw stoneware and left unglazed, so it keeps the texture of the clay. Every piece is thrown, trimmed and fired by hand, so no two are quite the same. Food safe and dishwasher safe."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "tidal-bowls",
+				"data": {
+					"title": "Tidal bowls, set of two",
+					"summary": "Speckled white glaze over a dark body, made to stack.",
+					"price": "$86",
+					"image": {
+						"provider": "unsplash",
+						"id": "bgIO-u4GEfI",
+						"previewUrl": "https://images.unsplash.com/photo-1530006498959-b7884e829a04?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-bgIO-u4GEfI.jpg",
+						"mimeType": "image/jpeg",
+						"width": 2675,
+						"height": 2010,
+						"alt": "Two speckled white bowls stacked on a table",
+						"caption": "Photo by Tom Crew on Unsplash",
+						"dominantColor": "#262626",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1530006498959-b7884e829a04?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+							"photographer": "Tom Crew",
+							"photographerUrl": "https://unsplash.com/@tomcrewceramics",
+							"photoUrl": "https://unsplash.com/photos/two-white-ceramic-bowls-bgIO-u4GEfI"
+						}
+					},
+					"badge": "New",
+					"image_2": {
+						"provider": "unsplash",
+						"id": "YA2E3d7a9Wo",
+						"previewUrl": "https://images.unsplash.com/photo-1525973779373-015bdf68e579?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTB8fGhhbmRtYWRlJTIwY2VyYW1pYyUyMGJvd2wlMjBwbGF0ZXxlbnwxfHx8fDE3OTY0OTcxODZ8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-YA2E3d7a9Wo.jpg",
+						"mimeType": "image/jpeg",
+						"width": 4006,
+						"height": 3007,
+						"alt": "Speckled bowls and a wide plate",
+						"caption": "Photo by Tom Crew on Unsplash",
+						"dominantColor": "#404040",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1525973779373-015bdf68e579?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTB8fGhhbmRtYWRlJTIwY2VyYW1pYyUyMGJvd2wlMjBwbGF0ZXxlbnwxfHx8fDE3OTY0OTcxODZ8MA&ixlib=rb-4.1.0",
+							"photographer": "Tom Crew",
+							"photographerUrl": "https://unsplash.com/@tomcrewceramics",
+							"photoUrl": "https://unsplash.com/photos/four-round-white-ceramic-bowls-on-white-surface-YA2E3d7a9Wo"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Speckled white glaze over a dark body, made to stack. Every piece is thrown, trimmed and fired by hand, so no two are quite the same. Food safe and dishwasher safe."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "linen-plate",
+				"data": {
+					"title": "Linen dinner plate",
+					"summary": "A wide, matte plate with a softly uneven rim.",
+					"price": "$54",
+					"image": {
+						"provider": "unsplash",
+						"id": "II-2oYb9HPs",
+						"previewUrl": "https://images.unsplash.com/photo-1633856859910-ab62d9cf10c4?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-II-2oYb9HPs.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3840,
+						"height": 5760,
+						"alt": "Matte cream plate with dried flowers",
+						"caption": "Photo by Kasia Sikorska on Unsplash",
+						"dominantColor": "#c0c0c0",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1633856859910-ab62d9cf10c4?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+							"photographer": "Kasia Sikorska",
+							"photographerUrl": "https://unsplash.com/@kasiasikorska",
+							"photoUrl": "https://unsplash.com/photos/a-white-plate-with-two-white-flowers-on-it-II-2oYb9HPs"
+						}
+					},
+					"image_2": {
+						"provider": "unsplash",
+						"id": "UMtUTbxLmL0",
+						"previewUrl": "https://images.unsplash.com/photo-1633856858940-42229cb53dd3?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-UMtUTbxLmL0.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3840,
+						"height": 5760,
+						"alt": "Close-up of a cream plate rim on linen",
+						"caption": "Photo by Kasia Sikorska on Unsplash",
+						"dominantColor": "#c0c0a6",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1633856858940-42229cb53dd3?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+							"photographer": "Kasia Sikorska",
+							"photographerUrl": "https://unsplash.com/@kasiasikorska",
+							"photoUrl": "https://unsplash.com/photos/a-white-plate-sitting-on-top-of-a-white-table-UMtUTbxLmL0"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "A wide, matte plate with a softly uneven rim. Every piece is thrown, trimmed and fired by hand, so no two are quite the same. Food safe and dishwasher safe."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "ember-vase",
+				"data": {
+					"title": "Ember vase",
+					"summary": "A tall bud vase in iron-red glaze, one of a kind.",
+					"price": "$190",
+					"image": {
+						"provider": "unsplash",
+						"id": "_MRt6nQ_WKw",
+						"previewUrl": "https://images.unsplash.com/photo-1631125915510-8ffed5a0d054?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OHx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-_MRt6nQ_WKw.jpg",
+						"mimeType": "image/jpeg",
+						"width": 4159,
+						"height": 6238,
+						"alt": "Rust-red vase and a dark jug against a white brick wall",
+						"caption": "Photo by Yana Hurska on Unsplash",
+						"dominantColor": "#c0c0c0",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1631125915510-8ffed5a0d054?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OHx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+							"photographer": "Yana Hurska",
+							"photographerUrl": "https://unsplash.com/@yana_hurska",
+							"photoUrl": "https://unsplash.com/photos/brown-wooden-bird-house-on-white-wooden-table-_MRt6nQ_WKw"
+						}
+					},
+					"compare_at": "$220",
+					"badge": "Last pieces",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "A tall bud vase in iron-red glaze, one of a kind. Every piece is thrown, trimmed and fired by hand, so no two are quite the same. Food safe and dishwasher safe."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "fresco-bowl",
+				"data": {
+					"title": "Fresco serving bowl",
+					"summary": "Terracotta outside, painted grasses inside.",
+					"price": "$128",
+					"image": {
+						"provider": "unsplash",
+						"id": "BgIOYG835og",
+						"previewUrl": "https://images.unsplash.com/photo-1552740844-4f8a8206c68d?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OHx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-BgIOYG835og.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3083,
+						"height": 1734,
+						"alt": "Terracotta bowl with painted grasses inside",
+						"caption": "Photo by Viviane Okubo on Unsplash",
+						"dominantColor": "#d9d9d9",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1552740844-4f8a8206c68d?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OHx8aGFuZG1hZGUlMjBjZXJhbWljJTIwYm93bCUyMHBsYXRlfGVufDF8fHx8MTc5NjQ5NzE4Nnww&ixlib=rb-4.1.0",
+							"photographer": "Viviane Okubo",
+							"photographerUrl": "https://unsplash.com/@vivianeokubo",
+							"photoUrl": "https://unsplash.com/photos/empty-bowl-BgIOYG835og"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Terracotta outside, painted grasses inside. Every piece is thrown, trimmed and fired by hand, so no two are quite the same. Food safe and dishwasher safe."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "salt-cups",
+				"data": {
+					"title": "Salt cups, set of four",
+					"summary": "Small, speckled cups for espresso, sake or a single flower.",
+					"price": "$72",
+					"image": {
+						"provider": "unsplash",
+						"id": "NLcLjLNUJbY",
+						"previewUrl": "https://images.unsplash.com/photo-1525974160448-038dacadcc71?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OXx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-NLcLjLNUJbY.jpg",
+						"mimeType": "image/jpeg",
+						"width": 4000,
+						"height": 3000,
+						"alt": "White speckled bottle vase and two small cups",
+						"caption": "Photo by Tom Crew on Unsplash",
+						"dominantColor": "#595959",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1525974160448-038dacadcc71?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OXx8Y2VyYW1pYyUyMHZhc2VzJTIwc3RpbGwlMjBsaWZlJTIwbWluaW1hbHxlbnwxfHx8fDE3OTY0OTcxODV8MA&ixlib=rb-4.1.0",
+							"photographer": "Tom Crew",
+							"photographerUrl": "https://unsplash.com/@tomcrewceramics",
+							"photoUrl": "https://unsplash.com/photos/two-white-ceramic-bowls-and-bottle-on-white-table-NLcLjLNUJbY"
+						}
+					},
+					"badge": "New",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Small, speckled cups for espresso, sake or a single flower. Every piece is thrown, trimmed and fired by hand, so no two are quite the same. Food safe and dishwasher safe."
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"faqs": [
+			{
+				"id": "how-long-shipping",
+				"data": {
+					"title": "How long does shipping take?",
+					"answer": "Orders leave the studio within three working days, wrapped by hand. Delivery usually takes two to five days."
+				}
+			},
+			{
+				"id": "dishwasher",
+				"data": {
+					"title": "Can I put the pieces in the dishwasher?",
+					"answer": "Yes. Everything glazed is food safe, oven safe and dishwasher safe. Unglazed vases are for flowers and display."
+				}
+			},
+			{
+				"id": "returns",
+				"data": {
+					"title": "Can I return a piece?",
+					"answer": "Yes, within 30 days, unused and in its packaging. Write to us and we send you a label."
+				}
+			},
+			{
+				"id": "commissions",
+				"data": {
+					"title": "Do you take commissions?",
+					"answer": "We take a few each season, for restaurants and private tables. Write to us with what you have in mind."
+				}
+			}
+		]
+	}
+}

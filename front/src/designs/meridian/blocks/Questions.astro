@@ -1,0 +1,32 @@
+---
+/** Questions from the Questions collection: a sticky heading beside a hairline accordion. */
+import { entriesOf } from "../../../utils/collections";
+import { toParagraphs } from "../../../utils/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const faqs = await entriesOf("faqs");
+---
+
+{faqs.length > 0 && (
+	<section id={value.anchor_id || undefined} class="me-section me-questions">
+		<div class="me-wrap me-questions__grid">
+			<header class="me-questions__head">
+				{value.eyebrow && <p class="me-eyebrow">{value.eyebrow}</p>}
+				{value.headline && <h2 class="me-h2" data-me-reveal>{value.headline}</h2>}
+				{value.text && <p class="me-lead">{value.text}</p>}
+				{value.link_label && <a class="me-link" href={value.link_url || "#book"}>{value.link_label}</a>}
+			</header>
+			<div class="me-questions__list">
+				{faqs.map((faq, index) => (
+					<details class="me-q" name="me-faq" open={index === 0 ? true : undefined}>
+						<summary>
+							<span class="me-q__title">{faq.data.title}</span>
+							<span class="me-q__icon" aria-hidden="true"></span>
+						</summary>
+						<div class="me-q__answer">{toParagraphs(faq.data.answer ?? "").map((p) => <p>{p}</p>)}</div>
+					</details>
+				))}
+			</div>
+		</div>
+	</section>
+)}

@@ -1,0 +1,17 @@
+---
+/** Atelier's journal post: a centred serif article under a wide cover. */
+import { Image, PortableText } from "emdash/ui";
+
+const { entry } = Astro.props as { entry: { id: string; data: Record<string, any> } };
+const data = entry.data;
+---
+
+<article class="at-post">
+	<header class="at-post__head">
+		<a class="at-eyebrow" href="/blog">← Journal</a>
+		<h1 class="at-h1">{data.title}</h1>
+		{data.excerpt && <p class="at-post__lead">{data.excerpt}</p>}
+	</header>
+	{data.cover && <div class="at-post__cover"><Image image={data.cover} alt={data.cover.alt ?? ""} width={2000} height={1150} sizes="100vw" loading="eager" fetchpriority="high" /></div>}
+	{data.body && <div class="at-post__body"><PortableText value={data.body} /></div>}
+</article>

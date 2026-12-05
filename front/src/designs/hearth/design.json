@@ -1,0 +1,12 @@
+{
+	"name": "Hearth",
+	"tagline": "A warm neighbourhood favourite: chunky type, oven-arch photos, a deck of offerings that stacks as you scroll.",
+	"bestFor": ["bakery", "café", "restaurant", "food truck", "florist", "salon", "barber", "cleaning service", "local trades", "family business"],
+	"ecommerce": false,
+	"fontVars": { "body": "--font-bricolage", "display": "--font-fraunces" },
+	"fonts": [
+		{ "name": "Fraunces", "cssVariable": "--font-fraunces", "weights": [400], "fallbacks": ["serif"] },
+		{ "name": "Bricolage Grotesque", "cssVariable": "--font-bricolage", "weights": [400, 500, 700], "fallbacks": ["sans-serif"] }
+	],
+	"pages": ["home", "visit"]
+}

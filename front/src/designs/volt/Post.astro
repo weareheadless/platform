@@ -1,0 +1,17 @@
+---
+/** Volt's blog post: a huge condensed title, a wide cover, a narrow readable column. */
+import { Image, PortableText } from "emdash/ui";
+
+const { entry } = Astro.props as { entry: { id: string; data: Record<string, any> } };
+const data = entry.data;
+---
+
+<article class="vo-post">
+	<header class="vo-post__head">
+		<a class="vo-link" href="/blog">← All stories</a>
+		<h1 class="vo-post__title">{data.title}</h1>
+		{data.excerpt && <p class="vo-post__lead">{data.excerpt}</p>}
+	</header>
+	{data.cover && <div class="vo-post__cover"><Image image={data.cover} alt={data.cover.alt ?? ""} width={2000} height={1150} sizes="100vw" loading="eager" fetchpriority="high" /></div>}
+	{data.body && <div class="vo-post__body"><PortableText value={data.body} /></div>}
+</article>

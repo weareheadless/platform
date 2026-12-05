@@ -1,0 +1,179 @@
+---
+/**
+ * Meridian's frame: a quiet header on a hairline with the booking button always visible, a
+ * full-screen menu on phones, a booking button that follows once the hero has gone, and a
+ * footer on the brand colour with the wire-globe mark.
+ */
+import type { ShellProps } from "../index";
+import Mark from "./Mark.astro";
+
+type Props = ShellProps;
+const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const cta = buttons[0];
+const active = (url: string) => (url === "/" ? path === "/" : !url.includes("#") && path.startsWith(url));
+const columns = footerColumns.length ? footerColumns : nav.length ? [{ heading: "Explore", items: nav }] : [];
+---
+
+<a href="#main" class="me-skip">Skip to content</a>
+<div class="me-guides" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+<div class="me-grain" aria-hidden="true"></div>
+<header class="me-header" data-me-header>
+	<div class="me-header__bar">
+		<a href="/" class="me-logo" aria-label={`${siteTitle}, home`}>
+			{siteLogo ? (
+				<img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} />
+			) : (
+				<>
+					<Mark class="me-logo__mark" />
+					<span class="me-logo__name">{siteTitle}</span>
+				</>
+			)}
+		</a>
+		<nav class="me-nav" aria-label="Main">
+			<ul role="list">
+				{nav.map((item) => (
+					<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+				))}
+			</ul>
+		</nav>
+		<div class="me-header__end">
+			{cta && (
+				<a class="me-btn me-btn--brand me-header__cta" href={cta.url} target={cta.target ?? undefined}>
+					<span>{cta.label}</span>
+					<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+				</a>
+			)}
+			<button class="me-burger" type="button" aria-expanded="false" aria-controls="me-menu" data-me-burger>
+				<span class="me-burger__lines" aria-hidden="true"><span></span><span></span></span>
+				<span class="me-burger__label">Menu</span>
+			</button>
+		</div>
+	</div>
+	<span class="me-progress" aria-hidden="true"></span>
+	<div class="me-menu" id="me-menu" hidden data-me-menu>
+		<nav aria-label="Menu">
+			<ul role="list">
+				{nav.map((item, index) => (
+					<li style={`--i:${index}`}><a class="me-menu__link" href={item.url} target={item.target ?? undefined}><span class="me-menu__n">{String(index + 1).padStart(2, "0")}</span>{item.label}</a></li>
+				))}
+			</ul>
+		</nav>
+		{cta && (
+			<a class="me-btn me-btn--light me-btn--block" href={cta.url} target={cta.target ?? undefined}>
+				<span>{cta.label}</span>
+				<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+			</a>
+		)}
+		{siteTagline && <p class="me-menu__tag">{siteTagline}</p>}
+		<Mark class="me-menu__mark" />
+	</div>
+</header>
+
+<main id="main" tabindex="-1" class="me-main">
+	<slot />
+</main>
+
+{cta && (
+	<a class="me-follow" href={cta.url} target={cta.target ?? undefined} data-me-follow aria-hidden="true" tabindex="-1">
+		<span class="me-follow__dot" aria-hidden="true"></span>
+		<span>{cta.label}</span>
+		<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+	</a>
+)}
+
+<footer class="me-footer" data-me-footer>
+	<div class="me-footer__inner">
+		<div class="me-footer__lead">
+			<Mark class="me-footer__mark" />
+			<p class="me-footer__name">{siteTitle}</p>
+			{siteTagline && <p class="me-footer__tag">{siteTagline}</p>}
+			{cta && (
+				<a class="me-btn me-btn--light" href={cta.url} target={cta.target ?? undefined}>
+					<span>{cta.label}</span>
+					<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+				</a>
+			)}
+		</div>
+		{columns.length > 0 && (
+			<div class="me-footer__cols">
+				{columns.map((column) => (
+					<div class="me-footer__col">
+						{column.heading && <p class="me-footer__head">{column.heading}</p>}
+						<ul role="list">{column.items.map((item) => <li><a class="me-footer__link" href={item.url}>{item.label}</a></li>)}</ul>
+					</div>
+				))}
+			</div>
+		)}
+	</div>
+	<div class="me-footer__base">
+		<span>© {year} {siteTitle}</span>
+		<a href="#main" class="me-footer__top">Back to top <span aria-hidden="true">↑</span></a>
+	</div>
+</footer>
+
+<script>
+	// Header: a hairline and paper once scrolled; the phone menu; the booking button that follows.
+	const header = document.querySelector<HTMLElement>("[data-me-header]");
+	const burger = document.querySelector<HTMLButtonElement>("[data-me-burger]");
+	const menu = document.querySelector<HTMLElement>("[data-me-menu]");
+	const follow = document.querySelector<HTMLElement>("[data-me-follow]");
+	const progress = document.querySelector<HTMLElement>(".me-progress");
+	if (header) {
+		const onScroll = () => header.classList.toggle("is-scrolled", scrollY > 8);
+		onScroll();
+		addEventListener("scroll", onScroll, { passive: true });
+	}
+	// A hairline under the header fills as the page is read.
+	if (progress) {
+		let ticking = false;
+		const update = () => {
+			const total = document.documentElement.scrollHeight - innerHeight;
+			progress.style.transform = `scaleX(${total > 0 ? Math.min(1, Math.max(0, scrollY / total)) : 0})`;
+			ticking = false;
+		};
+		const onScroll = () => {
+			if (ticking) return;
+			ticking = true;
+			requestAnimationFrame(update);
+		};
+		update();
+		addEventListener("scroll", onScroll, { passive: true });
+		addEventListener("resize", onScroll, { passive: true });
+	}
+	if (burger && menu) {
+		const set = (open: boolean) => {
+			burger.setAttribute("aria-expanded", String(open));
+			menu.hidden = !open;
+			document.documentElement.classList.toggle("me-menu-open", open);
+		};
+		burger.addEventListener("click", () => set(menu.hidden));
+		menu.addEventListener("click", (event) => (event.target as HTMLElement).closest("a") && set(false));
+		addEventListener("keydown", (event) => event.key === "Escape" && !menu.hidden && (set(false), burger.focus()));
+		matchMedia("(min-width: 1024px)").addEventListener("change", (event) => event.matches && set(false));
+	}
+	// The follower shows once the hero (or the first section) is gone, and hides again while a
+	// booking panel or the footer is on screen, where the same button already is.
+	if (follow) {
+		const first = document.querySelector(".page-blocks > *:first-child, #main > section:first-child, #main > article:first-child");
+		const blockers = [...document.querySelectorAll(".me-booking, [data-me-footer], .me-hero")];
+		const seen = new Set<Element>();
+		let past = false;
+		const update = () => {
+			const show = past && seen.size === 0;
+			follow.classList.toggle("is-on", show);
+			follow.setAttribute("aria-hidden", String(!show));
+			follow.tabIndex = show ? 0 : -1;
+		};
+		const io = new IntersectionObserver((entries) => {
+			for (const entry of entries) entry.isIntersecting ? seen.add(entry.target) : seen.delete(entry.target);
+			update();
+		});
+		blockers.forEach((element) => io.observe(element));
+		const onScroll = () => {
+			past = scrollY > Math.max(innerHeight * 0.9, (first as HTMLElement | null)?.offsetHeight ?? 0);
+			update();
+		};
+		onScroll();
+		addEventListener("scroll", onScroll, { passive: true });
+	}
+</script>

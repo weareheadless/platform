@@ -1,0 +1,10 @@
+---
+/** Volt's button: a chunky pill whose label rolls over on hover, an arrow in its own disc. */
+type Props = { href: string; label: string; variant?: "accent" | "ink" | "line"; size?: "sm" | "lg"; rel?: string; target?: string; class?: string };
+const { href, label, variant = "accent", size, rel, target, class: extra } = Astro.props;
+---
+
+<a class:list={["vo-btn", variant !== "accent" && `vo-btn--${variant}`, size && `vo-btn--${size}`, extra]} href={href} rel={rel} target={target} data-vo-magnetic>
+	<span class="vo-btn__label"><span data-text={label}>{label}</span></span>
+	<span class="vo-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12L12 2M4.5 2H12v7.5" /></svg></span>
+</a>

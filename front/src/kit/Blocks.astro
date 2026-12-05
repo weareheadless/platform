@@ -1,0 +1,9 @@
+---
+/** Renders a page's sections: each block by the component registered for its type; unknown types render nothing. */
+const { value, components = {} } = Astro.props as { value?: { _type: string; _key: string }[] | null; components?: Record<string, any> };
+const blocks = Array.isArray(value) ? value : [];
+---
+{blocks.map((block, index) => {
+	const Component = components[block._type];
+	return Component ? <Component value={block} index={index} blockKey={block._key} /> : null;
+})}

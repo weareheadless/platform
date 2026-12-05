@@ -1,0 +1,74 @@
+---
+/**
+ * Services from the Products & services collection. On wide screens the list scrolls on the
+ * right while the photo on the left stays (CSS sticky); motion.ts wipes in the photo of the
+ * service in view. On phones each service carries its own photo. Without JS the first photo stays.
+ */
+import { Image } from "emdash/ui";
+import { entriesOf } from "../../../utils/collections";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const services = await entriesOf("products", Math.min(value.limit || 6, 8));
+const pad = (n: number) => String(n).padStart(2, "0");
+const total = pad(services.length);
+const withPhoto = services.filter((service) => service.data.image);
+---
+
+{services.length > 0 && (
+	<section id={value.anchor_id || undefined} class="me-section me-services" data-me-services>
+		<div class="me-wrap">
+			<header class="me-services__head">
+				<div>
+					{value.eyebrow && <p class="me-eyebrow">{value.eyebrow}</p>}
+					{value.headline && <h2 class="me-h2" data-me-reveal>{value.headline}</h2>}
+				</div>
+				{value.text && <p class="me-lead me-services__intro">{value.text}</p>}
+			</header>
+			<div class:list={["me-services__body", { "has-stage": withPhoto.length > 0 }]}>
+				{withPhoto.length > 0 && (
+					<div class="me-services__stage" aria-hidden="true">
+						<div class="me-stage">
+							{services.map((service, index) => service.data.image && (
+								<div class:list={["me-stage__item", { "is-active": index === 0 }]} data-me-stage={index}>
+									<Image image={service.data.image} alt="" width={1200} height={1500} sizes="(max-width: 1023px) 1px, 42vw" class="me-stage__img" />
+								</div>
+							))}
+							<div class="me-stage__plate">
+								<span class="me-meta"><span class="me-num" data-me-stage-count>01</span> / <span class="me-num">{total}</span></span>
+								<span class="me-stage__title" data-me-stage-title>{services[0]?.data.title}</span>
+							</div>
+						</div>
+					</div>
+				)}
+				<ol class="me-services__list" role="list">
+					{services.map((service, index) => (
+						<li class:list={["me-service", { "is-active": index === 0 }]} data-me-service={index} data-title={service.data.title}>
+							{service.data.image && (
+								<div class="me-service__media" data-me-wipe>
+									<Image image={service.data.image} alt={service.data.image.alt ?? ""} width={900} height={640} sizes="(max-width: 1023px) 100vw, 1px" />
+								</div>
+							)}
+							<p class="me-service__index" aria-hidden="true">{pad(index + 1)}</p>
+							<div class="me-service__main">
+								<h3 class="me-service__title"><a class="me-service__anchor" href={`/products/${service.id}`}>{service.data.title}</a></h3>
+								{service.data.summary && <p class="me-service__summary">{service.data.summary}</p>}
+								<div class="me-service__meta">
+									{service.data.price && (
+										<p class="me-service__price">
+											{service.data.compare_at && <s>{service.data.compare_at}</s>}
+											<span class="me-num">{service.data.price}</span>
+										</p>
+									)}
+									<div class="me-service__links">
+										{value.cta_label && <a class="me-link" href={value.cta_url || "#book"}>{value.cta_label}<span class="me-sr"> ({service.data.title})</span></a>}
+										<a class="me-link me-link--quiet" href={`/products/${service.id}`}>Details<span class="me-sr"> about {service.data.title}</span></a>
+									</div>
+								</div>
+							</div>
+						</li>
+					))}
+				</ol>
+			</div>
+		</div>
+	</section>
+)}

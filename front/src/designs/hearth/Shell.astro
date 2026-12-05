@@ -1,0 +1,139 @@
+---
+/**
+ * Hearth's frame: a floating rounded header bar with the call to action, a full-screen
+ * tomato menu on phones, and a deep green footer with a wavy edge and the name set big.
+ */
+import type { ShellProps } from "../index";
+import Arrow from "./parts/Arrow.astro";
+import Star from "./parts/Star.astro";
+import Sticker from "./parts/Sticker.astro";
+
+type Props = ShellProps;
+const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const cta = buttons[0];
+const base = (url: string) => url.split("#")[0] || "/";
+const active = (url: string) => (url.includes("#") ? false : url === "/" ? path === "/" : path.startsWith(base(url)));
+// The footer name is set as big as it can be; long names get a smaller size so they never overflow.
+const markSize = Math.max(3.2, Math.min(15, 150 / Math.max(6, siteTitle.length)));
+---
+
+<a href="#main" class="he-skip">Skip to content</a>
+<header class="he-header" data-he-header>
+	<nav class="he-nav" aria-label="Main">
+		<a href="/" class="he-logo" aria-label={`${siteTitle}, home`}>
+			{siteLogo ? (
+				<img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} />
+			) : (
+				<>
+					<Star class="he-logo__star" />
+					<span>{siteTitle}</span>
+				</>
+			)}
+		</a>
+		<ul class="he-nav__links" role="list">
+			{nav.map((item) => (
+				<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+			))}
+		</ul>
+		<div class="he-nav__end">
+			{cta && (
+				<a class="he-btn he-btn--brand he-btn--sm he-nav__cta" href={cta.url} target={cta.target ?? undefined}>
+					<span>{cta.label}</span>
+					<Arrow />
+				</a>
+			)}
+			<button class="he-burger" type="button" aria-expanded="false" aria-controls="he-menu" data-he-burger>
+				<span class="he-burger__line"></span><span class="he-burger__line"></span>
+				<span class="he-sr">Menu</span>
+			</button>
+		</div>
+	</nav>
+	<div class="he-menu" id="he-menu" hidden data-he-menu>
+		<ul role="list">
+			{nav.map((item, index) => (
+				<li style={`--i:${index}`}><a href={item.url} target={item.target ?? undefined}>{item.label}</a></li>
+			))}
+		</ul>
+		{cta && (
+			<a class="he-btn he-btn--light he-menu__cta" href={cta.url} style={`--i:${nav.length}`}>
+				<span>{cta.label}</span>
+				<Arrow />
+			</a>
+		)}
+		{siteTagline && <p class="he-menu__tag">{siteTagline}</p>}
+		<Sticker text={siteTitle} tone="sun" class="he-menu__sticker" />
+	</div>
+</header>
+
+<main id="main" tabindex="-1" class="he-main">
+	<slot />
+</main>
+
+<footer class="he-footer">
+	<div class="he-footer__inner">
+		<div class="he-footer__top">
+			<div class="he-footer__intro">
+				<p class="he-footer__name">{siteTitle}</p>
+				{siteTagline && <p class="he-footer__tag">{siteTagline}</p>}
+				{cta && (
+					<a class="he-btn he-btn--sun" href={cta.url} target={cta.target ?? undefined}>
+						<span>{cta.label}</span>
+						<Arrow />
+					</a>
+				)}
+			</div>
+			<div class="he-footer__cols">
+				{footerColumns.map((column) => (
+					<div>
+						{column.heading && <p class="he-footer__head">{column.heading}</p>}
+						<ul role="list">{column.items.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+					</div>
+				))}
+				{footerColumns.length === 0 && nav.length > 0 && (
+					<div>
+						<p class="he-footer__head">Find your way</p>
+						<ul role="list">{nav.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+					</div>
+				)}
+			</div>
+		</div>
+		<p class="he-footer__mark" aria-hidden="true" style={`--he-mark:${markSize.toFixed(2)}vw`}>
+			<span>{siteTitle}</span>
+			<Star class="he-footer__star" kind="burst" />
+		</p>
+		<div class="he-footer__base">
+			<span>© {year} {siteTitle}</span>
+			<a href="#main">Back to the top ↑</a>
+		</div>
+	</div>
+</footer>
+
+<script>
+	// Header lifts once the page has scrolled; the phone menu opens and closes; only one
+	// Call / Directions bar is kept when a page has more than one Visit section.
+	const header = document.querySelector<HTMLElement>("[data-he-header]");
+	const burger = document.querySelector<HTMLButtonElement>("[data-he-burger]");
+	const menu = document.querySelector<HTMLElement>("[data-he-menu]");
+	if (header) {
+		const onScroll = () => header.classList.toggle("is-scrolled", scrollY > 16);
+		onScroll();
+		addEventListener("scroll", onScroll, { passive: true });
+	}
+	if (burger && menu) {
+		const set = (open: boolean) => {
+			burger.setAttribute("aria-expanded", String(open));
+			menu.hidden = !open;
+			document.documentElement.classList.toggle("he-menu-open", open);
+			if (open) menu.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+		};
+		burger.addEventListener("click", () => set(menu.hidden));
+		menu.addEventListener("click", (event) => (event.target as HTMLElement).closest("a") && set(false));
+		addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && !menu.hidden) {
+				set(false);
+				burger.focus();
+			}
+		});
+	}
+	document.querySelectorAll(".he-bar").forEach((bar, index) => index > 0 && bar.remove());
+</script>

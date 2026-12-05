@@ -1,0 +1,80 @@
+---
+/**
+ * The booking panel on the brand colour: headline and the booking button, then phone, email,
+ * address (with a map search link) and hours as a timetable. Every detail disappears when empty.
+ */
+import Mark from "../Mark.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
+const mail = value.email ? `mailto:${value.email}` : null;
+const bookUrl = value.cta_url || mail || tel;
+const addressLines = String(value.address ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+const mapUrl = addressLines.length ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLines.join(", "))}` : null;
+// "Monday to Friday: 8am to 7pm" becomes a row with the day and the time; other lines stay whole.
+const hours = String(value.hours ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+	const at = line.indexOf(": ");
+	return at > 0 ? { day: line.slice(0, at), time: line.slice(at + 2) } : { day: line, time: "" };
+});
+const details = [value.phone, value.email, addressLines.length, hours.length].filter(Boolean).length;
+---
+
+<section id={value.anchor_id || undefined} class="me-booking">
+	<div class="me-booking__panel">
+		<Mark class="me-booking__mark" />
+		<div class="me-booking__top">
+			<div class="me-booking__intro">
+				{value.eyebrow && <p class="me-eyebrow me-eyebrow--light">{value.eyebrow}</p>}
+				<h2 class="me-booking__title" data-me-reveal>{value.headline}</h2>
+				{value.text && <p class="me-booking__text">{value.text}</p>}
+			</div>
+			{value.cta_label && bookUrl && (
+				<div class="me-booking__action">
+					<a class="me-btn me-btn--light me-btn--lg" href={bookUrl}>
+						<span>{value.cta_label}</span>
+						<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+					</a>
+					{value.note && <p class="me-booking__note">{value.note}</p>}
+				</div>
+			)}
+		</div>
+		{details > 0 && (
+			<dl class="me-booking__details" style={`--n:${details}`}>
+				{value.phone && (
+					<div class="me-detail" data-me-rise>
+						<dt>Call</dt>
+						<dd><a class="me-detail__big me-num" href={tel!}>{value.phone}</a></dd>
+					</div>
+				)}
+				{value.email && (
+					<div class="me-detail" data-me-rise>
+						<dt>Write</dt>
+						<dd><a class="me-detail__big me-detail__email" href={mail!}>{value.email}</a></dd>
+					</div>
+				)}
+				{addressLines.length > 0 && (
+					<div class="me-detail" data-me-rise>
+						<dt>Visit</dt>
+						<dd>
+							<address class="me-detail__address">{addressLines.map((line) => <span>{line}</span>)}</address>
+							<a class="me-link me-link--light" href={mapUrl!} target="_blank" rel="noopener">Open in Maps<span class="me-sr"> (opens in a new tab)</span></a>
+						</dd>
+					</div>
+				)}
+				{hours.length > 0 && (
+					<div class="me-detail me-detail--hours" data-me-rise>
+						<dt>Hours</dt>
+						<dd>
+							<ul class="me-hours" role="list">
+								{hours.map((row) => (
+									<li><span>{row.day}</span>{row.time && <span class="me-hours__time me-num">{row.time}</span>}</li>
+								))}
+							</ul>
+						</dd>
+					</div>
+				)}
+			</dl>
+		)}
+		{!value.cta_label && value.note && <p class="me-booking__note me-booking__note--end">{value.note}</p>}
+	</div>
+</section>

@@ -1,0 +1,31 @@
+---
+/** A band that curves across the page; its words travel along the curve while scrolling
+ * (motion.ts moves them; without it they sit still, readable). Two stickers ride on it. */
+import Sticker from "../parts/Sticker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const text = String(value.text ?? "").trim();
+const id = `he-r-${Math.random().toString(36).slice(2, 9)}`;
+const unit = text ? `${text} ✦ ` : "";
+// Enough repeats to cover the curve twice over, so the words never run out while moving.
+const ring = unit ? unit.repeat(Math.max(3, Math.ceil(220 / unit.length))) : "";
+const curve = "M-200 150 C 100 30, 360 30, 620 120 S 1120 250, 1400 140 S 1700 40, 1900 110";
+---
+
+{text && (
+	<section id={value.anchor_id || undefined} class="he-ribbon" data-he-ribbon>
+		<p class="he-sr">{text}</p>
+		<div class="he-ribbon__stage" aria-hidden="true">
+			<svg class="he-ribbon__svg" viewBox="0 0 1440 280" preserveAspectRatio="xMidYMid meet">
+				<path class="he-ribbon__band" d={curve} />
+				<path class="he-ribbon__stitch" d={curve} />
+				<path id={id} d={curve} fill="none" />
+				<text class="he-ribbon__text" dy="0.34em">
+					<textPath href={`#${id}`} startOffset="-2%" data-he-ribbon-text>{ring}</textPath>
+				</text>
+			</svg>
+			{value.sticker_1 && <Sticker text={value.sticker_1} tone="sun" class="he-ribbon__sticker he-ribbon__sticker--a" />}
+			{value.sticker_2 && <Sticker text={value.sticker_2} tone="green" class="he-ribbon__sticker he-ribbon__sticker--b" />}
+		</div>
+	</section>
+)}

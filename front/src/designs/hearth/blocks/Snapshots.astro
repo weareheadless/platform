@@ -1,0 +1,36 @@
+---
+/** A pin board of tilted, taped photos with short captions. */
+import { Image } from "emdash/ui";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const items = (value.items ?? []).filter((item: any) => item?.image);
+const tilts = [-4, 3, -2, 4.5, -3.5, 2];
+---
+
+{items.length > 0 && (
+	<section id={value.anchor_id || undefined} class="he-section he-band he-band--chalk he-snaps">
+		{(value.eyebrow || value.headline) && (
+			<header class="he-head he-head--center">
+				<div class="he-head__text">
+					{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+					{value.headline && <h2 class="he-h2" data-he-rise>{value.headline}</h2>}
+				</div>
+				<p class="he-head__end he-meta" aria-hidden="true">{String(items.length).padStart(2, "0")} photographs</p>
+			</header>
+		)}
+		<ul class="he-snaps__board" role="list" tabindex="0" aria-label={value.headline || "Photos"}>
+			{items.map((item: any, index: number) => (
+				<li class="he-snap" style={`--tilt:${tilts[index % tilts.length]}deg;--i:${index}`} data-he-rise-card>
+					<figure>
+						<span class="he-snap__tape" aria-hidden="true"></span>
+						<Image image={item.image} alt={item.image.alt ?? item.caption ?? ""} width={640} height={760} sizes="(max-width: 900px) 70vw, 22vw" class="he-snap__img" />
+						<figcaption>
+							<span class="he-snap__plate">{String(index + 1).padStart(2, "0")}</span>
+							{item.caption && <span class="he-snap__cap">{item.caption}</span>}
+						</figcaption>
+					</figure>
+				</li>
+			))}
+		</ul>
+	</section>
+)}

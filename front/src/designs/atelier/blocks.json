@@ -1,0 +1,514 @@
+[
+	{
+		"slug": "atelier_hero",
+		"label": "Atelier · Hero reel",
+		"description": "Full-screen photos that melt into one another as visitors scroll, with a headline on each. 2 to 4 slides.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "slides",
+						"label": "Slides",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "image",
+									"label": "Photo",
+									"type": "image",
+									"required": true
+								},
+								{
+									"slug": "eyebrow",
+									"label": "Small label",
+									"type": "string"
+								},
+								{
+									"slug": "headline",
+									"label": "Headline (short: 3 to 7 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "text",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_label",
+						"label": "Second link text",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_url",
+						"label": "Second link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_marquee",
+		"label": "Atelier · Marquee",
+		"description": "A slow ribbon of short words or promises that moves with the scroll.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "items",
+						"label": "Words",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 3,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "text",
+									"label": "Text (1 to 4 words)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_products",
+		"label": "Atelier · Featured products",
+		"description": "Products from the Products & services collection, in an editorial grid; the first one is large.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "limit",
+						"label": "How many (4 looks best)",
+						"type": "integer"
+					},
+					{
+						"slug": "link_label",
+						"label": "Link to the shop (e.g. Shop all)",
+						"type": "string"
+					},
+					{
+						"slug": "link_url",
+						"label": "Shop link (e.g. /shop)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_story",
+		"label": "Atelier · Story",
+		"description": "A large photo that opens as it scrolls in, beside the maker's story.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "body",
+						"label": "Story (two short paragraphs, blank line between)",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Large photo",
+						"type": "image",
+						"required": true
+					},
+					{
+						"slug": "image_small",
+						"label": "Small overlapping photo",
+						"type": "image"
+					},
+					{
+						"slug": "signature",
+						"label": "Signature (a name)",
+						"type": "string"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Link text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_lookbook",
+		"label": "Atelier · Lookbook",
+		"description": "A horizontal gallery that slides sideways while visitors scroll down.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "items",
+						"label": "Photos",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 3,
+							"maxItems": 8,
+							"subFields": [
+								{
+									"slug": "image",
+									"label": "Photo",
+									"type": "image",
+									"required": true
+								},
+								{
+									"slug": "caption",
+									"label": "Caption",
+									"type": "string"
+								},
+								{
+									"slug": "url",
+									"label": "Link (optional)",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_promises",
+		"label": "Atelier · Promises",
+		"description": "Three or four short promises (shipping, returns, handmade…).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "items",
+						"label": "Promises",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 2,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "title",
+									"label": "Title (2 to 4 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "text",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_journal",
+		"label": "Atelier · Journal",
+		"description": "The latest posts from the Blog collection (hidden while the blog is empty).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "limit",
+						"label": "How many (3)",
+						"type": "integer"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_questions",
+		"label": "Atelier · Questions",
+		"description": "Questions and answers from the Questions collection.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_contact",
+		"label": "Atelier · Contact",
+		"description": "A large closing statement with the ways to reach the business.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "email",
+						"label": "Email",
+						"type": "string"
+					},
+					{
+						"slug": "phone",
+						"label": "Phone",
+						"type": "string"
+					},
+					{
+						"slug": "address",
+						"label": "Address",
+						"type": "text"
+					},
+					{
+						"slug": "hours",
+						"label": "Opening hours",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "image",
+						"label": "Photo",
+						"type": "image"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "atelier_shop",
+		"label": "Atelier · Shop",
+		"description": "The whole catalogue from Products & services, with a count and filters by badge.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#shop)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	}
+]

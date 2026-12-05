@@ -3,7 +3,8 @@
  * after it uploads a release (packages/sites, syncSiteSchema).
  *
  * Additive only, and never touches what the owner made:
- * - the seed's collections, fields, block types and menus are applied with "skip", so
+ * - the seed's collections, fields and block types are applied with "skip" (never its menus
+ *   or settings: those are the owner's), so
  *   anything that exists is kept and only what is missing is created;
  * - seed content is added only for collections this sync created (for example the
  *   "code" collection's "site" entry), never for existing ones, so a page the owner
@@ -59,7 +60,11 @@ async function sync(db: Parameters<typeof applySeed>[0]): Promise<Response> {
 	const blockTypes = new BlockTypeRegistry(db);
 	const blockTypesBefore = new Set((await blockTypes.listBlockTypes()).map((blockType: { slug: string }) => blockType.slug));
 
-	const schema = await applySeed(db, { ...seed, content: {} } as SeedFile, { onConflict: "skip", skipMediaDownload: true });
+	// Schema only. EmDash's seeding rewrites every menu's items even with "skip", and fills
+	// settings an owner left empty, so a sync that passed the whole seed reset owners' menus
+	// to the template's on every release. The owner's menus and settings are theirs.
+	const schemaOnly = { $schema: seed.$schema, version: seed.version, collections: seed.collections, blockTypes: seed.blockTypes } as SeedFile;
+	const schema = await applySeed(db, schemaOnly, { onConflict: "skip", skipMediaDownload: true });
 
 	const created = (seed.collections ?? []).map((collection) => collection.slug).filter((slug) => !before.has(slug));
 	let content = null;

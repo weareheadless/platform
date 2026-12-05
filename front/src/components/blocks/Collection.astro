@@ -1,0 +1,69 @@
+---
+/**
+ * "From your content": a section that shows a content collection. Questions and testimonials
+ * use the FAQ and testimonial designs; products and posts are cards linking to their pages.
+ * With nothing published yet, the section shows nothing to visitors.
+ */
+import { Image } from "emdash/ui";
+import { entriesOf, LISTABLE, type Listable } from "../../utils/collections";
+import FAQ from "./FAQ.astro";
+import Testimonials from "./Testimonials.astro";
+
+const { value, blockKey } = Astro.props as { value: Record<string, any>; blockKey?: string };
+const source = (value.source in LISTABLE ? value.source : "products") as Listable;
+const entries = await entriesOf(source, value.limit);
+const base = LISTABLE[source];
+const intro = value.headline || value.subheadline || value.eyebrow;
+---
+
+{
+	entries.length === 0 ? null : source === "faqs" ? (
+		<FAQ value={{ headline: value.headline, subheadline: value.subheadline, anchor_id: value.anchor_id, items: entries.map((e) => ({ question: e.data.title, answer: e.data.answer ?? "" })) } as never} blockKey={blockKey ?? "faq"} />
+	) : source === "testimonials" ? (
+		<Testimonials value={{ headline: value.headline, anchor_id: value.anchor_id, testimonials: entries.map((e) => ({ quote: e.data.quote ?? "", author: e.data.title, role: e.data.detail ?? "" })) } as never} />
+	) : (
+		<section id={value.anchor_id || undefined} class="container section collection">
+			{intro && (
+				<header class="collection__intro">
+					{value.eyebrow && <p class="eyebrow">{value.eyebrow}</p>}
+					{value.headline && <h2 class="section-headline">{value.headline}</h2>}
+					{value.subheadline && <p class="collection__sub">{value.subheadline}</p>}
+				</header>
+			)}
+			<ul class="collection__grid" role="list">
+				{entries.map((entry) => {
+					const photo = source === "posts" ? entry.data.cover : entry.data.image;
+					const text = source === "posts" ? entry.data.excerpt : entry.data.summary;
+					return (
+						<li class="card collection__card">
+							<a href={`${base}/${entry.id}`} class="collection__link">
+								{photo && <Image image={photo} alt={photo.alt ?? ""} width={640} height={420} class="collection__photo" sizes="(max-width: 700px) 100vw, 33vw" />}
+								<span class="collection__body">
+									<span class="collection__title">{entry.data.title}</span>
+									{text && <span class="collection__text">{text}</span>}
+									{source === "products" && entry.data.price && <span class="collection__price">{entry.data.price}</span>}
+								</span>
+							</a>
+						</li>
+					);
+				})}
+			</ul>
+			{value.link_label && base && <p class="collection__more"><a href={base} class="btn btn-secondary">{value.link_label}</a></p>}
+		</section>
+	)
+}
+
+<style>
+	.collection__intro { max-width: 60ch; margin-block-end: clamp(28px, 4vw, 48px); }
+	.collection__sub { margin-block-start: 16px; color: var(--color-text-secondary); text-wrap: pretty; }
+	.collection__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: clamp(14px, 2vw, 24px); padding: 0; margin: 0; list-style: none; }
+	.collection__card { padding: 0; overflow: hidden; border-radius: var(--radius-lg); }
+	.collection__link { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }
+	.collection__photo { width: 100%; aspect-ratio: 16 / 10.5; height: auto; object-fit: cover; transition: transform 0.8s cubic-bezier(0.32, 0.72, 0, 1); }
+	.collection__link:hover .collection__photo { transform: scale(1.03); }
+	.collection__body { display: grid; gap: 8px; padding: 20px 22px 24px; }
+	.collection__title { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.2; }
+	.collection__text { color: var(--color-text-secondary); font-size: 0.95rem; }
+	.collection__price { font-weight: 600; margin-block-start: 4px; }
+	.collection__more { margin-block-start: 32px; }
+</style>

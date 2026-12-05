@@ -1,0 +1,78 @@
+---
+/**
+ * The opening: a restrained condensed headline beside a tall photo on a warm field, a small
+ * spinning stamp, and an optional countdown to the next drop (the date shows as text without JS).
+ */
+import { Image } from "emdash/ui";
+import Btn from "../parts/Btn.astro";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const match = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(value.drop_date ?? "").trim());
+const drop = match ? { iso: `${match[1]}-${match[2]}-${match[3]}T${match[4] ?? "00"}:${match[5] ?? "00"}`, text: new Date(Date.UTC(+match[1]!, +match[2]! - 1, +match[3]!)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) + (match[4] ? ` · ${match[4]}:${match[5]}` : "") } : null;
+const sticker = String(value.sticker ?? "").trim();
+const ring = sticker ? `${sticker} • `.repeat(Math.max(2, Math.ceil(30 / (sticker.length + 3)))) : "";
+const words = String(value.headline ?? "").trim().split(/\s+/).filter(Boolean);
+const hl = value.highlight ? words.findIndex((word) => word.toLowerCase().replace(/[^\p{L}]/gu, "") === String(value.highlight).toLowerCase().replace(/[^\p{L}]/gu, "")) : -1;
+---
+
+<section id={value.anchor_id || undefined} class="vo-hero" data-vo-hero>
+	<div class="vo-hero__copy">
+		<div class="vo-hero__top">
+			<Kicker number={value.number} label={value.eyebrow} />
+		</div>
+		<h1 class="vo-hero__title" data-vo-hero-title>
+			{words.map((word, index) => (<><span class:list={["vo-w", { "vo-w--hl": index === hl }]}><span>{word}</span></span>{index < words.length - 1 && " "}</>))}
+		</h1>
+		<div class="vo-hero__foot">
+			{value.text && <p class="vo-hero__text">{value.text}</p>}
+			{(value.side_text || value.drop_label) && <p class="vo-hero__meta"><span>{value.side_text}</span>{value.sticker && <span>{value.sticker}</span>}</p>}
+			<div class="vo-hero__actions">
+				{value.cta_label && <Btn href={value.cta_url || "/shop"} label={value.cta_label} size="lg" />}
+				{value.secondary_label && <a class="vo-link" href={value.secondary_url || "#"}>{value.secondary_label}</a>}
+			</div>
+			{drop && (
+				<div class="vo-drop" data-vo-drop={drop.iso}>
+					<p class="vo-drop__label">{value.drop_label || "Next drop in"}</p>
+					<p class="vo-drop__time" data-vo-drop-time><time datetime={drop.iso}>{drop.text}</time></p>
+				</div>
+			)}
+		</div>
+	</div>
+	<div class="vo-hero__media">
+		<div class="vo-hero__frame">
+			{value.image && <Image image={value.image} alt={value.image.alt ?? ""} width={1400} height={1750} sizes="(max-width: 960px) 100vw, 45vw" class="vo-hero__img" loading="eager" fetchpriority="high" data-vo-hero-img />}
+			{value.image_label && <span class="vo-hero__cap">{value.image_label}</span>}
+		</div>
+		{sticker && (
+			<div class="vo-sticker" aria-hidden="true">
+				<svg viewBox="0 0 200 200" class="vo-sticker__ring"><defs><path id="vo-ring" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0" /></defs><text><textPath href="#vo-ring" textLength="502">{ring}</textPath></text></svg>
+				<svg class="vo-sticker__bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4 14h7l-1.5 8L20 10h-7l.5-8z" fill="currentColor" /></svg>
+			</div>
+		)}
+	</div>
+</section>
+
+<script>
+	// The countdown ticks once a second (text only, nothing moves); "Out now" once the date passed.
+	for (const box of document.querySelectorAll<HTMLElement>("[data-vo-drop]")) {
+		const target = new Date(box.dataset.voDrop!).getTime();
+		const out = box.querySelector<HTMLElement>("[data-vo-drop-time]");
+		if (!out || Number.isNaN(target)) continue;
+		const pad = (n: number) => String(n).padStart(2, "0");
+		const tick = () => {
+			const left = Math.max(0, target - Date.now());
+			if (left === 0) {
+				out.textContent = "Out now";
+				box.classList.add("is-live");
+				return false;
+			}
+			const s = Math.floor(left / 1000);
+			out.innerHTML = `<span>${pad(Math.floor(s / 86400))}<i>d</i></span><span>${pad(Math.floor((s % 86400) / 3600))}<i>h</i></span><span>${pad(Math.floor((s % 3600) / 60))}<i>m</i></span><span>${pad(s % 60)}<i>s</i></span>`;
+			return true;
+		};
+		if (tick()) {
+			const timer = setInterval(() => tick() || clearInterval(timer), 1000);
+		}
+	}
+</script>

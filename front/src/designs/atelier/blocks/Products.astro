@@ -1,0 +1,46 @@
+---
+/** Featured products: an editorial grid, the first one large; the second photo shows on hover. */
+import { Image } from "emdash/ui";
+import { entriesOf } from "../../../utils/collections";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const products = await entriesOf("products", value.limit || 4);
+---
+
+{products.length > 0 && (
+	<section id={value.anchor_id || undefined} class="at-section at-products">
+		<header class="at-head">
+			<span class="at-rule" aria-hidden="true"><span>✦</span></span>
+			<div>
+				{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
+				{value.headline && <h2 class="at-h2" data-at-reveal>{value.headline}</h2>}
+			</div>
+			<div class="at-head__end">
+				{value.text && <p class="at-muted">{value.text}</p>}
+				{value.link_label && <a class="at-link" href={value.link_url || "/shop"}>{value.link_label}</a>}
+			</div>
+		</header>
+		<ul class="at-products__grid" role="list">
+			{products.map((product, index) => (
+				<li class:list={["at-card", { "at-card--feature": index === 0 }]} data-at-rise>
+					<a href={`/products/${product.id}`} class="at-card__link">
+						<span class="at-card__media">
+							{product.data.image && <Image image={product.data.image} alt={product.data.image.alt ?? product.data.title} width={index === 0 ? 1400 : 900} height={index === 0 ? 1750 : 1125} sizes={index === 0 ? "(max-width: 760px) 100vw, 50vw" : "(max-width: 760px) 100vw, 25vw"} class="at-card__img" />}
+							{product.data.image_2 && <Image image={product.data.image_2} alt="" width={900} height={1125} sizes="(max-width: 760px) 100vw, 25vw" class="at-card__img at-card__img--alt" />}
+							{product.data.badge && <span class="at-badge">{product.data.badge}</span>}
+							<span class="at-card__no" aria-hidden="true">N° {String(index + 1).padStart(2, "0")}</span>
+						</span>
+						<span class="at-card__meta">
+							<span class="at-card__title">{product.data.title}</span>
+							<span class="at-card__price">
+								{product.data.compare_at && <s>{product.data.compare_at}</s>}
+								{product.data.price}
+							</span>
+						</span>
+						{index === 0 && product.data.summary && <span class="at-card__summary">{product.data.summary}</span>}
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+)}

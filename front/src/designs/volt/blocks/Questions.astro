@@ -1,0 +1,27 @@
+---
+/** Questions from the Questions collection: a sticky title beside a quiet accordion. */
+import { entriesOf } from "../../../utils/collections";
+import { toParagraphs } from "../../../utils/text";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const faqs = await entriesOf("faqs");
+---
+
+{faqs.length > 0 && (
+	<section id={value.anchor_id || undefined} class="vo-section vo-section--stone vo-questions">
+		<header class="vo-questions__head">
+			<Kicker number={value.number} label={value.eyebrow} />
+			{value.headline && <h2 class="vo-h2" data-vo-reveal>{value.headline}</h2>}
+			{value.text && <p class="vo-muted">{value.text}</p>}
+		</header>
+		<div class="vo-questions__list">
+			{faqs.map((faq) => (
+				<details class="vo-q" name="vo-faq">
+					<summary><span>{faq.data.title}</span><span class="vo-q__icon" aria-hidden="true"></span></summary>
+					<div class="vo-q__answer">{toParagraphs(faq.data.answer ?? "").map((p) => <p>{p}</p>)}</div>
+				</details>
+			))}
+		</div>
+	</section>
+)}

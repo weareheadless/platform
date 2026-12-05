@@ -1,0 +1,13 @@
+---
+/** A numbered section index, a hairline, then a small-caps label: the page's quiet backbone. */
+type Props = { number?: string; label?: string; light?: boolean };
+const { number, label, light } = Astro.props;
+---
+
+{(number || label) && (
+	<p class:list={["vo-kicker", light && "vo-kicker--light"]}>
+		{number && <span class="vo-kicker__num">{number}</span>}
+		<span class="vo-kicker__rule" aria-hidden="true"></span>
+		{label && <span class="vo-kicker__label">{label}</span>}
+	</p>
+)}
