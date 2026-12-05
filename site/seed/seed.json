@@ -813,6 +813,68 @@
 					]
 				}
 			]
+		},
+		{
+			"slug": "marketing_collection",
+			"label": "From your content",
+			"description": "Shows items from one of your content collections: products and services, blog posts, testimonials or questions. The items are edited in Content; this section only arranges them.",
+			"icon": "stack",
+			"category": "Marketing",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "source",
+							"label": "Collection",
+							"type": "select",
+							"required": true,
+							"validation": {
+								"options": [
+									"products",
+									"posts",
+									"testimonials",
+									"faqs"
+								]
+							}
+						},
+						{
+							"slug": "headline",
+							"label": "Headline",
+							"type": "string"
+						},
+						{
+							"slug": "subheadline",
+							"label": "Second sentence",
+							"type": "text"
+						},
+						{
+							"slug": "eyebrow",
+							"label": "Label above headline",
+							"type": "string"
+						},
+						{
+							"slug": "limit",
+							"label": "How many to show (empty for all)",
+							"type": "integer"
+						},
+						{
+							"slug": "link_label",
+							"label": "Link to the full list (e.g. All posts; empty for none)",
+							"type": "string"
+						},
+						{
+							"slug": "anchor_id",
+							"label": "Section ID (lowercase, for links like /#pricing)",
+							"type": "string",
+							"validation": {
+								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+							}
+						}
+					]
+				}
+			]
 		}
 	],
 	"collections": [
@@ -851,12 +913,14 @@
 							"marketing_cta",
 							"marketing_contact",
 							"marketing_text",
-							"marketing_custom"
+							"marketing_custom",
+							"marketing_collection"
 						],
 						"maxItems": 20
 					}
 				}
-			]
+			],
+			"hidden": true
 		},
 		{
 			"slug": "theme",
@@ -998,6 +1062,136 @@
 					"slug": "body_end_html",
 					"label": "HTML at the end of <body> (scripts)",
 					"type": "text"
+				}
+			]
+		},
+		{
+			"slug": "products",
+			"label": "Products & services",
+			"labelSingular": "Product or service",
+			"description": "What you sell or offer. Each one gets its own page and appears wherever the site lists them.",
+			"urlPattern": "/products/{slug}",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview",
+				"seo"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Name",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "summary",
+					"label": "Short description (shown on cards)",
+					"type": "text"
+				},
+				{
+					"slug": "price",
+					"label": "Price, as you want it shown (e.g. From $90). Empty shows no price",
+					"type": "string"
+				},
+				{
+					"slug": "image",
+					"label": "Photo",
+					"type": "image"
+				},
+				{
+					"slug": "body",
+					"label": "Full description",
+					"type": "portableText"
+				}
+			]
+		},
+		{
+			"slug": "posts",
+			"label": "Blog",
+			"labelSingular": "Post",
+			"description": "Articles and news.",
+			"urlPattern": "/blog/{slug}",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview",
+				"seo"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "excerpt",
+					"label": "Summary (shown on cards)",
+					"type": "text"
+				},
+				{
+					"slug": "cover",
+					"label": "Cover photo",
+					"type": "image"
+				},
+				{
+					"slug": "body",
+					"label": "Article",
+					"type": "portableText"
+				}
+			]
+		},
+		{
+			"slug": "testimonials",
+			"label": "Testimonials",
+			"labelSingular": "Testimonial",
+			"description": "What real customers said. Only add words a customer actually wrote or said.",
+			"supports": [
+				"drafts",
+				"revisions"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Customer's name",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "quote",
+					"label": "What they said",
+					"type": "text",
+					"required": true
+				},
+				{
+					"slug": "detail",
+					"label": "Their role, company or town (optional)",
+					"type": "string"
+				}
+			]
+		},
+		{
+			"slug": "faqs",
+			"label": "Questions",
+			"labelSingular": "Question",
+			"description": "Questions customers ask, with your answers.",
+			"supports": [
+				"drafts",
+				"revisions"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Question",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "answer",
+					"label": "Answer (leave a blank line between paragraphs)",
+					"type": "text",
+					"required": true
 				}
 			]
 		}

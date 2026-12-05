@@ -103,7 +103,9 @@ export default defineConfig({
 			// The content manager only: pages, posts, media, categories. Design, code, menus and the
 			// rest belong to the webmaster chat in app.weareheadless.com.
 			admin: {
-				siteName: "Content",
+				siteName: "weareheadless",
+				logo: "/wh-mark.svg",
+				favicon: "/wh-mark.svg",
 				footerLabel: false,
 				hiddenNavItems: ["calendar", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
 			},

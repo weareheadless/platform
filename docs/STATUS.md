@@ -4,6 +4,26 @@ Updated 2026-12-05 (after `752c133`). The working state for whoever continues. P
 rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was decided, what
 is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
 
+## Headless content model (release `01deefaeca16`)
+
+- The CMS (EmDash, Content tab) holds content only: collections `products` (Products &
+  services: title, summary, price as written, image, body; pages /products, /products/<slug>),
+  `posts` (Blog: /blog, /blog/<slug>), `testimonials` (name, quote, detail), `faqs` (Questions),
+  plus Media and categories. `pages`, `theme`, `code` are hidden: layout, look and code are the
+  AI's. Section `marketing_collection` ("From your content", source products/posts/
+  testimonials/faqs) shows a collection on a page (`blocks/Collection.astro`, reuses the FAQ and
+  testimonial designs; nothing shows while a collection is empty).
+- First build adds a "catalogue" helper in parallel: creates products/services and questions
+  from the owner's own words only (no invented prices, never testimonials or posts), with one
+  looked-at photo each, published as soon as created; writers place collection sections.
+  Measured on a new bakery: 6 products, 5 questions, home shows them.
+- EmDash branded: name "weareheadless", logo `/wh-mark.svg`, forced dark, brand colours via CSS
+  variables injected by `src/worker.ts` (HTMLRewriter on /_emdash/admin).
+- Fixed: `wh-schema-sync` had silently failed on some sites before (that is why the owner's own
+  site still showed Theme/Code); block select fields need `validation.options`. update-sites
+  prints FAILED per site: always read its output.
+- Remaining EmDash noise: "Staging" badge, "All bylines" filter, version label.
+
 ## Shell v2 and the content manager
 
 - App shell (`app/layout.tsx`, `components/section-nav.tsx`): 76 px icon rail (Website, Content,

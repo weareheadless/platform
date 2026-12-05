@@ -27,7 +27,7 @@ export default async function ContentPage({ params }: { params: Promise<{ custom
       <div className="toolbar">
         <div className="toolbar-text">
           <strong>Your content</strong>
-          <span className="muted">Pages, posts, photos and categories, by hand. For design, layout and anything else, ask your AI webmaster in Website.</span>
+          <span className="muted">Products and services, blog posts, testimonials, questions and photos. Your site shows them; for design and layout, ask your AI webmaster in Website.</span>
         </div>
         <a className="chip" href={`/c/${customerId}/editor`} target="_blank" rel="noreferrer">
           New tab <Icon name="external" size={14} />

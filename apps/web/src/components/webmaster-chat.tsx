@@ -64,11 +64,16 @@ export function WebmasterChat({
             <p className="chat-body">{message.body}</p>
             {message.role === "assistant" && message.cards.length ? (
               <div className="chat-changes">
-                {message.cards.map((card) => (
+                {message.cards.slice(0, 4).map((card) => (
                   <span key={`${card.collection}:${card.id}`} className="chat-change">
                     ✓ {card.title}
                   </span>
                 ))}
+                {message.cards.length > 4 ? (
+                  <span className="chat-change" title={message.cards.slice(4).map((card) => card.title).join(", ")}>
+                    +{message.cards.length - 4} more
+                  </span>
+                ) : null}
                 {message === undoable && !working ? <ActionButton action={undoTurnAction.bind(null, customerId, message.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
               </div>
             ) : null}

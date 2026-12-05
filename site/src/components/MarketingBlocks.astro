@@ -2,6 +2,7 @@
 import { Blocks, defineBlockComponents } from "emdash/ui";
 import type { PageContentBlock } from "../../emdash-env";
 import CTA from "./blocks/CTA.astro";
+import Collection from "./blocks/Collection.astro";
 import Contact from "./blocks/Contact.astro";
 import Custom from "./blocks/Custom.astro";
 import FAQ from "./blocks/FAQ.astro";
@@ -33,6 +34,7 @@ const marketingComponents = defineBlockComponents<PageContentBlock>({
 	marketing_contact: Contact,
 	marketing_text: Text,
 	marketing_custom: Custom,
+	marketing_collection: Collection,
 });
 ---
 

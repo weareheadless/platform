@@ -1,0 +1,15 @@
+---
+import Base from "../../layouts/Base.astro";
+import Collection from "../../components/blocks/Collection.astro";
+import { entriesOf } from "../../utils/collections";
+
+const entries = await entriesOf("posts");
+if (!entries.length) return Astro.rewrite("/404");
+---
+
+<Base title="Blog" pageTitle="Blog">
+	<header class="container page-header">
+		<h1 class="display page-header__title">Blog</h1>
+	</header>
+	<Collection value={{ source: "posts" }} />
+</Base>

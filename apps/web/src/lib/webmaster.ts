@@ -54,6 +54,8 @@ const MAX_IMAGES_PER_TURN = 8;
 const SYSTEM = `You are the webmaster of a small business website. You talk with the owner, who is not technical, and you change their site for them.
 
 How the site works:
+- The site is headless. Its content lives in collections the owner edits by hand in Content: "products" (Products & services: title, summary, price written as the owner states it, image, body), "posts" (Blog: title, excerpt, cover, body), "testimonials" (title = the customer's name, quote, detail) and "faqs" (Questions: title = the question, answer). Pages are yours: they only arrange sections, and the owner never edits them by hand. To show a collection on a page, add a "marketing_collection" section with source products, posts, testimonials or faqs; never retype a collection's items inside a page. Each product and post also has its own page (/products/<slug>, /blog/<slug>) and a list page (/products, /blog); link to those. A collection section with nothing published shows nothing, so it is safe to place.
+- Testimonials are only ever words a real customer said: never create one. Products, questions and posts hold only facts the owner gave you (no invented prices); create them with content_create in their collection.
 - Pages are entries in the "pages" collection. A page's "content" field is a list of blocks (hero, features, text and photo, pricing, FAQ, testimonials, logos, stats, call to action, contact…). Read a page with content_get before changing it, and keep every block you are not asked to change exactly as it is.
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
 - You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
@@ -400,25 +402,25 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
 
 const FIRST_BUILD_CONTEXT = `
 
-This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business. Everything about the site is in the owner's message below (pages with their sections, theme, code, menus, settings), so you don't need to read anything. One of you plans the pages; then one writer per page rewrites it while another sets the look and the menus, all at the same time.`;
+This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business. Everything about the site is in the owner's message below (pages with their sections, theme, code, menus, settings), so you don't need to read anything. One of you plans the pages; then one writer per page rewrites it while another sets the look and the menus, and another fills the content collections (products and services, questions), all at the same time.`;
 
 const LOOK = `${FIRST_BUILD_CONTEXT}
 
 Your part is the look and the menus. Do it in one step, calling the tools together:
 - content_update on the theme ("theme", id "site"): colours, font pairing, corners and motion that fit the business and the feel they asked for (lively for bold or playful, calm otherwise). Keep text readable. You may also set site-wide CSS in the code entry ("code", id "site") if the feel calls for it.
-- menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for.
+- menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for. When the description names products or services, also point one item to /products (the list of what they offer, filled by another helper now).
 - settings_update: the site title (the business name) and a tagline.
 Then answer with one short sentence.`;
 
 const PLANNER = `${FIRST_BUILD_CONTEXT}
 
-Your part is planning the pages. Be quick and brief: the writers are waiting for you. Call assign_pages once: the voice for the whole site in one or two sentences (language, tone, how to address visitors) and a brief for every page in one or two sentences: the page's title, what it is for, and which sections to remove. The writers see the page and the owner's message themselves, so don't repeat them. Use only facts from the owner's message. Sections that need facts you were not given (prices, testimonials, client logos, statistics, team members, awards) are removed, never invented. A page that only makes sense with prices ("Pricing") becomes a page about what they offer, without prices. Ask the writers to replace every template photo (they show buildings and offices) with a fitting one.
+Your part is planning the pages. Be quick and brief: the writers are waiting for you. Call assign_pages once: the voice for the whole site in one or two sentences (language, tone, how to address visitors) and a brief for every page in one or two sentences: the page's title, what it is for, and which sections to remove. The writers see the page and the owner's message themselves, so don't repeat them. Use only facts from the owner's message. Sections that need facts you were not given (prices, testimonials, client logos, statistics, team members, awards) are removed, never invented. A page that only makes sense with prices ("Pricing") becomes a page about what they offer, without prices. Ask the writers to replace every template photo (they show buildings and offices) with a fitting one. What the business sells or offers, and the questions the owner answered, are being put in the "products" and "faqs" collections by another helper: brief the writers to show them with "From your content" sections (marketing_collection, source products or faqs) instead of writing them inline, and to drop the template's testimonials, logos and pricing sections.
 
 Then answer with one short sentence.`;
 
 const SUMMARY = `
 
-The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), and that they can replace the photos with their own later in the editor ("Open the editor", then Media). If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. The owner already sees the new site next to this chat; end by inviting them to ask for any change.`;
+The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), that their products, services and questions are in Content where they can edit them or add more (and add real customer testimonials or blog posts there), and that they can ask you for any change to the design. If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. The owner already sees the new site next to this chat; end by inviting them to ask for any change.`;
 
 const WRITER = `
 
@@ -428,6 +430,7 @@ How to work, in as few steps as possible:
 1. In one step, search a photo for every image field of the sections you keep (one search per image field, in parallel).
 2. In the next step, call content_update once for your page with its complete new "content" list and its title. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results and alt text in the site's language; it is turned into the photo's value for you. Keep each section's "_type", "_version" and "_key"; set every text field in the site's language; follow the section types' fields below (a choice field accepts only its listed options).
 3. Then answer with one short sentence saying what you did, or what you couldn't do.
+What the business offers and its questions are in the "products" and "faqs" collections (another helper is filling them now): show them with a marketing_collection section (source "products" or "faqs", your own headline) rather than writing them inline.
 If photos are unavailable, keep the images that are there and write the page anyway: the text matters most.
 If an update fails, read the error, fix it and send it again.`;
 
@@ -454,6 +457,16 @@ const ASSIGN_PAGES_TOOL = {
   },
 };
 
+const CATALOGUE = `
+This is the first build of a brand-new site. Your part is its content collections; others are writing the pages and the look at the same time.
+In as few steps as possible:
+1. In one step, search one photo for each product or service you will create (parallel searches).
+2. In the next step, call content_create for all of them at once:
+- "products": every product or service the owner's description names. title; summary (one or two sentences, from their words, in their language); price only if they gave one, written as they did; image {"photo_id": "…", "alt": "…"} chosen by looking at the results.
+- "faqs": only questions whose answer is in the description (for example where they work, what is included, how to book). title = the question as a customer would ask it; answer from their words. None if the description answers none.
+Never create testimonials or posts, and never invent a fact. Then answer with one short sentence saying what you created.`;
+
+const CATALOGUE_TOOLS = new Set(["content_create"]);
 const LOOK_TOOLS = new Set(["content_update", "menu_set_items", "settings_update"]);
 const WRITER_TOOLS = new Set(["content_update", "schema_get_block_type"]);
 
@@ -566,6 +579,29 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
     })
     .finally(() => resolvePlan(null));
 
+  // The content collections: products and questions from the owner's own words, live as soon as they exist.
+  const catalogue = runLoop(turn, {
+    label: "catalogue",
+    messages: [
+      { role: "system", content: SYSTEM + CATALOGUE },
+      { role: "user", content: `The owner's description:\n${brief}` },
+    ],
+    tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
+    allowed: CATALOGUE_TOOLS,
+    maxRounds: 4,
+    thinking: "minimal",
+    guard: (name, args) => (name === "content_create" && !["products", "faqs"].includes(String(args.collection)) ? "Your part is the products and faqs collections only." : null),
+  })
+    .then(async (reply) => {
+      await snapshot;
+      await Promise.all([...turn.touched.values()].filter((e) => e.collection === "products" || e.collection === "faqs").map((entry) => goLive(database, site, jwk, turn, entry, author)));
+      return reply;
+    })
+    .catch((error) => {
+      console.error(`[webmaster] ${site.id} catalogue`, error);
+      return "";
+    });
+
   const types = sectionTypes(blockTypes);
   const writing = planned.then((assigned) =>
     assigned
@@ -609,7 +645,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
       : null,
   );
 
-  const [lookReply, , written] = await Promise.all([look, planning, writing]);
+  const [lookReply, , written, catalogueReply] = await Promise.all([look, planning, writing, catalogue]);
   const plan = await planned;
   if (!written || !plan) {
     await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Tell me about your business here and I'll build it.", author, snapshot);
@@ -620,6 +656,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   // The owner's message, written from what happened rather than from the plan.
   const reports = [
     `Look and menus: ${lookReply.trim() || "no report"}`,
+    `Products, services and questions (the owner edits them in Content): ${catalogueReply.trim() || "none created"}`,
     ...written.map((page) => `Page "${page.title}": ${page.done ? "rewritten" : "NOT rewritten, still the template's sample text"}. Writer's report: ${page.report.trim() || "none"}`),
     turn.runPhoto.unavailable ? "Photos: the photo library refused (hourly limit), so sections whose photo was not replaced still show the template's pictures of buildings and offices." : "",
   ].filter(Boolean);

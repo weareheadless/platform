@@ -12,6 +12,23 @@ import { platformAuth } from "./auth/config";
 import { HEADER, verifyPlatformToken } from "./auth/weareheadless";
 
 const SETUP = "/_emdash/api/setup";
+/**
+ * The content manager wears weareheadless's look: always dark, black and glass, cyan focus,
+ * violet actions. EmDash's admin reads its colours from CSS variables, so this only sets them.
+ */
+const ADMIN_LOOK = `<script>try{localStorage.setItem("emdash-theme","dark")}catch(e){}document.documentElement.setAttribute("data-mode","dark")</script>
+<style>
+:root,:root[data-mode=dark]{color-scheme:dark;
+--color-kumo-canvas:#04050a;--color-kumo-base:#0a0d15;--color-kumo-elevated:#10141f;--color-kumo-recessed:#06080d;
+--color-kumo-tint:rgba(255,255,255,.04);--color-kumo-fill:rgba(255,255,255,.06);--color-kumo-interact:rgba(255,255,255,.09);
+--color-kumo-line:rgba(255,255,255,.08);--color-kumo-hairline:rgba(255,255,255,.06);
+--color-kumo-brand:#7d6cf6;--color-kumo-brand-hover:#9d8cff;--color-kumo-focus:#22e6f0;--color-kumo-info:#22e6f0;
+--color-emdash-hover:rgba(255,255,255,.05);--emdash-editor-surface:#0a0d15}
+html,body{background:#04050a!important}
+body{background-image:radial-gradient(40vw 40vw at 90% -10%,rgba(34,230,240,.08),transparent 60%),radial-gradient(40vw 40vw at 0% 110%,rgba(157,140,255,.08),transparent 60%)!important;background-attachment:fixed!important}
+::selection{background:rgba(34,230,240,.3)}
+</style>`;
+
 /** The app shows the owner's site next to the chat, so public pages may be framed by it. */
 const APP_ORIGIN = "https://app.weareheadless.com";
 const PLATFORM_ADMIN = 50;
@@ -46,6 +63,9 @@ export default class SiteWorker extends EmDashWorker {
 		const csp = framed.headers.get("Content-Security-Policy");
 		const rest = csp ? csp.replace(/frame-ancestors[^;]*;?/i, "").trim().replace(/;$/, "") : "";
 		framed.headers.set("Content-Security-Policy", `${rest ? `${rest}; ` : ""}frame-ancestors 'self' ${APP_ORIGIN}`);
+		if (pathname.startsWith("/_emdash/admin")) {
+			return new HTMLRewriter().on("head", { element: (head) => head.prepend(ADMIN_LOOK, { html: true }) }).transform(framed);
+		}
 		return framed;
 	}
 }
