@@ -8,7 +8,7 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CrawlSeoNotConfigured, listOpportunities, type OpportunityList } from "@/lib/crawlseo";
 import { pagePath } from "@/lib/plain";
-import { readSite } from "@/lib/sites";
+import { readDesigns, readSite } from "@/lib/sites";
 import { readPublishes } from "@/lib/site-publish";
 import { readSnapshots } from "@/lib/snapshots";
 import { readMessages } from "@/lib/webmaster";
@@ -70,7 +70,7 @@ export default async function WebsitePage({
   if (hosted?.status === "ready" && messages && !projectId) {
     return <Workspace customerId={customerId} site={hosted} messages={messages} publishes={publishes} snapshots={snapshots} subscription={subscription} notice={notice} />;
   }
-  if (!hosted && !elsewhere && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={null} />;
+  if (!hosted && !elsewhere && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={null} designs={await readDesigns().catch(() => ({}))} />;
   if (hosted && hosted.status !== "ready" && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />;
   const site =
     hosted || !elsewhere ? (

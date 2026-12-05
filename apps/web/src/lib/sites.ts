@@ -7,6 +7,7 @@
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
+  applyDesign,
   cloudflare,
   createSite,
   deleteSite,
@@ -14,10 +15,12 @@ import {
   r2BindingStore,
   siteNames,
   signInCode,
+  type DesignManifest,
   type SigningJwk,
 } from "@platform/sites";
 
 import { emailOf } from "./accounts";
+import { llmSession } from "./llm";
 import type { D1Database } from "./d1";
 import { db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
@@ -33,6 +36,7 @@ export type SiteRow = {
   release: string | null;
   brief: string | null;
   brief_used_at: string | null;
+  design: string | null;
   updated_at: string;
 };
 
@@ -49,12 +53,28 @@ export const STEP_WORDS: Record<string, string> = {
   setup: "Added your first pages",
   "sign in": "Signed you in",
   "mcp token": "Connected your webmaster",
+  design: "Put on your design",
 };
+
+// --- Designs ---------------------------------------------------------------------------
+
+let designsCache: { at: number; designs: Record<string, DesignManifest> } | null = null;
+
+/** The designs the current template release offers (read from its manifest, cached a minute). */
+export async function readDesigns(): Promise<Record<string, DesignManifest>> {
+  if (designsCache && Date.now() - designsCache.at < 60_000) return designsCache.designs;
+  const { env } = await getCloudflareContext({ async: true });
+  const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
+  if (!releases) return {};
+  const release = await openRelease(r2BindingStore(releases));
+  designsCache = { at: Date.now(), designs: release.manifest.designs ?? {} };
+  return designsCache.designs;
+}
 
 export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
   const row = await first<SiteRow>(
     database
-      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, design, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
       .bind(customerId),
   );
   if (row?.status === "creating" && Date.now() - Date.parse(row.updated_at) > STALE_MS) {
@@ -98,7 +118,27 @@ export async function siteMcpToken(database: D1Database, siteId: string): Promis
 
 // --- Create ----------------------------------------------------------------------------
 
-export async function startSiteCreation(customerId: string, title: string, brief: string | null): Promise<void> {
+/**
+ * "Choose for me": the model picks the design that suits the business, from each design's own
+ * description. A judgement, so it is the model's; a reply that names no design leaves the
+ * default look (no guess in code).
+ */
+async function pickDesign(brief: string, designs: Record<string, DesignManifest>): Promise<string | null> {
+  const options = Object.entries(designs).map(([id, d]) => `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}`);
+  const complete = await llmSession();
+  const answer = await complete<{ content: string | null }>({
+    messages: [
+      { role: "system", content: "You choose the website design that best fits a business. Answer with the design id only, nothing else." },
+      { role: "user", content: `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design id fits best? A business that sells products online needs a design with a shop.` },
+    ],
+    max_tokens: 20,
+    thinking: "minimal",
+  });
+  const said = (answer.message.content ?? "").trim().toLowerCase();
+  return Object.keys(designs).find((id) => said.includes(id)) ?? null;
+}
+
+export async function startSiteCreation(customerId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
   const database = await db();
   const existing = await readSite(database, customerId);
   if (existing && existing.status !== "failed") return;
@@ -106,10 +146,10 @@ export async function startSiteCreation(customerId: string, title: string, brief
   const { url } = siteNames(siteId);
   await database
     .prepare(
-      `INSERT INTO sites (id, customer_id, url, status, step, error, brief, brief_used_at, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?5, NULL, ?4)
-       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, updated_at = excluded.updated_at`,
+      `INSERT INTO sites (id, customer_id, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?5, NULL, ?6, ?4)
+       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
     )
-    .bind(siteId, customerId, url, nowIso(), brief)
+    .bind(siteId, customerId, url, nowIso(), brief, design)
     .run();
 
   const { ctx, env } = await getCloudflareContext({ async: true });
@@ -123,6 +163,14 @@ export async function startSiteCreation(customerId: string, title: string, brief
         const cf = cloudflare(await account());
         if (existing) await deleteSite(cf, siteId);
         const release = await openRelease(r2BindingStore(releases));
+        // "auto": the model picks while the site is being made, so it costs no time.
+        const picking =
+          design === "auto" && brief && release.manifest.designs
+            ? pickDesign(brief, release.manifest.designs).catch((error) => {
+                console.error("[sites] design pick", error);
+                return null;
+              })
+            : Promise.resolve(design === "auto" ? null : design);
         const site = await createSite(cf, release, {
           siteId,
           title,
@@ -131,6 +179,13 @@ export async function startSiteCreation(customerId: string, title: string, brief
             if (ms && STEP_WORDS[step]) void setStep(step);
           },
         });
+        // The chosen design goes on before the owner sees the site: it looks finished at once.
+        const chosen = (await picking) ?? existing?.design ?? null;
+        if (chosen && release.manifest.designs?.[chosen]) {
+          if (chosen !== design) await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
+          await setStep("design");
+          await applyDesign(siteId, await signingJwk(), chosen);
+        }
         await database
           .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
           .bind(siteId, release.manifest.version, site.databaseId, site.mcpToken ? await seal(site.mcpToken) : null, nowIso())

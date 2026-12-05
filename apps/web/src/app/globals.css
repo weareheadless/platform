@@ -580,3 +580,20 @@ summary.btn::-webkit-details-marker { display: none; }
   .cms { height: calc(100dvh - var(--strip) - 6rem); }
 }
 .dock .chat-msg[data-role="assistant"] { background: none; border: 0; padding: 0 0 0 0.9rem; border-left: 1px solid rgba(34, 230, 240, 0.25); border-radius: 0; }
+
+/* Design picker (create a site) */
+.start:has(.design-pick) { max-width: 72rem; }
+.design-pick { border: 0; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.6rem; }
+.design-pick legend { color: var(--ink); font-weight: 600; margin-bottom: 0.2rem; }
+.design-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 0.8rem; }
+.design-card { position: relative; display: grid; gap: 0.35rem; align-content: start; padding: 0.5rem 0.5rem 0.9rem; border-radius: 18px; background: var(--glass); box-shadow: var(--hi), 0 0 0 1px var(--hair); cursor: pointer; transition: box-shadow 0.45s var(--ease), transform 0.45s var(--ease); }
+.design-card:hover { transform: translateY(-2px); box-shadow: var(--hi), 0 0 0 1px var(--hair-2); }
+.design-card:has(input:checked) { box-shadow: 0 0 0 1px rgba(34, 230, 240, 0.7), 0 0 30px rgba(34, 230, 240, 0.18); }
+.design-card input { position: absolute; opacity: 0; pointer-events: none; }
+.design-card img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 12px; background: #0b0e16; }
+.design-auto-art { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 12px; color: var(--cyan); background: radial-gradient(60% 60% at 30% 30%, rgba(34, 230, 240, 0.18), transparent), radial-gradient(60% 60% at 80% 80%, rgba(157, 140, 255, 0.2), transparent), #0b0e16; }
+.design-name { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.4rem 0; color: var(--ink); font-weight: 600; }
+.design-tag { font: 600 0.62rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); padding: 0.2rem 0.4rem; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(34, 230, 240, 0.35); }
+.design-line { padding: 0 0.4rem; font-size: 0.82rem; color: var(--muted); }
+.design-demo { padding: 0.2rem 0.4rem 0; font-size: 0.78rem; color: var(--body); text-decoration: none; }
+.design-demo:hover { color: var(--cyan); }

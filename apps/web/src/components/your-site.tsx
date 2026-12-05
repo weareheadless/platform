@@ -2,10 +2,11 @@ import { createSiteAction } from "@/app/c/[customerId]/opportunities/site-action
 import { Icon } from "@/components/icon";
 import { RefreshWhile } from "@/components/refresh-while";
 import { STEP_WORDS, type SiteRow } from "@/lib/sites";
+import type { DesignManifest } from "@platform/sites";
 
-const ORDER = ["database", "assets", "worker", "first request", "setup", "sign in", "mcp token"];
+const ORDER = ["database", "assets", "worker", "first request", "setup", "sign in", "design", "mcp token"];
 
-export function YourSite({ customerId, customerName, site }: { customerId: string; customerName: string; site: SiteRow | null }) {
+export function YourSite({ customerId, customerName, site, designs = {} }: { customerId: string; customerName: string; site: SiteRow | null; designs?: Record<string, DesignManifest> }) {
   if (!site) {
     return (
       <section className="start">
@@ -28,14 +29,33 @@ export function YourSite({ customerId, customerName, site }: { customerId: strin
               placeholder="For example: a family bakery in Lyon making sourdough and pastries every morning, for people in the neighbourhood and cafés nearby. We also take orders for birthday cakes."
             />
           </label>
-          <fieldset>
-            <legend>How should it feel?</legend>
-            {["Warm and friendly", "Clean and modern", "Elegant", "Bold and playful"].map((feel, index) => (
-              <label key={feel} className="choice-pill">
-                <input type="radio" name="feel" value={feel} defaultChecked={index === 0} /> {feel}
-              </label>
-            ))}
-          </fieldset>
+          {Object.keys(designs).length ? (
+            <fieldset className="design-pick">
+              <legend>Pick a design</legend>
+              <p className="muted small">Every design is fully built, with its own effects. You can change words, photos and colours afterwards by chatting.</p>
+              <div className="design-grid">
+                <label className="design-card design-card--auto">
+                  <input type="radio" name="design" value="auto" defaultChecked />
+                  <span className="design-auto-art" aria-hidden="true"><Icon name="spark" size={26} /></span>
+                  <span className="design-name">Choose for me</span>
+                  <span className="design-line">We pick the design that suits your business best.</span>
+                </label>
+                {Object.entries(designs).map(([id, design]) => (
+                  <label key={id} className="design-card">
+                    <input type="radio" name="design" value={id} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/designs/${id}.jpg`} alt="" loading="lazy" width={480} height={300} />
+                    <span className="design-name">
+                      {design.name}
+                      {design.ecommerce ? <span className="design-tag">Shop</span> : null}
+                    </span>
+                    <span className="design-line">{design.tagline}</span>
+                    <a className="design-demo" href={`https://wh-site-demo-${id}.weareheadless.workers.dev`} target="_blank" rel="noreferrer">See it live ↗</a>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
           <button className="btn" type="submit">
             Create my website <span className="btn-arrow"><Icon name="arrow" size={14} /></span>
           </button>

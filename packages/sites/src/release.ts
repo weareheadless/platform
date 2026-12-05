@@ -24,7 +24,11 @@ export type ReleaseManifest = {
 	assets: Record<string, AssetEntry>;
 	/** False until the release step has stored empty.sql. */
 	hasEmptyDb: boolean;
+	/** The designs in this release (src/designs/<id>), with the recipe the AI follows. */
+	designs?: Record<string, DesignManifest>;
 };
+
+export type DesignManifest = { name: string; tagline: string; bestFor: string[]; ecommerce: boolean; pages: string[]; recipe: string };
 
 /** Read access to the releases bucket: an R2 binding on a Worker, the REST API in Node. */
 export type ObjectStore = { get(key: string): Promise<Uint8Array | null> };

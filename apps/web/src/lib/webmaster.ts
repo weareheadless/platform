@@ -14,7 +14,7 @@ import { requireSetting } from "./env";
 import { llmSession } from "./llm";
 import { PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { publishEntry } from "./site-publish";
-import { siteMcpToken, type SiteRow } from "./sites";
+import { readDesigns, siteMcpToken, type SiteRow } from "./sites";
 import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -242,6 +242,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
           } catch {
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
           }
+          keepDesign(site, call.function.name, args);
           const refused = loop.guard?.(call.function.name, args);
           if (refused) throw new Error(refused);
           const local = loop.local?.[call.function.name];
@@ -374,15 +375,43 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
   await saveMessage(database, site.id, "assistant", reply, cards, "webmaster", cards.length ? snapshotId : null);
 }
 
+// --- Designs ----------------------------------------------------------------------------
+//
+// A site built with a design (src/designs/<id> in the template) follows that design's recipe:
+// the creative brief written once, in advance, so the model fills a finished design instead of
+// inventing one.
+
+async function recipeOf(site: SiteRow): Promise<{ id: string; name: string; recipe: string } | null> {
+  if (!site.design) return null;
+  const design = (await readDesigns().catch(() => ({}) as Awaited<ReturnType<typeof readDesigns>>))[site.design];
+  return design ? { id: site.design, name: design.name, recipe: design.recipe } : null;
+}
+
+function designSystem(design: { id: string; name: string; recipe: string } | null): string {
+  if (!design) return "";
+  return `
+
+This site uses the "${design.name}" design. Its sections are the ones named ${design.id}_… (their descriptions say what each does); use those, not the generic marketing_ sections, and keep the design's look: change colours only to one of the palettes its recipe lists. Its recipe, written by its designer, says how to fill it:
+
+${design.recipe}`;
+}
+
+/** The theme entry keeps its design whatever the model sends. */
+function keepDesign(site: SiteRow, name: string, args: Record<string, unknown>) {
+  if (site.design && name === "content_update" && args.collection === "theme" && args.data && typeof args.data === "object") {
+    (args.data as Record<string, unknown>).design = site.design;
+  }
+}
+
 // --- One chat turn ------------------------------------------------------------------------
 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
   await saveMessage(database, site.id, "user", userText, [], author);
   const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
-  const { turn, jwk, toolsFor } = await startTurn(database, site);
+  const [{ turn, jwk, toolsFor }, design] = await Promise.all([startTurn(database, site), recipeOf(site)]);
   const messages: ChatMessage[] = [
-    { role: "system", content: SYSTEM },
+    { role: "system", content: SYSTEM + designSystem(design) },
     ...history.map((m) => ({
       role: m.role,
       content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
@@ -490,18 +519,36 @@ function sectionTypes(listText: string): string {
 export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string): Promise<void> {
   await saveMessage(database, site.id, "user", brief, [], author);
   const snapshot = snapshotBefore(database, site, "The template, before the first build", author);
-  const { turn, jwk, callTool, toolsFor } = await startTurn(database, site);
+  const [{ turn, jwk, callTool, toolsFor }, design] = await Promise.all([startTurn(database, site), recipeOf(site)]);
   const started = Date.now();
+  // On a design site the pages are the design's finished starter, not the template's sample company.
+  const adapt = (text: string) =>
+    design
+      ? text
+          .replace(/It still shows the template's sample company[^.]*\./, `It shows the "${design.name}" design's finished starter pages, filled with a sample business.`)
+          .replace(/, which still shows the template's sample company \("Halden", energy software\)/, ` with the "${design.name}" design, which shows a sample business`)
+          .replace(/replace every template photo \(they show buildings and offices\)/, "replace every sample photo")
+          // The design's own sections already show the collections; nothing to add.
+          .replace(/What the business offers and its questions are in the[^\n]*\n/, "")
+      : text;
+  const DESIGN_LOOK = design
+    ? `\n\nThis site has a finished design. On the theme, set only the colour fields of the palette from the recipe that fits this business (all empty for the default palette); leave fonts, corners and motion as they are. Keep the menus' structure and links; only rewrite their labels in the owner's language to match the pages.`
+    : "";
+  const DESIGN_WRITER = design
+    ? `\n\nThis page belongs to a finished design. Keep every section, in the same order, with its "_type", "_version" and "_key". Fill each text field following the recipe's instructions for that slot (respect its lengths), set links as it says, and replace every photo using the recipe's photo direction. Sections that show a collection (products, questions, posts) fill themselves: write only their headings. Leave a contact field empty when the owner gave no such fact: it then disappears.`
+    : "";
 
   // Read the whole site at once: facts, so no model round is spent on them.
   const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await callTool(name, args)) as any;
-  const [list, theme, code, menuList, settings, blockTypes] = await Promise.all([
+  const [list, theme, code, menuList, settings, blockTypes, sampleProducts, sampleFaqs] = await Promise.all([
     json("content_list", { collection: "pages", limit: 100 }),
     callTool("content_get", { collection: "theme", id: "site" }),
     callTool("content_get", { collection: "code", id: "site" }),
     json("menu_list"),
     callTool("settings_get", {}),
     callTool("schema_list_block_types", {}),
+    design ? json("content_list", { collection: "products", limit: 100 }).catch(() => ({ items: [] })) : { items: [] },
+    design ? json("content_list", { collection: "faqs", limit: 100 }).catch(() => ({ items: [] })) : { items: [] },
   ]);
   const pageIds = ((list.items ?? []) as { id: string }[]).map((item) => item.id);
   const [pages, menus] = await Promise.all([
@@ -527,7 +574,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   const look = planned.then((plan) => !plan ? "" : runLoop(turn, {
     label: "look",
     messages: [
-      { role: "system", content: SYSTEM + LOOK },
+      { role: "system", content: SYSTEM + designSystem(design) + adapt(LOOK) + DESIGN_LOOK },
       { role: "user", content: `${siteNow}\n\n--- The page plan (the writers are rewriting the pages now; label the menus to match) ---\n${plan.pages.map((page) => `- /${pageById.get(page.id)?.item.slug === "home" ? "" : pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}` },
     ],
     tools: noPhotos(toolsFor(LOOK_TOOLS)),
@@ -546,7 +593,14 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
     return "";
   });
 
-  const planning = runLoop(turn, {
+  // A design's recipe already plans every page: no planning call.
+  if (design) {
+    resolvePlan({
+      voice: "As the design's recipe says, in the owner's language.",
+      pages: pageIds.map((id) => ({ id, brief: `Fill the ${pageById.get(id)?.item.slug ?? id} page slot by slot, as the recipe says.` })),
+    });
+  }
+  const planning = design ? Promise.resolve("") : runLoop(turn, {
     label: "plan",
     messages: [
       { role: "system", content: SYSTEM + PLANNER },
@@ -583,7 +637,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   const catalogue = runLoop(turn, {
     label: "catalogue",
     messages: [
-      { role: "system", content: SYSTEM + CATALOGUE },
+      { role: "system", content: SYSTEM + designSystem(design) + CATALOGUE },
       { role: "user", content: `The owner's description:\n${brief}` },
     ],
     tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
@@ -594,8 +648,23 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   })
     .then(async (reply) => {
       await snapshot;
-      await Promise.all([...turn.touched.values()].filter((e) => e.collection === "products" || e.collection === "faqs").map((entry) => goLive(database, site, jwk, turn, entry, author)));
-      return reply;
+      const created = [...turn.touched.values()].filter((e) => e.collection === "products" || e.collection === "faqs");
+      await Promise.all(created.map((entry) => goLive(database, site, jwk, turn, entry, author)));
+      // A design's sample questions state facts about a sample business: always removed. Its
+      // sample products stay as the shop's skeleton until the owner's own replace them.
+      const trash = [
+        ...((sampleFaqs.items ?? []) as { id: string }[]).map((item) => ({ collection: "faqs", id: item.id })),
+        ...(created.some((e) => e.collection === "products") ? ((sampleProducts.items ?? []) as { id: string }[]).map((item) => ({ collection: "products", id: item.id })) : []),
+      ];
+      await Promise.all(
+        trash.map((entry) =>
+          siteApi(site.id, jwk, `/_emdash/api/content/${entry.collection}/${encodeURIComponent(entry.id)}`, { method: "DELETE" }).catch((error) =>
+            console.warn(`[webmaster] ${site.id} remove sample ${entry.collection}/${entry.id}`, error instanceof Error ? error.message : error),
+          ),
+        ),
+      );
+      const keptSamples = !created.some((e) => e.collection === "products") && (sampleProducts.items ?? []).length > 0;
+      return `${reply}${keptSamples ? " (The owner named no products, so the design's sample products are still in the shop; they should replace them in Content.)" : ""}`;
     })
     .catch((error) => {
       console.error(`[webmaster] ${site.id} catalogue`, error);
@@ -615,7 +684,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
               report = await runLoop(turn, {
                 label: `write ${slug}`,
                 messages: [
-                  { role: "system", content: SYSTEM + WRITER },
+                  { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER },
                   {
                     role: "user",
                     content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nAll pages and their briefs:\n${sitePlan}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${types}`,

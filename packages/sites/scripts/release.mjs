@@ -60,6 +60,23 @@ fingerprint.update(wrangler.compatibility_date).update(JSON.stringify(wrangler.c
 const version = fingerprint.digest("hex").slice(0, 12);
 console.log(`release ${version}: ${Object.keys(modules).length} modules, ${Object.keys(assets).length} assets`);
 
+// The designs a site can be built with, and the recipe the AI follows for each (the app reads
+// them from the current release, so it offers exactly what the template has).
+function readDesigns() {
+	const dir = fileURLToPath(new URL("../../../site/src/designs/", import.meta.url));
+	return Object.fromEntries(
+		readdirSync(dir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
+			.filter((entry) => { try { statSync(join(dir, entry.name, "design.json")); return true; } catch { return false; } })
+			.map((entry) => {
+				const info = JSON.parse(readFileSync(join(dir, entry.name, "design.json"), "utf8"));
+				let recipe = "";
+				try { recipe = readFileSync(join(dir, entry.name, "recipe.md"), "utf8"); } catch {}
+				return [entry.name, { name: info.name, tagline: info.tagline, bestFor: info.bestFor ?? [], ecommerce: Boolean(info.ecommerce), pages: info.pages ?? [], recipe }];
+			}),
+	);
+}
+
 // 2. Store it.
 const put = (key, body, type) => cf.call("PUT", `/r2/buckets/${RELEASES_BUCKET}/objects/${key}`, body, { "content-type": type });
 try {
@@ -79,6 +96,7 @@ const manifest = {
 	headers,
 	assets: Object.fromEntries(Object.entries(assets).map(([path, { file: _file, ...entry }]) => [path, entry])),
 	hasEmptyDb: false,
+	designs: readDesigns(),
 };
 let started = Date.now();
 const store = r2RestStore(account);

@@ -22,11 +22,12 @@ export async function createSiteAction(customerId: string, formData: FormData): 
   const about = clean(formData, "about", 3000);
   const where = clean(formData, "where", 200);
   const feel = clean(formData, "feel", 60);
+  const design = clean(formData, "design", 40) || "auto";
   // The brief is the owner's own words; the webmaster builds the first version from it.
   const brief = about
     ? [about, "", `Business name: ${name}`, where ? `Where: ${where}` : null, feel ? `How the site should feel: ${feel}` : null].filter((line) => line !== null).join("\n")
     : null;
-  await startSiteCreation(customerId, name, brief);
+  await startSiteCreation(customerId, name, brief, design);
   redirect(`/c/${customerId}/opportunities`);
 }
 
