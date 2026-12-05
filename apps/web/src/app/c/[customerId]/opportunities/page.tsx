@@ -1,12 +1,14 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/icon";
+import { WebmasterChat } from "@/components/webmaster-chat";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CrawlSeoNotConfigured, listOpportunities, type OpportunityList } from "@/lib/crawlseo";
 import { pagePath } from "@/lib/plain";
 import { readSite } from "@/lib/sites";
+import { readMessages } from "@/lib/webmaster";
 import { readBindings } from "@/lib/views";
 
 const TABS = [
@@ -50,7 +52,14 @@ export default async function WebsitePage({
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
   // A customer whose site lives elsewhere (Wix, WordPress…) is offered no hosted site.
   const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
-  const site = hosted || !elsewhere ? <YourSite customerId={customerId} site={hosted} /> : null;
+  const messages = hosted?.status === "ready" ? await readMessages(database, hosted.id) : null;
+  const site =
+    hosted || !elsewhere ? (
+      <>
+        <YourSite customerId={customerId} site={hosted} />
+        {messages ? <WebmasterChat customerId={customerId} messages={messages} /> : null}
+      </>
+    ) : null;
   const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={site}>{children}</Shell>;
   if (!projectId) {
     return (
