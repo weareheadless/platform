@@ -1,0 +1,656 @@
+{
+	"theme": {
+		"motion": "none"
+	},
+	"tagline": "Physiotherapy and rehabilitation, with a clear plan from the first visit.",
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Services",
+					"url": "/#services"
+				},
+				{
+					"type": "custom",
+					"label": "First visit",
+					"url": "/#approach"
+				},
+				{
+					"type": "custom",
+					"label": "Questions",
+					"url": "/#questions"
+				},
+				{
+					"type": "custom",
+					"label": "Contact",
+					"url": "/contact"
+				},
+				{
+					"type": "custom",
+					"label": "Book an appointment",
+					"url": "/contact#book",
+					"cssClasses": "button"
+				}
+			]
+		},
+		{
+			"name": "footer_product",
+			"label": "Services",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Initial assessment",
+					"url": "/products/initial-assessment"
+				},
+				{
+					"type": "custom",
+					"label": "Manual therapy",
+					"url": "/products/manual-therapy"
+				},
+				{
+					"type": "custom",
+					"label": "Clinical Pilates",
+					"url": "/products/clinical-pilates"
+				},
+				{
+					"type": "custom",
+					"label": "All services",
+					"url": "/#services"
+				}
+			]
+		},
+		{
+			"name": "footer_company",
+			"label": "Clinic",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Your first visit",
+					"url": "/#approach"
+				},
+				{
+					"type": "custom",
+					"label": "Contact",
+					"url": "/contact"
+				}
+			]
+		},
+		{
+			"name": "footer_support",
+			"label": "Help",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Questions",
+					"url": "/#questions"
+				},
+				{
+					"type": "custom",
+					"label": "Book an appointment",
+					"url": "/contact#book"
+				}
+			]
+		}
+	],
+	"pages": [
+		{
+			"id": "home",
+			"data": {
+				"title": "Home",
+				"content": [
+					{
+						"_type": "meridian_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "Physiotherapy & rehabilitation",
+						"headline": "Move well again, with a clear plan",
+						"text": "Assessment, hands-on treatment and guided exercise for pain, injury and recovery after surgery.",
+						"cta_label": "Book an appointment",
+						"cta_url": "#book",
+						"phone": "+1 (555) 010-0142",
+						"note": "Same-week appointments, early mornings and Saturdays.",
+						"image": {
+							"provider": "unsplash",
+							"id": "0B7ijYKaKcE",
+							"previewUrl": "https://images.unsplash.com/photo-1601993957728-1e56ab70c5a8?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8bWluaW1hbCUyMGFyY2hpdGVjdHVyZSUyMGxpZ2h0JTIwc2hhZG93JTIwaW50ZXJpb3J8ZW58MXx8fHwxNzk2NDk4MzA4fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-0B7ijYKaKcE.jpg",
+							"mimeType": "image/jpeg",
+							"width": 3648,
+							"height": 5472,
+							"alt": "Sunlit stone staircase in a quiet white building",
+							"caption": "Photo by Alesia Kazantceva on Unsplash",
+							"dominantColor": "#d9d9d9",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1601993957728-1e56ab70c5a8?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8bWluaW1hbCUyMGFyY2hpdGVjdHVyZSUyMGxpZ2h0JTIwc2hhZG93JTIwaW50ZXJpb3J8ZW58MXx8fHwxNzk2NDk4MzA4fDA&ixlib=rb-4.1.0",
+								"photographer": "Alesia Kazantceva",
+								"photographerUrl": "https://unsplash.com/@alesiaskaz",
+								"photoUrl": "https://unsplash.com/photos/minimalist-concrete-staircase-with-vase-0B7ijYKaKcE"
+							}
+						}
+					},
+					{
+						"_type": "meridian_facts",
+						"_version": 1,
+						"_key": "facts",
+						"eyebrow": "The practice",
+						"statement": "A calm, unhurried clinic where every visit starts by listening and ends with a plan you understand.",
+						"items": [
+							{
+								"value": "60",
+								"unit": "min",
+								"label": "for a first assessment"
+							},
+							{
+								"value": "15",
+								"unit": "years",
+								"label": "in practice"
+							},
+							{
+								"value": "6",
+								"unit": "days",
+								"label": "open every week"
+							},
+							{
+								"value": "3",
+								"unit": "rooms",
+								"label": "and a Pilates studio"
+							}
+						]
+					},
+					{
+						"_type": "meridian_services",
+						"_version": 1,
+						"_key": "services",
+						"eyebrow": "Services",
+						"headline": "Treatment built around how you move",
+						"text": "Every plan begins with an assessment. From there, hands-on care and exercise in the proportion your body needs.",
+						"limit": 6,
+						"cta_label": "Book this",
+						"cta_url": "#book",
+						"anchor_id": "services"
+					},
+					{
+						"_type": "meridian_approach",
+						"_version": 1,
+						"_key": "approach",
+						"eyebrow": "Your first visit",
+						"headline": "What happens when you come in",
+						"text": "Sixty minutes, one physiotherapist, and no rush.",
+						"image": {
+							"provider": "unsplash",
+							"id": "a1IhqqW8JQE",
+							"previewUrl": "https://images.unsplash.com/photo-1717500251997-80b234166d00?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OXx8cGlsYXRlcyUyMHJlZm9ybWVyJTIwc3R1ZGlvJTIwZGF5bGlnaHR8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-a1IhqqW8JQE.jpg",
+							"mimeType": "image/jpeg",
+							"width": 7008,
+							"height": 4672,
+							"alt": "Bright rehabilitation studio with Pilates reformers and plants",
+							"caption": "Photo by Ahmet Kurt on Unsplash",
+							"dominantColor": "#d9d9d9",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1717500251997-80b234166d00?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OXx8cGlsYXRlcyUyMHJlZm9ybWVyJTIwc3R1ZGlvJTIwZGF5bGlnaHR8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0",
+								"photographer": "Ahmet Kurt",
+								"photographerUrl": "https://unsplash.com/@ahmetkurt",
+								"photoUrl": "https://unsplash.com/photos/a-gym-with-a-row-of-machines-and-mirrors-a1IhqqW8JQE"
+							}
+						},
+						"steps": [
+							{
+								"title": "A proper conversation",
+								"text": "Your history, your work and what you want to get back to."
+							},
+							{
+								"title": "A thorough assessment",
+								"text": "Movement, strength and joint tests show where the problem starts."
+							},
+							{
+								"title": "Treatment on day one",
+								"text": "Most people leave their first visit with less pain and a clear diagnosis."
+							},
+							{
+								"title": "A plan you can follow",
+								"text": "A few simple exercises, sent to your phone, and a realistic timeline."
+							}
+						],
+						"anchor_id": "approach"
+					},
+					{
+						"_type": "meridian_questions",
+						"_version": 1,
+						"_key": "questions",
+						"eyebrow": "Good to know",
+						"headline": "Before your first visit",
+						"text": "Something else on your mind? Call or write: we answer the same day.",
+						"link_label": "Contact the clinic",
+						"link_url": "/contact",
+						"anchor_id": "questions"
+					},
+					{
+						"_type": "meridian_booking",
+						"_version": 1,
+						"_key": "booking",
+						"eyebrow": "Book a visit",
+						"headline": "Book your first assessment",
+						"text": "Choose a time online, or call and we will find one with you. Appointments start at 7am on weekdays.",
+						"cta_label": "Book an appointment",
+						"cta_url": "",
+						"phone": "+1 (555) 010-0142",
+						"email": "hello@example.com",
+						"address": "24 Harbour Street\nSecond floor",
+						"hours": "Monday to Friday: 7am to 8pm\nSaturday: 8am to 1pm\nSunday: Closed",
+						"note": "Step-free entrance and a lift to the second floor.",
+						"anchor_id": "book"
+					}
+				]
+			}
+		},
+		{
+			"id": "contact",
+			"data": {
+				"title": "Contact",
+				"content": [
+					{
+						"_type": "meridian_page_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "Contact",
+						"headline": "Book a visit or ask a question",
+						"text": "Call, write or come by the clinic. If you are not sure which appointment you need, ask: we will tell you honestly.",
+						"image": {
+							"provider": "unsplash",
+							"id": "mISkLiMzypI",
+							"previewUrl": "https://images.unsplash.com/photo-1787496994867-939269b4d323?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8bWluaW1hbCUyMGNsaW5pYyUyMHdhaXRpbmclMjByb29tJTIwZGF5bGlnaHR8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-mISkLiMzypI.jpg",
+							"mimeType": "image/jpeg",
+							"width": 3072,
+							"height": 4608,
+							"alt": "Warm hallway with framed prints and a lamp",
+							"caption": "Photo by Enio Pereira da Silva on Unsplash",
+							"dominantColor": "#a67359",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1787496994867-939269b4d323?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8bWluaW1hbCUyMGNsaW5pYyUyMHdhaXRpbmclMjByb29tJTIwZGF5bGlnaHR8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0",
+								"photographer": "Enio Pereira da Silva",
+								"photographerUrl": "https://unsplash.com/@eniooficial_2026",
+								"photoUrl": "https://unsplash.com/photos/hallway-with-paneled-walls-and-art-mISkLiMzypI"
+							}
+						}
+					},
+					{
+						"_type": "meridian_booking",
+						"_version": 1,
+						"_key": "booking",
+						"eyebrow": "Appointments",
+						"headline": "Choose a time that suits you",
+						"text": "First assessments last sixty minutes; follow-up visits thirty to forty-five.",
+						"cta_label": "Book an appointment",
+						"cta_url": "",
+						"phone": "+1 (555) 010-0142",
+						"email": "hello@example.com",
+						"address": "24 Harbour Street\nSecond floor",
+						"hours": "Monday to Friday: 7am to 8pm\nSaturday: 8am to 1pm\nSunday: Closed",
+						"note": "Step-free entrance and a lift to the second floor.",
+						"anchor_id": "book"
+					},
+					{
+						"_type": "meridian_questions",
+						"_version": 1,
+						"_key": "questions",
+						"eyebrow": "Good to know",
+						"headline": "Before your first visit",
+						"text": "Something else on your mind? Call or write: we answer the same day.",
+						"anchor_id": "questions"
+					}
+				]
+			}
+		}
+	],
+	"collections": {
+		"products": [
+			{
+				"id": "post-surgery",
+				"data": {
+					"title": "Post-surgery rehabilitation",
+					"summary": "Guided recovery after joint replacement, ligament repair or fracture, in step with your surgeon.",
+					"price": "From $85",
+					"image": {
+						"provider": "unsplash",
+						"id": "ohMu8-iQfmY",
+						"previewUrl": "https://images.unsplash.com/photo-1645005512788-71110dc23393?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-ohMu8-iQfmY.jpg",
+						"mimeType": "image/jpeg",
+						"width": 5472,
+						"height": 3648,
+						"alt": "Physiotherapist guiding a patient's wrist through a movement",
+						"caption": "Photo by Sincerely Media on Unsplash",
+						"dominantColor": "#d9d9d9",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1645005512788-71110dc23393?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0",
+							"photographer": "Sincerely Media",
+							"photographerUrl": "https://unsplash.com/@sincerelymedia",
+							"photoUrl": "https://unsplash.com/photos/a-couple-of-people-that-are-holding-hands-ohMu8-iQfmY"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "We follow your surgeon's protocol and keep them informed, from the first gentle movements to full strength."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Sessions in the clinic, with a home programme for the days in between."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "sports-massage",
+				"data": {
+					"title": "Sports massage",
+					"summary": "Deep tissue work to ease tight muscles and speed up recovery after training.",
+					"price": "$70",
+					"image": {
+						"provider": "unsplash",
+						"id": "J1trUf0Lj3Q",
+						"previewUrl": "https://images.unsplash.com/photo-1617952986600-802f965dcdbc?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NXx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-J1trUf0Lj3Q.jpg",
+						"mimeType": "image/jpeg",
+						"width": 6034,
+						"height": 4022,
+						"alt": "Hands working into a calf muscle during a massage",
+						"caption": "Photo by Bas Peperzak on Unsplash",
+						"dominantColor": "#d9a68c",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1617952986600-802f965dcdbc?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NXx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0",
+							"photographer": "Bas Peperzak",
+							"photographerUrl": "https://unsplash.com/@bastroloog",
+							"photoUrl": "https://unsplash.com/photos/persons-feet-on-blue-towel-J1trUf0Lj3Q"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "Thirty or sixty minutes of focused work on the areas that carry the load."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Useful before an event, after a hard block of training, or simply when everything feels tight."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "clinical-pilates",
+				"data": {
+					"title": "Clinical Pilates",
+					"summary": "Small-group reformer classes, led by a physiotherapist, for strength and control.",
+					"price": "$45 per class",
+					"image": {
+						"provider": "unsplash",
+						"id": "7UoAoaVVyRE",
+						"previewUrl": "https://images.unsplash.com/photo-1717500252297-b09508db7ceb?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8cGlsYXRlcyUyMHJlZm9ybWVyJTIwc3R1ZGlvJTIwZGF5bGlnaHR8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-7UoAoaVVyRE.jpg",
+						"mimeType": "image/jpeg",
+						"width": 4672,
+						"height": 7008,
+						"alt": "Wooden Pilates reformers in a bright studio with plants",
+						"caption": "Photo by Ahmet Kurt on Unsplash",
+						"dominantColor": "#d9d9d9",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1717500252297-b09508db7ceb?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8cGlsYXRlcyUyMHJlZm9ybWVyJTIwc3R1ZGlvJTIwZGF5bGlnaHR8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0",
+							"photographer": "Ahmet Kurt",
+							"photographerUrl": "https://unsplash.com/@ahmetkurt",
+							"photoUrl": "https://unsplash.com/photos/a-room-filled-with-lots-of-machines-and-a-plant-7UoAoaVVyRE"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "Classes of four people at most, so every exercise is adapted to you."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "A good next step after treatment, and a steady way to stay strong."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "sports-injury",
+				"data": {
+					"title": "Sports injury rehabilitation",
+					"summary": "A staged return to running, lifting or play, tested at every step.",
+					"price": "From $85",
+					"image": {
+						"provider": "unsplash",
+						"id": "pbUWW-CBoqY",
+						"previewUrl": "https://images.unsplash.com/photo-1649751361457-01d3a696c7e6?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-pbUWW-CBoqY.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3701,
+						"height": 2468,
+						"alt": "Physiotherapist examining a patient's bent knee on a treatment table",
+						"caption": "Photo by yury kirillov on Unsplash",
+						"dominantColor": "#d9d9d9",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1649751361457-01d3a696c7e6?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0",
+							"photographer": "yury kirillov",
+							"photographerUrl": "https://unsplash.com/@relievemassage",
+							"photoUrl": "https://unsplash.com/photos/a-man-getting-his-leg-examined-by-a-doctor-pbUWW-CBoqY"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "Sprains, strains, tendon pain and ligament injuries, managed from the first days to full training."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "We test strength and control before each step up, so you return with confidence, not guesswork."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "manual-therapy",
+				"data": {
+					"title": "Manual therapy",
+					"summary": "Hands-on joint mobilisation and soft-tissue work for back, neck and joint pain.",
+					"price": "$80",
+					"image": {
+						"provider": "unsplash",
+						"id": "ZzkNkbUxFMc",
+						"previewUrl": "https://images.unsplash.com/photo-1768507423533-b87b62769758?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-ZzkNkbUxFMc.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3376,
+						"height": 6000,
+						"alt": "Physiotherapist treating a patient's upper back with both hands",
+						"caption": "Photo by Julius Toltesi on Unsplash",
+						"dominantColor": "#d9d9d9",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1768507423533-b87b62769758?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0",
+							"photographer": "Julius Toltesi",
+							"photographerUrl": "https://unsplash.com/@julius_toltesi",
+							"photoUrl": "https://unsplash.com/photos/chiropractor-adjusting-patients-upper-back-and-neck-ZzkNkbUxFMc"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "Mobilisation, soft-tissue release and gentle manipulation, chosen for what the assessment found."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Each session ends with one or two exercises that keep the gain going between visits."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "initial-assessment",
+				"data": {
+					"title": "Initial assessment",
+					"summary": "A 60-minute consultation and examination, with a clear diagnosis and treatment on the day.",
+					"price": "From $95",
+					"image": {
+						"provider": "unsplash",
+						"id": "CexT3n-04iw",
+						"previewUrl": "https://images.unsplash.com/photo-1645005513751-e22717a66ae6?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-CexT3n-04iw.jpg",
+						"mimeType": "image/jpeg",
+						"width": 5472,
+						"height": 3648,
+						"alt": "Physiotherapist assessing the movement of a patient's arm and shoulder",
+						"caption": "Photo by Sincerely Media on Unsplash",
+						"dominantColor": "#d9d9d9",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1645005513751-e22717a66ae6?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8cGh5c2lvdGhlcmFwaXN0JTIwaGFuZHMlMjBrbmVlJTIwdHJlYXRtZW50fGVufDF8fHx8MTc5NjQ5ODMwOXww&ixlib=rb-4.1.0",
+							"photographer": "Sincerely Media",
+							"photographerUrl": "https://unsplash.com/@sincerelymedia",
+							"photoUrl": "https://unsplash.com/photos/a-man-and-a-woman-standing-next-to-each-other-CexT3n-04iw"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "We start with your history and what you want to get back to, then test movement, strength and the joints involved."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "You leave with a diagnosis in plain words, a first treatment and a plan with a realistic timeline."
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"faqs": [
+			{
+				"id": "first-visit",
+				"data": {
+					"title": "What happens at my first visit?",
+					"answer": "We talk about your history and goals, assess how you move, and explain what we find. Most people have their first treatment the same day.\n\nWear comfortable clothes you can move in, and bring any scans or letters from your doctor."
+				}
+			},
+			{
+				"id": "insurance",
+				"data": {
+					"title": "Can I use my insurance, and how do I pay?",
+					"answer": "Most private health insurers cover physiotherapy. We give you a detailed receipt to claim, and can bill some insurers directly: ask when you book.\n\nWe accept card and contactless payment at the end of each visit."
+				}
+			},
+			{
+				"id": "cancellations",
+				"data": {
+					"title": "What if I need to cancel?",
+					"answer": "Let us know at least 24 hours before and there is nothing to pay. Later cancellations and missed appointments are charged in full."
+				}
+			},
+			{
+				"id": "parking",
+				"data": {
+					"title": "Is there parking?",
+					"answer": "There is free parking for patients behind the building, and two bus stops within a three-minute walk. The entrance is step-free with a lift."
+				}
+			}
+		]
+	}
+}

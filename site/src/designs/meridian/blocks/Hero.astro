@@ -1,0 +1,45 @@
+---
+/**
+ * The opening: headline and booking on the left of the grid, a tall photo on the right that a
+ * tinted curtain uncovers on arrival (CSS, so it also runs without JS); the photo is the LCP.
+ */
+import { Image } from "emdash/ui";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
+const bookUrl = value.cta_url || tel || "#book";
+---
+
+<section id={value.anchor_id || undefined} class="me-hero">
+	<div class="me-hero__grid">
+		<div class="me-hero__copy">
+			{value.eyebrow && <p class="me-eyebrow me-hero__eyebrow">{value.eyebrow}</p>}
+			<h1 class="me-hero__title">{value.headline}</h1>
+			{value.text && <p class="me-hero__text">{value.text}</p>}
+			{(value.cta_label || value.phone) && (
+				<div class="me-hero__actions">
+					{value.cta_label && (
+						<a class="me-btn me-btn--brand me-btn--lg" href={bookUrl}>
+							<span>{value.cta_label}</span>
+							<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+						</a>
+					)}
+					{value.phone && (
+						<a class="me-hero__phone" href={tel!}>
+							<span class="me-hero__phone-label">Or call</span>
+							<span class="me-num">{value.phone}</span>
+						</a>
+					)}
+				</div>
+			)}
+			{value.note && <p class="me-hero__note"><span class="me-hero__tick" aria-hidden="true"></span>{value.note}</p>}
+		</div>
+		{value.image && (
+			<div class="me-hero__media">
+				<div class="me-hero__frame">
+					<Image image={value.image} alt={value.image.alt ?? ""} width={1400} height={1800} sizes="(max-width: 860px) 100vw, 44vw" class="me-hero__img" loading="eager" fetchpriority="high" data-me-drift />
+				</div>
+			</div>
+		)}
+	</div>
+</section>

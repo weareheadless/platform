@@ -1,0 +1,16 @@
+---
+/**
+ * Meridian's mark: a wire globe whose meridians turn slowly (CSS only; still with reduced motion).
+ * Decorative, so hidden from screen readers.
+ */
+const { class: className = "" } = Astro.props as { class?: string };
+const meridians = [0, 1, 2, 3, 4, 5];
+---
+
+<svg class:list={["me-mark", className]} viewBox="0 0 100 100" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
+	<circle cx="50" cy="50" r="48" vector-effect="non-scaling-stroke" />
+	{meridians.map((index) => (
+		<ellipse class="me-mark__m" cx="50" cy="50" rx="48" ry="48" style={`--d:${index}`} vector-effect="non-scaling-stroke" />
+	))}
+	<path d="M2 50h96M8.5 26h83M8.5 74h83" vector-effect="non-scaling-stroke" />
+</svg>

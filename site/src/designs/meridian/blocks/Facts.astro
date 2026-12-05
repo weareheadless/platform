@@ -1,0 +1,38 @@
+---
+/**
+ * A statement and up to four numbers the owner gave; motion.ts counts them up. An item without
+ * a number is dropped, and the whole section disappears when nothing is left.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const items = (value.items ?? []).filter((item: any) => String(item?.value ?? "").trim());
+const countable = (raw: string) => /^\d[\d,]*(\.\d+)?$/.test(raw.trim());
+---
+
+{(items.length > 0 || value.statement) && (
+	<section id={value.anchor_id || undefined} class="me-section me-facts me-band--stone">
+		<div class="me-wrap">
+			{(value.eyebrow || value.statement) && (
+				<div class="me-facts__head">
+					{value.eyebrow && <p class="me-eyebrow">{value.eyebrow}</p>}
+					{value.statement && <p class="me-facts__statement" data-me-reveal>{value.statement}</p>}
+				</div>
+			)}
+			{items.length > 0 && (
+				<dl class="me-facts__list" style={`--n:${items.length}`}>
+					{items.map((item: any) => {
+						const raw = String(item.value).trim();
+						return (
+							<div class="me-fact" data-me-rise>
+								<dt class="me-fact__label">{item.label}</dt>
+								<dd class="me-fact__value">
+									<span class="me-fact__num" data-me-count={countable(raw) ? raw : undefined} style={`--w:${raw.length}`}>{raw}</span>
+									{item.unit && <span class="me-fact__unit">{item.unit}</span>}
+								</dd>
+							</div>
+						);
+					})}
+				</dl>
+			)}
+		</div>
+	</section>
+)}

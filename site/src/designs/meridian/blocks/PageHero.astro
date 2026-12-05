@@ -1,0 +1,21 @@
+---
+/** An inner page's title (it carries the page's h1), with an optional photo uncovered on arrival. */
+import { Image } from "emdash/ui";
+
+const { value } = Astro.props as { value: Record<string, any> };
+---
+
+<section id={value.anchor_id || undefined} class:list={["me-phero", { "has-image": value.image }]}>
+	<div class="me-wrap me-phero__grid">
+		<div class="me-phero__copy">
+			{value.eyebrow && <p class="me-eyebrow">{value.eyebrow}</p>}
+			<h1 class="me-phero__title">{value.headline}</h1>
+			{value.text && <p class="me-lead me-phero__text">{value.text}</p>}
+		</div>
+		{value.image && (
+			<div class="me-phero__frame">
+				<Image image={value.image} alt={value.image.alt ?? ""} width={1400} height={1000} sizes="(max-width: 860px) 100vw, 40vw" class="me-phero__img" loading="eager" fetchpriority="high" />
+			</div>
+		)}
+	</div>
+</section>
