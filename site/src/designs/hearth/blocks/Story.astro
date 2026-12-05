@@ -1,0 +1,47 @@
+---
+/** The people behind the place: arch photo with a round detail, the story, a signature and
+ * up to three small facts. */
+import { Image } from "emdash/ui";
+import { toParagraphs } from "../../../utils/text";
+import Star from "../parts/Star.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const facts = (value.facts ?? []).filter((fact: any) => fact?.value);
+---
+
+<section id={value.anchor_id || undefined} class:list={["he-section he-story", { "he-story--bare": !value.image }]}>
+	{value.image && (
+		<div class="he-story__art">
+			<div class="he-arch he-story__frame" data-he-drift>
+				<Image image={value.image} alt={value.image.alt ?? ""} width={1000} height={1250} sizes="(max-width: 900px) 88vw, 40vw" class="he-story__img" />
+			</div>
+			{value.image_small && (
+				<div class="he-story__round" data-he-float>
+					<Image image={value.image_small} alt={value.image_small.alt ?? ""} width={480} height={480} sizes="(max-width: 900px) 40vw, 16vw" />
+				</div>
+			)}
+			<Star class="he-story__star" kind="burst" />
+		</div>
+	)}
+	<div class="he-story__copy">
+		{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+		<h2 class="he-h2" data-he-rise>{value.headline}</h2>
+		<div class="he-story__body">{toParagraphs(value.body ?? "").map((p) => <p>{p}</p>)}</div>
+		{value.signature && (
+			<p class="he-signature">
+				<span>{value.signature}</span>
+				<svg class="he-scribble" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14c50-9 98-11 146-6 40 4 84 6 146-4" pathLength="1" /></svg>
+			</p>
+		)}
+		{facts.length > 0 && (
+			<dl class="he-facts">
+				{facts.map((fact: any) => (
+					<div class="he-fact" data-he-rise-card>
+						<dt>{fact.label}</dt>
+						<dd>{fact.value}</dd>
+					</div>
+				))}
+			</dl>
+		)}
+	</div>
+</section>

@@ -1,0 +1,49 @@
+---
+/** The whole Products & services collection as a printed menu card: name, dotted leader,
+ * price, and the sentence under it. */
+import { entriesOf } from "../../../utils/collections";
+import Star from "../parts/Star.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const items = await entriesOf("products");
+---
+
+{items.length > 0 && (
+	<section id={value.anchor_id || undefined} class="he-section he-band he-band--oat he-menu-card-wrap">
+		<div class="he-shell">
+			<div class="he-menucard">
+				<Star class="he-menucard__star he-menucard__star--a" />
+				<Star class="he-menucard__star he-menucard__star--b" kind="spark" />
+				<header class="he-head he-head--center">
+					<div class="he-head__text">
+						{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+						{value.headline && <h2 class="he-h2" data-he-rise>{value.headline}</h2>}
+						{value.text && <p class="he-lede">{value.text}</p>}
+					</div>
+					<p class="he-head__end he-meta" aria-hidden="true">{items.length} things, baked here</p>
+				</header>
+				<ul class="he-menu-list" role="list">
+					{items.map((item) => (
+						<li class="he-dish" data-he-rise-card>
+							<p class="he-dish__line">
+								<span class="he-dish__name">
+									{item.data.title}
+									{item.data.badge && <span class="he-dish__badge">{item.data.badge}</span>}
+								</span>
+								<span class="he-dish__dots" aria-hidden="true"></span>
+								{item.data.price && (
+									<span class="he-dish__price">
+										{item.data.compare_at && <s>{item.data.compare_at}</s>}
+										{item.data.price}
+									</span>
+								)}
+							</p>
+							{item.data.summary && <p class="he-dish__text">{item.data.summary}</p>}
+						</li>
+					))}
+				</ul>
+				{value.note && <p class="he-menucard__note">{value.note}</p>}
+			</div>
+		</div>
+	</section>
+)}

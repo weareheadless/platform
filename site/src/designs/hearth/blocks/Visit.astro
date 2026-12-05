@@ -1,0 +1,201 @@
+---
+/**
+ * Visit us: address with a Get directions link (a Google Maps search for the address), the
+ * opening hours as a table (an Open now / Closed now badge is added in the browser when every
+ * line can be read), click-to-call phone and email, beside a photo of the place. Every part
+ * disappears when its field is empty. On phones it adds a sticky Call / Directions bar.
+ */
+import { Image } from "emdash/ui";
+import Arrow from "../parts/Arrow.astro";
+import Sticker from "../parts/Sticker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const address = String(value.address ?? "").trim();
+const hours = String(value.hours ?? "").trim();
+const phone = String(value.phone ?? "").trim();
+const email = String(value.email ?? "").trim();
+const tel = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : null;
+const directions = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.replace(/\s*\n\s*/g, ", "))}` : null;
+// "Tuesday to Friday: 7am – 6pm" becomes a row; a colon inside a time (7:30) does not split.
+const rows = hours
+	.split(/\n+/)
+	.map((line) => line.trim())
+	.filter(Boolean)
+	.map((line) => {
+		const match = line.match(/^(.+?)\s*[:：]\s+(.+)$/) ;
+		return match ? { day: match[1]!, time: match[2]! } : { day: line, time: "" };
+	});
+const hasWays = Boolean(address || rows.length || phone || email);
+---
+
+<section id={value.anchor_id || undefined} class:list={["he-section he-visit", { "he-visit--bare": !value.image }]}>
+	<div class="he-visit__inner">
+	<header class="he-visit__head">
+		{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+		<h2 class="he-h2" data-he-rise>{value.headline}</h2>
+		{value.text && <p class="he-lede">{value.text}</p>}
+	</header>
+	<div class="he-visit__grid">
+		{hasWays && (
+			<div class="he-visit__card">
+				{address && (
+					<div class="he-way he-way--address">
+						<h3 class="he-way__label">Find us</h3>
+						<p class="he-way__big">{address}</p>
+						<a class="he-btn he-btn--sun" href={directions!} target="_blank" rel="noopener">
+							<span>Get directions</span>
+							<Arrow kind="pin" />
+						</a>
+					</div>
+				)}
+				{rows.length > 0 && (
+					<div class="he-way he-way--hours" data-he-hours>
+						<h3 class="he-way__label">Opening hours <span class="he-open" data-he-open aria-live="polite"></span></h3>
+						<table class="he-hours">
+							<tbody>
+								{rows.map((row) => (
+									<tr data-he-row>
+										<th scope="row" colspan={row.time ? undefined : 2}>{row.day}</th>
+										{row.time && <td>{row.time}</td>}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				)}
+				{(phone || email) && (
+					<div class="he-way he-way--reach">
+						{phone && (
+							<p>
+								<span class="he-way__label">Call</span>
+								<a class="he-way__phone" href={tel!}>{phone}</a>
+							</p>
+						)}
+						{email && (
+							<p>
+								<span class="he-way__label">Write</span>
+								<a class="he-way__mail" href={`mailto:${email}`}>{email}</a>
+							</p>
+						)}
+					</div>
+				)}
+			</div>
+		)}
+		{value.image && (
+			<div class="he-visit__art">
+				<div class="he-arch he-visit__frame" data-he-drift>
+					<Image image={value.image} alt={value.image.alt ?? ""} width={1000} height={1300} sizes="(max-width: 900px) 88vw, 38vw" class="he-visit__img" />
+				</div>
+				<Sticker text={value.eyebrow || "Come say hello"} tone="brand" class="he-visit__sticker" />
+			</div>
+		)}
+	</div>
+	</div>
+	{(tel || directions) && (
+		<nav class="he-bar" aria-label="Call or get directions">
+			{tel && <a class="he-bar__btn he-bar__btn--call" href={tel}><Arrow kind="phone" /><span>Call</span></a>}
+			{directions && <a class="he-bar__btn he-bar__btn--go" href={directions} target="_blank" rel="noopener"><Arrow kind="pin" /><span>Directions</span></a>}
+		</nav>
+	)}
+</section>
+
+<script>
+	/*
+	 * Open now / Closed now, computed in the visitor's browser from the hours text. It is shown
+	 * only when every line can be read (days in English, French or Spanish; times like 7am,
+	 * 7:30 pm, 07:00, 7h30; "closed"); otherwise nothing is added. Today's row is highlighted.
+	 */
+	const DAYS: Record<string, number> = {
+		sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6,
+		dim: 0, lun: 1, mar: 2, mer: 3, jeu: 4, ven: 5, sam: 6,
+		dom: 0, mie: 3, jue: 4, vie: 5, sab: 6,
+	};
+	const ALL = ["daily", "every day", "everyday", "7 days", "tous les jours", "todos los dias", "chaque jour"];
+	const WEEKDAYS = ["weekdays", "en semaine", "entre semana"];
+	const WEEKENDS = ["weekends", "weekend", "le week-end", "fines de semana", "fin de semana"];
+	const CLOSED = /^(closed|ferme|fermee|cerrado|cerrada)\b/;
+	const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+	const lang = (text: string) => (/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ferme|tous les jours)\b/.test(text) ? "fr" : /\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|cerrado|todos)\b/.test(text) ? "es" : "en");
+	const LABELS = { en: ["Open now", "Closed now"], fr: ["Ouvert", "Fermé"], es: ["Abierto", "Cerrado"] } as const;
+
+	function dayOf(word: string): number | null {
+		const key = word.replace(/[^a-z]/g, "").slice(0, 3);
+		return word.replace(/[^a-z]/g, "").length >= 2 && key in DAYS ? DAYS[key]! : null;
+	}
+	function days(part: string): number[] | null {
+		const text = plain(part);
+		if (ALL.some((word) => text.includes(word))) return [0, 1, 2, 3, 4, 5, 6];
+		if (WEEKDAYS.some((word) => text === word)) return [1, 2, 3, 4, 5];
+		if (WEEKENDS.some((word) => text === word)) return [0, 6];
+		const out = new Set<number>();
+		for (const chunk of text.split(/\s*(?:,|&|\+|\/|\band\b|\bet\b|\by\b)\s*/)) {
+			if (!chunk) continue;
+			const range = chunk.split(/\s*(?:[-–—]|\bto\b|\bthrough\b|\bthru\b|\bau\b|\ba\b|\bal\b)\s*/).filter(Boolean);
+			if (range.length === 1) {
+				const day = dayOf(range[0]!);
+				if (day === null) return null;
+				out.add(day);
+			} else if (range.length === 2) {
+				const from = dayOf(range[0]!), to = dayOf(range[1]!);
+				if (from === null || to === null) return null;
+				for (let d = from, guard = 0; guard < 7; d = (d + 1) % 7, guard++) {
+					out.add(d);
+					if (d === to) break;
+				}
+			} else return null;
+		}
+		return out.size ? [...out] : null;
+	}
+	function minutes(raw: string): number | null {
+		const text = raw.replace(/\s+/g, "").replace(/noon|midi/, "12pm").replace(/midnight|minuit/, "12am");
+		const match = text.match(/^(\d{1,2})(?:[:.h](\d{2}))?h?(am|pm|a\.m\.|p\.m\.)?$/);
+		if (!match) return null;
+		let hour = Number(match[1]);
+		const minute = Number(match[2] ?? 0);
+		const suffix = match[3]?.replace(/\./g, "");
+		if (suffix === "pm" && hour < 12) hour += 12;
+		if (suffix === "am" && hour === 12) hour = 0;
+		return hour > 24 || minute > 59 ? null : hour * 60 + minute;
+	}
+	function spans(part: string): [number, number][] | null {
+		const text = plain(part);
+		if (CLOSED.test(text)) return [];
+		const out: [number, number][] = [];
+		for (const chunk of text.split(/\s*(?:,|&|\band\b|\bet\b|\by\b|\/)\s*/)) {
+			const ends = chunk.split(/\s*(?:[-–—]|\bto\b|\ba\b)\s*/).filter(Boolean);
+			if (ends.length !== 2) return null;
+			const open = minutes(ends[0]!);
+			let close = minutes(ends[1]!);
+			if (open === null || close === null) return null;
+			if (close <= open) close += 24 * 60;
+			out.push([open, close]);
+		}
+		return out.length ? out : null;
+	}
+
+	for (const block of document.querySelectorAll<HTMLElement>("[data-he-hours]")) {
+		const rows = [...block.querySelectorAll<HTMLTableRowElement>("[data-he-row]")];
+		const badge = block.querySelector<HTMLElement>("[data-he-open]");
+		const schedule = new Map<number, [number, number][]>();
+		const rowDays: number[][] = [];
+		let readable = rows.length > 0;
+		for (const row of rows) {
+			const day = row.querySelector("th")?.textContent ?? "";
+			const time = row.querySelector("td")?.textContent ?? "";
+			const d = days(day), s = time ? spans(time) : null;
+			if (!d || !s) { readable = false; break; }
+			rowDays.push(d);
+			for (const index of d) schedule.set(index, [...(schedule.get(index) ?? []), ...s]);
+		}
+		if (!readable || !badge) continue;
+		const now = new Date();
+		const today = now.getDay();
+		const minute = now.getHours() * 60 + now.getMinutes();
+		const yesterday = schedule.get((today + 6) % 7) ?? [];
+		const open = (schedule.get(today) ?? []).some(([a, b]) => minute >= a && minute < b) || yesterday.some(([, b]) => b > 1440 && minute < b - 1440);
+		const words = LABELS[lang(plain(block.textContent ?? ""))];
+		badge.textContent = open ? words[0] : words[1];
+		badge.classList.add(open ? "is-open" : "is-closed");
+		rows.forEach((row, index) => rowDays[index]!.includes(today) && row.classList.add("is-today"));
+	}
+</script>

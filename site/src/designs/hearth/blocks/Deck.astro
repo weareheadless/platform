@@ -1,0 +1,78 @@
+---
+/** Offerings from Products & services as big, slightly tilted cards. Each card is sticky, so
+ * the next one slides up and lands on top of it while scrolling (CSS only; motion.ts adds the
+ * settle and the shade). Each card: photo, name, one sentence, price sticker. */
+import { Image } from "emdash/ui";
+import { entriesOf } from "../../../utils/collections";
+import Arrow from "../parts/Arrow.astro";
+import Star from "../parts/Star.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const items = await entriesOf("products", value.limit || 5);
+const tones = ["brand", "chalk", "green", "oat", "deep"];
+const tilts = [-2.2, 1.6, -1.2, 2.1, -1.8, 1.2, -2.4, 1.8];
+---
+
+{items.length > 0 && (
+	<section id={value.anchor_id || undefined} class="he-section he-band he-band--oat he-deck" data-he-deck>
+		<header class="he-head he-head--center">
+			<div class="he-head__text">
+				{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+				{value.headline && <h2 class="he-h2" data-he-rise>{value.headline}</h2>}
+				{value.text && <p class="he-lede">{value.text}</p>}
+			</div>
+			<p class="he-head__end he-meta" aria-hidden="true">{items.length} on the counter</p>
+		</header>
+		<ol class="he-deck__stack" role="list" style={`--n:${items.length}`}>
+			{items.map((item, index) => {
+				const d = item.data;
+				return (
+					<li class:list={["he-deck__item", { "is-last": index === items.length - 1 }]} style={`--i:${index};--tilt:${tilts[index % tilts.length]}deg`}>
+						<article class:list={["he-card", `he-card--${tones[index % tones.length]}`, { "he-card--bare": !d.image }]} data-he-card>
+							<div class="he-card__media">
+								{d.image ? (
+									<Image image={d.image} alt={d.image.alt ?? d.title} width={1000} height={1000} sizes="(max-width: 900px) 88vw, 40vw" class="he-card__img" />
+								) : (
+									<Star class="he-card__glyph" kind="burst" />
+								)}
+								{d.price && (
+									<p class="he-price">
+										{d.compare_at && <s>{d.compare_at}</s>}
+										<span>{d.price}</span>
+									</p>
+								)}
+							</div>
+							<div class="he-card__body">
+								<p class="he-card__meta">
+									<span>No. {String(index + 1).padStart(2, "0")}</span>
+									{d.badge && <span class="he-card__badge">{d.badge}</span>}
+								</p>
+								<h3 class="he-card__title">{d.title}</h3>
+								{d.summary && <p class="he-card__text">{d.summary}</p>}
+								<p class="he-card__foot">
+									{d.buy_url ? (
+										<a class="he-card__ask" href={d.buy_url}>
+											<span>{d.buy_label || "Order this"}</span>
+											<Arrow />
+										</a>
+									) : (
+										<a class="he-card__ask" href="#visit">
+											<span>Ask us about this</span>
+											<Arrow />
+										</a>
+									)}
+								</p>
+							</div>
+							<span class="he-card__shade" aria-hidden="true"></span>
+						</article>
+					</li>
+				);
+			})}
+		</ol>
+		{value.link_label && (
+			<p class="he-deck__more">
+				<a class="he-btn he-btn--outline he-btn--lg" href={value.link_url || "#"}><span>{value.link_label}</span><Arrow /></a>
+			</p>
+		)}
+	</section>
+)}
