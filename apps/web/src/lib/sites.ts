@@ -1,0 +1,158 @@
+/**
+ * Hosted sites from the app: create one, follow its creation, open its editor.
+ *
+ * Creation runs after the response (waitUntil) and records each finished step on the row,
+ * so the page can show progress and a failure can be retried. Retrying deletes whatever
+ * the failed attempt left and starts again under the same id.
+ */
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import {
+  cloudflare,
+  createSite,
+  deleteSite,
+  openRelease,
+  r2BindingStore,
+  siteNames,
+  siteToken,
+  type SigningJwk,
+} from "@platform/sites";
+
+import type { D1Database } from "./d1";
+import { db, first, nowIso } from "./db";
+import { requireSetting } from "./env";
+import type { Session } from "./session";
+
+export type SiteRow = {
+  id: string;
+  customer_id: string;
+  url: string;
+  status: "creating" | "ready" | "failed";
+  step: string | null;
+  error: string | null;
+  release: string | null;
+  updated_at: string;
+};
+
+/** A creation that has not moved for this long was cut off (waitUntil ends 30 s after the response). */
+const STALE_MS = 90_000;
+
+export const STEP_WORDS: Record<string, string> = {
+  start: "Getting started",
+  database: "Made your database",
+  bucket: "Made your photo storage",
+  assets: "Uploaded the design",
+  worker: "Put your site online",
+  "first request": "Your site answered",
+  setup: "Added your first pages",
+  "sign in": "Signed you in",
+  "mcp token": "Connected your webmaster",
+};
+
+export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
+  const row = await first<SiteRow>(
+    database
+      .prepare("SELECT id, customer_id, url, status, step, error, release, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
+      .bind(customerId),
+  );
+  if (row?.status === "creating" && Date.now() - Date.parse(row.updated_at) > STALE_MS) {
+    return { ...row, status: "failed", error: `Stopped after: ${STEP_WORDS[row.step ?? "start"] ?? row.step}` };
+  }
+  return row;
+}
+
+function siteIdFor(customerId: string): string {
+  const slug = customerId.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return slug.length >= 3 ? slug : `site-${slug || "x"}`;
+}
+
+async function signingJwk(): Promise<SigningJwk> {
+  return JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+}
+
+async function account() {
+  return { accountId: await requireSetting("CLOUDFLARE_ACCOUNT_ID"), apiToken: await requireSetting("CLOUDFLARE_SITES_TOKEN") };
+}
+
+// --- MCP token at rest -------------------------------------------------------------------
+
+async function tokenKey(): Promise<CryptoKey> {
+  const raw = Uint8Array.from(atob(await requireSetting("SITE_TOKEN_KEY")), (c) => c.charCodeAt(0));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function seal(value: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await tokenKey(), new TextEncoder().encode(value)));
+  return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...sealed))}`;
+}
+
+export async function siteMcpToken(database: D1Database, siteId: string): Promise<string | null> {
+  const row = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
+  if (!row?.mcp_token) return null;
+  const [iv, sealed] = row.mcp_token.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), sealed!));
+}
+
+// --- Create ----------------------------------------------------------------------------
+
+export async function startSiteCreation(customerId: string, title: string): Promise<void> {
+  const database = await db();
+  const existing = await readSite(database, customerId);
+  if (existing && existing.status !== "failed") return;
+  const siteId = existing?.id ?? siteIdFor(customerId);
+  const { url } = siteNames(siteId);
+  await database
+    .prepare(
+      `INSERT INTO sites (id, customer_id, url, status, step, error, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?4)
+       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, updated_at = excluded.updated_at`,
+    )
+    .bind(siteId, customerId, url, nowIso())
+    .run();
+
+  const { ctx, env } = await getCloudflareContext({ async: true });
+  const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
+  ctx.waitUntil(
+    (async () => {
+      const setStep = (step: string) =>
+        database.prepare("UPDATE sites SET step = ?2, updated_at = ?3 WHERE id = ?1").bind(siteId, step, nowIso()).run();
+      try {
+        if (!releases) throw new Error("The SITE_RELEASES binding is missing");
+        const cf = cloudflare(await account());
+        if (existing) await deleteSite(cf, siteId);
+        const release = await openRelease(r2BindingStore(releases));
+        const site = await createSite(cf, release, {
+          siteId,
+          title,
+          signingJwk: await signingJwk(),
+          log: ({ step, ms }) => {
+            if (ms && STEP_WORDS[step]) void setStep(step);
+          },
+        });
+        await database
+          .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
+          .bind(siteId, release.manifest.version, site.databaseId, site.mcpToken ? await seal(site.mcpToken) : null, nowIso())
+          .run();
+      } catch (error) {
+        console.error("[sites] creation failed", siteId, error);
+        await database
+          .prepare("UPDATE sites SET status = 'failed', error = ?2, updated_at = ?3 WHERE id = ?1")
+          .bind(siteId, String(error instanceof Error ? error.message : error).slice(0, 500), nowIso())
+          .run();
+      }
+    })(),
+  );
+}
+
+// --- Open the editor -------------------------------------------------------------------
+
+function identityFor(session: Session) {
+  return session.role === "operator"
+    ? { email: "operator@weareheadless.com", name: "weareheadless", role: 50 }
+    : { email: `${session.sub}`, name: session.sub, role: 50 };
+}
+
+/** A sign-in link into the site's admin. Issue #24 replaces the token in the URL with a one-time code. */
+export async function editorLink(siteId: string, session: Session): Promise<string> {
+  const token = await siteToken(await signingJwk(), siteId, identityFor(session), 8 * 60 * 60);
+  return `${siteNames(siteId).url}/wh-sso?t=${encodeURIComponent(token)}`;
+}

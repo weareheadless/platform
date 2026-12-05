@@ -1,10 +1,12 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/icon";
+import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CrawlSeoNotConfigured, listOpportunities, type OpportunityList } from "@/lib/crawlseo";
 import { pagePath } from "@/lib/plain";
+import { readSite } from "@/lib/sites";
 import { readBindings } from "@/lib/views";
 
 const TABS = [
@@ -12,13 +14,14 @@ const TABS = [
   { id: "done", label: "Done", status: "delivered" },
 ];
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, site }: { children: React.ReactNode; site?: React.ReactNode }) {
   return (
     <>
       <section className="hero hero-small">
         <h1 className="display-sm">Your website</h1>
         <p className="lede">Changes that help people find you on Google. Each idea says which page, what to change, and how we'll know it worked.</p>
       </section>
+      {site}
       {children}
     </>
   );
@@ -42,13 +45,18 @@ export default async function WebsitePage({
     );
   }
 
-  const bindings = await readBindings(await db(), customerId);
+  const database = await db();
+  const [bindings, hosted] = await Promise.all([readBindings(database, customerId), readSite(database, customerId)]);
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  // A customer whose site lives elsewhere (Wix, WordPress…) is offered no hosted site.
+  const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
+  const site = hosted || !elsewhere ? <YourSite customerId={customerId} site={hosted} /> : null;
+  const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={site}>{children}</Shell>;
   if (!projectId) {
     return (
-      <Shell>
-        <p className="empty big">This website isn't connected yet. Once it is, ideas will show up here.</p>
-      </Shell>
+      <Shell_>
+        {site ? null : <p className="empty big">This website isn't connected yet. Once it is, ideas will show up here.</p>}
+      </Shell_>
     );
   }
 
@@ -58,18 +66,18 @@ export default async function WebsitePage({
     list = await listOpportunities(projectId, { cursor: query.cursor, status: tab.status, limit: 40 });
   } catch (error) {
     return (
-      <Shell>
+      <Shell_>
         <p className="heads-up">
           We couldn't load your website data just now. Try again in a minute.{" "}
           <span className="muted">({error instanceof CrawlSeoNotConfigured ? "not configured" : String(error)})</span>
         </p>
-      </Shell>
+      </Shell_>
     );
   }
   const rows = tab.id === "todo" ? list.items.filter((item) => item.decisionReady) : list.items;
 
   return (
-    <Shell>
+    <Shell_>
       <nav className="tabs" aria-label="Show">
         {TABS.map((entry) => (
           <Link key={entry.id} href={`/c/${customerId}/opportunities?tab=${entry.id}`} aria-current={entry.id === tab.id ? "page" : undefined}>
@@ -108,6 +116,6 @@ export default async function WebsitePage({
           <Link href={`/c/${customerId}/opportunities?tab=${tab.id}&cursor=${encodeURIComponent(list.nextCursor)}`}>More →</Link>
         </p>
       ) : null}
-    </Shell>
+    </Shell_>
   );
 }

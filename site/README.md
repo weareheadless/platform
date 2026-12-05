@@ -15,6 +15,20 @@ differs between sites. See `docs/ROADMAP.md` at the repository root.
   on the operator box).
 - **Sessions** use the site's own R2 bucket (`src/session-driver.ts`), so a site needs no KV.
 
+## Releases and new sites
+
+Sites are created by the app (Website → Create my site) through the Cloudflare API, with no
+wrangler: `packages/sites`. After changing the template:
+
+```bash
+cd site && npm run build && cd ..
+node packages/sites/scripts/release.mjs        # stores the build in R2 (wh-site-releases), makes empty.sql, promotes it
+node packages/sites/scripts/create-site.mjs <siteId> "<title>" --delete   # timed creation on a disposable site
+```
+
+A new site imports the release's empty database instead of migrating on its first request
+(~1 s instead of ~25 s). Measured: about 19-20 s from nothing to a signed-in site with its MCP token.
+
 ## Commands
 
 ```bash

@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   experimental: { cpus: 1 },
-  transpilePackages: ["@platform/contracts", "@platform/prompt"],
+  transpilePackages: ["@platform/contracts", "@platform/prompt", "@platform/sites"],
   images: { unoptimized: true },
   async headers() {
     return [

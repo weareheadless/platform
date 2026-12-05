@@ -15,8 +15,11 @@
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://app.weareheadless.com",
     "RELEASE_SHA": "dev",
-    "CRAWLSEO_URL": "https://crawlseo.helloada.app/crawlseo"
+    "CRAWLSEO_URL": "https://crawlseo.helloada.app/crawlseo",
+    "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161"
   },
+  // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
+  "r2_buckets": [{ "binding": "SITE_RELEASES", "bucket_name": "wh-site-releases" }],
   "routes": [{ "pattern": "app.weareheadless.com", "custom_domain": true }],
   "d1_databases": [
     {
