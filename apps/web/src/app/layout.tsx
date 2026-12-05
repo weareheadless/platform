@@ -1,3 +1,4 @@
+import { ClerkProvider, UserButton } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -21,6 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const visible = session?.role === "operator" ? rows : rows.filter((row) => row.id === session?.customerId);
 
   return (
+    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/sign-in">
     <html lang="en">
       <body>
         <div className="glow" aria-hidden="true" />
@@ -34,13 +36,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </span>
             </Link>
             <CustomerSwitcher customers={visible} operator={session.role === "operator"} />
-            <form action="/api/logout" method="post" className="signout">
-              <button type="submit">Sign out</button>
-            </form>
+            {session.role === "operator" ? (
+              <form action="/api/logout" method="post" className="signout">
+                <button type="submit">Sign out</button>
+              </form>
+            ) : (
+              <div className="signout">
+                <UserButton />
+              </div>
+            )}
           </header>
         ) : null}
         <main>{children}</main>
       </body>
     </html>
+    </ClerkProvider>
   );
 }

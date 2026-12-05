@@ -17,6 +17,7 @@ import {
   type SigningJwk,
 } from "@platform/sites";
 
+import { emailOf } from "./accounts";
 import type { D1Database } from "./d1";
 import { db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
@@ -147,16 +148,17 @@ export async function startSiteCreation(customerId: string, title: string, brief
 
 // --- Open the editor -------------------------------------------------------------------
 
-function identityFor(session: Session) {
-  return session.role === "operator"
-    ? { email: "operator@weareheadless.com", name: "weareheadless", role: 50 }
-    : { email: `${session.sub}`, name: session.sub, role: 50 };
+/** Who the site's admin sees: the operator, or the customer's member by their email (Clerk). */
+async function identityFor(session: Session) {
+  if (session.role === "operator") return { email: "operator@weareheadless.com", name: "weareheadless", role: 50 };
+  const email = (await emailOf(session.sub)) ?? `${session.sub}@users.weareheadless.com`;
+  return { email, name: email, role: 50 };
 }
 
 /** A sign-in link into the site's admin, made when the person clicks "Open the editor". */
 export async function editorLink(siteId: string, session: Session): Promise<string> {
   // A one-time code valid for a minute; the site keeps its own 8-hour session after it.
-  const token = await signInCode(await signingJwk(), siteId, identityFor(session));
+  const token = await signInCode(await signingJwk(), siteId, await identityFor(session));
   return `${siteNames(siteId).url}/wh-sso?t=${encodeURIComponent(token)}`;
 }
 

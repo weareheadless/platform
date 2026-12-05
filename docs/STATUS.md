@@ -44,6 +44,18 @@ Tested only on disposable customers (see below). No real customer has a hosted s
   `signInCode` in packages/sites); `/wh-sso` accepts it once and sets the site's own 8-hour
   HttpOnly session (`site/src/auth/session.ts`, HMAC key generated per site in its database).
   Codes are refused as API credentials.
+- **Accounts (A2, Clerk)**: a customer is a Clerk organisation (binding `clerk_org`, migration
+  0010). Sign-up at /sign-up (email + code; Clerk's own "set up your organisation" step), then
+  `lib/accounts.ts` creates the customer on first arrival. `readSession` = operator password
+  cookie, else Clerk (`src/proxy.ts`, bare `clerkMiddleware`; OpenNext calls Node middleware
+  experimental, it works). The Clerk instance is HelloAda's (this app replaces HelloAda);
+  organisations were switched on there. Automated tests use Clerk testing tokens
+  (`/home/admin/shot/signup.mjs`, `billing-e2e.mjs`, `publish-as-user.mjs`).
+- **Billing (A2, Stripe)**: free to build and preview; publish, undo and restore need an active
+  subscription (operator exempt): `lib/billing.ts` sends the customer to Checkout, the webhook
+  `/api/stripe/webhook` and the Checkout return record it in `subscriptions` (migration 0009),
+  "Manage billing" opens Stripe's portal. Secrets STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET;
+  var STRIPE_PRICE_ID. Sandbox "We Are Headless sandbox".
 - **App** `apps/web/` (Next 16 on OpenNext/Workers):
   - `src/lib/sites.ts`: create (waitUntil + step on the `sites` row), MCP token sealed with
     `SITE_TOKEN_KEY`, editor link.
@@ -124,7 +136,7 @@ response (`waitForResponse`), not `waitForLoadState`, which returns at once.
 ## Disposable sites (all safe to break or delete)
 
 `wh-site-proof-a`, `proof-c`, and customers `wh-test-bakery`, `wh-test-florist`,
-`wh-test-fleurs`, `wh-test-surf` (rows in platform `customers`, sites on
+`wh-test-fleurs`, `wh-test-surf`, and Clerk test customers `clerk-test-bakery-*` (rows in platform `customers`, sites on
 `https://wh-site-<id>.weareheadless.workers.dev`). Current release `79dd714ec71b`. Photos placed before it on the test sites are still copies in
 their media libraries (only disposable sites have them). Delete a
 site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its rows.
@@ -148,7 +160,9 @@ site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its r
    TBT 0, ~250 KiB). Left: "Improve image delivery" still estimates ~20 KiB on a very busy
    photo at AVIF quality 40; HTML is rendered per request (no Workers Cache yet; TTFB ~0.7 s
    from this box). PSI key: GOOGLE_PAGESPEED_KEY in /SEO/.env.local (CrawlSEO's).
-10. Accounts and billing (#4 Clerk, #5 Stripe); custom domains (A3).
+10. Custom domains (A3). Stripe is in test mode with a placeholder price ($29 USD/month): set
+    the real price with `apps/web/scripts/stripe-setup.mjs <cents> <currency>` and update
+    STRIPE_PRICE_ID; going live needs Stripe live keys and a live webhook.
 
 GitHub issues closed in this track: #21, #28, #29, #31. Open with notes: #22, #24, #26, #27, #30.
 Pending suggestions not acted on: redirect Susi's dead article slugs (Wix write, needs

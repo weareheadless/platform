@@ -1,7 +1,9 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/icon";
+import { PlanNote } from "@/components/plan-note";
 import { WebmasterChat } from "@/components/webmaster-chat";
+import { readSubscription, recordCheckout } from "@/lib/billing";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -36,7 +38,7 @@ export default async function WebsitePage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ tab?: string; cursor?: string }>;
+  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -58,14 +60,18 @@ export default async function WebsitePage({
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
   // A customer whose site lives elsewhere (Wix, WordPress…) is offered no hosted site.
   const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
-  const [messages, publishes, snapshots] =
+  // Back from Stripe Checkout: record the subscription now rather than wait for the webhook.
+  if (query.billing === "done" && query.cs) await recordCheckout(database, customerId, query.cs).catch((error) => console.error("[billing] checkout return", error));
+  const [messages, publishes, snapshots, subscription] =
     hosted?.status === "ready"
-      ? await Promise.all([readMessages(database, hosted.id), readPublishes(database, hosted.id), readSnapshots(database, hosted.id)])
-      : [null, [], []];
+      ? await Promise.all([readMessages(database, hosted.id), readPublishes(database, hosted.id), readSnapshots(database, hosted.id), readSubscription(database, customerId)])
+      : [null, [], [], null];
+  const notice = query.billing === "done" || query.billing === "cancelled" ? query.billing : undefined;
   const site =
     hosted || !elsewhere ? (
       <>
         <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />
+        {messages ? <PlanNote customerId={customerId} subscription={subscription} notice={notice} /> : null}
         {messages ? <WebmasterChat customerId={customerId} site={hosted!} messages={messages} publishes={publishes} snapshots={snapshots} /> : null}
       </>
     ) : null;

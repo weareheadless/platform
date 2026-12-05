@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
+import { canGoLive, checkoutUrl, portalUrl } from "@/lib/billing";
 import { db, first } from "@/lib/db";
 import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
@@ -55,7 +57,7 @@ export async function publishAllAction(customerId: string, messageId: string): P
     );
     await takeSnapshot(database, site, cards.length > 1 ? `Before publishing ${cards.length} changes` : "Before publishing", author);
     for (const card of cards) await publishEntry(database, site, card.collection, card.id, card.title, author);
-  });
+  }, { goesLive: true });
 }
 
 export async function openEditorAction(customerId: string): Promise<void> {
@@ -84,7 +86,38 @@ export async function sendMessageAction(customerId: string, formData: FormData):
   revalidatePath(`/c/${customerId}/opportunities`);
 }
 
-async function siteAction(customerId: string, run: (site: NonNullable<Awaited<ReturnType<typeof readSite>>>, author: string) => Promise<void>) {
+async function origin(): Promise<string> {
+  const list = await headers();
+  return `${list.get("x-forwarded-proto") ?? "https"}://${list.get("host")}`;
+}
+
+/**
+ * Going live needs the plan: a customer without an active subscription is sent to Stripe
+ * Checkout, and comes back to this page to press Publish. The operator is never asked.
+ */
+async function requireLive(customerId: string) {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  if (!(await canGoLive(database, session, customerId))) redirect(await checkoutUrl(database, customerId, await origin()));
+}
+
+export async function manageBillingAction(customerId: string): Promise<void> {
+  await requireAccess(customerId);
+  const url = await portalUrl(await db(), customerId, await origin());
+  redirect(url ?? `/c/${customerId}/opportunities`);
+}
+
+export async function subscribeAction(customerId: string): Promise<void> {
+  await requireAccess(customerId);
+  redirect(await checkoutUrl(await db(), customerId, await origin()));
+}
+
+async function siteAction(
+  customerId: string,
+  run: (site: NonNullable<Awaited<ReturnType<typeof readSite>>>, author: string) => Promise<void>,
+  options: { goesLive?: boolean } = {},
+) {
+  if (options.goesLive) await requireLive(customerId);
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSite(database, customerId);
@@ -107,7 +140,7 @@ export async function publishAction(customerId: string, collection: string, entr
     const database = await db();
     await takeSnapshot(database, site, `Before publishing ${title}`, author);
     await publishEntry(database, site, collection, entryId, title, author);
-  });
+  }, { goesLive: true });
 }
 
 export async function restoreAction(customerId: string, snapshotId: string): Promise<void> {
@@ -120,7 +153,7 @@ export async function restoreAction(customerId: string, snapshotId: string): Pro
         .bind(crypto.randomUUID(), site.id, `I restored that version, except ${skipped.join(", ")}: that saved version doesn't hold their content, so I left them as they are.`, new Date().toISOString())
         .run();
     }
-  });
+  }, { goesLive: true });
 }
 
 export async function discardAction(customerId: string, collection: string, entryId: string, title: string): Promise<void> {
@@ -132,5 +165,5 @@ export async function undoAction(customerId: string, publishId: string): Promise
     const database = await db();
     await takeSnapshot(database, site, "Before an undo", author);
     await undoPublish(database, site, publishId, author);
-  });
+  }, { goesLive: true });
 }

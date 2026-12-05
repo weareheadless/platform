@@ -16,7 +16,11 @@
     "NEXT_PUBLIC_SITE_URL": "https://app.weareheadless.com",
     "RELEASE_SHA": "dev",
     "CRAWLSEO_URL": "https://crawlseo.helloada.app/crawlseo",
-    "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161"
+    "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161",
+    // The one plan (apps/web/scripts/stripe-setup.mjs prints it). Stripe test mode for now.
+    // Clerk (shared with HelloAda, which this app replaces). Public; the secret is a Worker secret.
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW50ZWdyYWwtY3ViLTk2MjkuY2xlcmsuYWNjb3VudHMuZGV2JA",
+    "STRIPE_PRICE_ID": "price_1UjKceCSkp4EL8o9jRXdehrM"
   },
   // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
   "r2_buckets": [

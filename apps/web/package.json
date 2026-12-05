@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.12.0",
     "@opennextjs/cloudflare": "1.20.6",
     "@platform/contracts": "0.0.0",
     "@platform/prompt": "0.0.0",

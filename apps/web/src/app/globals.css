@@ -383,3 +383,13 @@ h2 { font-size: 1.3rem; margin-top: 2.5rem; margin-bottom: 0.9rem; }
 .choice-pill { display: inline-flex !important; width: auto !important; align-items: center; gap: 0.4rem; padding: 0.35rem 0.8rem; border: 1px solid var(--line-2); border-radius: 999px; cursor: pointer; }
 .choice-pill:has(input:checked) { border-color: rgba(34, 230, 240, 0.6); background: rgba(34, 230, 240, 0.08); }
 .chat-msg > .inline-form { margin-top: 0.7rem; }
+
+/* Plan note above the webmaster chat */
+.plan-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.plan-note p { margin: 0; flex: 1 1 22rem; }
+.plan-note__ok { flex-basis: 100%; color: var(--accent, #22e6f0); }
+
+/* Sign-in, sign-up and /start */
+.auth-page { min-height: 70vh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 3rem 1rem; text-align: center; }
+.auth-title { font-size: 1.6rem; margin: 0; }
+.auth-lead { margin: 0; max-width: 32rem; color: var(--muted, #9aa4b2); }
