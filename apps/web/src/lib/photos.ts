@@ -55,9 +55,16 @@ export const PHOTO_TOOLS = [
 
 export const PHOTO_TOOL_NAMES = new Set<string>(PHOTO_TOOLS.map((tool) => tool.function.name));
 
+class PhotosUnavailable extends Error {}
+
+const UNAVAILABLE =
+  "Error: photos are unavailable right now (the photo library's hourly limit is reached). Don't search again in this turn: keep the images that are there and finish the text.";
+
 async function unsplash<T>(key: string, path: string): Promise<T> {
   const response = await fetch(`${API}${path}`, { headers: { authorization: `Client-ID ${key}`, "accept-version": "v1" } });
-  if (!response.ok) throw new Error(`Unsplash ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  const text = response.ok ? "" : await response.text();
+  if (response.status === 429 || (response.status === 403 && /rate limit/i.test(text))) throw new PhotosUnavailable(text.slice(0, 200));
+  if (!response.ok) throw new Error(`Unsplash ${response.status}: ${text.slice(0, 200)}`);
   return (await response.json()) as T;
 }
 
@@ -76,12 +83,29 @@ async function preview(photo: UnsplashPhoto): Promise<string | null> {
   return `data:image/jpeg;base64,${btoa(binary)}`;
 }
 
-/** One webmaster turn's photo tools. Search results are kept so using one costs no lookup. */
+/**
+ * One webmaster turn's photo tools. Search results are kept so using one costs no lookup.
+ * Once the photo library refuses for its rate limit, every later call of the turn says so at
+ * once (`unavailable` is then true), so no loop spends its steps searching again.
+ */
 export async function photoTools(callMcp: (name: string, args: Record<string, unknown>) => Promise<string>) {
   const key = await setting("UNSPLASH_ACCESS_KEY");
   const seen = new Map<string, UnsplashPhoto>();
+  const state = { unavailable: false };
 
-  return async function run(name: string, args: Record<string, unknown>): Promise<PhotoResult> {
+  const run = async (name: string, args: Record<string, unknown>): Promise<PhotoResult> => {
+    if (state.unavailable) return { text: UNAVAILABLE };
+    try {
+      return await runOne(name, args);
+    } catch (error) {
+      if (!(error instanceof PhotosUnavailable)) throw error;
+      state.unavailable = true;
+      return { text: UNAVAILABLE };
+    }
+  };
+  return Object.assign(run, { get unavailable() { return state.unavailable; } });
+
+  async function runOne(name: string, args: Record<string, unknown>): Promise<PhotoResult> {
     if (!key) return { text: "Error: photos are not available on this site yet." };
     if (name === "photo_search") {
       const query = String(args.query ?? "").slice(0, 120);
@@ -132,5 +156,5 @@ export async function photoTools(callMcp: (name: string, args: Record<string, un
         meta: { storageKey: item.storageKey, caption: credit, blurhash: null, dominantColor: photo.color },
       },
     }) };
-  };
+  }
 }

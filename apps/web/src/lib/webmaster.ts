@@ -43,14 +43,6 @@ export const WEBMASTER_TOOLS = new Set([
 const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplicate", "content_discard_draft"]);
 
 const MAX_ROUNDS = 16;
-/** The first build rewrites every page, so it gets more rounds. */
-const FIRST_BUILD_ROUNDS = 40;
-
-/**
- * On the first build nothing real is live yet (the site still shows the template sample
- * company), so the webmaster may also set the menus and the tagline, which go live at once.
- */
-const FIRST_BUILD_TOOLS = new Set([...WEBMASTER_TOOLS, "menu_set_items", "settings_update"]);
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
@@ -64,7 +56,7 @@ How the site works:
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
 - You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
 - Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Changes to code are drafts like everything else.
-- Photos: photo_search finds free stock photos, photo_use copies one into the site and returns the value for an image field ("image_field_value"); put exactly that object in the section's image field. You see the photos a search finds: look at them and choose by what they show, not by their description. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
+- Photos: photo_search finds free stock photos. To put one in a section, set the image field to {"photo_id": "…", "alt": "…"} in content_update: the photo is copied into the site for you. (photo_use does the copy on its own and returns the stored value, if you need it.) You see the photos a search finds: look at them and choose by what they show, not by their description. Alt text describes what the photo shows; a stock photo is not the owner's shop, team or work, so never say it is. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
 - Work fast: ask for several tools in the same step whenever they don't depend on each other (read all pages at once, search all photos at once, use all photos at once, update all pages at once).
 - Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
 - content_update: "data" holds only the collection's own fields (for a page: title and content). Never put seo or slug in data, and leave slugs as they are. Change one page per call.
@@ -160,73 +152,84 @@ function touchedEntry(name: string, args: Record<string, unknown>, resultText: s
   return typeof args.id === "string" ? { collection: args.collection, id: args.id } : null;
 }
 
-const FIRST_BUILD = `
+// --- The tool loop -------------------------------------------------------------------------
 
-This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business in their message. Turn the whole site into theirs:
-1. List the pages (content_list on "pages") and read each one.
-2. Rewrite every page so it is about this business, in the language the owner wrote in, using only facts from their message. Keep the page structure where it fits; rewrite every headline, text, button label and link.
-3. Remove sections that need facts you were not given (prices, testimonials, client logos, statistics, team members, awards) instead of inventing them. A page that only makes sense with prices ("Pricing") becomes a page about what they offer, without prices.
-4. Set the look in the theme: colours, font pairing and corners that fit the business and the feel they asked for. Keep text readable (dark text on light backgrounds or the reverse).
-5. Set the menus (menu_list, then menu_set_items) so they point only to pages that exist, with labels that fit, and set the site tagline (settings_update).
-6. End with a short message: what you built, and a short list of the facts you need from them to finish (for example address, opening hours, prices, photos).
-7. Photos: replace every template photo (they show buildings and offices) with a fitting one from photo_search and photo_use. Say that the owner can replace them with their own photos later in the editor ("Open the editor", then Media).
-8. Pick the motion that fits the feel they asked for (lively for bold or playful, calm otherwise).`;
+type Complete = Awaited<ReturnType<typeof llmSession>>;
+type RunPhoto = Awaited<ReturnType<typeof photoTools>>;
 
-// --- One turn -----------------------------------------------------------------------------
+type Turn = {
+  database: D1Database;
+  site: SiteRow;
+  token: string;
+  complete: Complete;
+  runPhoto: RunPhoto;
+  /** Entries a draft tool changed, across every loop of this turn. */
+  touched: Map<string, { collection: string; id: string }>;
+};
 
-export async function webmasterTurn(
-  database: D1Database,
-  site: SiteRow,
-  userText: string,
-  author: string,
-  options: { firstBuild?: boolean } = {},
-): Promise<void> {
-  const allowed = options.firstBuild ? FIRST_BUILD_TOOLS : WEBMASTER_TOOLS;
-  const token = await siteMcpToken(database, site.id);
-  if (!token) throw new Error("This site has no webmaster token");
-  const jwk = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
-  const complete = await llmSession();
+type Loop = {
+  label: string;
+  messages: ChatMessage[];
+  tools: unknown[];
+  allowed: Set<string>;
+  maxRounds: number;
+  /** Returns an error text when this loop may not make this call. */
+  guard?: (name: string, args: Record<string, unknown>) => string | null;
+  /** Tools answered here instead of by the site. */
+  local?: Record<string, (args: Record<string, unknown>) => string>;
+  /** "minimal": little reasoning, for loops that mostly write (pages). */
+  thinking?: "minimal";
+  /**
+   * Read the entry's current _rev right before each content_update. Only for a loop that owns
+   * its entry (a first-build writer): nobody else edits it, so the version check guards nothing.
+   */
+  freshRev?: boolean;
+};
 
-  const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
-  await saveMessage(database, site.id, "user", userText, [], author);
+/**
+ * An image field set to { "photo_id": "…", "alt": "…" } is a photo from photo_search: copy it
+ * into the site's media and put the stored value there, so choosing a photo and placing it is
+ * one step for the model.
+ */
+async function resolvePhotos(value: unknown, runPhoto: RunPhoto): Promise<unknown> {
+  if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotos(item, runPhoto)));
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (typeof record.photo_id === "string" && keys.every((key) => key === "photo_id" || key === "alt")) {
+    const used = await runPhoto("photo_use", { photo_id: record.photo_id, alt: record.alt ?? "" });
+    if (used.text.startsWith("Error")) throw new Error(used.text);
+    return (JSON.parse(used.text) as { image_field_value: unknown }).image_field_value;
+  }
+  const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotos(record[key], runPhoto)] as const));
+  return Object.fromEntries(entries);
+}
 
-  const listed = (await mcp(site.url, token, "tools/list", {})) as { tools: McpTool[] };
-  const runPhoto = await photoTools(async (name, args) => {
-    const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
-    const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-    if (result.isError) throw new Error(text.slice(0, 300));
-    return text;
-  });
-  const tools: unknown[] = listed.tools
-    .filter((tool) => allowed.has(tool.name))
-    .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.inputSchema ?? { type: "object" } } }));
-  tools.push(...PHOTO_TOOLS);
+async function recordUsage(database: D1Database, site: SiteRow, answer: { usage: { prompt_tokens: number; completion_tokens: number; cost?: number } | null; provider: string; model: string }) {
+  if (!answer.usage) return;
+  await database
+    .prepare("INSERT INTO model_usage (id, customer_id, purpose, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?1, ?2, 'webmaster', ?3, ?4, ?5, ?6, ?7)")
+    .bind(crypto.randomUUID(), site.customer_id, `${answer.provider.toLowerCase()}:${answer.model}`, answer.usage.prompt_tokens, answer.usage.completion_tokens, answer.usage.cost ?? null, nowIso())
+    .run();
+}
 
-  const messages: ChatMessage[] = [
-    { role: "system", content: options.firstBuild ? SYSTEM + FIRST_BUILD : SYSTEM },
-    ...history.map((m) => ({
-      role: m.role,
-      content: m.cards.length ? `${m.body}\n\n[Changes ready to preview: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
-    })),
-    { role: "user", content: userText },
-  ];
-
-  const touched = new Map<string, { collection: string; id: string }>();
-  let reply = "";
-  for (let round = 0; round < (options.firstBuild ? FIRST_BUILD_ROUNDS : MAX_ROUNDS); round += 1) {
-    const answer = await complete<{ content: string | null; tool_calls?: ToolCall[] }>({ messages, tools, max_tokens: 16000 });
-    if (answer.usage) {
-      await database
-        .prepare("INSERT INTO model_usage (id, customer_id, purpose, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?1, ?2, 'webmaster', ?3, ?4, ?5, ?6, ?7)")
-        .bind(crypto.randomUUID(), site.customer_id, `${answer.provider.toLowerCase()}:${answer.model}`, answer.usage.prompt_tokens, answer.usage.completion_tokens, answer.usage.cost ?? null, nowIso())
-        .run();
-    }
+async function runLoop(turn: Turn, loop: Loop): Promise<string> {
+  const { database, site, token, complete, runPhoto, touched } = turn;
+  const { messages } = loop;
+  for (let round = 0; round < loop.maxRounds; round += 1) {
+    const started = Date.now();
+    const answer = await complete<{ content: string | null; tool_calls?: ToolCall[] }>({
+      messages,
+      tools: loop.tools,
+      max_tokens: 16000,
+      ...(loop.thinking ? { thinking: loop.thinking } : {}),
+    });
+    console.log(`[webmaster] ${site.id} ${loop.label} round ${round + 1}: ${Date.now() - started} ms, ${answer.usage?.completion_tokens ?? "?"} tokens out`);
+    await recordUsage(database, site, answer);
     const message = answer.message;
     messages.push({ role: "assistant", content: message.content, tool_calls: message.tool_calls });
-    if (!message.tool_calls?.length) {
-      reply = message.content ?? "";
-      break;
-    }
+    if (!message.tool_calls?.length) return message.content ?? "";
+
     // The calls of one round are independent (the model asked for them together): run them at once.
     const seenImages: { label: string; dataUrl: string }[] = [];
     const results = await Promise.all(
@@ -239,12 +242,25 @@ export async function webmasterTurn(
           } catch {
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
           }
-          if (PHOTO_TOOL_NAMES.has(call.function.name)) {
+          const refused = loop.guard?.(call.function.name, args);
+          if (refused) throw new Error(refused);
+          const local = loop.local?.[call.function.name];
+          if (local) {
+            text = local(args);
+          } else if (PHOTO_TOOL_NAMES.has(call.function.name)) {
             const photo = await runPhoto(call.function.name, args);
             text = photo.text;
             if (photo.images?.length) seenImages.push(...photo.images);
           } else {
-            if (!allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
+            if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
+            if (DRAFT_TOOLS.has(call.function.name) && args.data) args.data = await resolvePhotos(args.data, runPhoto);
+            if (loop.freshRev && call.function.name === "content_update") {
+              const current = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
+                content?: { text?: string }[];
+              };
+              const rev = (JSON.parse((current.content ?? []).map((part) => part.text ?? "").join("")) as { _rev?: string })._rev;
+              if (rev) args._rev = rev;
+            }
             const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
               content?: { type: string; text?: string }[];
               isError?: boolean;
@@ -259,7 +275,7 @@ export async function webmasterTurn(
         } catch (error) {
           text = `Error: ${error instanceof Error ? error.message : String(error)}`;
         }
-        console.log(`[webmaster] ${site.id} ${call.function.name} ${call.function.arguments.slice(0, 160)} → ${text.slice(0, 200).replace(/\s+/g, " ")}`);
+        console.log(`[webmaster] ${site.id} ${loop.label} ${call.function.name} ${call.function.arguments.slice(0, 160)} → ${text.slice(0, 200).replace(/\s+/g, " ")}`);
         if (text.length > MAX_TOOL_RESULT_CHARS) {
           text = `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[cut: ${text.length - MAX_TOOL_RESULT_CHARS} more characters were not shown]`;
         }
@@ -285,7 +301,7 @@ export async function webmasterTurn(
         content: [
           {
             type: "text",
-            text: `These are the photos your searches found${hidden ? ` (the first ${perSearch} of each search; ${hidden} more were found but not shown: search again on its own to see more)` : ""}. Look at them and choose the ones that really fit; use photo_use with the photo_id written above each.`,
+            text: `These are the photos your searches found${hidden ? ` (the first ${perSearch} of each search; ${hidden} more were found but not shown: search again on its own to see more)` : ""}. Look at them and choose the ones that really fit: put {"photo_id": "…", "alt": "…"} in the image field, using the photo_id written above each.`,
           },
           ...shown.flatMap((image) => [
             { type: "text" as const, text: image.label },
@@ -295,8 +311,292 @@ export async function webmasterTurn(
       });
     }
   }
-  if (!reply) reply = "I ran out of steps before finishing. Tell me which part to continue.";
+  return "";
+}
 
-  const cards = await Promise.all([...touched.values()].map((entry) => cardFor(site.id, jwk, entry.collection, entry.id)));
+async function startTurn(database: D1Database, site: SiteRow) {
+  const token = await siteMcpToken(database, site.id);
+  if (!token) throw new Error("This site has no webmaster token");
+  const jwk = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+  const complete = await llmSession();
+  const listed = (await mcp(site.url, token, "tools/list", {})) as { tools: McpTool[] };
+  const callTool = async (name: string, args: Record<string, unknown>): Promise<string> => {
+    const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
+    const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+    if (result.isError) throw new Error(text.slice(0, 300));
+    return text;
+  };
+  const runPhoto = await photoTools(callTool);
+  const toolsFor = (allowed: Set<string>, extra: unknown[] = []): unknown[] => [
+    ...listed.tools
+      .filter((tool) => allowed.has(tool.name))
+      .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.inputSchema ?? { type: "object" } } })),
+    ...PHOTO_TOOLS,
+    ...extra,
+  ];
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map() };
+  return { turn, jwk, callTool, toolsFor };
+}
+
+async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string) {
+  const cards = await Promise.all([...turn.touched.values()].map((entry) => cardFor(site.id, jwk, entry.collection, entry.id)));
   await saveMessage(database, site.id, "assistant", reply, cards, "webmaster");
+}
+
+// --- One chat turn ------------------------------------------------------------------------
+
+export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
+  const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
+  await saveMessage(database, site.id, "user", userText, [], author);
+  const { turn, jwk, toolsFor } = await startTurn(database, site);
+  const messages: ChatMessage[] = [
+    { role: "system", content: SYSTEM },
+    ...history.map((m) => ({
+      role: m.role,
+      content: m.cards.length ? `${m.body}\n\n[Changes ready to preview: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
+    })),
+    { role: "user", content: userText },
+  ];
+  const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: MAX_ROUNDS });
+  await finishTurn(database, site, jwk, turn, reply || "I ran out of steps before finishing. Tell me which part to continue.");
+}
+
+// --- The first build ----------------------------------------------------------------------
+//
+// One answer that rewrites every page is long and written token by token: about 14,000
+// tokens took 99 s. So the first build splits the work: code reads the whole site first (no
+// model round spent reading); one short call gives every page a brief; then one writer per
+// page and one call for the look, menus and tagline all run at the same time.
+
+const FIRST_BUILD_CONTEXT = `
+
+This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business. Everything about the site is in the owner's message below (pages with their sections, theme, code, menus, settings), so you don't need to read anything. One of you plans the pages; then one writer per page rewrites it while another sets the look and the menus, all at the same time.`;
+
+const LOOK = `${FIRST_BUILD_CONTEXT}
+
+Your part is the look and the menus. Do it in one step, calling the tools together:
+- content_update on the theme ("theme", id "site"): colours, font pairing, corners and motion that fit the business and the feel they asked for (lively for bold or playful, calm otherwise). Keep text readable. You may also set site-wide CSS in the code entry ("code", id "site") if the feel calls for it.
+- menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for.
+- settings_update: the site title (the business name) and a tagline.
+Then answer with one short sentence.`;
+
+const PLANNER = `${FIRST_BUILD_CONTEXT}
+
+Your part is planning the pages. Be quick and brief: the writers are waiting for you. Call assign_pages once: the voice for the whole site in one or two sentences (language, tone, how to address visitors) and a brief for every page in one or two sentences: the page's title, what it is for, and which sections to remove. The writers see the page and the owner's message themselves, so don't repeat them. Use only facts from the owner's message. Sections that need facts you were not given (prices, testimonials, client logos, statistics, team members, awards) are removed, never invented. A page that only makes sense with prices ("Pricing") becomes a page about what they offer, without prices. Ask the writers to replace every template photo (they show buildings and offices) with a fitting one.
+
+Then answer with one short sentence.`;
+
+const SUMMARY = `
+
+The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), and that they can replace the photos with their own later in the editor ("Open the editor", then Media). If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. Everything is ready to preview below; nothing is published until they press Publish.`;
+
+const WRITER = `
+
+This is the first build of a brand-new site, which still shows the template's sample company ("Halden", energy software). The site has been planned; you rewrite one page, and only that page, from its brief. Other writers are rewriting the other pages at the same time, in the same voice.
+
+How to work, in as few steps as possible:
+1. In one step, search a photo for every image field of the sections you keep (one search per image field, in parallel).
+2. In the next step, call content_update once for your page with its complete new "content" list and its title. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results and alt text in the site's language; it is copied into the site for you. Keep each section's "_type", "_version" and "_key"; set every text field in the site's language; follow the section types' fields below (a choice field accepts only its listed options).
+3. Then answer with one short sentence saying what you did, or what you couldn't do.
+If photos are unavailable, keep the images that are there and write the page anyway: the text matters most.
+If an update fails, read the error, fix it and send it again.`;
+
+const ASSIGN_PAGES_TOOL = {
+  type: "function",
+  function: {
+    name: "assign_pages",
+    description: "Give the writers the site's voice and one brief per page. Every page of the site needs a brief.",
+    parameters: {
+      type: "object",
+      properties: {
+        voice: { type: "string", description: "Language, tone, how visitors are addressed, words to use" },
+        pages: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { id: { type: "string", description: "The page's id" }, brief: { type: "string" } },
+            required: ["id", "brief"],
+          },
+        },
+      },
+      required: ["voice", "pages"],
+    },
+  },
+};
+
+const LOOK_TOOLS = new Set(["content_update", "menu_set_items", "settings_update"]);
+const WRITER_TOOLS = new Set(["content_update", "schema_get_block_type"]);
+
+/** The fields of each section type's current version, without the version history. */
+function sectionTypes(listText: string): string {
+  try {
+    const list = JSON.parse(listText) as { items?: { slug: string; label?: string; currentVersion?: number; versions?: { version: number; fields: unknown }[] }[] };
+    return JSON.stringify(
+      (list.items ?? []).map((type) => ({
+        type: type.slug,
+        version: type.currentVersion,
+        label: type.label,
+        fields: type.versions?.find((version) => version.version === type.currentVersion)?.fields ?? null,
+      })),
+    );
+  } catch {
+    return listText;
+  }
+}
+
+export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string): Promise<void> {
+  await saveMessage(database, site.id, "user", brief, [], author);
+  const { turn, jwk, callTool, toolsFor } = await startTurn(database, site);
+  const started = Date.now();
+
+  // Read the whole site at once: facts, so no model round is spent on them.
+  const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await callTool(name, args)) as any;
+  const [list, theme, code, menuList, settings, blockTypes] = await Promise.all([
+    json("content_list", { collection: "pages", limit: 100 }),
+    callTool("content_get", { collection: "theme", id: "site" }),
+    callTool("content_get", { collection: "code", id: "site" }),
+    json("menu_list"),
+    callTool("settings_get", {}),
+    callTool("schema_list_block_types", {}),
+  ]);
+  const pageIds = ((list.items ?? []) as { id: string }[]).map((item) => item.id);
+  const [pages, menus] = await Promise.all([
+    Promise.all(pageIds.map((id) => json("content_get", { collection: "pages", id }))),
+    Promise.all(((menuList ?? []) as { name: string }[]).map((menu) => json("menu_get", { name: menu.name }))),
+  ]);
+  const pageById = new Map(pages.map((page) => [page.item.id as string, page]));
+  console.log(`[webmaster] ${site.id} first build: read ${pages.length} pages and ${menus.length} menus in ${Date.now() - started} ms`);
+
+  const siteNow = `${brief}\n\n--- The site as it is now ---\nPages:\n${pages
+    .map((page) => JSON.stringify({ id: page.item.id, slug: page.item.slug, title: page.item.data?.title, sections: page.item.data?.content }))
+    .join("\n")}\n\nTheme: ${theme}\n\nCode: ${code}\n\nMenus: ${JSON.stringify(menus)}\n\nSettings: ${settings}`;
+  const noPhotos = (tools: unknown[]) => tools.filter((tool) => !PHOTO_TOOL_NAMES.has((tool as { function: { name: string } }).function.name));
+
+  // The writers and the look (theme, menus, tagline) start as soon as the plan has a brief
+  // for every page.
+  type Plan = { voice: string; pages: { id: string; brief: string }[] };
+  let resolvePlan: (plan: Plan | null) => void = () => undefined;
+  const planned = new Promise<Plan | null>((resolve) => (resolvePlan = resolve));
+
+  // The look waits for the plan so menu labels match the new page titles; the writers take
+  // longer, so this costs no time.
+  const look = planned.then((plan) => !plan ? "" : runLoop(turn, {
+    label: "look",
+    messages: [
+      { role: "system", content: SYSTEM + LOOK },
+      { role: "user", content: `${siteNow}\n\n--- The page plan (the writers are rewriting the pages now; label the menus to match) ---\n${plan.pages.map((page) => `- /${pageById.get(page.id)?.item.slug === "home" ? "" : pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}` },
+    ],
+    tools: noPhotos(toolsFor(LOOK_TOOLS)),
+    allowed: LOOK_TOOLS,
+    maxRounds: 3,
+    thinking: "minimal",
+    guard: (name, args) =>
+      name === "content_update" && !["theme", "code"].includes(String(args.collection)) ? "Your part is the theme and the code entry; the writers rewrite the pages." : null,
+  })).catch((error) => {
+    console.error(`[webmaster] ${site.id} look`, error);
+    return "";
+  });
+
+  const planning = runLoop(turn, {
+    label: "plan",
+    messages: [
+      { role: "system", content: SYSTEM + PLANNER },
+      { role: "user", content: siteNow },
+    ],
+    tools: [ASSIGN_PAGES_TOOL],
+    allowed: new Set(),
+    maxRounds: 3,
+    thinking: "minimal",
+    local: {
+      assign_pages: (args) => {
+        const proposed = args as { voice?: string; pages?: { id: string; brief: string }[] };
+        // A page may be named by its id or its slug; both identify it.
+        const idOf = (ref: string) => (pageById.has(ref) ? ref : pages.find((page) => page.item.slug === ref)?.item.id ?? ref);
+        proposed.pages = (proposed.pages ?? []).map((page) => ({ ...page, id: idOf(String(page.id ?? "")) }));
+        const briefed = new Set(proposed.pages.filter((page) => page.brief?.trim()).map((page) => page.id));
+        const missing = pageIds.filter((id) => !briefed.has(id));
+        if (!proposed.voice?.trim() || missing.length) {
+          return `Error: every page needs a brief and the site needs a voice. Missing briefs for: ${missing.map((id) => pageById.get(id)?.item.slug ?? id).join(", ") || "none"}${proposed.voice?.trim() ? "" : "; voice is empty"}.`;
+        }
+        console.log(`[webmaster] ${site.id} first build: planned in ${Date.now() - started} ms`);
+        resolvePlan({ voice: proposed.voice, pages: (proposed.pages ?? []).filter((page) => pageById.has(page.id)) });
+        return "Briefs sent to the writers; they are writing the pages now.";
+      },
+    },
+  })
+    .catch((error) => {
+      console.error(`[webmaster] ${site.id} plan`, error);
+      return "";
+    })
+    .finally(() => resolvePlan(null));
+
+  const types = sectionTypes(blockTypes);
+  const writing = planned.then((assigned) =>
+    assigned
+      ? Promise.all(
+          assigned.pages.map(async (page) => {
+            const current = pageById.get(page.id)!;
+            const slug = String(current.item.slug ?? page.id);
+            const sitePlan = assigned.pages.map((other) => `- ${pageById.get(other.id)?.item.slug}: ${other.brief}`).join("\n");
+            let report = "";
+            try {
+              report = await runLoop(turn, {
+                label: `write ${slug}`,
+                messages: [
+                  { role: "system", content: SYSTEM + WRITER },
+                  {
+                    role: "user",
+                    content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nAll pages and their briefs:\n${sitePlan}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${types}`,
+                  },
+                ],
+                tools: toolsFor(WRITER_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
+                allowed: WRITER_TOOLS,
+                maxRounds: 6,
+                thinking: "minimal",
+                freshRev: true,
+                guard: (name, args) =>
+                  name === "content_update" && (args.collection !== "pages" || (args.id !== page.id && args.id !== slug))
+                    ? `You only rewrite the page ${slug} (id ${page.id}).`
+                    : null,
+              });
+            } catch (error) {
+              console.error(`[webmaster] ${site.id} write ${slug}`, error);
+            }
+            return { title: String(current.item.data?.title ?? slug), done: turn.touched.has(`pages:${page.id}`), report };
+          }),
+        )
+      : null,
+  );
+
+  const [lookReply, , written] = await Promise.all([look, planning, writing]);
+  const plan = await planned;
+  if (!written || !plan) {
+    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Try again in a moment.");
+    return;
+  }
+  console.log(`[webmaster] ${site.id} first build: written in ${Date.now() - started} ms`);
+
+  // The owner's message, written from what happened rather than from the plan.
+  const reports = [
+    `Look and menus: ${lookReply.trim() || "no report"}`,
+    ...written.map((page) => `Page "${page.title}": ${page.done ? "rewritten" : "NOT rewritten, still the template's sample text"}. Writer's report: ${page.report.trim() || "none"}`),
+    turn.runPhoto.unavailable ? "Photos: the photo library refused (hourly limit), so sections whose photo was not replaced still show the template's pictures of buildings and offices." : "",
+  ].filter(Boolean);
+  let reply = "";
+  try {
+    const answer = await turn.complete<{ content: string | null }>({
+      messages: [
+        { role: "system", content: SYSTEM + SUMMARY },
+        { role: "user", content: `The owner's description:\n${brief}\n\nThe plan:\nVoice: ${plan.voice}\n${plan.pages.map((page) => `- ${pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}\n\nReports:\n${reports.join("\n")}` },
+      ],
+      max_tokens: 4000,
+      thinking: "minimal",
+    });
+    await recordUsage(database, site, answer);
+    reply = answer.message.content ?? "";
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} summary`, error);
+  }
+  if (!reply.trim()) reply = reports.join("\n");
+  await finishTurn(database, site, jwk, turn, reply);
 }

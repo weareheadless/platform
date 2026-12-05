@@ -33,6 +33,23 @@ export function isExhausted(status: number, body: string): boolean {
   return EXHAUSTED_HINTS.some((hint) => text.includes(hint)) || EXHAUSTED_STATUS.has(status) || status >= 500;
 }
 
+/**
+ * The body one gateway receives. `thinking: "minimal"` asks for as little reasoning as the
+ * gateway allows; each spells it differently (measured: Command Code honours
+ * reasoning_effort "low", OpenRouter honours reasoning.effort "none").
+ */
+function requestBody(provider: Provider, body: Record<string, unknown>): Record<string, unknown> {
+  const { thinking, ...rest } = body;
+  const out: Record<string, unknown> = { ...rest, model: provider.model };
+  if (provider.name === "OPENROUTER") {
+    out.usage = { include: true };
+    if (thinking === "minimal") out.reasoning = { effort: "none" };
+  } else if (thinking === "minimal") {
+    out.reasoning_effort = "low";
+  }
+  return out;
+}
+
 export class LlmUnavailable extends Error {}
 
 export type Usage = { prompt_tokens: number; completion_tokens: number; cost?: number };
@@ -60,7 +77,7 @@ export async function llmSession() {
         response = await fetch(`${provider.baseUrl}/chat/completions`, {
           method: "POST",
           headers: { authorization: `Bearer ${provider.key}`, "content-type": "application/json", "user-agent": USER_AGENT },
-          body: JSON.stringify({ ...body, model: provider.model, ...(provider.name === "OPENROUTER" ? { usage: { include: true } } : {}) }),
+          body: JSON.stringify(requestBody(provider, body)),
         });
       } catch (error) {
         reasons.push(`${provider.name}: ${String(error)}`);

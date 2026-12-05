@@ -8,7 +8,7 @@ import { db, first } from "@/lib/db";
 import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
-import { webmasterTurn } from "@/lib/webmaster";
+import { firstBuildTurn, webmasterTurn } from "@/lib/webmaster";
 
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
 
@@ -34,7 +34,7 @@ export async function firstBuildAction(customerId: string): Promise<void> {
   const site = await readSite(database, customerId);
   if (site?.status === "ready" && site.brief && (await claimBrief(database, site.id))) {
     try {
-      await webmasterTurn(database, site, site.brief, session.sub, { firstBuild: true });
+      await firstBuildTurn(database, site, site.brief, session.sub);
     } catch (error) {
       console.error("[webmaster] first build failed", error);
       await database

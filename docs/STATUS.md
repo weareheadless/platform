@@ -1,6 +1,6 @@
 # Status: the hosted site builder (track A)
 
-Updated 2026-12-05 (`a3d6bb8`). This is the working state for whoever continues. The
+Updated 2026-12-05. This is the working state for whoever continues. The
 product and the rules are in `docs/ROADMAP.md`; this file says what exists, where, how to run
 it and what is next.
 
@@ -11,11 +11,11 @@ customer has no site elsewhere (no `platform` or `wix_site` binding).
 
 1. **Create my site**: a form (business name, what you do and for whom, where, feel). The site
    is online in about 17-20 s: own Worker `wh-site-<id>`, own D1 and R2.
-2. **First build**: starts by itself when the site is ready. The webmaster rewrites every page
-   in the owner's language from the form only, removes sections needing invented facts, turns
-   Pricing into an offer page, sets theme, motion, menus and tagline, finds photos on Unsplash
-   (choosing them by looking at them) and lists what it still needs. Measured about 3.5 min
-   (target 2).
+2. **First build**: starts by itself when the site is ready. Code reads the whole site; one
+   short call plans the pages (voice + a brief per page); then one writer per page (photos +
+   rewrite) and one call for theme, motion, menus and tagline run in parallel, with low
+   reasoning; a last call writes the owner's message from what actually happened. Measured
+   88-123 s from pressing "Create my site" (site online ~16 s, build 70-105 s); was ~3.5 min.
 3. **Webmaster chat**: every change is a draft shown as a card (Preview, Throw away,
    Publish). It can write code: site-wide CSS, head and body-end HTML, and custom sections
    (HTML + CSS + module JS, so GSAP works). "Publish my site" / "Publish all" on multi-card
@@ -41,14 +41,19 @@ Tested only on disposable customers (see below). No real customer has a hosted s
 - **App** `apps/web/` (Next 16 on OpenNext/Workers):
   - `src/lib/sites.ts`: create (waitUntil + step on the `sites` row), MCP token sealed with
     `SITE_TOKEN_KEY`, editor link.
-  - `src/lib/webmaster.ts`: the chat turn. Tools = the site's EmDash MCP (allowlist
-    `WEBMASTER_TOOLS`; first build adds `menu_set_items`, `settings_update`) + photo tools.
-    Calls in one round run in parallel. Cards from touched entries. Logs one line per tool
+  - `src/lib/webmaster.ts`: `runLoop` (one tool loop, used by everything), `webmasterTurn`
+    (chat) and `firstBuildTurn` (plan → parallel page writers + look → summary). Tools = the
+    site's EmDash MCP (allowlist `WEBMASTER_TOOLS`; the look step adds `menu_set_items`,
+    `settings_update`) + photo tools. An image field set to `{"photo_id","alt"}` is copied into
+    the site by code (no separate photo_use round). Calls in one round run in parallel. Cards from touched entries. Logs one line per tool
     call (`[webmaster] …`, visible with `wrangler tail`).
   - `src/lib/llm.ts`: model chain OPENCODE → COMMANDCODE → OPENROUTER (order of
     `/SOCIAL/configs/llm.env`), DeepSeek V4.1 Flash; exhausted accounts fall through.
+    `thinking: "minimal"` maps to `reasoning_effort: "low"` (Command Code) or
+    `reasoning.effort: "none"` (OpenRouter).
   - `src/lib/photos.ts`: Unsplash search (previews sent to the model as images, at most 8 per
-    turn: the gateway's limit) and photo_use (copied into the site's media, credit as caption,
+    turn: the gateway's limit; after a rate-limit refusal every later call of the turn says
+   photos are unavailable, so loops write without them) and photo_use (copied into the site's media, credit as caption,
     download pinged).
   - `src/lib/site-publish.ts`: publish / undo (restores `live_before` revision or unpublishes) /
     discard; `site_publishes`.
@@ -115,9 +120,9 @@ site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its r
 
 ## Known gaps, in the order I would take them
 
-1. **First build ~3.5 min** (target 2). Most of the time is the model writing whole page JSON
-   in `content_update`. Options: smaller updates per section, fewer reads, a faster model for
-   the first build.
+1. **First build 70-105 s** (target met, with variance from the gateway's speed). The critical
+   path is the longest page's writer (one ~2-4k-token update). Further cut: split the home page
+   writer by sections.
 2. **Unsplash demo key: 50 requests/hour** (about 3 builds). Needs production approval in the
    Unsplash dashboard (5,000/hour). The user must apply.
 3. **OpenCode balance is empty**: every call tries it first (0.2 s). Command Code answers.
