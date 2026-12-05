@@ -53,10 +53,13 @@ Tested only on disposable customers (see below). No real customer has a hosted s
     `/SOCIAL/configs/llm.env`), DeepSeek V4.1 Flash; exhausted accounts fall through.
     `thinking: "minimal"` maps to `reasoning_effort: "low"` (Command Code) or
     `reasoning.effort: "none"` (OpenRouter).
-  - `src/lib/photos.ts`: Unsplash search (previews sent to the model as images, at most 8 per
-    turn: the gateway's limit; after a rate-limit refusal every later call of the turn says
-   photos are unavailable, so loops write without them) and photo_use (copied into the site's media, credit as caption,
-    download pinged).
+  - `src/lib/photos.ts`: Unsplash, following its API guidelines: search (previews sent to the
+    model as images, at most 8 per turn: the gateway's limit; after a rate-limit refusal every
+    later call of the turn says photos are unavailable) and photo_use, which pings
+    download_location and returns a value `{ provider: "unsplash", meta: { raw, photographer,
+    photographerUrl } }`. Photos are hotlinked, never copied; the template's `unsplash` media
+    provider (`site/src/media/unsplash.ts`) sizes them through Unsplash's CDN (srcset), and
+    `site/src/components/PhotoCredit.astro` shows the linked credit with utm parameters.
   - `src/lib/site-publish.ts`: publish / undo (restores `live_before` revision or unpublishes) /
     discard; `site_publishes`.
   - `src/lib/snapshots.ts`: whole-site snapshot JSON in bucket `wh-site-snapshots`
@@ -117,7 +120,8 @@ response (`waitForResponse`), not `waitForLoadState`, which returns at once.
 
 `wh-site-proof-a`, `proof-c`, and customers `wh-test-bakery`, `wh-test-florist`,
 `wh-test-fleurs`, `wh-test-surf` (rows in platform `customers`, sites on
-`https://wh-site-<id>.weareheadless.workers.dev`). Current release `cc455cd2b436`. Delete a
+`https://wh-site-<id>.weareheadless.workers.dev`). Current release `fbbe2bc31844`. Photos placed before it on the test sites are still copies in
+their media libraries (only disposable sites have them). Delete a
 site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its rows.
 
 ## Known gaps, in the order I would take them
@@ -125,8 +129,9 @@ site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its r
 1. **First build 70-105 s** (target met, with variance from the gateway's speed). The critical
    path is the longest page's writer (one ~2-4k-token update). Further cut: split the home page
    writer by sections.
-2. **Unsplash demo key: 50 requests/hour** (about 3 builds). Needs production approval in the
-   Unsplash dashboard (5,000/hour). The user must apply.
+2. **Unsplash demo key: 50 requests/hour** (about 3 builds). Hotlinking, linked attribution
+   and the download ping now meet their technical guidelines; the user applies for production
+   (5,000/hour), describing the AI selection with human preview (their "non-automated" rule).
 3. **OpenCode balance is empty**: every call tries it first (0.2 s). Command Code answers.
    Command Code and OpenCode report no cost, so `model_usage.cost_usd` is null for them.
 4. **Restore is slow (~30 s)**: it reads every entry, menu and setting twice. Could compare

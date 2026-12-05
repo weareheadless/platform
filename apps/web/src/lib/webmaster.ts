@@ -56,7 +56,7 @@ How the site works:
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
 - You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
 - Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Changes to code are drafts like everything else.
-- Photos: photo_search finds free stock photos. To put one in a section, set the image field to {"photo_id": "…", "alt": "…"} in content_update: the photo is copied into the site for you. (photo_use does the copy on its own and returns the stored value, if you need it.) You see the photos a search finds: look at them and choose by what they show, not by their description. Alt text describes what the photo shows; a stock photo is not the owner's shop, team or work, so never say it is. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
+- Photos: photo_search finds free stock photos. To put one in a section, set the image field to {"photo_id": "…", "alt": "…"} in content_update: it is turned into the photo's value for you. (photo_use returns that value on its own, if you need it.) Photos are shown from Unsplash and the site credits the photographer under each one automatically. In a custom section, use photo_use's for_custom_section: its src for the <img>, and its credit_html placed visibly next to the photo; never remove a credit. You see the photos a search finds: look at them and choose by what they show, not by their description. Alt text describes what the photo shows; a stock photo is not the owner's shop, team or work, so never say it is. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
 - Work fast: ask for several tools in the same step whenever they don't depend on each other (read all pages at once, search all photos at once, use all photos at once, update all pages at once).
 - Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
 - content_update: "data" holds only the collection's own fields (for a page: title and content). Never put seo or slug in data, and leave slugs as they are. Change one page per call.
@@ -187,9 +187,8 @@ type Loop = {
 };
 
 /**
- * An image field set to { "photo_id": "…", "alt": "…" } is a photo from photo_search: copy it
- * into the site's media and put the stored value there, so choosing a photo and placing it is
- * one step for the model.
+ * An image field set to { "photo_id": "…", "alt": "…" } is a photo from photo_search: put its
+ * value there (photo_use), so choosing a photo and placing it is one step for the model.
  */
 async function resolvePhotos(value: unknown, runPhoto: RunPhoto): Promise<unknown> {
   if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotos(item, runPhoto)));
@@ -326,7 +325,7 @@ async function startTurn(database: D1Database, site: SiteRow) {
     if (result.isError) throw new Error(text.slice(0, 300));
     return text;
   };
-  const runPhoto = await photoTools(callTool);
+  const runPhoto = await photoTools();
   const toolsFor = (allowed: Set<string>, extra: unknown[] = []): unknown[] => [
     ...listed.tools
       .filter((tool) => allowed.has(tool.name))
@@ -396,7 +395,7 @@ This is the first build of a brand-new site, which still shows the template's sa
 
 How to work, in as few steps as possible:
 1. In one step, search a photo for every image field of the sections you keep (one search per image field, in parallel).
-2. In the next step, call content_update once for your page with its complete new "content" list and its title. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results and alt text in the site's language; it is copied into the site for you. Keep each section's "_type", "_version" and "_key"; set every text field in the site's language; follow the section types' fields below (a choice field accepts only its listed options).
+2. In the next step, call content_update once for your page with its complete new "content" list and its title. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results and alt text in the site's language; it is turned into the photo's value for you. Keep each section's "_type", "_version" and "_key"; set every text field in the site's language; follow the section types' fields below (a choice field accepts only its listed options).
 3. Then answer with one short sentence saying what you did, or what you couldn't do.
 If photos are unavailable, keep the images that are there and write the page anyway: the text matters most.
 If an update fails, read the error, fix it and send it again.`;

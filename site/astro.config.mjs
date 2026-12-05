@@ -98,6 +98,16 @@ export default defineConfig({
 				entrypoint: fileURLToPath(new URL("./src/auth/weareheadless.ts", import.meta.url)),
 				config: platformAuth,
 			},
+			// Unsplash photos are shown from Unsplash (its API rules); see src/media/unsplash.ts.
+			mediaProviders: [
+				{
+					id: "unsplash",
+					name: "Unsplash",
+					entrypoint: fileURLToPath(new URL("./src/media/unsplash.ts", import.meta.url)),
+					capabilities: { browse: false, search: false, upload: false, delete: false },
+					config: {},
+				},
+			],
 		}),
 	],
 	// Only these faces exist; a theme chooses a pairing of them (src/utils/theme.ts).

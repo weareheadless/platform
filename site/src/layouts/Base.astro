@@ -89,6 +89,7 @@ const wordmarkLength = [...siteTitle].length;
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{fullTitle}</title>
+		<link rel="preconnect" href="https://images.unsplash.com" />
 		<EmDashHead page={pageCtx} />
 		<Font cssVariable={theme.fonts.body} preload />
 		<Font cssVariable={theme.fonts.display} preload={[{ style: "normal" }]} />
@@ -825,6 +826,33 @@ const wordmarkLength = [...siteTitle].length;
 					background: var(--color-sunken);
 					color: var(--color-text);
 					font-size: 21px;
+				}
+
+				/* Unsplash credit (PhotoCredit, and credit_html in custom sections) */
+				.photo-credit {
+					margin: 6px 0 0;
+					font-size: 11px;
+					line-height: 1.6;
+					letter-spacing: 0.01em;
+					opacity: 0.8;
+				}
+				/* :not([class]) to outrank the bare-link rule (p a:not([class])) */
+				.photo-credit a:not([class]) {
+					color: inherit;
+					text-decoration: underline;
+					text-underline-offset: 2px;
+				}
+				.photo-credit--overlay {
+					position: absolute;
+					inset-block-end: 8px;
+					inset-inline-end: 10px;
+					z-index: 2;
+					margin: 0;
+					padding: 2px 8px;
+					border-radius: 999px;
+					background: rgb(0 0 0 / 0.5);
+					color: #fff;
+					opacity: 1;
 				}
 
 				.media-chip {

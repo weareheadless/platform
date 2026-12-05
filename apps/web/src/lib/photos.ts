@@ -1,8 +1,9 @@
 /**
- * Photos for the webmaster: search Unsplash, then copy the chosen photo into the site's own
- * media library so the site never depends on Unsplash. Unsplash's API rules: ping the
- * photo's download_location when it is used, and credit the photographer (kept as the
- * media caption).
+ * Photos for the webmaster, from Unsplash, following its API guidelines
+ * (help.unsplash.com/en/articles/2511245): a used photo is shown from the address the API
+ * returned (hotlinked, never copied), its download_location is pinged when it is chosen, and
+ * the site credits the photographer and Unsplash with links (the template's
+ * PhotoCredit, from the value's meta).
  */
 import { setting } from "./env";
 
@@ -13,13 +14,14 @@ type UnsplashPhoto = {
   color: string | null;
   description: string | null;
   alt_description: string | null;
+  blur_hash?: string | null;
   urls: { raw: string };
   links: { download_location: string; html: string };
   user: { name: string; links: { html: string } };
 };
 
 const API = "https://api.unsplash.com";
-const WIDTH = 2400;
+const UTM = "utm_source=weareheadless&utm_medium=referral";
 
 export const PHOTO_TOOLS = [
   {
@@ -43,7 +45,7 @@ export const PHOTO_TOOLS = [
     function: {
       name: "photo_use",
       description:
-        "Copy a photo found with photo_search into the site's media library. Returns the value to put in an image field (for example a section's \"image\"). Give alt text in the site's language describing the photo.",
+        "Choose a photo found with photo_search. Returns the value to put in an image field (for example a section's \"image\"), and for a custom section an image address and the credit HTML to place next to it. Give alt text in the site's language describing the photo.",
       parameters: {
         type: "object",
         properties: { photo_id: { type: "string" }, alt: { type: "string" } },
@@ -88,7 +90,7 @@ async function preview(photo: UnsplashPhoto): Promise<string | null> {
  * Once the photo library refuses for its rate limit, every later call of the turn says so at
  * once (`unavailable` is then true), so no loop spends its steps searching again.
  */
-export async function photoTools(callMcp: (name: string, args: Record<string, unknown>) => Promise<string>) {
+export async function photoTools() {
   const key = await setting("UNSPLASH_ACCESS_KEY");
   const seen = new Map<string, UnsplashPhoto>();
   const state = { unavailable: false };
@@ -128,33 +130,34 @@ export async function photoTools(callMcp: (name: string, args: Record<string, un
     const id = String(args.photo_id ?? "");
     const photo = seen.get(id) ?? (await unsplash<UnsplashPhoto>(key, `/photos/${encodeURIComponent(id)}`));
     const alt = String(args.alt ?? photo.alt_description ?? "").slice(0, 300);
-    // Required by Unsplash when a photo is used.
+    // Required by Unsplash when a photo is chosen.
     await fetch(photo.links.download_location, { headers: { authorization: `Client-ID ${key}` } }).catch(() => undefined);
     const separator = photo.urls.raw.includes("?") ? "&" : "?";
-    const image = await fetch(`${photo.urls.raw}${separator}w=${WIDTH}&q=80&fm=jpg&fit=max`);
-    if (!image.ok) throw new Error(`photo download ${image.status}`);
-    const bytes = new Uint8Array(await image.arrayBuffer());
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const credit = `Photo by ${photo.user.name} on Unsplash`;
-    const uploaded = JSON.parse(
-      await callMcp("media_upload", { filename: `unsplash-${photo.id}.jpg`, base64: btoa(binary), contentType: "image/jpeg", alt, caption: credit }),
-    ) as { item?: Record<string, unknown> } & Record<string, unknown>;
-    const item = (uploaded.item ?? uploaded) as { id: string; storageKey: string; width?: number; height?: number; filename?: string };
-    const width = Math.min(WIDTH, photo.width);
-    const height = Math.round((photo.height * width) / photo.width);
-    // The exact shape an image field stores.
-    return { text: JSON.stringify({
-      image_field_value: {
-        id: item.id,
-        provider: "local",
-        filename: item.filename ?? `unsplash-${photo.id}.jpg`,
-        mimeType: "image/jpeg",
-        width: item.width ?? width,
-        height: item.height ?? height,
-        alt,
-        meta: { storageKey: item.storageKey, caption: credit, blurhash: null, dominantColor: photo.color },
-      },
-    }) };
+    const profile = `${photo.user.links.html}?${UTM}`;
+    const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    return {
+      text: JSON.stringify({
+        // Shown from Unsplash by the template's "unsplash" media provider, which also credits it.
+        image_field_value: {
+          provider: "unsplash",
+          id: photo.id,
+          // Not "src": EmDash shows a value with a src as it is; the provider sizes meta.raw.
+          previewUrl: `${photo.urls.raw}${separator}w=400&q=60&auto=format&fit=max`,
+          filename: `unsplash-${photo.id}.jpg`,
+          mimeType: "image/jpeg",
+          width: photo.width,
+          height: photo.height,
+          alt,
+          caption: `Photo by ${photo.user.name} on Unsplash`,
+          dominantColor: photo.color ?? undefined,
+          ...(photo.blur_hash ? { blurhash: photo.blur_hash } : {}),
+          meta: { raw: photo.urls.raw, photographer: photo.user.name, photographerUrl: photo.user.links.html, photoUrl: photo.links.html },
+        },
+        for_custom_section: {
+          src: `${photo.urls.raw}${separator}w=1600&q=75&auto=format&fit=max`,
+          credit_html: `<p class="photo-credit">Photo by <a href="${escape(profile)}" rel="noopener" target="_blank">${escape(photo.user.name)}</a> on <a href="https://unsplash.com/?${UTM}" rel="noopener" target="_blank">Unsplash</a></p>`,
+        },
+      }),
+    };
   }
 }

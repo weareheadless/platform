@@ -2,6 +2,7 @@
 import { Icon } from "astro-iconset/components";
 import { sanitizeHref } from "emdash";
 import { Image, type BlockComponentProps } from "emdash/ui";
+import PhotoCredit from "../PhotoCredit.astro";
 import type { PageContentBlock } from "../../../emdash-env";
 
 type HeroBlock = Extract<PageContentBlock, { _type: "marketing_hero" }>;
@@ -75,6 +76,7 @@ const secondaryCta =
 						{image_caption}
 					</figcaption>
 				)}
+				<PhotoCredit image={image} />
 			</figure>
 		)
 	}
