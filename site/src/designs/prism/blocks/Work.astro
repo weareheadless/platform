@@ -1,0 +1,38 @@
+---
+/** Case studies or notes from the Blog collection; nothing shows while the blog is empty. */
+import { Image } from "emdash/ui";
+import { entriesOf } from "../../../utils/collections";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const posts = await entriesOf("posts", value.limit || 3);
+---
+
+{posts.length > 0 && (
+	<section id={value.anchor_id || undefined} class="pr-section pr-band pr-work">
+		<header class="pr-head">
+			<div>
+				{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
+				{value.headline && <h2 class="pr-h2" data-pr-scramble>{value.headline}</h2>}
+			</div>
+			<a class="pr-btn pr-btn--glass pr-btn--sm" href="/blog"><span>{value.link_label || "All posts"}</span></a>
+		</header>
+		<ul class="pr-work__grid" role="list">
+			{posts.map((post, index) => (
+				<li data-pr-rise class:list={{ "pr-work__item--wide": index === 0 && posts.length !== 2 }}>
+					<a class="pr-work__card" href={`/blog/${post.id}`} data-pr-spot>
+						<span class="pr-bezel">
+							<span class="pr-bezel__core pr-work__media">
+								{post.data.cover ? <Image image={post.data.cover} alt={post.data.cover.alt ?? ""} width={1200} height={760} sizes="(max-width: 860px) 100vw, 50vw" /> : <span class="pr-work__placeholder" aria-hidden="true"></span>}
+							</span>
+						</span>
+						<span class="pr-work__meta">
+							<span class="pr-work__title">{post.data.title}</span>
+							{post.data.excerpt && <span class="pr-muted pr-work__excerpt">{post.data.excerpt}</span>}
+							<span class="pr-label pr-work__more">Read <span aria-hidden="true">↗</span></span>
+						</span>
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+)}

@@ -1,0 +1,39 @@
+---
+/** Who the business is: a photo in a glass frame, two short paragraphs, facts that count up. */
+import { Image } from "emdash/ui";
+import { toParagraphs } from "../../../utils/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const stats = (value.stats ?? []).filter((stat: any) => stat?.value && stat?.label);
+---
+
+<section id={value.anchor_id || undefined} class:list={["pr-section pr-band pr-about", { "pr-about--noimg": !value.image }]}>
+	{value.image && (
+		<figure class="pr-about__media" data-pr-rise>
+			<div class="pr-bezel">
+				<div class="pr-bezel__core">
+					<Image image={value.image} alt={value.image.alt ?? ""} width={1200} height={1400} sizes="(max-width: 860px) 100vw, 45vw" data-pr-parallax />
+				</div>
+			</div>
+			<figcaption>
+				<span>{value.image.alt ?? value.image.caption ?? ""}</span>
+				<span aria-hidden="true">Studio, 01</span>
+			</figcaption>
+		</figure>
+	)}
+	<div class="pr-about__copy">
+		{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
+		<h2 class="pr-h2" data-pr-scramble>{value.headline}</h2>
+		{toParagraphs(value.body).map((paragraph, index) => <p class:list={["pr-about__p", { "pr-about__p--lead": index === 0 }]}>{paragraph}</p>)}
+		{stats.length > 0 && (
+			<dl class="pr-stats" style={`--n:${stats.length}`}>
+				{stats.map((stat: any) => (
+					<div class="pr-stat">
+						<dt class="pr-label">{stat.label}</dt>
+						<dd class="pr-stat__value"><span data-pr-count>{stat.value}</span>{stat.suffix && <span class="pr-stat__suffix">{stat.suffix}</span>}</dd>
+					</div>
+				))}
+			</dl>
+		)}
+	</div>
+</section>

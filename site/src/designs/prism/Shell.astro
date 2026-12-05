@@ -1,0 +1,140 @@
+---
+/**
+ * Prism's frame: a floating glass island for the header (logo, links, a light CTA), a
+ * full-screen glass menu on phones, and a footer with the name drawn as a light outline.
+ */
+import type { ShellProps } from "../index";
+
+type Props = ShellProps;
+const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const cta = buttons[0];
+const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
+const columns = footerColumns.filter((column) => column.items.length > 0);
+---
+
+<a href="#main" class="pr-skip">Skip to content</a>
+<div class="pr-grain" aria-hidden="true"></div>
+<header class="pr-header" data-pr-header>
+	<nav class="pr-nav" aria-label="Main">
+		<a href="/" class="pr-logo" aria-label={`${siteTitle}, home`}>
+			{siteLogo ? (
+				<img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} />
+			) : (
+				<>
+					<span class="pr-logo__mark" aria-hidden="true"></span>
+					<span class="pr-logo__name">{siteTitle}</span>
+				</>
+			)}
+		</a>
+		<ul class="pr-nav__links" role="list">
+			{nav.slice(0, 5).map((item) => (
+				<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+			))}
+		</ul>
+		<div class="pr-nav__end">
+			{cta && (
+				<a class="pr-btn pr-btn--light pr-btn--sm pr-nav__cta" href={cta.url} target={cta.target ?? undefined}>
+					<span>{cta.label}</span>
+					<span class="pr-btn__icon" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
+				</a>
+			)}
+			<button class="pr-burger" type="button" aria-expanded="false" aria-controls="pr-menu" data-pr-burger>
+				<span class="pr-burger__line"></span><span class="pr-burger__line"></span>
+				<span class="pr-sr">Menu</span>
+			</button>
+		</div>
+	</nav>
+	<div class="pr-menu" id="pr-menu" hidden data-pr-menu>
+		<p class="pr-label pr-menu__label">Menu</p>
+		<ul role="list">
+			{nav.map((item, index) => (
+				<li style={`--i:${index}`}><a href={item.url} target={item.target ?? undefined}><span class="pr-menu__num">{String(index + 1).padStart(2, "0")}</span>{item.label}</a></li>
+			))}
+		</ul>
+		{cta && (
+			<a class="pr-btn pr-btn--light pr-menu__cta" href={cta.url} style={`--i:${nav.length}`}>
+				<span>{cta.label}</span>
+				<span class="pr-btn__icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
+			</a>
+		)}
+		{siteTagline && <p class="pr-menu__tag">{siteTagline}</p>}
+	</div>
+</header>
+
+<main id="main" tabindex="-1" class="pr-main">
+	<slot />
+</main>
+
+<footer class="pr-footer">
+	<div class="pr-footer__glow" aria-hidden="true"></div>
+	<div class="pr-footer__top">
+		<div class="pr-footer__intro">
+			<a href="/" class="pr-logo pr-logo--footer" aria-label={`${siteTitle}, home`}>
+				<span class="pr-logo__mark" aria-hidden="true"></span>
+				<span class="pr-logo__name">{siteTitle}</span>
+			</a>
+			{siteTagline && <p class="pr-footer__tag">{siteTagline}</p>}
+			{cta && (
+				<a class="pr-btn pr-btn--glass" href={cta.url}>
+					<span>{cta.label}</span>
+					<span class="pr-btn__icon" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
+				</a>
+			)}
+		</div>
+		<div class="pr-footer__cols">
+			{columns.map((column) => (
+				<div>
+					{column.heading && <p class="pr-label">{column.heading}</p>}
+					<ul role="list">{column.items.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+				</div>
+			))}
+			{columns.length === 0 && nav.length > 0 && (
+				<div>
+					<p class="pr-label">Navigate</p>
+					<ul role="list">{nav.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+				</div>
+			)}
+		</div>
+	</div>
+	<p class="pr-footer__mark" aria-hidden="true" style={`--len:${Math.max(siteTitle.length, 4)}`}><span>{siteTitle}</span></p>
+	<div class="pr-footer__base">
+		<span class="pr-label">© {year} {siteTitle}</span>
+		<a class="pr-label pr-footer__top-link" href="#main">Back to top <span aria-hidden="true">↑</span></a>
+	</div>
+</footer>
+
+<script>
+	// Header: denser glass once the page has scrolled; the phone menu opens and closes.
+	const header = document.querySelector<HTMLElement>("[data-pr-header]");
+	const burger = document.querySelector<HTMLButtonElement>("[data-pr-burger]");
+	const menu = document.querySelector<HTMLElement>("[data-pr-menu]");
+	if (header) {
+		let ticking = false;
+		const onScroll = () => {
+			if (ticking) return;
+			ticking = true;
+			requestAnimationFrame(() => {
+				header.classList.toggle("is-scrolled", scrollY > 24);
+				ticking = false;
+			});
+		};
+		header.classList.toggle("is-scrolled", scrollY > 24);
+		addEventListener("scroll", onScroll, { passive: true });
+	}
+	if (burger && menu) {
+		const set = (open: boolean) => {
+			burger.setAttribute("aria-expanded", String(open));
+			menu.hidden = !open;
+			document.documentElement.classList.toggle("pr-menu-open", open);
+			if (open) menu.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+		};
+		burger.addEventListener("click", () => set(menu.hidden));
+		menu.addEventListener("click", (event) => (event.target as HTMLElement).closest("a") && set(false));
+		addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && !menu.hidden) {
+				set(false);
+				burger.focus();
+			}
+		});
+	}
+</script>

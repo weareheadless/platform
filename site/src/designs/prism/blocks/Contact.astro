@@ -1,0 +1,43 @@
+---
+/** The closing panel: an invitation, a book-a-call button, and every way to reach the business. */
+const { value } = Astro.props as { value: Record<string, any> };
+const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
+const href = value.cta_url || (value.email ? `mailto:${value.email}` : "#");
+const ways = [value.email, value.phone, value.address, value.hours].filter(Boolean).length;
+const arrow = `<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 10L10 2M4 2h6v6" /></svg>`;
+---
+
+<section id={value.anchor_id || undefined} class="pr-section pr-contact">
+	<div class="pr-contact__frame" data-pr-spot>
+		<div class="pr-contact__panel">
+			<div class="pr-contact__glow" aria-hidden="true"></div>
+			<div class="pr-contact__strip" aria-hidden="true"><span class="pr-label">Correspondence</span><span class="pr-label">{ways > 0 ? `${String(ways).padStart(2, "0")} direct lines` : "Write to us"}</span></div>
+			<div class:list={["pr-contact__grid", { "pr-contact__grid--solo": ways === 0 }]}>
+				<div class="pr-contact__main">
+					{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
+					<h2 class="pr-contact__title" data-pr-scramble>{value.headline}</h2>
+					{value.text && <p class="pr-contact__text">{value.text}</p>}
+					{(value.cta_label || value.email) && (
+						<div class="pr-actions">
+							{value.cta_label && (
+								<a class="pr-btn pr-btn--light pr-btn--lg" href={href}>
+									<span>{value.cta_label}</span>
+									<span class="pr-btn__icon" aria-hidden="true" set:html={arrow} />
+								</a>
+							)}
+							{value.email && value.cta_url && !String(value.cta_url).startsWith("mailto:") && <a class="pr-btn pr-btn--glass pr-btn--lg" href={`mailto:${value.email}`}><span>Email instead</span></a>}
+						</div>
+					)}
+				</div>
+				{ways > 0 && (
+					<dl class="pr-contact__ways">
+						{value.email && <div><dt class="pr-label">Email</dt><dd><a href={`mailto:${value.email}`}>{value.email}</a></dd></div>}
+						{value.phone && <div><dt class="pr-label">Phone</dt><dd><a href={tel!}>{value.phone}</a></dd></div>}
+						{value.address && <div><dt class="pr-label">Studio</dt><dd>{value.address}</dd></div>}
+						{value.hours && <div><dt class="pr-label">Availability</dt><dd>{value.hours}</dd></div>}
+					</dl>
+				)}
+			</div>
+		</div>
+	</div>
+</section>

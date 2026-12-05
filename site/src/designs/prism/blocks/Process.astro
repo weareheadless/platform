@@ -1,0 +1,38 @@
+---
+/**
+ * How the work goes. Without JavaScript (and on phones) the steps are a list along a line;
+ * on large screens motion.ts holds the section still and advances the steps as visitors
+ * scroll, with a glowing progress line.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const steps = (value.steps ?? []).filter((step: any) => step?.title);
+const pad = (n: number) => String(n).padStart(2, "0");
+---
+
+{steps.length > 0 && (
+	<section id={value.anchor_id || undefined} class="pr-process" data-pr-process style={`--n:${steps.length}`}>
+		<div class="pr-process__inner">
+			<header class="pr-process__head">
+				{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
+				<h2 class="pr-h2" data-pr-scramble>{value.headline}</h2>
+				{value.text && <p class="pr-muted">{value.text}</p>}
+				<p class="pr-process__count pr-label" aria-hidden="true"><span data-pr-step-now>01</span><span class="pr-process__of">/</span>{pad(steps.length)}</p>
+			</header>
+			<div class="pr-process__body">
+				<div class="pr-process__rail" aria-hidden="true"><span class="pr-process__fill" data-pr-fill></span></div>
+				<ol class="pr-steps" role="list">
+					{steps.map((step: any, index: number) => (
+						<li class="pr-step" data-pr-step style={`--i:${index}`}>
+							<span class="pr-step__node" aria-hidden="true"><span>{pad(index + 1)}</span></span>
+							<div class="pr-step__body">
+								{step.meta && <p class="pr-label pr-step__meta">{step.meta}</p>}
+								<h3 class="pr-step__title">{step.title}</h3>
+								{step.text && <p class="pr-step__text">{step.text}</p>}
+							</div>
+						</li>
+					))}
+				</ol>
+			</div>
+		</div>
+	</section>
+)}

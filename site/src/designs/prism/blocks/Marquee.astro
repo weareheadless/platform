@@ -1,0 +1,21 @@
+---
+/** A thin ribbon of tools or disciplines; it drifts with CSS and leans with the scroll. */
+const { value } = Astro.props as { value: Record<string, any> };
+const items: string[] = (value.items ?? []).map((item: any) => item?.text).filter(Boolean);
+const row = [...items, ...items];
+---
+
+{items.length > 0 && (
+	<section id={value.anchor_id || undefined} class="pr-marquee" aria-label={`${value.label ? value.label + ": " : ""}${items.join(", ")}`}>
+		{value.label && <p class="pr-label pr-marquee__label" aria-hidden="true">{value.label}</p>}
+		<div class="pr-marquee__viewport" aria-hidden="true">
+			<div class="pr-marquee__track" data-pr-marquee>
+				{[0, 1].map(() => (
+					<div class="pr-marquee__row">
+						{row.map((text) => (<><span>{text}</span><span class="pr-marquee__sep">/</span></>))}
+					</div>
+				))}
+			</div>
+		</div>
+	</section>
+)}
