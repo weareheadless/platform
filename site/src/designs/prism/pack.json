@@ -1,0 +1,519 @@
+{
+	"theme": {
+		"motion": "none"
+	},
+	"tagline": "Brands, products and websites, designed and built by one small team.",
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Services",
+					"url": "/#services"
+				},
+				{
+					"type": "custom",
+					"label": "Process",
+					"url": "/#process"
+				},
+				{
+					"type": "custom",
+					"label": "Studio",
+					"url": "/#studio"
+				},
+				{
+					"type": "custom",
+					"label": "Contact",
+					"url": "/contact"
+				},
+				{
+					"type": "custom",
+					"label": "Start a project",
+					"url": "/contact",
+					"cssClasses": "button"
+				}
+			]
+		},
+		{
+			"name": "footer_product",
+			"label": "Services",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Brand identity",
+					"url": "/products/brand-identity"
+				},
+				{
+					"type": "custom",
+					"label": "Websites",
+					"url": "/products/websites"
+				},
+				{
+					"type": "custom",
+					"label": "Product design",
+					"url": "/products/product-design"
+				},
+				{
+					"type": "custom",
+					"label": "Design sprint",
+					"url": "/products/design-sprint"
+				}
+			]
+		},
+		{
+			"name": "footer_company",
+			"label": "Studio",
+			"items": [
+				{
+					"type": "custom",
+					"label": "About",
+					"url": "/#studio"
+				},
+				{
+					"type": "custom",
+					"label": "Process",
+					"url": "/#process"
+				},
+				{
+					"type": "custom",
+					"label": "Contact",
+					"url": "/contact"
+				}
+			]
+		},
+		{
+			"name": "footer_support",
+			"label": "Help",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Questions",
+					"url": "/contact#questions"
+				},
+				{
+					"type": "custom",
+					"label": "Email us",
+					"url": "mailto:hello@example.com"
+				}
+			]
+		}
+	],
+	"pages": [
+		{
+			"id": "home",
+			"data": {
+				"title": "Home",
+				"content": [
+					{
+						"_type": "prism_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "Booking projects for spring",
+						"headline": "We design and build what comes next",
+						"text": "A small studio for brands, products and websites. Strategy, design and code from one team, so nothing gets lost between them.",
+						"cta_label": "Start a project",
+						"cta_url": "/contact",
+						"secondary_label": "How we work",
+						"secondary_url": "/#process",
+						"tags": [
+							{
+								"text": "Brand identity"
+							},
+							{
+								"text": "Product design"
+							},
+							{
+								"text": "Websites"
+							},
+							{
+								"text": "Motion"
+							}
+						],
+						"image": {
+							"provider": "unsplash",
+							"id": "SS7y9ZtOYvc",
+							"previewUrl": "https://images.unsplash.com/photo-1783250971699-b93f67e34660?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NXx8cHJpc20lMjBsaWdodCUyMHJlZnJhY3Rpb24lMjBkYXJrfGVufDF8fHx8MTc5NjQ5ODM1NXww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-SS7y9ZtOYvc.jpg",
+							"mimeType": "image/jpeg",
+							"width": 6720,
+							"height": 2436,
+							"alt": "Mirrored glass rings catching coloured light on black",
+							"caption": "Photo by Default Cameraman on Unsplash",
+							"dominantColor": "#8c8c8c",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1783250971699-b93f67e34660?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NXx8cHJpc20lMjBsaWdodCUyMHJlZnJhY3Rpb24lMjBkYXJrfGVufDF8fHx8MTc5NjQ5ODM1NXww&ixlib=rb-4.1.0",
+								"photographer": "Default Cameraman",
+								"photographerUrl": "https://unsplash.com/@default_cameraman",
+								"photoUrl": "https://unsplash.com/photos/mirrored-abstract-shapes-reflecting-colorful-light-against-a-dark-background-SS7y9ZtOYvc"
+							}
+						}
+					},
+					{
+						"_type": "prism_marquee",
+						"_version": 1,
+						"_key": "tools",
+						"label": "Tools",
+						"items": [
+							{
+								"text": "Figma"
+							},
+							{
+								"text": "Astro"
+							},
+							{
+								"text": "React"
+							},
+							{
+								"text": "TypeScript"
+							},
+							{
+								"text": "Blender"
+							},
+							{
+								"text": "After Effects"
+							},
+							{
+								"text": "Framer"
+							},
+							{
+								"text": "WebGL"
+							}
+						]
+					},
+					{
+						"_type": "prism_services",
+						"_version": 1,
+						"_key": "services",
+						"eyebrow": "Services",
+						"headline": "Four ways to work with us",
+						"text": "Fixed scopes, clear prices, one team from the first call to launch.",
+						"limit": 4,
+						"link_label": "Details",
+						"anchor_id": "services"
+					},
+					{
+						"_type": "prism_about",
+						"_version": 1,
+						"_key": "studio",
+						"eyebrow": "The studio",
+						"headline": "A small team, on purpose",
+						"body": "We are designers and developers who sit at the same table. The person who draws your homepage is the person who builds it.\n\nWe take on a handful of projects at a time, so you always talk to the people doing the work.",
+						"image": {
+							"provider": "unsplash",
+							"id": "OVbeSXRk_9E",
+							"previewUrl": "https://images.unsplash.com/photo-1510519138101-570d1dca3d66?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8ZGVzaWduZXIlMjB3b3Jrc3BhY2UlMjBuaWdodCUyMG1vbml0b3IlMjBkYXJrfGVufDF8fHx8MTc5NjQ5ODM1Nnww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-OVbeSXRk_9E.jpg",
+							"mimeType": "image/jpeg",
+							"width": 5302,
+							"height": 3631,
+							"alt": "A dark desk with a monitor, keyboard and a plant in low light",
+							"caption": "Photo by Nikita Kachanovsky on Unsplash",
+							"dominantColor": "#0c2626",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1510519138101-570d1dca3d66?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8ZGVzaWduZXIlMjB3b3Jrc3BhY2UlMjBuaWdodCUyMG1vbml0b3IlMjBkYXJrfGVufDF8fHx8MTc5NjQ5ODM1Nnww&ixlib=rb-4.1.0",
+								"photographer": "Nikita Kachanovsky",
+								"photographerUrl": "https://unsplash.com/@nkachanovskyyy",
+								"photoUrl": "https://unsplash.com/photos/a-desk-with-a-computer-monitor-and-keyboard-on-it-OVbeSXRk_9E"
+							}
+						},
+						"stats": [
+							{
+								"value": "4",
+								"label": "People in the studio"
+							},
+							{
+								"value": "48",
+								"suffix": "h",
+								"label": "To a first reply"
+							},
+							{
+								"value": "6",
+								"suffix": "wk",
+								"label": "A typical website"
+							},
+							{
+								"value": "1",
+								"label": "Team, brief to launch"
+							}
+						],
+						"anchor_id": "studio"
+					},
+					{
+						"_type": "prism_process",
+						"_version": 1,
+						"_key": "process",
+						"eyebrow": "Process",
+						"headline": "From first call to launch",
+						"text": "Four steps, the same on every project. You always know what happens this week.",
+						"steps": [
+							{
+								"title": "Discover",
+								"text": "A workshop with your team to understand the business, the audience and what success looks like.",
+								"meta": "Week 1"
+							},
+							{
+								"title": "Define",
+								"text": "We turn what we heard into a direction: structure, tone and a first visual route for you to react to.",
+								"meta": "Week 2"
+							},
+							{
+								"title": "Design and build",
+								"text": "Design and code move together in weekly reviews. You see real pages early, not static pictures.",
+								"meta": "Weeks 3 to 6"
+							},
+							{
+								"title": "Launch and grow",
+								"text": "We launch, measure and refine. Then you take the keys, and we stay a message away.",
+								"meta": "Ongoing"
+							}
+						],
+						"anchor_id": "process"
+					},
+					{
+						"_type": "prism_work",
+						"_version": 1,
+						"_key": "work",
+						"eyebrow": "Work and notes",
+						"headline": "Recent work",
+						"limit": 3,
+						"link_label": "All posts",
+						"anchor_id": "work"
+					},
+					{
+						"_type": "prism_questions",
+						"_version": 1,
+						"_key": "questions",
+						"eyebrow": "Good to know",
+						"headline": "Questions, answered",
+						"text": "Anything else? Write to us; we reply within two working days.",
+						"anchor_id": "questions"
+					},
+					{
+						"_type": "prism_contact",
+						"_version": 1,
+						"_key": "contact",
+						"eyebrow": "Start a project",
+						"headline": "Tell us what you are building",
+						"text": "A short call is the fastest way to see if we are a fit. No preparation needed: bring the idea, we bring the questions.",
+						"cta_label": "Book a call",
+						"cta_url": "mailto:hello@example.com?subject=Book%20a%20call",
+						"email": "hello@example.com",
+						"address": "Remote studio\nWorking with teams worldwide",
+						"hours": "Monday to Thursday\n9am to 5pm",
+						"anchor_id": "contact"
+					}
+				]
+			}
+		},
+		{
+			"id": "contact",
+			"data": {
+				"title": "Contact",
+				"content": [
+					{
+						"_type": "prism_page_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "Contact",
+						"headline": "Let's build something precise",
+						"text": "Tell us about the project, the timing and the budget you have in mind. We reply within two working days."
+					},
+					{
+						"_type": "prism_contact",
+						"_version": 1,
+						"_key": "contact",
+						"eyebrow": "Book a call",
+						"headline": "Twenty minutes, no slides",
+						"text": "Pick a time that suits you, or write to us if you prefer. Either way you talk to the people who will do the work.",
+						"cta_label": "Book a call",
+						"cta_url": "mailto:hello@example.com?subject=Book%20a%20call",
+						"email": "hello@example.com",
+						"address": "Remote studio\nWorking with teams worldwide",
+						"hours": "Monday to Thursday\n9am to 5pm",
+						"anchor_id": "contact"
+					},
+					{
+						"_type": "prism_questions",
+						"_version": 1,
+						"_key": "questions",
+						"eyebrow": "Before you write",
+						"headline": "Questions, answered",
+						"anchor_id": "questions"
+					}
+				]
+			}
+		}
+	],
+	"collections": {
+		"products": [
+			{
+				"id": "brand-identity",
+				"data": {
+					"title": "Brand identity",
+					"price": "From $8,000",
+					"summary": "Name, logo, type and colour, built into a system your team can use from day one.",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "We start with what makes you different, then turn it into a mark, a type pairing, a palette and the rules that hold them together."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "You leave with a brand book, every file in every format, and templates for the things you make most often."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "websites",
+				"data": {
+					"title": "Websites",
+					"price": "From $12,000",
+					"summary": "Designed and developed in one pass: fast, accessible and easy for you to edit.",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "Design and code happen side by side, so what you approve is what ships. Every page loads fast, reads well on a phone and passes accessibility checks."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "You edit the words and photos yourself; we stay on call for anything bigger."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "product-design",
+				"data": {
+					"title": "Product design",
+					"price": "From $6,000 a month",
+					"summary": "Interfaces for apps and software tools, from first flows to a design system engineers enjoy using.",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "We join your team for a few months, map the flows that matter, and design screens your engineers can build without guessing."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Everything lands in a shared design system, so the product stays consistent after we leave."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "design-sprint",
+				"data": {
+					"title": "Design sprint",
+					"price": "$4,500",
+					"summary": "Five days to turn a loose idea into a clickable prototype tested with real people.",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b0",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s0",
+									"text": "Monday we frame the problem, Wednesday we decide, Friday five people try the prototype while you watch."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "You end the week with evidence, a prototype and a clear next step."
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"faqs": [
+			{
+				"id": "process",
+				"data": {
+					"title": "What does working with you look like?",
+					"answer": "Every project follows the same four steps: discover, define, design and build, launch. You get a weekly review and a shared board, so you always know what is happening and what we need from you."
+				}
+			},
+			{
+				"id": "timelines",
+				"data": {
+					"title": "How long does a project take?",
+					"answer": "A design sprint takes one week. A brand identity takes four to six weeks, a website six to ten. We agree on dates before we start and hold to them."
+				}
+			},
+			{
+				"id": "pricing",
+				"data": {
+					"title": "How do you price your work?",
+					"answer": "Most projects have a fixed price for a fixed scope, agreed up front. Ongoing product work is a monthly retainer you can pause or stop with a month's notice."
+				}
+			},
+			{
+				"id": "tools",
+				"data": {
+					"title": "Which tools do you use?",
+					"answer": "We design in Figma and build with modern web tools such as Astro and React. You own every file and every line of code at the end."
+				}
+			}
+		]
+	}
+}

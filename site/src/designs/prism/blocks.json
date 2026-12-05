@@ -1,0 +1,489 @@
+[
+	{
+		"slug": "prism_hero",
+		"label": "Prism · Hero",
+		"description": "Full-screen opening: a living light field (WebGL) behind a large headline that resolves letter by letter, a short line, two buttons and up to four tags.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small status line (e.g. Booking projects for spring)",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (3 to 8 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_label",
+						"label": "Second link text",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_url",
+						"label": "Second link",
+						"type": "string"
+					},
+					{
+						"slug": "tags",
+						"label": "Tags (what you do, 1 to 3 words each)",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "text",
+									"label": "Tag",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "image",
+						"label": "Background photo (dark, abstract; the light plays over it)",
+						"type": "image"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_marquee",
+		"label": "Prism · Tool ribbon",
+		"description": "A thin ribbon of skills, tools or disciplines that drifts sideways.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "label",
+						"label": "Label before the ribbon (e.g. Tools we use)",
+						"type": "string"
+					},
+					{
+						"slug": "items",
+						"label": "Words",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 3,
+							"maxItems": 12,
+							"subFields": [
+								{
+									"slug": "text",
+									"label": "Text (1 to 3 words)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_services",
+		"label": "Prism · Services",
+		"description": "Services from the Products & services collection, as glass cards that light up under the cursor.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "limit",
+						"label": "How many (3 or 4)",
+						"type": "integer"
+					},
+					{
+						"slug": "link_label",
+						"label": "Card link text (e.g. Details)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_about",
+		"label": "Prism · Studio",
+		"description": "A photo in a glass frame beside who you are, with a row of short facts that count up.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "body",
+						"label": "Two short paragraphs (blank line between)",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Photo",
+						"type": "image"
+					},
+					{
+						"slug": "stats",
+						"label": "Facts (a number and a label)",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "value",
+									"label": "Number (e.g. 48)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "suffix",
+									"label": "After the number (e.g. h, +, %)",
+									"type": "string"
+								},
+								{
+									"slug": "label",
+									"label": "Label (2 to 5 words)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_process",
+		"label": "Prism · Process",
+		"description": "How you work, in 3 to 5 steps. On large screens the section holds still and the steps advance along a glowing line as visitors scroll.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "steps",
+						"label": "Steps",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 2,
+							"maxItems": 5,
+							"subFields": [
+								{
+									"slug": "title",
+									"label": "Step (2 to 4 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "text",
+									"label": "One or two sentences",
+									"type": "text"
+								},
+								{
+									"slug": "meta",
+									"label": "Duration or detail (e.g. Week 1)",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_work",
+		"label": "Prism · Work & insights",
+		"description": "The latest posts from the Blog collection (case studies or notes), hidden while the blog is empty.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "limit",
+						"label": "How many (3)",
+						"type": "integer"
+					},
+					{
+						"slug": "link_label",
+						"label": "Link to all posts",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_questions",
+		"label": "Prism · Questions",
+		"description": "Questions and answers from the Questions collection.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_contact",
+		"label": "Prism · Contact",
+		"description": "A glowing glass panel with a closing invitation, a book-a-call button and every way to reach you (each line disappears when empty).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text (e.g. Book a call)",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link (a booking page or mailto:)",
+						"type": "string"
+					},
+					{
+						"slug": "email",
+						"label": "Email",
+						"type": "string"
+					},
+					{
+						"slug": "phone",
+						"label": "Phone",
+						"type": "string"
+					},
+					{
+						"slug": "address",
+						"label": "Address",
+						"type": "text"
+					},
+					{
+						"slug": "hours",
+						"label": "Hours or availability",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "prism_page_hero",
+		"label": "Prism · Page title",
+		"description": "A compact title for an inner page, over the same light field.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (2 to 6 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#work)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	}
+]

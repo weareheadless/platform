@@ -1,0 +1,37 @@
+---
+/** Services from Products & services, as double-bezel glass cards lit by the cursor. */
+import { entriesOf } from "../../../utils/collections";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const services = await entriesOf("products", value.limit || 4);
+const linkLabel = value.link_label || "Details";
+---
+
+{services.length > 0 && (
+	<section id={value.anchor_id || undefined} class="pr-section pr-services">
+		<header class="pr-head">
+			<div>
+				{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
+				{value.headline && <h2 class="pr-h2" data-pr-scramble>{value.headline}</h2>}
+			</div>
+			{value.text && <p class="pr-muted pr-head__text">{value.text}</p>}
+		</header>
+		<ul class="pr-services__grid" role="list" data-count={services.length}>
+			{services.map((service, index) => (
+				<li class="pr-card" data-pr-rise>
+					<a class="pr-card__shell" href={`/products/${service.id}`} data-pr-spot>
+						<span class="pr-card__core">
+							<span class="pr-card__top">
+								<span class="pr-label pr-card__index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+								{(service.data.badge || service.data.price) && <span class="pr-label pr-card__price">{service.data.price || service.data.badge}</span>}
+							</span>
+							<span class="pr-card__title">{service.data.title}</span>
+							{service.data.summary && <span class="pr-card__summary">{service.data.summary}</span>}
+							<span class="pr-card__more pr-label">{linkLabel}<span aria-hidden="true"> ↗</span></span>
+						</span>
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+)}

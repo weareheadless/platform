@@ -1,0 +1,12 @@
+{
+	"name": "Prism",
+	"tagline": "Dark, luminous and precise: a living WebGL light field, glass panels, headlines that resolve as you arrive.",
+	"bestFor": ["design studio", "agency", "software", "SaaS", "AI tools", "freelancer", "consultant", "coach", "photographer", "music producer"],
+	"ecommerce": false,
+	"fontVars": { "body": "--font-geist", "display": "--font-geist-mono" },
+	"fonts": [
+		{ "name": "Geist", "cssVariable": "--font-geist", "weights": [300, 400, 500, 600], "fallbacks": ["sans-serif"] },
+		{ "name": "Geist Mono", "cssVariable": "--font-geist-mono", "weights": [400, 500], "fallbacks": ["monospace"] }
+	],
+	"pages": ["home", "contact"]
+}

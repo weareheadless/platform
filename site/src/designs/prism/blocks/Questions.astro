@@ -1,0 +1,30 @@
+---
+/** Questions from the Questions collection: a sticky title beside glass rows that open. */
+import { entriesOf } from "../../../utils/collections";
+import { toParagraphs } from "../../../utils/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const faqs = await entriesOf("faqs");
+---
+
+{faqs.length > 0 && (
+	<section id={value.anchor_id || undefined} class="pr-section pr-band pr-questions">
+		<header class="pr-questions__head">
+			{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
+			{value.headline && <h2 class="pr-h2" data-pr-scramble>{value.headline}</h2>}
+			{value.text && <p class="pr-muted">{value.text}</p>}
+		</header>
+		<div class="pr-questions__list">
+			{faqs.map((faq, index) => (
+				<details class="pr-q" name="pr-faq" data-pr-rise>
+					<summary>
+						<span class="pr-label pr-q__num" aria-hidden="true">Q{String(index + 1).padStart(2, "0")}</span>
+						<span class="pr-q__title">{faq.data.title}</span>
+						<span class="pr-q__icon" aria-hidden="true"></span>
+					</summary>
+					<div class="pr-q__answer">{toParagraphs(faq.data.answer ?? "").map((p) => <p>{p}</p>)}</div>
+				</details>
+			))}
+		</div>
+	</section>
+)}

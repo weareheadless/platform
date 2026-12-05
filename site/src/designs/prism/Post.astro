@@ -1,0 +1,31 @@
+---
+/** Prism's article: mono meta and a large title over the light field, the cover in a glass frame, a narrow column. */
+import { Image, PortableText } from "emdash/ui";
+
+const { entry } = Astro.props as { entry: { id: string; data: Record<string, any> } };
+const data = entry.data;
+const date = data.published_at || data.publishedAt;
+const when = date ? new Date(date).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" }) : null;
+---
+
+<article class="pr-post">
+	<header class="pr-hero pr-hero--page pr-hero--post" data-pr-hero>
+		<div class="pr-field" data-pr-field>
+			<div class="pr-field__glow" aria-hidden="true"></div>
+			<canvas class="pr-field__canvas" aria-hidden="true"></canvas>
+			<div class="pr-field__scrim" aria-hidden="true"></div>
+		</div>
+		<div class="pr-hero__inner">
+			<p class="pr-status"><a href="/blog">← All posts</a>{when && <span class="pr-post__date">{when}</span>}</p>
+			<h1 class="pr-hero__title pr-hero__title--page" data-pr-scramble="load">{data.title}</h1>
+			{data.excerpt && <p class="pr-hero__text">{data.excerpt}</p>}
+		</div>
+	</header>
+	{data.cover && (
+		<div class="pr-post__cover pr-bezel">
+			<div class="pr-bezel__core"><Image image={data.cover} alt={data.cover.alt ?? ""} width={2000} height={1150} sizes="(max-width: 1200px) 100vw, 1200px" loading="eager" /></div>
+		</div>
+	)}
+	{data.body && <div class="pr-prose pr-post__body"><PortableText value={data.body} /></div>}
+	<p class="pr-post__back"><a class="pr-btn pr-btn--glass" href="/blog"><span>More posts</span></a></p>
+</article>
