@@ -2,6 +2,8 @@
 import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
 import { Image, PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import { postPageOf } from "../../designs";
+import { resolveTheme } from "../../utils/theme";
 
 const slug = decodeSlug(Astro.params.slug);
 if (!slug) return Astro.rewrite("/404");
@@ -11,10 +13,12 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (!entry) return Astro.rewrite("/404");
 const data = entry.data as Record<string, any>;
 const seo = getSeoMeta(entry as never, { siteUrl: Astro.url.origin, path: "/blog/" + entry.id });
+const DesignPage = postPageOf((await resolveTheme()).design?.id);
 const photo = data.cover;
 ---
 
 <Base title={seo.title} pageTitle={data.title} description={seo.description ?? data.excerpt} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots} content={{ collection: "posts", id: data.id, slug: entry.id }}>
+	{DesignPage ? <DesignPage entry={entry} /> : (
 	<article class="container section entry">
 		<p class="eyebrow"><a href="/blog">Blog</a></p>
 		<h1 class="display entry__title">{data.title}</h1>
@@ -23,6 +27,7 @@ const photo = data.cover;
 		{photo && <Image image={photo} alt={photo.alt ?? ""} width={1200} height={760} class="entry__photo" sizes="(max-width: 900px) 100vw, 900px" />}
 		{data.body && <div class="entry__body"><PortableText value={data.body} /></div>}
 	</article>
+	)}
 </Base>
 
 <style>

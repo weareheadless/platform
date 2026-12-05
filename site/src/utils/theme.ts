@@ -8,6 +8,8 @@
  */
 import { getEmDashEntry } from "emdash";
 
+import { designOf, type DesignInfo } from "../designs";
+
 export const FONT_PAIRINGS = {
 	editorial: { body: "--font-inter", display: "--font-instrument" },
 	modern: { body: "--font-dm-sans", display: "--font-space-grotesk" },
@@ -25,6 +27,7 @@ const CORNERS = {
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 type ThemeData = {
+	design?: string;
 	brand_color?: string;
 	brand_text_color?: string;
 	accent_color?: string;
@@ -40,15 +43,17 @@ type ThemeData = {
 export const MOTION = ["none", "calm", "lively"] as const;
 export type Motion = (typeof MOTION)[number];
 
-export type ResolvedTheme = { css: string; fonts: (typeof FONT_PAIRINGS)[FontPairing]; motion: Motion; isPreview: boolean };
+export type ResolvedTheme = { css: string; fonts: { body: string; display: string }; motion: Motion; design: DesignInfo | null; isPreview: boolean };
 
 function color(value: string | undefined): string | null {
 	return value && HEX.test(value.trim()) ? value.trim() : null;
 }
 
-export function themeCss(data: ThemeData): { css: string; fonts: (typeof FONT_PAIRINGS)[FontPairing]; motion: Motion } {
+export function themeCss(data: ThemeData): { css: string; fonts: { body: string; display: string }; motion: Motion; design: DesignInfo | null } {
+	const design = designOf(data.design);
 	const pairing = (data.font_pairing && data.font_pairing in FONT_PAIRINGS ? data.font_pairing : "editorial") as FontPairing;
-	const fonts = FONT_PAIRINGS[pairing];
+	// A design brings its own fonts; the pairing applies to the default look only.
+	const fonts = design ? design.fontVars : FONT_PAIRINGS[pairing];
 	const rules: string[] = [`--font-body: var(${fonts.body});`, `--font-display: var(${fonts.display});`];
 	const set = (name: string, value: string | null) => value && rules.push(`${name}: ${value};`);
 	set("--color-brand", color(data.brand_color));
@@ -57,6 +62,13 @@ export function themeCss(data: ThemeData): { css: string; fonts: (typeof FONT_PA
 	set("--color-bg", color(data.background_color));
 	set("--color-surface", color(data.surface_color));
 	set("--color-text", color(data.text_color));
+	// The same choices for a design, which reads them as var(--t-brand, <its own default>).
+	set("--t-brand", color(data.brand_color));
+	set("--t-on-brand", color(data.brand_text_color));
+	set("--t-accent", color(data.accent_color));
+	set("--t-bg", color(data.background_color));
+	set("--t-surface", color(data.surface_color));
+	set("--t-text", color(data.text_color));
 	const corners = CORNERS[(data.corners ?? "soft") as keyof typeof CORNERS];
 	if (corners) {
 		set("--radius-sm", corners.sm);
@@ -71,7 +83,7 @@ export function themeCss(data: ThemeData): { css: string; fonts: (typeof FONT_PA
 		set("--glow-dusk", "none");
 	}
 	const motion = (MOTION as readonly string[]).includes(data.motion ?? "") ? (data.motion as Motion) : "calm";
-	return { css: `:root{${rules.join("")}}`, fonts, motion };
+	return { css: `:root{${rules.join("")}}`, fonts, motion, design };
 }
 
 /** The published theme, or its draft when the request carries a preview link for it. */

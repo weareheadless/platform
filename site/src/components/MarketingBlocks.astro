@@ -14,6 +14,7 @@ import Split from "./blocks/Split.astro";
 import Stats from "./blocks/Stats.astro";
 import Testimonials from "./blocks/Testimonials.astro";
 import Text from "./blocks/Text.astro";
+import { DESIGN_BLOCKS } from "../designs";
 
 interface Props {
 	value?: PageContentBlock[] | null;
@@ -35,6 +36,7 @@ const marketingComponents = defineBlockComponents<PageContentBlock>({
 	marketing_text: Text,
 	marketing_custom: Custom,
 	marketing_collection: Collection,
+	...DESIGN_BLOCKS,
 });
 ---
 

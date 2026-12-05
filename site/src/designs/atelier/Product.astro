@@ -1,0 +1,65 @@
+---
+/**
+ * Atelier's product page: photos on the left (sticky), the piece on the right, and the Buy
+ * button: the owner's Stripe Payment Link when there is one, otherwise "Ask about this piece".
+ */
+import { Image, PortableText } from "emdash/ui";
+import { entriesOf } from "../../utils/collections";
+
+const { entry } = Astro.props as { entry: { id: string; data: Record<string, any> } };
+const data = entry.data;
+const photos = [data.image, data.image_2].filter(Boolean);
+const more = (await entriesOf("products", 4)).filter((product) => product.id !== entry.id).slice(0, 3);
+const buy = data.buy_url as string | undefined;
+---
+
+<article class="at-product">
+	<div class="at-product__gallery">
+		{photos.map((photo: any, index: number) => (
+			<div class="at-product__photo" data-at-clip={index === 0 ? undefined : ""}>
+				<Image image={photo} alt={photo.alt ?? data.title} width={1400} height={1750} sizes="(max-width: 900px) 100vw, 55vw" loading={index === 0 ? "eager" : "lazy"} fetchpriority={index === 0 ? "high" : undefined} />
+			</div>
+		))}
+	</div>
+	<div class="at-product__info">
+		<div class="at-product__sticky">
+			<a class="at-eyebrow" href="/shop">← Shop</a>
+			{data.badge && <span class="at-badge at-badge--inline">{data.badge}</span>}
+			<h1 class="at-product__title">{data.title}</h1>
+			{data.price && <p class="at-product__price">{data.compare_at && <s>{data.compare_at}</s>}{data.price}</p>}
+			{data.summary && <p class="at-product__summary">{data.summary}</p>}
+			{buy ? (
+				<a class="at-pill at-pill--dark at-pill--big at-product__buy" href={buy} rel="noopener">
+					<span>{data.buy_label || "Buy now"}</span>
+					<span class="at-pill__dot" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
+				</a>
+			) : (
+				<a class="at-pill at-pill--dark at-pill--big at-product__buy" href="/#contact">
+					<span>{data.buy_label || "Ask about this piece"}</span>
+					<span class="at-pill__dot" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
+				</a>
+			)}
+			{buy && <p class="at-product__secure">Secure checkout by Stripe</p>}
+			{data.body && <div class="at-product__body"><PortableText value={data.body} /></div>}
+		</div>
+	</div>
+</article>
+
+{more.length > 0 && (
+	<section class="at-section at-more">
+		<header class="at-head"><h2 class="at-h2">You may also like</h2><a class="at-link" href="/shop">Shop all</a></header>
+		<ul class="at-shop__grid at-shop__grid--three" role="list">
+			{more.map((product) => (
+				<li class="at-card">
+					<a href={`/products/${product.id}`} class="at-card__link">
+						<span class="at-card__media">
+							{product.data.image && <Image image={product.data.image} alt={product.data.image.alt ?? product.data.title} width={900} height={1125} sizes="(max-width: 760px) 50vw, 33vw" class="at-card__img" />}
+							{product.data.image_2 && <Image image={product.data.image_2} alt="" width={900} height={1125} sizes="33vw" class="at-card__img at-card__img--alt" />}
+						</span>
+						<span class="at-card__meta"><span class="at-card__title">{product.data.title}</span><span class="at-card__price">{product.data.price}</span></span>
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+)}

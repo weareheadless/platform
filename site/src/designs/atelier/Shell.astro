@@ -1,0 +1,100 @@
+---
+/**
+ * Atelier's frame: a header that floats over the hero and turns to paper on scroll, a
+ * full-screen menu on phones, and a footer with the name set huge.
+ */
+import type { ShellProps } from "../index";
+
+type Props = ShellProps;
+const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const cta = buttons[0];
+const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
+---
+
+<a href="#main" class="at-skip">Skip to content</a>
+<header class="at-header" data-at-header>
+	<nav class="at-nav" aria-label="Main">
+		<ul class="at-nav__links" role="list">
+			{nav.slice(0, 4).map((item) => (
+				<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+			))}
+		</ul>
+		<a href="/" class="at-logo" aria-label={`${siteTitle}, home`}>
+			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} /> : <span>{siteTitle}</span>}
+		</a>
+		<div class="at-nav__end">
+			{nav.slice(4).map((item) => <a class="at-nav__extra" href={item.url}>{item.label}</a>)}
+			{cta && (
+				<a class="at-pill" href={cta.url} target={cta.target ?? undefined}>
+					<span>{cta.label}</span>
+					<span class="at-pill__dot" aria-hidden="true">
+						<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 10L10 2M4 2h6v6" /></svg>
+					</span>
+				</a>
+			)}
+			<button class="at-burger" type="button" aria-expanded="false" aria-controls="at-menu" data-at-burger>
+				<span class="at-burger__line"></span><span class="at-burger__line"></span>
+				<span class="at-sr">Menu</span>
+			</button>
+		</div>
+	</nav>
+	<div class="at-menu" id="at-menu" hidden data-at-menu>
+		<ul role="list">
+			{[...nav, ...(cta ? [cta] : [])].map((item, index) => (
+				<li style={`--i:${index}`}><a href={item.url}>{item.label}</a></li>
+			))}
+		</ul>
+		{siteTagline && <p class="at-menu__tag">{siteTagline}</p>}
+	</div>
+</header>
+
+<main id="main" tabindex="-1" class="at-main">
+	<slot />
+</main>
+
+<footer class="at-footer">
+	<div class="at-footer__top">
+		{siteTagline && <p class="at-footer__tag">{siteTagline}</p>}
+		<div class="at-footer__cols">
+			{footerColumns.map((column) => (
+				<div>
+					{column.heading && <p class="at-footer__head">{column.heading}</p>}
+					<ul role="list">{column.items.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+				</div>
+			))}
+			{footerColumns.length === 0 && nav.length > 0 && (
+				<div>
+					<p class="at-footer__head">Visit</p>
+					<ul role="list">{nav.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+				</div>
+			)}
+		</div>
+	</div>
+	<p class="at-footer__mark" aria-hidden="true">{siteTitle}</p>
+	<div class="at-footer__base">
+		<span>© {year} {siteTitle}</span>
+		<a href="#main">Back to top ↑</a>
+	</div>
+</footer>
+
+<script>
+	// Header: paper background once the page has scrolled; the phone menu opens and closes.
+	const header = document.querySelector<HTMLElement>("[data-at-header]");
+	const burger = document.querySelector<HTMLButtonElement>("[data-at-burger]");
+	const menu = document.querySelector<HTMLElement>("[data-at-menu]");
+	if (header) {
+		const onScroll = () => header.classList.toggle("is-scrolled", scrollY > 24);
+		onScroll();
+		addEventListener("scroll", onScroll, { passive: true });
+	}
+	if (burger && menu) {
+		const set = (open: boolean) => {
+			burger.setAttribute("aria-expanded", String(open));
+			menu.hidden = !open;
+			document.documentElement.classList.toggle("at-menu-open", open);
+		};
+		burger.addEventListener("click", () => set(menu.hidden));
+		menu.addEventListener("click", (event) => (event.target as HTMLElement).closest("a") && set(false));
+		addEventListener("keydown", (event) => event.key === "Escape" && !menu.hidden && set(false));
+	}
+</script>

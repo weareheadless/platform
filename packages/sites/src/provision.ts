@@ -252,6 +252,22 @@ export async function mintMcpToken(siteId: string, jwk: SigningJwk): Promise<str
  * site/src/pages/wh-schema-sync.ts. Waits until the site serves the new version: until then
  * the route is missing (404).
  */
+/** Put a design (src/designs/<id> in the template) on a site: theme, menus, pages, starter entries. */
+export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1): Promise<unknown> {
+	const { url } = siteNames(siteId);
+	// Straight after an upload the previous version can still answer; try again shortly.
+	if (attempt > 1) await sleep(3000);
+	const response = await fetch(`${url}/wh-apply-design`, {
+		method: "POST",
+		headers: { "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY), "content-type": "application/json", "cache-control": "no-store" },
+		body: JSON.stringify({ design }),
+	});
+	const text = await response.text();
+	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1);
+	if (!response.ok) throw new Error(`apply design → ${response.status}: ${text.slice(0, 300)}`);
+	return JSON.parse(text);
+}
+
 export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000): Promise<unknown> {
 	const { url } = siteNames(siteId);
 	const deadline = Date.now() + timeoutMs;

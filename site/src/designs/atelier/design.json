@@ -1,0 +1,12 @@
+{
+	"name": "Atelier",
+	"tagline": "An editorial boutique: quiet luxury, big photography, a liquid image transition as you scroll.",
+	"bestFor": ["ceramics", "fashion", "jewellery", "beauty", "home goods", "crafts", "concept store"],
+	"ecommerce": true,
+	"fontVars": { "body": "--font-hanken", "display": "--font-cormorant" },
+	"fonts": [
+		{ "name": "Cormorant Garamond", "cssVariable": "--font-cormorant", "weights": [400, 500, 600], "styles": ["normal", "italic"], "fallbacks": ["serif"] },
+		{ "name": "Hanken Grotesk", "cssVariable": "--font-hanken", "weights": [400, 500, 600], "fallbacks": ["sans-serif"] }
+	],
+	"pages": ["home", "shop"]
+}

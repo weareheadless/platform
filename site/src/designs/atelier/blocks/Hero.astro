@@ -1,0 +1,45 @@
+---
+/** A reel of 2 to 4 full-screen photos; motion.ts melts each into the next while scrolling. */
+import { Image } from "emdash/ui";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const slides = (value.slides ?? []).filter((slide: any) => slide?.image);
+---
+
+<section id={value.anchor_id || undefined} class="at-hero" data-at-hero style={`--slides:${slides.length}`}>
+	<div class="at-hero__stage">
+		<div class="at-hero__media">
+			{slides.map((slide: any, index: number) => (
+				<Image image={slide.image} alt={slide.image.alt ?? ""} width={2400} height={1500} sizes="100vw" class="at-hero__img" data-index={index} loading={index === 0 ? "eager" : "lazy"} fetchpriority={index === 0 ? "high" : undefined} />
+			))}
+			<canvas class="at-hero__canvas" aria-hidden="true"></canvas>
+			<div class="at-hero__veil" aria-hidden="true"></div>
+		</div>
+		<div class="at-hero__copy">
+			{slides.map((slide: any, index: number) => (
+				<div class="at-hero__slide" data-index={index} aria-hidden={index === 0 ? undefined : "true"}>
+					{slide.eyebrow && <p class="at-eyebrow at-eyebrow--light">{slide.eyebrow}</p>}
+					{index === 0 ? <h1 class="at-hero__title">{slide.headline}</h1> : <p class="at-hero__title">{slide.headline}</p>}
+					{slide.text && <p class="at-hero__text">{slide.text}</p>}
+				</div>
+			))}
+			{(value.cta_label || value.secondary_label) && (
+				<div class="at-hero__actions">
+					{value.cta_label && (
+						<a class="at-pill at-pill--light" href={value.cta_url || "/shop"}>
+							<span>{value.cta_label}</span>
+							<span class="at-pill__dot" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
+						</a>
+					)}
+					{value.secondary_label && <a class="at-link at-link--light" href={value.secondary_url || "#"}>{value.secondary_label}</a>}
+				</div>
+			)}
+		</div>
+		{slides.length > 1 && (
+			<div class="at-hero__count" aria-hidden="true">
+				<span data-at-count>01</span><span class="at-hero__bar"><span data-at-bar></span></span><span>{String(slides.length).padStart(2, "0")}</span>
+			</div>
+		)}
+		<p class="at-hero__scroll" aria-hidden="true">Scroll</p>
+	</div>
+</section>

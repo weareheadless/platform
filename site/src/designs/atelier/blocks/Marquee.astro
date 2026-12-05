@@ -1,0 +1,16 @@
+---
+/** A ribbon of short words; motion.ts speeds it up and skews it with the scroll. */
+const { value } = Astro.props as { value: Record<string, any> };
+const items: string[] = (value.items ?? []).map((item: any) => item.text).filter(Boolean);
+const row = [...items, ...items];
+---
+
+<section id={value.anchor_id || undefined} class="at-marquee" aria-label={items.join(", ")}>
+	<div class="at-marquee__track" data-at-marquee aria-hidden="true">
+		{[0, 1].map(() => (
+			<div class="at-marquee__row">
+				{row.map((text) => (<><span>{text}</span><span class="at-marquee__star">✦</span></>))}
+			</div>
+		))}
+	</div>
+</section>

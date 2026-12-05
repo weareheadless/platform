@@ -1,0 +1,26 @@
+---
+/** Questions from the Questions collection, as a quiet accordion. */
+import { entriesOf } from "../../../utils/collections";
+import { toParagraphs } from "../../../utils/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const faqs = await entriesOf("faqs");
+---
+
+{faqs.length > 0 && (
+	<section id={value.anchor_id || undefined} class="at-section at-questions">
+		<header class="at-questions__head">
+			{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
+			{value.headline && <h2 class="at-h2" data-at-reveal>{value.headline}</h2>}
+			{value.text && <p class="at-muted">{value.text}</p>}
+		</header>
+		<div class="at-questions__list">
+			{faqs.map((faq) => (
+				<details class="at-q" name="at-faq">
+					<summary><span>{faq.data.title}</span><span class="at-q__icon" aria-hidden="true"></span></summary>
+					<div class="at-q__answer">{toParagraphs(faq.data.answer ?? "").map((p) => <p>{p}</p>)}</div>
+				</details>
+			))}
+		</div>
+	</section>
+)}

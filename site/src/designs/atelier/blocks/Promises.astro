@@ -1,0 +1,17 @@
+---
+/** Short promises in a ruled row. */
+const { value } = Astro.props as { value: Record<string, any> };
+const items = value.items ?? [];
+---
+
+<section id={value.anchor_id || undefined} class="at-section at-promises">
+	<ul class="at-promises__list" role="list" style={`--n:${items.length}`}>
+		{items.map((item: any, index: number) => (
+			<li data-at-rise>
+				<span class="at-promises__num">{String(index + 1).padStart(2, "0")}</span>
+				<p class="at-promises__title">{item.title}</p>
+				{item.text && <p class="at-muted">{item.text}</p>}
+			</li>
+		))}
+	</ul>
+</section>

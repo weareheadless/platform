@@ -1,0 +1,29 @@
+---
+/** The maker's story: a large photo that opens as it scrolls in, a small one floating over it. */
+import { Image } from "emdash/ui";
+import { toParagraphs } from "../../../utils/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+---
+
+<section id={value.anchor_id || undefined} class="at-section at-story">
+	<div class="at-story__media">
+		<div class="at-story__frame" data-at-clip>
+			{value.image && <Image image={value.image} alt={value.image.alt ?? ""} width={1400} height={1750} sizes="(max-width: 860px) 100vw, 50vw" class="at-story__img" data-at-parallax />}
+		</div>
+		{value.image_small && (
+			<div class="at-story__small" data-at-float>
+				<Image image={value.image_small} alt={value.image_small.alt ?? ""} width={600} height={760} sizes="(max-width: 860px) 45vw, 20vw" />
+			</div>
+		)}
+	</div>
+	<div class="at-story__copy">
+		{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
+		<h2 class="at-h2" data-at-reveal>{value.headline}</h2>
+		<div class="at-story__body">
+			{toParagraphs(value.body ?? "").map((paragraph, index) => <p class:list={{ "at-dropcap": index === 0 }}>{paragraph}</p>)}
+		</div>
+		{value.signature && <p class="at-signature">{value.signature}</p>}
+		{value.cta_label && <a class="at-link" href={value.cta_url || "#"}>{value.cta_label}</a>}
+	</div>
+</section>

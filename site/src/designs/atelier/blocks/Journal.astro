@@ -1,0 +1,31 @@
+---
+/** The latest blog posts; nothing shows while the blog is empty. */
+import { Image } from "emdash/ui";
+import { entriesOf } from "../../../utils/collections";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const posts = await entriesOf("posts", value.limit || 3);
+---
+
+{posts.length > 0 && (
+	<section id={value.anchor_id || undefined} class="at-section at-journal">
+		<header class="at-head">
+			<div>
+				{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
+				{value.headline && <h2 class="at-h2" data-at-reveal>{value.headline}</h2>}
+			</div>
+			<a class="at-link" href="/blog">All stories</a>
+		</header>
+		<ul class="at-journal__grid" role="list">
+			{posts.map((post) => (
+				<li data-at-rise>
+					<a href={`/blog/${post.id}`} class="at-journal__card">
+						{post.data.cover && <span class="at-journal__media"><Image image={post.data.cover} alt={post.data.cover.alt ?? ""} width={900} height={640} sizes="(max-width: 760px) 100vw, 33vw" /></span>}
+						<span class="at-journal__title">{post.data.title}</span>
+						{post.data.excerpt && <span class="at-muted">{post.data.excerpt}</span>}
+					</a>
+				</li>
+			))}
+		</ul>
+	</section>
+)}

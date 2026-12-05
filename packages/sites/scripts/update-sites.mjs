@@ -14,14 +14,25 @@
 import { cloudflare } from "../src/cloudflare.ts";
 import { readFileSync } from "node:fs";
 
-import { findDatabase, siteNames, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { applyDesign, findDatabase, siteNames, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { openRelease, r2RestStore } from "../src/release.ts";
 
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
 const cf = cloudflare(account);
-const release = await openRelease(r2RestStore(account));
+// --release <version>: a release other than the current one (a preview, for a demo site).
+// --design <id>: then put that design on each site (theme, menus, pages, starter entries).
+const args = process.argv.slice(2);
+const flag = (name) => {
+	const at = args.indexOf(name);
+	if (at < 0) return undefined;
+	const [, value] = args.splice(at, 2);
+	return value;
+};
+const version = flag("--release");
+const design = flag("--design");
+const release = await openRelease(r2RestStore(account), version);
 const signingJwk = JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private;
-let ids = process.argv.slice(2);
+let ids = args;
 if (!ids.length) {
 	const scripts = await cf.call("GET", "/workers/scripts");
 	ids = scripts.map((s) => s.id).filter((id) => id.startsWith("wh-site-")).map((id) => id.slice("wh-site-".length));
@@ -42,6 +53,10 @@ for (const siteId of ids) {
 			sync.schema.blockTypes.created && `${sync.schema.blockTypes.created} section types`,
 			...sync.widened,
 		].filter(Boolean);
+		if (design) {
+			const applied = await applyDesign(siteId, signingJwk, design);
+			added.push(`design ${design} (pages ${applied.applied?.created ?? "?"}+${applied.applied?.updated ?? "?"}, starter ${applied.starter.join(", ") || "none"}, trashed ${applied.trashed.join(", ") || "none"})`);
+		}
 		console.log(`  ${siteId}: updated in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);
 	} catch (error) {
 		failed += 1;

@@ -123,3 +123,4 @@ if (promote) {
 	await put("current.json", JSON.stringify({ version }), "application/json");
 	console.log(`current release is now ${version}`);
 }
+console.log(`RELEASE=${version}`);

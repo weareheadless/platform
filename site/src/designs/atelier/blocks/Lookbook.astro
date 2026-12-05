@@ -1,0 +1,27 @@
+---
+/** A gallery that slides sideways while visitors scroll down (a plain scroller without JS). */
+import { Image } from "emdash/ui";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const items = (value.items ?? []).filter((item: any) => item?.image);
+---
+
+<section id={value.anchor_id || undefined} class="at-lookbook" data-at-lookbook>
+	<div class="at-lookbook__pin">
+		<header class="at-lookbook__head">
+			{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
+			{value.headline && <h2 class="at-h2" data-at-reveal>{value.headline}</h2>}
+		</header>
+		<ul class="at-lookbook__track" role="list" data-at-track>
+			{items.map((item: any, index: number) => {
+				const inner = (
+					<>
+						<span class="at-lookbook__frame"><Image image={item.image} alt={item.image.alt ?? item.caption ?? ""} width={900} height={1200} sizes="(max-width: 760px) 75vw, 32vw" /></span>
+						{item.caption && <span class="at-lookbook__cap"><span>{String(index + 1).padStart(2, "0")}</span>{item.caption}</span>}
+					</>
+				);
+				return <li class="at-lookbook__item">{item.url ? <a href={item.url}>{inner}</a> : inner}</li>;
+			})}
+		</ul>
+	</div>
+</section>

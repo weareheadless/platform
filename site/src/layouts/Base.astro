@@ -7,6 +7,7 @@ import { Font } from "astro:assets";
 import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
 import { resolveCode } from "../utils/code";
+import { cssOf, shellOf } from "../designs";
 import "../styles/tokens.css";
 import "../styles/theme.css";
 
@@ -81,10 +82,25 @@ const isLoggedIn = !!Astro.locals.user;
 const hasMenuPanel = navLinks.length > 0 || panelButtons.length > 0 || isLoggedIn;
 const year = new Date().getFullYear();
 const wordmarkLength = [...siteTitle].length;
+// A design draws its own header, footer and frame; the default look is drawn below.
+const design = theme.design;
+const DesignShell = design ? shellOf(design.id) : null;
+const designCss = design ? cssOf(design.id) : "";
+const linkOf = (item: (typeof menuItems)[number]) => ({ label: item.label, url: item.url, target: item.target ?? null });
+const shellProps = {
+	siteTitle,
+	siteTagline: siteTagline ?? null,
+	siteLogo: siteLogo ? { url: siteLogo.url, alt: siteLogo.alt, width: siteLogo.width, height: siteLogo.height } : null,
+	nav: navLinks.map(linkOf),
+	buttons: navButtons.map(linkOf),
+	footerColumns: footerColumns.map((column) => ({ heading: column.heading, items: column.items.map((item) => ({ label: item.label, url: item.url })) })),
+	year,
+	path: Astro.url.pathname,
+};
 ---
 
 <!doctype html>
-<html lang="en" data-motion={theme.motion}>
+<html lang="en" data-motion={theme.motion} data-design={design?.id}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -93,6 +109,7 @@ const wordmarkLength = [...siteTitle].length;
 		<EmDashHead page={pageCtx} />
 		<Font cssVariable={theme.fonts.body} preload />
 		<Font cssVariable={theme.fonts.display} preload={[{ style: "normal" }]} />
+		{designCss && <style is:inline set:html={designCss} />}
 		<style is:inline set:html={theme.css} />
 		{siteCode.css && <style is:inline set:html={siteCode.css} />}
 		{siteCode.head && <Fragment set:html={siteCode.head} />}
@@ -113,6 +130,10 @@ const wordmarkLength = [...siteTitle].length;
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />
+		{DesignShell ? (
+			<DesignShell {...shellProps}><slot /></DesignShell>
+		) : (
+		<Fragment>
 		<a href="#main" class="skip-link">Skip to content</a>
 		<header class="site-header">
 			<div class="nav">
@@ -282,7 +303,20 @@ const wordmarkLength = [...siteTitle].length;
 			</div>
 		</footer>
 
+		</Fragment>
+		)}
 		<EmDashBodyEnd page={pageCtx} />
+		<script>
+				// The active design's effects, loaded after the page is shown and only for that design.
+				const loaders = import.meta.glob("../designs/*/motion.ts");
+				const id = document.documentElement.dataset.design;
+				const load = loaders[`../designs/${id}/motion.ts`];
+				if (load) {
+					const run = () => load().then((m: any) => m.default?.()).catch((error) => console.warn("[design] motion", error));
+					if (document.readyState === "complete") requestAnimationFrame(run);
+					else addEventListener("load", () => requestAnimationFrame(run), { once: true });
+				}
+		</script>
 
 		<script>
 			// Theme switcher
@@ -568,6 +602,10 @@ const wordmarkLength = [...siteTitle].length;
 				.page-blocks {
 					display: flex;
 					flex-direction: column;
+				}
+				/* A design lays out its own sections; pinned sections (GSAP) need a plain block parent. */
+				html[data-design] .page-blocks {
+					display: block;
 				}
 
 				/* Anchor targets land below the floating header */

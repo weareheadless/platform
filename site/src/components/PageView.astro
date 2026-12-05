@@ -13,7 +13,8 @@ const { page, heading } = Astro.props;
 const title = heading ?? page.data.title;
 const titleEdit = heading === undefined ? page.edit.title : {};
 const blocks = page.data.content ?? [];
-const hasHero = blocks.some((block) => block._type === "marketing_hero");
+// A hero (or a design's section that carries the page's own title) replaces the default heading.
+const hasHero = blocks.some((block) => block._type === "marketing_hero" || /_(hero|shop)$/.test(String(block._type)));
 ---
 
 {
