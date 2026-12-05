@@ -1,0 +1,20 @@
+{
+  "name": "@platform/sites",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "release": "node scripts/release.mjs",
+    "create-site": "node scripts/create-site.mjs"
+  },
+  "devDependencies": {
+    "hash-wasm": "4.12.0",
+    "typescript": "5.7.3"
+  }
+}
