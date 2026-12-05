@@ -1,75 +1,93 @@
 # Roadmap
 
-One interface (app.weareheadless.com) over one data engine (CrawlSEO). The platform
-proposes and measures; the work is done either by the customer's own AI (through our MCP),
-by a scheduled Claude in their repository, or by our connectors when there is no developer.
+**The product:** someone who is not technical signs up, describes their business, and has a
+real website in about two minutes. They change it by chatting, see every change before it is
+live, and press Publish. One interface, app.weareheadless.com, for everything.
 
-Tracked as GitHub milestones (one per phase) and issues in this repository. Work that lands
-in another repository says so in the issue.
+Built in the simplest way that is still clean. Tracked as GitHub milestones and issues in this
+repository.
+
+## How it works
+
+```
+app.weareheadless.com            one Worker: accounts, chat, cards, Publish
+        │  EmDash API (drafts, publish, unpublish, revisions)
+        ▼
+site Worker × N                  the same template build for every site
+  + its own D1 (content)         sections, theme, pages, posts, products
+  + its own R2 (media)
+```
+
+- **One template for every hosted site.** Astro + EmDash. A page is a list of sections (hero,
+  text and image, gallery, FAQ, testimonials, contact, product grid…) and the look is theme
+  settings (colours, fonts, spacing, logo), all stored as content. So nearly every change a
+  customer asks for is a content edit: no build, visible in seconds.
+- **Built once, uploaded per site.** The template is built once; each site is a normal Worker
+  running that build with its own D1 and R2. A template improvement reaches every site in one
+  build and a loop of uploads. A customer who needs custom code gets their own repository as an
+  upgrade; nobody else has one.
+- **The chat runs on the app Worker.** A model with tools that call the site's EmDash API. It
+  writes drafts, never publishes on its own, and has no shell. What it makes appears as a card
+  with a preview link; the customer presses Publish.
+- **Creating a site is a few API calls:** D1, R2, upload the Worker, attach a weareheadless
+  subdomain, seed the first sections from the conversation. Domain, email and Search Console
+  follow in the background.
 
 ## The line we do not cross
 
-**We never hold the site's state.** The customer's system is always the truth: their
-repository, their WordPress, Wix or EmDash, their HubSpot. A card in the interface is a
-pointer to something that lives there (a pull request, a draft post, a HubSpot draft), never
-a copy. Every button asks that system to do one thing it already knows how to do.
+**We never hold the site's state, and we run no shell, build or deploy for any customer.**
+The site's own system is the truth: EmDash in its D1 for hosted sites, the customer's
+repository or WordPress / Wix for the others. A card is a pointer to a draft that lives there.
 
-- Sync: state is read from their system when shown. A merge in GitHub or a publish in
-  WordPress done by hand simply shows up.
-- Publish: one call (merge, set live, send). No deploy pipeline of ours.
-- Undo: their system's own undo: GitHub's revert pull request, unpublish, CMS revisions.
-  A sent email has none, so sending asks for confirmation.
-- Previews: built by their host; we show the link.
-- We own only briefs and goals, the approval record, receipts and measurement.
+- Publish and Unpublish are one call to that system. Undo uses its own revisions.
+- Previews are rendered by the site itself (EmDash drafts) or by the customer's host.
+- We own only the conversation, briefs and goals, the record of who published what and when,
+  receipts and measurement.
 
-The test for any feature: does it need us to store a copy of the customer's site, content or
-history, or to run their deploys? If yes, it is out. That is how HelloAda grew; we do not
-rebuild it.
+The test for any feature: does it need us to store a copy of a site or its history, or to run
+someone's build or deploy? If yes, it is out. That is how HelloAda grew; we do not rebuild it.
+
+## Milestones
+
+| Milestone | Outcome | Size |
+| --- | --- | --- |
+| A0 · Proof | EmDash runs as one build, one Worker per site with its own D1 and R2; design stored as content; timings measured | 2–3 days |
+| A1 · The loop | Create a site from the app; two-minute start; chat edits drafts; preview; Publish, Unpublish, history | 1–1.5 weeks |
+| A2 · Accounts and billing | Clerk organisations; Stripe plans | 3–4 days |
+| A3 · Domains and extras | Custom domains; Search Console and CrawlSEO connected automatically; shop opt-in; EmDash admin by single sign-on | ~1 week |
+| B · Growth for any site | What exists today, plugged into the same cards: content (newsletter, articles, social), SEO, connectors for WordPress and Wix, the MCP and GitHub for developers | ongoing |
+
+A0 → A1 is the critical path. A2 can start in parallel. Track B continues for the current
+customers and plugs into hosted sites through EmDash.
 
 ## Decisions
 
-- **HelloAda (site-agent) is frozen.** Bug fixes only. Its provisioning modules (Cloudflare
-  resources, domain, email routing, Search Console / CrawlSEO setup, GitHub import) are reused
-  as the "create a site" job. Chat, design runs and growth agents are not carried forward:
-  Claude plus the MCP replaces them.
-- **Developers are served by the MCP, not by connectors.** Their workspace is the connector:
-  their Claude reads the work and its brief, writes it their way, and reports back.
-- **Customers without a developer are served by connectors** (WordPress, Wix) and a Publish
-  button in the interface. For a code-based site, Publish merges a pull request.
-- **Scheduled work runs in the customer's GitHub Actions** (`anthropics/claude-code-action`)
-  on a workflow file we provide. The prompt in that file only says "ask weareheadless what is
-  ready"; the instructions live in the MCP so we can improve them without editing anyone's repo.
-- **The model bill is never spent silently.** A developer brings their own key; a managed
-  customer runs on our key through a proxy with a monthly cap, priced into the plan.
-- **Raw hosting uses EmDash** (Astro CMS on Workers + D1 + R2), with a Stripe commerce plugin
-  only for customers who sell. Large stores use Shopify's headless storefront. Existing
-  Next.js + Payload sites stay as they are.
+- **HelloAda (site-agent) is frozen.** Bug fixes only; current sites keep running. Its domain,
+  email and Search Console setup code is reused in A3. Chat, design runs and growth agents are
+  not carried forward.
+- **EmDash, not Payload,** for new hosted sites. Existing Next.js + Payload sites stay.
+- **The model is called with our key from the app Worker** and metered per customer; the cost
+  is in the plan. Developers using the MCP bring their own key.
+- **Shops:** EmDash's Stripe plugin for small catalogues, switched on per site; Shopify's
+  headless storefront for real stores.
+- **Developers are served by the MCP** (track B): their own Claude reads the work, does it in
+  their own repository, and reports back. Scheduled work runs in their GitHub Actions on a
+  workflow file we provide. None of this is part of the hosted product.
 - **Customer tokens are read-only plus one narrow write** ("I delivered X at URL Y"). Never
-  `seo:research:request` or `crawl:run`. Our crawl verifies every reported URL.
-- **The interface shows and links out; it does not re-implement** a CMS, a shop admin, the
-  editorial gate or CrawlSEO. EmDash content and orders are summarised here and managed in
-  EmDash's own admin, reached by single sign-on.
+  `seo:research:request` or `crawl:run`.
 
-## Phases
+## Targets that decide whether it works
 
-| Phase | Outcome | Size |
-| --- | --- | --- |
-| 0 · Freeze and secure | HelloAda frozen with nobody stranded; publishing safe to repeat; CrawlSEO releases gated | 2 days |
-| 1 · Accounts and billing | Clerk organisations replace `canSee`; Stripe plans and billing portal | 3–4 days |
-| 2 · MCP for developers | Per-site tokens, ready-work / claim / report tools, Connect-your-AI page with the GitHub Action | 4–5 days |
-| 3 · Review and publish | Why-and-goal panel; Publish / Edit / Drop through a command queue; newsletter → articles → social | 4–5 days |
-| 3b · Webmaster chat | OpenCode per customer in a sandbox, webmaster instructions and skills, chat panel; output lands as cards | ~1 week, after phase 3 |
-| 4 · CMS connectors | WordPress, per-customer Wix, post-publish revalidate + live check, Connect-your-site | ~1 week |
-| 5 · Code-based sites | GitHub App installs the workflow; capped model proxy; Publish merges when the build passes | 3–4 days |
-| 6 · Raw hosting | Provisioning job from site-agent; Astro + EmDash template; shop opt-in; proven on a disposable site | 1–2 weeks, when the next hosted site is sold |
+- A new site is live on its subdomain in under 2 minutes from sign-up.
+- A content edit from the chat is visible on the draft preview in under 5 seconds.
+- A template update reaches every site in under 10 minutes.
+- Publish and Unpublish take effect in under 5 seconds.
 
-Phases 1 and 2 run in parallel, as do 4 and 5. After 0–2 the product is sellable to developers;
-3–4 add customers without a developer; 5–6 bring hosting back in its raw form.
+## Rules in every milestone
 
-## Rules that hold in every phase
-
-- A release or a change is proven on a disposable tenant, never on a customer.
-- A source that cannot be read says so on the page; it is never shown as an empty section.
-- Nothing in code names a customer. Per customer: identity, isolation, and mappings an
-  external system issued. Everything else is shared configuration.
-- Every publish path is idempotent: a retry updates the same post, pull request or draft.
+- Proven on a disposable site, never on a customer.
+- A source that cannot be read says so on the page; never an empty section.
+- Nothing in code names a customer. Per site: identity, isolation, externally issued mappings.
+- Every publish is idempotent: a retry updates the same draft or post.
+- The interface uses the customer's words. No pull request, build or deploy is ever shown to a
+  customer who did not ask for code.
