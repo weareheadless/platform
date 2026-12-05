@@ -203,11 +203,13 @@ async function firstRequest(url: string, timeoutMs: number): Promise<unknown> {
 	}
 }
 
-async function runSetup(url: string, title: string, tagline: string): Promise<void> {
+/** EmDash's setup. The template accepts it only with a platform administrator token. */
+async function runSetup(siteId: string, jwk: SigningJwk, title: string, tagline: string): Promise<void> {
+	const { url } = siteNames(siteId);
 	for (let step = 0; step < 30; step += 1) {
 		const response = await fetch(`${url}/_emdash/api/setup`, {
 			method: "POST",
-			headers: { "content-type": "application/json", "x-emdash-request": "1" },
+			headers: { "content-type": "application/json", "x-emdash-request": "1", "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY) },
 			body: JSON.stringify({ title, tagline, includeContent: true }),
 		});
 		if (response.status === 409) return; // already set up
@@ -301,7 +303,7 @@ export async function createSite(cf: Cloudflare, release: Release, input: Create
 	await timed(log, "first request", () => firstRequest(names.url, importDb ? 60_000 : 180_000));
 	if (input.setUp === false) return { siteId: input.siteId, url: names.url, databaseId, mcpToken: null, ms: Date.now() - started };
 
-	await timed(log, "setup", () => runSetup(names.url, input.title, input.tagline ?? ""));
+	await timed(log, "setup", () => runSetup(input.siteId, input.signingJwk, input.title, input.tagline ?? ""));
 	await timed(log, "sign in", () => siteApi(input.siteId, input.signingJwk, "/_emdash/api/auth/me"));
 	const mcpToken = await timed(log, "mcp token", () => mintMcpToken(input.siteId, input.signingJwk));
 	return { siteId: input.siteId, url: names.url, databaseId, mcpToken, ms: Date.now() - started };

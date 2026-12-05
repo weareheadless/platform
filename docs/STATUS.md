@@ -33,7 +33,9 @@ Tested only on disposable customers (see below). No real customer has a hosted s
   per site. Design is content: pages are blocks, the look is `theme/site`, code is `code/site`,
   custom sections are block `marketing_custom` (`src/components/blocks/Custom.astro`). Motion
   levels none / calm / lively are CSS scroll-driven animations in `src/layouts/Base.astro`.
-  Sign-in: ES256 platform token (`src/auth/`), `/wh-sso` for the admin. Schema catch-up route
+  Sign-in: ES256 platform token (`src/auth/`), `/wh-sso` for the admin. `src/worker.ts`
+  refuses every write under `/_emdash/api/setup` without a platform administrator token, so
+  only the platform can set up a new site. Schema catch-up route
   `src/pages/wh-schema-sync.ts`.
 - **Provisioning** `packages/sites/` (plain fetch, runs on the app Worker and in Node):
   `release.ts` (release layout in R2), `provision.ts` (createSite, uploadSiteScript,
@@ -115,7 +117,7 @@ response (`waitForResponse`), not `waitForLoadState`, which returns at once.
 
 `wh-site-proof-a`, `proof-c`, and customers `wh-test-bakery`, `wh-test-florist`,
 `wh-test-fleurs`, `wh-test-surf` (rows in platform `customers`, sites on
-`https://wh-site-<id>.weareheadless.workers.dev`). Current release `1611db427a1c`. Delete a
+`https://wh-site-<id>.weareheadless.workers.dev`). Current release `cc455cd2b436`. Delete a
 site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its rows.
 
 ## Known gaps, in the order I would take them
@@ -130,8 +132,6 @@ site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its r
 4. **Restore is slow (~30 s)**: it reads every entry, menu and setting twice. Could compare
    with the last snapshot instead of re-reading.
 5. **Live page ~1.4 s stale after a publish** (measured). Fine; don't verify sooner.
-6. Setup can be called by anyone for ~1 s after a new site goes online; should require the
-   platform token.
 7. Template releases run new EmDash migrations on each site's first request after an update
    (the concurrent-first-request lock risk applies).
 8. Single sign-on link carries an 8 h token (#24: one-time code).
