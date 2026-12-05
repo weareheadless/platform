@@ -10,10 +10,9 @@ import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 import { all, nowIso } from "./db";
-import { requireSetting, setting } from "./env";
+import { requireSetting } from "./env";
+import { llmSession } from "./llm";
 import { siteMcpToken, type SiteRow } from "./sites";
-
-export const WEBMASTER_MODEL = "anthropic/claude-sonnet-5.5";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
 export const WEBMASTER_TOOLS = new Set([
@@ -143,28 +142,13 @@ function touchedEntry(name: string, args: Record<string, unknown>, resultText: s
   return typeof args.id === "string" ? { collection: args.collection, id: args.id } : null;
 }
 
-/**
- * Prompt caching: mark the system prompt (which, with the tools, is the same on every call)
- * and the newest message, so each round of the tool loop pays full price only for what is new.
- */
-function withCacheMarks(messages: ChatMessage[]): unknown[] {
-  const mark = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
-  const last = messages.length - 1;
-  return messages.map((message, index) => {
-    if (index === 0 && message.role === "system") return { ...message, content: mark(message.content) };
-    if (index === last && (message.role === "user" || message.role === "tool") && message.content) return { ...message, content: mark(message.content) };
-    return message;
-  });
-}
-
 // --- One turn -----------------------------------------------------------------------------
 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("This site has no webmaster token");
   const jwk = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
-  const apiKey = await requireSetting("OPENROUTER_API_KEY");
-  const model = (await setting("WEBMASTER_MODEL")) ?? WEBMASTER_MODEL;
+  const complete = await llmSession();
 
   const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
   await saveMessage(database, site.id, "user", userText, [], author);
@@ -186,24 +170,14 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
   const touched = new Map<string, { collection: string; id: string }>();
   let reply = "";
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "x-title": "weareheadless webmaster" },
-      body: JSON.stringify({ model, messages: withCacheMarks(messages), tools, max_tokens: 8000, usage: { include: true } }),
-    });
-    const body = (await response.json()) as {
-      choices?: { message: { content: string | null; tool_calls?: ToolCall[] } }[];
-      usage?: { prompt_tokens: number; completion_tokens: number; cost?: number };
-      error?: { message: string };
-    };
-    if (!response.ok || !body.choices?.[0]) throw new Error(`model: ${body.error?.message ?? response.status}`);
-    if (body.usage) {
+    const answer = await complete<{ content: string | null; tool_calls?: ToolCall[] }>({ messages, tools, max_tokens: 8000 });
+    if (answer.usage) {
       await database
         .prepare("INSERT INTO model_usage (id, customer_id, purpose, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?1, ?2, 'webmaster', ?3, ?4, ?5, ?6, ?7)")
-        .bind(crypto.randomUUID(), site.customer_id, model, body.usage.prompt_tokens, body.usage.completion_tokens, body.usage.cost ?? null, nowIso())
+        .bind(crypto.randomUUID(), site.customer_id, `${answer.provider.toLowerCase()}:${answer.model}`, answer.usage.prompt_tokens, answer.usage.completion_tokens, answer.usage.cost ?? null, nowIso())
         .run();
     }
-    const message = body.choices[0].message;
+    const message = answer.message;
     messages.push({ role: "assistant", content: message.content, tool_calls: message.tool_calls });
     if (!message.tool_calls?.length) {
       reply = message.content ?? "";
