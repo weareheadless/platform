@@ -27,7 +27,7 @@ export const PHOTO_TOOLS = [
     function: {
       name: "photo_search",
       description:
-        "Search free stock photos (Unsplash). Returns up to 8 photos with a description, size and photographer. Use English keywords that describe what should be in the photo (e.g. 'sourdough bread on wooden table').",
+        "Search free stock photos (Unsplash). Returns up to 8 photos with their ids, and shows you each photo as a small image right after, so you can look at them and choose. Use English keywords that describe what should be in the photo (e.g. 'sourdough bread on wooden table').",
       parameters: {
         type: "object",
         properties: {
@@ -61,13 +61,28 @@ async function unsplash<T>(key: string, path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+export type PhotoResult = { text: string; images?: { label: string; dataUrl: string }[] };
+
+/** Small previews for the model to look at: about 320 px wide, a few KB each. */
+const PREVIEW_WIDTH = 320;
+
+async function preview(photo: UnsplashPhoto): Promise<string | null> {
+  const separator = photo.urls.raw.includes("?") ? "&" : "?";
+  const response = await fetch(`${photo.urls.raw}${separator}w=${PREVIEW_WIDTH}&q=60&fm=jpg`).catch(() => null);
+  if (!response?.ok) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:image/jpeg;base64,${btoa(binary)}`;
+}
+
 /** One webmaster turn's photo tools. Search results are kept so using one costs no lookup. */
 export async function photoTools(callMcp: (name: string, args: Record<string, unknown>) => Promise<string>) {
   const key = await setting("UNSPLASH_ACCESS_KEY");
   const seen = new Map<string, UnsplashPhoto>();
 
-  return async function run(name: string, args: Record<string, unknown>): Promise<string> {
-    if (!key) return "Error: photos are not available on this site yet.";
+  return async function run(name: string, args: Record<string, unknown>): Promise<PhotoResult> {
+    if (!key) return { text: "Error: photos are not available on this site yet." };
     if (name === "photo_search") {
       const query = String(args.query ?? "").slice(0, 120);
       const orientation = ["landscape", "portrait", "squarish"].includes(String(args.orientation)) ? String(args.orientation) : "landscape";
@@ -76,15 +91,13 @@ export async function photoTools(callMcp: (name: string, args: Record<string, un
         `/search/photos?query=${encodeURIComponent(query)}&per_page=8&orientation=${orientation}&content_filter=high`,
       );
       for (const photo of found.results) seen.set(photo.id, photo);
-      return JSON.stringify(
-        found.results.map((p) => ({
-          photo_id: p.id,
-          description: p.alt_description ?? p.description ?? "",
-          width: p.width,
-          height: p.height,
-          photographer: p.user.name,
-        })),
-      );
+      const previews = await Promise.all(found.results.map(preview));
+      return {
+        text: JSON.stringify(
+          found.results.map((p) => ({ photo_id: p.id, description: p.alt_description ?? p.description ?? "", width: p.width, height: p.height, photographer: p.user.name })),
+        ),
+        images: found.results.flatMap((p, index) => (previews[index] ? [{ label: `photo_id ${p.id} (search "${query}")`, dataUrl: previews[index]! }] : [])),
+      };
     }
 
     // photo_use
@@ -107,7 +120,7 @@ export async function photoTools(callMcp: (name: string, args: Record<string, un
     const width = Math.min(WIDTH, photo.width);
     const height = Math.round((photo.height * width) / photo.width);
     // The exact shape an image field stores.
-    return JSON.stringify({
+    return { text: JSON.stringify({
       image_field_value: {
         id: item.id,
         provider: "local",
@@ -118,6 +131,6 @@ export async function photoTools(callMcp: (name: string, args: Record<string, un
         alt,
         meta: { storageKey: item.storageKey, caption: credit, blurhash: null, dominantColor: photo.color },
       },
-    });
+    }) };
   };
 }

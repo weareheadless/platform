@@ -54,6 +54,8 @@ const FIRST_BUILD_TOOLS = new Set([...WEBMASTER_TOOLS, "menu_set_items", "settin
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
+/** The model gateway accepts at most this many new images in one turn. */
+const MAX_IMAGES_PER_TURN = 8;
 
 const SYSTEM = `You are the webmaster of a small business website. You talk with the owner, who is not technical, and you change their site for them.
 
@@ -62,7 +64,7 @@ How the site works:
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
 - You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
 - Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Changes to code are drafts like everything else.
-- Photos: photo_search finds free stock photos, photo_use copies one into the site and returns the value for an image field ("image_field_value"); put exactly that object in the section's image field. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
+- Photos: photo_search finds free stock photos, photo_use copies one into the site and returns the value for an image field ("image_field_value"); put exactly that object in the section's image field. You see the photos a search finds: look at them and choose by what they show, not by their description. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
 - Work fast: ask for several tools in the same step whenever they don't depend on each other (read all pages at once, search all photos at once, use all photos at once, update all pages at once).
 - Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
 - content_update: "data" holds only the collection's own fields (for a page: title and content). Never put seo or slug in data, and leave slugs as they are. Change one page per call.
@@ -78,7 +80,8 @@ Rules:
 - You can't publish, delete or schedule; the owner does that from the preview cards.`;
 
 type ChatMessage =
-  | { role: "system" | "user"; content: string }
+  | { role: "system"; content: string }
+  | { role: "user"; content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[] }
   | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
@@ -225,6 +228,7 @@ export async function webmasterTurn(
       break;
     }
     // The calls of one round are independent (the model asked for them together): run them at once.
+    const seenImages: { label: string; dataUrl: string }[] = [];
     const results = await Promise.all(
       message.tool_calls.map(async (call): Promise<string> => {
         let text: string;
@@ -236,7 +240,9 @@ export async function webmasterTurn(
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
           }
           if (PHOTO_TOOL_NAMES.has(call.function.name)) {
-            text = await runPhoto(call.function.name, args);
+            const photo = await runPhoto(call.function.name, args);
+            text = photo.text;
+            if (photo.images?.length) seenImages.push(...photo.images);
           } else {
             if (!allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
             const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
@@ -261,6 +267,33 @@ export async function webmasterTurn(
       }),
     );
     message.tool_calls.forEach((call, index) => messages.push({ role: "tool", tool_call_id: call.id, content: results[index]! }));
+    // Tool results are text only, so the photos a search found follow as one message the
+    // model can look at, each labelled with its photo_id. The gateway takes at most
+    // MAX_IMAGES_PER_TURN new images per turn: they are shared across this round's searches,
+    // and the count of photos not shown is stated.
+    if (seenImages.length) {
+      const bySearch = new Map<string, { label: string; dataUrl: string }[]>();
+      for (const image of seenImages) {
+        const search = image.label.slice(image.label.indexOf("(search"));
+        bySearch.set(search, [...(bySearch.get(search) ?? []), image]);
+      }
+      const perSearch = Math.max(1, Math.floor(MAX_IMAGES_PER_TURN / bySearch.size));
+      const shown = [...bySearch.values()].flatMap((images) => images.slice(0, perSearch)).slice(0, MAX_IMAGES_PER_TURN);
+      const hidden = seenImages.length - shown.length;
+      messages.push({
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `These are the photos your searches found${hidden ? ` (the first ${perSearch} of each search; ${hidden} more were found but not shown: search again on its own to see more)` : ""}. Look at them and choose the ones that really fit; use photo_use with the photo_id written above each.`,
+          },
+          ...shown.flatMap((image) => [
+            { type: "text" as const, text: image.label },
+            { type: "image_url" as const, image_url: { url: image.dataUrl } },
+          ]),
+        ],
+      });
+    }
   }
   if (!reply) reply = "I ran out of steps before finishing. Tell me which part to continue.";
 

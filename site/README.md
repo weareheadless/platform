@@ -23,11 +23,12 @@ wrangler: `packages/sites`. After changing the template:
 ```bash
 cd site && npm run build && cd ..
 node packages/sites/scripts/release.mjs        # stores the build in R2 (wh-site-releases), makes empty.sql, promotes it
+PLATFORM_SIGNING_KEY_FILE=... node packages/sites/scripts/update-sites.mjs   # uploads it to every site, then adds new collections, fields and section types
 node packages/sites/scripts/create-site.mjs <siteId> "<title>" --delete   # timed creation on a disposable site
 ```
 
 A new site imports the release's empty database instead of migrating on its first request
-(~1 s instead of ~25 s). Measured: about 19-20 s from nothing to a signed-in site with its MCP token.
+(~1 s instead of ~25 s). Existing sites catch up through `/wh-schema-sync` after each upload: additive only (new collections with their starting entries, new fields, new section types and allowed-section lists), never touching what the owner made. Measured: about 19-20 s from nothing to a signed-in site with its MCP token.
 
 ## Commands
 

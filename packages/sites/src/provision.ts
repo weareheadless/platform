@@ -244,6 +244,27 @@ export async function mintMcpToken(siteId: string, jwk: SigningJwk): Promise<str
 	return created.token;
 }
 
+/**
+ * After a release is uploaded, add what the new template declares and the site lacks
+ * (collections, fields, section types, their starting entries). Additive only; see
+ * site/src/pages/wh-schema-sync.ts. Waits until the site serves the new version: until then
+ * the route is missing (404).
+ */
+export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000): Promise<unknown> {
+	const { url } = siteNames(siteId);
+	const deadline = Date.now() + timeoutMs;
+	for (;;) {
+		const response = await fetch(`${url}/wh-schema-sync`, {
+			method: "POST",
+			headers: { "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY), "cache-control": "no-store" },
+		});
+		const text = await response.text();
+		if (response.ok) return JSON.parse(text);
+		if (response.status !== 404 || Date.now() > deadline) throw new Error(`schema sync → ${response.status}: ${text.slice(0, 300)}`);
+		await sleep(1500);
+	}
+}
+
 // ---------------------------------------------------------------------------------------
 // The whole thing
 
