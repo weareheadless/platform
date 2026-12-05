@@ -8,6 +8,10 @@ import { crawlseoJobsSource } from "./sources/crawlseo-jobs";
 import { editorialSource } from "./sources/editorial";
 import { newsletterSource } from "./sources/newsletter";
 import { socialJournalSource } from "./sources/social-journal";
+import type { ContentItemDraft } from "@platform/contracts/content";
+import { readCiceroContent } from "./content/cicero";
+import { readEditorialContent } from "./content/editorial";
+import { readNewsletterContent } from "./content/newsletter";
 
 const LIVE_WORKER = 4;
 
@@ -56,6 +60,66 @@ async function checkLive(runs: RunDraft[], since: Date): Promise<void> {
   }
 }
 
+async function postItems(ingestUrl: string, token: string, source: string, items: ContentItemDraft[]): Promise<void> {
+  const url = ingestUrl.replace(/\/runs$/, "/items");
+  for (let index = 0; index < items.length; index += 300) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ source, items: items.slice(index, index + 300) }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw new Error(`items ${source} returned ${response.status}: ${(await response.text()).slice(0, 400)}`);
+    const result = (await response.json()) as { upserted: number; unmapped: number };
+    console.log(`  items ${source}: sent ${result.upserted}, unmapped ${result.unmapped}`);
+  }
+}
+
+/** Facebook answers every anonymous HEAD with a login redirect, which says nothing about the post. */
+const UNCHECKABLE = /(^|\.)facebook\.com$/;
+
+async function checkItemLink(item: ContentItemDraft): Promise<void> {
+  if (!item.linkUrl || item.state !== "published") return;
+  try {
+    if (UNCHECKABLE.test(new URL(item.linkUrl).hostname)) return;
+    const response = await fetch(item.linkUrl, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+      headers: { "user-agent": "headless-collector" },
+    });
+    item.linkStatus = response.status;
+    item.linkLocation = response.headers.get("location");
+  } catch {
+    // Unreachable: no status, and the ledger keeps the previous one.
+  }
+}
+
+async function collectContent(config: ReturnType<typeof loadConfig>): Promise<void> {
+  const since = new Date(Date.now() - config.contentDays * 86_400_000);
+  const groups: { source: string; read: () => Promise<ContentItemDraft[]> }[] = [
+    { source: "cicero", read: () => readCiceroContent(config.ciceroBrandsDir, config.ciceroMediaBase, since) },
+    ...config.editorialDbs.map((entry) => ({ source: entry.source, read: async () => readEditorialContent(entry.path, since) })),
+    {
+      source: "mcp:newsletter",
+      read: () => readNewsletterContent(config.newsletterDbPath, config.newsletterHubspotPortal, config.newsletterHubspotEnv, since),
+    },
+  ];
+  for (const group of groups) {
+    let items: ContentItemDraft[];
+    try {
+      items = await group.read();
+    } catch (error) {
+      console.error(`  items ${group.source}: FAILED: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    for (let index = 0; index < items.length; index += LIVE_WORKER) {
+      await Promise.all(items.slice(index, index + LIVE_WORKER).map(checkItemLink));
+    }
+    if (items.length) await postItems(config.ingestUrl, config.ingestToken, group.source, items);
+  }
+}
+
 export async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
   const config = loadConfig(argv);
   const since = sinceDate(config);
@@ -88,6 +152,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     if (group.runs.length === 0) continue;
     await post(config.ingestUrl, config.ingestToken, group.source, group.runs);
   }
+
+  await collectContent(config);
 }
 
 main().catch((error) => {

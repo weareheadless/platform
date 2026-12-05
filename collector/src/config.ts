@@ -21,6 +21,11 @@ export type Config = {
   articleReportPath: string;
   newsletterDbPath: string;
   socialUnit: string;
+  /** How far back content items are re-read; longer than runs so the published history is useful. */
+  contentDays: number;
+  ciceroMediaBase: string;
+  /** The newsletter composer's env file, read for its HubSpot token to GET a draft's subject. */
+  newsletterHubspotEnv: string;
 };
 
 function required(name: string): string {
@@ -73,6 +78,9 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): Config {
     articleReportPath: process.env.ARTICLE_REPORT_PATH ?? "/REAIupdate/data/weekly_market_article_report.json",
     newsletterDbPath: process.env.NEWSLETTER_DB_PATH ?? "/MCP/data/mcp_catalog.db",
     socialUnit: process.env.SOCIAL_UNIT ?? "social-cycle.service",
+    contentDays: optionalNumber("CONTENT_DAYS", 90),
+    ciceroMediaBase: process.env.CICERO_MEDIA_BASE ?? "https://preview-origin.helloada.app/cicero-media",
+    newsletterHubspotEnv: process.env.NEWSLETTER_HUBSPOT_ENV ?? "",
   };
 }
 

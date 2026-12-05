@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./ingest": "./src/ingest.ts",
-    "./brief": "./src/brief.ts"
+    "./brief": "./src/brief.ts",
+    "./content": "./src/content.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

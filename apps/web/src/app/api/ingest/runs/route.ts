@@ -4,27 +4,10 @@ import { IngestBody, type IngestBody as IngestBodyType } from "@platform/contrac
 import { db } from "@/lib/db";
 import { setting } from "@/lib/env";
 import type { D1PreparedStatement } from "@/lib/d1";
+import { authorizedIngest as authorized, sha256Hex } from "@/lib/ingest-auth";
 
 /** D1 rejects an oversized batch; the contract caps a request at 500 runs and we chunk anyway. */
 const STATEMENTS_PER_BATCH = 120;
-
-async function digest(value: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  return [...(await digest(value))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function authorized(request: Request, expected: string | undefined): Promise<boolean> {
-  const header = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-  if (!expected || !header) return false;
-  const a = await digest(header);
-  const b = await digest(expected);
-  let difference = 0;
-  for (let i = 0; i < a.length; i += 1) difference |= a[i]! ^ b[i]!;
-  return difference === 0;
-}
 
 export async function POST(request: Request): Promise<Response> {
   if (!(await authorized(request, await setting("INGEST_TOKEN")))) {

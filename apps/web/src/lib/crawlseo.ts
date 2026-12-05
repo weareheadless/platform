@@ -46,9 +46,10 @@ async function get<T>(path: string): Promise<T> {
 
 export async function listOpportunities(
   projectId: string,
-  filter: { cursor?: string; limit?: number } = {},
+  filter: { cursor?: string; limit?: number; status?: string } = {},
 ): Promise<OpportunityList> {
   const query = new URLSearchParams();
+  if (filter.status) query.set("status", filter.status);
   if (filter.cursor) query.set("cursor", filter.cursor);
   query.set("limit", String(filter.limit ?? 25));
   return get<OpportunityList>(
