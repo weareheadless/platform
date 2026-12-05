@@ -39,3 +39,4 @@ Thumbs.db
 npm-debug.log*
 .photo-cache.json
 __pycache__/
+seed/seed.json

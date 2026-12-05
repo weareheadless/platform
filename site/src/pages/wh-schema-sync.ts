@@ -43,6 +43,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	const db = (locals.emdash?.db ?? holder?.instance?.db) as Parameters<typeof applySeed>[0] | undefined;
 	if (!db) return json({ error: "EmDash is not initialized" }, 500);
 
+	try {
+	return await sync(db);
+	} catch (error) {
+		// A rejected seed used to surface as the 404 page, which the platform read as "still
+		// starting" and retried for 90 s. Say what is wrong instead.
+		console.error("[wh-schema-sync]", error);
+		return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+	}
+};
+
+async function sync(db: Parameters<typeof applySeed>[0]): Promise<Response> {
 	const registry = new SchemaRegistry(db);
 	const before = new Set((await registry.listCollections()).map((collection) => collection.slug));
 	const blockTypesBefore = new Set((await registry.listBlockTypes()).map((blockType) => blockType.slug));
@@ -130,4 +141,4 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	}
 
 	return json({ schema, createdCollections: created, addedFields, content, widened, hidden, updatedBlockTypes, incompatibleBlockTypes });
-};
+}

@@ -20,6 +20,13 @@ for (const id of designs) {
 	if (!existsSync(file)) continue;
 	for (const block of JSON.parse(readFileSync(file, "utf8"))) {
 		if (!block.slug.startsWith(`${id}_`)) throw new Error(`${id}/blocks.json: section type "${block.slug}" must start with "${id}_"`);
+		for (const version of block.versions ?? []) {
+			const seen = new Set();
+			for (const field of version.fields ?? []) {
+				if (seen.has(field.slug)) throw new Error(`${id}/blocks.json: ${block.slug} v${version.version} has the field "${field.slug}" twice`);
+				seen.add(field.slug);
+			}
+		}
 		blockTypes.push({ category: "Design", currentVersion: 1, ...block });
 	}
 }
