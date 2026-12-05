@@ -61,7 +61,7 @@ const cssCache = new Map<string, string>();
 export function cssOf(id: string): string {
 	if (!cssCache.has(id)) {
 		const raw = styles[`./${id}/design.css`] ?? "";
-		cssCache.set(id, raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>])\s*/g, "$1").replace(/;}/g, "}").trim());
+		cssCache.set(id, raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};,>])\s*/g, "$1").replace(/:\s+/g, ":").replace(/;}/g, "}").trim());
 	}
 	return cssCache.get(id)!;
 }
