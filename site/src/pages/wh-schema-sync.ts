@@ -14,7 +14,7 @@
  *   added to its list (a union: none are removed).
  */
 import type { APIRoute } from "astro";
-import { applySeed, SchemaRegistry, type SeedFile } from "emdash";
+import { applySeed, BlockTypeRegistry, SchemaRegistry, type SeedFile } from "emdash";
 
 import seedJson from "../../seed/seed.json";
 import { platformAuth } from "../auth/config";
@@ -56,7 +56,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
 async function sync(db: Parameters<typeof applySeed>[0]): Promise<Response> {
 	const registry = new SchemaRegistry(db);
 	const before = new Set((await registry.listCollections()).map((collection) => collection.slug));
-	const blockTypesBefore = new Set((await registry.listBlockTypes()).map((blockType) => blockType.slug));
+	const blockTypes = new BlockTypeRegistry(db);
+	const blockTypesBefore = new Set((await blockTypes.listBlockTypes()).map((blockType: { slug: string }) => blockType.slug));
 
 	const schema = await applySeed(db, { ...seed, content: {} } as SeedFile, { onConflict: "skip", skipMediaDownload: true });
 
@@ -121,7 +122,7 @@ async function sync(db: Parameters<typeof applySeed>[0]): Promise<Response> {
 	for (const blockType of seed.blockTypes ?? []) {
 		if (!blockTypesBefore.has(blockType.slug)) continue;
 		try {
-			await registry.applySeedBlockType(blockType, "update");
+			await blockTypes.applySeedBlockType(blockType, "update");
 			updatedBlockTypes.push(blockType.slug);
 		} catch (error) {
 			incompatibleBlockTypes.push(`${blockType.slug}: ${error instanceof Error ? error.message : String(error)}`);

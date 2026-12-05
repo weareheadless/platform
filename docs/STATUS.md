@@ -1,8 +1,92 @@
 # Status: the hosted site builder (track A)
 
-Updated 2026-12-05 (after `752c133`). The working state for whoever continues. Product and
-rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was decided, what
-is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
+Updated 2026-12-05 evening (after the design merges). The working state for whoever continues.
+Product and rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was
+decided, what is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
+
+## Now: design packs (merged on main, NOT yet released to customer sites or deployed)
+
+The user's ask: first builds must be fast AND wow. Decision: one engine, several fully designed
+"design packs"; each is designed in advance (layout, effects, starter content, a recipe the AI
+follows), so DeepSeek fills slots instead of inventing a design. Chosen at creation.
+
+**Engine** (`site/src/designs/`, contract in `site/src/designs/README.md`): a design is one folder
+`<id>/`: `design.json` (name, tagline, bestFor, ecommerce, fonts, pages), `blocks.json` (section
+types `<id>_*`), `blocks/*.astro`, `Shell.astro` (header/footer), optional `Product.astro` /
+`Post.astro`, `design.css` (inlined only when active, scoped `html[data-design]`), `motion.ts`
+(loaded after paint, only when active; GSAP + Lenis), `pack.json` (starter pages, menus, theme,
+collection entries; built by `make-pack.py` with `scripts/pack_photo.py`), `recipe.md`.
+Shared: `_shared/motion-kit.ts`, `_shared/liquid.ts` (raw WebGL liquid image transition).
+- `scripts/compose-seed.mjs` builds `seed/seed.json` from `seed/base.json` + designs (seed.json is
+  generated and gitignored; duplicate field slugs fail the build). Theme field `design`; theme
+  colours reach designs as `--t-brand` etc.
+- `Base.astro` switches to the design's Shell; `PageView` skips its h1 when a section ends `_hero`/`_shop`.
+- `/wh-apply-design` (platform only): theme + menus + pack pages (keys prefixed `<id>-`; other
+  pages trashed) + starter entries into empty collections. `applyDesign()` in packages/sites (retries).
+- `wh-schema-sync` now also updates existing section types (BlockTypeRegistry) and answers 500
+  with the reason instead of the 404 page.
+- Tools: `site/scripts/photos.mjs` (Unsplash search, cached in `.photo-cache.json`),
+  `contact-sheet.py`, `preview-design.sh <id>` (build → `release.mjs --no-promote` →
+  `update-sites.mjs --release <v> --design <id> demo-<id>`). Screenshots
+  `/home/admin/shot/design-shots.mjs <id> <paths>`, thumbnails `design-thumbs.mjs <id>` →
+  `apps/web/public/designs/<id>.jpg` (only atelier.jpg exists so far).
+- Release manifest now carries `designs` (name, tagline, bestFor, ecommerce, pages, recipe).
+
+**Designs** (demo sites `https://wh-site-demo-<id>.weareheadless.workers.dev`, all on non-promoted
+release `a846b9b30cf9`):
+- `atelier` (mine, reference): editorial luxury shop; WebGL liquid hero reel, word reveals,
+  clip reveals, pinned lookbook, velocity marquee; shop + product page with Stripe Payment Link
+  button (`buy_url`). Reworked after user feedback "fonts too big, one colour, cheap details":
+  smaller type, bone/parchment/stone/ink + clay + gold hairline, announcement bar, framed hero,
+  roman numerals, N° cards, figure captions, specs table, grain.
+- `volt` (e-commerce, streetwear/sneakers): pinned rail with outlined type, cursor-follow index,
+  countdown, tickers. `hearth` (local: bakery/café/salon/trades): sticky stacking deck, curved
+  scroll ribbon, menu card, Visit with directions, phone Call/Directions bar, open-now.
+  `meridian` (professional services): split sticky services with clip wipes, counters, booking
+  follower, service page. Built by subagents in worktrees `/home/admin/hp-<id>` (branches
+  `design/<id>`), merged into main.
+- `prism` (studio/tech, dark, WebGL shader hero, scramble, pinned process): still unfinished in
+  `/home/admin/hp-prism` (uncommitted, recipe present). Its agent session `ses_db85c2331ffe67Neuabl7MJ3DS`
+  hit a usage limit; resume it or finish by hand, commit on `design/prism`, merge.
+- Agent-reported quirks: `entriesOf` is newest first (packs invert order); EmDash
+  `img.emdash-image-media{height:auto}` needs a stronger rule for object-fit frames.
+
+**Platform side** (committed `d3d54db`, NOT deployed): migration 0012 `sites.design`; creation
+form shows designs from the current release manifest + "Choose for me" (model picks during
+provisioning, `pickDesign` in `lib/sites.ts`); design installed before the site is shown
+(step "design"); first build on a design site skips the planner, writers follow the recipe,
+look picks a recipe palette, catalogue replaces sample products and always deletes sample
+faqs; chat turns carry the recipe; theme keeps `design` (`keepDesign`).
+
+**To ship** (in order): finish/merge prism → `npm run build` → `release.mjs` (promote) →
+`update-sites.mjs` (all sites; read FAILED lines) → thumbnails for all five → apply migration
+0012 → build + deploy app → e2e with `DESIGN=<id> /home/admin/shot/workspace-e2e.mjs` (Clerk
+testing tokens) for at least one shop and one local design → PSI on a design demo.
+
+## Next decision: the update process (proposed, waiting for go-ahead)
+
+Problem: updates fan out from the platform (upload per site + schema sync per site): races
+(old version answers right after upload), silent failures, partial fleets, and a hard cap of
+500 Workers per Workers Paid account (one Worker per site). Proposal, no AI agent for updates
+(it must be deterministic), no Cloudflare token on tenant Workers (security):
+1. Sites self-migrate: on the first request after a code change, the site compares its build
+   version with the one stored in its DB and runs schema sync/pack upkeep itself (with a lock).
+   Platform uploads as a Worker *version* and deploys atomically; rollback = redeploy previous.
+2. Tenant-triggered: opening the app updates a site that is behind (snapshot first); a nightly
+   trickle catches idle sites. "Release" = make a version current.
+3. Before ~400 sites: Workers for Platforms dispatch namespace (unlimited user Workers, one
+   router Worker; also the path for custom domains A3).
+4. Later, to evaluate: Dynamic Workers (Worker Loader) so a stable per-site loader runs the
+   current template version from R2; open question whether D1/R2 bindings can be passed in.
+   ~$0.002/site/day beyond 1,000.
+
+## Earlier today (still true)
+
+- Workspace (`components/workspace.tsx`, `site-frame.tsx`, `webmaster-chat.tsx`): chat docked
+  beside the live site; changes go live per turn with a snapshot; Undo restores it; plan pays
+  for the custom domain only. Shell v2: icon rail + thin strip, compact headers on every tab.
+- Content tab: EmDash embedded, branded weareheadless, dark, content only (products, posts,
+  testimonials, faqs, media); pages/theme/code hidden; customers are editors (role 40).
 
 ## Headless content model (release `01deefaeca16`)
 
