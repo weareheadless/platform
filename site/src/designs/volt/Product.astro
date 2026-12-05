@@ -1,0 +1,78 @@
+---
+/**
+ * Volt's product page: big photos on a flat field (a swipeable row on phones), the name set huge,
+ * price with the old price struck, and the Buy button: the owner's Stripe Payment Link, or
+ * "Ask about this" to the contact section. Related products below.
+ */
+import { Image, PortableText } from "emdash/ui";
+import { entriesOf } from "../../utils/collections";
+import Btn from "./parts/Btn.astro";
+import Card from "./parts/Card.astro";
+
+const { entry } = Astro.props as { entry: { id: string; data: Record<string, any> } };
+const data = entry.data;
+const photos = [data.image, data.image_2].filter(Boolean);
+const faqs = (await entriesOf("faqs", 3)).slice(0, 3);
+const more = (await entriesOf("products", 5)).filter((product) => product.id !== entry.id).slice(0, 4);
+const initials = String(data.title || entry.id).split(/\s+/).map((word: string) => word[0]).join("").replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase();
+const buy = data.buy_url as string | undefined;
+// "Save 20%" only when both prices read as plain amounts with the same currency sign.
+const amount = (text: unknown) => {
+	const m = /^\s*([^\d\s.,]*)\s*(\d+(?:[.,]\d{1,2})?)\s*([^\d\s.,]*)\s*$/.exec(String(text ?? ""));
+	return m ? { sign: m[1] + "|" + m[3], value: parseFloat(m[2]!.replace(",", ".")) } : null;
+};
+const now = amount(data.price), was = amount(data.compare_at);
+const save = now && was && now.sign === was.sign && was.value > now.value ? Math.round((1 - now.value / was.value) * 100) : null;
+---
+
+<article class="vo-product">
+	<p class="vo-product__ghost" aria-hidden="true"><span>{data.title}</span><span>{data.title}</span></p>
+	<div class="vo-product__gallery" data-vo-gallery>
+		{photos.length > 0 ? photos.map((photo: any, index: number) => (
+			<div class="vo-product__photo">
+				<Image image={photo} alt={photo.alt ?? data.title} width={1400} height={1750} sizes="(max-width: 900px) 88vw, 54vw" loading={index === 0 ? "eager" : "lazy"} fetchpriority={index === 0 ? "high" : undefined} />
+			</div>
+		)) : <div class="vo-product__photo vo-product__photo--empty" aria-hidden="true"></div>}
+		{photos.length > 1 && <p class="vo-product__swipe" aria-hidden="true">Swipe · {photos.length} photos</p>}
+	</div>
+	<div class="vo-product__info">
+		<div class="vo-product__sticky">
+			<nav class="vo-product__crumbs" aria-label="Breadcrumb"><a href="/shop">Shop</a><span aria-hidden="true">/</span><span>{data.title}</span></nav>
+			<p class="vo-product__meta"><span>Ref. {initials} / 01</span><span>{photos.length} {photos.length === 1 ? "view" : "views"}</span></p>
+			<div class="vo-badges vo-product__tags">
+				{data.badge && <span class="vo-badge vo-badge--inline">{data.badge}</span>}
+				{save && <span class="vo-badge vo-badge--inline vo-badge--ink">Save {save}%</span>}
+			</div>
+			<h1 class="vo-product__title">{data.title}</h1>
+			{data.price && (
+				<p class="vo-product__price">
+					<span>{data.compare_at && <span class="vo-sr">Now </span>}{data.price}</span>
+					{data.compare_at && <s><span class="vo-sr">Was </span>{data.compare_at}</s>}
+				</p>
+			)}
+			{data.summary && <p class="vo-product__summary">{data.summary}</p>}
+			<div class="vo-product__actions">
+				{buy ? <Btn href={buy} label={data.buy_label || "Buy now"} size="lg" rel="noopener" class="vo-product__buy" /> : <Btn href="/#contact" label={data.buy_label || "Ask about this"} size="lg" class="vo-product__buy" />}
+				{buy && <p class="vo-product__secure"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>Secure checkout by Stripe</p>}
+			</div>
+			{data.body && <div class="vo-product__body"><PortableText value={data.body} /></div>}
+			{faqs.length > 0 && (
+				<div class="vo-product__faqs">
+					{faqs.map((faq) => <p><span>{faq.data.title}</span><a href="/#questions" aria-label={`${faq.data.title}. Read the answer.`}>Answer</a></p>)}
+				</div>
+			)}
+		</div>
+	</div>
+</article>
+
+{more.length > 0 && (
+	<section class="vo-section vo-more">
+		<header class="vo-head">
+			<h2 class="vo-h2">Also in the lineup</h2>
+			<a class="vo-link" href="/shop">Shop all</a>
+		</header>
+		<ul class="vo-more__grid" role="list">
+			{more.map((product) => <li data-vo-rise><Card product={product} sizes="(max-width: 760px) 50vw, 25vw" /></li>)}
+		</ul>
+	</section>
+)}

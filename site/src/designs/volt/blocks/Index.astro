@@ -1,0 +1,43 @@
+---
+/**
+ * Signature: products as a typographic index. On a computer the photo follows the cursor and
+ * leans with its speed (motion.ts); without JS each row shows a small photo; on phones the list
+ * becomes a swipeable row of cards.
+ */
+import { Image } from "emdash/ui";
+import { entriesOf } from "../../../utils/collections";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const products = await entriesOf("products", value.limit || 6);
+---
+
+{products.length > 0 && (
+	<section id={value.anchor_id || undefined} class="vo-section vo-section--sand vo-index" data-vo-index>
+		<header class="vo-head">
+			<div>
+				<Kicker number={value.number} label={value.eyebrow} />
+				{value.headline && <h2 class="vo-h2" data-vo-reveal>{value.headline}</h2>}
+			</div>
+			{value.link_label && <a class="vo-link" href={value.link_url || "/shop"}>{value.link_label} <span aria-hidden="true">↗</span></a>}
+		</header>
+		<ul class="vo-index__list" role="list">
+			{products.map((product, index) => (
+				<li class="vo-index__item">
+					<a href={`/products/${product.id}`} class="vo-index__row" data-vo-name={product.data.title} data-vo-price={product.data.price ?? ""}>
+						<span class="vo-index__thumb">
+							{product.data.image && <Image image={product.data.image} alt={product.data.image.alt ?? product.data.title} width={600} height={750} sizes="(max-width: 760px) 72vw, 3.4rem" />}
+						</span>
+						<span class="vo-index__num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+						<span class="vo-index__name">{product.data.title}</span>
+						<span class="vo-index__sum">{product.data.summary}</span>
+						<span class="vo-index__badge">{product.data.badge && <span class="vo-badge vo-badge--inline">{product.data.badge}</span>}</span>
+						<span class="vo-index__price">{product.data.compare_at && <s><span class="vo-sr">Was </span>{product.data.compare_at}</s>}{product.data.price}</span>
+						<span class="vo-index__go" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 12L12 2M4.5 2H12v7.5" /></svg></span>
+					</a>
+				</li>
+			))}
+		</ul>
+		<div class="vo-index__floater" aria-hidden="true" data-vo-floater><div class="vo-index__cap"><span data-vo-cap-name></span><span data-vo-cap-price></span></div></div>
+	</section>
+)}

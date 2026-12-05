@@ -1,0 +1,44 @@
+---
+/**
+ * Signature: products slide sideways while visitors scroll down (pinned on computers), over a
+ * giant outlined word moving at another speed. Without JS, and on phones, it is a swipeable row.
+ */
+import { entriesOf } from "../../../utils/collections";
+import Card from "../parts/Card.astro";
+import Btn from "../parts/Btn.astro";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const products = await entriesOf("products", value.limit || 6);
+const word = String(value.outline_text || value.headline || "").trim();
+---
+
+{products.length > 0 && (
+	<section id={value.anchor_id || undefined} class="vo-rail" data-vo-rail>
+		<div class="vo-rail__pin">
+			{word && (
+				<div class="vo-rail__ghost" aria-hidden="true">
+					<p data-vo-ghost><span>{word}</span><span>{word}</span><span>{word}</span></p>
+				</div>
+			)}
+			<div class="vo-rail__track" data-vo-track>
+				<header class="vo-rail__head">
+					<Kicker number={value.number} label={value.eyebrow} light />
+					{value.headline && <h2 class="vo-h2" data-vo-reveal>{value.headline}</h2>}
+					{value.text && <p class="vo-rail__text">{value.text}</p>}
+					{value.link_label && <Btn href={value.link_url || "/shop"} label={value.link_label} />}
+					<p class="vo-rail__hint" aria-hidden="true"><span></span>Scroll</p>
+				</header>
+				<ul class="vo-rail__list" role="list" data-vo-rail-list>
+					{products.map((product) => (
+						<li class="vo-rail__item" data-vo-rail-item>
+							<Card product={product} sizes="(max-width: 760px) 70vw, 22vw" />
+						</li>
+					))}
+				</ul>
+			</div>
+			<div class="vo-rail__progress" aria-hidden="true"><span data-vo-rail-bar></span></div>
+			<p class="vo-rail__count" aria-hidden="true"><span data-vo-rail-count>01</span> / {String(products.length).padStart(2, "0")}</p>
+		</div>
+	</section>
+)}

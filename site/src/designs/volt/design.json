@@ -1,0 +1,51 @@
+{
+	"name": "Volt",
+	"tagline": "A drop-culture store: condensed type on warm paper, a product rail that slides sideways as you scroll, a list that throws photos under your cursor.",
+	"bestFor": [
+		"streetwear",
+		"sneakers",
+		"sports gear",
+		"outdoor gear",
+		"skate and surf",
+		"gadgets",
+		"supplements",
+		"limited drops"
+	],
+	"ecommerce": true,
+	"fontVars": {
+		"body": "--font-geist",
+		"display": "--font-bigshoulders"
+	},
+	"fonts": [
+		{
+			"name": "Big Shoulders",
+			"cssVariable": "--font-bigshoulders",
+			"weights": [
+				700,
+				800,
+				900
+			],
+			"fallbacks": [
+				"Impact",
+				"sans-serif"
+			]
+		},
+		{
+			"name": "Geist",
+			"cssVariable": "--font-geist",
+			"weights": [
+				400,
+				500,
+				600
+			],
+			"fallbacks": [
+				"system-ui",
+				"sans-serif"
+			]
+		}
+	],
+	"pages": [
+		"home",
+		"shop"
+	]
+}

@@ -1,0 +1,119 @@
+---
+/**
+ * Volt's frame: a slim bar with the wordmark, uppercase links and a loud CTA; a full-screen
+ * ink menu on phones; a footer in ink with the name set across the whole width.
+ */
+import type { ShellProps } from "../index";
+
+type Props = ShellProps;
+const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const cta = buttons[0];
+const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
+const arrow = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12L12 2M4.5 2H12v7.5"/></svg>`;
+---
+
+<a href="#main" class="vo-skip">Skip to content</a>
+<header class="vo-header" data-vo-header>
+	<nav class="vo-nav" aria-label="Main">
+		<a href="/" class="vo-logo" aria-label={`${siteTitle}, home`}>
+			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} /> : <span>{siteTitle}</span>}
+		</a>
+		<ul class="vo-nav__links" role="list">
+			{nav.map((item) => (
+				<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+			))}
+		</ul>
+		<div class="vo-nav__end">
+			{cta && (
+				<a class="vo-btn vo-btn--sm vo-nav__cta" href={cta.url} target={cta.target ?? undefined} data-vo-magnetic>
+					<span class="vo-btn__label"><span data-text={cta.label}>{cta.label}</span></span>
+					<span class="vo-btn__icon" set:html={arrow} />
+				</a>
+			)}
+			<button class="vo-burger" type="button" aria-expanded="false" aria-controls="vo-menu" data-vo-burger>
+				<span class="vo-burger__box" aria-hidden="true"><span></span><span></span></span>
+				<span class="vo-burger__text">Menu</span>
+			</button>
+		</div>
+	</nav>
+	<div class="vo-menu" id="vo-menu" hidden data-vo-menu>
+		<ul role="list" class="vo-menu__list">
+			{nav.map((item, index) => (
+				<li style={`--i:${index}`}><a href={item.url} target={item.target ?? undefined}><span class="vo-menu__num">{String(index + 1).padStart(2, "0")}</span>{item.label}</a></li>
+			))}
+		</ul>
+		{cta && (
+			<a class="vo-btn vo-menu__cta" href={cta.url} style={`--i:${nav.length}`}>
+				<span class="vo-btn__label"><span data-text={cta.label}>{cta.label}</span></span>
+				<span class="vo-btn__icon" set:html={arrow} />
+			</a>
+		)}
+		{siteTagline && <p class="vo-menu__tag">{siteTagline}</p>}
+	</div>
+</header>
+
+<main id="main" tabindex="-1" class="vo-main">
+	<slot />
+</main>
+
+<footer class="vo-footer">
+	<div class="vo-footer__top">
+		<div class="vo-footer__intro">
+			<p class="vo-footer__name">{siteTitle}</p>
+			{siteTagline && <p class="vo-footer__tag">{siteTagline}</p>}
+			{cta && (
+				<a class="vo-btn vo-btn--sm" href={cta.url} data-vo-magnetic>
+					<span class="vo-btn__label"><span data-text={cta.label}>{cta.label}</span></span>
+					<span class="vo-btn__icon" set:html={arrow} />
+				</a>
+			)}
+		</div>
+		<div class="vo-footer__cols">
+			{footerColumns.map((column) => (
+				<div>
+					{column.heading && <p class="vo-footer__head">{column.heading}</p>}
+					<ul role="list">{column.items.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+				</div>
+			))}
+			{footerColumns.length === 0 && nav.length > 0 && (
+				<div>
+					<p class="vo-footer__head">Browse</p>
+					<ul role="list">{nav.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+				</div>
+			)}
+		</div>
+	</div>
+	<p class="vo-footer__mark" aria-hidden="true" style={`--len:${Math.max(siteTitle.length, 3)}`}><span>{siteTitle}</span></p>
+	<div class="vo-footer__base">
+		<span>© {year} {siteTitle}</span>
+		<a href="#main">Back to top ↑</a>
+	</div>
+</footer>
+
+<script>
+	// Header: a solid bar once the page has scrolled, hidden while scrolling down; the phone menu.
+	const header = document.querySelector<HTMLElement>("[data-vo-header]");
+	const burger = document.querySelector<HTMLButtonElement>("[data-vo-burger]");
+	const menu = document.querySelector<HTMLElement>("[data-vo-menu]");
+	if (header) {
+		let last = scrollY;
+		const onScroll = () => {
+			const y = scrollY;
+			header.classList.toggle("is-scrolled", y > 16);
+			header.classList.toggle("is-tucked", y > 400 && y > last && !document.documentElement.classList.contains("vo-menu-open"));
+			last = y;
+		};
+		onScroll();
+		addEventListener("scroll", onScroll, { passive: true });
+	}
+	if (burger && menu) {
+		const set = (open: boolean) => {
+			burger.setAttribute("aria-expanded", String(open));
+			menu.hidden = !open;
+			document.documentElement.classList.toggle("vo-menu-open", open);
+		};
+		burger.addEventListener("click", () => set(menu.hidden));
+		menu.addEventListener("click", (event) => (event.target as HTMLElement).closest("a") && set(false));
+		addEventListener("keydown", (event) => event.key === "Escape" && !menu.hidden && (set(false), burger.focus()));
+	}
+</script>

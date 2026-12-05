@@ -1,0 +1,19 @@
+---
+/** Short promises on a full-width ink band, each with a small number. */
+const { value } = Astro.props as { value: Record<string, any> };
+const items = (value.items ?? []).filter((item: any) => item?.title);
+---
+
+{items.length > 0 && (
+	<section id={value.anchor_id || undefined} class="vo-perks">
+		<ul class="vo-perks__list" role="list" style={`--n:${items.length}`}>
+			{items.map((item: any, index: number) => (
+				<li>
+					<span class="vo-perks__num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+					<p class="vo-perks__title">{item.title}</p>
+					{item.text && <p class="vo-perks__text">{item.text}</p>}
+				</li>
+			))}
+		</ul>
+	</section>
+)}

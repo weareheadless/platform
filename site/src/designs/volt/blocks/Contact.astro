@@ -1,0 +1,34 @@
+---
+/** The closing block, in the accent colour, with every way to reach the business. */
+import { Image } from "emdash/ui";
+import Btn from "../parts/Btn.astro";
+import Kicker from "../parts/Kicker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
+const ways = [value.email, value.phone, value.address, value.hours].filter(Boolean).length;
+---
+
+<section id={value.anchor_id || undefined} class:list={["vo-contact", { "has-image": value.image }]}>
+	<div class="vo-contact__inner">
+		<div class="vo-contact__lead">
+			<Kicker number={value.number} label={value.eyebrow} />
+			<h2 class="vo-contact__title" data-vo-reveal>{value.headline}</h2>
+			{value.text && <p class="vo-contact__text">{value.text}</p>}
+			{value.cta_label && <Btn href={value.cta_url || (value.email ? `mailto:${value.email}` : "#")} label={value.cta_label} variant="ink" size="lg" />}
+		</div>
+		{value.image && (
+			<div class="vo-contact__card" aria-hidden="true" data-vo-float>
+				<Image image={value.image} alt="" width={600} height={750} sizes="(max-width: 960px) 40vw, 15rem" />
+			</div>
+		)}
+	</div>
+	{ways > 0 && (
+		<dl class="vo-contact__ways" style={`--n:${ways}`}>
+			{value.email && <div><dt>Write</dt><dd><a href={`mailto:${value.email}`}>{value.email}</a></dd></div>}
+			{value.phone && <div><dt>Call</dt><dd><a href={tel!}>{value.phone}</a></dd></div>}
+			{value.address && <div><dt>Visit</dt><dd>{value.address}</dd></div>}
+			{value.hours && <div><dt>Hours</dt><dd>{value.hours}</dd></div>}
+		</dl>
+	)}
+</section>

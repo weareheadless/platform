@@ -1,0 +1,29 @@
+---
+/** A product card: the photo on a sand field (second photo on hover), a badge, name, price, caption. */
+import { Image } from "emdash/ui";
+
+type Props = { product: { id: string; data: Record<string, any> }; sizes?: string; index?: number; total?: number; eager?: boolean; caption?: boolean };
+const { product, sizes = "(max-width: 760px) 50vw, 25vw", index, total, eager, caption = false } = Astro.props;
+const data = product.data;
+---
+
+<a href={`/products/${product.id}`} class="vo-card" data-vo-tilt>
+	<span class="vo-card__media">
+		{data.image && <Image image={data.image} alt={data.image.alt ?? data.title} width={800} height={1000} sizes={sizes} class="vo-card__img" loading={eager ? "eager" : "lazy"} />}
+		{data.image_2 && <Image image={data.image_2} alt="" width={800} height={1000} sizes={sizes} class="vo-card__img vo-card__img--alt" />}
+		{data.badge && <span class="vo-badge">{data.badge}</span>}
+		{index !== undefined && total !== undefined && <span class="vo-card__num" aria-hidden="true">{String(index + 1).padStart(2, "0")}/{String(total).padStart(2, "0")}</span>}
+	</span>
+	{data.title && (
+		<span class="vo-card__meta">
+			<span class="vo-card__title">{data.title}</span>
+			{data.price && (
+				<span class="vo-card__price">
+					{data.compare_at && <s><span class="vo-sr">Was </span>{data.compare_at}</s>}
+					<span>{data.compare_at && <span class="vo-sr">Now </span>}{data.price}</span>
+				</span>
+			)}
+		</span>
+	)}
+	{caption && data.summary && <span class="vo-card__cap">{data.summary}</span>}
+</a>
