@@ -4,17 +4,41 @@ Updated 2026-12-05 (after `752c133`). The working state for whoever continues. P
 rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was decided, what
 is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
 
+## The workspace (done, `see git log`)
+
+The user's verdict: the creation UX was broken (unclear whether to publish to preview, EmDash
+felt like another website, chat not visible). Decided on a mockup: **changes go live at once
+with Undo; the plan pays for the custom domain**, not for publishing.
+
+- One screen (`components/workspace.tsx`): chat left (`webmaster-chat.tsx`), the real live site
+  right in an iframe (`site-frame.tsx`, Computer/Phone toggle, reloads the page the owner was on
+  when a change goes live; the site posts its path from `Base.astro`). Top bar: Online + address,
+  "Use my own domain" (plan: Checkout / Manage billing), "•••" → advanced editor (EmDash, new tab,
+  `/c/<id>/editor`, labelled as the full content manager).
+- Every turn: snapshot of the live site in parallel with the model, then code publishes every
+  touched entry (look first). First build publishes the look and each page as its writer
+  finishes. `chat_messages.snapshot_id` (migration 0011); Undo on the latest change restores it
+  (`undoTurnAction`). "Saved versions" moved into a collapsed list under the chat.
+- No payment gate on publish/undo/restore any more. Old-model drafts get a "Put them on my site"
+  button (the user's Fresh Start site has them).
+- Template: public pages send `frame-ancestors 'self' https://app.weareheadless.com` instead of
+  EmDash's `X-Frame-Options: SAMEORIGIN` (admin unchanged). Release `3b5678e817b6` on all sites.
+- Creation form: name + one description box + feel; creating screen says ~20 s.
+- Measured (`/home/admin/shot/workspace-e2e.mjs`, new Clerk customer): workspace with live site
+  18 s after submit; first build done 99 s; a chat change live in 57 s; Undo restored exactly.
+  Phone layout has no horizontal overflow (`look-as-user.mjs`).
+- Not done yet: domain connection itself (A3), so "Start my plan" charges for a domain step that
+  isn't built; pages still appear late in the first build (writers take 60-90 s each), so the
+  "in control in seconds" goal needs the design-step work below; click-to-point at an element.
+
 ## Next work (agreed direction, not started)
 
 The user's verdict on the first build: fast, but not custom enough. Proposal given, waiting for
 go-ahead and reference sites. In order:
 
-1. **Whole-site preview (bug, do first).** Each preview card shows only its own draft, so the
-   Home preview renders the new page with the OLD look (the theme draft is a separate card).
-   Add one preview of the whole site with every pending draft applied together (EmDash preview
-   tokens are per entry: either a site-wide preview mode in the template, or a preview token
-   that carries several entries). Also explain on the page that the live address shows the
-   template until Publish.
+1. ~~Whole-site preview~~: gone, changes go live (see The workspace). Instead: make the first
+   minute feel instant: a warm pool of pre-made sites (creation 0 s), and a fast first pass
+   (~10 s: name, headline, colours, logo) before the writers.
 2. **Section library with built-in GSAP motion.** Several genuinely different variants per
    section kind: heroes (split, full-bleed, pinned photo reveal, editorial big type), services
    (cards, list, horizontal scroll, bento), process (sticky scroll story, timeline), stats with

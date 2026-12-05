@@ -6,7 +6,7 @@ import { requireSetting } from "@/lib/env";
 let priceLabel: Promise<string> | null = null;
 
 /** The plan's price as Stripe has it, read once per isolate. */
-function planPrice(): Promise<string> {
+export function planPrice(): Promise<string> {
   priceLabel ??= (async () => {
     const price = await stripe<{ unit_amount: number; currency: string; recurring?: { interval: string } }>("GET", `/prices/${await requireSetting("STRIPE_PRICE_ID")}`);
     const amount = new Intl.NumberFormat("en", { style: "currency", currency: price.currency.toUpperCase(), maximumFractionDigits: price.unit_amount % 100 ? 2 : 0 }).format(price.unit_amount / 100);

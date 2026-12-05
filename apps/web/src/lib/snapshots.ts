@@ -134,22 +134,23 @@ async function sha256(text: string): Promise<string> {
  * Save the live site as a snapshot, unless it is identical to the last one. Returns what it
  * read, so a restore doesn't read the site a second time.
  */
-export async function takeSnapshot(database: D1Database, site: SiteRow, reason: string, author: string): Promise<SnapshotFile> {
+export async function takeSnapshot(database: D1Database, site: SiteRow, reason: string, author: string): Promise<SnapshotFile & { snapshotId: string | null }> {
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("This site has no webmaster token");
   const file = await readLive(site, await jwk(), token);
   const { takenAt: _takenAt, ...comparable } = file;
   const hash = await sha256(JSON.stringify(comparable));
-  const last = await first<{ hash: string }>(database.prepare("SELECT hash FROM site_snapshots WHERE site_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(site.id));
-  if (last?.hash === hash) return file;
+  const last = await first<{ id: string; hash: string }>(database.prepare("SELECT id, hash FROM site_snapshots WHERE site_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(site.id));
+  if (last?.hash === hash) return { ...file, snapshotId: last.id };
   const body = JSON.stringify(file, null, 2);
+  const snapshotId = crypto.randomUUID();
   const key = `${site.id}/${file.takenAt.replace(/[:.]/g, "-")}.json`;
   await (await bucket()).put(key, body, { httpMetadata: { contentType: "application/json" } });
   await database
     .prepare("INSERT INTO site_snapshots (id, site_id, object_key, reason, hash, size, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-    .bind(crypto.randomUUID(), site.id, key, reason, hash, body.length, author, file.takenAt)
+    .bind(snapshotId, site.id, key, reason, hash, body.length, author, file.takenAt)
     .run();
-  return file;
+  return { ...file, snapshotId };
 }
 
 export async function readSnapshots(database: D1Database, siteId: string): Promise<SnapshotRow[]> {

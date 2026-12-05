@@ -1,55 +1,25 @@
-import { discardAction, firstBuildAction, publishAction, publishAllAction, restoreAction, sendMessageAction, undoAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { firstBuildAction, publishAllAction, restoreAction, sendMessageAction, undoTurnAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { ActionButton } from "@/components/action-button";
 import { AutoStart } from "@/components/auto-start";
+import { ChatForm } from "@/components/chat-form";
 import { RefreshWhile } from "@/components/refresh-while";
+import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
-import { ActionButton } from "@/components/action-button";
-import { ChatForm } from "@/components/chat-form";
-import { Icon } from "@/components/icon";
-import { timeAgo } from "@/lib/format";
-import type { PublishEvent } from "@/lib/site-publish";
-import type { Card, StoredMessage } from "@/lib/webmaster";
-
-const WHO = (author: string) => (author === "operator" ? "weareheadless" : author);
-const DID = { publish: "Went live", undo: "Undone", discard: "Change thrown away" } as const;
-
-function CardRow({ customerId, card, at, latestCard, event }: { customerId: string; card: Card; at: string; latestCard: boolean; event: PublishEvent | null }) {
-  const after = event && event.created_at > at ? event : null;
-  let state: React.ReactNode;
-  if (after?.action === "publish") {
-    state = (
-      <>
-        <span className="pill" data-tone="good">Live</span>
-        {latestCard ? <ActionButton action={undoAction.bind(null, customerId, after.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
-      </>
-    );
-  } else if (after) {
-    state = <span className="pill">{after.action === "undo" ? "Undone" : "Thrown away"}</span>;
-  } else if (!latestCard) {
-    state = <span className="muted small">Included in a later change</span>;
-  } else {
-    state = (
-      <>
-        {card.previewUrl ? (
-          <a className="btn-quiet" href={card.previewUrl} target="_blank" rel="noreferrer">
-            Preview ↗
-          </a>
-        ) : null}
-        <ActionButton action={discardAction.bind(null, customerId, card.collection, card.id, card.title)} label="Throw away" busy="…" variant="quiet" />
-        <ActionButton action={publishAction.bind(null, customerId, card.collection, card.id, card.title)} label="Publish" busy="Publishing…" />
-      </>
-    );
-  }
-  return (
-    <li className="chat-card">
-      <span className="chat-card-title">{card.title}</span>
-      {state}
-    </li>
-  );
-}
+import type { StoredMessage } from "@/lib/webmaster";
 
 const WORKING_MS = 5 * 60_000;
 
+/** True while a turn (or the first build) is running, here or in another tab. */
+export function isWorking(site: SiteRow, messages: StoredMessage[]): boolean {
+  const last = messages.at(-1);
+  return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < WORKING_MS);
+}
+
+/**
+ * The chat column. Every change the webmaster makes is already on the site to the right;
+ * a message lists what it changed, and the latest one can be undone.
+ */
 export function WebmasterChat({
   customerId,
   site,
@@ -64,99 +34,60 @@ export function WebmasterChat({
   snapshots: SnapshotRow[];
 }) {
   const needsFirstBuild = Boolean(site.brief && !site.brief_used_at);
-  const last = messages.at(-1);
-  // A turn started in another tab, or before a reload, is still running: wait for it.
-  const working = needsFirstBuild || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < WORKING_MS);
-  // publishes is newest first: the first event for an entry is its current state.
-  const latestEvent = new Map<string, PublishEvent>();
-  for (const event of publishes) if (!latestEvent.has(event.entry_id)) latestEvent.set(event.entry_id, event);
-  const latestCardAt = new Map<string, string>();
-  for (const message of messages) for (const card of message.cards) latestCardAt.set(card.id, message.created_at);
-  const undoable = new Set([...latestEvent.values()].filter((e) => e.action === "publish").map((e) => e.id));
+  const working = isWorking(site, messages);
+  const undoable = [...messages].reverse().find((m) => m.role === "assistant" && m.snapshot_id);
+  // Changes made before changes went live by themselves: offer to put them on the site.
+  const published = new Set(publishes.map((event) => event.entry_id));
+  const waiting = messages.filter((m) => m.role === "assistant" && !m.snapshot_id && m.cards.some((card) => !published.has(card.id)));
+  const lastWaiting = waiting.at(-1);
 
   return (
-    <>
-      <section className="panel chat">
-        <h2 className="panel-title">
-          <Icon name="spark" size={18} /> Your webmaster
-        </h2>
-        {messages.length === 0 ? (
-          <p className="muted">Ask for any change to your pages, words or colours. I prepare it as a preview; nothing goes live until you press Publish.</p>
-        ) : (
-          <ol className="chat-log">
-            {messages.map((message) => (
-              <li key={message.id} className="chat-msg" data-role={message.role}>
-                <p className="chat-body">{message.body}</p>
-                {message.cards.length > 1 &&
-                message.cards.every((card) => latestCardAt.get(card.id) === message.created_at && !((latestEvent.get(card.id)?.created_at ?? "") > message.created_at)) ? (
-                  <ActionButton
-                    action={publishAllAction.bind(null, customerId, message.id)}
-                    label={message === messages.find((m) => m.role === "assistant") ? "Publish my site" : "Publish all"}
-                    busy="Publishing…"
-                  />
-                ) : null}
-                {message.cards.length ? (
-                  <ul className="chat-cards">
-                    {message.cards.map((card) => (
-                      <CardRow
-                        key={`${card.collection}:${card.id}`}
-                        customerId={customerId}
-                        card={card}
-                        at={message.created_at}
-                        latestCard={latestCardAt.get(card.id) === message.created_at}
-                        event={latestEvent.get(card.id) ?? null}
-                      />
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        )}
-        {needsFirstBuild ? <AutoStart action={firstBuildAction.bind(null, customerId)} /> : null}
+    <div className="chat-col">
+      <ol className="chat-log">
+        {messages.length === 0 && !working ? (
+          <li className="chat-msg" data-role="assistant">
+            <p className="chat-body">Your site is online. Tell me what to change: words, photos, colours, a new page. You&apos;ll see it change on the right.</p>
+          </li>
+        ) : null}
+        {messages.map((message) => (
+          <li key={message.id} className="chat-msg" data-role={message.role}>
+            <p className="chat-body">{message.body}</p>
+            {message.role === "assistant" && message.cards.length ? (
+              <div className="chat-changes">
+                {message.cards.map((card) => (
+                  <span key={`${card.collection}:${card.id}`} className="chat-change">
+                    ✓ {card.title}
+                  </span>
+                ))}
+                {message === undoable && !working ? <ActionButton action={undoTurnAction.bind(null, customerId, message.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
+              </div>
+            ) : null}
+          </li>
+        ))}
         {working ? (
-          <>
-            {needsFirstBuild ? null : <RefreshWhile ms={4000} />}
-            <p className="chat-working">
-              {needsFirstBuild || messages.length <= 1
-                ? "Writing your pages and choosing your colours from what you told us. This takes a minute or two."
-                : "Working on it…"}
+          <li className="chat-msg" data-role="assistant">
+            <p className="chat-body chat-working">
+              {needsFirstBuild || messages.length <= 1 ? "Writing your pages and choosing your look. Watch your site change on the right; each page appears as soon as it's ready." : "Working on it…"}
             </p>
-          </>
-        ) : (
-          <ChatForm action={sendMessageAction.bind(null, customerId)} />
-        )}
-      </section>
+          </li>
+        ) : null}
+      </ol>
 
-      {publishes.length ? (
-        <section className="panel chat">
-          <h2 className="panel-title">
-            <Icon name="clock" size={18} /> What went live
-          </h2>
-          <ol className="history">
-            {publishes.map((event) => (
-              <li key={event.id}>
-                <span>
-                  <strong>{event.title}</strong> · {DID[event.action]}
-                </span>
-                <span className="muted small">
-                  {timeAgo(event.created_at)} by {WHO(event.author)}
-                </span>
-                {undoable.has(event.id) ? <ActionButton action={undoAction.bind(null, customerId, event.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
-              </li>
-            ))}
-          </ol>
-        </section>
+      {lastWaiting && !working ? (
+        <div className="chat-pending">
+          <p>Earlier changes are ready but not on your site yet.</p>
+          <ActionButton action={publishAllAction.bind(null, customerId, lastWaiting.id)} label="Put them on my site" busy="Updating…" />
+        </div>
       ) : null}
 
+      {needsFirstBuild ? <AutoStart action={firstBuildAction.bind(null, customerId)} /> : null}
+      {working ? <RefreshWhile ms={3000} /> : null}
+      <ChatForm action={sendMessageAction.bind(null, customerId)} disabled={working} />
+
       {snapshots.length ? (
-        <section className="panel chat">
-          <h2 className="panel-title">
-            <Icon name="check" size={18} /> Saved versions
-          </h2>
-          <p className="muted small" style={{ marginBottom: "0.6rem" }}>
-            The whole site is saved before anything goes live. Restoring puts that version back live, and saves the current one first.
-          </p>
+        <details className="chat-history">
+          <summary>Saved versions ({snapshots.length})</summary>
+          <p className="muted small">Your whole site is saved before every change. Going back to a version saves the current one first.</p>
           <ol className="history">
             {snapshots.map((snapshot) => (
               <li key={snapshot.id}>
@@ -166,12 +97,12 @@ export function WebmasterChat({
                 <a className="btn-quiet" href={`/c/${customerId}/snapshots/${snapshot.id}`}>
                   Download
                 </a>
-                <ActionButton action={restoreAction.bind(null, customerId, snapshot.id)} label="Restore" busy="Restoring…" variant="quiet" />
+                <ActionButton action={restoreAction.bind(null, customerId, snapshot.id)} label="Go back to this" busy="Restoring…" variant="quiet" />
               </li>
             ))}
           </ol>
-        </section>
+        </details>
       ) : null}
-    </>
+    </div>
   );
 }

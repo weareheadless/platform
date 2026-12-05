@@ -1,42 +1,48 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 
-function Send() {
+function Send({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <>
-      {pending ? <p className="chat-working">Working on it… this can take up to a minute.</p> : null}
-      <button className="btn btn-small" type="submit" disabled={pending}>
-        {pending ? "Working…" : "Send"}
-      </button>
-    </>
+    <button className="btn btn-small chat-send" type="submit" disabled={pending || disabled}>
+      {pending ? "Working…" : "Send"}
+    </button>
   );
 }
 
-export function ChatForm({ action }: { action: (formData: FormData) => Promise<void> }) {
+/** Enter sends, Shift+Enter makes a new line: a chat, not a form. */
+export function ChatForm({ action, disabled }: { action: (formData: FormData) => Promise<void>; disabled?: boolean }) {
   const form = useRef<HTMLFormElement>(null);
+  // Ready to type on a computer; on a phone the keyboard would cover the site.
+  useEffect(() => {
+    if (!disabled && window.matchMedia("(min-width: 861px)").matches) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [disabled]);
   return (
     <form
       ref={form}
       className="chat-form"
       action={async (formData) => {
-        await action(formData);
         form.current?.reset();
+        await action(formData);
       }}
     >
       <textarea
         name="message"
         className="chat-input"
-        rows={3}
+        rows={2}
         required
-        placeholder="Tell me what to change. For example: make the headline about fresh bread every morning, and use warm colours."
+        disabled={disabled}
+        placeholder={disabled ? "I'm working on your site…" : "Ask for any change. For example: use warmer colours, or add a page with our prices."}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) form.current?.requestSubmit();
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            form.current?.requestSubmit();
+          }
         }}
       />
-      <Send />
+      <Send disabled={disabled} />
     </form>
   );
 }

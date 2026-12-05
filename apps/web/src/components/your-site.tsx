@@ -1,4 +1,4 @@
-import { createSiteAction, openEditorAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { createSiteAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { Icon } from "@/components/icon";
 import { RefreshWhile } from "@/components/refresh-while";
 import { STEP_WORDS, type SiteRow } from "@/lib/sites";
@@ -8,30 +8,25 @@ const ORDER = ["database", "assets", "worker", "first request", "setup", "sign i
 export function YourSite({ customerId, customerName, site }: { customerId: string; customerName: string; site: SiteRow | null }) {
   if (!site) {
     return (
-      <section className="panel">
-        <h2 className="panel-title">
-          <Icon name="website" size={18} /> A website, hosted by us
-        </h2>
-        <p className="muted">Tell us about your business. We build your site from it in about two minutes, and you can change everything afterwards by chatting.</p>
+      <section className="start">
+        <h1 className="start-title">Let&apos;s make your website</h1>
+        <p className="start-lead">Tell us about your business in your own words. Your site goes online in seconds, then you change anything by chatting. Free to build and use.</p>
         <form action={createSiteAction.bind(null, customerId)} className="brief-form">
           <label>
             <span>Your business name</span>
             <input name="name" className="chat-input" defaultValue={customerName} maxLength={120} required />
           </label>
           <label>
-            <span>What do you do, and for whom?</span>
+            <span>What do you do, for whom, and where?</span>
             <textarea
               name="about"
               className="chat-input"
-              rows={4}
+              rows={5}
               maxLength={3000}
               required
-              placeholder="For example: a family bakery making sourdough and pastries every morning, for people in the neighbourhood and cafés nearby."
+              autoFocus
+              placeholder="For example: a family bakery in Lyon making sourdough and pastries every morning, for people in the neighbourhood and cafés nearby. We also take orders for birthday cakes."
             />
-          </label>
-          <label>
-            <span>Where are you? (optional)</span>
-            <input name="where" className="chat-input" maxLength={200} placeholder="City or area, or online only" />
           </label>
           <fieldset>
             <legend>How should it feel?</legend>
@@ -42,7 +37,7 @@ export function YourSite({ customerId, customerName, site }: { customerId: strin
             ))}
           </fieldset>
           <button className="btn" type="submit">
-            Create my site <span className="btn-arrow"><Icon name="arrow" size={14} /></span>
+            Create my website <span className="btn-arrow"><Icon name="arrow" size={14} /></span>
           </button>
         </form>
       </section>
@@ -52,13 +47,11 @@ export function YourSite({ customerId, customerName, site }: { customerId: strin
   if (site.status === "creating") {
     const done = ORDER.indexOf(site.step ?? "") + 1;
     return (
-      <section className="panel" aria-live="polite">
+      <section className="start" aria-live="polite">
         <RefreshWhile />
-        <h2 className="panel-title">
-          <Icon name="website" size={18} /> Building your site…
-        </h2>
-        <p>{STEP_WORDS[site.step ?? "start"] ?? "Working"}</p>
-        <progress max={ORDER.length} value={done} style={{ width: "100%", marginTop: "0.75rem" }} />
+        <h1 className="start-title">Putting your site online…</h1>
+        <p className="start-lead">{STEP_WORDS[site.step ?? "start"] ?? "Working"}. This takes about 20 seconds; then you&apos;ll see your site and can start changing it.</p>
+        <progress max={ORDER.length} value={done} className="start-progress" />
       </section>
     );
   }
@@ -80,21 +73,5 @@ export function YourSite({ customerId, customerName, site }: { customerId: strin
     );
   }
 
-  return (
-    <section className="panel">
-      <h2 className="panel-title">
-        <Icon name="website" size={18} /> Your site is live
-      </h2>
-      <p>
-        <a href={site.url} target="_blank" rel="noreferrer">
-          {site.url.replace(/^https:\/\//, "")}
-        </a>
-      </p>
-      <form action={openEditorAction.bind(null, customerId)} style={{ marginTop: "1rem" }}>
-        <button className="btn btn-small" type="submit">
-          Open the editor <span className="btn-arrow"><Icon name="arrow" size={12} /></span>
-        </button>
-      </form>
-    </section>
-  );
+  return null;
 }

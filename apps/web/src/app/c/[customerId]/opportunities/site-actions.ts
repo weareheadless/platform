@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
-import { canGoLive, checkoutUrl, portalUrl } from "@/lib/billing";
+import { checkoutUrl, portalUrl } from "@/lib/billing";
 import { db, first } from "@/lib/db";
 import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
@@ -57,7 +57,7 @@ export async function publishAllAction(customerId: string, messageId: string): P
     );
     await takeSnapshot(database, site, cards.length > 1 ? `Before publishing ${cards.length} changes` : "Before publishing", author);
     for (const card of cards) await publishEntry(database, site, card.collection, card.id, card.title, author);
-  }, { goesLive: true });
+  });
 }
 
 export async function openEditorAction(customerId: string): Promise<void> {
@@ -91,16 +91,6 @@ async function origin(): Promise<string> {
   return `${list.get("x-forwarded-proto") ?? "https"}://${list.get("host")}`;
 }
 
-/**
- * Going live needs the plan: a customer without an active subscription is sent to Stripe
- * Checkout, and comes back to this page to press Publish. The operator is never asked.
- */
-async function requireLive(customerId: string) {
-  const session = await requireAccess(customerId);
-  const database = await db();
-  if (!(await canGoLive(database, session, customerId))) redirect(await checkoutUrl(database, customerId, await origin()));
-}
-
 export async function manageBillingAction(customerId: string): Promise<void> {
   await requireAccess(customerId);
   const url = await portalUrl(await db(), customerId, await origin());
@@ -112,12 +102,11 @@ export async function subscribeAction(customerId: string): Promise<void> {
   redirect(await checkoutUrl(await db(), customerId, await origin()));
 }
 
-async function siteAction(
-  customerId: string,
-  run: (site: NonNullable<Awaited<ReturnType<typeof readSite>>>, author: string) => Promise<void>,
-  options: { goesLive?: boolean } = {},
-) {
-  if (options.goesLive) await requireLive(customerId);
+/**
+ * The site is online and free to change; the plan pays for the owner's own domain. So nothing
+ * here asks for payment.
+ */
+async function siteAction(customerId: string, run: (site: NonNullable<Awaited<ReturnType<typeof readSite>>>, author: string) => Promise<void>) {
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSite(database, customerId);
@@ -140,7 +129,7 @@ export async function publishAction(customerId: string, collection: string, entr
     const database = await db();
     await takeSnapshot(database, site, `Before publishing ${title}`, author);
     await publishEntry(database, site, collection, entryId, title, author);
-  }, { goesLive: true });
+  });
 }
 
 export async function restoreAction(customerId: string, snapshotId: string): Promise<void> {
@@ -153,7 +142,7 @@ export async function restoreAction(customerId: string, snapshotId: string): Pro
         .bind(crypto.randomUUID(), site.id, `I restored that version, except ${skipped.join(", ")}: that saved version doesn't hold their content, so I left them as they are.`, new Date().toISOString())
         .run();
     }
-  }, { goesLive: true });
+  });
 }
 
 export async function discardAction(customerId: string, collection: string, entryId: string, title: string): Promise<void> {
@@ -165,5 +154,19 @@ export async function undoAction(customerId: string, publishId: string): Promise
     const database = await db();
     await takeSnapshot(database, site, "Before an undo", author);
     await undoPublish(database, site, publishId, author);
-  }, { goesLive: true });
+  });
+}
+
+/** Undo a chat turn: put back the whole site as it was just before that turn's changes. */
+export async function undoTurnAction(customerId: string, messageId: string): Promise<void> {
+  await siteAction(customerId, async (site, author) => {
+    const database = await db();
+    const row = await first<{ snapshot_id: string | null }>(database.prepare("SELECT snapshot_id FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
+    if (!row?.snapshot_id) throw new Error("There is no saved version for that change");
+    await restoreSnapshot(database, site, row.snapshot_id, author);
+    await database
+      .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
+      .bind(crypto.randomUUID(), site.id, "Undone: your site is back to how it was before that change.", new Date().toISOString())
+      .run();
+  });
 }

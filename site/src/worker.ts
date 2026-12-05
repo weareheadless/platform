@@ -12,6 +12,8 @@ import { platformAuth } from "./auth/config";
 import { HEADER, verifyPlatformToken } from "./auth/weareheadless";
 
 const SETUP = "/_emdash/api/setup";
+/** The app shows the owner's site next to the chat, so public pages may be framed by it. */
+const APP_ORIGIN = "https://app.weareheadless.com";
 const PLATFORM_ADMIN = 50;
 
 async function isPlatformAdmin(request: Request): Promise<boolean> {
@@ -34,7 +36,14 @@ export default class SiteWorker extends EmDashWorker {
 				headers: { "content-type": "application/json", "cache-control": "no-store" },
 			});
 		}
-		return super.fetch(request);
+		const response = await super.fetch(request);
+		if (pathname.startsWith("/_emdash") || !(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+		// EmDash sends X-Frame-Options: SAMEORIGIN; the admin keeps it, public pages allow the app.
+		const framed = new Response(response.body, response);
+		framed.headers.delete("X-Frame-Options");
+		const csp = framed.headers.get("Content-Security-Policy");
+		framed.headers.set("Content-Security-Policy", csp ? `${csp.replace(/frame-ancestors[^;]*;?/i, "").trim()}; frame-ancestors 'self' ${APP_ORIGIN}`.replace(/^;\s*/, "") : `frame-ancestors 'self' ${APP_ORIGIN}`);
+		return framed;
 	}
 }
 

@@ -1,10 +1,10 @@
 /**
  * The webmaster: a chat that changes a hosted site through the site's own MCP server.
  *
- * Runs on the app Worker; no shell, no build. The model only gets tools that read or write
- * drafts. Publishing, unpublishing, scheduling, deleting, schema changes and anything that
- * goes live without a draft (settings, menus, media metadata) are not offered: the person
- * publishes from the card. Every entry the model touched becomes a card with a preview link.
+ * Runs on the app Worker; no shell, no build. The model writes drafts with the site's own
+ * tools; when its turn ends, code saves the whole site (a snapshot) and publishes every entry
+ * it touched, so the owner sees the change on their site at once. Undo restores that
+ * snapshot. Publishing, deleting, scheduling and schema changes are never offered to the model.
  */
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
@@ -13,7 +13,9 @@ import { all, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession } from "./llm";
 import { PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
+import { publishEntry } from "./site-publish";
 import { siteMcpToken, type SiteRow } from "./sites";
+import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
 export const WEBMASTER_TOOLS = new Set([
@@ -55,7 +57,7 @@ How the site works:
 - Pages are entries in the "pages" collection. A page's "content" field is a list of blocks (hero, features, text and photo, pricing, FAQ, testimonials, logos, stats, call to action, contact…). Read a page with content_get before changing it, and keep every block you are not asked to change exactly as it is.
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
 - You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
-- Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Changes to code are drafts like everything else.
+- Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Code changes go live like everything else, so test your reasoning before you write.
 - Photos: photo_search finds free stock photos. To put one in a section, set the image field to {"photo_id": "…", "alt": "…"} in content_update: it is turned into the photo's value for you. (photo_use returns that value on its own, if you need it.) Photos are shown from Unsplash and the site credits the photographer under each one automatically. In a custom section, use photo_use's for_custom_section: its src for the <img>, and its credit_html placed visibly next to the photo; never remove a credit. You see the photos a search finds: look at them and choose by what they show, not by their description. Alt text describes what the photo shows; a stock photo is not the owner's shop, team or work, so never say it is. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
 - Work fast: ask for several tools in the same step whenever they don't depend on each other (read all pages at once, search all photos at once, use all photos at once, update all pages at once).
 - Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
@@ -63,13 +65,12 @@ How the site works:
 - A choice field (an icon, a layout) accepts only the options its block type lists; check schema_get_block_type before setting one.
 
 Rules:
-- Every change you make is a draft. The owner sees a preview and decides to publish; you cannot publish, delete or schedule, so never say something is live.
+- Your changes appear on the owner's site as soon as you finish; the owner watches the site next to this chat and can undo your whole turn with one click. You cannot delete or schedule.
 - Never invent facts about the business: prices, addresses, email addresses, phone numbers, opening hours, team names, client names, testimonials, numbers. Not even as a placeholder: a made-up email goes live and loses customers. Remove the detail or the section instead, and ask. Placeholder text from the template that the owner has not confirmed is fine to keep but say so.
 - You are talking to the owner: say "you" and "your site", never "the owner".
 - Plain text only: no markdown, no asterisks, no headings. Use short paragraphs; a line starting with "- " is fine for a list.
-- Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours", "preview".
-- After changing something, say in one or two sentences what you changed and that it is ready to preview below.
-- You can't publish, delete or schedule; the owner does that from the preview cards.`;
+- Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours".
+- After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat. Don't tell them to preview or publish: there is nothing to press.`;
 
 type ChatMessage =
   | { role: "system"; content: string }
@@ -79,7 +80,8 @@ type ChatMessage =
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 
 export type Card = { collection: string; id: string; title: string; previewUrl: string | null; status: string | null };
-export type StoredMessage = { id: string; role: "user" | "assistant"; body: string; cards: Card[]; created_at: string };
+/** snapshot_id: the whole site saved just before this turn's changes went live (Undo restores it). */
+export type StoredMessage = { id: string; role: "user" | "assistant"; body: string; cards: Card[]; snapshot_id: string | null; created_at: string };
 
 // --- The site's MCP server ----------------------------------------------------------------
 
@@ -101,16 +103,16 @@ type McpTool = { name: string; description?: string; inputSchema?: unknown };
 // --- Messages -----------------------------------------------------------------------------
 
 export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
-  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; created_at: string }>(
-    database.prepare("SELECT id, role, body, cards_json, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at").bind(siteId),
+  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; created_at: string }>(
+    database.prepare("SELECT id, role, body, cards_json, snapshot_id, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at").bind(siteId),
   );
   return rows.map((row) => ({ ...row, cards: row.cards_json ? (JSON.parse(row.cards_json) as Card[]) : [] }));
 }
 
-async function saveMessage(database: D1Database, siteId: string, role: "user" | "assistant", body: string, cards: Card[], author: string) {
+async function saveMessage(database: D1Database, siteId: string, role: "user" | "assistant", body: string, cards: Card[], author: string, snapshotId: string | null = null) {
   await database
-    .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-    .bind(crypto.randomUUID(), siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString())
+    .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+    .bind(crypto.randomUUID(), siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString(), snapshotId)
     .run();
 }
 
@@ -124,13 +126,8 @@ async function cardFor(siteId: string, jwk: SigningJwk, collection: string, idOr
       `/_emdash/api/content/${encodeURIComponent(collection)}/${encodeURIComponent(idOrSlug)}`,
     );
     const item = got.item ?? (got as unknown as { id: string; slug?: string; status?: string; data?: Record<string, unknown> });
-    const pathPattern = collection === "theme" || item.slug === "home" ? "/" : undefined;
-    const preview = await siteApi<{ url: string }>(siteId, jwk, `/_emdash/api/content/${encodeURIComponent(collection)}/${item.id}/preview-url`, {
-      method: "POST",
-      body: JSON.stringify({ expiresIn: "7d", ...(pathPattern ? { pathPattern } : {}) }),
-    });
-    const title = collection === "theme" ? "Your site's look" : String(item.data?.title ?? item.slug ?? item.id);
-    return { collection, id: item.id, title, previewUrl: new URL(preview.url, siteNames(siteId).url).toString(), status: item.status ?? null };
+    const title = collection === "theme" ? "Your site's look" : collection === "code" ? "Your site's code" : String(item.data?.title ?? item.slug ?? item.id);
+    return { collection, id: item.id, title, previewUrl: null, status: item.status ?? null };
   } catch (error) {
     console.error("[webmaster] card", collection, idOrSlug, error);
     return { collection, id: idOrSlug, title: idOrSlug, previewUrl: null, status: null };
@@ -165,6 +162,8 @@ type Turn = {
   runPhoto: RunPhoto;
   /** Entries a draft tool changed, across every loop of this turn. */
   touched: Map<string, { collection: string; id: string }>;
+  /** Entries already put live during this turn. */
+  live: Set<string>;
 };
 
 type Loop = {
@@ -333,13 +332,44 @@ async function startTurn(database: D1Database, site: SiteRow) {
     ...PHOTO_TOOLS,
     ...extra,
   ];
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map() };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set() };
   return { turn, jwk, callTool, toolsFor };
 }
 
-async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string) {
-  const cards = await Promise.all([...turn.touched.values()].map((entry) => cardFor(site.id, jwk, entry.collection, entry.id)));
-  await saveMessage(database, site.id, "assistant", reply, cards, "webmaster");
+/**
+ * Save the live site before a turn changes it. Reading the live site while the model writes
+ * drafts is safe: drafts don't change what is live. A failed snapshot doesn't stop the turn.
+ */
+function snapshotBefore(database: D1Database, site: SiteRow, reason: string, author: string): Promise<string | null> {
+  return takeSnapshot(database, site, reason, author)
+    .then((saved) => saved.snapshotId)
+    .catch((error) => {
+      console.error(`[webmaster] ${site.id} snapshot`, error);
+      return null;
+    });
+}
+
+/** Put one touched entry live. The look goes first so pages never show with the old one. */
+async function goLive(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, entry: { collection: string; id: string }, author: string) {
+  const key = `${entry.collection}:${entry.id}`;
+  if (turn.live.has(key)) return;
+  turn.live.add(key);
+  try {
+    const card = await cardFor(site.id, jwk, entry.collection, entry.id);
+    await publishEntry(database, site, entry.collection, entry.id, card.title, author);
+  } catch (error) {
+    // A discarded draft has nothing to publish; anything else is logged and the page stays as it was.
+    console.warn(`[webmaster] ${site.id} publish ${key}`, error instanceof Error ? error.message : error);
+  }
+}
+
+async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string, author: string, snapshot: Promise<string | null>) {
+  const snapshotId = await snapshot;
+  const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
+  for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
+  await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
+  const cards = await Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id)));
+  await saveMessage(database, site.id, "assistant", reply, cards, "webmaster", cards.length ? snapshotId : null);
 }
 
 // --- One chat turn ------------------------------------------------------------------------
@@ -347,17 +377,18 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
   await saveMessage(database, site.id, "user", userText, [], author);
+  const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
   const { turn, jwk, toolsFor } = await startTurn(database, site);
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
     ...history.map((m) => ({
       role: m.role,
-      content: m.cards.length ? `${m.body}\n\n[Changes ready to preview: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
+      content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
     })),
     { role: "user", content: userText },
   ];
   const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: MAX_ROUNDS });
-  await finishTurn(database, site, jwk, turn, reply || "I ran out of steps before finishing. Tell me which part to continue.");
+  await finishTurn(database, site, jwk, turn, reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot);
 }
 
 // --- The first build ----------------------------------------------------------------------
@@ -387,7 +418,7 @@ Then answer with one short sentence.`;
 
 const SUMMARY = `
 
-The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), and that they can replace the photos with their own later in the editor ("Open the editor", then Media). If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. Everything is ready to preview below; nothing is published until they press Publish.`;
+The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), and that they can replace the photos with their own later in the editor ("Open the editor", then Media). If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. The owner already sees the new site next to this chat; end by inviting them to ask for any change.`;
 
 const WRITER = `
 
@@ -445,6 +476,7 @@ function sectionTypes(listText: string): string {
 
 export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string): Promise<void> {
   await saveMessage(database, site.id, "user", brief, [], author);
+  const snapshot = snapshotBefore(database, site, "The template, before the first build", author);
   const { turn, jwk, callTool, toolsFor } = await startTurn(database, site);
   const started = Date.now();
 
@@ -491,7 +523,12 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
     thinking: "minimal",
     guard: (name, args) =>
       name === "content_update" && !["theme", "code"].includes(String(args.collection)) ? "Your part is the theme and the code entry; the writers rewrite the pages." : null,
-  })).catch((error) => {
+  })).then(async (reply) => {
+    // The owner watches the site fill in: the look goes live as soon as it is set.
+    await snapshot;
+    for (const entry of turn.touched.values()) if (entry.collection === "theme" || entry.collection === "code") await goLive(database, site, jwk, turn, entry, author);
+    return reply;
+  }).catch((error) => {
     console.error(`[webmaster] ${site.id} look`, error);
     return "";
   });
@@ -561,6 +598,11 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
             } catch (error) {
               console.error(`[webmaster] ${site.id} write ${slug}`, error);
             }
+            // Each page goes live as soon as its writer is done.
+            if (turn.touched.has(`pages:${page.id}`)) {
+              await snapshot;
+              await goLive(database, site, jwk, turn, { collection: "pages", id: page.id }, author);
+            }
             return { title: String(current.item.data?.title ?? slug), done: turn.touched.has(`pages:${page.id}`), report };
           }),
         )
@@ -570,7 +612,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   const [lookReply, , written] = await Promise.all([look, planning, writing]);
   const plan = await planned;
   if (!written || !plan) {
-    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Try again in a moment.");
+    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Tell me about your business here and I'll build it.", author, snapshot);
     return;
   }
   console.log(`[webmaster] ${site.id} first build: written in ${Date.now() - started} ms`);
@@ -597,5 +639,5 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
     console.error(`[webmaster] ${site.id} summary`, error);
   }
   if (!reply.trim()) reply = reports.join("\n");
-  await finishTurn(database, site, jwk, turn, reply);
+  await finishTurn(database, site, jwk, turn, reply, author, snapshot);
 }

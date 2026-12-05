@@ -1,8 +1,7 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/icon";
-import { PlanNote } from "@/components/plan-note";
-import { WebmasterChat } from "@/components/webmaster-chat";
+import { Workspace } from "@/components/workspace";
 import { readSubscription, recordCheckout } from "@/lib/billing";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
@@ -67,13 +66,19 @@ export default async function WebsitePage({
       ? await Promise.all([readMessages(database, hosted.id), readPublishes(database, hosted.id), readSnapshots(database, hosted.id), readSubscription(database, customerId)])
       : [null, [], [], null];
   const notice = query.billing === "done" || query.billing === "cancelled" ? query.billing : undefined;
+  // A ready site is one screen: the chat and the live site side by side.
+  if (hosted?.status === "ready" && messages && !projectId) {
+    return <Workspace customerId={customerId} site={hosted} messages={messages} publishes={publishes} snapshots={snapshots} subscription={subscription} notice={notice} />;
+  }
+  if (!hosted && !elsewhere && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={null} />;
+  if (hosted && hosted.status !== "ready" && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />;
   const site =
     hosted || !elsewhere ? (
-      <>
+      hosted?.status === "ready" && messages ? (
+        <Workspace customerId={customerId} site={hosted} messages={messages} publishes={publishes} snapshots={snapshots} subscription={subscription} notice={notice} />
+      ) : (
         <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />
-        {messages ? <PlanNote customerId={customerId} subscription={subscription} notice={notice} /> : null}
-        {messages ? <WebmasterChat customerId={customerId} site={hosted!} messages={messages} publishes={publishes} snapshots={snapshots} /> : null}
-      </>
+      )
     ) : null;
   const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={site}>{children}</Shell>;
   if (!projectId) {

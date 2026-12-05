@@ -107,6 +107,8 @@ const wordmarkLength = [...siteTitle].length;
 					document.documentElement.classList.add(theme);
 				}
 			})();
+			// Shown inside the weareheadless app: tell it which page is open, so it reloads this one after a change.
+			if (window.parent !== window) window.parent.postMessage({ wh: "path", path: location.pathname }, "https://app.weareheadless.com");
 		</script>
 	</head>
 	<body>
