@@ -9,6 +9,7 @@ import { CrawlSeoNotConfigured, listOpportunities, type OpportunityList } from "
 import { pagePath } from "@/lib/plain";
 import { readSite } from "@/lib/sites";
 import { readPublishes } from "@/lib/site-publish";
+import { readSnapshots } from "@/lib/snapshots";
 import { readMessages } from "@/lib/webmaster";
 import { readBindings } from "@/lib/views";
 
@@ -57,13 +58,15 @@ export default async function WebsitePage({
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
   // A customer whose site lives elsewhere (Wix, WordPress…) is offered no hosted site.
   const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
-  const [messages, publishes] =
-    hosted?.status === "ready" ? await Promise.all([readMessages(database, hosted.id), readPublishes(database, hosted.id)]) : [null, []];
+  const [messages, publishes, snapshots] =
+    hosted?.status === "ready"
+      ? await Promise.all([readMessages(database, hosted.id), readPublishes(database, hosted.id), readSnapshots(database, hosted.id)])
+      : [null, [], []];
   const site =
     hosted || !elsewhere ? (
       <>
         <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />
-        {messages ? <WebmasterChat customerId={customerId} site={hosted!} messages={messages} publishes={publishes} /> : null}
+        {messages ? <WebmasterChat customerId={customerId} site={hosted!} messages={messages} publishes={publishes} snapshots={snapshots} /> : null}
       </>
     ) : null;
   const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={site}>{children}</Shell>;

@@ -7,6 +7,7 @@ import { requireAccess } from "@/lib/auth";
 import { db, first } from "@/lib/db";
 import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
+import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
 import { webmasterTurn } from "@/lib/webmaster";
 
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
@@ -52,6 +53,7 @@ export async function publishAllAction(customerId: string, messageId: string): P
     const cards = (row?.cards_json ? (JSON.parse(row.cards_json) as { collection: string; id: string; title: string }[]) : []).sort(
       (a, b) => Number(b.collection === "theme") - Number(a.collection === "theme"),
     );
+    await takeSnapshot(database, site, cards.length > 1 ? `Before publishing ${cards.length} changes` : "Before publishing", author);
     for (const card of cards) await publishEntry(database, site, card.collection, card.id, card.title, author);
   });
 }
@@ -101,7 +103,24 @@ async function siteAction(customerId: string, run: (site: NonNullable<Awaited<Re
 }
 
 export async function publishAction(customerId: string, collection: string, entryId: string, title: string): Promise<void> {
-  await siteAction(customerId, async (site, author) => publishEntry(await db(), site, collection, entryId, title, author));
+  await siteAction(customerId, async (site, author) => {
+    const database = await db();
+    await takeSnapshot(database, site, `Before publishing ${title}`, author);
+    await publishEntry(database, site, collection, entryId, title, author);
+  });
+}
+
+export async function restoreAction(customerId: string, snapshotId: string): Promise<void> {
+  await siteAction(customerId, async (site, author) => {
+    const database = await db();
+    const skipped = await restoreSnapshot(database, site, snapshotId, author);
+    if (skipped.length) {
+      await database
+        .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
+        .bind(crypto.randomUUID(), site.id, `I restored that version, except ${skipped.join(", ")}: that saved version doesn't hold their content, so I left them as they are.`, new Date().toISOString())
+        .run();
+    }
+  });
 }
 
 export async function discardAction(customerId: string, collection: string, entryId: string, title: string): Promise<void> {
@@ -109,5 +128,9 @@ export async function discardAction(customerId: string, collection: string, entr
 }
 
 export async function undoAction(customerId: string, publishId: string): Promise<void> {
-  await siteAction(customerId, async (site, author) => undoPublish(await db(), site, publishId, author));
+  await siteAction(customerId, async (site, author) => {
+    const database = await db();
+    await takeSnapshot(database, site, "Before an undo", author);
+    await undoPublish(database, site, publishId, author);
+  });
 }

@@ -1,7 +1,8 @@
-import { discardAction, firstBuildAction, publishAction, publishAllAction, sendMessageAction, undoAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { discardAction, firstBuildAction, publishAction, publishAllAction, restoreAction, sendMessageAction, undoAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { AutoStart } from "@/components/auto-start";
 import { RefreshWhile } from "@/components/refresh-while";
 import type { SiteRow } from "@/lib/sites";
+import type { SnapshotRow } from "@/lib/snapshots";
 import { ActionButton } from "@/components/action-button";
 import { ChatForm } from "@/components/chat-form";
 import { Icon } from "@/components/icon";
@@ -49,7 +50,19 @@ function CardRow({ customerId, card, at, latestCard, event }: { customerId: stri
 
 const WORKING_MS = 5 * 60_000;
 
-export function WebmasterChat({ customerId, site, messages, publishes }: { customerId: string; site: SiteRow; messages: StoredMessage[]; publishes: PublishEvent[] }) {
+export function WebmasterChat({
+  customerId,
+  site,
+  messages,
+  publishes,
+  snapshots,
+}: {
+  customerId: string;
+  site: SiteRow;
+  messages: StoredMessage[];
+  publishes: PublishEvent[];
+  snapshots: SnapshotRow[];
+}) {
   const needsFirstBuild = Boolean(site.brief && !site.brief_used_at);
   const last = messages.at(-1);
   // A turn started in another tab, or before a reload, is still running: wait for it.
@@ -130,6 +143,30 @@ export function WebmasterChat({ customerId, site, messages, publishes }: { custo
                   {timeAgo(event.created_at)} by {WHO(event.author)}
                 </span>
                 {undoable.has(event.id) ? <ActionButton action={undoAction.bind(null, customerId, event.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {snapshots.length ? (
+        <section className="panel chat">
+          <h2 className="panel-title">
+            <Icon name="check" size={18} /> Saved versions
+          </h2>
+          <p className="muted small" style={{ marginBottom: "0.6rem" }}>
+            The whole site is saved before anything goes live. Restoring puts that version back live, and saves the current one first.
+          </p>
+          <ol className="history">
+            {snapshots.map((snapshot) => (
+              <li key={snapshot.id}>
+                <span>
+                  <strong>{new Date(snapshot.created_at).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC</strong> · {snapshot.reason}
+                </span>
+                <a className="btn-quiet" href={`/c/${customerId}/snapshots/${snapshot.id}`}>
+                  Download
+                </a>
+                <ActionButton action={restoreAction.bind(null, customerId, snapshot.id)} label="Restore" busy="Restoring…" variant="quiet" />
               </li>
             ))}
           </ol>

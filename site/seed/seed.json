@@ -774,6 +774,45 @@
 					]
 				}
 			]
+		},
+		{
+			"slug": "marketing_custom",
+			"label": "Custom section",
+			"description": "A section with its own HTML, CSS and JavaScript (module), written for this site",
+			"icon": "code",
+			"category": "Marketing",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "html",
+							"label": "HTML",
+							"type": "text",
+							"required": true
+						},
+						{
+							"slug": "css",
+							"label": "CSS",
+							"type": "text"
+						},
+						{
+							"slug": "js",
+							"label": "JavaScript (runs as a module)",
+							"type": "text"
+						},
+						{
+							"slug": "anchor_id",
+							"label": "Section ID (lowercase, for links like /#story)",
+							"type": "string",
+							"validation": {
+								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+							}
+						}
+					]
+				}
+			]
 		}
 	],
 	"collections": [
@@ -811,7 +850,8 @@
 							"marketing_stats",
 							"marketing_cta",
 							"marketing_contact",
-							"marketing_text"
+							"marketing_text",
+							"marketing_custom"
 						],
 						"maxItems": 20
 					}
@@ -911,6 +951,51 @@
 					"label": "Flat panels (no glow)",
 					"type": "boolean",
 					"defaultValue": false
+				},
+				{
+					"slug": "motion",
+					"label": "Motion: none, calm (gentle), lively (sections and photos move on scroll)",
+					"type": "select",
+					"options": [
+						"none",
+						"calm",
+						"lively"
+					],
+					"defaultValue": "calm"
+				}
+			]
+		},
+		{
+			"slug": "code",
+			"label": "Code",
+			"labelSingular": "Code",
+			"description": "Site-wide code: CSS, and HTML for the end of the head and of the body. One entry, slug 'site'.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Name",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "css",
+					"label": "CSS for the whole site",
+					"type": "text"
+				},
+				{
+					"slug": "head_html",
+					"label": "HTML at the end of <head>",
+					"type": "text"
+				},
+				{
+					"slug": "body_end_html",
+					"label": "HTML at the end of <body> (scripts)",
+					"type": "text"
 				}
 			]
 		}
@@ -1408,7 +1493,21 @@
 					"title": "Site theme",
 					"font_pairing": "editorial",
 					"corners": "soft",
-					"flat_panels": false
+					"flat_panels": false,
+					"motion": "calm"
+				}
+			}
+		],
+		"code": [
+			{
+				"id": "site",
+				"slug": "site",
+				"status": "published",
+				"data": {
+					"title": "Site code",
+					"css": "",
+					"head_html": "",
+					"body_end_html": ""
 				}
 			}
 		]

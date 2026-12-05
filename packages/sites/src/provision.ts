@@ -95,7 +95,7 @@ export async function exportSql(cf: Cloudflare, databaseId: string): Promise<str
 	return (await fetch(result.result.signed_url)).text();
 }
 
-async function findDatabase(cf: Cloudflare, name: string): Promise<string | null> {
+export async function findDatabase(cf: Cloudflare, name: string): Promise<string | null> {
 	const list = await cf.call<{ uuid: string; name: string }[]>("GET", `/d1/database?name=${encodeURIComponent(name)}&per_page=100`);
 	return list.find((db) => db.name === name)?.uuid ?? null;
 }

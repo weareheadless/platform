@@ -34,15 +34,19 @@ type ThemeData = {
 	font_pairing?: string;
 	corners?: string;
 	flat_panels?: boolean;
+	motion?: string;
 };
 
-export type ResolvedTheme = { css: string; fonts: (typeof FONT_PAIRINGS)[FontPairing]; isPreview: boolean };
+export const MOTION = ["none", "calm", "lively"] as const;
+export type Motion = (typeof MOTION)[number];
+
+export type ResolvedTheme = { css: string; fonts: (typeof FONT_PAIRINGS)[FontPairing]; motion: Motion; isPreview: boolean };
 
 function color(value: string | undefined): string | null {
 	return value && HEX.test(value.trim()) ? value.trim() : null;
 }
 
-export function themeCss(data: ThemeData): { css: string; fonts: (typeof FONT_PAIRINGS)[FontPairing] } {
+export function themeCss(data: ThemeData): { css: string; fonts: (typeof FONT_PAIRINGS)[FontPairing]; motion: Motion } {
 	const pairing = (data.font_pairing && data.font_pairing in FONT_PAIRINGS ? data.font_pairing : "editorial") as FontPairing;
 	const fonts = FONT_PAIRINGS[pairing];
 	const rules: string[] = [`--font-body: var(${fonts.body});`, `--font-display: var(${fonts.display});`];
@@ -66,7 +70,8 @@ export function themeCss(data: ThemeData): { css: string; fonts: (typeof FONT_PA
 		set("--glow-daylight", "none");
 		set("--glow-dusk", "none");
 	}
-	return { css: `:root{${rules.join("")}}`, fonts };
+	const motion = (MOTION as readonly string[]).includes(data.motion ?? "") ? (data.motion as Motion) : "calm";
+	return { css: `:root{${rules.join("")}}`, fonts, motion };
 }
 
 /** The published theme, or its draft when the request carries a preview link for it. */

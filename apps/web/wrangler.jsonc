@@ -19,7 +19,11 @@
     "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161"
   },
   // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
-  "r2_buckets": [{ "binding": "SITE_RELEASES", "bucket_name": "wh-site-releases" }],
+  "r2_buckets": [
+    { "binding": "SITE_RELEASES", "bucket_name": "wh-site-releases" },
+    // Whole-site snapshots, one JSON file each (src/lib/snapshots.ts).
+    { "binding": "SITE_SNAPSHOTS", "bucket_name": "wh-site-snapshots" }
+  ],
   "routes": [{ "pattern": "app.weareheadless.com", "custom_domain": true }],
   "d1_databases": [
     {

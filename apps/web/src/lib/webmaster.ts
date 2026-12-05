@@ -12,6 +12,7 @@ import type { D1Database } from "./d1";
 import { all, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession } from "./llm";
+import { PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { siteMcpToken, type SiteRow } from "./sites";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -58,7 +59,11 @@ const SYSTEM = `You are the webmaster of a small business website. You talk with
 
 How the site works:
 - Pages are entries in the "pages" collection. A page's "content" field is a list of blocks (hero, features, text and photo, pricing, FAQ, testimonials, logos, stats, call to action, contact…). Read a page with content_get before changing it, and keep every block you are not asked to change exactly as it is.
-- The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false).
+- The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
+- You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
+- Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Changes to code are drafts like everything else.
+- Photos: photo_search finds free stock photos, photo_use copies one into the site and returns the value for an image field ("image_field_value"); put exactly that object in the section's image field. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
+- Work fast: ask for several tools in the same step whenever they don't depend on each other (read all pages at once, search all photos at once, use all photos at once, update all pages at once).
 - Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
 - content_update: "data" holds only the collection's own fields (for a page: title and content). Never put seo or slug in data, and leave slugs as they are. Change one page per call.
 - A choice field (an icon, a layout) accepts only the options its block type lists; check schema_get_block_type before setting one.
@@ -70,7 +75,7 @@ Rules:
 - Plain text only: no markdown, no asterisks, no headings. Use short paragraphs; a line starting with "- " is fine for a list.
 - Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours", "preview".
 - After changing something, say in one or two sentences what you changed and that it is ready to preview below.
-- If a request needs something you cannot do (publishing, a new kind of section, a new font, photos you don't have, the header or footer layout), say so plainly and suggest what you can do.`;
+- You can't publish, delete or schedule; the owner does that from the preview cards.`;
 
 type ChatMessage =
   | { role: "system" | "user"; content: string }
@@ -161,7 +166,8 @@ This is the first build of a brand-new site. It still shows the template's sampl
 4. Set the look in the theme: colours, font pairing and corners that fit the business and the feel they asked for. Keep text readable (dark text on light backgrounds or the reverse).
 5. Set the menus (menu_list, then menu_set_items) so they point only to pages that exist, with labels that fit, and set the site tagline (settings_update).
 6. End with a short message: what you built, and a short list of the facts you need from them to finish (for example address, opening hours, prices, photos).
-Photos: you cannot add or change photos yet, and the owner cannot send them to you here. Keep the template photos and say they can replace them in the editor ("Open the editor", then Media).`;
+7. Photos: replace every template photo (they show buildings and offices) with a fitting one from photo_search and photo_use. Say that the owner can replace them with their own photos later in the editor ("Open the editor", then Media).
+8. Pick the motion that fits the feel they asked for (lively for bold or playful, calm otherwise).`;
 
 // --- One turn -----------------------------------------------------------------------------
 
@@ -182,9 +188,16 @@ export async function webmasterTurn(
   await saveMessage(database, site.id, "user", userText, [], author);
 
   const listed = (await mcp(site.url, token, "tools/list", {})) as { tools: McpTool[] };
-  const tools = listed.tools
+  const runPhoto = await photoTools(async (name, args) => {
+    const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
+    const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+    if (result.isError) throw new Error(text.slice(0, 300));
+    return text;
+  });
+  const tools: unknown[] = listed.tools
     .filter((tool) => allowed.has(tool.name))
     .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.inputSchema ?? { type: "object" } } }));
+  tools.push(...PHOTO_TOOLS);
 
   const messages: ChatMessage[] = [
     { role: "system", content: options.firstBuild ? SYSTEM + FIRST_BUILD : SYSTEM },
@@ -211,35 +224,43 @@ export async function webmasterTurn(
       reply = message.content ?? "";
       break;
     }
-    for (const call of message.tool_calls) {
-      let text: string;
-      let args: Record<string, unknown> = {};
-      try {
+    // The calls of one round are independent (the model asked for them together): run them at once.
+    const results = await Promise.all(
+      message.tool_calls.map(async (call): Promise<string> => {
+        let text: string;
+        let args: Record<string, unknown> = {};
         try {
-          args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
-        } catch {
-          throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
+          try {
+            args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+          } catch {
+            throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
+          }
+          if (PHOTO_TOOL_NAMES.has(call.function.name)) {
+            text = await runPhoto(call.function.name, args);
+          } else {
+            if (!allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
+            const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
+              content?: { type: string; text?: string }[];
+              isError?: boolean;
+            };
+            text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+            if (result.isError) text = `Error: ${text}`;
+            else {
+              const entry = touchedEntry(call.function.name, args, text);
+              if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
+            }
+          }
+        } catch (error) {
+          text = `Error: ${error instanceof Error ? error.message : String(error)}`;
         }
-        if (!allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
-        const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
-          content?: { type: string; text?: string }[];
-          isError?: boolean;
-        };
-        text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-        if (result.isError) text = `Error: ${text}`;
-        else {
-          const entry = touchedEntry(call.function.name, args, text);
-          if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
+        console.log(`[webmaster] ${site.id} ${call.function.name} ${call.function.arguments.slice(0, 160)} → ${text.slice(0, 200).replace(/\s+/g, " ")}`);
+        if (text.length > MAX_TOOL_RESULT_CHARS) {
+          text = `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[cut: ${text.length - MAX_TOOL_RESULT_CHARS} more characters were not shown]`;
         }
-      } catch (error) {
-        text = `Error: ${error instanceof Error ? error.message : String(error)}`;
-      }
-      console.log(`[webmaster] ${site.id} ${call.function.name} ${call.function.arguments.slice(0, 160)} → ${text.slice(0, 200).replace(/\s+/g, " ")}`);
-      if (text.length > MAX_TOOL_RESULT_CHARS) {
-        text = `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[cut: ${text.length - MAX_TOOL_RESULT_CHARS} more characters were not shown]`;
-      }
-      messages.push({ role: "tool", tool_call_id: call.id, content: text });
-    }
+        return text;
+      }),
+    );
+    message.tool_calls.forEach((call, index) => messages.push({ role: "tool", tool_call_id: call.id, content: results[index]! }));
   }
   if (!reply) reply = "I ran out of steps before finishing. Tell me which part to continue.";
 
