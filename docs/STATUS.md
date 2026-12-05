@@ -1,182 +1,225 @@
 # Status: the hosted site builder (track A)
 
-Updated 2026-12-05. This is the working state for whoever continues. The
-product and the rules are in `docs/ROADMAP.md`; this file says what exists, where, how to run
-it and what is next.
+Updated 2026-12-05 (after `752c133`). The working state for whoever continues. Product and
+rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was decided, what
+is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
+
+## Next work (agreed direction, not started)
+
+The user's verdict on the first build: fast, but not custom enough. Proposal given, waiting for
+go-ahead and reference sites. In order:
+
+1. **Whole-site preview (bug, do first).** Each preview card shows only its own draft, so the
+   Home preview renders the new page with the OLD look (the theme draft is a separate card).
+   Add one preview of the whole site with every pending draft applied together (EmDash preview
+   tokens are per entry: either a site-wide preview mode in the template, or a preview token
+   that carries several entries). Also explain on the page that the live address shows the
+   template until Publish.
+2. **Section library with built-in GSAP motion.** Several genuinely different variants per
+   section kind: heroes (split, full-bleed, pinned photo reveal, editorial big type), services
+   (cards, list, horizontal scroll, bento), process (sticky scroll story, timeline), stats with
+   counters, galleries, marquee, quotes. GSAP + ScrollTrigger inside the template sections, not
+   per site: loaded only on pages that use them, after first paint, transform/opacity only
+   (CLS 0), content visible without JS, prefers-reduced-motion respected. Keep PSI 98-99.
+3. **Design directions**: 4-6 complete visual systems (type pairing, colour logic, spacing,
+   shapes, image framing, motion personality), e.g. bold editorial, soft friendly, dark
+   luxury, clean corporate, playful colour blocks. Start with two very different ones.
+4. **Design step in the first build** (~10 s): the model picks a direction from the brief and
+   feel, plans each page's sections and order, makes a text logo (SVG wordmark in the
+   direction's fonts; the Fresh Start brief asked for a logo and got none). The parallel
+   writers then fill sections with content from the description and one looked-at photo each.
+   All data, no build: still ~90 s, and releases still upgrade every site.
+
+Diagnosis that led here (site `weareheadless-38cc74`, "Fresh Start Cleaning", built by the user
+as a Clerk customer at 17:20): the build wrote all 3 pages + theme as drafts (cards), nothing was
+published (customer → Publish asks for the plan), so the live workers.dev address showed the
+template with only title/menus changed. The preview had real copy and fitting photos, but the
+same skeleton as every other site (same hero, cards, alternating rows, FAQ, closing banner).
+
+## Open decisions for the user
+
+- **Price** of the one plan (Stripe has a placeholder: 29 USD/month, test mode). Set with
+  `apps/web/scripts/stripe-setup.mjs <cents> <currency>` (prints the new STRIPE_PRICE_ID; update
+  the var in `apps/web/wrangler.jsonc`, redeploy).
+- **weareheadless.com offer page** (reviewed, not changed; page source is not in this repo):
+  sells an agency only. Missing: the self-serve plan and a sign-up link. Outdated: "HelloAda is
+  where you approve it", "Ada, the assistant…" (now app.weareheadless.com + webmaster chat).
+  Website Care $49/mo is undercut by the self-serve plan. Growth $39/$59/$89 distinguish "we
+  tell you" vs "we do it", which means little on hosted sites (the webmaster implements as
+  cards): keep the tiers for outside sites (WordPress/Wix), offer Growth as one add-on for
+  hosted. Everything says "billed yearly"; self-serve should be monthly. Operated $449 and
+  per-piece content still work as human-checked services. Offered to draft new copy.
+- **Unsplash production application**: user applies (we now meet hotlinking, linked credit,
+  download ping). Suggested wording for the "non-automated" rule: owners build their own site
+  with an AI assistant that suggests photos for specific sections; the owner previews every
+  change and publishes; photos hotlinked and credited; previews used only to choose, never
+  stored or used for training. Demo key = 50 req/h (~3 builds).
 
 ## What works today (live on app.weareheadless.com)
 
-A customer's Website page (`/c/<customerId>/opportunities`) offers a hosted site when the
-customer has no site elsewhere (no `platform` or `wix_site` binding).
+1. **Sign-up** (Clerk): /sign-up (email + code), Clerk's own "set up your organisation" step,
+   then the customer is created and lands on its Website page (`/c/<id>/opportunities`).
+   Operator still signs in at /login (password).
+2. **Create my site**: form (name, what you do, where, feel). Online in ~16-20 s: own Worker
+   `wh-site-<id>`, own D1 and R2. Only the platform can run EmDash setup.
+3. **First build** (automatic): code preloads the site; a planner gives a voice + brief per page
+   (~10-16 s); one writer per page (photos + full rewrite) and a look call (theme, motion, menus,
+   tagline, labels matching the plan) run in parallel with low reasoning; a summary call writes
+   the owner's message from what actually happened. 88-123 s from pressing the button.
+4. **Webmaster chat**: every change is a draft card (Preview, Throw away, Publish). It can write
+   code (site CSS, head/body-end HTML, custom sections with module JS, e.g. GSAP).
+5. **Billing**: free to build and preview; Publish / Undo / Restore need the plan for customers
+   (operator exempt) → Stripe Checkout → back with the plan active; "Manage billing" → Stripe
+   portal. Plan note above the chat shows the price or the renewal date.
+6. **Publish / Undo**, "What went live", **Saved versions** (whole-site snapshot before anything
+   goes live; Restore ~5-9 s; Download JSON).
+7. **Open the editor**: one-time code (60 s, single use) → the site's own 8 h session.
+8. **Photos** from Unsplash, hotlinked, sized via Unsplash's CDN, credited with links.
+9. **PageSpeed** (mobile PSI, published florist site): 98-99, LCP 2.1 s, CLS 0, TBT 0, ~250 KiB.
 
-1. **Create my site**: a form (business name, what you do and for whom, where, feel). The site
-   is online in about 17-20 s: own Worker `wh-site-<id>`, own D1 and R2.
-2. **First build**: starts by itself when the site is ready. Code reads the whole site; one
-   short call plans the pages (voice + a brief per page); then one writer per page (photos +
-   rewrite) and one call for theme, motion, menus and tagline run in parallel, with low
-   reasoning; a last call writes the owner's message from what actually happened. Measured
-   88-123 s from pressing "Create my site" (site online ~16 s, build 70-105 s); was ~3.5 min.
-3. **Webmaster chat**: every change is a draft shown as a card (Preview, Throw away,
-   Publish). It can write code: site-wide CSS, head and body-end HTML, and custom sections
-   (HTML + CSS + module JS, so GSAP works). "Publish my site" / "Publish all" on multi-card
-   replies.
-4. **Publish / Undo** per card, **What went live** history, **Saved versions**: a whole-site
-   snapshot is taken before anything goes live; Restore (saves the current state first) and
-   Download (the JSON file).
-5. **Open the editor**: single sign-on into the site's EmDash admin.
+## Architecture
 
-Tested only on disposable customers (see below). No real customer has a hosted site.
-
-## Architecture in one screen
-
-- **Template** `site/` (Astro 7 + EmDash 1.7 on Workers). Built once, released to R2, uploaded
-  per site. Design is content: pages are blocks, the look is `theme/site`, code is `code/site`,
-  custom sections are block `marketing_custom` (`src/components/blocks/Custom.astro`). Motion
-  levels none / calm / lively are CSS scroll-driven animations in `src/layouts/Base.astro`.
-  Sign-in: ES256 platform token (`src/auth/`), `/wh-sso` for the admin. `src/worker.ts`
-  refuses every write under `/_emdash/api/setup` without a platform administrator token, so
-  only the platform can set up a new site. Schema catch-up route
-  `src/pages/wh-schema-sync.ts`.
-- **Provisioning** `packages/sites/` (plain fetch, runs on the app Worker and in Node):
-  `release.ts` (release layout in R2), `provision.ts` (createSite, uploadSiteScript,
-  syncSiteSchema, deleteSite, siteApi, mintMcpToken), `token.ts`, `cloudflare.ts`.
-- **Admin sign-in** (#24): "Open the editor" makes a one-time code (60 s, jti, `use: "sso"`,
-  `signInCode` in packages/sites); `/wh-sso` accepts it once and sets the site's own 8-hour
-  HttpOnly session (`site/src/auth/session.ts`, HMAC key generated per site in its database).
-  Codes are refused as API credentials.
-- **Accounts (A2, Clerk)**: a customer is a Clerk organisation (binding `clerk_org`, migration
-  0010). Sign-up at /sign-up (email + code; Clerk's own "set up your organisation" step), then
-  `lib/accounts.ts` creates the customer on first arrival. `readSession` = operator password
-  cookie, else Clerk (`src/proxy.ts`, bare `clerkMiddleware`; OpenNext calls Node middleware
-  experimental, it works). The Clerk instance is HelloAda's (this app replaces HelloAda);
-  organisations were switched on there. Automated tests use Clerk testing tokens
-  (`/home/admin/shot/signup.mjs`, `billing-e2e.mjs`, `publish-as-user.mjs`).
-- **Billing (A2, Stripe)**: free to build and preview; publish, undo and restore need an active
-  subscription (operator exempt): `lib/billing.ts` sends the customer to Checkout, the webhook
-  `/api/stripe/webhook` and the Checkout return record it in `subscriptions` (migration 0009),
-  "Manage billing" opens Stripe's portal. Secrets STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET;
-  var STRIPE_PRICE_ID. Sandbox "We Are Headless sandbox".
-- **App** `apps/web/` (Next 16 on OpenNext/Workers):
-  - `src/lib/sites.ts`: create (waitUntil + step on the `sites` row), MCP token sealed with
-    `SITE_TOKEN_KEY`, editor link.
-  - `src/lib/webmaster.ts`: `runLoop` (one tool loop, used by everything), `webmasterTurn`
-    (chat) and `firstBuildTurn` (plan → parallel page writers + look → summary). Tools = the
-    site's EmDash MCP (allowlist `WEBMASTER_TOOLS`; the look step adds `menu_set_items`,
-    `settings_update`) + photo tools. An image field set to `{"photo_id","alt"}` is copied into
-    the site by code (no separate photo_use round). Calls in one round run in parallel. Cards from touched entries. Logs one line per tool
-    call (`[webmaster] …`, visible with `wrangler tail`).
-  - `src/lib/llm.ts`: model chain OPENCODE → COMMANDCODE → OPENROUTER (order of
-    `/SOCIAL/configs/llm.env`), DeepSeek V4.1 Flash; exhausted accounts fall through.
-    `thinking: "minimal"` maps to `reasoning_effort: "low"` (Command Code) or
-    `reasoning.effort: "none"` (OpenRouter).
-  - `src/lib/photos.ts`: Unsplash, following its API guidelines: search (previews sent to the
-    model as images, at most 8 per turn: the gateway's limit; after a rate-limit refusal every
-    later call of the turn says photos are unavailable) and photo_use, which pings
-    download_location and returns a value `{ provider: "unsplash", meta: { raw, photographer,
-    photographerUrl } }`. Photos are hotlinked, never copied; the template's `unsplash` media
-    provider (`site/src/media/unsplash.ts`) sizes them through Unsplash's CDN (srcset), and
-    `site/src/components/PhotoCredit.astro` shows the linked credit with utm parameters.
-  - `src/lib/site-publish.ts`: publish / undo (restores `live_before` revision or unpublishes) /
-    discard; `site_publishes`.
-  - `src/lib/snapshots.ts`: whole-site snapshot JSON in bucket `wh-site-snapshots`
-    (`<siteId>/<time>.json`), `site_snapshots`; restore reads once (in parallel), reuses the
-    pre-restore snapshot as "now" and writes only what differs, in parallel (~5-9 s).
-  - UI: `src/components/your-site.tsx`, `webmaster-chat.tsx`, `chat-form.tsx`,
-    `action-button.tsx`, `auto-start.tsx`, `refresh-while.tsx`;
-    actions in `src/app/c/[customerId]/opportunities/site-actions.ts`; snapshot download route
-    `src/app/c/[customerId]/snapshots/[snapshotId]/route.ts`.
-- **Platform D1** migrations 0004-0008: `sites`, `chat_messages`, `model_usage`,
-  `site_publishes`, `site_snapshots`, `sites.brief`/`brief_used_at`.
+- **Template** `site/` (Astro 7 + EmDash 1.7 on Workers), released once to R2, uploaded per site.
+  Design is content: pages are blocks (`src/components/blocks/*`, `MarketingBlocks.astro`), look
+  is `theme/site` (`src/utils/theme.ts`), code is `code/site` (`src/utils/code.ts`), custom
+  sections are block `marketing_custom` (`blocks/Custom.astro`). Motion none/calm/lively = CSS
+  scroll-driven animations in `src/layouts/Base.astro`. CSS inlined (`build.inlineStylesheets`).
+  - `src/worker.ts`: EmDash's Worker + guard: writes under `/_emdash/api/setup` need a platform
+    admin token.
+  - `src/auth/weareheadless.ts`: platform ES256 token in header (API; `use: "sso"` codes refused)
+    or the site session cookie. `src/auth/session.ts`: `wh_session` HMAC cookie, key generated
+    per site in its DB (option `weareheadless:session-key`), used codes in
+    `weareheadless:sso-used`. `src/pages/wh-sso.ts`: accepts a code once.
+  - `src/media/unsplash.ts`: media provider "unsplash" (value has no `src`; base URL in
+    `meta.raw`, because EmDash renders any value with a src as-is), imgix params
+    `auto=format,compress&q=40`, srcset via getSrc. `src/components/PhotoCredit.astro` + global
+    `.photo-credit` styles (overlay variant on hero/split/CTA). Hero `sizes` 150vw on phones.
+  - `src/pages/wh-schema-sync.ts`: additive schema catch-up after a release.
+- **Provisioning** `packages/sites/`: `release.ts`, `provision.ts` (createSite, uploadSiteScript,
+  syncSiteSchema, deleteSite, siteApi, mintMcpToken; runSetup sends the platform token),
+  `token.ts` (siteToken, `signInCode`), `cloudflare.ts`; scripts `release.mjs`,
+  `update-sites.mjs`, `create-site.mjs`.
+- **App** `apps/web/` (Next 16.3 on OpenNext 1.20 / Workers):
+  - Auth: `src/proxy.ts` (bare `clerkMiddleware`; OpenNext warns Node middleware is
+    experimental, it works), `src/lib/auth.ts` (`readSession`: operator cookie, else Clerk
+    userId + active org → customer), `src/lib/accounts.ts` (org → customer, created on first
+    arrival with binding `clerk_org`; `emailOf` for the editor identity), `src/lib/session.ts`
+    (`canSee`, the only access rule). Pages `app/sign-in`, `app/sign-up`, `app/start`; layout
+    wraps `ClerkProvider`, customers get `UserButton`.
+  - Billing: `src/lib/billing.ts` (stripe(), canGoLive, checkoutUrl, portalUrl,
+    applySubscription, recordCheckout, verifyWebhook), `app/api/stripe/webhook/route.ts`,
+    `components/plan-note.tsx`; gate `requireLive` in `site-actions.ts` (`goesLive` on
+    publish, publishAll, restore, undo); `scripts/stripe-setup.mjs` (plan by lookup key
+    `weareheadless_site_monthly`, webhook, portal; idempotent).
+  - Webmaster: `src/lib/webmaster.ts` (`runLoop`, `webmasterTurn`, `firstBuildTurn`: preload →
+    plan → parallel writers + look → summary; `{photo_id, alt}` in an image field is resolved
+    by code; writers own their page and get a fresh `_rev`), `src/lib/llm.ts` (chain OPENCODE →
+    COMMANDCODE → OPENROUTER, DeepSeek V4.1 Flash; `thinking: "minimal"`), `src/lib/photos.ts`
+    (search with image previews, max 8 images/turn; photo_use returns the unsplash value and a
+    sized src + credit_html for custom sections; rate limit → "photos unavailable" for the rest
+    of the turn).
+  - Sites/publish/snapshots: `src/lib/sites.ts`, `site-publish.ts`, `snapshots.ts` (parallel
+    read, reuse pre-restore snapshot, write only differences).
+  - UI: `components/your-site.tsx`, `webmaster-chat.tsx`, `plan-note.tsx`, `action-button.tsx`,
+    `auto-start.tsx`, `refresh-while.tsx`; actions `app/c/[customerId]/opportunities/site-actions.ts`.
+- **Platform D1** (`headless-platform`) migrations 0004-0010: sites, chat_messages, model_usage,
+  site_publishes, site_snapshots, brief, `subscriptions` (0009), bindings rebuilt with
+  `clerk_org` (0010).
 
 ## Commands
 
-Node 22 at `/home/admin/.local/bin`. All from `/home/admin/headless-platform`.
+Node 22 at `/home/admin/.local/bin`. From `/home/admin/headless-platform`.
 
 ```bash
-# Template change → every site
+# Template change → every site (template first when the app starts relying on it)
 cd site && npm run build && cd ..
 set -a; . /SOCIAL/configs/cloudflare.env; set +a
-node packages/sites/scripts/release.mjs                       # store build + make empty.sql, promote
+node packages/sites/scripts/release.mjs
 set -a; . /SOCIAL/configs/cloudflare-sites.env; set +a
 PLATFORM_SIGNING_KEY_FILE=/home/admin/.platform-site-signing-key.json \
-  node packages/sites/scripts/update-sites.mjs [siteId ...]   # upload + additive schema sync
+  node packages/sites/scripts/update-sites.mjs [siteId ...]   # Cloudflare 500s happen: retry that site
 
-# Timed creation on a disposable site
-PLATFORM_SIGNING_KEY_FILE=... node packages/sites/scripts/create-site.mjs <id> "<title>" --delete
-
-# App
+# App (NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY must be in the build env)
+export NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$(grep -oP '^NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=\K.*' /SOCIAL/configs/clerk.env | tr -d "\"'")
 cd apps/web && npx tsc --noEmit -p . && npx next build --webpack && npx opennextjs-cloudflare build && cd ../..
-npx wrangler deploy --config apps/web/wrangler.jsonc          # with cloudflare.env loaded
+npx wrangler deploy --config apps/web/wrangler.jsonc        # cloudflare.env loaded, vars exported
 # then re-enable workers.dev: POST accounts/{id}/workers/scripts/headless-platform/subdomain {"enabled":true}
 npx wrangler d1 migrations apply headless-platform --remote --config apps/web/wrangler.jsonc
+
+# PageSpeed (CrawlSEO's key; never print it)
+PSI_KEY=$(grep -oP '^GOOGLE_PAGESPEED_KEY=\K.*' /SEO/.env.local) → runPagespeed?strategy=mobile&key=…
 ```
 
 Push: `GIT_SSH_COMMAND="ssh -i /home/admin/.ssh/github_weareheadless_ed25519 -o IdentitiesOnly=yes" git push origin main`;
 commit with `-c user.name=Ben -c user.email=noreply@weareheadless.com`.
 
-Browser checks: scripts in `/home/admin/shot/` (Playwright; `PW` = `OPERATOR_PASSWORD` from
-`/home/admin/.platform-secrets.local`, `CUST=<customerId>`, `OUT=<dir>`): `two-minutes.mjs`
-(form → build → publish), `chat.mjs` (`MSG=`), `publish-all.mjs`, `restore2.mjs`,
-`preview-full.mjs`, `preview-scroll.mjs`. After clicking an action button, wait for the POST
-response (`waitForResponse`), not `waitForLoadState`, which returns at once.
+**Browser tests** `/home/admin/shot/` (Playwright). Operator scripts: `PW` = OPERATOR_PASSWORD
+from `/home/admin/.platform-secrets.local`, `CUST=`, `OUT=`: `two-minutes.mjs` (fresh site:
+reset with deleteSite + delete rows, wait 65 s for R2 name cooldown), `chat.mjs` (`MSG=`),
+`publish-all.mjs`, `restore2.mjs`, `restore-nth1.mjs`, `sso.mjs`. Customer scripts (Clerk
+testing tokens via `@clerk/testing`, env CLERK_PUBLISHABLE_KEY + CLERK_SECRET_KEY):
+`signup.mjs`, `billing-e2e.mjs` (sign-up → site → Publish → Checkout), `pay-existing.mjs`
+(Checkout for a customer; fields are in iframes, search all frames), `publish-as-user.mjs`
+(sign in with a Clerk sign-in token). Wait for the action's POST response, not load state;
+Clerk pages never reach networkidle (use "load"). Helpers in the session scratchpad
+(`run-build.sh`, `deploy-and-reset.sh`, `psi.sh`) are not durable.
 
-## Credentials and secrets (never print them)
+## Credentials (never print them)
 
-- App Worker secrets: `CLOUDFLARE_SITES_TOKEN`, `SITE_SIGNING_JWK`, `SITE_TOKEN_KEY`,
-  `OPENCODE`, `COMMANDCODE`, `OPENROUTER`, `UNSPLASH_ACCESS_KEY` (+ existing ones). Var
-  `CLOUDFLARE_ACCOUNT_ID`. R2 bindings `SITE_RELEASES`, `SITE_SNAPSHOTS`.
-- Box: `/SOCIAL/configs/cloudflare.env` (deploy token "atelier-harmonie-deploy", has KV),
-  `/SOCIAL/configs/cloudflare-sites.env` (token "weareheadless-sites": Workers, D1, R2, KV),
-  `/SOCIAL/configs/llm.env`, Unsplash key in `/SOCIAL/configs/editorial.env`,
-  platform signing key `/home/admin/.platform-site-signing-key.json` (kid `wh-site-1`),
-  GitHub `/SOCIAL/configs/github.env` (`GITHUB_PROJECTS_TOKEN`).
-- site-agent's token (`/SOCIAL/site-agent/.env`) can manage account API tokens; it was used
-  to add KV to the deploy token and to create `weareheadless-sites`.
+- App Worker secrets: CLOUDFLARE_SITES_TOKEN, SITE_SIGNING_JWK, SITE_TOKEN_KEY, OPENCODE,
+  COMMANDCODE, OPENROUTER, UNSPLASH_ACCESS_KEY, CLERK_SECRET_KEY, STRIPE_SECRET_KEY,
+  STRIPE_WEBHOOK_SECRET, SESSION_SECRET, OPERATOR_PASSWORD_HASH. Vars: CLOUDFLARE_ACCOUNT_ID,
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, STRIPE_PRICE_ID. R2: SITE_RELEASES, SITE_SNAPSHOTS.
+- Box: `/SOCIAL/configs/cloudflare.env`, `cloudflare-sites.env`, `llm.env`, `editorial.env`
+  (Unsplash), `clerk.env` (dev instance `integral-cub-9629`, shared with HelloAda),
+  `stripe.env` (keys named `private`/`secret`, sandbox "We Are Headless sandbox", MX),
+  `github.env`; platform signing key `/home/admin/.platform-site-signing-key.json`.
+- Clerk MCP connection in chat is unauthorised; use the Backend API with the secret key (orgs
+  were enabled via `PATCH /v1/instance/organization_settings`).
 
-## Disposable sites (all safe to break or delete)
+## Side effects to remember
 
-`wh-site-proof-a`, `proof-c`, and customers `wh-test-bakery`, `wh-test-florist`,
-`wh-test-fleurs`, `wh-test-surf`, and Clerk test customers `clerk-test-bakery-*` (rows in platform `customers`, sites on
-`https://wh-site-<id>.weareheadless.workers.dev`). Current release `79dd714ec71b`. Photos placed before it on the test sites are still copies in
-their media libraries (only disposable sites have them). Delete a
-site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its rows.
+- Enabling organisations in the shared Clerk instance makes Clerk ask every signing-in user,
+  HelloAda's included, to set up an organisation (accepted: weareheadless replaces HelloAda).
+- Stripe webhook endpoint `https://app.weareheadless.com/api/stripe/webhook` (4 events); its
+  secret exists only as the Worker secret (roll in Stripe if needed).
 
-## Known gaps, in the order I would take them
+## Disposable sites (safe to break or delete)
 
-1. **First build 70-105 s** (target met, with variance from the gateway's speed). The critical
-   path is the longest page's writer (one ~2-4k-token update). Further cut: split the home page
-   writer by sections.
-2. **Unsplash demo key: 50 requests/hour** (about 3 builds). Hotlinking, linked attribution
-   and the download ping now meet their technical guidelines; the user applies for production
-   (5,000/hour), describing the AI selection with human preview (their "non-automated" rule).
-3. **OpenCode balance is empty**: every call tries it first (0.2 s). Command Code answers.
-   Command Code and OpenCode report no cost, so `model_usage.cost_usd` is null for them.
-5. **Live page ~1.4 s stale after a publish** (measured). Fine; don't verify sooner.
-7. Template migrations: EmDash 1.7's D1 adapter takes a row lock and waits for a concurrent
-   migrator, so concurrent first requests after an update are safe. A lock left by an instance
-   that died mid-migration shows as a FAILED schema sync in update-sites; release it by hand
-   (EmDash docs, "release a stuck migration lock").
-9. PageSpeed (#22): PSI mobile 98-99 on a published site (LCP 2.1 s, CLS 0 with lively motion,
-   TBT 0, ~250 KiB). Left: "Improve image delivery" still estimates ~20 KiB on a very busy
-   photo at AVIF quality 40; HTML is rendered per request (no Workers Cache yet; TTFB ~0.7 s
-   from this box). PSI key: GOOGLE_PAGESPEED_KEY in /SEO/.env.local (CrawlSEO's).
-10. Custom domains (A3). Stripe is in test mode with a placeholder price ($29 USD/month): set
-    the real price with `apps/web/scripts/stripe-setup.mjs <cents> <currency>` and update
-    STRIPE_PRICE_ID; going live needs Stripe live keys and a live webhook.
+`proof-a`, `proof-c`, customers `wh-test-bakery`, `wh-test-florist`, `wh-test-fleurs`
+(published, Fleurs version, used for PSI), `wh-test-surf`, Clerk test customers
+`clerk-test-bakery-d99f17` (no site), `-e7b08d` (site, Stripe customer, no subscription),
+`-eda2e9` (site published, active test subscription). The user's own `weareheadless-38cc74`
+(Fresh Start Cleaning, drafts only) is theirs: don't delete. Sites at
+`https://wh-site-<id>.weareheadless.workers.dev`; current template release `79dd714ec71b`.
+Older test sites still hold copied (non-hotlinked) photos.
 
-GitHub issues closed in this track: #21, #28, #29, #31. Open with notes: #22, #24, #26, #27, #30.
-Pending suggestions not acted on: redirect Susi's dead article slugs (Wix write, needs
-approval), expiry rule for 106 approved-not-made Susi social ideas, rotate the GitHub PAT in
+## Known gaps
+
+1. Whole-site preview missing (see Next work 1).
+2. Same layout for every business (Next work 2-4).
+3. Unsplash demo limit (user applies).
+4. OpenCode balance empty (calls fall through to Command Code; cost_usd null for both).
+5. PSI "Improve image delivery" still ~20 KiB on very busy photos at q40; no HTML caching
+   (Workers Cache) yet, TTFB ~0.7 s.
+6. A stuck EmDash migration lock (instance died mid-migration) shows as FAILED in
+   update-sites; release by hand. Concurrent migrations are otherwise safe (row lock).
+7. Live page ~1.4 s stale after publish (fine).
+8. Custom domains (A3); Stripe live mode (live keys, live webhook, real price).
+
+GitHub issues closed: #21, #28, #29, #31 (and #24 done in `840ca5d`, #22 mostly). Open: #22
+(rest), #26, #27, #30, #4/#5 done in code (`752c133`) but not closed on GitHub.
+Pending suggestions not acted on: redirect Susi's dead article slugs (needs approval), expiry
+rule for 106 approved-not-made Susi social ideas, rotate the GitHub PAT in
 `/home/admin/ghbuild/site`, narrow site-agent's token.
 
 ## Rules that hold
 
-- We hold no site state: content, revisions and media live in the site. We keep the
-  conversation, the publish record and snapshots (backups), and run no build or shell for a
-  customer.
-- Every change is a draft until the person presses Publish. Exception: menus and tagline in
-  the first build, when nothing real is live.
+- We hold no site state: content, revisions, media live in the site. We keep the conversation,
+  publish record, snapshots, subscriptions; run no build or shell for a customer.
+- Every change is a draft until Publish. Exception: menus and tagline in the first build.
 - The webmaster never invents business facts, not even placeholders.
-- One app, many tenants: nothing per customer except identity (site id) and isolation (D1,
-  R2). Template changes reach every site through release + update-sites.
-- Test on disposable customers only.
+- One app, many tenants: per customer only identity (site id, Clerk org, Stripe customer) and
+  isolation (D1, R2). Template changes reach every site through release + update-sites.
+- Never spend money silently on a customer's behalf; customer MCP tokens read-only.
+- Test on disposable customers only; don't bypass bot protection (use Clerk testing tokens).
