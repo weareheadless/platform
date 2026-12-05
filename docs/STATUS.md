@@ -16,10 +16,11 @@ the update architecture and connectors. Where each stands:
 | A1 The loop (#26 chat tools, #27 chat panel, #30 two-minute start) | Done and live (changes go live with Undo instead of drafts/Publish). Close the issues. |
 | A2 Accounts and billing (#4 Clerk, #5 Stripe) | Done in code and live. Left: the real price, Stripe live mode. Close the issues. |
 | A3 #32 Custom domains | **Not built.** It is the only thing customers pay for. Goes with Workers for Platforms (one router, custom hostnames). |
-| A3 #33 Search Console + CrawlSEO automatically | Not built. |
+| A3 #33 Search Console + GA4 + CrawlSEO | Not built. Decided: Search Console and GA4 are connected **through CrawlSEO** (it owns those connections); the app gets one CrawlSEO API connector and shows its data: opportunities, analytics, PSI results, crawl state. No direct Google connection in the app. |
 | A3 #23 Shop opt-in | Replaced: design packs show products with Stripe Payment Links (`buy_url`); becomes the Stripe connector (owner's account, Stripe Connect). |
 | A3 #24 SSO to the editor | Done (one-time code). Summaries part not built. |
 | Design packs (added) | Five designs merged on main; platform side committed. **Not released, not deployed** (see "To ship"). |
+| Workers for Platforms | User subscribed 2026-12-05; migration starts with step 3. |
 | Update architecture (added) | Decided; prototype proven on branch `spike/engine-site-split`. Not built for real. |
 | Connectors + shared Mailflare (added) | Decided. Not started. |
 | B Growth for any site (#1-#3, #6-#18, #20) | Not touched in this track (MCP, WordPress/Wix, newsletter, articles, CrawlSEO gate). |
@@ -27,7 +28,8 @@ the update architecture and connectors. Where each stands:
 Recommended order: (1) ship the design packs (finished work, nothing customer-facing yet); (2)
 engine/front split for real, so every later release is safe; (3) Workers for Platforms with
 custom domains (A3 #32, makes the plan worth paying for); (4) events v1 + hub + shared Mailflare
-(forms to inbox, booking page); (5) Stripe connector, Google reviews, Search Console (#33);
+(forms to inbox, booking page); (5) Stripe connector, Google reviews, CrawlSEO connector (Search Console + GA4 through CrawlSEO;
+opportunities, analytics, PSI, crawl state in the app; #33);
 (6) price + Stripe live mode before the first real customer.
 
 ## Decided architecture (2026-12-05; any change here becomes legacy, so change it deliberately)
