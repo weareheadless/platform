@@ -1,0 +1,33 @@
+---
+/**
+ * A round sticker: words set around a circle (repeated to fill it) and a hand-drawn star in
+ * the middle. It spins slowly unless the visitor prefers reduced motion. Decorative: the
+ * words are hidden from screen readers, so never put information only in a sticker.
+ */
+type Props = { text?: string | null; tone?: "sun" | "brand" | "green" | "ink"; class?: string; spin?: boolean };
+const { text, tone = "sun", class: className, spin = true } = Astro.props;
+const words = (text ?? "").trim();
+const id = `he-s-${Math.random().toString(36).slice(2, 9)}`;
+// The circle is 2πr = 2π·37 ≈ 232 units long; repeat the words (with stars between) until
+// they nearly fill it, then let textLength spread them evenly all the way round.
+const unit = words ? `${words.toUpperCase()} ✦ ` : "";
+const repeats = unit ? Math.max(1, Math.min(4, Math.floor(34 / unit.length))) : 0;
+const ring = unit.repeat(repeats);
+const size = ring ? Math.max(6.2, Math.min(10, 232 / (ring.length * 0.66))) : 0;
+---
+
+<span class:list={["he-sticker", `he-sticker--${tone}`, { "he-sticker--spin": spin }, className]} aria-hidden="true">
+	<svg viewBox="0 0 100 100" width="100" height="100">
+		<circle cx="50" cy="50" r="48" class="he-sticker__disc" />
+		<circle cx="50" cy="50" r="44.5" class="he-sticker__rim" />
+		{ring && (
+			<g class="he-sticker__ring">
+				<path id={id} d="M50,50 m-37,0 a37,37 0 1,1 74,0 a37,37 0 1,1 -74,0" fill="none" />
+				<text font-size={size.toFixed(2)}>
+					<textPath href={`#${id}`} textLength="230" lengthAdjust="spacing">{ring}</textPath>
+				</text>
+			</g>
+		)}
+		<path class="he-sticker__star" d="M50 33.5c1.6 7.4 3.4 10.2 10.9 12.1-7.3 2.2-9.3 4.9-10.9 12.4-1.9-7.6-3.9-10.3-11.2-12.3 7.4-1.8 9.5-4.6 11.2-12.2z" />
+	</svg>
+</span>

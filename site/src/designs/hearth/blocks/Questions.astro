@@ -1,0 +1,27 @@
+---
+/** Questions from the Questions collection: the heading stays put on wide screens while the
+ * chunky, rounded answers open beside it. */
+import { entriesOf } from "../../../utils/collections";
+import { toParagraphs } from "../../../utils/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const faqs = await entriesOf("faqs");
+---
+
+{faqs.length > 0 && (
+	<section id={value.anchor_id || undefined} class="he-section he-band he-band--paper he-faq">
+		<header class="he-faq__head">
+			{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+			{value.headline && <h2 class="he-h2" data-he-rise>{value.headline}</h2>}
+			{value.text && <p class="he-lede">{value.text}</p>}
+		</header>
+		<div class="he-faq__list">
+			{faqs.map((faq, index) => (
+				<details class="he-q" name="he-faq" open={index === 0}>
+					<summary><span>{faq.data.title}</span><span class="he-q__icon" aria-hidden="true"></span></summary>
+					<div class="he-q__answer">{toParagraphs(faq.data.answer ?? "").map((p) => <p>{p}</p>)}</div>
+				</details>
+			))}
+		</div>
+	</section>
+)}

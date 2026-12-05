@@ -1,0 +1,58 @@
+---
+/** The opening: a chunky headline whose second part is coloured and hand-underlined, a photo
+ * in an oven-arch frame (the page's LCP), a spinning sticker and the opening line. */
+import { Image } from "emdash/ui";
+import Arrow from "../parts/Arrow.astro";
+import Star from "../parts/Star.astro";
+import Sticker from "../parts/Sticker.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const secondaryKind = String(value.secondary_url ?? "").startsWith("tel:") ? "phone" : String(value.secondary_url ?? "").startsWith("mailto:") ? "mail" : "arrow";
+---
+
+<section id={value.anchor_id || undefined} class:list={["he-hero", { "he-hero--bare": !value.image }]} data-he-hero>
+	<div class="he-hero__copy">
+		{value.eyebrow && <p class="he-tag">{value.eyebrow}</p>}
+		<h1 class="he-hero__title he-h1">
+			<span class="he-hero__line" data-he-pop>{value.headline}</span>
+			{value.headline_accent && (
+				<>
+					{" "}
+					<span class="he-hero__accent" data-he-pop>
+						<span>{value.headline_accent}</span>
+						<svg class="he-scribble" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 15c40-8 78-10 118-7 34 2.5 62 6 96 4 26-1.6 50-5 78-9" pathLength="1" /></svg>
+					</span>
+				</>
+			)}
+		</h1>
+		{value.text && <p class="he-hero__text">{value.text}</p>}
+		{(value.cta_label || value.secondary_label) && (
+			<div class="he-actions">
+				{value.cta_label && (
+					<a class="he-btn he-btn--brand he-btn--lg" href={value.cta_url || "#"}>
+						<span>{value.cta_label}</span>
+						<Arrow />
+					</a>
+				)}
+				{value.secondary_label && (
+					<a class="he-btn he-btn--outline he-btn--lg" href={value.secondary_url || "#"}>
+						<span>{value.secondary_label}</span>
+						<Arrow kind={secondaryKind} />
+					</a>
+				)}
+			</div>
+		)}
+		{value.hours_line && <p class="he-hero__hours"><span class="he-live" aria-hidden="true"></span>{value.hours_line}</p>}
+	</div>
+	{value.image && (
+		<div class="he-hero__art">
+			<div class="he-hero__back" aria-hidden="true"></div>
+			<div class="he-arch he-hero__frame">
+				<Image image={value.image} alt={value.image.alt ?? ""} width={1100} height={1400} sizes="(max-width: 900px) 92vw, 42vw" class="he-hero__img" loading="eager" fetchpriority="high" />
+			</div>
+			{value.sticker && <Sticker text={value.sticker} tone="sun" class="he-hero__sticker" />}
+			<Star class="he-hero__star he-hero__star--a" />
+			<Star class="he-hero__star he-hero__star--b" kind="spark" />
+		</div>
+	)}
+</section>

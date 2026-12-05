@@ -1,0 +1,546 @@
+[
+	{
+		"slug": "hearth_hero",
+		"label": "Hearth · Hero",
+		"description": "The opening: a big warm headline with a coloured, hand-underlined second line, a photo in an oven-arch frame and a spinning sticker. Carries the page title.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label (e.g. Neighbourhood bakery · since 2009)",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline, first part (2 to 4 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "headline_accent",
+						"label": "Headline, second part in colour (1 to 3 words)",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Photo (portrait works best)",
+						"type": "image",
+						"required": true
+					},
+					{
+						"slug": "hours_line",
+						"label": "Short opening line (e.g. Open Tuesday to Sunday, 7am to 6pm)",
+						"type": "string"
+					},
+					{
+						"slug": "sticker",
+						"label": "Sticker text, around the circle (2 to 5 words)",
+						"type": "string"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_label",
+						"label": "Second button text (e.g. Call us)",
+						"type": "string"
+					},
+					{
+						"slug": "secondary_url",
+						"label": "Second button link (e.g. tel:+15550100)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_ribbon",
+		"label": "Hearth · Curved ribbon",
+		"description": "A short line of text that travels along a curved band as visitors scroll, with two spinning stickers.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "text",
+						"label": "Ribbon text (3 to 8 words; it repeats)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "sticker_1",
+						"label": "First sticker (1 to 3 words)",
+						"type": "string"
+					},
+					{
+						"slug": "sticker_2",
+						"label": "Second sticker (1 to 3 words)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_deck",
+		"label": "Hearth · Offerings deck",
+		"description": "Products & services as big tilted cards that stack on top of each other while scrolling: photo, name, one sentence and price.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "limit",
+						"label": "How many (5 looks best)",
+						"type": "integer"
+					},
+					{
+						"slug": "link_label",
+						"label": "Link under the deck (e.g. See the whole menu)",
+						"type": "string"
+					},
+					{
+						"slug": "link_url",
+						"label": "Link (e.g. /visit#menu)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_story",
+		"label": "Hearth · Story",
+		"description": "The people behind the place: a photo in an arch with a round detail photo, a short story, a signature and up to three small facts.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "body",
+						"label": "Story (two short paragraphs, blank line between)",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Large photo",
+						"type": "image",
+						"required": true
+					},
+					{
+						"slug": "image_small",
+						"label": "Small round photo",
+						"type": "image"
+					},
+					{
+						"slug": "signature",
+						"label": "Signature (a first name or 'the team')",
+						"type": "string"
+					},
+					{
+						"slug": "facts",
+						"label": "Small facts",
+						"type": "repeater",
+						"validation": {
+							"minItems": 0,
+							"maxItems": 3,
+							"subFields": [
+								{
+									"slug": "value",
+									"label": "Big value (e.g. 4am, 36 h, 3rd)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "label",
+									"label": "What it means (2 to 6 words)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_snapshots",
+		"label": "Hearth · Snapshots",
+		"description": "A pin board of tilted photos with short captions: the place, the counter, the details.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "items",
+						"label": "Photos",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 3,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "image",
+									"label": "Photo",
+									"type": "image",
+									"required": true
+								},
+								{
+									"slug": "caption",
+									"label": "Caption (2 to 5 words)",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_banner",
+		"label": "Hearth · Banner",
+		"description": "A big coloured invitation with one button and a spinning sticker (orders, bookings, catering).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (3 to 8 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences (a blank line starts a small note in the right column)",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "sticker",
+						"label": "Sticker text (1 to 3 words)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_menu",
+		"label": "Hearth · Menu",
+		"description": "The whole Products & services collection as a printed menu: names, dotted leaders and prices.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Small print under the menu (e.g. allergens, prices include tax)",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_questions",
+		"label": "Hearth · Questions",
+		"description": "Questions and answers from the Questions collection.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_visit",
+		"label": "Hearth · Visit us",
+		"description": "Address with a directions link, opening hours (with an open-now badge), click-to-call phone and email, beside a photo of the place. Each line disappears when empty. On phones it adds a Call / Directions bar.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "address",
+						"label": "Address",
+						"type": "text"
+					},
+					{
+						"slug": "hours",
+						"label": "Opening hours (one line per day or range, e.g. Tuesday to Friday: 7am – 6pm)",
+						"type": "text"
+					},
+					{
+						"slug": "phone",
+						"label": "Phone",
+						"type": "string"
+					},
+					{
+						"slug": "email",
+						"label": "Email",
+						"type": "string"
+					},
+					{
+						"slug": "image",
+						"label": "Photo of the place",
+						"type": "image"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "hearth_page_hero",
+		"label": "Hearth · Page hero",
+		"description": "A compact page opening: headline with a coloured second part, one sentence and a photo in an arch. Carries the page title.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline, first part",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "headline_accent",
+						"label": "Headline, second part in colour",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Photo",
+						"type": "image"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Button link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#menu)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	}
+]

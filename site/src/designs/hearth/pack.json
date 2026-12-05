@@ -1,0 +1,765 @@
+{
+	"theme": {
+		"motion": "none"
+	},
+	"tagline": "A neighbourhood bakery and café. Sourdough, pastries and good coffee, every morning.",
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Menu",
+					"url": "/visit#menu"
+				},
+				{
+					"type": "custom",
+					"label": "Our story",
+					"url": "/#story"
+				},
+				{
+					"type": "custom",
+					"label": "Visit",
+					"url": "/visit"
+				},
+				{
+					"type": "custom",
+					"label": "Find us",
+					"url": "/visit#visit",
+					"cssClasses": "button"
+				}
+			]
+		},
+		{
+			"name": "footer_product",
+			"label": "Bakery",
+			"items": [
+				{
+					"type": "custom",
+					"label": "The menu",
+					"url": "/visit#menu"
+				},
+				{
+					"type": "custom",
+					"label": "Cake orders",
+					"url": "/#visit"
+				}
+			]
+		},
+		{
+			"name": "footer_company",
+			"label": "About",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Our story",
+					"url": "/#story"
+				},
+				{
+					"type": "custom",
+					"label": "Visit us",
+					"url": "/visit"
+				}
+			]
+		},
+		{
+			"name": "footer_support",
+			"label": "Help",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Questions",
+					"url": "/visit#questions"
+				},
+				{
+					"type": "custom",
+					"label": "Call us",
+					"url": "tel:+15550142"
+				}
+			]
+		}
+	],
+	"pages": [
+		{
+			"id": "home",
+			"data": {
+				"title": "Home",
+				"content": [
+					{
+						"_type": "hearth_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "Neighbourhood bakery & café",
+						"headline": "Bread worth",
+						"headline_accent": "getting up for",
+						"text": "Sourdough, croissants and good coffee, baked on Linden Street since 2009. Come early for the warm ones.",
+						"image": {
+							"provider": "unsplash",
+							"id": "kU7TkW9FIJY",
+							"previewUrl": "https://images.unsplash.com/photo-1549413468-cd78edb7e75c?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-kU7TkW9FIJY.jpg",
+							"mimeType": "image/jpeg",
+							"width": 1856,
+							"height": 2784,
+							"alt": "Round sourdough loaves dusted with flour on a jute cloth",
+							"caption": "Photo by Maria Orlova on Unsplash",
+							"dominantColor": "#595940",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1549413468-cd78edb7e75c?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0",
+								"photographer": "Maria Orlova",
+								"photographerUrl": "https://unsplash.com/@orlovamaria",
+								"photoUrl": "https://unsplash.com/photos/view-of-baked-bread-on-jute-kU7TkW9FIJY"
+							}
+						},
+						"hours_line": "Open Tuesday to Sunday from 7am",
+						"sticker": "Baked fresh this morning",
+						"cta_label": "See what's baking",
+						"cta_url": "/#menu",
+						"secondary_label": "Call to order",
+						"secondary_url": "tel:+15550142"
+					},
+					{
+						"_type": "hearth_ribbon",
+						"_version": 1,
+						"_key": "ribbon",
+						"text": "Fresh every morning ✦ Open Tuesday to Sunday",
+						"sticker_1": "Since 2009",
+						"sticker_2": "Hot from the oven"
+					},
+					{
+						"_type": "hearth_deck",
+						"_version": 1,
+						"_key": "deck",
+						"eyebrow": "Out of the oven",
+						"headline": "Today, on the counter",
+						"text": "A few favourites from the shelves. The full menu changes a little every season.",
+						"limit": 5,
+						"link_label": "See the whole menu",
+						"link_url": "/visit#menu",
+						"anchor_id": "menu"
+					},
+					{
+						"_type": "hearth_story",
+						"_version": 1,
+						"_key": "story",
+						"eyebrow": "Who bakes it",
+						"headline": "Flour, water, salt and a very early alarm",
+						"body": "We light the oven at four. The sourdough has been rising since the day before yesterday, and the croissant dough has been folded six times.\n\nWe are a family bakery, and the neighbours keep us honest: the same loaf, every day, as good as we can make it.",
+						"image": {
+							"provider": "unsplash",
+							"id": "2uiZDQYTHBM",
+							"previewUrl": "https://images.unsplash.com/photo-1652283321082-72bb2b601abd?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8YmFrZXIlMjBoYW5kcyUyMHNoYXBpbmclMjBkb3VnaHxlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-2uiZDQYTHBM.jpg",
+							"mimeType": "image/jpeg",
+							"width": 5233,
+							"height": 7850,
+							"alt": "Hands shaping a ball of dough on a floured table",
+							"caption": "Photo by Skyler Ewing on Unsplash",
+							"dominantColor": "#260c0c",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1652283321082-72bb2b601abd?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8YmFrZXIlMjBoYW5kcyUyMHNoYXBpbmclMjBkb3VnaHxlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0",
+								"photographer": "Skyler Ewing",
+								"photographerUrl": "https://unsplash.com/@skylerewing",
+								"photoUrl": "https://unsplash.com/photos/a-person-kneading-a-ball-of-dough-on-top-of-a-table-2uiZDQYTHBM"
+							}
+						},
+						"image_small": {
+							"provider": "unsplash",
+							"id": "SEb14_nBjc4",
+							"previewUrl": "https://images.unsplash.com/photo-1732565649629-eb4932a1ec09?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8YmFrZXIlMjBoYW5kcyUyMHNoYXBpbmclMjBkb3VnaHxlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-SEb14_nBjc4.jpg",
+							"mimeType": "image/jpeg",
+							"width": 3410,
+							"height": 5115,
+							"alt": "Flour being sprinkled over baguettes",
+							"caption": "Photo by Maite Paternain on Unsplash",
+							"dominantColor": "#262626",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1732565649629-eb4932a1ec09?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8YmFrZXIlMjBoYW5kcyUyMHNoYXBpbmclMjBkb3VnaHxlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0",
+								"photographer": "Maite Paternain",
+								"photographerUrl": "https://unsplash.com/@maite_paternain",
+								"photoUrl": "https://unsplash.com/photos/a-person-in-an-apron-sprinkling-flour-on-a-table-SEb14_nBjc4"
+							}
+						},
+						"signature": "Mara & the early shift",
+						"facts": [
+							{
+								"value": "4am",
+								"label": "the oven goes on"
+							},
+							{
+								"value": "36 h",
+								"label": "for every sourdough"
+							},
+							{
+								"value": "2009",
+								"label": "on Linden Street"
+							}
+						],
+						"anchor_id": "story"
+					},
+					{
+						"_type": "hearth_snapshots",
+						"_version": 1,
+						"_key": "snapshots",
+						"eyebrow": "Around the bakery",
+						"headline": "A little look inside",
+						"items": [
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "BxsGyQwjwaw",
+									"previewUrl": "https://images.unsplash.com/photo-1556471013-0001958d2f12?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OXx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-BxsGyQwjwaw.jpg",
+									"mimeType": "image/jpeg",
+									"width": 3524,
+									"height": 3375,
+									"alt": "Shelves of loaves with chalk labels and prices",
+									"caption": "Photo by Mae Mu on Unsplash",
+									"dominantColor": "#262626",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1556471013-0001958d2f12?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8OXx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0",
+										"photographer": "Mae Mu",
+										"photographerUrl": "https://unsplash.com/@picoftasty",
+										"photoUrl": "https://unsplash.com/photos/baked-breads-BxsGyQwjwaw"
+									}
+								},
+								"caption": "The bread wall"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "sqkXyyj4WdE",
+									"previewUrl": "https://images.unsplash.com/photo-1623334044303-241021148842?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8Y3JvaXNzYW50JTIwcGFzdHJ5JTIwbW9ybmluZ3xlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-sqkXyyj4WdE.jpg",
+									"mimeType": "image/jpeg",
+									"width": 6000,
+									"height": 4000,
+									"alt": "A tray of freshly baked croissants",
+									"caption": "Photo by Conor Brown on Unsplash",
+									"dominantColor": "#73260c",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1623334044303-241021148842?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MXx8Y3JvaXNzYW50JTIwcGFzdHJ5JTIwbW9ybmluZ3xlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0",
+										"photographer": "Conor Brown",
+										"photographerUrl": "https://unsplash.com/@commonboxturtle",
+										"photoUrl": "https://unsplash.com/photos/a-bunch-of-croissants-that-are-on-a-table-sqkXyyj4WdE"
+									}
+								},
+								"caption": "First tray, 6:40am"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "q7hlaoiKsQo",
+									"previewUrl": "https://images.unsplash.com/photo-1509895468733-11b816ae3a7e?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8bGF0dGUlMjBjb2ZmZWUlMjBjYWZlJTIwdGFibGV8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-q7hlaoiKsQo.jpg",
+									"mimeType": "image/jpeg",
+									"width": 3245,
+									"height": 2163,
+									"alt": "A latte with a heart on a dark wooden table",
+									"caption": "Photo by Lex Sirikiat on Unsplash",
+									"dominantColor": "#260c0c",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1509895468733-11b816ae3a7e?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8bGF0dGUlMjBjb2ZmZWUlMjBjYWZlJTIwdGFibGV8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0",
+										"photographer": "Lex Sirikiat",
+										"photographerUrl": "https://unsplash.com/@pundalex",
+										"photoUrl": "https://unsplash.com/photos/coffee-latte-on-white-ceramic-coffee-cup-q7hlaoiKsQo"
+									}
+								},
+								"caption": "Coffee, made slowly"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "UVNguozJOPE",
+									"previewUrl": "https://images.unsplash.com/photo-1732565729552-994c6af761e3?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-UVNguozJOPE.jpg",
+									"mimeType": "image/jpeg",
+									"width": 4160,
+									"height": 6240,
+									"alt": "Loaves cooling on metal racks",
+									"caption": "Photo by Maite Paternain on Unsplash",
+									"dominantColor": "#262626",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1732565729552-994c6af761e3?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0",
+										"photographer": "Maite Paternain",
+										"photographerUrl": "https://unsplash.com/@maite_paternain",
+										"photoUrl": "https://unsplash.com/photos/a-bunch-of-breads-that-are-on-a-rack-UVNguozJOPE"
+									}
+								},
+								"caption": "Cooling racks"
+							},
+							{
+								"image": {
+									"provider": "unsplash",
+									"id": "H3jp35HOi6Q",
+									"previewUrl": "https://images.unsplash.com/photo-1761853321068-1477c9dfbbdb?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8YmFrZXJ5JTIwc3RvcmVmcm9udCUyMHdpbmRvd3xlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+									"filename": "unsplash-H3jp35HOi6Q.jpg",
+									"mimeType": "image/jpeg",
+									"width": 4000,
+									"height": 6000,
+									"alt": "A bakery counter piled with bread and pastries",
+									"caption": "Photo by Arlind Photography on Unsplash",
+									"dominantColor": "#260c0c",
+									"meta": {
+										"raw": "https://images.unsplash.com/photo-1761853321068-1477c9dfbbdb?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8YmFrZXJ5JTIwc3RvcmVmcm9udCUyMHdpbmRvd3xlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0",
+										"photographer": "Arlind Photography",
+										"photographerUrl": "https://unsplash.com/@arlindphotography",
+										"photoUrl": "https://unsplash.com/photos/bakery-display-with-fresh-bread-and-pastries-H3jp35HOi6Q"
+									}
+								},
+								"caption": "The counter at 8"
+							}
+						]
+					},
+					{
+						"_type": "hearth_banner",
+						"_version": 1,
+						"_key": "banner",
+						"eyebrow": "Birthdays, weddings, Sunday lunch",
+						"headline": "Order a cake, a tart or a big box of pastries",
+						"text": "Tell us the day and how many people. We need two days' notice and will call you back to confirm.\n\nCakes & tarts\nFrom $28\nTwo days' notice",
+						"cta_label": "Call to order",
+						"cta_url": "tel:+15550142",
+						"sticker": "Made to order"
+					},
+					{
+						"_type": "hearth_visit",
+						"_version": 1,
+						"_key": "visit",
+						"eyebrow": "Visit us",
+						"headline": "Come in, the oven's on",
+						"text": "Pull up a stool by the window or take a warm loaf home. Cake orders need two days' notice.",
+						"address": "14 Linden Street\nCorner of Mill Lane",
+						"hours": "Tuesday to Friday: 7am – 6pm\nSaturday & Sunday: 8am – 4pm\nMonday: closed",
+						"phone": "+1 555 0142",
+						"email": "hello@example.com",
+						"image": {
+							"provider": "unsplash",
+							"id": "GGq1li58aJI",
+							"previewUrl": "https://images.unsplash.com/photo-1775210603600-f18ac85541ed?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGJha2VyeSUyMHN0b3JlZnJvbnQlMjB3aW5kb3d8ZW58MXx8fHwxNzk2NDk4MzM1fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-GGq1li58aJI.jpg",
+							"mimeType": "image/jpeg",
+							"width": 4000,
+							"height": 4083,
+							"alt": "A bakery storefront with chairs stacked outside the window",
+							"caption": "Photo by T on Unsplash",
+							"dominantColor": "#262626",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1775210603600-f18ac85541ed?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGJha2VyeSUyMHN0b3JlZnJvbnQlMjB3aW5kb3d8ZW58MXx8fHwxNzk2NDk4MzM1fDA&ixlib=rb-4.1.0",
+								"photographer": "T",
+								"photographerUrl": "https://unsplash.com/@tanyabarrow",
+								"photoUrl": "https://unsplash.com/photos/stacked-chairs-outside-a-french-bakery-storefront-GGq1li58aJI"
+							}
+						},
+						"anchor_id": "visit"
+					}
+				]
+			}
+		},
+		{
+			"id": "visit",
+			"data": {
+				"title": "Visit",
+				"content": [
+					{
+						"_type": "hearth_page_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "Visit & menu",
+						"headline": "Come say",
+						"headline_accent": "hello",
+						"text": "Everything we bake, what it costs and when we're open. If you need something special, give us a call.",
+						"image": {
+							"provider": "unsplash",
+							"id": "H3jp35HOi6Q",
+							"previewUrl": "https://images.unsplash.com/photo-1761853321068-1477c9dfbbdb?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8YmFrZXJ5JTIwc3RvcmVmcm9udCUyMHdpbmRvd3xlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-H3jp35HOi6Q.jpg",
+							"mimeType": "image/jpeg",
+							"width": 4000,
+							"height": 6000,
+							"alt": "A bakery counter piled with bread and pastries",
+							"caption": "Photo by Arlind Photography on Unsplash",
+							"dominantColor": "#260c0c",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1761853321068-1477c9dfbbdb?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8YmFrZXJ5JTIwc3RvcmVmcm9udCUyMHdpbmRvd3xlbnwxfHx8fDE3OTY0OTgzMzV8MA&ixlib=rb-4.1.0",
+								"photographer": "Arlind Photography",
+								"photographerUrl": "https://unsplash.com/@arlindphotography",
+								"photoUrl": "https://unsplash.com/photos/bakery-display-with-fresh-bread-and-pastries-H3jp35HOi6Q"
+							}
+						},
+						"cta_label": "Get directions",
+						"cta_url": "/visit#visit"
+					},
+					{
+						"_type": "hearth_menu",
+						"_version": 1,
+						"_key": "menu",
+						"eyebrow": "The menu",
+						"headline": "Baked here, every morning",
+						"text": "Prices for one. Most things sell out by early afternoon.",
+						"note": "Our kitchen handles wheat, rye, nuts, eggs, milk and sesame. Ask us about any allergy; we're happy to help.",
+						"anchor_id": "menu"
+					},
+					{
+						"_type": "hearth_visit",
+						"_version": 1,
+						"_key": "visit",
+						"eyebrow": "Visit us",
+						"headline": "Come in, the oven's on",
+						"text": "Pull up a stool by the window or take a warm loaf home. Cake orders need two days' notice.",
+						"address": "14 Linden Street\nCorner of Mill Lane",
+						"hours": "Tuesday to Friday: 7am – 6pm\nSaturday & Sunday: 8am – 4pm\nMonday: closed",
+						"phone": "+1 555 0142",
+						"email": "hello@example.com",
+						"image": {
+							"provider": "unsplash",
+							"id": "GGq1li58aJI",
+							"previewUrl": "https://images.unsplash.com/photo-1775210603600-f18ac85541ed?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGJha2VyeSUyMHN0b3JlZnJvbnQlMjB3aW5kb3d8ZW58MXx8fHwxNzk2NDk4MzM1fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+							"filename": "unsplash-GGq1li58aJI.jpg",
+							"mimeType": "image/jpeg",
+							"width": 4000,
+							"height": 4083,
+							"alt": "A bakery storefront with chairs stacked outside the window",
+							"caption": "Photo by T on Unsplash",
+							"dominantColor": "#262626",
+							"meta": {
+								"raw": "https://images.unsplash.com/photo-1775210603600-f18ac85541ed?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTJ8fGJha2VyeSUyMHN0b3JlZnJvbnQlMjB3aW5kb3d8ZW58MXx8fHwxNzk2NDk4MzM1fDA&ixlib=rb-4.1.0",
+								"photographer": "T",
+								"photographerUrl": "https://unsplash.com/@tanyabarrow",
+								"photoUrl": "https://unsplash.com/photos/stacked-chairs-outside-a-french-bakery-storefront-GGq1li58aJI"
+							}
+						},
+						"anchor_id": "visit"
+					},
+					{
+						"_type": "hearth_questions",
+						"_version": 1,
+						"_key": "questions",
+						"eyebrow": "Good to know",
+						"headline": "Questions, answered",
+						"text": "Anything else? Call us, or ask at the counter.",
+						"anchor_id": "questions"
+					}
+				]
+			}
+		}
+	],
+	"collections": {
+		"products": [
+			{
+				"id": "country-sourdough",
+				"data": {
+					"title": "Country sourdough",
+					"summary": "Our house loaf: a 36-hour ferment, a dark blistered crust and a soft, open crumb.",
+					"price": "$9",
+					"image": {
+						"provider": "unsplash",
+						"id": "-ee84xVMlOA",
+						"previewUrl": "https://images.unsplash.com/photo-1675725291010-cb1020860cb2?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash--ee84xVMlOA.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3456,
+						"height": 4608,
+						"alt": "A round sourdough loaf with a dark scored crust on a board",
+						"caption": "Photo by Vicky Ng on Unsplash",
+						"dominantColor": "#260c0c",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1675725291010-cb1020860cb2?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Nnx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0",
+							"photographer": "Vicky Ng",
+							"photographerUrl": "https://unsplash.com/@vickyng",
+							"photoUrl": "https://unsplash.com/photos/a-loaf-of-bread-sitting-on-top-of-a-wooden-cutting-board--ee84xVMlOA"
+						}
+					},
+					"badge": "Daily",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Our house loaf: a 36-hour ferment, a dark blistered crust and a soft, open crumb. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "butter-croissant",
+				"data": {
+					"title": "Butter croissant",
+					"summary": "Rolled by hand over three days, with cultured butter. Crisp outside, honeycomb inside.",
+					"price": "$4.20",
+					"image": {
+						"provider": "unsplash",
+						"id": "a4xoMVKzbak",
+						"previewUrl": "https://images.unsplash.com/photo-1681218079567-35aef7c8e7e4?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8Y3JvaXNzYW50JTIwcGFzdHJ5JTIwbW9ybmluZ3xlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-a4xoMVKzbak.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3000,
+						"height": 2250,
+						"alt": "A golden croissant on a round cork coaster",
+						"caption": "Photo by Vicky Nguyen on Unsplash",
+						"dominantColor": "#d9d9c0",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1681218079567-35aef7c8e7e4?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8Y3JvaXNzYW50JTIwcGFzdHJ5JTIwbW9ybmluZ3xlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0",
+							"photographer": "Vicky Nguyen",
+							"photographerUrl": "https://unsplash.com/@isszvicky25",
+							"photoUrl": "https://unsplash.com/photos/a-croissant-sitting-on-top-of-a-cork-coaster-a4xoMVKzbak"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Rolled by hand over three days, with cultured butter. Crisp outside, honeycomb inside. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "pain-au-chocolat",
+				"data": {
+					"title": "Pain au chocolat",
+					"summary": "The croissant dough again, folded around two bars of dark chocolate.",
+					"price": "$4.80",
+					"image": {
+						"provider": "unsplash",
+						"id": "t7jTtJ9iyUE",
+						"previewUrl": "https://images.unsplash.com/photo-1613929231151-d7571591259e?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8Y3JvaXNzYW50JTIwcGFzdHJ5JTIwbW9ybmluZ3xlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-t7jTtJ9iyUE.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3648,
+						"height": 5472,
+						"alt": "A pain au chocolat beside a croissant",
+						"caption": "Photo by Nicholas Doyle on Unsplash",
+						"dominantColor": "#8c7359",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1613929231151-d7571591259e?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8N3x8Y3JvaXNzYW50JTIwcGFzdHJ5JTIwbW9ybmluZ3xlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0",
+							"photographer": "Nicholas Doyle",
+							"photographerUrl": "https://unsplash.com/@nsdoyle",
+							"photoUrl": "https://unsplash.com/photos/brown-bread-on-white-paper-t7jTtJ9iyUE"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "The croissant dough again, folded around two bars of dark chocolate. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "almond-croissant",
+				"data": {
+					"title": "Almond croissant",
+					"summary": "Yesterday's croissant, filled with almond cream and baked again until it shatters.",
+					"price": "$5.20",
+					"image": {
+						"provider": "unsplash",
+						"id": "123wTsGP4LU",
+						"previewUrl": "https://images.unsplash.com/photo-1586657263857-346c4b712ff5?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fGNyb2lzc2FudCUyMHBhc3RyeSUyMG1vcm5pbmd8ZW58MXx8fHwxNzk2NDk4MzM0fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-123wTsGP4LU.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3635,
+						"height": 4544,
+						"alt": "Almond croissants cooling on a wire rack",
+						"caption": "Photo by mahyar motebassem on Unsplash",
+						"dominantColor": "#a6a6a6",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1586657263857-346c4b712ff5?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fGNyb2lzc2FudCUyMHBhc3RyeSUyMG1vcm5pbmd8ZW58MXx8fHwxNzk2NDk4MzM0fDA&ixlib=rb-4.1.0",
+							"photographer": "mahyar motebassem",
+							"photographerUrl": "https://unsplash.com/@mahyarmotebassem",
+							"photoUrl": "https://unsplash.com/photos/brown-bread-on-blue-and-white-checkered-paper-123wTsGP4LU"
+						}
+					},
+					"badge": "Weekends",
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Yesterday's croissant, filled with almond cream and baked again until it shatters. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "flat-white",
+				"data": {
+					"title": "Flat white",
+					"summary": "A double shot of our seasonal espresso with silky milk. Oat milk at no extra cost.",
+					"price": "$4.50",
+					"image": {
+						"provider": "unsplash",
+						"id": "T3fFz5W0Foc",
+						"previewUrl": "https://images.unsplash.com/photo-1760163178873-7644a924519e?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8bGF0dGUlMjBjb2ZmZWUlMjBjYWZlJTIwdGFibGV8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-T3fFz5W0Foc.jpg",
+						"mimeType": "image/jpeg",
+						"width": 3338,
+						"height": 2504,
+						"alt": "A flat white with latte art on a saucer",
+						"caption": "Photo by nameless 3791 on Unsplash",
+						"dominantColor": "#594026",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1760163178873-7644a924519e?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8NHx8bGF0dGUlMjBjb2ZmZWUlMjBjYWZlJTIwdGFibGV8ZW58MXx8fHwxNzk2NDk4MzM2fDA&ixlib=rb-4.1.0",
+							"photographer": "nameless 3791",
+							"photographerUrl": "https://unsplash.com/@unidentifieduser",
+							"photoUrl": "https://unsplash.com/photos/a-cup-of-coffee-with-latte-art-on-a-saucer-T3fFz5W0Foc"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "A double shot of our seasonal espresso with silky milk. Oat milk at no extra cost. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "baguette-tradition",
+				"data": {
+					"title": "Baguette tradition",
+					"summary": "Long-fermented, baked three times a day, so there is always a warm one.",
+					"price": "$3.80",
+					"image": {
+						"provider": "unsplash",
+						"id": "USg-3Z9T4uY",
+						"previewUrl": "https://images.unsplash.com/photo-1586765501019-cbe3973ef8fa?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-USg-3Z9T4uY.jpg",
+						"mimeType": "image/jpeg",
+						"width": 5056,
+						"height": 3379,
+						"alt": "Two scored loaves on a wooden table",
+						"caption": "Photo by Tommaso Urli on Unsplash",
+						"dominantColor": "#c08c59",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1586765501019-cbe3973ef8fa?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8Mnx8c291cmRvdWdoJTIwYnJlYWQlMjBsb2FmJTIwYmFrZXJ5fGVufDF8fHx8MTc5NjQ5ODMzNHww&ixlib=rb-4.1.0",
+							"photographer": "Tommaso Urli",
+							"photographerUrl": "https://unsplash.com/@tunnuz",
+							"photoUrl": "https://unsplash.com/photos/bread-on-brown-wooden-table-USg-3Z9T4uY"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Long-fermented, baked three times a day, so there is always a warm one. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "seeded-rye",
+				"data": {
+					"title": "Seeded rye",
+					"summary": "Dense, dark and nutty, with sunflower, flax and pumpkin seeds. Keeps for a week.",
+					"price": "$8.50",
+					"image": {
+						"provider": "unsplash",
+						"id": "HJ3tXZpY1Qw",
+						"previewUrl": "https://images.unsplash.com/photo-1547978059-2639fd612c66?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fHNvdXJkb3VnaCUyMGJyZWFkJTIwbG9hZiUyMGJha2VyeXxlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0&w=400&q=60&auto=format&fit=max",
+						"filename": "unsplash-HJ3tXZpY1Qw.jpg",
+						"mimeType": "image/jpeg",
+						"width": 6000,
+						"height": 3375,
+						"alt": "Seeded loaves with a floured crust, close up",
+						"caption": "Photo by DDP on Unsplash",
+						"dominantColor": "#594026",
+						"meta": {
+							"raw": "https://images.unsplash.com/photo-1547978059-2639fd612c66?ixid=M3wxMTAzNTgzfDB8MXxzZWFyY2h8MTF8fHNvdXJkb3VnaCUyMGJyZWFkJTIwbG9hZiUyMGJha2VyeXxlbnwxfHx8fDE3OTY0OTgzMzR8MA&ixlib=rb-4.1.0",
+							"photographer": "DDP",
+							"photographerUrl": "https://unsplash.com/@moino007",
+							"photoUrl": "https://unsplash.com/photos/baked-bread-HJ3tXZpY1Qw"
+						}
+					},
+					"body": [
+						{
+							"_type": "block",
+							"_key": "b1",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s1",
+									"text": "Dense, dark and nutty, with sunflower, flax and pumpkin seeds. Keeps for a week. Baked here every morning; ask at the counter what came out of the oven last."
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"faqs": [
+			{
+				"id": "opening-hours",
+				"data": {
+					"title": "When are you open?",
+					"answer": "Tuesday to Friday from 7am to 6pm, Saturday and Sunday from 8am to 4pm. We're closed on Mondays to rest the ovens (and ourselves)."
+				}
+			},
+			{
+				"id": "orders",
+				"data": {
+					"title": "Can I order a cake or a big batch?",
+					"answer": "Yes. Call us or come by at least two days ahead and tell us the day, the size and any wishes. We call back to confirm."
+				}
+			},
+			{
+				"id": "allergies",
+				"data": {
+					"title": "Do you have gluten-free or nut-free options?",
+					"answer": "We bake with wheat, rye and nuts in one small kitchen, so we can't promise anything is free from them. Ask us and we'll tell you exactly what's in each bake."
+				}
+			},
+			{
+				"id": "delivery",
+				"data": {
+					"title": "Do you deliver?",
+					"answer": "Not yet. Orders can be picked up at the counter, and we'll keep them aside for you until closing time."
+				}
+			}
+		]
+	}
+}
