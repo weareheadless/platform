@@ -2,65 +2,94 @@ import Link from "next/link";
 
 import { ItemCard } from "@/components/item-card";
 import { requireAccess } from "@/lib/auth";
-import { LANE_LABEL, STATE_LABEL, countItems, readItems } from "@/lib/content";
+import { countItems, readItems } from "@/lib/content";
+import { LANES, VIEWS } from "@/lib/plain";
 import { db } from "@/lib/db";
 
 const PER_PAGE = 24;
-const STATES = ["needs_you", "published", "ready", "in_progress", "approved", "failed", "unsent"];
-const LANES = ["social", "articles", "newsletter"];
+const LANE_IDS = ["social", "articles", "newsletter"];
+/** Old links used one state each; they still land on the tab that holds it. */
+const STATE_TO_VIEW: Record<string, string> = {
+  needs_you: "waiting",
+  published: "published",
+  ready: "next",
+  in_progress: "next",
+  approved: "ideas",
+  failed: "problems",
+  unsent: "problems",
+};
 
 export default async function ContentPage({
   params,
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ state?: string; lane?: string; page?: string }>;
+  searchParams: Promise<{ view?: string; state?: string; lane?: string; page?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
-  const state = STATES.includes(query.state ?? "") ? query.state! : "published";
-  const lane = LANES.includes(query.lane ?? "") ? query.lane : undefined;
+  const view = VIEWS.find((entry) => entry.id === (query.view ?? STATE_TO_VIEW[query.state ?? ""])) ?? VIEWS[1]!;
+  const lane = LANE_IDS.includes(query.lane ?? "") ? query.lane : undefined;
   const page = Math.max(1, Number(query.page ?? "1") || 1);
   const scope = customerId === "all" ? null : customerId;
 
   const database = await db();
   const [counts, items] = await Promise.all([
     countItems(database, { customerId: scope, lane }),
-    readItems(database, { customerId: scope, states: [state], lane, limit: PER_PAGE, offset: (page - 1) * PER_PAGE, priority: state === "needs_you" }),
+    readItems(database, {
+      customerId: scope,
+      states: view.states,
+      lane,
+      limit: PER_PAGE,
+      offset: (page - 1) * PER_PAGE,
+      priority: view.id === "waiting",
+    }),
   ]);
-  const total = counts[state] ?? 0;
+  const sum = (states: string[]) => states.reduce((total, state) => total + (counts[state] ?? 0), 0);
+  const total = sum(view.states);
 
   const href = (changes: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
-    for (const [key, value] of Object.entries({ state, lane, ...changes })) if (value) next.set(key, value);
+    for (const [key, value] of Object.entries({ view: view.id, lane, ...changes })) if (value) next.set(key, value);
     return `/c/${customerId}/content?${next.toString()}`;
   };
 
   return (
     <>
-      <h1>Content</h1>
-      <p className="sub">Every post, article and newsletter the lanes made, as it is.</p>
+      <section className="hero hero-small">
+        <h1 className="display-sm">Posts &amp; emails</h1>
+        <p className="lede">Everything we made for you: what went out, what's next, and what needs your eyes.</p>
+      </section>
 
-      <nav className="filters">
-        {STATES.map((value) => (
-          <Link key={value} href={href({ state: value, page: undefined })} aria-current={value === state ? "page" : undefined}>
-            {STATE_LABEL[value]} <span className="count">{counts[value] ?? 0}</span>
-          </Link>
-        ))}
+      <nav className="tabs" aria-label="Show">
+        {VIEWS.map((entry) => {
+          const count = sum(entry.states);
+          return (
+            <Link
+              key={entry.id}
+              href={href({ view: entry.id, page: undefined })}
+              aria-current={entry.id === view.id ? "page" : undefined}
+              data-tone={entry.id === "waiting" && count ? "act" : entry.id === "problems" && count ? "bad" : undefined}
+            >
+              {entry.label}
+              <span className="tab-count">{count}</span>
+            </Link>
+          );
+        })}
       </nav>
-      <nav className="filters small">
+      <nav className="chips" aria-label="Channel">
         <Link href={href({ lane: undefined, page: undefined })} aria-current={!lane ? "page" : undefined}>
-          All lanes
+          Everything
         </Link>
-        {LANES.map((value) => (
+        {LANE_IDS.map((value) => (
           <Link key={value} href={href({ lane: value, page: undefined })} aria-current={value === lane ? "page" : undefined}>
-            {LANE_LABEL[value]}
+            {LANES[value]?.name}
           </Link>
         ))}
       </nav>
 
-      {items.length === 0 ? <p className="empty">Nothing here.</p> : null}
+      {items.length === 0 ? <p className="empty big">{view.empty}</p> : null}
       <div className="grid">
         {items.map((item) => (
           <ItemCard key={item.id} item={item} showCustomer={customerId === "all"} />
@@ -69,11 +98,11 @@ export default async function ContentPage({
 
       {total > PER_PAGE ? (
         <p className="pager">
-          {page > 1 ? <Link href={href({ page: String(page - 1) })}>← newer</Link> : null}
-          <span className="note">
+          {page > 1 ? <Link href={href({ page: String(page - 1) })}>← Newer</Link> : <span />}
+          <span>
             {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, total)} of {total}
           </span>
-          {page * PER_PAGE < total ? <Link href={href({ page: String(page + 1) })}>older →</Link> : null}
+          {page * PER_PAGE < total ? <Link href={href({ page: String(page + 1) })}>Older →</Link> : <span />}
         </p>
       ) : null}
     </>

@@ -1,12 +1,4 @@
-import Link from "next/link";
-
-const TABS = [
-  { path: "overview", label: "Home" },
-  { path: "content", label: "Content" },
-  { path: "opportunities", label: "Website" },
-  { path: "runs", label: "Activity log" },
-  { path: "settings", label: "Settings" },
-];
+import { SectionNav } from "@/components/section-nav";
 
 /** The same screens for every scope: one customer, or every customer for the operator. */
 export default async function CustomerLayout({
@@ -19,14 +11,8 @@ export default async function CustomerLayout({
   const { customerId } = await params;
   return (
     <>
-      <nav className="tabs" aria-label="Sections">
-        {TABS.map((tab) => (
-          <Link key={tab.path} href={`/c/${customerId}/${tab.path}`}>
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-      {children}
+      <SectionNav customerId={customerId} />
+      <div className="page">{children}</div>
     </>
   );
 }

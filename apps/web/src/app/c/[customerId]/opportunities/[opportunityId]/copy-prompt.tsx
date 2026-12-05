@@ -5,19 +5,22 @@ import { useState } from "react";
 export function CopyPrompt({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div>
+    <div className="prompt-box">
       <button
         type="button"
-        className="button"
+        className="btn"
         onClick={async () => {
           await navigator.clipboard.writeText(text);
           setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
+          setTimeout(() => setCopied(false), 2500);
         }}
       >
-        {copied ? "Copied" : "Copy prompt"}
+        {copied ? "Copied — now paste it" : "Copy the instructions"}
       </button>
-      <pre className="prompt">{text}</pre>
+      <details>
+        <summary>Show what will be copied</summary>
+        <pre className="prompt">{text}</pre>
+      </details>
     </div>
   );
 }

@@ -1,74 +1,120 @@
-import { LANE_LABEL, STATE_LABEL, linkProblem, type Item } from "@/lib/content";
-import { timeAgo } from "@/lib/format";
+import { linkProblem, type Item } from "@/lib/content";
+import { STATE_COPY, dayLabel, laneName, plainReason } from "@/lib/plain";
 
-function dateLabel(iso: string | null): string {
-  if (!iso) return "date not recorded";
-  const date = new Date(iso);
-  return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })} · ${timeAgo(iso)}`;
-}
+import { Icon } from "./icon";
 
 function linkLabel(item: Item): string {
-  if (item.channel === "facebook_page" || item.linkUrl?.includes("facebook.com")) return "View on Facebook";
+  if (item.linkUrl?.includes("facebook.com")) return "See it on Facebook";
   if (item.kind === "article") return "Read the article";
   return "Open";
 }
 
-/** One thing a lane made, shown as itself: picture, words, where it is, what is wrong with it. */
+const KIND_ICON: Record<string, string> = { social_post: "social", article: "articles", newsletter: "newsletter", page_change: "website" };
+
+/**
+ * One thing a lane made, shown as itself: the picture, the words, where it lives, and — when a
+ * person has to do something — what and why, in plain words. The system's own wording sits
+ * behind "Details" for whoever needs it.
+ */
 export function ItemCard({ item, showCustomer }: { item: Item; showCustomer?: boolean }) {
   const problem = linkProblem(item);
-  const body = item.body ?? "";
-  const long = body.length > 420;
+  const state = STATE_COPY[item.state] ?? { label: item.state, tone: "calm" as const };
+  const reason = plainReason(item.reason, item.state, item.kind);
+  // A newsletter's body is HubSpot's internal name ("Newsletter — 30 Nov · Option B"): the subject says it better.
+  const body = item.kind === "newsletter" ? "" : (item.body ?? "");
+  const technical = [reason.detail, ...item.notes.filter((note) => !/^Listing featured/.test(note))].filter(Boolean) as string[];
+  const featured = item.notes.filter((note) => /^Listing featured/.test(note)).map((note) => note.replace(/^Listing featured:\s*/, ""));
+
   return (
-    <article className="card" data-state={item.state}>
+    <article className="item" data-tone={state.tone}>
       {item.mediaUrl ? (
-        <div className="card-media">
+        <div className="item-media">
           {item.mediaKind === "video" ? (
-            <video src={item.mediaUrl} controls preload="metadata" playsInline />
+            <video src={`${item.mediaUrl}#t=0.5`} controls preload="metadata" playsInline />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.mediaUrl} alt="" loading="lazy" />
           )}
         </div>
-      ) : null}
-      <div className="card-body">
-        <div className="card-meta">
-          <span className="chip" data-lane={item.laneId}>{LANE_LABEL[item.laneId] ?? item.laneId}</span>
-          <span className="chip" data-item={item.state}>{STATE_LABEL[item.state] ?? item.state}</span>
-          {showCustomer && item.customerName ? <span className="note">{item.customerName}</span> : null}
-          <span className="note">{dateLabel(item.happenedAt)}</span>
+      ) : (
+        <div className="item-band">
+          <Icon name={KIND_ICON[item.kind] ?? "spark"} size={22} />
+          <span>{laneName(item.laneId)}</span>
         </div>
+      )}
+
+      <div className="item-body">
+        <div className="item-meta">
+          <span className="pill" data-tone={state.tone}>
+            {state.label}
+          </span>
+          <span>
+            {item.mediaUrl ? `${laneName(item.laneId)} · ` : ""}
+            {dayLabel(item.happenedAt)}
+          </span>
+          {showCustomer && item.customerName ? <span className="item-who">{item.customerName}</span> : null}
+        </div>
+
         {item.title ? <h3>{item.title}</h3> : null}
-        {item.reason ? <p className="reason">{item.reason}</p> : null}
+
+        {reason.lines.length ? (
+          <div className="why">
+            {reason.lines.map((line, position) => (
+              <p key={position}>{line}</p>
+            ))}
+          </div>
+        ) : null}
+
+        {problem ? (
+          <p className="heads-up">
+            <Icon name="link" size={16} /> {problem}
+          </p>
+        ) : null}
+
         {body ? (
-          long ? (
-            <details className="text">
-              <summary>{body.slice(0, 420).trimEnd()}… <span className="more">show all</span></summary>
+          body.length > 260 ? (
+            <details className="item-text">
+              <summary>
+                <span className="clamp">{body}</span>
+                <span className="more">Read all</span>
+              </summary>
               <p>{body}</p>
             </details>
           ) : (
-            <p className="text">{body}</p>
+            <p className="item-text">{body}</p>
           )
         ) : null}
-        {problem ? <p className="warning">{problem}</p> : null}
-        {item.notes.length ? (
-          <ul className="card-notes">
-            {item.notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
+
+        {featured.length ? <p className="item-small">Features: {featured.join(", ")}</p> : null}
+
+        {item.actionUrl || item.linkUrl ? (
+          <div className="item-actions">
+            {item.actionUrl ? (
+              <a className="btn" href={item.actionUrl} target="_blank" rel="noreferrer">
+                {item.kind === "newsletter" ? "Open in HubSpot" : "Open"}
+                <span className="btn-arrow">
+                  <Icon name="arrow" size={14} />
+                </span>
+              </a>
+            ) : null}
+            {item.linkUrl ? (
+              <a className="quiet-link" href={item.linkUrl} target="_blank" rel="noreferrer">
+                {linkLabel(item)} ↗
+              </a>
+            ) : null}
+          </div>
         ) : null}
-        <div className="card-actions">
-          {item.actionUrl ? (
-            <a className="button" href={item.actionUrl} target="_blank" rel="noreferrer">
-              {item.kind === "newsletter" ? "Open the draft in HubSpot" : "Open"}
-            </a>
-          ) : null}
-          {item.linkUrl ? (
-            <a href={item.linkUrl} target="_blank" rel="noreferrer">
-              {linkLabel(item)} ↗
-            </a>
-          ) : null}
-        </div>
+
+        {technical.length ? (
+          <details className="tech">
+            <summary>Details</summary>
+            <ul>
+              {technical.map((line, position) => (
+                <li key={position}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </div>
     </article>
   );

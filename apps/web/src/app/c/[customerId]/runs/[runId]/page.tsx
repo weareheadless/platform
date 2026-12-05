@@ -16,12 +16,12 @@ export default async function RunPage({ params }: { params: Promise<{ customerId
   return (
     <>
       <p className="note">
-        <Link href={`/c/${customerId}/runs`}>← Runs</Link>
+        <Link href={`/c/${customerId}/runs`}>← Activity</Link>
       </p>
       <h1>
         {run.customerName ?? "Unmapped"} · {run.lane} · {run.stage}
       </h1>
-      <p className="sub">
+      <p className="muted">
         <span className="chip" data-status={run.status}>
           {STATUS_LABEL[run.status] ?? run.status}
         </span>{" "}

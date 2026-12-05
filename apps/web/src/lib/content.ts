@@ -130,8 +130,43 @@ export function linkProblem(item: Pick<Item, "linkStatus" | "linkLocation" | "li
     } catch {
       home = false;
     }
-    return home ? `This URL now redirects to the homepage (${item.linkStatus}).` : `This URL now redirects to ${target} (${item.linkStatus}).`;
+    return home
+      ? "This link now sends readers to your homepage instead of here."
+      : `This link now sends readers to another address: ${target}`;
   }
-  if (item.linkStatus >= 400) return `This URL answers ${item.linkStatus}.`;
+  if (item.linkStatus >= 400) return `This link is broken: readers see an error page (${item.linkStatus}).`;
   return null;
+}
+
+/** How many items of each kind sit in one state, for one customer or all of them. */
+export async function countByKind(db: D1Database, customerId: string | null, state: string): Promise<Record<string, number>> {
+  const { sql, params } = where({ customerId, states: [state], limit: 0 });
+  const rows = await db
+    .prepare(`SELECT i.kind, COUNT(*) AS n FROM items i ${sql} GROUP BY i.kind`)
+    .bind(...params)
+    .all<{ kind: string; n: number }>();
+  return Object.fromEntries(rows.results.map((row) => [row.kind, row.n]));
+}
+
+/** Published items whose link no longer lands where it should (a redirect or an error). */
+export async function readLinkProblems(db: D1Database, customerId: string | null): Promise<Item[]> {
+  const items = await readItems(db, { customerId, states: ["published"], limit: 200 });
+  return items.filter((item) => linkProblem(item) !== null);
+}
+
+/** For the operator: what is waiting on a person, customer by customer. */
+export async function needsByCustomer(db: D1Database): Promise<{ customerId: string; name: string; needs: number; failed: number; published30d: number }[]> {
+  const rows = await db
+    .prepare(
+      `SELECT c.id AS customerId, c.name,
+              SUM(CASE WHEN i.state = 'needs_you' THEN 1 ELSE 0 END) AS needs,
+              SUM(CASE WHEN i.state IN ('failed','unsent') THEN 1 ELSE 0 END) AS failed,
+              SUM(CASE WHEN i.state = 'published' AND i.happened_at >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-30 days') THEN 1 ELSE 0 END) AS published30d
+         FROM customers c LEFT JOIN items i ON i.customer_id = c.id
+        WHERE c.status != 'retired'
+        GROUP BY c.id, c.name
+        ORDER BY needs DESC, c.name`,
+    )
+    .all<{ customerId: string; name: string; needs: number | null; failed: number | null; published30d: number | null }>();
+  return rows.results.map((row) => ({ ...row, needs: row.needs ?? 0, failed: row.failed ?? 0, published30d: row.published30d ?? 0 }));
 }

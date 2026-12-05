@@ -44,8 +44,8 @@ export default async function RunsPage({
 
   return (
     <>
-      <h1>Runs</h1>
-      <p className="sub">
+      <section className="hero hero-small"><h1 className="display-sm">Activity</h1><p className="lede">Every time a channel ran, and how it went. Mostly for our team.</p></section>
+      <p className="muted">
         Showing {rows.length} of {total}
         {query.stage ? ` ${query.stage} runs` : ""}
         {unmapped ? " unmapped runs" : ""}
