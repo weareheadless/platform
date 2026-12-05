@@ -154,7 +154,7 @@ export async function photoTools() {
           meta: { raw: photo.urls.raw, photographer: photo.user.name, photographerUrl: photo.user.links.html, photoUrl: photo.links.html },
         },
         for_custom_section: {
-          src: `${photo.urls.raw}${separator}w=1600&q=75&auto=format&fit=max`,
+          src: `${photo.urls.raw}${separator}w=1600&q=40&auto=format,compress&fit=max`,
           credit_html: `<p class="photo-credit">Photo by <a href="${escape(profile)}" rel="noopener" target="_blank">${escape(photo.user.name)}</a> on <a href="https://unsplash.com/?${UTM}" rel="noopener" target="_blank">Unsplash</a></p>`,
         },
       }),

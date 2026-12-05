@@ -74,33 +74,44 @@ function liveOf(item: Item): Record<string, unknown> | null {
   return item.liveData ?? (item.draftRevisionId ? null : (item.data ?? null));
 }
 
+/** Read the whole live site. Every read is independent, so they all run at once. */
 async function readLive(site: SiteRow, key: SigningJwk, token: string): Promise<SnapshotFile> {
-  const entries: SnapshotEntry[] = [];
-  for (const collection of COLLECTIONS) {
-    let cursor: string | undefined;
-    do {
-      const page = await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
-        site.id,
-        key,
-        `/_emdash/api/content/${collection}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-      ).catch(() => ({ items: [] as { id: string }[], nextCursor: undefined }));
-      for (const { id } of page.items) {
-        const got = await siteApi<{ item: Item }>(site.id, key, `/_emdash/api/content/${collection}/${id}`);
-        const item = got.item;
+  const listed = await Promise.all(
+    COLLECTIONS.map(async (collection) => {
+      const ids: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
+          site.id,
+          key,
+          `/_emdash/api/content/${collection}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        ).catch(() => ({ items: [] as { id: string }[], nextCursor: undefined }));
+        ids.push(...page.items.map((item) => item.id));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return ids.map((id) => ({ collection, id }));
+    }),
+  );
+  const [entries, menus, settings] = await Promise.all([
+    Promise.all(
+      listed.flat().map(async ({ collection, id }): Promise<SnapshotEntry> => {
+        const { item } = await siteApi<{ item: Item }>(site.id, key, `/_emdash/api/content/${collection}/${id}`);
         const data = liveOf(item);
         if (item.status === "published" && !data) throw new Error(`Could not read the live version of ${collection}/${item.slug ?? item.id}`);
-        entries.push({ collection, id: item.id, slug: item.slug ?? null, status: item.status, data });
-      }
-      cursor = page.nextCursor;
-    } while (cursor);
-  }
-  const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; locale?: string }[];
-  const menus = [];
-  for (const menu of menuList) {
-    const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as { items?: Record<string, unknown>[] };
-    menus.push({ name: menu.name, locale: menu.locale, items: (full.items ?? []).map(cleanMenuItem) });
-  }
-  const settings = (await mcpCall(site, token, "settings_get", {})) as Record<string, unknown>;
+        return { collection, id: item.id, slug: item.slug ?? null, status: item.status, data };
+      }),
+    ),
+    (async () => {
+      const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; locale?: string }[];
+      return Promise.all(
+        menuList.map(async (menu) => {
+          const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as { items?: Record<string, unknown>[] };
+          return { name: menu.name, locale: menu.locale, items: (full.items ?? []).map(cleanMenuItem) };
+        }),
+      );
+    })(),
+    mcpCall(site, token, "settings_get", {}) as Promise<Record<string, unknown>>,
+  ]);
   return { version: 1, siteId: site.id, takenAt: new Date().toISOString(), entries, menus, settings };
 }
 
@@ -119,15 +130,18 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Save the live site as a snapshot, unless it is identical to the last one. */
-export async function takeSnapshot(database: D1Database, site: SiteRow, reason: string, author: string): Promise<void> {
+/**
+ * Save the live site as a snapshot, unless it is identical to the last one. Returns what it
+ * read, so a restore doesn't read the site a second time.
+ */
+export async function takeSnapshot(database: D1Database, site: SiteRow, reason: string, author: string): Promise<SnapshotFile> {
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("This site has no webmaster token");
   const file = await readLive(site, await jwk(), token);
   const { takenAt: _takenAt, ...comparable } = file;
   const hash = await sha256(JSON.stringify(comparable));
   const last = await first<{ hash: string }>(database.prepare("SELECT hash FROM site_snapshots WHERE site_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(site.id));
-  if (last?.hash === hash) return;
+  if (last?.hash === hash) return file;
   const body = JSON.stringify(file, null, 2);
   const key = `${site.id}/${file.takenAt.replace(/[:.]/g, "-")}.json`;
   await (await bucket()).put(key, body, { httpMetadata: { contentType: "application/json" } });
@@ -135,6 +149,7 @@ export async function takeSnapshot(database: D1Database, site: SiteRow, reason: 
     .prepare("INSERT INTO site_snapshots (id, site_id, object_key, reason, hash, size, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
     .bind(crypto.randomUUID(), site.id, key, reason, hash, body.length, author, file.takenAt)
     .run();
+  return file;
 }
 
 export async function readSnapshots(database: D1Database, siteId: string): Promise<SnapshotRow[]> {
@@ -157,23 +172,24 @@ export async function restoreSnapshot(database: D1Database, site: SiteRow, snaps
   const found = await snapshotFile(database, site.id, snapshotId);
   if (!found) throw new Error("That saved version was not found");
   const file = JSON.parse(found.body) as SnapshotFile;
-  await takeSnapshot(database, site, `Before restoring the version from ${found.row.created_at.slice(0, 16).replace("T", " ")}`, author);
+  // The snapshot of the current state is also what the restore compares against.
+  const now = await takeSnapshot(database, site, `Before restoring the version from ${found.row.created_at.slice(0, 16).replace("T", " ")}`, author);
 
   const key = await jwk();
   const token = (await siteMcpToken(database, site.id))!;
   const wanted = new Map(file.entries.map((entry) => [`${entry.collection}:${entry.id}`, entry]));
-  const now = await readLive(site, key, token);
   const skipped: string[] = [];
-  for (const entry of now.entries) {
+  // Entries, menus and settings are independent: each that differs is written, all at once.
+  const entryWrites = now.entries.map(async (entry) => {
     const then = wanted.get(`${entry.collection}:${entry.id}`);
     const path = `/_emdash/api/content/${entry.collection}/${entry.id}`;
     if (then?.status === "published") {
       if (!then.data) {
         // An old snapshot without this entry's content: leave it as it is, and say so.
         skipped.push(then.slug ?? then.id);
-        continue;
+        return;
       }
-      if (entry.status === "published" && JSON.stringify(then.data) === JSON.stringify(entry.data)) continue;
+      if (entry.status === "published" && JSON.stringify(then.data) === JSON.stringify(entry.data)) return;
       const current = await siteApi<{ _rev?: string }>(site.id, key, path);
       await siteApi(site.id, key, path, { method: "PUT", body: JSON.stringify({ data: then.data, _rev: current._rev }) });
       await siteApi(site.id, key, `${path}/publish`, { method: "POST", body: "{}" });
@@ -181,11 +197,17 @@ export async function restoreSnapshot(database: D1Database, site: SiteRow, snaps
       // Explicitly not live in the saved version, or created after it: take it offline.
       await siteApi(site.id, key, `${path}/unpublish`, { method: "POST", body: "{}" });
     }
-  }
-  for (const menu of file.menus) {
-    await mcpCall(site, token, "menu_set_items", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}), items: menu.items });
-  }
+  });
+  const nowMenus = new Map(now.menus.map((menu) => [`${menu.name}:${menu.locale ?? ""}`, JSON.stringify(menu.items)]));
+  const menuWrites = file.menus
+    .filter((menu) => nowMenus.get(`${menu.name}:${menu.locale ?? ""}`) !== JSON.stringify(menu.items))
+    .map((menu) => mcpCall(site, token, "menu_set_items", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}), items: menu.items }));
   const { title, tagline } = file.settings as { title?: string; tagline?: string };
-  await mcpCall(site, token, "settings_update", { ...(title !== undefined ? { title } : {}), ...(tagline !== undefined ? { tagline } : {}) });
+  const current = now.settings as { title?: string; tagline?: string };
+  const settingsWrite =
+    (title !== undefined && title !== current.title) || (tagline !== undefined && tagline !== current.tagline)
+      ? mcpCall(site, token, "settings_update", { ...(title !== undefined ? { title } : {}), ...(tagline !== undefined ? { tagline } : {}) })
+      : Promise.resolve();
+  await Promise.all([...entryWrites, ...menuWrites, settingsWrite]);
   return skipped;
 }

@@ -13,7 +13,7 @@ import {
   openRelease,
   r2BindingStore,
   siteNames,
-  siteToken,
+  signInCode,
   type SigningJwk,
 } from "@platform/sites";
 
@@ -153,9 +153,10 @@ function identityFor(session: Session) {
     : { email: `${session.sub}`, name: session.sub, role: 50 };
 }
 
-/** A sign-in link into the site's admin. Issue #24 replaces the token in the URL with a one-time code. */
+/** A sign-in link into the site's admin, made when the person clicks "Open the editor". */
 export async function editorLink(siteId: string, session: Session): Promise<string> {
-  const token = await siteToken(await signingJwk(), siteId, identityFor(session), 8 * 60 * 60);
+  // A one-time code valid for a minute; the site keeps its own 8-hour session after it.
+  const token = await signInCode(await signingJwk(), siteId, identityFor(session));
   return `${siteNames(siteId).url}/wh-sso?t=${encodeURIComponent(token)}`;
 }
 

@@ -40,6 +40,10 @@ Tested only on disposable customers (see below). No real customer has a hosted s
 - **Provisioning** `packages/sites/` (plain fetch, runs on the app Worker and in Node):
   `release.ts` (release layout in R2), `provision.ts` (createSite, uploadSiteScript,
   syncSiteSchema, deleteSite, siteApi, mintMcpToken), `token.ts`, `cloudflare.ts`.
+- **Admin sign-in** (#24): "Open the editor" makes a one-time code (60 s, jti, `use: "sso"`,
+  `signInCode` in packages/sites); `/wh-sso` accepts it once and sets the site's own 8-hour
+  HttpOnly session (`site/src/auth/session.ts`, HMAC key generated per site in its database).
+  Codes are refused as API credentials.
 - **App** `apps/web/` (Next 16 on OpenNext/Workers):
   - `src/lib/sites.ts`: create (waitUntil + step on the `sites` row), MCP token sealed with
     `SITE_TOKEN_KEY`, editor link.
@@ -63,7 +67,8 @@ Tested only on disposable customers (see below). No real customer has a hosted s
   - `src/lib/site-publish.ts`: publish / undo (restores `live_before` revision or unpublishes) /
     discard; `site_publishes`.
   - `src/lib/snapshots.ts`: whole-site snapshot JSON in bucket `wh-site-snapshots`
-    (`<siteId>/<time>.json`), `site_snapshots`; restore.
+    (`<siteId>/<time>.json`), `site_snapshots`; restore reads once (in parallel), reuses the
+    pre-restore snapshot as "now" and writes only what differs, in parallel (~5-9 s).
   - UI: `src/components/your-site.tsx`, `webmaster-chat.tsx`, `chat-form.tsx`,
     `action-button.tsx`, `auto-start.tsx`, `refresh-while.tsx`;
     actions in `src/app/c/[customerId]/opportunities/site-actions.ts`; snapshot download route
@@ -120,7 +125,7 @@ response (`waitForResponse`), not `waitForLoadState`, which returns at once.
 
 `wh-site-proof-a`, `proof-c`, and customers `wh-test-bakery`, `wh-test-florist`,
 `wh-test-fleurs`, `wh-test-surf` (rows in platform `customers`, sites on
-`https://wh-site-<id>.weareheadless.workers.dev`). Current release `fbbe2bc31844`. Photos placed before it on the test sites are still copies in
+`https://wh-site-<id>.weareheadless.workers.dev`). Current release `79dd714ec71b`. Photos placed before it on the test sites are still copies in
 their media libraries (only disposable sites have them). Delete a
 site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its rows.
 
@@ -134,14 +139,15 @@ site with `deleteSite()` from `packages/sites/src/provision.ts` and remove its r
    (5,000/hour), describing the AI selection with human preview (their "non-automated" rule).
 3. **OpenCode balance is empty**: every call tries it first (0.2 s). Command Code answers.
    Command Code and OpenCode report no cost, so `model_usage.cost_usd` is null for them.
-4. **Restore is slow (~30 s)**: it reads every entry, menu and setting twice. Could compare
-   with the last snapshot instead of re-reading.
 5. **Live page ~1.4 s stale after a publish** (measured). Fine; don't verify sooner.
-7. Template releases run new EmDash migrations on each site's first request after an update
-   (the concurrent-first-request lock risk applies).
-8. Single sign-on link carries an 8 h token (#24: one-time code).
-9. PageSpeed (#22): image sizes, Workers Cache, KV object cache; lively motion must stay at
-   CLS 0.
+7. Template migrations: EmDash 1.7's D1 adapter takes a row lock and waits for a concurrent
+   migrator, so concurrent first requests after an update are safe. A lock left by an instance
+   that died mid-migration shows as a FAILED schema sync in update-sites; release it by hand
+   (EmDash docs, "release a stuck migration lock").
+9. PageSpeed (#22): PSI mobile 98-99 on a published site (LCP 2.1 s, CLS 0 with lively motion,
+   TBT 0, ~250 KiB). Left: "Improve image delivery" still estimates ~20 KiB on a very busy
+   photo at AVIF quality 40; HTML is rendered per request (no Workers Cache yet; TTFB ~0.7 s
+   from this box). PSI key: GOOGLE_PAGESPEED_KEY in /SEO/.env.local (CrawlSEO's).
 10. Accounts and billing (#4 Clerk, #5 Stripe); custom domains (A3).
 
 GitHub issues closed in this track: #21, #28, #29, #31. Open with notes: #22, #24, #26, #27, #30.

@@ -18,7 +18,7 @@ function b64url(bytes: Uint8Array | string): string {
 
 export type SiteIdentity = { email: string; name?: string; role?: number };
 
-export async function siteToken(jwk: SigningJwk, siteId: string, who: SiteIdentity, ttlSeconds = 300): Promise<string> {
+export async function siteToken(jwk: SigningJwk, siteId: string, who: SiteIdentity, ttlSeconds = 300, extra: Record<string, unknown> = {}): Promise<string> {
 	const cacheKey = `${jwk.kid}:${jwk.x}`;
 	let key = keys.get(cacheKey);
 	if (!key) {
@@ -38,8 +38,17 @@ export async function siteToken(jwk: SigningJwk, siteId: string, who: SiteIdenti
 			role: who.role ?? 40,
 			iat: now,
 			exp: now + ttlSeconds,
+			...extra,
 		}),
 	);
 	const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await key, encoder.encode(`${header}.${payload}`));
 	return `${header}.${payload}.${b64url(new Uint8Array(signature))}`;
+}
+
+/**
+ * A one-time sign-in code for a site's admin (/wh-sso): valid for a minute, accepted once
+ * (its jti), and refused as an API credential. The site then keeps its own session.
+ */
+export function signInCode(jwk: SigningJwk, siteId: string, who: SiteIdentity): Promise<string> {
+	return siteToken(jwk, siteId, who, 60, { use: "sso", jti: crypto.randomUUID() });
 }

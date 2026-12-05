@@ -15,8 +15,9 @@ import type { EmbedOptions, MediaProvider, MediaValue } from "emdash/media";
 
 function sized(base: string, options: { width?: number; height?: number; quality?: EmbedOptions["quality"] }): string {
 	const url = new URL(base);
-	url.searchParams.set("auto", "format");
-	url.searchParams.set("q", String(typeof options.quality === "number" ? options.quality : 75));
+	// compress + quality 40 (AVIF): what PageSpeed's image-delivery audit accepts; format picks AVIF/WebP.
+	url.searchParams.set("auto", "format,compress");
+	url.searchParams.set("q", String(typeof options.quality === "number" ? options.quality : 40));
 	if (options.width) url.searchParams.set("w", String(Math.round(options.width)));
 	if (options.width && options.height) {
 		url.searchParams.set("h", String(Math.round(options.height)));

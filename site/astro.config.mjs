@@ -11,6 +11,8 @@ import { platformAuth } from "./src/auth/config.ts";
 
 export default defineConfig({
 	output: "server",
+	// The template's CSS is small (~13 KB): inline it so it never blocks the first paint (PageSpeed).
+	build: { inlineStylesheets: "always" },
 	adapter: cloudflare(),
 	// Sessions live in the site's own R2 bucket, so a site needs no KV namespace:
 	// one database and one bucket per site, nothing else.
