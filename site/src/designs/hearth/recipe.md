@@ -9,7 +9,7 @@ Warm, plain and generous, like a good counter hand. Short sentences, present ten
 ## Palettes (set them on the theme entry; pick the one that fits, never invent colours)
 
 - **Marigold** (default; bakeries, cafés, family restaurants, greengrocers): leave every colour empty.
-- **Tomato** (pizzerias, food trucks, taco shops, tapas): `brand_color` #c0391d, `background_color` #fbf0dd, `surface_color` #f0dcbc, `text_color` #2a1910.
+- **Tomato** (pizzerias, food trucks, taco shops, tapas): `brand_color` #b13318, `background_color` #fbf0dd, `surface_color` #f0dcbc, `text_color` #2a1910.
 - **Sage** (florists, tea rooms, organic grocers, cleaning services): `brand_color` #2f5c3d, `background_color` #f4f1e2, `surface_color` #e4e6d2, `text_color` #1d2418.
 - **Plum** (salons, barbers, nail bars, small studios): `brand_color` #7c3b5a, `background_color` #f8ecdf, `surface_color` #ecd9cb, `text_color` #281820.
 
