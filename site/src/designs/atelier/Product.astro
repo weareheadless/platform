@@ -40,6 +40,12 @@ const buy = data.buy_url as string | undefined;
 				</a>
 			)}
 			{buy && <p class="at-product__secure">Secure checkout by Stripe</p>}
+			<dl class="at-specs">
+				<div><dt>Made</dt><dd>By hand, in small batches</dd></div>
+				<div><dt>Materials</dt><dd>Stoneware and food-safe glaze</dd></div>
+				<div><dt>Care</dt><dd>Dishwasher safe; handle with care</dd></div>
+				<div><dt>Delivery</dt><dd>Wrapped by hand, 2–5 days</dd></div>
+			</dl>
 			{data.body && <div class="at-product__body"><PortableText value={data.body} /></div>}
 		</div>
 	</div>
@@ -57,6 +63,7 @@ const buy = data.buy_url as string | undefined;
 							{product.data.image_2 && <Image image={product.data.image_2} alt="" width={900} height={1125} sizes="33vw" class="at-card__img at-card__img--alt" />}
 						</span>
 						<span class="at-card__meta"><span class="at-card__title">{product.data.title}</span><span class="at-card__price">{product.data.price}</span></span>
+						<span class="at-card__summary">{product.data.summary}</span>
 					</a>
 				</li>
 			))}

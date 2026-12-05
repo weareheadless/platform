@@ -13,6 +13,9 @@ const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(ur
 
 <a href="#main" class="at-skip">Skip to content</a>
 <header class="at-header" data-at-header>
+	{siteTagline && (
+		<p class="at-announce"><span class="at-announce__orn" aria-hidden="true">✦</span>{siteTagline}<span class="at-announce__orn" aria-hidden="true">✦</span></p>
+	)}
 	<nav class="at-nav" aria-label="Main">
 		<ul class="at-nav__links" role="list">
 			{nav.slice(0, 4).map((item) => (

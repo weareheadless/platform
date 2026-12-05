@@ -10,6 +10,7 @@ const posts = await entriesOf("posts", value.limit || 3);
 {posts.length > 0 && (
 	<section id={value.anchor_id || undefined} class="at-section at-journal">
 		<header class="at-head">
+			<span class="at-rule" aria-hidden="true"><span>✦</span></span>
 			<div>
 				{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
 				{value.headline && <h2 class="at-h2" data-at-reveal>{value.headline}</h2>}

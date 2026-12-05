@@ -10,8 +10,11 @@ const badges = [...new Set(products.map((product) => product.data.badge).filter(
 
 <section id={value.anchor_id || undefined} class="at-section at-shop">
 	<header class="at-shop__head">
-		{value.eyebrow && <p class="at-eyebrow">{value.eyebrow}</p>}
-		<h1 class="at-h1" data-at-reveal>{value.headline}</h1>
+		<p class="at-eyebrow">{value.eyebrow || "Shop"}</p>
+		<div class="at-shop__title">
+			<h1 class="at-h1" data-at-reveal>{value.headline}</h1>
+			<p class="at-shop__index" aria-hidden="true">01 <span>/</span> Shop</p>
+		</div>
 		<div class="at-shop__bar">
 			{value.text && <p class="at-muted">{value.text}</p>}
 			<p class="at-shop__count">{products.length} {products.length === 1 ? "piece" : "pieces"}</p>
@@ -27,13 +30,14 @@ const badges = [...new Set(products.map((product) => product.data.badge).filter(
 		<p class="at-muted">The shop is being stocked. Come back soon.</p>
 	) : (
 		<ul class="at-shop__grid" role="list">
-			{products.map((product) => (
+			{products.map((product, index) => (
 				<li class="at-card" data-badge={product.data.badge ?? ""} data-at-rise>
 					<a href={`/products/${product.id}`} class="at-card__link">
 						<span class="at-card__media">
 							{product.data.image && <Image image={product.data.image} alt={product.data.image.alt ?? product.data.title} width={900} height={1125} sizes="(max-width: 760px) 50vw, 25vw" class="at-card__img" />}
 							{product.data.image_2 && <Image image={product.data.image_2} alt="" width={900} height={1125} sizes="(max-width: 760px) 50vw, 25vw" class="at-card__img at-card__img--alt" />}
 							{product.data.badge && <span class="at-badge">{product.data.badge}</span>}
+							<span class="at-card__no" aria-hidden="true">N° {String(index + 1).padStart(2, "0")}</span>
 						</span>
 						<span class="at-card__meta">
 							<span class="at-card__title">{product.data.title}</span>

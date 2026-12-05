@@ -40,7 +40,7 @@ export default async function atelier() {
 				});
 				const title = slides[index]?.querySelector<HTMLElement>(".at-hero__title");
 				if (title) gsap.fromTo(splitWords(title), { yPercent: 115 }, { yPercent: 0, duration: 1.1, ease, stagger: 0.05, overwrite: true });
-				if (count) count.textContent = String(index + 1).padStart(2, "0");
+				if (count) count.textContent = (count.dataset.roman?.split(",") ?? [])[index] ?? String(index + 1);
 			};
 			slides[0]?.classList.add("is-active");
 			const canvas = hero.querySelector<HTMLCanvasElement>(".at-hero__canvas");

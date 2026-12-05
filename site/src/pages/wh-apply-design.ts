@@ -76,6 +76,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		content: { theme: [theme], pages },
 	} as unknown as SeedFile;
 	const applied = await applySeed(db, seed, { onConflict: "update", includeContent: true, skipMediaDownload: true });
+
 	const added = Object.keys(starter).length
 		? await applySeed(db, { version: "1", content: starter } as unknown as SeedFile, { onConflict: "skip", includeContent: true, skipMediaDownload: true })
 		: null;

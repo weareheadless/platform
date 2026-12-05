@@ -11,6 +11,7 @@ const { value } = Astro.props as { value: Record<string, any> };
 		<div class="at-story__frame" data-at-clip>
 			{value.image && <Image image={value.image} alt={value.image.alt ?? ""} width={1400} height={1750} sizes="(max-width: 860px) 100vw, 50vw" class="at-story__img" data-at-parallax />}
 		</div>
+		{value.image?.alt && <p class="at-figcap"><span>Fig. I</span>{value.image.alt}</p>}
 		{value.image_small && (
 			<div class="at-story__small" data-at-float>
 				<Image image={value.image_small} alt={value.image_small.alt ?? ""} width={600} height={760} sizes="(max-width: 860px) 45vw, 20vw" />
