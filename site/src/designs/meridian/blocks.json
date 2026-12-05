@@ -1,0 +1,397 @@
+[
+	{
+		"slug": "meridian_hero",
+		"label": "Meridian · Hero",
+		"description": "The opening: a large headline, one sentence, the Book an appointment button and a tall photo that uncovers on arrival. Carries the page title.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label (what and where, e.g. Physiotherapy in Leith)",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (3 to 8 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text (e.g. Book an appointment)",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Booking link (your booking page, or mailto:/tel:)",
+						"type": "string"
+					},
+					{
+						"slug": "phone",
+						"label": "Phone (shown beside the button; used if there is no booking link)",
+						"type": "string"
+					},
+					{
+						"slug": "note",
+						"label": "Small reassurance line (e.g. Same-week appointments)",
+						"type": "string"
+					},
+					{
+						"slug": "image",
+						"label": "Tall photo (a calm space or the work itself)",
+						"type": "image",
+						"required": true
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "meridian_facts",
+		"label": "Meridian · Key facts",
+		"description": "A short statement and up to four numbers that count up as they appear. Only numbers the owner gave: an empty number is hidden, and the section disappears when all are empty.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "statement",
+						"label": "Statement (one sentence, up to 22 words)",
+						"type": "text"
+					},
+					{
+						"slug": "items",
+						"label": "Numbers",
+						"type": "repeater",
+						"validation": {
+							"minItems": 0,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "value",
+									"label": "Number (digits only, e.g. 15 or 1200)",
+									"type": "string"
+								},
+								{
+									"slug": "unit",
+									"label": "Unit after the number (e.g. years, %, +)",
+									"type": "string"
+								},
+								{
+									"slug": "label",
+									"label": "What it counts (2 to 6 words)",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "meridian_services",
+		"label": "Meridian · Services",
+		"description": "Services from the Products & services collection scroll on one side while a pinned photo changes for each one (title, summary and price when given).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "limit",
+						"label": "How many (up to 8)",
+						"type": "integer"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Link text on each service (e.g. Book this)",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Booking link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "meridian_approach",
+		"label": "Meridian · Approach",
+		"description": "How working with the business goes, in 3 or 4 steps, beside a photo that uncovers as it scrolls in.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Photo",
+						"type": "image"
+					},
+					{
+						"slug": "steps",
+						"label": "Steps",
+						"type": "repeater",
+						"validation": {
+							"minItems": 2,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "title",
+									"label": "Step (2 to 5 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "text",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "meridian_questions",
+		"label": "Meridian · Questions",
+		"description": "Questions and answers from the Questions collection, as a refined accordion (hidden while the collection is empty).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline",
+						"type": "string"
+					},
+					{
+						"slug": "text",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "link_label",
+						"label": "Link text (e.g. Ask us anything)",
+						"type": "string"
+					},
+					{
+						"slug": "link_url",
+						"label": "Link",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "meridian_booking",
+		"label": "Meridian · Booking & contact",
+		"description": "The booking panel: a headline, the Book an appointment button, phone, email, address with a map link, and opening hours. Each detail disappears when empty.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (3 to 7 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "cta_label",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Booking link (empty: email, then phone)",
+						"type": "string"
+					},
+					{
+						"slug": "phone",
+						"label": "Phone",
+						"type": "string"
+					},
+					{
+						"slug": "email",
+						"label": "Email",
+						"type": "string"
+					},
+					{
+						"slug": "address",
+						"label": "Address (one line per line)",
+						"type": "text"
+					},
+					{
+						"slug": "hours",
+						"label": "Opening hours (one line per day or range, e.g. Monday to Friday: 8am to 7pm)",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Small note (e.g. Step-free access, parking behind the building)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "meridian_page_hero",
+		"label": "Meridian · Page title",
+		"description": "The title of an inner page (contact, booking): headline, a sentence and an optional photo that uncovers on arrival.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "headline",
+						"label": "Headline (2 to 6 words)",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "text",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "image",
+						"label": "Photo (optional)",
+						"type": "image"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#services)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	}
+]

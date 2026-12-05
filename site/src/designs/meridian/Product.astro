@@ -1,0 +1,66 @@
+---
+/**
+ * Meridian's service page: the service and its price beside a tall photo, the description,
+ * and the booking button (the owner's payment or booking link when set, otherwise /contact).
+ */
+import { Image, PortableText } from "emdash/ui";
+import { entriesOf } from "../../utils/collections";
+
+const { entry } = Astro.props as { entry: { id: string; data: Record<string, any> } };
+const data = entry.data;
+const others = (await entriesOf("products", 9)).filter((service) => service.id !== entry.id).slice(0, 4);
+const bookUrl = (data.buy_url as string | undefined) || "/contact";
+const bookLabel = (data.buy_label as string | undefined) || "Book an appointment";
+---
+
+<article class="me-svc">
+	<div class="me-wrap me-svc__grid">
+		<div class="me-svc__copy">
+			<a class="me-eyebrow me-svc__back" href="/#services"><span aria-hidden="true">←</span> Services</a>
+			<h1 class="me-svc__title">{data.title}</h1>
+			{data.summary && <p class="me-lead me-svc__summary">{data.summary}</p>}
+			{data.price && (
+				<p class="me-svc__price">
+					{data.compare_at && <s>{data.compare_at}</s>}
+					<span class="me-num">{data.price}</span>
+				</p>
+			)}
+			<a class="me-btn me-btn--brand me-btn--lg" href={bookUrl} rel={data.buy_url ? "noopener" : undefined}>
+				<span>{bookLabel}</span>
+				<span class="me-btn__icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 7h11M8 3l4 4-4 4" /></svg></span>
+			</a>
+			{data.body && <div class="me-svc__body"><PortableText value={data.body} /></div>}
+			<nav class="me-svc__nav" aria-label="Service links">
+				<a class="me-link" href="/#services">All services</a>
+				<a class="me-link me-link--quiet" href="/contact#book">Contact the clinic</a>
+			</nav>
+		</div>
+		{data.image && (
+			<div class="me-svc__media">
+				<div class="me-phero__frame me-svc__frame">
+					<Image image={data.image} alt={data.image.alt ?? data.title} width={1200} height={1500} sizes="(max-width: 860px) 100vw, 42vw" loading="eager" fetchpriority="high" class="me-phero__img" />
+				</div>
+				{data.image.alt && <p class="me-approach__caption">{data.image.alt}</p>}
+			</div>
+		)}
+	</div>
+</article>
+
+{others.length > 0 && (
+	<section class="me-section me-svc__more">
+		<div class="me-wrap">
+			<h2 class="me-h3">Other services</h2>
+			<ul class="me-more" role="list">
+				{others.map((service) => (
+					<li>
+						<a href={`/products/${service.id}`} class="me-more__row">
+							<span class="me-more__title">{service.data.title}</span>
+							{service.data.price && <span class="me-num me-more__price">{service.data.price}</span>}
+							<span class="me-more__arrow" aria-hidden="true">→</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</div>
+	</section>
+)}
