@@ -1,8 +1,10 @@
 # Roadmap
 
 **The product:** someone who is not technical signs up, describes their business, and has a
-real website in about two minutes. They change it by chatting, see every change before it is
-live, and press Publish. One interface, app.weareheadless.com, for everything.
+real website in about two minutes. They change it by chatting; each change goes live at once and
+can be undone. They pay only for their own domain. One interface, app.weareheadless.com, for
+everything. Current state and the decided architecture (engine/front split, connectors, shared
+Mailflare): `docs/STATUS.md`.
 
 Built in the simplest way that is still clean. Tracked as GitHub milestones and issues in this
 repository.
@@ -68,8 +70,10 @@ customers and plugs into hosted sites through EmDash.
 - **EmDash, not Payload,** for new hosted sites. Existing Next.js + Payload sites stay.
 - **The model is called with our key from the app Worker** and metered per customer; the cost
   is in the plan. Developers using the MCP bring their own key.
-- **Shops:** EmDash's Stripe plugin for small catalogues, switched on per site; Shopify's
-  headless storefront for real stores.
+- **Shops:** design packs show products with Stripe payment links, moving to a Stripe connector
+  on the owner's own account (Stripe Connect); Shopify's headless storefront for real stores.
+- **A release never touches the owner's public site or data** (engine/front split, three frozen
+  contracts); external apps are reached through connectors in the app, wired by the AI.
 - **Developers are served by the MCP** (track B): their own Claude reads the work, does it in
   their own repository, and reports back. Scheduled work runs in their GitHub Actions on a
   workflow file we provide. None of this is part of the hosted product.
@@ -80,7 +84,7 @@ customers and plugs into hosted sites through EmDash.
 
 - A new site is live on its subdomain in under 2 minutes from sign-up.
 - A content edit from the chat is visible on the draft preview in under 5 seconds.
-- A template update reaches every site in under 10 minutes.
+- An engine update reaches every site in under 10 minutes, with public pages byte-identical.
 - Publish and Unpublish take effect in under 5 seconds.
 
 ## Rules in every milestone

@@ -1,10 +1,119 @@
 # Status: the hosted site builder (track A)
 
-Updated 2026-12-05 evening (after the design merges). The working state for whoever continues.
+Updated 2026-12-05 night (architecture decided: engine/front split, connectors hub, shared
+Mailflare; all five designs merged). The working state for whoever continues.
 Product and rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was
 decided, what is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
 
-## Now: design packs (merged on main, NOT yet released to customer sites or deployed)
+## Plan vs done (read this first)
+
+Original plan: `docs/ROADMAP.md` milestones A0-A3 and B. Since then the user added design packs,
+the update architecture and connectors. Where each stands:
+
+| Milestone / item | State |
+| --- | --- |
+| A0 Proof (#22) | Done. Left: HTML caching (Workers Cache), TTFB ~0.7 s. |
+| A1 The loop (#26 chat tools, #27 chat panel, #30 two-minute start) | Done and live (changes go live with Undo instead of drafts/Publish). Close the issues. |
+| A2 Accounts and billing (#4 Clerk, #5 Stripe) | Done in code and live. Left: the real price, Stripe live mode. Close the issues. |
+| A3 #32 Custom domains | **Not built.** It is the only thing customers pay for. Goes with Workers for Platforms (one router, custom hostnames). |
+| A3 #33 Search Console + CrawlSEO automatically | Not built. |
+| A3 #23 Shop opt-in | Replaced: design packs show products with Stripe Payment Links (`buy_url`); becomes the Stripe connector (owner's account, Stripe Connect). |
+| A3 #24 SSO to the editor | Done (one-time code). Summaries part not built. |
+| Design packs (added) | Five designs merged on main; platform side committed. **Not released, not deployed** (see "To ship"). |
+| Update architecture (added) | Decided; prototype proven on branch `spike/engine-site-split`. Not built for real. |
+| Connectors + shared Mailflare (added) | Decided. Not started. |
+| B Growth for any site (#1-#3, #6-#18, #20) | Not touched in this track (MCP, WordPress/Wix, newsletter, articles, CrawlSEO gate). |
+
+Recommended order: (1) ship the design packs (finished work, nothing customer-facing yet); (2)
+engine/front split for real, so every later release is safe; (3) Workers for Platforms with
+custom domains (A3 #32, makes the plan worth paying for); (4) events v1 + hub + shared Mailflare
+(forms to inbox, booking page); (5) Stripe connector, Google reviews, Search Console (#33);
+(6) price + Stripe live mode before the first real customer.
+
+## Decided architecture (2026-12-05; any change here becomes legacy, so change it deliberately)
+
+### A site's Worker is two parts: engine and front
+
+- **Front** = the owner's public site: designs, sections, layout, renderers. Built once per front
+  version, stored, and **never rebuilt or replaced by a platform release**. A new design version
+  is opt-in by the owner. Its only door to data is the content contract.
+- **Engine** = EmDash, the content manager, MCP, platform endpoints (`wh-*`), admin branding.
+  The only thing a release updates on a site.
+- One Worker, several modules: `compose/main.mjs` sends `/_emdash`, `/_astro/`, `/wh-*`, sitemap,
+  robots to the engine and everything else to the front; the front calls the engine in process
+  (`globalThis[Symbol.for("weareheadless:engine")]`). `/wh-content-v1` is refused from outside.
+- Releases carry the front's bytes unchanged; the release must refuse an upload whose front
+  fingerprint differs from the site's pinned front version (not built yet).
+- Updates never write owner data: schema additions only. Fixed `0f6abfa`: schema sync used to pass
+  the whole seed and EmDash's seeding rewrites menu items even with "skip", so **every fleet
+  update reset owners' menus**; it now applies collections and block types only.
+
+### Three frozen contracts (each versioned; v1 never changes meaning, a new need is v2 beside it)
+
+1. **Content v1** (engine → front): `site` (settings + named menus), `entry(collection, slug)`,
+   `entries(collection, limit, order)`; published content only, plain JSON; media addresses under
+   `/_emdash/api/media/file/`. `site/src/pages/wh-content-v1.ts` in the spike.
+2. **Events v1** (front → engine → hub): form submitted, booking requested, order paid… one
+   endpoint; the engine stores the submission in the owner's content first, then passes it on.
+3. **Connector abilities** (rule → connector): each action/source declares a typed input, e.g.
+   `mail.deliver v1 {to, subject, body, replyTo}`; rules name ability + version.
+
+Everything else (EmDash internals, Mailflare's API, hub code, prompts) may change freely.
+
+### Proof (branch `spike/engine-site-split`, `5077f36`)
+
+`front/` (Astro project; `emdash`, `emdash/ui`, `emdash/page` aliased to `front/src/kit`: data over
+the contract, own Image/PortableText/Blocks/Head, EmDash's pure SEO helpers copied in),
+`compose/compose.mjs` (engine dist + front dist → one Worker build), `release.mjs` takes
+`SITE_DIST`. Disposable site `split-b`: engine EmDash 1.6 → 1.7 (641 vs 658 engine files, 11
+identical; the front's 25 files byte-identical), five public pages byte-identical, verified on
+the active deployment. `split-a` also on the split. Not done in the spike: designs exist in both
+`site/` and `front/` (move them to the front only); several contract calls per page (batch +
+cache); owner-uploaded photos as plain `<img>` (no resizing); rich text images + basics; SEO tags
+rewritten (WebSite JSON-LD on home only); byte comparison is manual (automate as a release gate);
+front versions in R2 + fingerprint check in update-sites.
+
+### Connectors: the AI writes the wiring, code runs it
+
+- **Connector** = one adapter per external app, the same for every tenant, in the app (hub):
+  declares how it connects (platform, owner OAuth, or a key on a private card), its actions,
+  events and sources (data synced into a site collection).
+- **Rules** = per-tenant data in the hub DB: "when event [filter] → action with mapping". The AI
+  writes them from the owner's words through chat tools (list connectors, ask to connect, list
+  events, write rule, test event → result card); code validates them against the declared shapes
+  and runs them; sending to customers or spending money needs one owner approval per rule.
+- **Hub** (in app.weareheadless.com): holds all credentials, matches rules, queues and retries,
+  keeps a run log (an "Activity" view: event, what ran, result). Sources write into the site's
+  collections through its API, so designs render them as content.
+- Prefer the app's native feature: bookings use Mailflare's public booking page (creates the
+  calendar entry and invitations); no rule needed.
+- Not done, on purpose: AI in the runtime path; per-site code; connectors or credentials in the
+  site Worker; rules calling an app except through a versioned ability.
+- Update lanes: front never (owner opt-in); engine by fleet release; hub + connectors by one app
+  deploy (no site touched); rules never (owner data, one DB, migratable); Mailflare once upstream.
+- First set: (1) events v1 + stored submissions + hub + Mailflare connector (form → inbox);
+  (2) booking section showing the Mailflare booking page; (3) chat wiring tools; (4) Stripe via
+  Connect (replaces pasted payment links); (5) Google reviews → testimonials (real reviews; the
+  full list needs Google Business Profile API access to apply for; Places API gives 5).
+
+### Mail and calendar: one shared Mailflare (user accepted shared isolation)
+
+One Mailflare deployment for all customers (it is multi-domain, multi-mailbox, multi-user):
+customer = domain + mailboxes + non-admin user, opened from a Mail tab with app sign-in (only
+patch: sign-in from our app). Mail needs the custom domain (the paid plan). Domains in our
+Cloudflare account can use Email Routing; others receive/send through Resend (MX records only).
+Mailflare's runtime token needs DNS/Email Routing rights on connected zones: keep it in the shared
+Mailflare only. HelloAda's per-tenant integration (`/SOCIAL/site-agent/packages/helloada-mailflare`,
+patch set v13) is not carried over.
+
+### Workers for Platforms (before ~400 sites; Paid accounts cap at 500 Workers)
+
+One namespace, one dispatch Worker (routing + custom hostnames), tags per site (engine/front
+version). Known limits to design for: **no cron triggers on namespaced Workers** (EmDash's
+scheduled publishing uses one; use Durable Object alarms), **`caches.default` disabled** (plan HTML
+caching another way), no gradual deployments (fine: all-at-once versions).
+
+## Design packs (merged on main, NOT yet released to customer sites or deployed)
 
 The user's ask: first builds must be fast AND wow. Decision: one engine, several fully designed
 "design packs"; each is designed in advance (layout, effects, starter content, a recipe the AI
@@ -45,9 +154,9 @@ release `a846b9b30cf9`):
   `meridian` (professional services): split sticky services with clip wipes, counters, booking
   follower, service page. Built by subagents in worktrees `/home/admin/hp-<id>` (branches
   `design/<id>`), merged into main.
-- `prism` (studio/tech, dark, WebGL shader hero, scramble, pinned process): still unfinished in
-  `/home/admin/hp-prism` (uncommitted, recipe present). Its agent session `ses_db85c2331ffe67Neuabl7MJ3DS`
-  hit a usage limit; resume it or finish by hand, commit on `design/prism`, merge.
+- `prism` (studio/tech, dark, raw-WebGL field hero paused off-screen, CLS-safe scramble, pinned
+  process): merged (`8818501`), demo on release `ebf8171ebf66`. Fixed with it: the design CSS
+  minifier turned `html[data-design] :is(...)` into a compound selector (`9ca4508`).
 - Agent-reported quirks: `entriesOf` is newest first (packs invert order); EmDash
   `img.emdash-image-media{height:auto}` needs a stronger rule for object-fit frames.
 
@@ -58,27 +167,10 @@ provisioning, `pickDesign` in `lib/sites.ts`); design installed before the site 
 look picks a recipe palette, catalogue replaces sample products and always deletes sample
 faqs; chat turns carry the recipe; theme keeps `design` (`keepDesign`).
 
-**To ship** (in order): finish/merge prism → `npm run build` → `release.mjs` (promote) →
+**To ship** (in order): `npm run build` → `release.mjs` (promote) →
 `update-sites.mjs` (all sites; read FAILED lines) → thumbnails for all five → apply migration
 0012 → build + deploy app → e2e with `DESIGN=<id> /home/admin/shot/workspace-e2e.mjs` (Clerk
 testing tokens) for at least one shop and one local design → PSI on a design demo.
-
-## Next decision: the update process (proposed, waiting for go-ahead)
-
-Problem: updates fan out from the platform (upload per site + schema sync per site): races
-(old version answers right after upload), silent failures, partial fleets, and a hard cap of
-500 Workers per Workers Paid account (one Worker per site). Proposal, no AI agent for updates
-(it must be deterministic), no Cloudflare token on tenant Workers (security):
-1. Sites self-migrate: on the first request after a code change, the site compares its build
-   version with the one stored in its DB and runs schema sync/pack upkeep itself (with a lock).
-   Platform uploads as a Worker *version* and deploys atomically; rollback = redeploy previous.
-2. Tenant-triggered: opening the app updates a site that is behind (snapshot first); a nightly
-   trickle catches idle sites. "Release" = make a version current.
-3. Before ~400 sites: Workers for Platforms dispatch namespace (unlimited user Workers, one
-   router Worker; also the path for custom domains A3).
-4. Later, to evaluate: Dynamic Workers (Worker Loader) so a stable per-site loader runs the
-   current template version from R2; open question whether D1/R2 bindings can be passed in.
-   ~$0.002/site/day beyond 1,000.
 
 ## Earlier today (still true)
 
@@ -153,34 +245,11 @@ with Undo; the plan pays for the custom domain**, not for publishing.
   isn't built; pages still appear late in the first build (writers take 60-90 s each), so the
   "in control in seconds" goal needs the design-step work below; click-to-point at an element.
 
-## Next work (agreed direction, not started)
+## Superseded plans
 
-The user's verdict on the first build: fast, but not custom enough. Proposal given, waiting for
-go-ahead and reference sites. In order:
-
-1. ~~Whole-site preview~~: gone, changes go live (see The workspace). Instead: make the first
-   minute feel instant: a warm pool of pre-made sites (creation 0 s), and a fast first pass
-   (~10 s: name, headline, colours, logo) before the writers.
-2. **Section library with built-in GSAP motion.** Several genuinely different variants per
-   section kind: heroes (split, full-bleed, pinned photo reveal, editorial big type), services
-   (cards, list, horizontal scroll, bento), process (sticky scroll story, timeline), stats with
-   counters, galleries, marquee, quotes. GSAP + ScrollTrigger inside the template sections, not
-   per site: loaded only on pages that use them, after first paint, transform/opacity only
-   (CLS 0), content visible without JS, prefers-reduced-motion respected. Keep PSI 98-99.
-3. **Design directions**: 4-6 complete visual systems (type pairing, colour logic, spacing,
-   shapes, image framing, motion personality), e.g. bold editorial, soft friendly, dark
-   luxury, clean corporate, playful colour blocks. Start with two very different ones.
-4. **Design step in the first build** (~10 s): the model picks a direction from the brief and
-   feel, plans each page's sections and order, makes a text logo (SVG wordmark in the
-   direction's fonts; the Fresh Start brief asked for a logo and got none). The parallel
-   writers then fill sections with content from the description and one looked-at photo each.
-   All data, no build: still ~90 s, and releases still upgrade every site.
-
-Diagnosis that led here (site `weareheadless-38cc74`, "Fresh Start Cleaning", built by the user
-as a Clerk customer at 17:20): the build wrote all 3 pages + theme as drafts (cards), nothing was
-published (customer → Publish asks for the plan), so the live workers.dev address showed the
-template with only title/menus changed. The preview had real copy and fitting photos, but the
-same skeleton as every other site (same hero, cards, alternating rows, FAQ, closing banner).
+"Next work" from the morning (warm pool, section library with GSAP, design directions, design
+step) became the design packs above. Still open from it: a warm pool of pre-made sites and a
+~10 s first pass so the first minute feels instant.
 
 ## Open decisions for the user
 
@@ -342,8 +411,8 @@ Older test sites still hold copied (non-hotlinked) photos.
 
 ## Known gaps
 
-1. Whole-site preview missing (see Next work 1).
-2. Same layout for every business (Next work 2-4).
+1. Design packs built but not shipped (see To ship).
+2. Custom domains (A3 #32) not built, yet the plan charges for them.
 3. Unsplash demo limit (user applies).
 4. OpenCode balance empty (calls fall through to Command Code; cost_usd null for both).
 5. PSI "Improve image delivery" still ~20 KiB on very busy photos at q40; no HTML caching
@@ -351,7 +420,7 @@ Older test sites still hold copied (non-hotlinked) photos.
 6. A stuck EmDash migration lock (instance died mid-migration) shows as FAILED in
    update-sites; release by hand. Concurrent migrations are otherwise safe (row lock).
 7. Live page ~1.4 s stale after publish (fine).
-8. Custom domains (A3); Stripe live mode (live keys, live webhook, real price).
+8. Stripe live mode (live keys, live webhook, real price).
 
 GitHub issues closed: #21, #28, #29, #31 (and #24 done in `840ca5d`, #22 mostly). Open: #22
 (rest), #26, #27, #30, #4/#5 done in code (`752c133`) but not closed on GitHub.
@@ -363,9 +432,12 @@ rule for 106 approved-not-made Susi social ideas, rotate the GitHub PAT in
 
 - We hold no site state: content, revisions, media live in the site. We keep the conversation,
   publish record, snapshots, subscriptions; run no build or shell for a customer.
-- Every change is a draft until Publish. Exception: menus and tagline in the first build.
+- Changes go live per chat turn with a snapshot first; Undo restores it (no drafts for owners).
+- A platform release never changes the owner's public site (front) or data; see Decided
+  architecture.
 - The webmaster never invents business facts, not even placeholders.
-- One app, many tenants: per customer only identity (site id, Clerk org, Stripe customer) and
-  isolation (D1, R2). Template changes reach every site through release + update-sites.
+- One app, many tenants: per customer only identity (site id, Clerk org, Stripe customer),
+  isolation (D1, R2) and externally issued mappings. Engine changes reach every site through
+  release + update-sites; connectors through one app deploy.
 - Never spend money silently on a customer's behalf; customer MCP tokens read-only.
 - Test on disposable customers only; don't bypass bot protection (use Clerk testing tokens).
