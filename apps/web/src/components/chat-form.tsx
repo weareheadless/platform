@@ -6,8 +6,10 @@ import { useFormStatus } from "react-dom";
 function Send({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn btn-small chat-send" type="submit" disabled={pending || disabled}>
-      {pending ? "Working…" : "Send"}
+    <button className="send" type="submit" disabled={pending || disabled} aria-label="Send">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 19V5 M6 11l6-6 6 6" />
+      </svg>
     </button>
   );
 }
@@ -34,7 +36,7 @@ export function ChatForm({ action, disabled }: { action: (formData: FormData) =>
         rows={2}
         required
         disabled={disabled}
-        placeholder={disabled ? "I'm working on your site…" : "Ask for any change. For example: use warmer colours, or add a page with our prices."}
+        placeholder={disabled ? "Working on your site…" : "Ask for any change…"}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();

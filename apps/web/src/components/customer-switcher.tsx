@@ -10,7 +10,7 @@ export function CustomerSwitcher({ customers, operator }: { customers: { id: str
   const ref = useRef<HTMLDetailsElement>(null);
   const current = pathname.match(/^\/c\/([^/]+)/)?.[1];
   const section = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1] ?? "overview";
-  const keep = ["overview", "content", "opportunities", "settings", "runs"].includes(section) ? section : "overview";
+  const keep = ["overview", "content", "opportunities", "cms", "settings", "runs"].includes(section) ? section : "overview";
   const name = current === "all" ? "All customers" : customers.find((customer) => customer.id === current)?.name ?? "Choose a customer";
 
   useEffect(() => {
@@ -21,7 +21,6 @@ export function CustomerSwitcher({ customers, operator }: { customers: { id: str
   return (
     <details className="switch" ref={ref}>
       <summary>
-        <span className="switch-label">Viewing</span>
         <span className="switch-name">{name}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />

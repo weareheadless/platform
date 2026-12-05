@@ -4,6 +4,24 @@ Updated 2026-12-05 (after `752c133`). The working state for whoever continues. P
 rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was decided, what
 is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
 
+## Shell v2 and the content manager
+
+- App shell (`app/layout.tsx`, `components/section-nav.tsx`): 76 px icon rail (Website, Content,
+  Posts, Today, Settings; Activity for the operator) and one 52 px strip (customer / section).
+  Becomes a bottom bar on phones. Every tab's old big headline is now a compact header (CSS on
+  `.hero`/`.display*`), so all tabs line up. Look: black, cyan/violet light, grain, glass in
+  double-edged bezels, spring easing (`--ease`), all in the "Shell v2" block of `globals.css`.
+- Website: the live site in the centre (`site-frame.tsx`: status, address, Computer/Phone,
+  "Use my own domain" popover), the AI docked on the right (`webmaster-chat.tsx`).
+- Content tab (`app/c/[id]/cms`): EmDash embedded, content only. Template: `admin.siteName
+  "Content"`, `hiddenNavItems` (calendar, comments, menus, redirects, widgets, sections, bylines,
+  import), collections `theme` and `code` `hidden` (seed + `wh-schema-sync` keeps the flag in
+  step), customers sign in as editors (role 40, synced each sign-in), so no users/plugins/
+  settings. Public pages, `/_emdash/admin` and `/wh-sso` may be framed by the app; the session
+  cookie is `SameSite=None; Partitioned`. Template release `7138f4c28242`.
+- Known: EmDash's dashboard "Recent activity" still lists "Site theme"/"Site code" edits; its
+  admin is light while the app is dark.
+
 ## The workspace (done, `see git log`)
 
 The user's verdict: the creation UX was broken (unclear whether to publish to preview, EmDash

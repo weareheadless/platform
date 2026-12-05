@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CustomerSwitcher } from "@/components/customer-switcher";
+import { SectionNav, SectionTitle } from "@/components/section-nav";
 import { readSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -25,29 +26,38 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/sign-in">
     <html lang="en">
       <body>
-        <div className="glow" aria-hidden="true" />
+        <div className="bg-mesh" aria-hidden="true" />
+        <div className="bg-grain" aria-hidden="true" />
         {session ? (
-          <header className="topbar">
-            <Link className="brand" href="/" aria-label="weareheadless home">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/favicon.svg" alt="" width="32" height="32" />
-              <span>
-                weare<b>headless</b>
-              </span>
-            </Link>
-            <CustomerSwitcher customers={visible} operator={session.role === "operator"} />
-            {session.role === "operator" ? (
-              <form action="/api/logout" method="post" className="signout">
-                <button type="submit">Sign out</button>
-              </form>
-            ) : (
-              <div className="signout">
-                <UserButton />
+          <div className="shell">
+            <aside className="rail">
+              <Link className="rail-brand" href="/" aria-label="weareheadless home">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/favicon.svg" alt="" width="30" height="30" />
+              </Link>
+              <SectionNav fallbackCustomer={session.customerId ?? "all"} operator={session.role === "operator"} />
+              <div className="rail-foot">
+                {session.role === "operator" ? (
+                  <form action="/api/logout" method="post" className="signout">
+                    <button type="submit" title="Sign out">⏻</button>
+                  </form>
+                ) : (
+                  <UserButton />
+                )}
               </div>
-            )}
-          </header>
-        ) : null}
-        <main>{children}</main>
+            </aside>
+            <div className="stage">
+              <header className="strip">
+                <CustomerSwitcher customers={visible} operator={session.role === "operator"} />
+                <span className="strip-sep" aria-hidden="true">/</span>
+                <SectionTitle />
+              </header>
+              <main>{children}</main>
+            </div>
+          </div>
+        ) : (
+          <main className="bare">{children}</main>
+        )}
       </body>
     </html>
     </ClerkProvider>

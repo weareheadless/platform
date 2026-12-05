@@ -152,7 +152,9 @@ export async function startSiteCreation(customerId: string, title: string, brief
 async function identityFor(session: Session) {
   if (session.role === "operator") return { email: "operator@weareheadless.com", name: "weareheadless", role: 50 };
   const email = (await emailOf(session.sub)) ?? `${session.sub}@users.weareheadless.com`;
-  return { email, name: email, role: 50 };
+  // An editor, not an administrator: the content manager then shows content only, no users,
+  // plugins or settings (those are the platform's).
+  return { email, name: email, role: 40 };
 }
 
 /** A sign-in link into the site's admin, made when the person clicks "Open the editor". */

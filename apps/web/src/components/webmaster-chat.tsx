@@ -2,6 +2,7 @@ import { firstBuildAction, publishAllAction, restoreAction, sendMessageAction, u
 import { ActionButton } from "@/components/action-button";
 import { AutoStart } from "@/components/auto-start";
 import { ChatForm } from "@/components/chat-form";
+import { ScrollEnd } from "@/components/scroll-end";
 import { RefreshWhile } from "@/components/refresh-while";
 import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
@@ -42,7 +43,16 @@ export function WebmasterChat({
   const lastWaiting = waiting.at(-1);
 
   return (
-    <div className="chat-col">
+    <aside className="dock">
+      <div className="bezel bezel-fill">
+      <div className="bezel-core dock-core">
+      <header className="dock-head">
+        <span className="dock-orb" data-working={working ? "true" : undefined} aria-hidden="true" />
+        <div>
+          <strong>AI webmaster</strong>
+          <span className="muted small">{working ? "Working on your site" : "Design, words, photos, code"}</span>
+        </div>
+      </header>
       <ol className="chat-log">
         {messages.length === 0 && !working ? (
           <li className="chat-msg" data-role="assistant">
@@ -71,6 +81,7 @@ export function WebmasterChat({
             </p>
           </li>
         ) : null}
+        <ScrollEnd count={messages.length + (working ? 1 : 0)} />
       </ol>
 
       {lastWaiting && !working ? (
@@ -103,6 +114,8 @@ export function WebmasterChat({
           </ol>
         </details>
       ) : null}
-    </div>
+      </div>
+      </div>
+    </aside>
   );
 }

@@ -860,6 +860,7 @@
 		},
 		{
 			"slug": "theme",
+			"hidden": true,
 			"label": "Theme",
 			"labelSingular": "Theme",
 			"description": "The site's look: colours, fonts and corners. One entry, slug 'site'.",
@@ -967,6 +968,7 @@
 		},
 		{
 			"slug": "code",
+			"hidden": true,
 			"label": "Code",
 			"labelSingular": "Code",
 			"description": "Site-wide code: CSS, and HTML for the end of the head and of the body. One entry, slug 'site'.",

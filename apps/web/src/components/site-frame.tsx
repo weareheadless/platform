@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Icon } from "@/components/icon";
+
 /**
- * The owner's real site, live, next to the chat. When a change goes live (version changes),
- * the frame reloads the page the owner was looking at; the site tells us its path.
+ * The owner's real site, live, at the centre of the screen. When a change goes live (version
+ * changes), the frame reloads the page the owner was looking at; the site tells us its path.
  */
-export function SiteFrame({ url, version, working }: { url: string; version: string; working: boolean }) {
+export function SiteFrame({ url, version, working, actions }: { url: string; version: string; working: boolean; actions?: React.ReactNode }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const path = useRef("/");
   const [phone, setPhone] = useState(false);
@@ -29,23 +31,36 @@ export function SiteFrame({ url, version, working }: { url: string; version: str
     }
     if (frame.current) frame.current.src = `${origin}${path.current}${path.current.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
     setFlash(true);
-    const timer = setTimeout(() => setFlash(false), 2500);
+    const timer = setTimeout(() => setFlash(false), 2400);
     return () => clearTimeout(timer);
   }, [version, origin]);
 
   return (
-    <div className="site-frame" data-phone={phone ? "true" : undefined}>
-      <div className="site-frame__bar">
-        <span className="site-frame__dot" aria-hidden="true" />
-        <span className="site-frame__label">{working ? "Your site, updating as I work…" : flash ? "Just updated" : "Your site, live"}</span>
+    <div className="viewer" data-phone={phone ? "true" : undefined}>
+      <div className="toolbar">
+        <span className="status" data-state={working ? "working" : flash ? "fresh" : "live"}>
+          <span className="status-dot" aria-hidden="true" />
+          {working ? "Updating" : flash ? "Just updated" : "Online"}
+        </span>
+        <a className="address" href={url} target="_blank" rel="noreferrer" title="Open your site in a new tab">
+          <span>{url.replace(/^https:\/\//, "")}</span>
+          <Icon name="external" size={14} />
+        </a>
         <div className="seg" role="group" aria-label="View as">
-          <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>Computer</button>
-          <button type="button" aria-pressed={phone} onClick={() => setPhone(true)}>Phone</button>
+          <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)} title="Computer">
+            <Icon name="desktop" size={16} />
+          </button>
+          <button type="button" aria-pressed={phone} onClick={() => setPhone(true)} title="Phone">
+            <Icon name="phone" size={16} />
+          </button>
         </div>
-        <a className="site-frame__open" href={url} target="_blank" rel="noreferrer">Open ↗</a>
+        {actions}
       </div>
-      <div className="site-frame__stage" data-flash={flash ? "true" : undefined}>
-        <iframe ref={frame} src={`${url}/?v=${encodeURIComponent(version)}`} title="Your website" />
+      <div className="bezel bezel-fill" data-flash={flash ? "true" : undefined}>
+        <div className="bezel-core viewer-stage">
+          <iframe ref={frame} src={`${url}/?v=${encodeURIComponent(version)}`} title="Your website" />
+          {working ? <div className="scan" aria-hidden="true" /> : null}
+        </div>
       </div>
     </div>
   );

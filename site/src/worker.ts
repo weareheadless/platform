@@ -37,12 +37,15 @@ export default class SiteWorker extends EmDashWorker {
 			});
 		}
 		const response = await super.fetch(request);
-		if (pathname.startsWith("/_emdash") || !(response.headers.get("content-type") ?? "").includes("text/html")) return response;
-		// EmDash sends X-Frame-Options: SAMEORIGIN; the admin keeps it, public pages allow the app.
+		// Public pages and the content manager are shown inside the app; the API is not a page.
+		const page = !pathname.startsWith("/_emdash") || pathname.startsWith("/_emdash/admin") || pathname === "/wh-sso";
+		if (!page || !(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+		// EmDash sends X-Frame-Options and frame-ancestors that refuse every frame; allow the app.
 		const framed = new Response(response.body, response);
 		framed.headers.delete("X-Frame-Options");
 		const csp = framed.headers.get("Content-Security-Policy");
-		framed.headers.set("Content-Security-Policy", csp ? `${csp.replace(/frame-ancestors[^;]*;?/i, "").trim()}; frame-ancestors 'self' ${APP_ORIGIN}`.replace(/^;\s*/, "") : `frame-ancestors 'self' ${APP_ORIGIN}`);
+		const rest = csp ? csp.replace(/frame-ancestors[^;]*;?/i, "").trim().replace(/;$/, "") : "";
+		framed.headers.set("Content-Security-Policy", `${rest ? `${rest}; ` : ""}frame-ancestors 'self' ${APP_ORIGIN}`);
 		return framed;
 	}
 }

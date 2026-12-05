@@ -100,6 +100,13 @@ export default defineConfig({
 				entrypoint: fileURLToPath(new URL("./src/auth/weareheadless.ts", import.meta.url)),
 				config: platformAuth,
 			},
+			// The content manager only: pages, posts, media, categories. Design, code, menus and the
+			// rest belong to the webmaster chat in app.weareheadless.com.
+			admin: {
+				siteName: "Content",
+				footerLabel: false,
+				hiddenNavItems: ["calendar", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
+			},
 			// Unsplash photos are shown from Unsplash (its API rules); see src/media/unsplash.ts.
 			mediaProviders: [
 				{

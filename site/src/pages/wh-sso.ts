@@ -36,7 +36,7 @@ export const GET: APIRoute = async ({ url, cookies, redirect }) => {
 
 	const role = typeof payload.role === "number" ? payload.role : (platformAuth.defaultRole ?? 40);
 	const session = await signSession(db, { email, name: typeof payload.name === "string" ? payload.name : email, role, sub: typeof payload.sub === "string" ? payload.sub : undefined });
-	cookies.set(SESSION_COOKIE, session, { path: "/", httpOnly: true, secure: true, sameSite: "lax", maxAge: SESSION_SECONDS });
+	cookies.set(SESSION_COOKIE, session, { path: "/", httpOnly: true, secure: true, sameSite: "none", partitioned: true, maxAge: SESSION_SECONDS });
 	cookies.delete("wh_auth", { path: "/" });
 	const next = url.searchParams.get("next");
 	return redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/_emdash/admin", 302);

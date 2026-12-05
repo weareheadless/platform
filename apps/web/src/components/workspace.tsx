@@ -37,51 +37,37 @@ export async function Workspace({
   const working = isWorking(site, messages);
   // Changes the frame must show: anything that went live, any new message.
   const version = `${publishes[0]?.id ?? "0"}-${messages.length}`;
+  const domain = (
+    <details className="pop-anchor">
+      <summary className="btn btn-small">
+        {paying ? "Your domain" : "Use my own domain"}
+      </summary>
+      <div className="pop">
+        {paying ? (
+          <>
+            <p>
+              Your plan is active{subscription!.cancel_at_period_end ? ` and ends on ${date(subscription!.current_period_end)}` : subscription!.current_period_end ? `; it renews on ${date(subscription!.current_period_end)}` : ""}.
+            </p>
+            <p className="muted small">Connecting your domain is the next step; we&apos;ll guide you here.</p>
+            <ActionButton action={manageBillingAction.bind(null, customerId)} label="Manage billing" busy="Opening…" variant="quiet" />
+          </>
+        ) : (
+          <>
+            <p className="pop-eyebrow">Free while you build</p>
+            <p>Your site is online at this address and you can change it as much as you like.</p>
+            <p className="muted">To use your own address, like yourbusiness.com, start your plan{price ? `: ${price}` : ""}. Cancel any time.</p>
+            <ActionButton action={subscribeAction.bind(null, customerId)} label="Start my plan" busy="Opening…" />
+          </>
+        )}
+      </div>
+    </details>
+  );
   return (
     <section className="workspace">
-      <header className="ws-bar">
-        <span className="ws-online" title="Anyone can visit this address">
-          <span className="ws-dot" aria-hidden="true" /> Online
-        </span>
-        <a className="ws-address" href={site.url} target="_blank" rel="noreferrer">
-          {site.url.replace(/^https:\/\//, "")}
-        </a>
-        <details className="ws-menu">
-          <summary className="btn btn-small">{paying ? "Your domain" : "Use my own domain"}</summary>
-          <div className="ws-pop">
-            {paying ? (
-              <>
-                <p>
-                  Your plan is active{subscription!.cancel_at_period_end ? ` and ends on ${date(subscription!.current_period_end)}` : subscription!.current_period_end ? `; it renews on ${date(subscription!.current_period_end)}` : ""}.
-                </p>
-                <p className="muted small">Connecting your domain is the next step; we&apos;ll guide you here.</p>
-                <ActionButton action={manageBillingAction.bind(null, customerId)} label="Manage billing" busy="Opening…" variant="quiet" />
-              </>
-            ) : (
-              <>
-                <p>Your site is online for free at this address, and you can change it as much as you like.</p>
-                <p>To use your own address, like yourbusiness.com, start your plan{price ? `: ${price}` : ""}. Cancel any time.</p>
-                <ActionButton action={subscribeAction.bind(null, customerId)} label="Start my plan" busy="Opening…" />
-              </>
-            )}
-          </div>
-        </details>
-        <details className="ws-menu ws-more">
-          <summary className="btn-quiet" aria-label="More">•••</summary>
-          <div className="ws-pop">
-            <p className="muted small">The advanced editor is the full content manager behind your site: every page, photo and setting, edited by hand. It opens in a new tab.</p>
-            <a className="btn-quiet" href={`/c/${customerId}/editor`} target="_blank" rel="noreferrer">
-              Open the advanced editor ↗
-            </a>
-          </div>
-        </details>
-      </header>
-      {notice === "done" ? <p className="ws-notice">Your plan is active. Connecting your domain is the next step.</p> : null}
-      {notice === "cancelled" ? <p className="ws-notice">No payment was taken. Your site stays online for free.</p> : null}
-      <div className="ws-grid">
-        <WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} />
-        <SiteFrame url={site.url} version={version} working={working} />
-      </div>
+      {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
+      {notice === "cancelled" ? <p className="notice">No payment was taken. Your site stays online for free.</p> : null}
+      <SiteFrame url={site.url} version={version} working={working} actions={domain} />
+      <WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} />
     </section>
   );
 }

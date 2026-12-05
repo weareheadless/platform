@@ -102,5 +102,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		}
 	}
 
-	return json({ schema, createdCollections: created, addedFields, content, widened });
+	// Collections the template keeps out of the content manager (the look and the code belong
+	// to the webmaster chat): the template owns that flag, so it is brought up to date.
+	const hidden: string[] = [];
+	for (const collection of seed.collections ?? []) {
+		const want = Boolean((collection as { hidden?: boolean }).hidden);
+		const have = await registry.getCollection(collection.slug);
+		if (have && Boolean(have.hidden) !== want) {
+			await registry.updateCollection(collection.slug, { hidden: want });
+			hidden.push(`${collection.slug}: ${want ? "hidden" : "shown"}`);
+		}
+	}
+
+	return json({ schema, createdCollections: created, addedFields, content, widened, hidden });
 };
