@@ -237,7 +237,7 @@ html.at-menu-open .at-header { color: var(--at-bg); background: transparent; box
 /* Shop */
 .at-shop { padding-top: clamp(7rem, 11vw, 9rem); }
 .at-shop__head { display: grid; gap: 1.4rem; margin-bottom: clamp(2.5rem, 4vw, 3.5rem); }
-.at-shop__title { display: flex; flex-wrap: wrap; align-items: end; align-items: baseline; justify-content: space-between; gap: 1.5rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--at-line); }
+.at-shop__title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 1.5rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--at-line); }
 .at-shop__index { font: 500 0.66rem/1 var(--at-sans); letter-spacing: 0.24em; text-transform: uppercase; color: var(--at-gold); }
 .at-shop__index span { margin: 0 0.5rem; opacity: 0.5; }
 .at-specs { width: 100%; border-top: 1px solid var(--at-line); font-size: 0.88rem; }
