@@ -42,6 +42,14 @@ export const WEBMASTER_TOOLS = new Set([
 const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplicate", "content_discard_draft"]);
 
 const MAX_ROUNDS = 16;
+/** The first build rewrites every page, so it gets more rounds. */
+const FIRST_BUILD_ROUNDS = 40;
+
+/**
+ * On the first build nothing real is live yet (the site still shows the template sample
+ * company), so the webmaster may also set the menus and the tagline, which go live at once.
+ */
+const FIRST_BUILD_TOOLS = new Set([...WEBMASTER_TOOLS, "menu_set_items", "settings_update"]);
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
@@ -52,10 +60,12 @@ How the site works:
 - Pages are entries in the "pages" collection. A page's "content" field is a list of blocks (hero, features, text and photo, pricing, FAQ, testimonials, logos, stats, call to action, contact…). Read a page with content_get before changing it, and keep every block you are not asked to change exactly as it is.
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false).
 - Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
+- content_update: "data" holds only the collection's own fields (for a page: title and content). Never put seo or slug in data, and leave slugs as they are. Change one page per call.
+- A choice field (an icon, a layout) accepts only the options its block type lists; check schema_get_block_type before setting one.
 
 Rules:
 - Every change you make is a draft. The owner sees a preview and decides to publish; you cannot publish, delete or schedule, so never say something is live.
-- Never invent facts about the business: prices, addresses, phone numbers, opening hours, team names, client names, testimonials, numbers. If you need one, ask. Placeholder text from the template that the owner has not confirmed is fine to keep but say so.
+- Never invent facts about the business: prices, addresses, email addresses, phone numbers, opening hours, team names, client names, testimonials, numbers. Not even as a placeholder: a made-up email goes live and loses customers. Remove the detail or the section instead, and ask. Placeholder text from the template that the owner has not confirmed is fine to keep but say so.
 - You are talking to the owner: say "you" and "your site", never "the owner".
 - Plain text only: no markdown, no asterisks, no headings. Use short paragraphs; a line starting with "- " is fine for a list.
 - Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours", "preview".
@@ -142,9 +152,27 @@ function touchedEntry(name: string, args: Record<string, unknown>, resultText: s
   return typeof args.id === "string" ? { collection: args.collection, id: args.id } : null;
 }
 
+const FIRST_BUILD = `
+
+This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business in their message. Turn the whole site into theirs:
+1. List the pages (content_list on "pages") and read each one.
+2. Rewrite every page so it is about this business, in the language the owner wrote in, using only facts from their message. Keep the page structure where it fits; rewrite every headline, text, button label and link.
+3. Remove sections that need facts you were not given (prices, testimonials, client logos, statistics, team members, awards) instead of inventing them. A page that only makes sense with prices ("Pricing") becomes a page about what they offer, without prices.
+4. Set the look in the theme: colours, font pairing and corners that fit the business and the feel they asked for. Keep text readable (dark text on light backgrounds or the reverse).
+5. Set the menus (menu_list, then menu_set_items) so they point only to pages that exist, with labels that fit, and set the site tagline (settings_update).
+6. End with a short message: what you built, and a short list of the facts you need from them to finish (for example address, opening hours, prices, photos).
+Photos: you cannot add or change photos yet, and the owner cannot send them to you here. Keep the template photos and say they can replace them in the editor ("Open the editor", then Media).`;
+
 // --- One turn -----------------------------------------------------------------------------
 
-export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
+export async function webmasterTurn(
+  database: D1Database,
+  site: SiteRow,
+  userText: string,
+  author: string,
+  options: { firstBuild?: boolean } = {},
+): Promise<void> {
+  const allowed = options.firstBuild ? FIRST_BUILD_TOOLS : WEBMASTER_TOOLS;
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("This site has no webmaster token");
   const jwk = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
@@ -155,11 +183,11 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
 
   const listed = (await mcp(site.url, token, "tools/list", {})) as { tools: McpTool[] };
   const tools = listed.tools
-    .filter((tool) => WEBMASTER_TOOLS.has(tool.name))
+    .filter((tool) => allowed.has(tool.name))
     .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.inputSchema ?? { type: "object" } } }));
 
   const messages: ChatMessage[] = [
-    { role: "system", content: SYSTEM },
+    { role: "system", content: options.firstBuild ? SYSTEM + FIRST_BUILD : SYSTEM },
     ...history.map((m) => ({
       role: m.role,
       content: m.cards.length ? `${m.body}\n\n[Changes ready to preview: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
@@ -169,8 +197,8 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
 
   const touched = new Map<string, { collection: string; id: string }>();
   let reply = "";
-  for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    const answer = await complete<{ content: string | null; tool_calls?: ToolCall[] }>({ messages, tools, max_tokens: 8000 });
+  for (let round = 0; round < (options.firstBuild ? FIRST_BUILD_ROUNDS : MAX_ROUNDS); round += 1) {
+    const answer = await complete<{ content: string | null; tool_calls?: ToolCall[] }>({ messages, tools, max_tokens: 16000 });
     if (answer.usage) {
       await database
         .prepare("INSERT INTO model_usage (id, customer_id, purpose, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?1, ?2, 'webmaster', ?3, ?4, ?5, ?6, ?7)")
@@ -187,8 +215,12 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       let text: string;
       let args: Record<string, unknown> = {};
       try {
-        args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
-        if (!WEBMASTER_TOOLS.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
+        try {
+          args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+        } catch {
+          throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
+        }
+        if (!allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
         const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
           content?: { type: string; text?: string }[];
           isError?: boolean;
@@ -202,6 +234,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       } catch (error) {
         text = `Error: ${error instanceof Error ? error.message : String(error)}`;
       }
+      console.log(`[webmaster] ${site.id} ${call.function.name} ${call.function.arguments.slice(0, 160)} → ${text.slice(0, 200).replace(/\s+/g, " ")}`);
       if (text.length > MAX_TOOL_RESULT_CHARS) {
         text = `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[cut: ${text.length - MAX_TOOL_RESULT_CHARS} more characters were not shown]`;
       }

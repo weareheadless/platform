@@ -375,3 +375,11 @@ h2 { font-size: 1.3rem; margin-top: 2.5rem; margin-bottom: 0.9rem; }
 .history li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 .history li > span:first-child { margin-right: auto; }
 .panel > .panel-title { margin-top: 0; }
+.brief-form { display: grid; gap: 0.9rem; margin-top: 1rem; justify-items: start; }
+.brief-form label, .brief-form fieldset { display: grid; gap: 0.35rem; width: 100%; }
+.brief-form label > span, .brief-form legend { color: var(--body); font-size: 0.92rem; }
+.brief-form fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.brief-form legend { margin-bottom: 0.4rem; width: 100%; }
+.choice-pill { display: inline-flex !important; width: auto !important; align-items: center; gap: 0.4rem; padding: 0.35rem 0.8rem; border: 1px solid var(--line-2); border-radius: 999px; cursor: pointer; }
+.choice-pill:has(input:checked) { border-color: rgba(34, 230, 240, 0.6); background: rgba(34, 230, 240, 0.08); }
+.chat-msg > .inline-form { margin-top: 0.7rem; }

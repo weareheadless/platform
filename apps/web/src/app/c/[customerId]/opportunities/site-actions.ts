@@ -5,16 +5,55 @@ import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
 import { db, first } from "@/lib/db";
-import { editorLink, readSite, startSiteCreation } from "@/lib/sites";
+import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
 import { webmasterTurn } from "@/lib/webmaster";
 
-export async function createSiteAction(customerId: string): Promise<void> {
+const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
+
+export async function createSiteAction(customerId: string, formData: FormData): Promise<void> {
   await requireAccess(customerId);
   const customer = await first<{ name: string }>((await db()).prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
   if (!customer) redirect("/");
-  await startSiteCreation(customerId, customer.name);
+  const name = clean(formData, "name", 120) || customer.name;
+  const about = clean(formData, "about", 3000);
+  const where = clean(formData, "where", 200);
+  const feel = clean(formData, "feel", 60);
+  // The brief is the owner's own words; the webmaster builds the first version from it.
+  const brief = about
+    ? [about, "", `Business name: ${name}`, where ? `Where: ${where}` : null, feel ? `How the site should feel: ${feel}` : null].filter((line) => line !== null).join("\n")
+    : null;
+  await startSiteCreation(customerId, name, brief);
   redirect(`/c/${customerId}/opportunities`);
+}
+
+export async function firstBuildAction(customerId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSite(database, customerId);
+  if (site?.status === "ready" && site.brief && (await claimBrief(database, site.id))) {
+    try {
+      await webmasterTurn(database, site, site.brief, session.sub, { firstBuild: true });
+    } catch (error) {
+      console.error("[webmaster] first build failed", error);
+      await database
+        .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
+        .bind(crypto.randomUUID(), site.id, "I couldn't finish building your pages. Your site is up with the sample pages; tell me about your business here and I'll pick it up.", new Date().toISOString())
+        .run();
+    }
+  }
+  revalidatePath(`/c/${customerId}/opportunities`);
+}
+
+export async function publishAllAction(customerId: string, messageId: string): Promise<void> {
+  await siteAction(customerId, async (site, author) => {
+    const database = await db();
+    const row = await first<{ cards_json: string | null }>(database.prepare("SELECT cards_json FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
+    const cards = (row?.cards_json ? (JSON.parse(row.cards_json) as { collection: string; id: string; title: string }[]) : []).sort(
+      (a, b) => Number(b.collection === "theme") - Number(a.collection === "theme"),
+    );
+    for (const card of cards) await publishEntry(database, site, card.collection, card.id, card.title, author);
+  });
 }
 
 export async function openEditorAction(customerId: string): Promise<void> {

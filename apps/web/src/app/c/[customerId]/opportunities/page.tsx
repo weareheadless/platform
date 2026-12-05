@@ -49,7 +49,11 @@ export default async function WebsitePage({
   }
 
   const database = await db();
-  const [bindings, hosted] = await Promise.all([readBindings(database, customerId), readSite(database, customerId)]);
+  const [bindings, hosted, customer] = await Promise.all([
+    readBindings(database, customerId),
+    readSite(database, customerId),
+    database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>(),
+  ]);
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
   // A customer whose site lives elsewhere (Wix, WordPress…) is offered no hosted site.
   const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
@@ -58,8 +62,8 @@ export default async function WebsitePage({
   const site =
     hosted || !elsewhere ? (
       <>
-        <YourSite customerId={customerId} site={hosted} />
-        {messages ? <WebmasterChat customerId={customerId} messages={messages} publishes={publishes} /> : null}
+        <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />
+        {messages ? <WebmasterChat customerId={customerId} site={hosted!} messages={messages} publishes={publishes} /> : null}
       </>
     ) : null;
   const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={site}>{children}</Shell>;

@@ -30,6 +30,8 @@ export type SiteRow = {
   step: string | null;
   error: string | null;
   release: string | null;
+  brief: string | null;
+  brief_used_at: string | null;
   updated_at: string;
 };
 
@@ -51,7 +53,7 @@ export const STEP_WORDS: Record<string, string> = {
 export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
   const row = await first<SiteRow>(
     database
-      .prepare("SELECT id, customer_id, url, status, step, error, release, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
       .bind(customerId),
   );
   if (row?.status === "creating" && Date.now() - Date.parse(row.updated_at) > STALE_MS) {
@@ -95,7 +97,7 @@ export async function siteMcpToken(database: D1Database, siteId: string): Promis
 
 // --- Create ----------------------------------------------------------------------------
 
-export async function startSiteCreation(customerId: string, title: string): Promise<void> {
+export async function startSiteCreation(customerId: string, title: string, brief: string | null): Promise<void> {
   const database = await db();
   const existing = await readSite(database, customerId);
   if (existing && existing.status !== "failed") return;
@@ -103,10 +105,10 @@ export async function startSiteCreation(customerId: string, title: string): Prom
   const { url } = siteNames(siteId);
   await database
     .prepare(
-      `INSERT INTO sites (id, customer_id, url, status, step, error, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?4)
-       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, updated_at = excluded.updated_at`,
+      `INSERT INTO sites (id, customer_id, url, status, step, error, brief, brief_used_at, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?5, NULL, ?4)
+       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, updated_at = excluded.updated_at`,
     )
-    .bind(siteId, customerId, url, nowIso())
+    .bind(siteId, customerId, url, nowIso(), brief)
     .run();
 
   const { ctx, env } = await getCloudflareContext({ async: true });
@@ -155,4 +157,10 @@ function identityFor(session: Session) {
 export async function editorLink(siteId: string, session: Session): Promise<string> {
   const token = await siteToken(await signingJwk(), siteId, identityFor(session), 8 * 60 * 60);
   return `${siteNames(siteId).url}/wh-sso?t=${encodeURIComponent(token)}`;
+}
+
+/** Claim the brief for the first build. True for exactly one caller. */
+export async function claimBrief(database: D1Database, siteId: string): Promise<boolean> {
+  const result = await database.prepare("UPDATE sites SET brief_used_at = ?2 WHERE id = ?1 AND brief IS NOT NULL AND brief_used_at IS NULL").bind(siteId, nowIso()).run();
+  return (result.meta?.changes ?? 0) > 0;
 }

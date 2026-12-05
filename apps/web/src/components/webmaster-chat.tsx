@@ -1,4 +1,7 @@
-import { discardAction, publishAction, sendMessageAction, undoAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { discardAction, firstBuildAction, publishAction, publishAllAction, sendMessageAction, undoAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { AutoStart } from "@/components/auto-start";
+import { RefreshWhile } from "@/components/refresh-while";
+import type { SiteRow } from "@/lib/sites";
 import { ActionButton } from "@/components/action-button";
 import { ChatForm } from "@/components/chat-form";
 import { Icon } from "@/components/icon";
@@ -44,7 +47,13 @@ function CardRow({ customerId, card, at, latestCard, event }: { customerId: stri
   );
 }
 
-export function WebmasterChat({ customerId, messages, publishes }: { customerId: string; messages: StoredMessage[]; publishes: PublishEvent[] }) {
+const WORKING_MS = 5 * 60_000;
+
+export function WebmasterChat({ customerId, site, messages, publishes }: { customerId: string; site: SiteRow; messages: StoredMessage[]; publishes: PublishEvent[] }) {
+  const needsFirstBuild = Boolean(site.brief && !site.brief_used_at);
+  const last = messages.at(-1);
+  // A turn started in another tab, or before a reload, is still running: wait for it.
+  const working = needsFirstBuild || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < WORKING_MS);
   // publishes is newest first: the first event for an entry is its current state.
   const latestEvent = new Map<string, PublishEvent>();
   for (const event of publishes) if (!latestEvent.has(event.entry_id)) latestEvent.set(event.entry_id, event);
@@ -65,6 +74,14 @@ export function WebmasterChat({ customerId, messages, publishes }: { customerId:
             {messages.map((message) => (
               <li key={message.id} className="chat-msg" data-role={message.role}>
                 <p className="chat-body">{message.body}</p>
+                {message.cards.length > 1 &&
+                message.cards.every((card) => latestCardAt.get(card.id) === message.created_at && !((latestEvent.get(card.id)?.created_at ?? "") > message.created_at)) ? (
+                  <ActionButton
+                    action={publishAllAction.bind(null, customerId, message.id)}
+                    label={message === messages.find((m) => m.role === "assistant") ? "Publish my site" : "Publish all"}
+                    busy="Publishing…"
+                  />
+                ) : null}
                 {message.cards.length ? (
                   <ul className="chat-cards">
                     {message.cards.map((card) => (
@@ -83,7 +100,19 @@ export function WebmasterChat({ customerId, messages, publishes }: { customerId:
             ))}
           </ol>
         )}
-        <ChatForm action={sendMessageAction.bind(null, customerId)} />
+        {needsFirstBuild ? <AutoStart action={firstBuildAction.bind(null, customerId)} /> : null}
+        {working ? (
+          <>
+            {needsFirstBuild ? null : <RefreshWhile ms={4000} />}
+            <p className="chat-working">
+              {needsFirstBuild || messages.length <= 1
+                ? "Writing your pages and choosing your colours from what you told us. This takes a minute or two."
+                : "Working on it…"}
+            </p>
+          </>
+        ) : (
+          <ChatForm action={sendMessageAction.bind(null, customerId)} />
+        )}
       </section>
 
       {publishes.length ? (
