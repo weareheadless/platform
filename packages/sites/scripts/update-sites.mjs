@@ -51,6 +51,8 @@ for (const siteId of ids) {
 			sync.schema.fields.created && `${sync.schema.fields.created} fields in new collections`,
 			...(sync.addedFields ?? []).map((field) => `field ${field}`),
 			sync.schema.blockTypes.created && `${sync.schema.blockTypes.created} section types`,
+			...(sync.updatedBlockTypes ?? []).length ? [`${sync.updatedBlockTypes.length} section types updated`] : [],
+			...(sync.incompatibleBlockTypes ?? []).length ? [`INCOMPATIBLE section types: ${sync.incompatibleBlockTypes.join("; ")}`] : [],
 			...sync.widened,
 		].filter(Boolean);
 		if (design) {

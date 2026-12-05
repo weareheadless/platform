@@ -45,6 +45,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
 	const registry = new SchemaRegistry(db);
 	const before = new Set((await registry.listCollections()).map((collection) => collection.slug));
+	const blockTypesBefore = new Set((await registry.listBlockTypes()).map((blockType) => blockType.slug));
 
 	const schema = await applySeed(db, { ...seed, content: {} } as SeedFile, { onConflict: "skip", skipMediaDownload: true });
 
@@ -102,6 +103,20 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		}
 	}
 
+	// Section types the template already had: a design may have added fields to one (an optional
+	// field is a compatible change). Applied one by one, so one incompatible type names itself.
+	const updatedBlockTypes: string[] = [];
+	const incompatibleBlockTypes: string[] = [];
+	for (const blockType of seed.blockTypes ?? []) {
+		if (!blockTypesBefore.has(blockType.slug)) continue;
+		try {
+			await registry.applySeedBlockType(blockType, "update");
+			updatedBlockTypes.push(blockType.slug);
+		} catch (error) {
+			incompatibleBlockTypes.push(`${blockType.slug}: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
 	// Collections the template keeps out of the content manager (the look and the code belong
 	// to the webmaster chat): the template owns that flag, so it is brought up to date.
 	const hidden: string[] = [];
@@ -114,5 +129,5 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		}
 	}
 
-	return json({ schema, createdCollections: created, addedFields, content, widened, hidden });
+	return json({ schema, createdCollections: created, addedFields, content, widened, hidden, updatedBlockTypes, incompatibleBlockTypes });
 };
