@@ -72,6 +72,66 @@ async function unsplash<T>(key: string, path: string): Promise<T> {
 
 export type PhotoResult = { text: string; images?: { label: string; dataUrl: string }[] };
 
+/**
+ * The design's own photo set, when it ships with one (front/src/designs/<id>/photos.json):
+ * a list of {id, description, tags, raw, width, height, photographer}. The build prefers these
+ * (no lookup, no rate limit, the designer's own choices); Unsplash search stays the fallback for
+ * a design without a set, and tags are matched by plain word overlap, arranged by the model.
+ */
+export type DesignPhoto = { id: string; description: string; tags: string[]; raw: string; width: number; height: number; photographer: string; dominantColor?: string };
+export type DesignPhotos = { credits: string; photos: DesignPhoto[] };
+
+export async function designPhotoTools(credits: string, set: DesignPhotos) {
+  const key = await setting("UNSPLASH_ACCESS_KEY");
+  const found = (query: string) => {
+    const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+    return set.photos
+      .map((photo) => ({ photo, score: photo.tags.concat(photo.description.toLowerCase().split(/[^a-z0-9]+/)).filter((tag) => words.some((word) => tag.includes(word) || word.includes(tag))).length }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map((entry) => entry.photo);
+  };
+  const imageFieldValue = (photo: DesignPhoto, alt: string) => {
+    const separator = photo.raw.includes("?") ? "&" : "?";
+    return {
+      provider: "unsplash",
+      id: photo.raw.split("/photo-")[1]?.split("?")[0] ?? photo.id,
+      previewUrl: `${photo.raw}${separator}w=400&q=60&auto=format&fit=max`,
+      filename: `unsplash-${photo.id}.jpg`,
+      mimeType: "image/jpeg",
+      width: photo.width,
+      height: photo.height,
+      alt,
+      caption: set.credits || (photo.photographer ? `Photo by ${photo.photographer} on Unsplash` : ""),
+      meta: { raw: photo.raw, photographer: photo.photographer, photoUrl: "https://unsplash.com/" },
+    };
+  };
+  const run = async (name: string, args: Record<string, unknown>): Promise<PhotoResult> => {
+    if (name === "photo_search") {
+      const query = String(args.query ?? "").slice(0, 120);
+      const results = found(query);
+      return {
+        text: JSON.stringify(results.map((photo) => ({ photo_id: photo.id, description: photo.description, width: photo.width, height: photo.height, tags: photo.tags.slice(0, 6) }))),
+        images: results.length ? [] : undefined,
+      };
+    }
+    const id = String(args.photo_id ?? "");
+    const photo = found(id).find((p) => p.id === id) ?? set.photos.find((p) => p.id === id);
+    if (!photo) throw new Error(`photo ${id} is not in this design's photo set`);
+    const alt = String(args.alt ?? photo.description).slice(0, 300);
+    // Required by Unsplash when a photo is chosen; the design was credited once, in its set.
+    if (key) await fetch(`https://api.unsplash.com/photos/${encodeURIComponent(photo.raw.split("/photo-")[1]?.split("?")[0] ?? photo.id)}/download`, { headers: { authorization: `Client-ID ${key}` } }).catch(() => undefined);
+    return {
+      text: JSON.stringify({
+        image_field_value: imageFieldValue(photo, alt),
+        for_custom_section: { src: `${photo.raw}${photo.raw.includes("?") ? "&" : "?"}w=1600&q=40&auto=format,compress&fit=max`, credit_html: `<p class="photo-credit">${set.credits}</p>` },
+      }),
+    };
+  };
+  return Object.assign(run, { unavailable: false });
+}
+
 /** Small previews for the model to look at: about 320 px wide, a few KB each. */
 const PREVIEW_WIDTH = 320;
 

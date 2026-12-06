@@ -1,0 +1,151 @@
+{
+ "credits": "Sample photos from Unsplash, used only in this direction's starter.",
+ "photos": [
+  {
+   "id": "photo-1665249934445-1de680641f50",
+   "raw": "https://images.unsplash.com/photo-1665249934445-1de680641f50",
+   "description": "A tidy living room with a sofa, plants and sunlight through the windows",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "Danilo Rios",
+   "tags": [
+    "living room",
+    "tidy",
+    "home",
+    "interior",
+    "light",
+    "hero",
+    "room",
+    "clean"
+   ],
+   "dominantColor": "#d9c8b4"
+  },
+  {
+   "id": "photo-1666585958641-4f70887372a1",
+   "raw": "https://images.unsplash.com/photo-1666585958641-4f70887372a1",
+   "description": "Bright, tidy living room with a grey sofa, plants and a low coffee table",
+   "width": 4000,
+   "height": 5000,
+   "photographer": "S.Group Official",
+   "tags": [
+    "living room",
+    "tidy",
+    "home",
+    "interior",
+    "sofa",
+    "room",
+    "clean"
+   ],
+   "dominantColor": "#cfc9bf"
+  },
+  {
+   "id": "photo-1718894070114-6de0e98449a2",
+   "raw": "https://images.unsplash.com/photo-1718894070114-6de0e98449a2",
+   "description": "Clean bathroom with a white round sink, marble counter and light wood cabinet",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "Sanju Pandita",
+   "tags": [
+    "bathroom",
+    "sink",
+    "clean",
+    "detail",
+    "room",
+    "tidy",
+    "surfaces"
+   ],
+   "dominantColor": "#e6e2dc"
+  },
+  {
+   "id": "photo-1714399417136-d328f3ea14c7",
+   "raw": "https://images.unsplash.com/photo-1714399417136-d328f3ea14c7",
+   "description": "A clean bathroom sink with a mirror, soap and neatly folded towels",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "Clay Banks",
+   "tags": [
+    "bathroom",
+    "sink",
+    "towels",
+    "detail",
+    "clean",
+    "mirror",
+    "small"
+   ],
+   "dominantColor": "#e8e4dd"
+  },
+  {
+   "id": "photo-1791403367484-a3bf25af4666",
+   "raw": "https://images.unsplash.com/photo-1791403367484-a3bf25af4666",
+   "description": "A person wiping down a kitchen counter with a cloth",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "The Crown Choice",
+   "tags": [
+    "hands",
+    "wiping",
+    "kitchen",
+    "craft",
+    "work",
+    "cloth",
+    "surfaces",
+    "detail"
+   ],
+   "dominantColor": "#c9c2b7"
+  },
+  {
+   "id": "photo-1794387119753-3a222e695687",
+   "raw": "https://images.unsplash.com/photo-1794387119753-3a222e695687",
+   "description": "A person holding a folded blue cleaning cloth in a kitchen",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "The Crown Choice",
+   "tags": [
+    "hands",
+    "cloth",
+    "kitchen",
+    "detail",
+    "small",
+    "work",
+    "products"
+   ],
+   "dominantColor": "#b8c4cf"
+  },
+  {
+   "id": "photo-1758272421516-9593de0fb5bf",
+   "raw": "https://images.unsplash.com/photo-1758272421516-9593de0fb5bf",
+   "description": "A person mopping the floor of a bright living room with a green sofa",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "Vitaly Gariev",
+   "tags": [
+    "mopping",
+    "floor",
+    "work",
+    "living room",
+    "light",
+    "craft",
+    "hero"
+   ],
+   "dominantColor": "#cfd3c7"
+  },
+  {
+   "id": "photo-1758273238594-9a9d6c20eaa2",
+   "raw": "https://images.unsplash.com/photo-1758273238594-9a9d6c20eaa2",
+   "description": "A person mopping a bright, empty living room floor by tall windows",
+   "width": 4000,
+   "height": 6000,
+   "photographer": "Vitaly Gariev",
+   "tags": [
+    "mopping",
+    "floor",
+    "work",
+    "room",
+    "light",
+    "window",
+    "wide"
+   ],
+   "dominantColor": "#d7d9d2"
+  }
+ ]
+}

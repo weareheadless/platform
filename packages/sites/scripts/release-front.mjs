@@ -41,7 +41,19 @@ function readDesigns() {
 				const info = JSON.parse(readFileSync(join(dir, entry.name, "design.json"), "utf8"));
 				let recipe = "";
 				try { recipe = readFileSync(join(dir, entry.name, "recipe.md"), "utf8"); } catch {}
-				return [entry.name, { name: info.name, tagline: info.tagline, bestFor: info.bestFor ?? [], ecommerce: Boolean(info.ecommerce), pages: info.pages ?? [], recipe }];
+				let directions = {};
+				try {
+					const files = readdirSync(join(dir, entry.name, "directions")).filter((file) => file.endsWith(".md"));
+					directions = Object.fromEntries(files.map((file) => {
+						const kind = file.slice(0, -3);
+						let photos = undefined;
+						try { photos = JSON.parse(readFileSync(join(dir, entry.name, "directions", `${kind}.photos.json`), "utf8")); } catch {}
+						return [kind, { text: readFileSync(join(dir, entry.name, "directions", file), "utf8"), photos }];
+					}));
+				} catch {}
+				let photos = undefined;
+				try { photos = JSON.parse(readFileSync(join(dir, entry.name, "photos.json"), "utf8")); } catch {}
+				return [entry.name, { name: info.name, tagline: info.tagline, bestFor: info.bestFor ?? [], ecommerce: Boolean(info.ecommerce), pages: info.pages ?? [], recipe, directions, photos }];
 			}),
 	);
 }

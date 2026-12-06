@@ -37,6 +37,8 @@ export type SiteRow = {
   brief: string | null;
   brief_used_at: string | null;
   design: string | null;
+  /** The creative direction chosen for this site (a kind, e.g. "cleaning-service"). */
+  direction: string | null;
   updated_at: string;
 };
 
@@ -122,20 +124,45 @@ export async function siteMcpToken(database: D1Database, siteId: string): Promis
  * "Choose for me": the model picks the design that suits the business, from each design's own
  * description. A judgement, so it is the model's; a reply that names no design leaves the
  * default look (no guess in code).
+ *
+ * The same call also picks the design's creative direction for this kind of business
+ * (directions/<kind>.md), from the kinds that design offers. It is a second judgement from the
+ * same answer: a kind that does not exist for the chosen design is ignored, and the design's
+ * recipe alone then guides the writers.
  */
-async function pickDesign(brief: string, designs: Record<string, DesignManifest>): Promise<string | null> {
-  const options = Object.entries(designs).map(([id, d]) => `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}`);
+async function pickDesign(brief: string, designs: Record<string, DesignManifest>): Promise<{ design: string | null; direction: string | null }> {
+  const options = Object.entries(designs).map(([id, d]) => {
+    const kinds = Object.keys(d.directions ?? {});
+    return `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}${kinds.length ? ` Directions: ${kinds.join(", ")}.` : ""}`;
+  });
   const complete = await llmSession();
   const answer = await complete<{ content: string | null }>({
     messages: [
-      { role: "system", content: "You choose the website design that best fits a business. Answer with the design id only, nothing else." },
-      { role: "user", content: `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design id fits best? A business that sells products online needs a design with a shop.` },
+      {
+        role: "system",
+        content:
+          'You choose the design, and the creative direction within it, that best fit a business. Answer as JSON only: {"design":"<id>","direction":"<kind or null>"}. direction must be one of the kinds listed for that design, or null.',
+      },
+      { role: "user", content: `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design fits best? A business that sells products online needs a design with a shop.` },
     ],
-    max_tokens: 20,
+    max_tokens: 1200,
     thinking: "minimal",
   });
-  const said = (answer.message.content ?? "").trim().toLowerCase();
-  return Object.keys(designs).find((id) => said.includes(id)) ?? null;
+  const text = (answer.message.content ?? "").trim();
+  const json = text.match(/\{[\s\S]*\}/)?.[0];
+  let said: { design?: unknown; direction?: unknown } = {};
+  try {
+    said = json ? (JSON.parse(json) as typeof said) : { design: text };
+  } catch {
+    said = { design: text };
+  }
+  const design = Object.keys(designs).find((id) => String(said.design ?? "").toLowerCase().includes(id)) ?? null;
+  const kinds = design ? Object.keys(designs[design]!.directions ?? {}) : [];
+  // Only the id's format is normalised ("cleaning service" → "cleaning-service"); a kind the
+  // design does not offer stays null rather than being guessed at.
+  const asId = (value: unknown) => String(value ?? "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const direction = kinds.find((kind) => kind === asId(said.direction)) ?? null;
+  return { design, direction };
 }
 
 export async function startSiteCreation(customerId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
@@ -168,9 +195,9 @@ export async function startSiteCreation(customerId: string, title: string, brief
           design === "auto" && brief && release.manifest.designs
             ? pickDesign(brief, release.manifest.designs).catch((error) => {
                 console.error("[sites] design pick", error);
-                return null;
+                return { design: null, direction: null };
               })
-            : Promise.resolve(design === "auto" ? null : design);
+            : Promise.resolve({ design: design === "auto" ? null : design, direction: null });
         const site = await createSite(cf, release, {
           siteId,
           title,
@@ -180,7 +207,10 @@ export async function startSiteCreation(customerId: string, title: string, brief
           },
         });
         // The chosen design goes on before the owner sees the site: it looks finished at once.
-        const chosen = (await picking) ?? existing?.design ?? null;
+        const picked = await picking;
+        const chosen = picked.design ?? existing?.design ?? null;
+        const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
+        if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
         if (chosen && release.manifest.designs?.[chosen]) {
           if (chosen !== design) await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
           await setStep("design");

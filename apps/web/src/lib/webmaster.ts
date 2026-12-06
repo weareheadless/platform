@@ -12,7 +12,7 @@ import type { D1Database } from "./d1";
 import { all, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession } from "./llm";
-import { PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
+import { designPhotoTools, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { publishEntry } from "./site-publish";
 import { readDesigns, siteMcpToken, type SiteRow } from "./sites";
 import { takeSnapshot } from "./snapshots";
@@ -162,6 +162,9 @@ type Turn = {
   token: string;
   complete: Complete;
   runPhoto: RunPhoto;
+  /** The design direction's own photo set, if it has one (fills {"photo": keywords}). */
+  photoSet?: Direction["photos"];
+  usedPhotos: Set<string>;
   /** Entries a draft tool changed, across every loop of this turn. */
   touched: Map<string, { collection: string; id: string }>;
   /** Entries already put live during this turn. */
@@ -186,6 +189,60 @@ type Loop = {
    */
   freshRev?: boolean;
 };
+
+/** A photo from a direction's own set, picked by plain word overlap with its tags. */
+/** Every image field of a page's content that is still empty, filled from the photo set. */
+function fillEmptyImages(value: unknown, set: NonNullable<Direction["photos"]>, used: Set<string>, fallback: string): unknown {
+  if (Array.isArray(value)) return value.map((item) => fillEmptyImages(item, set, used, fallback));
+  if (!value || typeof value !== "object") return value;
+  const record = { ...(value as Record<string, unknown>) };
+  for (const key of Object.keys(record)) {
+    const field = record[key];
+    if (/^(image|image_2|photo|cover|photo_small)$/.test(key) && (field === undefined || field === null || field === "")) {
+      record[key] = { photo: `${String(record.alt ?? record.caption ?? record.headline ?? record.title ?? "")} ${fallback}`.trim(), alt: String(record.alt ?? record.caption ?? "") };
+      continue;
+    }
+    record[key] = fillEmptyImages(field, set, used, fallback);
+  }
+  return record;
+}
+
+async function resolvePhotoKeywords(value: unknown, set: NonNullable<Direction["photos"]>, used: Set<string>): Promise<unknown> {
+  if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotoKeywords(item, set, used)));
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (typeof record.photo === "string" && keys.every((key) => key === "photo" || key === "alt")) {
+    const words = String(record.photo).toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+    const score = (photo: NonNullable<Direction["photos"]>["photos"][number]) => {
+      const tags = photo.tags.concat(photo.description.toLowerCase().split(/[^a-z0-9]+/));
+      return tags.reduce((total, tag) => total + (words.some((word) => tag.includes(word) || word.includes(tag)) ? 1 : 0), 0);
+    };
+    // Photos the page already used come last, so a page shows different pictures.
+    // Nothing to describe the picture: the next unused photo, so the page never repeats one.
+    const ranked = [...set.photos].sort((a, b) => (words.length ? score(b) - score(a) : 0) || Number(used.has(a.id)) - Number(used.has(b.id)));
+    const photo = ranked[0] ?? set.photos[0];
+    if (!photo) return null;
+    used.add(photo.id);
+    const separator = photo.raw.includes("?") ? "&" : "?";
+    const alt = String(record.alt ?? photo.description).slice(0, 300);
+    return {
+      provider: "unsplash",
+      id: photo.id,
+      previewUrl: `${photo.raw}${separator}w=400&q=60&auto=format&fit=max`,
+      filename: `unsplash-${photo.id}.jpg`,
+      mimeType: "image/jpeg",
+      width: photo.width,
+      height: photo.height,
+      alt,
+      caption: set.credits,
+      ...(photo.dominantColor ? { dominantColor: photo.dominantColor } : {}),
+      meta: { raw: photo.raw, photographer: photo.photographer },
+    };
+  }
+  const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotoKeywords(record[key], set, used)] as const));
+  return Object.fromEntries(entries);
+}
 
 /**
  * An image field set to { "photo_id": "…", "alt": "…" } is a photo from photo_search: put its
@@ -254,7 +311,16 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             if (photo.images?.length) seenImages.push(...photo.images);
           } else {
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
-            if (DRAFT_TOOLS.has(call.function.name) && args.data) args.data = await resolvePhotos(args.data, runPhoto);
+            if (DRAFT_TOOLS.has(call.function.name) && args.data) {
+              // A direction's own set fills {"photo": keywords} without a lookup; anything else
+              // ({"photo_id": …}) still goes through the photo tools.
+              if (turn.photoSet) {
+                // An image field with nothing to describe it takes the next unused photo of the set.
+                args.data = fillEmptyImages(args.data, turn.photoSet, turn.usedPhotos, "");
+                args.data = await resolvePhotoKeywords(args.data, turn.photoSet, turn.usedPhotos);
+              }
+              args.data = await resolvePhotos(args.data, runPhoto);
+            }
             if (loop.freshRev && call.function.name === "content_update") {
               const current = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
                 content?: { text?: string }[];
@@ -327,7 +393,10 @@ async function startTurn(database: D1Database, site: SiteRow) {
     if (result.isError) throw new Error(text.slice(0, 300));
     return text;
   };
-  const runPhoto = await photoTools();
+  // A first build on a design with a creative direction uses that direction's own photo set:
+  // no lookup, nothing to run out of, and photos that belong to the business.
+  const directed = (await recipeOf(site).catch(() => null))?.photos;
+  const runPhoto = directed ? await designPhotoTools(directed.credits, directed) : await photoTools();
   const toolsFor = (allowed: Set<string>, extra: unknown[] = []): unknown[] => [
     ...listed.tools
       .filter((tool) => allowed.has(tool.name))
@@ -335,7 +404,8 @@ async function startTurn(database: D1Database, site: SiteRow) {
     ...PHOTO_TOOLS,
     ...extra,
   ];
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set() };
+  const direction = (await recipeOf(site).catch(() => null));
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>() };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -381,19 +451,27 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
 // the creative brief written once, in advance, so the model fills a finished design instead of
 // inventing one.
 
-async function recipeOf(site: SiteRow): Promise<{ id: string; name: string; recipe: string } | null> {
+type Direction = { text: string; photos?: Parameters<typeof designPhotoTools>[1] };
+
+async function recipeOf(site: SiteRow): Promise<{ id: string; name: string; recipe: string; direction: string | null; photos: Direction["photos"] | undefined } | null> {
   if (!site.design) return null;
   const design = (await readDesigns().catch(() => ({}) as Awaited<ReturnType<typeof readDesigns>>))[site.design];
-  return design ? { id: site.design, name: design.name, recipe: design.recipe } : null;
+  if (!design) return null;
+  const direction: Direction | null = site.direction ? design.directions?.[site.direction] ?? null : null;
+  return { id: site.design, name: design.name, recipe: design.recipe, direction: direction?.text ?? null, photos: direction?.photos };
 }
 
-function designSystem(design: { id: string; name: string; recipe: string } | null): string {
+function designSystem(design: { id: string; name: string; recipe: string; direction?: string | null } | null): string {
   if (!design) return "";
   return `
 
 This site uses the "${design.name}" design. Its sections are the ones named ${design.id}_… (their descriptions say what each does); use those, not the generic marketing_ sections, and keep the design's look: change colours only to one of the palettes its recipe lists. Its recipe, written by its designer, says how to fill it:
 
-${design.recipe}`;
+${design.recipe}${design.direction ? `
+
+This kind of business has its own creative direction, written for this design. It says what the design must make a visitor feel and which details carry it; follow it wherever the recipe leaves a choice (voice, which photos, what the page leads with). It never overrides a fact, the layout, or the recipe's rules about what may not be claimed:
+
+${design.direction}` : ""}`;
 }
 
 /** The theme entry keeps its design whatever the model sends. */
@@ -532,10 +610,15 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
           .replace(/What the business offers and its questions are in the[^\n]*\n/, "")
       : text;
   const DESIGN_LOOK = design
-    ? `\n\nThis site has a finished design. On the theme, set only the colour fields of the palette from the recipe that fits this business (all empty for the default palette); leave fonts, corners and motion as they are. Keep the menus' structure and links; only rewrite their labels in the owner's language to match the pages.`
+    ? `\n\nThis site has a finished design. On the theme, set only the colour fields of the palette from the recipe that fits this business, or the one the creative direction names (all empty for the default palette); leave fonts, corners and motion as they are. Keep the menus' structure and links; only rewrite their labels in the owner's language to match the pages.`
+    : "";
+  // With a direction's own photo set, every image field is filled from it: the model writes
+  // {"photo": keywords} and never searches, so a page cannot be left with the sample pictures.
+  const PHOTO_RULE = design?.photos
+    ? `\n\nPHOTOS: every image field of this page (a photo, image, or a product's photo) must be {"photo": "<three or four English words describing the picture>", "alt": "<what it shows, in the site's language>"}. They are filled in for you from this design's photo set after you answer; do not use any photo tool. A page that keeps a sample photo is a failed page.`
     : "";
   const DESIGN_WRITER = design
-    ? `\n\nThis page belongs to a finished design. Keep every section, in the same order, with its "_type", "_version" and "_key". Fill each text field following the recipe's instructions for that slot (respect its lengths), set links as it says, and replace every photo using the recipe's photo direction. Sections that show a collection (products, questions, posts) fill themselves: write only their headings. Leave a contact field empty when the owner gave no such fact: it then disappears.`
+    ? `${PHOTO_RULE}\n\nThis page belongs to a finished design. Keep every section, in the same order, with its "_type", "_version" and "_key". Fill each text field following the recipe's instructions for that slot (respect its lengths), set links as it says, and replace every photo — where this business has a creative direction, its photo rules and its voice win over the recipe's examples. Sections that show a collection (products, questions, posts) fill themselves: write only their headings. Leave a contact field empty when the owner gave no such fact: it then disappears.`
     : "";
 
   // Read the whole site at once: facts, so no model round is spent on them.
@@ -671,7 +754,14 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
       return "";
     });
 
-  const types = sectionTypes(blockTypes);
+  // Each writer gets the fields of its own page's section types, not the whole template's:
+  // the rest is input it would never use, and prompt processing is most of a round's time.
+  const allTypes = JSON.parse(sectionTypes(blockTypes)) as { type: string }[];
+  const typesFor = (content: unknown) => {
+    const used = new Set((Array.isArray(content) ? content : []).map((section) => String((section as { _type?: string })._type ?? "")));
+    const mine = allTypes.filter((type) => used.has(type.type));
+    return JSON.stringify(mine.length ? mine : allTypes);
+  };
   const writing = planned.then((assigned) =>
     assigned
       ? Promise.all(
@@ -687,12 +777,12 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
                   { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER },
                   {
                     role: "user",
-                    content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nAll pages and their briefs:\n${sitePlan}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${types}`,
+                    content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}${design ? "" : `\n\nAll pages and their briefs:\n${sitePlan}`}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${typesFor(current.item.data?.content)}`,
                   },
                 ],
                 tools: toolsFor(WRITER_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
                 allowed: WRITER_TOOLS,
-                maxRounds: 6,
+                maxRounds: 4,
                 thinking: "minimal",
                 freshRev: true,
                 guard: (name, args) =>

@@ -54,7 +54,20 @@ export type FrontManifest = {
 	designs: Record<string, DesignManifest>;
 };
 
-export type DesignManifest = { name: string; tagline: string; bestFor: string[]; ecommerce: boolean; pages: string[]; recipe: string };
+export type DesignManifest = {
+	name: string;
+	tagline: string;
+	bestFor: string[];
+	ecommerce: boolean;
+	pages: string[];
+	/** How to fill this design for the business, written in advance (recipe.md). */
+	recipe: string;
+	/** Directions for one kind of business (directions/<kind>.md); the app picks one per site.
+	 *  A direction may carry its own photo set (directions/<kind>.photos.json). */
+	directions?: Record<string, { text: string; photos?: { credits: string; photos: { id: string; description: string; tags: string[]; raw: string; width: number; height: number; photographer: string }[] } }>;
+	/** The design's own photo set (front/src/designs/<id>/photos.json), so a build needs no photo search. */
+	photos?: { credits: string; photos: { id: string; description: string; tags: string[]; raw: string; width: number; height: number; photographer: string; dominantColor?: string }[] };
+};
 
 /** Read access to the releases bucket: an R2 binding on a Worker, the REST API in Node. */
 export type ObjectStore = { get(key: string): Promise<Uint8Array | null> };
