@@ -39,6 +39,10 @@ export type SiteRow = {
   design: string | null;
   /** The creative direction chosen for this site (a kind, e.g. "cleaning-service"). */
   direction: string | null;
+  /** The owner's own domain, when one is connected (see lib/domain.ts). */
+  domain: string | null;
+  domain_id: string | null;
+  domain_status: "pending" | "active" | "failed" | null;
   updated_at: string;
 };
 
@@ -76,7 +80,7 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
 export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
   const row = await first<SiteRow>(
     database
-      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, design, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
       .bind(customerId),
   );
   if (row?.status === "creating" && Date.now() - Date.parse(row.updated_at) > STALE_MS) {
@@ -92,6 +96,10 @@ function siteIdFor(customerId: string): string {
 
 async function signingJwk(): Promise<SigningJwk> {
   return JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+}
+
+export async function sitesCloudflare() {
+  return cloudflare(await account());
 }
 
 async function account() {

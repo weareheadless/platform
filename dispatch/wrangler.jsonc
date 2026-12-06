@@ -1,0 +1,13 @@
+{
+	// The front door for every hosted site: routes a hostname to its Worker in the wh-sites
+	// namespace. Deploy: npx wrangler deploy --config dispatch/wrangler.jsonc
+	"name": "wh-dispatch",
+	"main": "./src/index.js",
+	"compatibility_date": "2026-02-24",
+	"workers_dev": false,
+	"dispatch_namespaces": [{ "binding": "SITES", "namespace": "wh-sites" }],
+	"kv_namespaces": [{ "binding": "HOSTS", "id": "b1fc281f374d454fab86853a9da358ad" }],
+	"vars": { "SITES_DOMAIN": "sites.invalid" },
+	"routes": [{ "pattern": "wfp-probe.weareheadless.com", "custom_domain": true }],
+	"observability": { "enabled": true },
+}

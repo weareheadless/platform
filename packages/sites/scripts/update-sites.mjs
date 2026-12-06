@@ -19,7 +19,7 @@
 import { cloudflare } from "../src/cloudflare.ts";
 import { readFileSync } from "node:fs";
 
-import { applyDesign, findDatabase, siteFront, siteNames, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { applyDesign, findDatabase, listSites, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { currentVersions, openRelease, r2RestStore } from "../src/release.ts";
 
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
@@ -47,25 +47,24 @@ const releaseFor = (front) => {
 	return releases.get(front ?? "");
 };
 const signingJwk = JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private;
-let ids = args;
-if (setFront && !ids.length) throw new Error("--set-front changes a site's public pages: name the sites");
-if (!ids.length) {
-	const scripts = await cf.call("GET", "/workers/scripts");
-	ids = scripts.map((s) => s.id).filter((id) => id.startsWith("wh-site-")).map((id) => id.slice("wh-site-".length));
-}
-console.log(`engine ${engine} → ${ids.length} sites`);
+if (setFront && !args.length) throw new Error("--set-front changes a site's public pages: name the sites");
+// Sites live in the wh-sites namespace (or, until moved, as account Workers); each is updated where it is.
+const sites = args.length ? await Promise.all(args.map(async (siteId) => ({ siteId, placement: await sitePlacement(cf, siteId) }))) : await listSites(cf);
+console.log(`engine ${engine} → ${sites.length} sites`);
 let failed = 0;
-for (const siteId of ids) {
+for (const { siteId, placement } of sites) {
 	const started = Date.now();
 	try {
+		if (!placement) throw new Error("no Worker");
+		const url = siteUrl(siteId, placement);
 		const databaseId = await findDatabase(cf, siteNames(siteId).database);
 		if (!databaseId) throw new Error("no database");
-		let front = setFront ? (setFront === "current" ? current.front : setFront) : await siteFront(cf, siteId);
+		let front = setFront ? (setFront === "current" ? current.front : setFront) : await siteFront(cf, siteId, placement);
 		if (!front && forUnsplit) front = forUnsplit === "current" ? current.front : forUnsplit;
 		const release = await releaseFor(front);
 		if (release.manifest.contracts && !front) throw new Error("site from before the split: pass --front-for-unsplit <version|current> to give it a front");
-		await uploadSiteScript(cf, release, { siteId, databaseId });
-		const sync = await syncSiteSchema(siteId, signingJwk);
+		await uploadSiteScript(cf, release, { siteId, databaseId, placement, url });
+		const sync = await syncSiteSchema(siteId, signingJwk, 90_000, url);
 		const added = [
 			...sync.createdCollections.map((slug) => `collection ${slug}`),
 			sync.schema.fields.created && `${sync.schema.fields.created} fields in new collections`,
@@ -76,7 +75,7 @@ for (const siteId of ids) {
 			...sync.widened,
 		].filter(Boolean);
 		if (design) {
-			const applied = await applyDesign(siteId, signingJwk, design);
+			const applied = await applyDesign(siteId, signingJwk, design, 1, url);
 			added.push(`design ${design} (pages ${applied.applied?.created ?? "?"}+${applied.applied?.updated ?? "?"}, starter ${applied.starter.join(", ") || "none"}, trashed ${applied.trashed.join(", ") || "none"})`);
 		}
 		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);

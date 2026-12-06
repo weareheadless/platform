@@ -37,7 +37,7 @@ export default async function WebsitePage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string }>;
+  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string; domain?: string; domain_error?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -68,7 +68,19 @@ export default async function WebsitePage({
   const notice = query.billing === "done" || query.billing === "cancelled" ? query.billing : undefined;
   // A ready site is one screen: the chat and the live site side by side.
   if (hosted?.status === "ready" && messages && !projectId) {
-    return <Workspace customerId={customerId} site={hosted} messages={messages} publishes={publishes} snapshots={snapshots} subscription={subscription} notice={notice} />;
+    return (
+      <Workspace
+        customerId={customerId}
+        site={hosted}
+        messages={messages}
+        publishes={publishes}
+        snapshots={snapshots}
+        subscription={subscription}
+        notice={notice}
+        domainOpen={query.domain === "open" || Boolean(query.domain_error)}
+        domainError={query.domain_error?.slice(0, 200)}
+      />
+    );
   }
   if (!hosted && !elsewhere && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={null} designs={await readDesigns().catch(() => ({}))} />;
   if (hosted && hosted.status !== "ready" && !projectId) return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={hosted} />;

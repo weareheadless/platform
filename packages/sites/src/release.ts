@@ -29,6 +29,8 @@ export type ReleaseManifest = {
 	compatibilityDate: string;
 	compatibilityFlags: string[];
 	crons: string[];
+	/** Durable Object bindings (name → class), as wrangler's `durable_objects.bindings`. Absent on older releases. */
+	durableObjects?: { name: string; class_name: string }[];
 	/** Durable Object classes the Worker exports, as wrangler's `exports` field. */
 	exports: Record<string, { type: string; storage?: string }>;
 	/** The `_headers` file for static assets. */

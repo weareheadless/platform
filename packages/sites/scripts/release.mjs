@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-import { createSite, deleteSite, exportSql, findDatabase, siteFront, siteNames, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { createSite, deleteSite, exportSql, findDatabase, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { openRelease } from "../src/release.ts";
 import { account, bucket, readAssets, readModules, withoutFiles } from "./build-store.mjs";
 
@@ -67,6 +67,7 @@ const manifest = {
 	compatibilityFlags: wrangler.compatibility_flags ?? [],
 	crons: wrangler.triggers?.crons ?? [],
 	exports: wrangler.exports ?? {},
+	durableObjects: wrangler.durable_objects?.bindings ?? [],
 	headers,
 	assets: withoutFiles(assets),
 	hasEmptyDb: false,
@@ -108,14 +109,16 @@ try {
 
 // 3. The gate.
 if (gate) {
-	const front = await siteFront(cf, canary);
+	const placement = await sitePlacement(cf, canary);
+	if (!placement) throw new Error(`canary ${canary} has no Worker`);
+	const front = await siteFront(cf, canary, placement);
 	if (!front) throw new Error(`canary ${canary} has no front: it must be a site on the split`);
-	const { url } = siteNames(canary);
+	const url = siteUrl(canary, placement);
 	const before = await publicPages(url);
 	console.log(`gate: ${canary} (front ${front}), ${before.size} pages saved`);
 	const databaseId = await findDatabase(cf, siteNames(canary).database);
-	await uploadSiteScript(cf, await openRelease(store.store, version, front), { siteId: canary, databaseId });
-	await syncSiteSchema(canary, JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private);
+	await uploadSiteScript(cf, await openRelease(store.store, version, front), { siteId: canary, databaseId, placement, url });
+	await syncSiteSchema(canary, JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private, 90_000, url);
 	await servedBy(url, version);
 	const after = await publicPages(url, [...before.keys()]);
 	const different = [...before.keys()].filter((path) => before.get(path) !== after.get(path));

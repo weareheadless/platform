@@ -6,7 +6,8 @@
  * every write under /_emdash/api/setup needs a platform administrator token. Reading the
  * setup status stays open: the platform's first request reads it, and it reveals nothing.
  */
-import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
+import { createScheduledHandler, EmDashWorker } from "@emdash-cms/cloudflare/worker";
+import { DurableObject, exports } from "cloudflare:workers";
 
 import { platformAuth } from "./auth/config";
 import { HEADER, verifyPlatformToken } from "./auth/weareheadless";
@@ -43,8 +44,50 @@ async function isPlatformAdmin(request: Request): Promise<boolean> {
 	}
 }
 
+/**
+ * EmDash's maintenance (scheduled publishing, plugin cron) runs once a minute. A site in a
+ * Workers for Platforms namespace has no Cron Triggers, so each site keeps its own clock: one
+ * Durable Object whose alarm calls the site's tick every minute. Any request arms it (once per
+ * isolate), so a site needs no provisioning step and a lost alarm heals on the next visit.
+ */
+const TICK_MS = 60_000;
+const runTasks = createScheduledHandler({ invalidateViaDefaultEntrypoint: true });
+let clockArmed = false;
+
+type ClockEnv = { SITE_CLOCK?: DurableObjectNamespace<SiteClock> };
+
+export class SiteClock extends DurableObject {
+	async arm(): Promise<void> {
+		if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 1000);
+	}
+	override async alarm(): Promise<void> {
+		await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+		await (exports as unknown as { default: { tick(): Promise<void> } }).default.tick();
+	}
+}
+
 export default class SiteWorker extends EmDashWorker {
+	/** One run of EmDash's maintenance, awaited (called by the site's clock). */
+	async tick(): Promise<void> {
+		const pending: Promise<unknown>[] = [];
+		const controller = { cron: "* * * * *", scheduledTime: Date.now(), noRetry() {} } as unknown as ScheduledController;
+		runTasks(controller, this.env, { waitUntil: (promise: Promise<unknown>) => pending.push(promise), passThroughOnException() {}, props: {} } as unknown as ExecutionContext);
+		await Promise.all(pending);
+	}
+
 	override async fetch(request: Request): Promise<Response> {
+		const clock = (this.env as ClockEnv).SITE_CLOCK;
+		if (!clockArmed && clock) {
+			clockArmed = true;
+			this.ctx.waitUntil(
+				clock
+					.get(clock.idFromName("clock"))
+					.arm()
+					.catch(() => {
+						clockArmed = false;
+					}),
+			);
+		}
 		const { pathname } = new URL(request.url);
 		const setupWrite = (pathname === SETUP || pathname.startsWith(`${SETUP}/`)) && request.method !== "GET" && request.method !== "HEAD";
 		if (setupWrite && !(await isPlatformAdmin(request))) {

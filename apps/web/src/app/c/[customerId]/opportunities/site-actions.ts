@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
-import { checkoutUrl, portalUrl } from "@/lib/billing";
+import { checkoutUrl, isPaying, portalUrl, readSubscription } from "@/lib/billing";
+import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/lib/domain";
 import { db, first } from "@/lib/db";
 import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
@@ -96,6 +97,33 @@ export async function manageBillingAction(customerId: string): Promise<void> {
   await requireAccess(customerId);
   const url = await portalUrl(await db(), customerId, await origin());
   redirect(url ?? `/c/${customerId}/opportunities`);
+}
+
+/** Connect the owner's own domain (the plan pays for it). An error comes back in the address. */
+export async function connectDomainAction(customerId: string, formData: FormData): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSite(database, customerId);
+  if (site?.status !== "ready") redirect(`/c/${customerId}/opportunities`);
+  if (!isPaying(await readSubscription(database, customerId))) redirect(await checkoutUrl(database, customerId, await origin()));
+  const result = await connectSiteDomain(database, site, clean(formData, "domain", 260));
+  redirect(`/c/${customerId}/opportunities${result.error ? `?domain_error=${encodeURIComponent(result.error)}` : "?domain=open"}`);
+}
+
+export async function checkDomainAction(customerId: string): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSite(database, customerId);
+  if (site?.status === "ready") await refreshSiteDomain(database, site);
+  redirect(`/c/${customerId}/opportunities?domain=open`);
+}
+
+export async function disconnectDomainAction(customerId: string): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSite(database, customerId);
+  if (site?.status === "ready") await disconnectSiteDomain(database, site);
+  redirect(`/c/${customerId}/opportunities?domain=open`);
 }
 
 export async function subscribeAction(customerId: string): Promise<void> {

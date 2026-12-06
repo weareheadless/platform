@@ -13,6 +13,38 @@ import { siteToken, type SigningJwk } from "./token.ts";
 
 export const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
 export const WORKERS_SUBDOMAIN = "weareheadless";
+/**
+ * Every site's Worker lives in this Workers for Platforms dispatch namespace (no 500-Worker cap);
+ * the dispatch Worker (dispatch/) routes a hostname to it. Sites created before the move live as
+ * account Workers on workers.dev until migrate-to-namespace.mjs moves them.
+ */
+export const SITES_NAMESPACE = "wh-sites";
+/**
+ * The platform address of a site in the namespace: https://<id>.<SITES_DOMAIN>, served by the
+ * dispatch Worker (its SITES_DOMAIN var must match). null until the domain is chosen: then
+ * sites keep their workers.dev address.
+ */
+export const SITES_DOMAIN: string | null = null;
+export type Placement = "namespace" | "account";
+
+/** The API path of a site's Worker script, wherever it lives. */
+export function scriptPath(script: string, placement: Placement): string {
+	return placement === "namespace" ? `/workers/dispatch/namespaces/${SITES_NAMESPACE}/scripts/${script}` : `/workers/scripts/${script}`;
+}
+
+/** Where a site's Worker lives today: in the namespace, on the account, or nowhere. */
+export async function sitePlacement(cf: Cloudflare, siteId: string): Promise<Placement | null> {
+	const { script } = siteNames(siteId);
+	for (const placement of ["namespace", "account"] as const) {
+		try {
+			await cf.call("GET", `${scriptPath(script, placement)}/settings`);
+			return placement;
+		} catch (error) {
+			if (!(error instanceof CloudflareError && error.status === 404)) throw error;
+		}
+	}
+	return null;
+}
 export const PLATFORM_IDENTITY = { email: "platform@weareheadless.com", name: "weareheadless", role: 50 };
 
 /** What the webmaster's site token may do. Publishing is enforced by the tool allowlist. */
@@ -31,7 +63,28 @@ export const WEBMASTER_SCOPES = [
 export function siteNames(siteId: string) {
 	if (!SITE_ID.test(siteId)) throw new Error(`invalid site id: ${siteId}`);
 	const script = `wh-site-${siteId}`;
-	return { script, database: script, bucket: `${script}-media`, url: `https://${script}.${WORKERS_SUBDOMAIN}.workers.dev` };
+	const legacyUrl = `https://${script}.${WORKERS_SUBDOMAIN}.workers.dev`;
+	return { script, database: script, bucket: `${script}-media`, url: SITES_DOMAIN ? `https://${siteId}.${SITES_DOMAIN}` : legacyUrl, legacyUrl };
+}
+
+/** New sites go into the namespace once the platform domain is set. */
+export const DEFAULT_PLACEMENT: Placement = SITES_DOMAIN ? "namespace" : "account";
+
+/** A site's address where its Worker lives: workers.dev for an account Worker, else its platform address. */
+export function siteUrl(siteId: string, placement: Placement): string {
+	const names = siteNames(siteId);
+	return placement === "account" ? names.legacyUrl : names.url;
+}
+
+/** Every site, with where its Worker lives (namespace first: a site mid-move counts once). */
+export async function listSites(cf: Cloudflare): Promise<{ siteId: string; placement: Placement }[]> {
+	const found = new Map<string, Placement>();
+	const inNamespace = await cf.call<{ id: string }[]>("GET", `/workers/dispatch/namespaces/${SITES_NAMESPACE}/scripts`);
+	const onAccount = await cf.call<{ id: string }[]>("GET", "/workers/scripts");
+	for (const [list, placement] of [[inNamespace, "namespace"], [onAccount, "account"]] as const) {
+		for (const { id } of list) if (id.startsWith("wh-site-") && !found.has(id.slice(8))) found.set(id.slice(8), placement);
+	}
+	return [...found].map(([siteId, placement]) => ({ siteId, placement }));
 }
 
 export type Step = { step: string; ms: number };
@@ -104,8 +157,9 @@ export async function findDatabase(cf: Cloudflare, name: string): Promise<string
 // Worker
 
 /** The front version a site's Worker carries (its FRONT_VERSION binding), or null before the split. */
-export async function siteFront(cf: Cloudflare, siteId: string): Promise<string | null> {
-	const settings = await cf.call<{ bindings: { name: string; type: string; text?: string }[] }>("GET", `/workers/scripts/${siteNames(siteId).script}/settings`);
+export async function siteFront(cf: Cloudflare, siteId: string, placement?: Placement): Promise<string | null> {
+	const where = placement ?? (await sitePlacement(cf, siteId)) ?? "namespace";
+	const settings = await cf.call<{ bindings: { name: string; type: string; text?: string }[] }>("GET", `${scriptPath(siteNames(siteId).script, where)}/settings`);
 	return settings.bindings.find((binding) => binding.name === "FRONT_VERSION")?.text ?? null;
 }
 
@@ -113,16 +167,20 @@ export async function siteFront(cf: Cloudflare, siteId: string): Promise<string 
 export async function uploadSiteScript(
 	cf: Cloudflare,
 	release: Release,
-	site: { siteId: string; databaseId: string },
+	site: { siteId: string; databaseId: string; placement?: Placement; url?: string },
 	log?: Log,
 ): Promise<void> {
-	const { script, bucket, url } = siteNames(site.siteId);
+	const names = siteNames(site.siteId);
+	const { script, bucket } = names;
+	const placement = site.placement ?? DEFAULT_PLACEMENT;
+	const url = site.url ?? siteUrl(site.siteId, placement);
+	const path = scriptPath(script, placement);
 	const { manifest } = release;
 
 	// Static assets: the API answers with the hashes it does not already have.
 	const completionJwt = await timed(log, "assets", async () => {
 		const manifestBody = Object.fromEntries(Object.entries(manifest.assets).map(([path, a]) => [path, { hash: a.hash, size: a.size }]));
-		const session = await cf.call<{ jwt: string; buckets?: string[][] }>("POST", `/workers/scripts/${script}/assets-upload-session`, {
+		const session = await cf.call<{ jwt: string; buckets?: string[][] }>("POST", `${path}/assets-upload-session`, {
 			manifest: manifestBody,
 		});
 		const byHash = new Map(Object.values(manifest.assets).map((a) => [a.hash, a]));
@@ -162,9 +220,11 @@ export async function uploadSiteScript(
 				{ name: "EMDASH_SITE_URL", type: "plain_text", text: url },
 				// The front this Worker carries; the fleet update reads it back and keeps it.
 				...(manifest.front ? [{ name: "FRONT_VERSION", type: "plain_text", text: manifest.front }, { name: "ENGINE_VERSION", type: "plain_text", text: manifest.version }] : []),
-				...Object.entries(manifest.exports)
-					.filter(([, e]) => e.type === "durable-object")
-					.map(([className]) => ({ name: "EMDASH_ROOMS", type: "durable_object_namespace", class_name: className })),
+				...(manifest.durableObjects ?? Object.entries(manifest.exports).filter(([, e]) => e.type === "durable-object").map(([className]) => ({ name: "EMDASH_ROOMS", class_name: className }))).map((binding) => ({
+					name: binding.name,
+					type: "durable_object_namespace",
+					class_name: binding.class_name,
+				})),
 				{ name: "MEDIA", type: "r2_bucket", bucket_name: bucket },
 				{ name: "DB", type: "d1", id: site.databaseId },
 				{ name: "IMAGES", type: "images" },
@@ -173,17 +233,23 @@ export async function uploadSiteScript(
 			exports: manifest.exports,
 			assets: { jwt: completionJwt, config: manifest.headers ? { _headers: manifest.headers } : {} },
 			observability: { enabled: true },
+			// Namespace scripts are found by tag (site, engine, front); at most eight.
+			...(placement === "namespace" ? { tags: [`site:${site.siteId}`, `engine:${manifest.version}`, ...(manifest.front ? [`front:${manifest.front}`] : [])] } : {}),
 		};
 		const form = new FormData();
 		form.append("metadata", JSON.stringify(metadata));
 		for (const [name, source] of Object.entries(modules)) {
 			form.append(name, new File([source], name, { type: "application/javascript+module" }));
 		}
-		await cf.call("PUT", `/workers/scripts/${script}`, form);
-		await Promise.all([
-			cf.call("PUT", `/workers/scripts/${script}/schedules`, manifest.crons.map((cron) => ({ cron }))),
-			cf.call("POST", `/workers/scripts/${script}/subdomain`, { enabled: true, previews_enabled: false }),
-		]);
+		await cf.call("PUT", path, form);
+		// A namespace script has no cron and no workers.dev: the site's clock (a Durable Object)
+		// and the dispatch Worker replace them.
+		if (placement === "account") {
+			await Promise.all([
+				cf.call("PUT", `${path}/schedules`, manifest.crons.map((cron) => ({ cron }))),
+				cf.call("POST", `${path}/subdomain`, { enabled: true, previews_enabled: false }),
+			]);
+		}
 	});
 }
 
@@ -212,8 +278,7 @@ async function firstRequest(url: string, timeoutMs: number): Promise<unknown> {
 }
 
 /** EmDash's setup. The template accepts it only with a platform administrator token. */
-async function runSetup(siteId: string, jwk: SigningJwk, title: string, tagline: string): Promise<void> {
-	const { url } = siteNames(siteId);
+async function runSetup(siteId: string, jwk: SigningJwk, title: string, tagline: string, url = siteNames(siteId).url): Promise<void> {
 	for (let step = 0; step < 30; step += 1) {
 		const response = await fetch(`${url}/_emdash/api/setup`, {
 			method: "POST",
@@ -228,8 +293,7 @@ async function runSetup(siteId: string, jwk: SigningJwk, title: string, tagline:
 	throw new Error("setup did not complete in 30 steps");
 }
 
-export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, init: RequestInit = {}): Promise<T> {
-	const { url } = siteNames(siteId);
+export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, init: RequestInit = {}, url = siteNames(siteId).url): Promise<T> {
 	const response = await fetch(`${url}${path}`, {
 		...init,
 		headers: {
@@ -245,11 +309,14 @@ export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, 
 	return (body.data ?? body) as T;
 }
 
-export async function mintMcpToken(siteId: string, jwk: SigningJwk): Promise<string> {
-	const created = await siteApi<{ token?: string }>(siteId, jwk, "/_emdash/api/admin/api-tokens", {
-		method: "POST",
-		body: JSON.stringify({ name: "weareheadless webmaster", scopes: WEBMASTER_SCOPES }),
-	});
+export async function mintMcpToken(siteId: string, jwk: SigningJwk, url = siteNames(siteId).url): Promise<string> {
+	const created = await siteApi<{ token?: string }>(
+		siteId,
+		jwk,
+		"/_emdash/api/admin/api-tokens",
+		{ method: "POST", body: JSON.stringify({ name: "weareheadless webmaster", scopes: WEBMASTER_SCOPES }) },
+		url,
+	);
 	if (!created.token) throw new Error("the site returned no API token");
 	return created.token;
 }
@@ -261,8 +328,7 @@ export async function mintMcpToken(siteId: string, jwk: SigningJwk): Promise<str
  * the route is missing (404).
  */
 /** Put a design (src/designs/<id> in the template) on a site: theme, menus, pages, starter entries. */
-export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1): Promise<unknown> {
-	const { url } = siteNames(siteId);
+export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1, url = siteNames(siteId).url): Promise<unknown> {
 	// Straight after an upload the previous version can still answer; try again shortly.
 	if (attempt > 1) await sleep(3000);
 	const response = await fetch(`${url}/wh-apply-design`, {
@@ -271,13 +337,12 @@ export async function applyDesign(siteId: string, jwk: SigningJwk, design: strin
 		body: JSON.stringify({ design }),
 	});
 	const text = await response.text();
-	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1);
+	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1, url);
 	if (!response.ok) throw new Error(`apply design → ${response.status}: ${text.slice(0, 300)}`);
 	return JSON.parse(text);
 }
 
-export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000): Promise<unknown> {
-	const { url } = siteNames(siteId);
+export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000, url = siteNames(siteId).url): Promise<unknown> {
 	const deadline = Date.now() + timeoutMs;
 	for (;;) {
 		const response = await fetch(`${url}/wh-schema-sync`, {
@@ -304,6 +369,10 @@ export type CreateSiteInput = {
 	/** Default true. False stops after the first request (the release step's snapshot). */
 	setUp?: boolean;
 	log?: Log;
+	/** Default DEFAULT_PLACEMENT. */
+	placement?: Placement;
+	/** Override the site's URL (a test hostname); default siteNames().url. */
+	url?: string;
 };
 
 export type CreatedSite = { siteId: string; url: string; databaseId: string; mcpToken: string | null; ms: number };
@@ -323,14 +392,15 @@ export async function createSite(cf: Cloudflare, release: Release, input: Create
 		}),
 		timed(log, "bucket", () => cf.call("POST", "/r2/buckets", { name: names.bucket })),
 	]);
-	await uploadSiteScript(cf, release, { siteId: input.siteId, databaseId }, log);
-	await timed(log, "first request", () => firstRequest(names.url, importDb ? 60_000 : 180_000));
-	if (input.setUp === false) return { siteId: input.siteId, url: names.url, databaseId, mcpToken: null, ms: Date.now() - started };
+	const url = input.url ?? siteUrl(input.siteId, input.placement ?? DEFAULT_PLACEMENT);
+	await uploadSiteScript(cf, release, { siteId: input.siteId, databaseId, placement: input.placement ?? DEFAULT_PLACEMENT, url }, log);
+	await timed(log, "first request", () => firstRequest(url, importDb ? 60_000 : 180_000));
+	if (input.setUp === false) return { siteId: input.siteId, url, databaseId, mcpToken: null, ms: Date.now() - started };
 
-	await timed(log, "setup", () => runSetup(input.siteId, input.signingJwk, input.title, input.tagline ?? ""));
-	await timed(log, "sign in", () => siteApi(input.siteId, input.signingJwk, "/_emdash/api/auth/me"));
-	const mcpToken = await timed(log, "mcp token", () => mintMcpToken(input.siteId, input.signingJwk));
-	return { siteId: input.siteId, url: names.url, databaseId, mcpToken, ms: Date.now() - started };
+	await timed(log, "setup", () => runSetup(input.siteId, input.signingJwk, input.title, input.tagline ?? "", url));
+	await timed(log, "sign in", () => siteApi(input.siteId, input.signingJwk, "/_emdash/api/auth/me", {}, url));
+	const mcpToken = await timed(log, "mcp token", () => mintMcpToken(input.siteId, input.signingJwk, url));
+	return { siteId: input.siteId, url, databaseId, mcpToken, ms: Date.now() - started };
 }
 
 /** Remove a site's Worker, database and bucket. Irreversible: the caller confirms first. */
@@ -340,7 +410,7 @@ export async function deleteSite(cf: Cloudflare, siteId: string): Promise<void> 
 		if (error instanceof CloudflareError && error.status === 404) return;
 		throw error;
 	};
-	await cf.call("DELETE", `/workers/scripts/${names.script}?force=true`).catch(ignoreMissing);
+	await Promise.all((["namespace", "account"] as const).map((placement) => cf.call("DELETE", `${scriptPath(names.script, placement)}?force=true`).catch(ignoreMissing)));
 	const databaseId = await findDatabase(cf, names.database);
 	if (databaseId) await cf.call("DELETE", `/d1/database/${databaseId}`).catch(ignoreMissing);
 	try {

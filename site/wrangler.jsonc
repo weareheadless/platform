@@ -18,15 +18,17 @@
 	],
 	// Co-editing rooms, one Durable Object per entry being edited
 	"durable_objects": {
-		"bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }],
+		"bindings": [
+			{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" },
+			// The site's own minute clock (EmDash's maintenance); replaces the cron trigger, which
+			// Workers for Platforms does not offer.
+			{ "name": "SITE_CLOCK", "class_name": "SiteClock" },
+		],
 	},
 	"exports": {
 		"EmDashRoom": { "type": "durable-object", "storage": "sqlite" },
+		"SiteClock": { "type": "durable-object", "storage": "sqlite" },
 	},
 	// Sandboxed plugins require Worker Loader, available on Workers paid plans. Uncomment to enable:
 	// "worker_loaders": [{ "binding": "LOADER" }],
-	// General maintenance cron trigger
-	"triggers": {
-		"crons": ["* * * * *"],
-	},
 }
