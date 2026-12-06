@@ -20,14 +20,14 @@ Quiet confidence, like a good gallery label. Short sentences. Concrete materials
    - Slide 2: the process or the material. Slide 3: the product in use, at home or on a person.
    - Photos: wide, calm, one subject, soft natural light, lots of negative space, no text in the image. Search like "<product> still life soft light", "<craft> hands close up", "<product> styled interior". The three photos should share a colour temperature.
    - Button: "Shop the collection" → /shop. Second link: "Our story" → /#story.
-2. **Marquee** (`atelier_marquee`): 4 to 6 promises of 1 to 4 words each, only facts they gave (handmade, made in <place>, free returns only if they said so). If they gave fewer facts, use their craft words ("Thrown by hand", "Small batches").
+2. **Marquee** (`atelier_marquee`): 4 to 6 promises of 1 to 4 words each, only facts they gave (handmade, where it is made, free returns only if they said so). If they gave fewer facts, use their craft words ("Thrown by hand", "Small batches" only if true).
 3. **Featured products** (`atelier_products`): shows the Products collection by itself. Write the eyebrow ("The collection"), a headline about the range, one sentence. Keep limit 4 and the link to /shop.
 4. **Story** (`atelier_story`): the maker. Headline names the craft with a twist ("Clay, fire and a great deal of patience"). Body: two short paragraphs from their own description: how it is made, then why. Signature: the owner's first name or "The studio". Photos: large = hands at work; small = a detail (tool, material, texture).
 5. **Lookbook** (`atelier_lookbook`): 5 or 6 photos of the products in real settings, captions 2 to 5 words each. Vary close-ups and wide shots.
-6. **Promises** (`atelier_promises`): three promises with a short sentence each. Only what they told you (shipping, returns, materials, where it is made). If they gave none, use making facts ("Made in small batches").
+6. **Promises** (`atelier_promises`): three promises with a short sentence each. Only what they told you (shipping, returns, materials, where it is made). If they gave none, use making facts only where true ("Made in small batches").
 7. **Journal** (`atelier_journal`): leave as it is; it appears when they publish blog posts.
 8. **Questions** (`atelier_questions`): shows the Questions collection. Write the headline only.
-9. **Contact** (`atelier_contact`): headline is an invitation in 3 to 6 words ("Come and see the kiln", "Visit the atelier"). Fill email, phone, address and hours ONLY with what the owner gave; leave a field empty otherwise (it then disappears). Button: "Write to us" → mailto: their email, or /#contact if none. Photo: a texture or detail, it sits at low opacity behind the text.
+9. **Contact** (`atelier_contact`): headline is an invitation in 3 to 6 words ("Come and see the work", "Visit the studio"), true for this business. Fill email, phone, address and hours ONLY with what the owner gave; leave a field empty otherwise (it then disappears). Button: "Write to us" → mailto: their email, or /#contact if none. Photo: a texture or detail, it sits at low opacity behind the text.
 
 ## Shop page
 

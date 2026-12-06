@@ -11,10 +11,10 @@ import { checkoutUrl, isPaying, portalUrl, readSubscription } from "@/lib/billin
 import { db, first, nowIso } from "@/lib/db";
 import { domainCheckoutUrl, resumeDomainPurchase } from "@/lib/domain-purchase";
 import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/lib/domain";
-import { claimBrief, editorLink, readSite, sitesCloudflare, startSiteCreation } from "@/lib/sites";
+import { editorLink, readSite, sitesCloudflare, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
-import { firstBuildTurn, webmasterTurn } from "@/lib/webmaster";
+import { answerIfUnanswered, webmasterTurn } from "@/lib/webmaster";
 
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
 
@@ -33,24 +33,6 @@ export async function createSiteAction(customerId: string, formData: FormData): 
     : null;
   await startSiteCreation(customerId, name, brief, design);
   redirect(`/c/${customerId}/opportunities`);
-}
-
-export async function firstBuildAction(customerId: string): Promise<void> {
-  const session = await requireAccess(customerId);
-  const database = await db();
-  const site = await readSite(database, customerId);
-  if (site?.status === "ready" && site.brief && (await claimBrief(database, site.id))) {
-    try {
-      await firstBuildTurn(database, site, site.brief, session.sub);
-    } catch (error) {
-      console.error("[webmaster] first build failed", error);
-      await database
-        .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
-        .bind(crypto.randomUUID(), site.id, "I couldn't finish building your pages. Your site is up with the sample pages; tell me about your business here and I'll pick it up.", new Date().toISOString())
-        .run();
-    }
-  }
-  revalidatePath(`/c/${customerId}/opportunities`);
 }
 
 export async function publishAllAction(customerId: string, messageId: string): Promise<void> {
@@ -79,13 +61,12 @@ export async function sendMessageAction(customerId: string, formData: FormData):
   const site = await readSite(database, customerId);
   if (text && site?.status === "ready") {
     try {
+      // webmasterTurn answers every path itself (its reply, or that it stopped). This catch is
+      // the one case it cannot: the turn could not start at all.
       await webmasterTurn(database, site, text, session.sub);
     } catch (error) {
       console.error("[webmaster] turn failed", error);
-      await database
-        .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
-        .bind(crypto.randomUUID(), site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.", new Date().toISOString())
-        .run();
+      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");
     }
   }
   revalidatePath(`/c/${customerId}/opportunities`);

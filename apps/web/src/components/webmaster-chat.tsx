@@ -1,4 +1,4 @@
-import { firstBuildAction, publishAllAction, restoreAction, sendMessageAction, undoTurnAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { publishAllAction, restoreAction, sendMessageAction, undoTurnAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
 import { AutoStart } from "@/components/auto-start";
 import { ChatForm } from "@/components/chat-form";
@@ -8,13 +8,16 @@ import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
 import type { StoredMessage } from "@/lib/webmaster";
+import { workingWindowMs } from "@/lib/webmaster";
 
-const WORKING_MS = 5 * 60_000;
-
-/** True while a turn (or the first build) is running, here or in another tab. */
+/**
+ * True while a turn (or the first build) is running, here or in another tab. The window is the
+ * turn's own budget (lib/webmaster.ts), so the chat waits exactly as long as a turn may run, and
+ * a turn that was cut off is answered when the conversation is read rather than waited on.
+ */
 export function isWorking(site: SiteRow, messages: StoredMessage[]): boolean {
   const last = messages.at(-1);
-  return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < WORKING_MS);
+  return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < workingWindowMs(site, messages));
 }
 
 /**
@@ -96,7 +99,7 @@ export function WebmasterChat({
         </div>
       ) : null}
 
-      {needsFirstBuild ? <AutoStart action={firstBuildAction.bind(null, customerId)} /> : null}
+      {needsFirstBuild ? <AutoStart customerId={customerId} /> : null}
       {working ? <RefreshWhile ms={3000} /> : null}
       <ChatForm action={sendMessageAction.bind(null, customerId)} disabled={working} />
 

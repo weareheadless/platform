@@ -13,9 +13,9 @@ Hearth's Sage palette fits (a soft green is the one colour that reads "clean" wi
 ## Signals that make it feel premium
 
 - **Specificity instead of adjectives.** Name the room, the surface, the thing that gets done ("Bathrooms: shower screen, tiles and grout, mirrors, then the floor last"). Never "professional cleaning solutions".
-- **Process, written as a short promise.** Same cleaner every visit; we bring our own products; a quote from three details about the place. That is what people are actually buying.
-- **Numbers that are true and small.** "Two cleaners", "same person every visit", "1–3 hours depending on size". Only what the owner gave.
-- **The booking step as a first-class section,** not a buried contact form. One short path: tell us about your place, get a quote, pick a day. Hearth has no form section: the Visit banner's call to action is the quote step (`mailto:` when they gave an email, `tel:` when they gave a phone), and its note says in three lines what to include in the message (size of the place, how often, anything that matters), how fast the answer comes, and that they confirm the day before arriving. Plan the site so the visit page reads as the way to book, not as a contact card.
+- **Process, written as a short promise.** Who comes, what they bring, and a price agreed before any work begins — always in the owner's words, never invented. That is what people are actually buying.
+- **Numbers that are true and small.** Only numbers the owner gave, written plainly: the size of the team, how long a visit takes, how often they come. Never a number the owner did not state.
+- **The booking step as a first-class section,** not a buried contact form. One short path: tell us about your place, get a quote, pick a day. Hearth has no form section: the Visit banner's call to action is the quote step (`mailto:` when they gave an email, `tel:` when they gave a phone), and its note says in three lines what to include in the message (size of the place, how often, anything that matters), how fast the answer comes, and how the booking is confirmed. Plan the site so the visit page reads as the way to book, not as a contact card.
 - **Photographs of order** rather than of work: a made bed, a cleared counter, light on a floor. Hands should appear only doing something specific (wiping a track, making a bed edge), never posing.
 
 ## Voice

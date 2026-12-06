@@ -9,9 +9,9 @@
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
-import { all, nowIso } from "./db";
+import { all, first, nowIso } from "./db";
 import { requireSetting } from "./env";
-import { llmSession } from "./llm";
+import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { publishEntry } from "./site-publish";
 import { readDesigns, siteMcpToken, type SiteRow } from "./sites";
@@ -50,6 +50,56 @@ const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
 /** The model gateway accepts at most this many new images in one turn. */
 const MAX_IMAGES_PER_TURN = 8;
+
+// Every turn answers: a stored user message with no reply leaves the chat working forever, and
+// once the owner's request was cut off (Worker limits, a closed tab, a network drop) nothing else
+// will ever write that reply. So each turn carries a deadline and each call inside it a timeout:
+// a hung provider becomes an assistant message saying so, never silence.
+/** The whole chat turn, plus GRACE_MS for storing its answer: the chat waits 5 min. */
+const TURN_BUDGET_MS = 4 * 60_000;
+/** The first build writes every page at once; it gets longer, and its own message either way. */
+const FIRST_BUILD_BUDGET_MS = 12 * 60_000;
+/** One model call: a long page took 99 s, so this leaves a call room, and a hang an answer. */
+const MODEL_CALL_MS = 120_000;
+/** One call to the site's MCP server. */
+const SITE_CALL_MS = 30_000;
+/** Reading the site's token, tools and design before the first round. */
+const PREPARE_MS = 90_000;
+
+/** A call or a turn ran past its budget: it became this error so the turn can answer. */
+class TurnTimeout extends Error {}
+
+/** Reject after `ms` if `work` has not settled: a hanging call must not hold a turn hostage. */
+function withTimeout<T>(work: Promise<T>, ms: number, why: string): Promise<T> {
+  // The loser of the race is abandoned; its failure is still handled, so it is not reported as
+  // an unhandled rejection long after the turn answered.
+  work.catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TurnTimeout(`${why} (${Math.round(ms / 1000)} s)`)), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+/**
+ * The answer a turn that stopped early gives. Every path out of a turn ends in one:
+ * the model's reply, or this (except the first build, which has its own).
+ */
+function stoppedReply(error: unknown): string {
+  // A TurnTimeout is a call this file bounded; AbortSignal.timeout (the site's MCP server) throws
+  // a TimeoutError. Both mean "it took too long", which the owner can act on by asking for less.
+  const timedOut = error instanceof TurnTimeout || (error instanceof Error && error.name === "TimeoutError");
+  if (timedOut) {
+    return "I took too long and stopped before I could finish, so nothing was changed on your live site. Send it again, or ask for a smaller change.";
+  }
+  return "Sorry, something went wrong on my side and I couldn't finish, so nothing was changed on your live site. Send it again in a moment.";
+}
+
+/** The first build's own words when it cannot finish: it has already claimed the brief. */
+const FIRST_BUILD_STOPPED =
+  "I couldn't finish building your pages. Your site is up with the sample pages; tell me about your business here and I'll pick it up.";
 
 const SYSTEM = `You are the webmaster of a small business website. You talk with the owner, who is not technical, and you change their site for them.
 
@@ -92,6 +142,8 @@ async function mcp(siteUrl: string, token: string, method: string, params: unkno
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }),
+    // A site that stops answering must not hold a turn: the call fails and the turn answers.
+    signal: AbortSignal.timeout(SITE_CALL_MS),
   });
   const raw = await response.text();
   const line = raw.split("\n").find((l) => l.startsWith("data:"));
@@ -104,18 +156,120 @@ type McpTool = { name: string; description?: string; inputSchema?: unknown };
 
 // --- Messages -----------------------------------------------------------------------------
 
-export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
-  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; created_at: string }>(
-    database.prepare("SELECT id, role, body, cards_json, snapshot_id, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at").bind(siteId),
-  );
-  return rows.map((row) => ({ ...row, cards: row.cards_json ? (JSON.parse(row.cards_json) as Card[]) : [] }));
+/** How much later than its deadline a turn may still store its answer before the read steps in. */
+const GRACE_MS = 60_000;
+
+/**
+ * How long this site's last turn may legitimately still be running, plus the grace a request
+ * needs to store its answer after it stops. The first build writes every page at once and is
+ * budgeted longer: it is the turn whose message is the brief itself, stored as the brief is
+ * claimed. Every other turn gets the chat's budget.
+ *
+ * One number, read by both the chat (isWorking) and the read below, so they can never disagree
+ * about whether the conversation is still waiting: the chat shows "working" while the turn may
+ * still answer, and the read answers the message once it no longer can.
+ */
+export function workingWindowMs(
+  site: { brief_used_at: string | null },
+  messages: { role: "user" | "assistant"; created_at: string }[],
+): number {
+  const claimed = site.brief_used_at ? Date.parse(site.brief_used_at) : null;
+  const last = messages.at(-1);
+  // The build stores the brief as its own message the moment the brief is claimed.
+  const building = claimed !== null && last?.role === "user" && Math.abs(Date.parse(last.created_at) - claimed) < 60_000;
+  return (building ? FIRST_BUILD_BUDGET_MS : TURN_BUDGET_MS) + GRACE_MS;
 }
 
-async function saveMessage(database: D1Database, siteId: string, role: "user" | "assistant", body: string, cards: Card[], author: string, snapshotId: string | null = null) {
+export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
+  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; created_at: string }>(
+    database.prepare("SELECT id, role, body, cards_json, snapshot_id, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
+  );
+  const answered = await answerCutOffTurn(database, siteId, rows);
+  return (answered ?? rows).map((row) => ({ ...row, cards: row.cards_json ? (JSON.parse(row.cards_json) as Card[]) : [] }));
+}
+
+/**
+ * A turn whose request was cut off (Worker limits, a closed tab, a dropped connection) left the
+ * owner's message stored with no reply: the chat then waits on it forever, and the next turn
+ * reads it as a message the webmaster ignored. Reading the conversation is the one thing that
+ * always happens, so here such a turn is answered once, in its own place: an assistant message
+ * saying what actually happened, measured by what went live after it.
+ *
+ * It is a write during a render, but the alternative is a conversation that lies about itself:
+ * this message also becomes history for the next turn, so both sides of the chat agree.
+ */
+async function answerCutOffTurn<T extends { id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; created_at: string }>(
+  database: D1Database,
+  siteId: string,
+  rows: T[],
+): Promise<T[] | null> {
+  const last = rows.at(-1);
+  if (!last || last.role !== "user") return null;
+  // A turn inside its own budget is running: the chat waits for it, and it answers by itself.
+  // Past the budget nothing is running that can answer, and the chat has stopped showing
+  // "working", so this is where the conversation is made honest again.
+  const site = await first<{ brief_used_at: string | null }>(database.prepare("SELECT brief_used_at FROM sites WHERE id = ?1").bind(siteId));
+  const window = workingWindowMs({ brief_used_at: site?.brief_used_at ?? null }, rows);
+  if (Date.now() - Date.parse(last.created_at) < window) return null;
+  try {
+    const published = await changedSince(database, siteId, Date.parse(last.created_at));
+    const body = published
+      ? "That message didn't get an answer from me, but the changes it asked for are already on your site. Send it again if you want me to finish it."
+      : "That message didn't get an answer from me, and nothing was changed on your site. Send it again.";
+    // A turn that is finishing right now wins: this only writes when the message is unanswered.
+    const id = await answerWithIdIfUnanswered(database, siteId, body);
+    if (!id) return null;
+    return [...rows, { ...last, id, role: "assistant" as const, body, cards_json: null, snapshot_id: null, created_at: new Date().toISOString() }];
+  } catch (error) {
+    console.error(`[webmaster] ${siteId} answering a cut-off turn`, error);
+    return null;
+  }
+}
+
+async function saveMessage(database: D1Database, siteId: string, role: "user" | "assistant", body: string, cards: Card[], author: string, snapshotId: string | null = null): Promise<string> {
+  const id = crypto.randomUUID();
   await database
     .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-    .bind(crypto.randomUUID(), siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString(), snapshotId)
+    .bind(id, siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString(), snapshotId)
     .run();
+  return id;
+}
+
+/**
+ * The last word of a turn that may have stopped anywhere: store `body` as the answer to the
+ * owner's last message, but only if that message is still unanswered. One statement, so two
+ * renders, or a render and a finishing turn, cannot both answer it; and the question is asked
+ * of the database rather than of a flag in memory, so a path added later cannot end silently.
+ */
+export async function answerIfUnanswered(database: D1Database, siteId: string, body: string): Promise<boolean> {
+  return (await answerWithIdIfUnanswered(database, siteId, body)) !== null;
+}
+
+/**
+ * answerIfUnanswered, with the new message's id (a caller that renders it at once), and able to
+ * answer one named message: a turn answers the message it stored, never another tab's.
+ *
+ * The condition is the chat's own: the conversation's last message is the owner's, waiting. So a
+ * turn that was abandoned can never answer a message that came after it, and an answered
+ * conversation is never answered twice.
+ */
+async function answerWithIdIfUnanswered(database: D1Database, siteId: string, body: string, forMessageId: string | null = null): Promise<string | null> {
+  const id = crypto.randomUUID();
+  // One statement, so a turn finishing right now and this write cannot both answer the message.
+  const result = await database
+    .prepare(
+      `INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id)
+       SELECT ?1, ?2, 'assistant', ?3, NULL, 'webmaster', ?4, NULL
+       WHERE EXISTS (
+         SELECT 1 FROM chat_messages last
+         WHERE last.id = (SELECT id FROM chat_messages WHERE site_id = ?2 ORDER BY rowid DESC LIMIT 1)
+           AND last.site_id = ?2 AND last.role = 'user'
+           AND (?5 IS NULL OR last.id = ?5)
+       )`,
+    )
+    .bind(id, siteId, body, new Date().toISOString(), forMessageId)
+    .run();
+  return (result.meta?.changes ?? 0) > 0 ? id : null;
 }
 
 // --- Cards --------------------------------------------------------------------------------
@@ -162,6 +316,8 @@ type Turn = {
   token: string;
   complete: Complete;
   runPhoto: RunPhoto;
+  /** Epoch ms by which this turn must have answered, right or wrong: see TURN_BUDGET_MS. */
+  deadline: number;
   /** The design direction's own photo set, if it has one (fills {"photo": keywords}). */
   photoSet?: Direction["photos"];
   usedPhotos: Set<string>;
@@ -270,17 +426,38 @@ async function recordUsage(database: D1Database, site: SiteRow, answer: { usage:
     .run();
 }
 
+/**
+ * One model call, bounded twice: by MODEL_CALL_MS (a gateway that hangs) and by what is left of
+ * the turn's budget (a loop that keeps going). It rejects with TurnTimeout, which stoppedReply
+ * turns into a plain answer; llm.ts takes no signal, so the bound is a race around the call.
+ */
+async function modelCall<M>(turn: Turn, body: Record<string, unknown>, what: string): Promise<Completion<M>> {
+  const left = turn.deadline - Date.now();
+  if (left <= 0) throw new TurnTimeout(`${what} had no time left in this turn`);
+  return withTimeout(turn.complete<M>(body), Math.min(MODEL_CALL_MS, left), what);
+}
+
+/** Whether this turn may start another round or call. A turn that is out of time answers now. */
+function checkDeadline(turn: Turn, what: string) {
+  if (Date.now() >= turn.deadline) throw new TurnTimeout(`${what} was stopped at the end of this turn's time`);
+}
+
 async function runLoop(turn: Turn, loop: Loop): Promise<string> {
   const { database, site, token, complete, runPhoto, touched } = turn;
   const { messages } = loop;
   for (let round = 0; round < loop.maxRounds; round += 1) {
+    checkDeadline(turn, `${loop.label} round ${round + 1}`);
     const started = Date.now();
-    const answer = await complete<{ content: string | null; tool_calls?: ToolCall[] }>({
-      messages,
-      tools: loop.tools,
-      max_tokens: 16000,
-      ...(loop.thinking ? { thinking: loop.thinking } : {}),
-    });
+    const answer = await modelCall<{ content: string | null; tool_calls?: ToolCall[] }>(
+      turn,
+      {
+        messages,
+        tools: loop.tools,
+        max_tokens: 16000,
+        ...(loop.thinking ? { thinking: loop.thinking } : {}),
+      },
+      `${loop.label} round ${round + 1}`,
+    );
     console.log(`[webmaster] ${site.id} ${loop.label} round ${round + 1}: ${Date.now() - started} ms, ${answer.usage?.completion_tokens ?? "?"} tokens out`);
     await recordUsage(database, site, answer);
     const message = answer.message;
@@ -288,8 +465,10 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
     if (!message.tool_calls?.length) return message.content ?? "";
 
     // The calls of one round are independent (the model asked for them together): run them at once.
+    // Bounded by what is left of the turn: a photo search or a site call that never returns must
+    // end the turn in an answer, not in silence.
     const seenImages: { label: string; dataUrl: string }[] = [];
-    const results = await Promise.all(
+    const calls = Promise.all(
       message.tool_calls.map(async (call): Promise<string> => {
         let text: string;
         let args: Record<string, unknown> = {};
@@ -349,6 +528,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
         return text;
       }),
     );
+    const results = await withTimeout(calls, Math.max(1, turn.deadline - Date.now()), `${loop.label} round ${round + 1}'s tools`);
     message.tool_calls.forEach((call, index) => messages.push({ role: "tool", tool_call_id: call.id, content: results[index]! }));
     // Tool results are text only, so the photos a search found follow as one message the
     // model can look at, each labelled with its photo_id. The gateway takes at most
@@ -381,11 +561,11 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
   return "";
 }
 
-async function startTurn(database: D1Database, site: SiteRow) {
-  const token = await siteMcpToken(database, site.id);
+async function startTurn(database: D1Database, site: SiteRow, deadline: number) {
+  const token = await withTimeout(siteMcpToken(database, site.id), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading this site's webmaster token");
   if (!token) throw new Error("This site has no webmaster token");
   const jwk = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
-  const complete = await llmSession();
+  const complete = await withTimeout(llmSession(), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading the model keys");
   const listed = (await mcp(site.url, token, "tools/list", {})) as { tools: McpTool[] };
   const callTool = async (name: string, args: Record<string, unknown>): Promise<string> => {
     const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
@@ -405,7 +585,7 @@ async function startTurn(database: D1Database, site: SiteRow) {
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>() };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -414,7 +594,8 @@ async function startTurn(database: D1Database, site: SiteRow) {
  * drafts is safe: drafts don't change what is live. A failed snapshot doesn't stop the turn.
  */
 function snapshotBefore(database: D1Database, site: SiteRow, reason: string, author: string): Promise<string | null> {
-  return takeSnapshot(database, site, reason, author)
+  // Bounded: the first build waits on this before anything goes live.
+  return withTimeout(takeSnapshot(database, site, reason, author), SITE_CALL_MS * 4, "saving the site before a turn")
     .then((saved) => saved.snapshotId)
     .catch((error) => {
       console.error(`[webmaster] ${site.id} snapshot`, error);
@@ -428,21 +609,56 @@ async function goLive(database: D1Database, site: SiteRow, jwk: SigningJwk, turn
   if (turn.live.has(key)) return;
   turn.live.add(key);
   try {
-    const card = await cardFor(site.id, jwk, entry.collection, entry.id);
-    await publishEntry(database, site, entry.collection, entry.id, card.title, author);
+    // Bounded: the reply is stored before this runs, so a slow publish leaves the page as it was
+    // rather than holding the request open.
+    await withTimeout(
+      (async () => {
+        const card = await cardFor(site.id, jwk, entry.collection, entry.id);
+        await publishEntry(database, site, entry.collection, entry.id, card.title, author);
+      })(),
+      SITE_CALL_MS,
+      `publishing ${key}`,
+    );
   } catch (error) {
     // A discarded draft has nothing to publish; anything else is logged and the page stays as it was.
     console.warn(`[webmaster] ${site.id} publish ${key}`, error instanceof Error ? error.message : error);
   }
 }
 
-async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string, author: string, snapshot: Promise<string | null>) {
-  const snapshotId = await snapshot;
-  const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
-  for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
-  await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
-  const cards = await Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id)));
-  await saveMessage(database, site.id, "assistant", reply, cards, "webmaster", cards.length ? snapshotId : null);
+async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string, author: string, snapshot: Promise<string | null>, askedId: string | null = null) {
+  // The reply must be stored even if publishing or the snapshot fails: a stored user message
+  // with no answer is the one thing that leaves the chat stuck. So it is saved first, without
+  // the cards, and updated with them once putting this turn's changes live worked. Every step
+  // below is bounded, so this cannot hold the request open after the owner has read the answer.
+  //
+  // It is stored as "the answer to the owner's last message", so a turn that was abandoned and
+  // answered with a stop message before it got here cannot also claim to have finished. Its
+  // changes still go live: they are real, and the earlier message did not know about them.
+  const messageId = await answerWithIdIfUnanswered(database, site.id, reply, askedId);
+  if (!messageId) console.warn(`[webmaster] ${site.id} was already answered when it finished: publishing without a second reply`);
+  try {
+    const snapshotId = await withTimeout(snapshot, SITE_CALL_MS, "saving the site before this turn").catch((error) => {
+      console.error(`[webmaster] ${site.id} snapshot`, error);
+      return null;
+    });
+    const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
+    for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
+    await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
+    if (!entries.length || !messageId) return;
+    const cards = await withTimeout(
+      Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
+      SITE_CALL_MS,
+      "reading this turn's changes",
+    );
+    // The cards and the Undo point are what the owner needs to see what changed: attach them to
+    // the message just stored. Undo restores the snapshot, so it is only offered with cards.
+    await database
+      .prepare("UPDATE chat_messages SET cards_json = ?2, snapshot_id = ?3 WHERE id = ?1")
+      .bind(messageId, cards.length ? JSON.stringify(cards) : null, cards.length ? snapshotId : null)
+      .run();
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} finish`, error);
+  }
 }
 
 // --- Designs ----------------------------------------------------------------------------
@@ -483,21 +699,77 @@ function keepDesign(site: SiteRow, name: string, args: Record<string, unknown>) 
 
 // --- One chat turn ------------------------------------------------------------------------
 
+/**
+ * Every entry into a turn is wrapped so the turn stores exactly one assistant message: its
+ * reply, or a plain message saying that it stopped and what the site is now. `finishTurn`
+ * stores the reply before it publishes, so failing after it is not a silent turn either.
+ * Whatever path a turn takes, the last word is answerIfUnanswered, aimed at the message this
+ * turn stored, so a path added later cannot end silently and cannot answer another tab's either.
+ */
+async function answerTurn(
+  database: D1Database,
+  site: SiteRow,
+  started: number,
+  budget: number,
+  run: (deadline: number, asked: { id: string | null }) => Promise<{ turn: Turn; jwk: SigningJwk; reply: string; author: string; snapshot: Promise<string | null> }>,
+): Promise<void> {
+  const asked: { id: string | null } = { id: null };
+  try {
+    const deadline = started + budget;
+    const { turn, jwk, reply, author, snapshot } = await run(deadline, asked);
+    await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked.id);
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} turn`, error);
+    // Changes already put live stay, so the message says what the site is now rather than
+    // claiming nothing changed.
+    const touched = await changedSince(database, site.id, started).catch(() => 0);
+    await answerWithIdIfUnanswered(
+      database,
+      site.id,
+      touched
+        ? "I stopped before I could finish. The changes I had already made are on your site; send it again, or ask for a smaller change."
+        : stoppedReply(error),
+      asked.id,
+    ).catch((failed) => console.error(`[webmaster] ${site.id} could not store an answer`, failed));
+  }
+  // A turn inside its budget always had its reply stored by now, so this only writes when the
+  // turn stopped somewhere the two above never reached (say a path added later).
+  await answerWithIdIfUnanswered(database, site.id, stoppedReply(new TurnTimeout("this turn ran out of time")), asked.id).catch((failed) =>
+    console.error(`[webmaster] ${site.id} could not store an answer`, failed),
+  );
+}
+
+/**
+ * How many entries this turn actually published: the honest word when a turn stopped early. Only
+ * publishes count: an undo or a discard is not "the change that was asked for".
+ */
+async function changedSince(database: D1Database, siteId: string, since: number): Promise<number> {
+  const row = await first<{ count: number }>(
+    database
+      .prepare("SELECT COUNT(*) AS count FROM site_publishes WHERE site_id = ?1 AND action = 'publish' AND created_at >= ?2")
+      .bind(siteId, new Date(since).toISOString()),
+  );
+  return row?.count ?? 0;
+}
+
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
-  const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
-  await saveMessage(database, site.id, "user", userText, [], author);
-  const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
-  const [{ turn, jwk, toolsFor }, design] = await Promise.all([startTurn(database, site), recipeOf(site)]);
-  const messages: ChatMessage[] = [
-    { role: "system", content: SYSTEM + designSystem(design) },
-    ...history.map((m) => ({
-      role: m.role,
-      content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
-    })),
-    { role: "user", content: userText },
-  ];
-  const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: MAX_ROUNDS });
-  await finishTurn(database, site, jwk, turn, reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot);
+  const started = Date.now();
+  await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
+    const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
+    asked.id = await saveMessage(database, site.id, "user", userText, [], author);
+    const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
+    const [{ turn, jwk, toolsFor }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
+    const messages: ChatMessage[] = [
+      { role: "system", content: SYSTEM + designSystem(design) },
+      ...history.map((m) => ({
+        role: m.role,
+        content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
+      })),
+      { role: "user", content: userText },
+    ];
+    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: MAX_ROUNDS });
+    return { turn, jwk, reply: reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot };
+  });
 }
 
 // --- The first build ----------------------------------------------------------------------
@@ -596,10 +868,29 @@ function sectionTypes(listText: string): string {
 }
 
 export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string): Promise<void> {
-  await saveMessage(database, site.id, "user", brief, [], author);
-  const snapshot = snapshotBefore(database, site, "The template, before the first build", author);
-  const [{ turn, jwk, callTool, toolsFor }, design] = await Promise.all([startTurn(database, site), recipeOf(site)]);
   const started = Date.now();
+  const deadline = started + FIRST_BUILD_BUDGET_MS;
+  let asked: string | null = null;
+  try {
+    asked = await saveMessage(database, site.id, "user", brief, [], author);
+    // A build that cannot even read its site is still a turn: it answers, below.
+    await withTimeout(buildFirstVersion(database, site, brief, author, started, deadline, asked), deadline - Date.now(), "the first build");
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} first build stopped`, error);
+  }
+  // finishTurn stores the build's own message; this is the word for a build that stopped before
+  // it could. It is aimed at the brief, so it can never answer a later chat message (or an older
+  // pending one, if the brief itself could not even be stored).
+  if (asked) {
+    await answerWithIdIfUnanswered(database, site.id, FIRST_BUILD_STOPPED, asked).catch((error) =>
+      console.error(`[webmaster] ${site.id} could not store an answer`, error),
+    );
+  }
+}
+
+async function buildFirstVersion(database: D1Database, site: SiteRow, brief: string, author: string, started: number, deadline: number, asked: string): Promise<void> {
+  const snapshot = snapshotBefore(database, site, "The template, before the first build", author);
+  const [{ turn, jwk, callTool, toolsFor }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
   // On a design site the pages are the design's finished starter, not the template's sample company.
   const adapt = (text: string) =>
     design
@@ -808,7 +1099,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   const [lookReply, , written, catalogueReply] = await Promise.all([look, planning, writing, catalogue]);
   const plan = await planned;
   if (!written || !plan) {
-    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Tell me about your business here and I'll build it.", author, snapshot);
+    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Tell me about your business here and I'll build it.", author, snapshot, asked);
     return;
   }
   console.log(`[webmaster] ${site.id} first build: written in ${Date.now() - started} ms`);
@@ -822,19 +1113,23 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   ].filter(Boolean);
   let reply = "";
   try {
-    const answer = await turn.complete<{ content: string | null }>({
-      messages: [
-        { role: "system", content: SYSTEM + SUMMARY },
-        { role: "user", content: `The owner's description:\n${brief}\n\nThe plan:\nVoice: ${plan.voice}\n${plan.pages.map((page) => `- ${pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}\n\nReports:\n${reports.join("\n")}` },
-      ],
-      max_tokens: 4000,
-      thinking: "minimal",
-    });
+    const answer = await modelCall<{ content: string | null }>(
+      turn,
+      {
+        messages: [
+          { role: "system", content: SYSTEM + SUMMARY },
+          { role: "user", content: `The owner's description:\n${brief}\n\nThe plan:\nVoice: ${plan.voice}\n${plan.pages.map((page) => `- ${pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}\n\nReports:\n${reports.join("\n")}` },
+        ],
+        max_tokens: 4000,
+        thinking: "minimal",
+      },
+      "the first build's summary",
+    );
     await recordUsage(database, site, answer);
     reply = answer.message.content ?? "";
   } catch (error) {
     console.error(`[webmaster] ${site.id} summary`, error);
   }
   if (!reply.trim()) reply = reports.join("\n");
-  await finishTurn(database, site, jwk, turn, reply, author, snapshot);
+  await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked);
 }

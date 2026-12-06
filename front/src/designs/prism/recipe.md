@@ -44,8 +44,7 @@ text, which is what keeps the contrast at AA.
 
 1. **Hero** (`prism_hero`). The first five seconds: one field of moving light, one headline,
    one sentence, two buttons, up to four tags.
-   - Eyebrow: a fact about availability or the season, 2 to 5 words ("Booking projects for
-     spring", "Two slots open in March", "New: our 2026 reel"). Never "Welcome".
+   - Eyebrow: a fact about availability or the season, 2 to 5 words ("Booking projects for spring", "A few slots open this season" — only if true of them). Never "Welcome".
    - Headline: what they do, as a claim, 3 to 7 words ("We design and build what comes
      next", "Interfaces that feel inevitable"). No client names.
    - Text: one or two sentences: who they are, what they make, for whom. 20 to 35 words.
@@ -60,13 +59,14 @@ text, which is what keeps the contrast at AA.
    to 3 words. Only real ones ("Figma", "After Effects", "TypeScript", "Sound design").
    Label: "Tools" or "Disciplines". If they named none, use the services in short form.
 3. **Services** (`prism_services`): comes from the Products & services collection; write the
-   eyebrow ("Services"), a headline of 3 to 6 words ("Four ways to work with us"), one
+   eyebrow ("Services"), a headline of 3 to 6 words ("Ways to work with us"), one
    sentence about scope and price and the card link text ("Details"). Keep limit 4.
 4. **Studio** (`prism_about`): who they are. Headline 3 to 6 words ("A small team, on
-   purpose", "Two people and a lot of patience"). Body: two short paragraphs (blank line
+   purpose", or a true description of the team's size in the owner's words). Body: two short paragraphs (blank line
    between): what the team is, then how they work with clients. Stats: 2 to 4 facts that are
    true and countable (people in the studio, hours to a first reply, weeks for a project,
-   years running) with a 2 to 5 word label each. Never invent awards, clients or revenue.
+   years running) with a 2 to 5 word label each, every value only as the owner gave it.
+   Never invent awards, clients or revenue.
    Photo: the workspace, a desk, a detail of the craft, never a stock portrait as "the team".
 5. **Process** (`prism_process`): 3 to 5 steps. On large screens the section holds still and
    the steps advance along a glowing line, so each step needs a short title (2 to 4 words),
@@ -93,8 +93,8 @@ precise"), one sentence on timing and budget. Then `prism_contact` (same rules, 
 
 - A product is a service or offer here: title 2 to 4 words ("Brand identity", "Design
   sprint"), summary one sentence about what the client gets, price as the owner writes it
-  ("From $8,000", "$4,500", "$6,000 a month"). Body: two short paragraphs, what it includes
-  and what they leave with.
+  ("From $8,000" and "$6,000 a month" show the format; the figure is theirs). Body: two
+  short paragraphs, what it includes and what they leave with.
 - `buy_url` only when the owner gave a payment or booking link; otherwise the button says
   "Ask about this" and goes to the contact page.
 - Badge only "New", "Popular" or "Last slot" when they said so.

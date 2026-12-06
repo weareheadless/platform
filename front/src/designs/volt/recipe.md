@@ -26,20 +26,20 @@ Each palette sets three surface tones plus an accent and a secondary. The accent
 Every section has a **section number** field. Number them in reading order: `00` for the hero, then `01`, `02`… They are printed as a small index beside a hairline and the small label, so they must stay short and never restart.
 
 1. **Hero** (`volt_hero`)
-   - `number` `00`. `eyebrow`: the drop or season, e.g. "Drop 07 · Spring", "New season", "Restock". Four words maximum.
+   - `number` `00`. `eyebrow`: the drop or season, four words maximum ("New season", "Restock"; a numbered drop like "Drop 07 · Spring" only if they number their releases).
    - `headline`: 2 to 5 words, the strongest claim in the business. "Own the street", "Built for the cold", "Run the city". Not a sentence.
    - `highlight`: one word from the headline (exact spelling) that gets a short accent underline. Use it once; empty is fine.
    - `text`: one sentence, up to 90 characters, saying what they sell and where.
-   - `image`: a product on a plain or single-colour background, portrait framing. Search "sneaker product photography", "<product> on coloured background", "<product> studio". `image_label`: a three-word studio note ("Shot in the studio"). `side_text`: a vertical line beside the photo, e.g. "Spring 2027 · Vol. 07" — or the city and the season.
-   - `sticker`: one to three words in the round stamp ("New drop", "Restock", "Limited").
+   - `image`: a product on a plain or single-colour background, portrait framing. Search "sneaker product photography", "<product> on coloured background", "<product> studio". `image_label`: a three-word studio note ("Shot in the studio" only if it was). `side_text`: a vertical line beside the photo — the collection name and season, or the city and the season, from what the owner gave ("Spring 2027 · Vol. 07" is the shape, not a date to copy).
+   - `sticker`: one to three words in the round stamp ("New drop", "Restock", "Limited" — only the one that is true right now).
    - Buttons: "Shop the drop" → /shop, second link "How drops work" → /#drops. Use the owner's words if they name something else.
    - `drop_date` (`YYYY-MM-DD HH:MM`) only when the owner gave a real date; otherwise leave it empty and the countdown disappears. `drop_label` three words maximum.
 2. **Ticker** (`volt_ticker`): 4 to 6 facts of 1 to 4 words — shipping, returns, sizes, where it is made. Only facts they gave. No slogans.
-3. **Product rail** (`volt_rail`): the signature pinned rail. `eyebrow` the drop name, `headline` 2 to 5 words ("Fresh off the line"), `text` one sentence. `outline_text` is the giant outlined word behind the products: one or two words, usually the drop name or the season. `limit` 6 to 8. Keep the link to /shop.
-4. **Feature** (`volt_feature`): how the product is made, or the story behind the current drop. `headline` 3 to 7 words with a turn in it ("Small runs. No restocks."). `body`: one or two short paragraphs (blank line between), 40 words each at most. `specs`: 3 or 4 label/value rows — only real facts (run size, materials, release day, warranty). Large photo: the product in use or at work; small photo: a detail (lace, label, stitch, sole). Button to /#contact.
+3. **Product rail** (`volt_rail`): the signature pinned rail. `eyebrow` the drop name, `headline` 2 to 5 words ("Fresh off the line" only if the pieces are new), `text` one sentence. `outline_text` is the giant outlined word behind the products: one or two words, usually the drop name or the season. `limit` 6 to 8. Keep the link to /shop.
+4. **Feature** (`volt_feature`): how the product is made, or the story behind the current drop. `headline` 3 to 7 words with a turn in it ("Small runs. No restocks." only if that is their policy, otherwise their own story). `body`: one or two short paragraphs (blank line between), 40 words each at most. `specs`: 3 or 4 label/value rows — only real facts (run size, materials, release day, warranty). Large photo: the product in use or at work; small photo: a detail (lace, label, stitch, sole). Button to /#contact.
 5. **Product index** (`volt_index`): shows the Products collection as a typographic list. `headline` 2 to 6 words ("Every pair, one list"), `limit` 5 to 8, link to /shop.
 6. **Perks** (`volt_perks`): 3 or 4 promises, title 2 to 4 words, one short sentence each. Shipping, returns, swaps, checkout. Only what the owner told you.
-7. **Questions** (`volt_questions`): shows the Questions collection. `headline` two or three words ("Before you order", "Sizing, stock, swaps").
+7. **Questions** (`volt_questions`): shows the Questions collection. `headline` two or three words ("Before you order", "Sizing and stock" — name only what they actually offer).
 8. **Contact** (`volt_contact`): the closing block, in the accent, with the numbers rules. `headline` an invitation in 2 to 5 words ("Never miss a drop", "Come by the store"). Fill email, phone, address and hours **only** with what the owner gave — an empty field disappears, and the rest spread out. Button: "Join the drop list" → mailto:, or "Visit us" → /#contact. `image`: a person or a detail, it becomes a small tilted card; optional.
 
 ## Shop page

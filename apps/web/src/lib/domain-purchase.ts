@@ -37,6 +37,8 @@ export type DomainPurchaseRow = {
   status: DomainPurchaseStatus;
   stripe_subscription_id: string | null;
   stripe_customer_id: string | null;
+  /** The Checkout session that started this purchase: it holds what Checkout collected. */
+  checkout_session_id: string | null;
   cost_cents: number | null;
   price_cents: number | null;
   registration_state: string | null;
@@ -49,8 +51,23 @@ export type DomainPurchaseRow = {
 };
 
 export async function readDomainPurchase(database: D1Database, siteId: string): Promise<DomainPurchaseRow | null> {
+  // The newest row for the site: a site may have bought one domain, disconnected it, bought
+  // another. `created_at` has second precision, so `rowid` breaks the tie (insertion order).
   return first<DomainPurchaseRow>(
-    database.prepare("SELECT * FROM site_domains_bought WHERE site_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(siteId),
+    database.prepare("SELECT * FROM site_domains_bought WHERE site_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT 1").bind(siteId),
+  );
+}
+
+/**
+ * The newest domain this site owns and that is not connected right now (a bought domain the owner
+ * disconnected, or one a re-run is about to reconnect). Still theirs and still billed, so the
+ * popover offers it back.
+ */
+export async function readOwnedDomain(database: D1Database, siteId: string): Promise<DomainPurchaseRow | null> {
+  return first<DomainPurchaseRow>(
+    database
+      .prepare("SELECT * FROM site_domains_bought WHERE site_id = ?1 AND status IN ('registered','connected') ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(siteId),
   );
 }
 
@@ -62,6 +79,10 @@ export async function searchDomainOptions(query: string): Promise<ReturnType<typ
 /**
  * A Stripe Checkout page for one bought domain: a yearly subscription item priced with
  * `price_data`, the owner's name/email/phone/billing address collected for the registrant.
+ *
+ * Checkout keeps what it collects on the session, not on the customer, unless the session asks it
+ * to copy it over: `customer_update` is that ask, and the session id is recorded on the purchase
+ * row because what Checkout collected is read back from there when the customer lacks it.
  */
 export async function domainCheckoutUrl(
   database: D1Database,
@@ -74,7 +95,7 @@ export async function domainCheckoutUrl(
   origin: string,
 ): Promise<string> {
   const back = `${origin}/c/${customerId}/opportunities`;
-  const session = await stripe<{ url: string }>("POST", "/checkout/sessions", {
+  const session = await stripe<{ id: string; url: string }>("POST", "/checkout/sessions", {
     mode: "subscription",
     customer: await stripeCustomerFor(database, customerId),
     client_reference_id: customerId,
@@ -85,6 +106,11 @@ export async function domainCheckoutUrl(
     "line_items[0][quantity]": 1,
     "phone_number_collection[enabled]": true,
     billing_address_collection: "required",
+    // Copy the collected name and billing address onto the customer. Stripe's `customer_update`
+    // knows only address, name and shipping (not phone), so the collected phone is read from the
+    // session's `customer_details` instead.
+    "customer_update[address]": "auto",
+    "customer_update[name]": "auto",
     "metadata[customer_id]": customerId,
     "metadata[site_id]": siteId,
     "metadata[domain]": domain,
@@ -102,7 +128,26 @@ export async function domainCheckoutUrl(
     success_url: `${back}?domain_bought=done&cs={CHECKOUT_SESSION_ID}`,
     cancel_url: `${back}?domain_bought=cancelled`,
   });
+  // The row exists before Checkout starts (buyDomainAction records the intent), so the webhook,
+  // which never sees a session id, can find what Checkout collected.
+  await rememberCheckoutSession(database, domain, session.id);
   return session.url;
+}
+
+/**
+ * Record which Checkout session this purchase came from. Best effort: the session copy of the
+ * registrant is a fallback (the session's own `customer_update` is the primary source), so a
+ * database that has not had migration 0016 applied yet must not break the purchase.
+ */
+async function rememberCheckoutSession(database: D1Database, domain: string, checkoutSessionId: string): Promise<void> {
+  try {
+    await database
+      .prepare("UPDATE site_domains_bought SET checkout_session_id = ?2, updated_at = ?3 WHERE domain_name = ?1")
+      .bind(domain, checkoutSessionId, nowIso())
+      .run();
+  } catch (error) {
+    console.error("[domain] could not record the checkout session (is migration 0016 applied?)", error);
+  }
 }
 
 /** A Stripe subscription as the webhook or the checkout return sees it. */
@@ -121,11 +166,11 @@ export async function recordDomainCheckout(database: D1Database, customerId: str
     { "expand[]": "subscription" },
   );
   if (session.client_reference_id !== customerId || !session.subscription) return;
-  await fulfillDomainSubscription(database, session.subscription);
+  await fulfillDomainSubscription(database, session.subscription, checkoutSessionId);
 }
 
 /** A domain subscription arrived (webhook): register the domain and connect it, once. */
-export async function fulfillDomainSubscription(database: D1Database, subscription: StripeSubscription): Promise<void> {
+export async function fulfillDomainSubscription(database: D1Database, subscription: StripeSubscription, checkoutSessionId?: string): Promise<void> {
   const meta = subscription.metadata ?? {};
   if (meta.kind !== "domain") return;
   const customerId = meta.customer_id;
@@ -144,6 +189,7 @@ export async function fulfillDomainSubscription(database: D1Database, subscripti
     priceCents: meta.price_cents ? Number(meta.price_cents) : null,
     costCents: meta.cost_cents ? Number(meta.cost_cents) : null,
     termsAcceptedAt: meta.terms_accepted_at ?? null,
+    checkoutSessionId: checkoutSessionId ?? null,
   });
 }
 
@@ -166,6 +212,7 @@ export async function resumeDomainPurchase(database: D1Database, customerId: str
     priceCents: row.price_cents,
     costCents: row.cost_cents,
     termsAcceptedAt: row.terms_accepted_at,
+    checkoutSessionId: row.checkout_session_id ?? null,
   });
 }
 
@@ -180,9 +227,10 @@ async function fulfillDomainPurchase(
     priceCents: number | null;
     costCents: number | null;
     termsAcceptedAt: string | null;
+    checkoutSessionId: string | null;
   },
 ): Promise<void> {
-  const { customerId, siteId, domain, stripeCustomerId, stripeSubscriptionId, priceCents, costCents, termsAcceptedAt } = input;
+  const { customerId, siteId, domain, stripeCustomerId, stripeSubscriptionId, priceCents, costCents, termsAcceptedAt, checkoutSessionId } = input;
   const read = () => first<DomainPurchaseRow>(database.prepare("SELECT * FROM site_domains_bought WHERE domain_name = ?1").bind(domain));
 
   // The checkout return and the webhook can arrive in either order; record the Stripe ids first.
@@ -213,6 +261,10 @@ async function fulfillDomainPurchase(
     row = await read();
   }
   if (!row) throw new Error("could not record the domain purchase");
+  // The session that collected the registrant: from the caller (the checkout return), else the
+  // one recorded when Checkout started (the webhook's path).
+  const sessionId = checkoutSessionId ?? row.checkout_session_id ?? null;
+  if (sessionId && row.checkout_session_id !== sessionId) await rememberCheckoutSession(database, domain, sessionId);
 
   // Never register without payment: the first invoice must be paid. The webhook, the return
   // handler and "Check again" all funnel here, so this is the single gate.
@@ -240,8 +292,7 @@ async function fulfillDomainPurchase(
     if ((claimed.meta?.changes ?? 0) === 0) return; // another fulfiller owns this registration
 
     try {
-      const customer = await stripe<StripeCustomer>("GET", `/customers/${encodeURIComponent(stripeCustomerId)}`);
-      const contact = registrantContact(customer);
+      const contact = await readRegistrant(stripeCustomerId, sessionId, stripeSubscriptionId);
       const workflow = await registerAndPoll(cf, domain, contact);
 
       await database
@@ -265,6 +316,8 @@ async function fulfillDomainPurchase(
   try {
     const site = await readSite(database, customerId);
     if (!site || site.id !== siteId) throw new Error("the site for this domain is gone");
+    // A re-run after a failure (the owner pressed "Check again") connects without re-registering.
+    await database.prepare("UPDATE site_domains_bought SET error = NULL, updated_at = ?2 WHERE domain_name = ?1").bind(domain, nowIso()).run();
     const connected = await connectSiteDomain(database, site, domain);
     if (connected.error) throw new Error(connected.error);
 
@@ -329,25 +382,88 @@ async function registerAndPoll(cf: Cloudflare, domain: string, contact: Registra
   return workflow;
 }
 
+type StripeAddress = {
+  line1?: string | null;
+  line2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postal_code?: string | null;
+  country?: string | null;
+};
+
 type StripeCustomer = {
   name: string | null;
   email: string | null;
   phone: string | null;
-  address?: { line1?: string; line2?: string; city?: string; state?: string; postal_code?: string; country?: string } | null;
+  address?: StripeAddress | null;
 };
 
-function registrantContact(customer: StripeCustomer): RegistrantContact {
-  const address = customer.address ?? {};
+/** What Checkout collected, on the session: the same fields, and always filled. */
+type CheckoutDetails = {
+  name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: StripeAddress | null;
+};
+
+type CheckoutSession = {
+  id: string;
+  customer_details?: CheckoutDetails | null;
+};
+
+/**
+ * The registrant: what Checkout collected, from the customer when it is there and from the
+ * session otherwise. Checkout keeps the collected name, phone and billing address on the session
+ * (`customer_details`) and copies them onto the customer only when the session asked it to, and
+ * only for name and address (not phone) — so both are read, field by field.
+ *
+ * The session is found by id when the return or the row has one, and by subscription otherwise
+ * (the webhook never sees a session id). A field neither source has is a real failure, said in the
+ * owner's words rather than registered with a guess.
+ */
+async function readRegistrant(stripeCustomerId: string, checkoutSessionId: string | null, stripeSubscriptionId: string): Promise<RegistrantContact> {
+  const customer = await stripe<StripeCustomer>("GET", `/customers/${encodeURIComponent(stripeCustomerId)}`);
+  let details: CheckoutDetails | null = null;
+  const source =
+    checkoutSessionId ??
+    (await stripe<{ data: CheckoutSession[] }>("GET", "/checkout/sessions", { subscription: stripeSubscriptionId, limit: 1 }).catch(() => ({ data: [] }))).data[0]?.id ??
+    null;
+  if (source) {
+    details = (await stripe<CheckoutSession>("GET", `/checkout/sessions/${encodeURIComponent(source)}`).catch(() => null))?.customer_details ?? null;
+  }
+  return registrantContact(customer, details);
+}
+
+/** A field from the customer, else the session; "" counts as missing. */
+function pick(fromCustomer: string | null | undefined, fromSession: string | null | undefined): string {
+  return (fromCustomer ?? "").trim() || (fromSession ?? "").trim();
+}
+
+function registrantContact(customer: StripeCustomer, details: CheckoutDetails | null): RegistrantContact {
+  const collected = customer.address ?? {};
+  const session = details?.address ?? {};
+  const address: StripeAddress = {
+    line1: pick(collected.line1, session.line1),
+    line2: pick(collected.line2, session.line2),
+    city: pick(collected.city, session.city),
+    state: pick(collected.state, session.state),
+    postal_code: pick(collected.postal_code, session.postal_code),
+    country: pick(collected.country, session.country),
+  };
+  const name = pick(customer.name, details?.name);
+  const email = pick(customer.email, details?.email);
+  const phone = pick(customer.phone, details?.phone);
   const street = [address.line1, address.line2].filter(Boolean).join(", ");
-  if (!customer.name) throw new Error("We didn't get the owner's name from checkout, so we couldn't register the domain.");
-  if (!customer.email) throw new Error("We didn't get the owner's email from checkout, so we couldn't register the domain.");
+  if (!name) throw new Error("We didn't get the owner's name from checkout, so we couldn't register the domain.");
+  if (!email) throw new Error("We didn't get the owner's email from checkout, so we couldn't register the domain.");
+  if (!phone) throw new Error("We didn't get the owner's phone number from checkout, so we couldn't register the domain.");
   if (!street || !address.city || !address.country || !address.postal_code) {
     throw new Error("We didn't get a full billing address from checkout, so we couldn't register the domain.");
   }
   return {
-    email: customer.email,
-    phone: formatE164Phone(address.country, customer.phone ?? ""),
-    name: customer.name,
+    email,
+    phone: formatE164Phone(address.country, phone),
+    name,
     address: {
       street,
       city: address.city,
