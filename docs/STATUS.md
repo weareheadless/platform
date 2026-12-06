@@ -26,6 +26,16 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 | A3 #24 SSO to the editor | Done (one-time code). Summaries part not built. |
 | B Growth for any site (#1-#3, #6-#18, #20) | Not touched in this track. |
 
+### Shipped 2026-12-06 afternoon (`522eb62`; engine 39c78c4babcf, front e4938e860cc9)
+
+- **Buy a domain** in the app's domain panel: Cloudflare Registrar API (beta), owner price = cost + $10 rounded to .99/year, yearly Stripe Checkout (collects registrant details, requires accepting Cloudflare's Domain Registration Agreement, stored as terms_accepted_at), registration only for an active subscription, exclusive claim, idempotent, then custom hostname (+ zone CNAME live). `REGISTRAR_MODE = "sandbox"` (packages/sites/src/registrar.ts); the token has Registrar Sandbox admin + Registrar read only. **Exactly one real registration test, only with the user's go**, on a domain worth keeping; grant Registrar write for that run only. User dashboard steps before it: default registrant contact, accept the agreement, payment method. Sandbox registrations send real-looking "You've successfully registered" emails: reuse one test name. Auto-renew is set at purchase; it can't be turned off via the API yet (a cancelled domain plan records a note to do it in the dashboard).
+- **Plan $19/month** (Stripe test price `price_1Ujf9iCSkp4EL8o9AenetndE`).
+- **No invented contacts by construction**: packs carry no contact facts or contact menu items; `front/src/kit/menu.ts` hides contact-less links/empty columns; apply-design sets the design's footer headings; the first build writes headings for the business (`menu_update`) and adds contact items only from the owner's facts. EmDash rejects empty-URL menu items.
+- **Volt CLS 0** (own display-font fallback); **sign-in loop** for new customers fixed (`homeFor`, /start waits).
+- **Ops**: `POST /api/ops/rebuild` (OPS_TOKEN in /SOCIAL/configs/headless-ops.env) rebuilds a site from its brief with today's pipeline; Fresh Start rebuilt with it (Hearth + cleaning-service, footer "Our cleans / Fresh Start / Practical", no contact links).
+- Verified: sign-up → online 23 s → first build 93 s → chat 30 s → Undo (yoga studio, deleted after).
+- Working mode: the orchestrator plans/reviews; coding goes to DeepSeek subagents (`commandcode/deepseek/deepseek-v4.1-flash`, `deepseek-v4-pro` for larger work), no commits/deploys by workers.
+
 ### Next steps, in the agreed order
 
 1. ~~**Workers for Platforms + custom domains (A3 #32).**~~ Done 2026-12-06 (see the table). Original plan kept below for reference. Moves sites off the 500-Workers cap (31
