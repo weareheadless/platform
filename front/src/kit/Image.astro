@@ -21,3 +21,30 @@ const r = resolveMedia(image, width, height, typeof quality === "number" ? quali
 		{...attrs}
 	/>
 )}
+
+<style>
+	/* EmDash 1.7.0's EmDashImage styles. */
+	.emdash-image-media {
+		max-width: 100%;
+		height: auto;
+	}
+</style>
+<style is:global>
+	/* A `dark` or `light` class on <html> wins over the system preference. */
+	:where(:root.dark) .emdash-image--light {
+		display: none;
+	}
+	:where(:root.light) .emdash-image--dark {
+		display: none;
+	}
+	@media (prefers-color-scheme: dark) {
+		:where(:root:not(.light)) .emdash-image--light {
+			display: none;
+		}
+	}
+	@media (prefers-color-scheme: light) {
+		:where(:root:not(.dark)) .emdash-image--dark {
+			display: none;
+		}
+	}
+</style>

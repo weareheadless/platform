@@ -2,5 +2,24 @@
   "name": "@platform/front",
   "private": true,
   "type": "module",
-  "scripts": { "build": "astro build" }
+  "description": "The owner's public site. Built once per front version; see packages/sites/src/release.ts.",
+  "scripts": {
+    "link-deps": "sh scripts/link-deps.sh",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "14.4.10",
+    "@emdash-cms/admin": "1.7.0",
+    "@iconify-json/ph": "1.2.2",
+    "@unpic/placeholder": "0.1.2",
+    "astro": "7.4.1",
+    "astro-iconset": "0.0.4",
+    "astro-portabletext": "0.11.4",
+    "gsap": "3.15.1",
+    "lenis": "1.3.30",
+    "sanitize-html": "2.18.2"
+  },
+  "devDependencies": {
+    "lightningcss": "1.33.0"
+  }
 }

@@ -12,7 +12,7 @@ set -euo pipefail
 design="${1:?usage: preview-design.sh <design>}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 export PATH=/home/admin/.local/bin:$PATH
-(cd "$root/front" && npx astro build 2>&1 | grep -E "error|Error|Complete!" | tail -3)
+(cd "$root/front" && sh scripts/link-deps.sh >/dev/null && npx astro build 2>&1 | grep -E "error|Error|Complete!" | tail -3)
 (cd "$root/site" && npm run build 2>&1 | grep -E "seed:|error|Error|Complete!" | tail -5)
 cd "$root"
 front=$(set -a; . /SOCIAL/configs/cloudflare.env; set +a; node packages/sites/scripts/release-front.mjs --no-promote 2>&1 | tee /dev/stderr | grep -oP '^FRONT=\K.*')
