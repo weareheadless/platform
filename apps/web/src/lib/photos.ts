@@ -272,12 +272,34 @@ async function loadPhoto(database: D1Database, id: string): Promise<PhotoRef | n
 }
 
 /**
- * The rate-limit fallback: a plain word-overlap match over the catalogue's descriptions and
- * tags. The words are a fact (query tokens), the overlap is arithmetic; which photo actually
- * belongs to a query stays the model's judgement, and it sees these results the same way.
+ * Words that carry no subject: articles and prepositions, and the filler every stock-photo
+ * description has ("light", "clean", "room", "interior", "white"). English, because a photo
+ * search is asked in English. A generic word must never carry a wrong photo: "dental treatment
+ * room" and a bathroom both say "clean room", and the bathroom is worse than no photo at all.
+ */
+const PHOTO_STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "into", "that", "this", "its", "our", "your", "his", "her",
+  "photo", "image", "picture", "shot", "view", "close", "closeup", "up", "light", "bright",
+  "clean", "room", "interior", "white", "black", "background", "empty", "modern", "natural",
+  "daylight", "minimal",
+]);
+
+/** The subject words of a query: its words with the stopwords and photo-filler words dropped. */
+export function meaningfulPhotoWords(query: string): string[] {
+  return normalizePhotoQuery(query)
+    .split(" ")
+    .filter((word) => word.length > 2 && !PHOTO_STOPWORDS.has(word));
+}
+
+/**
+ * The rate-limit fallback: a word-overlap match over the catalogue's descriptions and tags. The
+ * words are a fact (query tokens) and the overlap is arithmetic; which photo belongs to a query
+ * stays the model's judgement. A wrong photo is worse than none, so a match must carry at least
+ * two of the query's meaningful words AND at least half of them; anything less returns no result,
+ * and the caller answers with the same "photos are unavailable" message the API path uses.
  */
 export async function matchCatalog(database: D1Database, query: string, limit = 8): Promise<PhotoRef[]> {
-  const words = normalizePhotoQuery(query).split(" ").filter((word) => word.length > 2);
+  const words = meaningfulPhotoWords(query);
   if (!words.length) return [];
   const clauses = words.map((_, index) => `lower(description) LIKE ?${index + 1} OR lower(alt) LIKE ?${index + 1} OR lower(tags) LIKE ?${index + 1}`);
   const binds = words.map((word) => `%${word}%`);
@@ -290,11 +312,11 @@ export async function matchCatalog(database: D1Database, query: string, limit = 
     .map((entry) => {
       const photo = fromRow(entry);
       const haystack = [photo.description, photo.alt, ...photo.tags].join(" ").toLowerCase();
-      const score = words.reduce((total, word) => total + (haystack.includes(word) ? 1 : 0), 0);
-      return { photo, score };
+      const matched = words.filter((word) => haystack.includes(word)).length;
+      return { photo, matched };
     })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .filter((entry) => entry.matched >= 2 && entry.matched * 2 >= words.length)
+    .sort((a, b) => b.matched - a.matched)
     .slice(0, limit)
     .map((entry) => entry.photo);
 }

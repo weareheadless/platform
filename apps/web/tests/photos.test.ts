@@ -201,3 +201,53 @@ describe("download notifications", () => {
     expect(await flushPhotoDownloads(database, deliver)).toEqual({ sent: 1, queued: 0 });
   });
 });
+
+/**
+ * A wrong photo is worse than none: the fallback may only return a photo that really carries the
+ * query. The cleaning direction's own set is in the catalogue, so a dentist query must not pull
+ * its bathroom photo just because both say "clean room".
+ */
+describe("the catalogue fallback's relevance", () => {
+  const bathroom = () =>
+    photo("photo-1718894070114-6de0e98449a2", {
+      description: "Clean bathroom with a white round sink, marble counter and light wood cabinet",
+      alt: "Clean bathroom with a white round sink, marble counter and light wood cabinet",
+      tags: ["bathroom", "sink", "clean", "detail", "room", "tidy", "surfaces"],
+    });
+  const rye = () =>
+    photo("rye-1", {
+      description: "Sliced rye bread loaf on a wooden board",
+      alt: "Sliced rye bread loaf on a wooden board",
+      tags: ["rye", "bread", "loaf", "sourdough", "wooden"],
+    });
+
+  it("does not match a dentist query to the cleaning set's bathroom photo", async () => {
+    const database = db() as unknown as D1Database;
+    await savePhotos(database, [bathroom()]);
+    // "clean", "room", "light", "white" are filler: dental and treatment carry the query, and the
+    // bathroom carries neither.
+    expect(await matchCatalog(database, "dental treatment room daylight")).toEqual([]);
+    // Only "sink" overlaps, and one word is not enough.
+    expect(await matchCatalog(database, "dental hygiene toothbrush clean sink morning light")).toEqual([]);
+  });
+
+  it("matches a rye bread query to a rye bread photo", async () => {
+    const database = db() as unknown as D1Database;
+    await savePhotos(database, [bathroom(), rye()]);
+    expect((await matchCatalog(database, "rye bread loaf")).map((entry) => entry.id)).toEqual(["rye-1"]);
+  });
+
+  it("needs at least two meaningful words, covering at least half the query", async () => {
+    const database = db() as unknown as D1Database;
+    await savePhotos(database, [rye()]);
+    expect(await matchCatalog(database, "sourdough")).toEqual([]); // one word is never enough
+    expect((await matchCatalog(database, "rye bread on a wooden board")).map((entry) => entry.id)).toEqual(["rye-1"]); // half
+    expect(await matchCatalog(database, "rye tomatoes basil")).toEqual([]); // one of three is less than half
+  });
+
+  it("returns nothing for a query of filler words only", async () => {
+    const database = db() as unknown as D1Database;
+    await savePhotos(database, [bathroom()]);
+    expect(await matchCatalog(database, "close up light clean room")).toEqual([]);
+  });
+});
