@@ -1,7 +1,7 @@
 # Status: the hosted site builder (track A)
 
-Updated 2026-12-05 night (architecture decided: engine/front split, connectors hub, shared
-Mailflare; all five designs merged). The working state for whoever continues.
+Updated 2026-12-05 night (architecture decided: engine/front split, connectors hub, mail and
+calendar through the owner's Google/Microsoft; all five designs merged). The working state for whoever continues.
 Product and rules: `docs/ROADMAP.md`. This file: what exists, where, how to run it, what was
 decided, what is next. Repo `weareheadless/platform`, local `/home/admin/headless-platform`.
 
@@ -22,13 +22,13 @@ the update architecture and connectors. Where each stands:
 | Design packs (added) | **Shipped 2026-12-05**: release `dab50489c42a` promoted, 19 sites updated (no failures), thumbnails, migration 0012, app deployed. E2E: sign-up → Hearth bakery 120-133 s, Volt shop 97 s; chat change + Undo verified on Hearth. PSI mobile: Hearth 98 (CLS 0), Volt 98 (**CLS 0.067**, fix). One chat turn hung with no reply (user message saved, none written; not reproduced). `/c/<id>/opportunities` redirect loop for new customers. |
 | Workers for Platforms | User subscribed 2026-12-05; migration starts with step 3. |
 | Update architecture (added) | Decided; prototype proven on branch `spike/engine-site-split`. Not built for real. |
-| Connectors + shared Mailflare (added) | Decided. Not started. |
+| Connectors + owner's Google/Microsoft for mail and calendar (added) | Decided. Not started. |
 | B Growth for any site (#1-#3, #6-#18, #20) | Not touched in this track (MCP, WordPress/Wix, newsletter, articles, CrawlSEO gate). |
 
 Recommended order: (1) ship the design packs (finished work, nothing customer-facing yet); (2)
 engine/front split for real, so every later release is safe; (3) Workers for Platforms with
-custom domains (A3 #32, makes the plan worth paying for); (4) events v1 + hub + shared Mailflare
-(forms to inbox, booking page); (5) Stripe connector, Google reviews, CrawlSEO connector (Search Console + GA4 through CrawlSEO;
+custom domains (A3 #32, makes the plan worth paying for); (4) events v1 + hub + Google/Microsoft
+connectors (forms sent from the owner's mailbox, bookings into their calendar); (5) Stripe connector, Google reviews, CrawlSEO connector (Search Console + GA4 through CrawlSEO;
 opportunities, analytics, PSI, crawl state in the app; #33);
 (6) price + Stripe live mode before the first real customer.
 
@@ -60,7 +60,7 @@ opportunities, analytics, PSI, crawl state in the app; #33);
 3. **Connector abilities** (rule → connector): each action/source declares a typed input, e.g.
    `mail.deliver v1 {to, subject, body, replyTo}`; rules name ability + version.
 
-Everything else (EmDash internals, Mailflare's API, hub code, prompts) may change freely.
+Everything else (EmDash internals, providers' APIs, hub code, prompts) may change freely.
 
 ### Proof (branch `spike/engine-site-split`, `5077f36`)
 
@@ -87,26 +87,43 @@ front versions in R2 + fingerprint check in update-sites.
 - **Hub** (in app.weareheadless.com): holds all credentials, matches rules, queues and retries,
   keeps a run log (an "Activity" view: event, what ran, result). Sources write into the site's
   collections through its API, so designs render them as content.
-- Prefer the app's native feature: bookings use Mailflare's public booking page (creates the
-  calendar entry and invitations); no rule needed.
+- Prefer the app's native feature: bookings go into the owner's own Google/Microsoft calendar,
+  which sends the invitations.
 - Not done, on purpose: AI in the runtime path; per-site code; connectors or credentials in the
   site Worker; rules calling an app except through a versioned ability.
 - Update lanes: front never (owner opt-in); engine by fleet release; hub + connectors by one app
-  deploy (no site touched); rules never (owner data, one DB, migratable); Mailflare once upstream.
-- First set: (1) events v1 + stored submissions + hub + Mailflare connector (form → inbox);
-  (2) booking section showing the Mailflare booking page; (3) chat wiring tools; (4) Stripe via
+  deploy (no site touched); rules never (owner data, one DB, migratable).
+- First set: (1) events v1 + stored submissions + hub + Google/Microsoft mail connector (form →
+  owner's mailbox, sent from their domain); (2) booking section + `booking v1` into their calendar; (3) chat wiring tools; (4) Stripe via
   Connect (replaces pasted payment links); (5) Google reviews → testimonials (real reviews; the
   full list needs Google Business Profile API access to apply for; Places API gives 5).
 
-### Mail and calendar: one shared Mailflare (user accepted shared isolation)
+### Mail and calendar: the owner's own Google Workspace / Microsoft 365 (decided 2026-12-05)
 
-One Mailflare deployment for all customers (it is multi-domain, multi-mailbox, multi-user):
-customer = domain + mailboxes + non-admin user, opened from a Mail tab with app sign-in (only
-patch: sign-in from our app). Mail needs the custom domain (the paid plan). Domains in our
-Cloudflare account can use Email Routing; others receive/send through Resend (MX records only).
-Mailflare's runtime token needs DNS/Email Routing rights on connected zones: keep it in the shared
-Mailflare only. HelloAda's per-tenant integration (`/SOCIAL/site-agent/packages/helloada-mailflare`,
-patch set v13) is not carried over.
+Replaces the shared Mailflare decision (Qboxmail and Cal.com were also rejected). We host no mail
+and no calendar; the platform is a middleware.
+- **Connectors** (in the hub, owner OAuth, refresh token stored only in the hub): Google (Gmail API
+  send, Calendar API events + free/busy) first, Microsoft Graph second. They implement
+  `mail.deliver v1` (form notifications, confirmations; sent as hello@theirdomain from the owner's
+  real mailbox) and `booking.create v1` (event in the owner's calendar, invitation to the customer,
+  busy times block slots). The runtime calls the plain APIs, never an AI or MCP.
+- **Email on a domain bought from us** (its DNS is a zone in our Cloudflare account): the owner
+  picks Google or Microsoft and signs in; we write the provider's DNS records through the
+  Cloudflare API and verify. Microsoft: Graph returns the verification and service records (admin
+  consent). Google: standard MX/SPF/DMARC; verification token through the Site Verification API
+  (to confirm that Workspace accepts it; else the owner pastes one value). Later option: Google
+  Workspace reseller (Reseller API, partner program) to create customer/domain/mailboxes ourselves.
+- Personal @gmail.com / Outlook.com accounts cannot use a custom domain (neither offers it any
+  more). Fallback = Cloudflare Email Service from our domain with the owner's name and Reply-To
+  (3,000/month included, then $0.35 per 1,000; needs Workers Paid); same for owners without a
+  connected account.
+- Booking: the front's booking section reads free slots and books through one small versioned
+  hub endpoint (`booking v1`, frozen like the other contracts); one hub row per booking with a
+  uniqueness rule against double booking.
+- Costs: Google app verification (sensitive scopes `gmail.send`, calendar events: brand + privacy
+  review, days to weeks; 100 test users until then), so start it early; Microsoft publisher
+  verification; owners pay Workspace/365 themselves.
+- First proof (disposable domain): Microsoft path end to end, then Google domain verification.
 
 ### Workers for Platforms (before ~400 sites; Paid accounts cap at 500 Workers)
 
