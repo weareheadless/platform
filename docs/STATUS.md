@@ -21,16 +21,16 @@ the update architecture and connectors. Where each stands:
 | A3 #24 SSO to the editor | Done (one-time code). Summaries part not built. |
 | Design packs (added) | **Shipped 2026-12-05**: release `dab50489c42a` promoted, 19 sites updated (no failures), thumbnails, migration 0012, app deployed. E2E: sign-up → Hearth bakery 120-133 s, Volt shop 97 s; chat change + Undo verified on Hearth. PSI mobile: Hearth 98 (CLS 0), Volt 98 (**CLS 0.067**, fix). One chat turn hung with no reply (user message saved, none written; not reproduced). `/c/<id>/opportunities` redirect loop for new customers. |
 | Workers for Platforms | User subscribed 2026-12-05; migration starts with step 3. |
-| Update architecture (added) | Decided; prototype proven on branch `spike/engine-site-split`. Not built for real. |
+| Engine/front split (added) | **Built and live 2026-12-05**: engine `f0da73d02f7a`, front `39e70e0e335c`; all 22 sites moved, no failures (16 moved in one run; a new sign-up too). Fresh Start's menu and footer were rebuilt by hand (see below). Releases now carry a gate. |
 | Connectors + owner's Google/Microsoft for mail and calendar (added) | Decided. Not started. |
 | B Growth for any site (#1-#3, #6-#18, #20) | Not touched in this track (MCP, WordPress/Wix, newsletter, articles, CrawlSEO gate). |
 
-Recommended order: (1) ship the design packs (finished work, nothing customer-facing yet); (2)
-engine/front split for real, so every later release is safe; (3) Workers for Platforms with
-custom domains (A3 #32, makes the plan worth paying for); (4) events v1 + hub + Google/Microsoft
-connectors (forms sent from the owner's mailbox, bookings into their calendar); (5) Stripe connector, Google reviews, CrawlSEO connector (Search Console + GA4 through CrawlSEO;
-opportunities, analytics, PSI, crawl state in the app; #33);
-(6) price + Stripe live mode before the first real customer.
+Recommended order: ~~(1) ship the design packs~~ (done), ~~(2) engine/front split~~ (done); (3)
+Workers for Platforms with custom domains (A3 #32, makes the plan worth paying for); (4) events
+v1 + hub + Google/Microsoft connectors (forms sent from the owner's mailbox, bookings into their
+calendar); (5) Stripe connector, Google reviews, CrawlSEO connector (Search Console + GA4 through
+CrawlSEO; opportunities, analytics, PSI, crawl state in the app; #33); (6) price + Stripe live
+mode before the first real customer.
 
 ## Decided architecture (2026-12-05; any change here becomes legacy, so change it deliberately)
 
@@ -44,8 +44,23 @@ opportunities, analytics, PSI, crawl state in the app; #33);
 - One Worker, several modules: `compose/main.mjs` sends `/_emdash`, `/_astro/`, `/wh-*`, sitemap,
   robots to the engine and everything else to the front; the front calls the engine in process
   (`globalThis[Symbol.for("weareheadless:engine")]`). `/wh-content-v1` is refused from outside.
-- Releases carry the front's bytes unchanged; the release must refuse an upload whose front
-  fingerprint differs from the site's pinned front version (not built yet).
+- **Front versions** are stored in R2 (`fronts/<fingerprint>/`), named by the SHA-256 of their
+  modules and asset hashes, and checked against those bytes again before any upload. Each site's
+  Worker carries `FRONT_VERSION` (and `ENGINE_VERSION`) as plain-text bindings; the fleet update
+  reads the front back and uploads that same version. `update-sites.mjs` refuses a site that has
+  no front (`--front-for-unsplit <v|current>` moves a pre-split site once) and refuses to change
+  an existing site's front unless `--set-front <v|current>` names the sites. Responses carry
+  `x-wh-engine` / `x-wh-front` for verification only.
+- **Contracts**: an engine release lists the content contracts it serves (`contracts:
+  ["content-v1"]`); a front manifest names the one it reads; `openRelease` combines them only
+  when they match, so an old front is never paired with an engine that dropped its contract.
+- **The release gate** (`release.mjs`, skippable with `--no-gate`): before promoting, the engine is
+  installed on the canary site (default `split-b`, disposable) with the front it already has, and
+  every public page reachable from the home page (two link levels, max 40) must be byte-identical;
+  the engine routes those pages use (`/_image`, media files) must answer with the same status and
+  content type. Any difference stops the release and nothing is promoted. Proven both ways: a
+  harmless engine change passed (24 pages), a contract change that capitalised the tagline was
+  blocked (11 pages).
 - Updates never write owner data: schema additions only. Fixed `0f6abfa`: schema sync used to pass
   the whole seed and EmDash's seeding rewrites menu items even with "skip", so **every fleet
   update reset owners' menus**; it now applies collections and block types only.
@@ -62,18 +77,32 @@ opportunities, analytics, PSI, crawl state in the app; #33);
 
 Everything else (EmDash internals, providers' APIs, hub code, prompts) may change freely.
 
-### Proof (branch `spike/engine-site-split`, `5077f36`)
+### Engine/front split: what was built and how it was verified
 
-`front/` (Astro project; `emdash`, `emdash/ui`, `emdash/page` aliased to `front/src/kit`: data over
-the contract, own Image/PortableText/Blocks/Head, EmDash's pure SEO helpers copied in),
-`compose/compose.mjs` (engine dist + front dist → one Worker build), `release.mjs` takes
-`SITE_DIST`. Disposable site `split-b`: engine EmDash 1.6 → 1.7 (641 vs 658 engine files, 11
-identical; the front's 25 files byte-identical), five public pages byte-identical, verified on
-the active deployment. `split-a` also on the split. Not done in the spike: designs exist in both
-`site/` and `front/` (move them to the front only); several contract calls per page (batch +
-cache); owner-uploaded photos as plain `<img>` (no resizing); rich text images + basics; SEO tags
-rewritten (WebSite JSON-LD on home only); byte comparison is manual (automate as a release gate);
-front versions in R2 + fingerprint check in update-sites.
+- `front/` is the Astro project of the owner's public site: `designs/` (the only copy; the engine
+  reads `design.json`, `pack.json`, `blocks.json` for applying and seeding), `components/`,
+  `layouts/`, `pages/`, and `kit/` — the front's implementation of `emdash`, `emdash/ui`,
+  `emdash/page` over the contract, including EmDash 1.7.0's Portable Text renderers (copied,
+  markup and CSS byte-for-byte) and its SEO head (same order, escaping and JSON-LD). It pulls in
+  no EmDash runtime. `front/package.json` lists the packages it builds with.
+- `compose/compose.mjs` joins an engine build and a front build into one Worker; `main.mjs` routes
+  `/_emdash`, `/_astro/`, `/_image`, `/wh-*`, sitemap, robots to the engine and the rest to the
+  front, stamps the two versions, and never flushes a WebSocket.
+- Content contract v1 now answers **settings and all menus in one call**, asked once per request
+  (`siteOnce`), and covers `/_image` (href, w, h, fit, position) and the media file route, so the
+  site's own photos are still resized by the engine (Cloudflare Images) — the front renders them
+  through it.
+- Verified: pixel comparison of every design demo (home + a second page, desktop 1440 and phone
+  390) before and after its move: identical on all five (Volt's 0.02% is its live countdown
+  clock); a second engine release through the gate left every demo, your Fresh Start site and a
+  new sign-up's site byte-identical; fresh sign-up built a new site on the combined release in
+  136 s with a chat change and Undo working; PageSpeed mobile unchanged (Hearth 98 CLS 0, Volt 98,
+  Fresh Start 99); no script errors on any demo.
+- **Found and fixed on the way**: EmDash's `EmDashImage` styles were missing from the front's copy
+  (image fields rendered unstyled — caught by the pixel comparison); `Powered by EmDash` was
+  hardcoded in the template footer (removed, so every site's footer changed once); a spike on
+  `split-b` had been made with a hand copy of the design packs, and its content had been
+  installed under a later engine version, which is why its menus differed — not a split defect.
 
 ### Connectors: the AI writes the wiring, code runs it
 
@@ -134,7 +163,10 @@ caching another way), no gradual deployments (fine: all-at-once versions).
 
 **Lost to the pre-fix menu reset:** Fresh Start (`weareheadless-38cc74`) menus were reset to the
 template's at 17:21 UTC 2026-12-05 (before `0f6abfa`); its only snapshot (17:49) is after that.
-Demo volt/hearth/meridian menus restored by re-applying their designs.
+Demo volt/hearth/meridian menus were restored by re-applying their designs. Fresh Start's menus
+were rebuilt from its own pages and sections by hand (primary: Services, How it works, What's
+included, Questions, Contact; footer columns Cleaning / Fresh Start Cleaning / Get in touch), and
+placeholder phone/email entries were not recreated. Check them with the owner.
 
 ## Design packs (shipped 2026-12-05, release `dab50489c42a`)
 
