@@ -390,7 +390,12 @@ export async function createSite(cf: Cloudflare, release: Release, input: Create
 			if (importDb) await importSql(cf, id, await release.emptyDb());
 			return id;
 		}),
-		timed(log, "bucket", () => cf.call("POST", "/r2/buckets", { name: names.bucket })),
+		// A rebuild or a retried creation keeps the site's bucket (its photos): reuse it.
+		timed(log, "bucket", () =>
+			cf.call("POST", "/r2/buckets", { name: names.bucket }).catch((error) => {
+				if (!(error instanceof CloudflareError && error.status === 409 && /already exists/i.test(error.message))) throw error;
+			}),
+		),
 	]);
 	const url = input.url ?? siteUrl(input.siteId, input.placement ?? DEFAULT_PLACEMENT);
 	await uploadSiteScript(cf, release, { siteId: input.siteId, databaseId, placement: input.placement ?? DEFAULT_PLACEMENT, url }, log);
@@ -403,8 +408,12 @@ export async function createSite(cf: Cloudflare, release: Release, input: Create
 	return { siteId: input.siteId, url, databaseId, mcpToken, ms: Date.now() - started };
 }
 
-/** Remove a site's Worker, database and bucket. Irreversible: the caller confirms first. */
-export async function deleteSite(cf: Cloudflare, siteId: string): Promise<void> {
+/**
+ * Remove a site's Worker, database and bucket. Irreversible: the caller confirms first.
+ * keepMedia keeps the bucket (the owner's photos, sessions): a rebuild or a retried creation
+ * makes the site again around it. A deleted bucket's name is blocked for a minute anyway.
+ */
+export async function deleteSite(cf: Cloudflare, siteId: string, options: { keepMedia?: boolean } = {}): Promise<void> {
 	const names = siteNames(siteId);
 	const ignoreMissing = (error: unknown) => {
 		if (error instanceof CloudflareError && error.status === 404) return;
@@ -413,6 +422,7 @@ export async function deleteSite(cf: Cloudflare, siteId: string): Promise<void> 
 	await Promise.all((["namespace", "account"] as const).map((placement) => cf.call("DELETE", `${scriptPath(names.script, placement)}?force=true`).catch(ignoreMissing)));
 	const databaseId = await findDatabase(cf, names.database);
 	if (databaseId) await cf.call("DELETE", `/d1/database/${databaseId}`).catch(ignoreMissing);
+	if (options.keepMedia) return;
 	try {
 		for (;;) {
 			const objects = await cf.call<{ key: string }[]>("GET", `/r2/buckets/${names.bucket}/objects?per_page=1000`);

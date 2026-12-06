@@ -139,6 +139,11 @@
 						"type": "text"
 					},
 					{
+						"slug": "count_label",
+						"label": "Words after the count, top right (e.g. on the counter); empty hides it",
+						"type": "string"
+					},
+					{
 						"slug": "limit",
 						"label": "How many (5 looks best)",
 						"type": "integer"

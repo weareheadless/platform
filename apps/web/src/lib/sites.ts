@@ -174,9 +174,33 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
 }
 
 export async function startSiteCreation(customerId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
+  const work = await beginSiteCreation(customerId, title, brief, design);
+  if (!work) return;
+  const { ctx } = await getCloudflareContext({ async: true });
+  ctx.waitUntil(work());
+}
+
+/**
+ * Make the customer's site again from its description, through the same steps as a new one:
+ * the old site is deleted (its content kept in a snapshot first by the caller), the design and
+ * direction are picked from the brief, and the caller runs the first build. Awaited.
+ */
+export async function rebuildSite(customerId: string, title: string): Promise<SiteRow> {
   const database = await db();
   const existing = await readSite(database, customerId);
-  if (existing && existing.status !== "failed") return;
+  if (!existing?.brief) throw new Error("this customer has no site with a description to rebuild from");
+  await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(existing.id).run();
+  const work = await beginSiteCreation(customerId, title, existing.brief, "auto", true);
+  await work!();
+  const site = await readSite(database, customerId);
+  if (site?.status !== "ready") throw new Error(`rebuild failed: ${site?.error ?? "unknown"}`);
+  return site;
+}
+
+async function beginSiteCreation(customerId: string, title: string, brief: string | null, design: string | null, rebuild = false): Promise<(() => Promise<void>) | null> {
+  const database = await db();
+  const existing = await readSite(database, customerId);
+  if (existing && existing.status !== "failed" && !rebuild) return null;
   const siteId = existing?.id ?? siteIdFor(customerId);
   const { url } = siteNames(siteId);
   await database
@@ -187,16 +211,15 @@ export async function startSiteCreation(customerId: string, title: string, brief
     .bind(siteId, customerId, url, nowIso(), brief, design)
     .run();
 
-  const { ctx, env } = await getCloudflareContext({ async: true });
+  const { env } = await getCloudflareContext({ async: true });
   const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
-  ctx.waitUntil(
-    (async () => {
+  return async () => {
       const setStep = (step: string) =>
         database.prepare("UPDATE sites SET step = ?2, updated_at = ?3 WHERE id = ?1").bind(siteId, step, nowIso()).run();
       try {
         if (!releases) throw new Error("The SITE_RELEASES binding is missing");
         const cf = cloudflare(await account());
-        if (existing) await deleteSite(cf, siteId);
+        if (existing) await deleteSite(cf, siteId, { keepMedia: true });
         const release = await openRelease(r2BindingStore(releases));
         // "auto": the model picks while the site is being made, so it costs no time.
         const picking =
@@ -235,8 +258,7 @@ export async function startSiteCreation(customerId: string, title: string, brief
           .bind(siteId, String(error instanceof Error ? error.message : error).slice(0, 500), nowIso())
           .run();
       }
-    })(),
-  );
+  };
 }
 
 // --- Open the editor -------------------------------------------------------------------

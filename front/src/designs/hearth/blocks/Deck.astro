@@ -21,7 +21,7 @@ const tilts = [-2.2, 1.6, -1.2, 2.1, -1.8, 1.2, -2.4, 1.8];
 				{value.headline && <h2 class="he-h2" data-he-rise>{value.headline}</h2>}
 				{value.text && <p class="he-lede">{value.text}</p>}
 			</div>
-			<p class="he-head__end he-meta" aria-hidden="true">{items.length} on the counter</p>
+			{value.count_label && <p class="he-head__end he-meta" aria-hidden="true">{items.length} {value.count_label}</p>}
 		</header>
 		<ol class="he-deck__stack" role="list" style={`--n:${items.length}`}>
 			{items.map((item, index) => {

@@ -134,6 +134,7 @@
 						"eyebrow": "Out of the oven",
 						"headline": "Today, on the counter",
 						"text": "A few favourites from the shelves. The full menu changes a little every season.",
+						"count_label": "on the counter",
 						"limit": 5,
 						"link_label": "See the whole menu",
 						"link_url": "/visit#menu",
