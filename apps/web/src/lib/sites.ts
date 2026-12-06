@@ -22,13 +22,16 @@ import {
 import { emailOf } from "./accounts";
 import { llmSession } from "./llm";
 import type { D1Database } from "./d1";
-import { db, first, nowIso } from "./db";
+import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import type { Session } from "./session";
+import { freeSitesReached, siteIdFromName } from "./site-limits";
 
 export type SiteRow = {
   id: string;
   customer_id: string;
+  /** The business name the owner typed when they made this site. */
+  name: string | null;
   url: string;
   status: "creating" | "ready" | "failed";
   step: string | null;
@@ -77,21 +80,94 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
   return designsCache.designs;
 }
 
-export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
-  const row = await first<SiteRow>(
-    database
-      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
-      .bind(customerId),
-  );
+const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at";
+
+/** A creation that stopped moving is shown as failed rather than left "creating" forever. */
+function stale(row: SiteRow | null): SiteRow | null {
   if (row?.status === "creating" && Date.now() - Date.parse(row.updated_at) > STALE_MS) {
     return { ...row, status: "failed", error: `Stopped after: ${STEP_WORDS[row.step ?? "start"] ?? row.step}` };
   }
   return row;
 }
 
-function siteIdFor(customerId: string): string {
-  const slug = customerId.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-  return slug.length >= 3 ? slug : `site-${slug || "x"}`;
+/** The account's most recent site. Used by the routers that send an account to its workspace. */
+export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
+  return stale(
+    await first<SiteRow>(
+      database.prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1`).bind(customerId),
+    ),
+  );
+}
+
+/** One site by its id. */
+export async function readSiteById(database: D1Database, siteId: string): Promise<SiteRow | null> {
+  return stale(await first<SiteRow>(database.prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE id = ?1`).bind(siteId)));
+}
+
+/**
+ * One site, only when it belongs to this account. Every screen and action that acts on a site goes
+ * through here: a site id from the URL is never trusted on its own.
+ */
+export async function readSiteForCustomer(database: D1Database, customerId: string, siteId: string): Promise<SiteRow | null> {
+  const site = await readSiteById(database, siteId);
+  return site && site.customer_id === customerId ? site : null;
+}
+
+export type SwitcherSite = {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  name: string | null;
+  url: string;
+  status: string;
+  domain: string | null;
+};
+
+/** The sites the switcher offers: this account's, or every account's for the operator. */
+export async function listSitesForSwitcher(database: D1Database, customerId: string | null): Promise<SwitcherSite[]> {
+  return all<SwitcherSite>(
+    database
+      .prepare(
+        `SELECT s.id, s.customer_id, c.name AS customer_name, s.name, s.url, s.status, s.domain
+           FROM sites s JOIN customers c ON c.id = s.customer_id
+          WHERE c.status != 'retired' AND (?1 IS NULL OR s.customer_id = ?1)
+          ORDER BY c.name, s.created_at`,
+      )
+      .bind(customerId),
+  );
+}
+
+/**
+ * How many sites this account holds that carry no active plan. A plan is active when its
+ * subscription row for the site says active or trialing. Failed creations do not count: they are
+ * not usable sites, and a person should not be blocked by them.
+ */
+export async function freeSiteCount(database: D1Database, customerId: string): Promise<number> {
+  const row = await first<{ n: number }>(
+    database
+      .prepare(
+        `SELECT COUNT(*) AS n FROM sites s
+          WHERE s.customer_id = ?1 AND s.status != 'failed'
+            AND NOT EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.site_id = s.id AND sub.status IN ('active','trialing'))`,
+      )
+      .bind(customerId),
+  );
+  return row?.n ?? 0;
+}
+
+/** Whether this account may make another free site (the operator always may). */
+export async function mayCreateFreeSite(database: D1Database, customerId: string, operator: boolean): Promise<boolean> {
+  return !freeSitesReached(await freeSiteCount(database, customerId), operator);
+}
+
+/** A site id for a new site: the business name's slug plus four hex, retried until it is free. */
+export async function newSiteId(database: D1Database, name: string): Promise<string> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const id = siteIdFromName(name);
+    const taken = await first<{ id: string }>(database.prepare("SELECT id FROM sites WHERE id = ?1").bind(id));
+    if (!taken) return id;
+  }
+  throw new Error(`could not make a unique address for "${name}"`);
 }
 
 async function signingJwk(): Promise<SigningJwk> {
@@ -198,42 +274,47 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
   return { design, direction };
 }
 
-export async function startSiteCreation(customerId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
-  const work = await beginSiteCreation(customerId, title, brief, design);
+export async function startSiteCreation(customerId: string, siteId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
+  const work = await beginSiteCreation({ siteId, customerId, title, brief, design });
   if (!work) return;
   const { ctx } = await getCloudflareContext({ async: true });
   ctx.waitUntil(work());
 }
 
 /**
- * Make the customer's site again from its description, through the same steps as a new one:
- * the old site is deleted (its content kept in a snapshot first by the caller), the design and
- * direction are picked from the brief, and the caller runs the first build. Awaited.
+ * Make a site again from its description, through the same steps as a new one: the old site is
+ * deleted (its content kept in a snapshot first by the caller), the design and direction are
+ * picked from the brief, and the caller runs the first build. Awaited.
  */
-export async function rebuildSite(customerId: string, title: string): Promise<SiteRow> {
+export async function rebuildSite(siteId: string, title: string): Promise<SiteRow> {
   const database = await db();
-  const existing = await readSite(database, customerId);
-  if (!existing?.brief) throw new Error("this customer has no site with a description to rebuild from");
-  await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(existing.id).run();
-  const work = await beginSiteCreation(customerId, title, existing.brief, "auto", true);
+  const existing = await readSiteById(database, siteId);
+  if (!existing?.brief) throw new Error("this site has no description to rebuild from");
+  await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(siteId).run();
+  const work = await beginSiteCreation({ siteId, customerId: existing.customer_id, title, brief: existing.brief, design: "auto", rebuild: true });
   await work!();
-  const site = await readSite(database, customerId);
+  const site = await readSiteById(database, siteId);
   if (site?.status !== "ready") throw new Error(`rebuild failed: ${site?.error ?? "unknown"}`);
   return site;
 }
 
-async function beginSiteCreation(customerId: string, title: string, brief: string | null, design: string | null, rebuild = false): Promise<(() => Promise<void>) | null> {
+/**
+ * The row and the work behind a creation. The id is chosen by the caller (a new site's generated
+ * id, or the failed site being retried), so nothing here falls back to "the most recent site".
+ * Returns null when the site already exists and is not failed (a reload must not start it twice).
+ */
+async function beginSiteCreation(input: { siteId: string; customerId: string; title: string; brief: string | null; design: string | null; rebuild?: boolean }): Promise<(() => Promise<void>) | null> {
+  const { siteId, customerId, title, brief, design, rebuild = false } = input;
   const database = await db();
-  const existing = await readSite(database, customerId);
+  const existing = await readSiteById(database, siteId);
   if (existing && existing.status !== "failed" && !rebuild) return null;
-  const siteId = existing?.id ?? siteIdFor(customerId);
   const { url } = siteNames(siteId);
   await database
     .prepare(
-      `INSERT INTO sites (id, customer_id, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?5, NULL, ?6, ?4)
-       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
+      `INSERT INTO sites (id, customer_id, name, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, ?4, 'creating', 'start', NULL, ?6, NULL, ?7, ?5)
+       ON CONFLICT(id) DO UPDATE SET name = COALESCE(excluded.name, sites.name), status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
     )
-    .bind(siteId, customerId, url, nowIso(), brief, design)
+    .bind(siteId, customerId, title, url, nowIso(), brief, design)
     .run();
 
   const { env } = await getCloudflareContext({ async: true });
@@ -288,9 +369,15 @@ async function beginSiteCreation(customerId: string, title: string, brief: strin
 
 // --- Open the editor -------------------------------------------------------------------
 
-/** Who the site's admin sees: the operator, or the customer's member by their email (Clerk). */
+/** Who the site's admin sees: the platform administrator as themselves, or the customer's member by their email (Clerk). */
 async function identityFor(session: Session) {
-  if (session.role === "operator") return { email: "operator@weareheadless.com", name: "weareheadless", role: 50 };
+  // An operator is the platform: every site's administrator, role 50, the same role the platform
+  // identity gets at setup. A Clerk platform administrator is shown as themselves; the legacy
+  // password operator has no Clerk identity and keeps the platform's own.
+  if (session.role === "operator") {
+    if (session.email) return { email: session.email, name: session.name ?? session.email, role: 50 };
+    return { email: "operator@weareheadless.com", name: "weareheadless", role: 50 };
+  }
   const email = (await emailOf(session.sub)) ?? `${session.sub}@users.weareheadless.com`;
   // An editor, not an administrator: the content manager then shows content only, no users,
   // plugins or settings (those are the platform's).

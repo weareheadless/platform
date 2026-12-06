@@ -1,4 +1,4 @@
-import { buyDomainAction, checkDomainAction, connectDomainAction, disconnectDomainAction, manageBillingAction, searchDomainAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { buyDomainAction, checkDomainAction, connectDomainAction, deleteSiteAction, disconnectDomainAction, manageBillingAction, searchDomainAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
 import { planPrice } from "@/components/plan-note";
 import { SiteFrame } from "@/components/site-frame";
@@ -31,6 +31,7 @@ export async function Workspace({
   domainError,
   domainSearch,
   domainResults,
+  deleteNotice,
 }: {
   customerId: string;
   site: SiteRow;
@@ -43,6 +44,7 @@ export async function Workspace({
   domainError?: string;
   domainSearch?: string | null;
   domainResults?: DomainCheck[] | null;
+  deleteNotice?: "plan" | "name";
 }) {
   const paying = isPaying(subscription);
   const price = paying ? null : await planPrice().catch(() => null);
@@ -86,7 +88,7 @@ export async function Workspace({
   // The connect form and the buy search: the ways to a domain when the site has none connected.
   const domainForms = (
     <>
-      <form action={connectDomainAction.bind(null, customerId)} className="domain-form">
+      <form action={connectDomainAction.bind(null, customerId, site.id)} className="domain-form">
         <p className="pop-eyebrow">Connect your domain</p>
         <label className="domain-label">
           <span className="muted small">Your domain</span>
@@ -96,7 +98,7 @@ export async function Workspace({
           Connect
         </button>
       </form>
-      <form action={searchDomainAction.bind(null, customerId)} className="domain-form">
+      <form action={searchDomainAction.bind(null, customerId, site.id)} className="domain-form">
         <p className="pop-eyebrow">Or buy one from us</p>
         <label className="domain-label">
           <span className="muted small">A name for your business</span>
@@ -110,7 +112,7 @@ export async function Workspace({
         domainResults === null ? (
           <p className="muted small">Couldn't search right now. Try again in a moment.</p>
         ) : availableOptions.length ? (
-          <form action={buyDomainAction.bind(null, customerId)} className="domain-form">
+          <form action={buyDomainAction.bind(null, customerId, site.id)} className="domain-form">
             <ul className="domain-options">
               {availableOptions.map((option) => (
                 <li key={option.name}>
@@ -166,7 +168,7 @@ export async function Workspace({
                 </p>
                 {boughtHere.note ? <p className="muted small">{boughtHere.note}</p> : null}
                 <p className="muted small">It usually takes a few minutes. Your site stays online at its current address meanwhile.</p>
-                <ActionButton action={checkDomainAction.bind(null, customerId)} label="Check again" busy="Checking…" />
+                <ActionButton action={checkDomainAction.bind(null, customerId, site.id)} label="Check again" busy="Checking…" />
               </>
             ) : site.domain ? (
               <>
@@ -187,7 +189,7 @@ export async function Workspace({
                 </ul>
                 {domainState?.problems.length ? <p className="muted small">{domainState.problems.join(" ")}</p> : null}
                 <p className="muted small">It usually takes a few minutes, sometimes up to a day. Your site stays online at its current address meanwhile.</p>
-                <ActionButton action={checkDomainAction.bind(null, customerId)} label="Check again" busy="Checking…" />
+                <ActionButton action={checkDomainAction.bind(null, customerId, site.id)} label="Check again" busy="Checking…" />
                 {failure ? (
                   <>
                     <p className="pop-eyebrow">{purchase!.domain_name}</p>
@@ -203,7 +205,7 @@ export async function Workspace({
                 </p>
                 {inFlight.registration_state ? <p className="muted small">Status: {inFlight.registration_state}.</p> : null}
                 {inFlight.note ? <p className="muted small">{inFlight.note}</p> : null}
-                <ActionButton action={checkDomainAction.bind(null, customerId)} label="Check again" busy="Checking…" />
+                <ActionButton action={checkDomainAction.bind(null, customerId, site.id)} label="Check again" busy="Checking…" />
               </>
             ) : (
               <>
@@ -212,7 +214,7 @@ export async function Workspace({
                   <>
                     <p className="pop-eyebrow">Your domain {reconnect.domain_name}</p>
                     <p className="muted small">It's registered and paid for; it isn't connected to your site right now.</p>
-                    <form action={connectDomainAction.bind(null, customerId)} className="inline-form">
+                    <form action={connectDomainAction.bind(null, customerId, site.id)} className="inline-form">
                       <input type="hidden" name="domain" value={reconnect.domain_name} />
                       <button className="btn btn-small" type="submit">
                         Reconnect {reconnect.domain_name}
@@ -223,20 +225,43 @@ export async function Workspace({
                 {domainForms}
               </>
             )}
-            {site.domain ? <ActionButton action={disconnectDomainAction.bind(null, customerId)} label="Disconnect this domain" busy="Disconnecting…" variant="quiet" /> : null}
+            {site.domain ? <ActionButton action={disconnectDomainAction.bind(null, customerId, site.id)} label="Disconnect this domain" busy="Disconnecting…" variant="quiet" /> : null}
             <p className="muted small">
               Plan active{subscription!.cancel_at_period_end ? ` until ${date(subscription!.current_period_end)}` : subscription!.current_period_end ? `; renews ${date(subscription!.current_period_end)}` : ""}.
             </p>
-            <ActionButton action={manageBillingAction.bind(null, customerId)} label="Manage billing" busy="Opening…" variant="quiet" />
+            <ActionButton action={manageBillingAction.bind(null, customerId, site.id)} label="Manage billing" busy="Opening…" variant="quiet" />
           </>
         ) : (
           <>
             <p className="pop-eyebrow">Free while you build</p>
             <p>Your site is online at this address and you can change it as much as you like.</p>
             <p className="muted">To use your own address, like yourbusiness.com, start your plan{price ? `: ${price}` : ""}. Cancel any time.</p>
-            <ActionButton action={subscribeAction.bind(null, customerId)} label="Start my plan" busy="Opening…" />
+            <ActionButton action={subscribeAction.bind(null, customerId, site.id)} label="Start my plan" busy="Opening…" />
           </>
         )}
+      </div>
+    </details>
+  );
+  // Deleting the site: the owner types its name back. A site with an active plan is refused.
+  const deleteSite = (
+    <details className="pop-anchor">
+      <summary className="btn btn-small">Delete this site</summary>
+      <div className="pop">
+        {deleteNotice === "plan" ? <p className="pop-error">This site has an active plan. Cancel its plan first, then you can delete it.</p> : null}
+        {deleteNotice === "name" ? <p className="pop-error">The name didn&apos;t match, so nothing was deleted.</p> : null}
+        <p className="pop-eyebrow">Delete this site</p>
+        <p>
+          This removes <strong>{site.name ?? site.id}</strong>, its pages and its photos. It can&apos;t be undone.
+        </p>
+        <form action={deleteSiteAction.bind(null, customerId, site.id)} className="domain-form">
+          <label className="domain-label">
+            <span className="muted small">Type the site&apos;s name to confirm</span>
+            <input name="confirm" className="chat-input" placeholder={site.name ?? site.id} autoComplete="off" required />
+          </label>
+          <button className="btn btn-small" type="submit">
+            Delete permanently
+          </button>
+        </form>
       </div>
     </details>
   );
@@ -244,7 +269,7 @@ export async function Workspace({
     <section className="workspace">
       {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
       {notice === "cancelled" ? <p className="notice">No payment was taken. Your site stays online for free.</p> : null}
-      <SiteFrame url={site.url} version={version} working={working} actions={domain} />
+      <SiteFrame url={site.url} version={version} working={working} actions={<>{domain}{deleteSite}</>} />
       <WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} />
     </section>
   );

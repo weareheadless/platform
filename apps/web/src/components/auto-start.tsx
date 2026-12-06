@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
  * Server Action: Next serializes Server Actions per client, and an action held open that long
  * blocks every other button on the page until it finishes.
  */
-export function AutoStart({ customerId }: { customerId: string }) {
+export function AutoStart({ customerId, siteId }: { customerId: string; siteId: string }) {
   const router = useRouter();
   const started = useRef(false);
   useEffect(() => {
@@ -19,10 +19,10 @@ export function AutoStart({ customerId }: { customerId: string }) {
     void fetch("/api/site/first-build", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ customerId }),
+      body: JSON.stringify({ customerId, siteId }),
     })
       .catch(() => undefined)
       .then(() => router.refresh());
-  }, [customerId, router]);
+  }, [customerId, siteId, router]);
   return null;
 }

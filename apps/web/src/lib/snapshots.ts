@@ -15,6 +15,7 @@ import { siteMcpToken, type SiteRow } from "./sites";
 type Bucket = {
   put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   get(key: string): Promise<{ text(): Promise<string> } | null>;
+  delete(key: string): Promise<unknown>;
 };
 
 export type SnapshotRow = { id: string; object_key: string; reason: string; size: number; author: string; created_at: string };
@@ -157,6 +158,24 @@ export async function readSnapshots(database: D1Database, siteId: string): Promi
   return all<SnapshotRow>(
     database.prepare("SELECT id, object_key, reason, size, author, created_at FROM site_snapshots WHERE site_id = ?1 ORDER BY created_at DESC").bind(siteId),
   );
+}
+
+/**
+ * Delete a site's snapshot files from the bucket, before its rows go. Best effort: the caller is
+ * deleting the site, so a bucket that cannot be reached or an object that will not delete is
+ * logged and left, never fatal. Reads the keys first, so it must run before the rows are removed.
+ */
+export async function deleteSnapshotObjects(database: D1Database, siteId: string): Promise<void> {
+  const rows = await all<{ object_key: string }>(database.prepare("SELECT object_key FROM site_snapshots WHERE site_id = ?1").bind(siteId));
+  if (!rows.length) return;
+  try {
+    const store = await bucket();
+    await Promise.all(
+      rows.map((row) => store.delete(row.object_key).catch((error) => console.error("[snapshots] delete object", row.object_key, error))),
+    );
+  } catch (error) {
+    console.error("[snapshots] could not reach the snapshots bucket to delete a site's files", siteId, error);
+  }
 }
 
 export async function snapshotFile(database: D1Database, siteId: string, snapshotId: string): Promise<{ row: SnapshotRow; body: string } | null> {

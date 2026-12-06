@@ -1,0 +1,217 @@
+---
+/**
+ * The contact form, shared by every design.
+ *
+ * The visitor's words are the design's own; this component only wires them to the engine's
+ * events endpoint (`POST /wh-events-v1`). It posts JSON from a small script, and without
+ * JavaScript the browser posts the form itself and the engine answers with a redirect back to
+ * the page and `?sent=1`, which this component renders as the success state.
+ *
+ * All text is passed in, so a design can write it in the owner's language; the input labels
+ * fall back to English when a design has no field for them. Colours come from the section it
+ * sits in (`currentColor`) and the theme's `--t-*` variables, so no design needs its own copy.
+ */
+interface Props {
+  /** The form's name, sent with the event (e.g. "atelier_contact"). */
+  formName: string;
+  heading?: string | null;
+  buttonLabel?: string | null;
+  successMessage?: string | null;
+  nameLabel?: string | null;
+  emailLabel?: string | null;
+  messageLabel?: string | null;
+  errorMessage?: string | null;
+  class?: string;
+}
+
+const { formName, heading, buttonLabel, successMessage, nameLabel, emailLabel, messageLabel, errorMessage, class: className } = Astro.props;
+
+const page = Astro.url.pathname;
+const sent = Astro.url.searchParams.get("sent") === "1";
+const failed = Astro.url.searchParams.get("error") === "1";
+const success = successMessage?.trim() || "Thank you. Your message has been sent.";
+const failure = errorMessage?.trim() || "Sorry, your message could not be sent. Please try again.";
+---
+
+<form
+  class:list={["cf", className]}
+  method="post"
+  action="/wh-events-v1"
+  data-contact-form
+  data-success={success}
+  data-error={failure}
+>
+  {heading && <h3 class="cf__heading">{heading}</h3>}
+  <input type="hidden" name="v" value="1" />
+  <input type="hidden" name="type" value="form.submitted" />
+  <input type="hidden" name="form" value={formName} />
+  <input type="hidden" name="page" value={page} />
+  <div class="cf__fields">
+    <label class="cf__field">
+      <span class="cf__label">{nameLabel ?? "Name"}</span>
+      <input class="cf__input" type="text" name="name" autocomplete="name" required />
+    </label>
+    <label class="cf__field">
+      <span class="cf__label">{emailLabel ?? "Email"}</span>
+      <input class="cf__input" type="email" name="email" autocomplete="email" required />
+    </label>
+    <label class="cf__field cf__field--wide">
+      <span class="cf__label">{messageLabel ?? "Message"}</span>
+      <textarea class="cf__input cf__textarea" name="message" rows="4" required></textarea>
+    </label>
+  </div>
+  <div class="cf__honeypot" aria-hidden="true">
+    <label>Company<input type="text" name="_gotcha" tabindex="-1" autocomplete="off" /></label>
+  </div>
+  <button class="cf__button" type="submit">{buttonLabel?.trim() || "Send"}</button>
+  <p class="cf__status" role="status" aria-live="polite" data-cf-status data-state={sent ? "sent" : failed ? "error" : "idle"}>
+    {sent ? success : failed ? failure : ""}
+  </p>
+</form>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-contact-form]")) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const status = form.querySelector<HTMLElement>("[data-cf-status]");
+      const button = form.querySelector<HTMLButtonElement>("button[type=submit]");
+      const data = new FormData(form);
+      const fields: Record<string, string> = {};
+      for (const [key, value] of data.entries()) {
+        if (typeof value !== "string") continue;
+        if (key === "v" || key === "type" || key === "form" || key === "page") continue;
+        fields[key] = value;
+      }
+      const body = { v: 1, type: "form.submitted", form: data.get("form"), page: data.get("page"), fields };
+      if (button) button.disabled = true;
+      if (status) {
+        status.dataset.state = "sending";
+        status.textContent = "";
+      }
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        form.reset();
+        if (status) {
+          status.dataset.state = "sent";
+          status.textContent = form.dataset.success ?? "";
+        }
+      } catch {
+        if (status) {
+          status.dataset.state = "error";
+          status.textContent = form.dataset.error ?? "";
+        }
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .cf {
+    display: grid;
+    gap: 14px;
+    max-width: 34rem;
+  }
+
+  .cf__heading {
+    margin: 0;
+    font-family: var(--font-heading, inherit);
+    font-size: clamp(1.3rem, 2.2vw, 1.8rem);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+
+  .cf__fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 14px;
+  }
+
+  .cf__field {
+    display: grid;
+    gap: 6px;
+  }
+
+  .cf__field--wide {
+    grid-column: 1 / -1;
+  }
+
+  .cf__label {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.72;
+  }
+
+  .cf__input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.7rem 0.85rem;
+    font: inherit;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: var(--radius, 12px);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .cf__input:focus-visible {
+    outline: 2px solid var(--t-brand, currentColor);
+    outline-offset: 1px;
+  }
+
+  .cf__textarea {
+    resize: vertical;
+    min-height: 7rem;
+  }
+
+  /* Off-screen, not display:none: a bot fills what it can find. */
+  .cf__honeypot {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .cf__button {
+    justify-self: start;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.72rem 1.6rem;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+    border-radius: var(--radius-full, 9999px);
+    transition: background-color 150ms ease;
+  }
+
+  .cf__button:hover {
+    background: color-mix(in srgb, currentColor 20%, transparent);
+  }
+
+  .cf__button:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .cf__status {
+    margin: 0;
+    min-height: 1.2em;
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+
+  @media (max-width: 560px) {
+    .cf__fields {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

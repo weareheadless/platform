@@ -349,6 +349,10 @@
 								"photoUrl": "https://unsplash.com/photos/stacked-chairs-outside-a-french-bakery-storefront-GGq1li58aJI"
 							}
 						},
+						"form_enabled": true,
+						"form_heading": "Send us a message",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will get back to you soon.",
 						"anchor_id": "visit"
 					}
 				]
@@ -427,6 +431,10 @@
 								"photoUrl": "https://unsplash.com/photos/stacked-chairs-outside-a-french-bakery-storefront-GGq1li58aJI"
 							}
 						},
+						"form_enabled": true,
+						"form_heading": "Send us a message",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will get back to you soon.",
 						"anchor_id": "visit"
 					},
 					{

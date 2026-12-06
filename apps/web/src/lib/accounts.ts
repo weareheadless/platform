@@ -38,8 +38,39 @@ export async function customerForOrganization(orgId: string): Promise<string> {
   return (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
 }
 
+/**
+ * A person's email addresses, with whether each is verified, and their display name.
+ *
+ * Every signed-in request asks whether the person is a platform administrator, which needs
+ * Clerk's own view of their addresses; without a cache that would be one Clerk API call per
+ * request. Cached per isolate by user id for a few minutes: a verification or a name rarely
+ * changes, and a changed list is picked up within the window.
+ */
+export type UserEmail = { email: string; verified: boolean; primary: boolean };
+
+const PROFILE_TTL_MS = 5 * 60 * 1000;
+const profiles = new Map<string, { at: number; name: string; emails: UserEmail[] }>();
+
+export async function userProfile(userId: string): Promise<{ name: string; emails: UserEmail[] }> {
+  const cached = profiles.get(userId);
+  if (cached && Date.now() - cached.at < PROFILE_TTL_MS) return cached;
+  const user = await (await clerkClient()).users.getUser(userId);
+  const emails = user.emailAddresses.map((address) => ({
+    email: address.emailAddress,
+    verified: address.verification?.status === "verified",
+    primary: address.id === user.primaryEmailAddressId,
+  }));
+  const profile = {
+    at: Date.now(),
+    name: user.fullName ?? user.username ?? user.primaryEmailAddress?.emailAddress ?? emails[0]?.email ?? userId,
+    emails,
+  };
+  profiles.set(userId, profile);
+  return profile;
+}
+
 /** A person's primary email, for the identity the hosted site's admin sees. */
 export async function emailOf(userId: string): Promise<string | null> {
-  const user = await (await clerkClient()).users.getUser(userId);
-  return user.primaryEmailAddress?.emailAddress ?? user.emailAddresses[0]?.emailAddress ?? null;
+  const { emails } = await userProfile(userId);
+  return emails.find((address) => address.primary)?.email ?? emails[0]?.email ?? null;
 }

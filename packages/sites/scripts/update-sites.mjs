@@ -64,7 +64,7 @@ for (const { siteId, placement } of sites) {
 		const release = await releaseFor(front);
 		if (release.manifest.contracts && !front) throw new Error("site from before the split: pass --front-for-unsplit <version|current> to give it a front");
 		await uploadSiteScript(cf, release, { siteId, databaseId, placement, url });
-		const sync = await syncSiteSchema(siteId, signingJwk, 90_000, url);
+		const sync = await syncSiteSchema(siteId, signingJwk, 90_000, url, release.manifest.version);
 		const added = [
 			...sync.createdCollections.map((slug) => `collection ${slug}`),
 			sync.schema.fields.created && `${sync.schema.fields.created} fields in new collections`,
@@ -75,7 +75,7 @@ for (const { siteId, placement } of sites) {
 			...sync.widened,
 		].filter(Boolean);
 		if (design) {
-			const applied = await applyDesign(siteId, signingJwk, design, 1, url);
+			const applied = await applyDesign(siteId, signingJwk, design, 1, url, release.manifest.version);
 			added.push(`design ${design} (pages ${applied.applied?.created ?? "?"}+${applied.applied?.updated ?? "?"}, starter ${applied.starter.join(", ") || "none"}, trashed ${applied.trashed.join(", ") || "none"})`);
 		}
 		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);

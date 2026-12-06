@@ -81,7 +81,9 @@ text, which is what keeps the contrast at AA.
    words ("Tell us what you are building"). Text: one or two sentences on what happens after
    they write. Button: "Book a call" (or "Start a project") → their booking link, or a
    mailto: with a subject line. Fill email, phone, address and hours ONLY with what the owner
-   gave; an empty field disappears. Address and hours may use a line break for two lines.
+   gave; an empty field disappears. Address and hours may use a line break for two lines. The
+   contact form is on: write `form_heading`, `form_button_label` and `form_success` in the
+   owner's language, and leave `form_enabled` true.
 
 ## Contact page
 

@@ -1,0 +1,142 @@
+/**
+ * The hub's event handler.
+ *
+ * The engine stores a form submission on the site, then notifies the hub with only two ids:
+ * the site and the stored entry. The hub trusts nothing else in the body: it reads the entry
+ * back from that site's own API with the platform token, so a forged call can only make a real
+ * stored message be read again. It then runs the built-in rule for the event and delivers.
+ *
+ * Idempotency is the `hub_runs` unique key (site, event, ref, ability): a repeated notification
+ * for the same stored submission claims no second run and sends no second email.
+ */
+import { siteApi, type SigningJwk } from "@platform/sites";
+
+import { db, first, nowIso } from "../db";
+import type { D1Database } from "../d1";
+import { requireSetting } from "../env";
+import type { MailMessage } from "./abilities";
+import { cloudflareEmail } from "./connectors/cloudflare-email";
+import { ownerEmails } from "./recipients";
+import { ruleFor, type Submission } from "./rules";
+
+/** The one event v1 carries. The body has only the two ids; the type is the endpoint's own. */
+export const FORM_SUBMITTED = "form.submitted";
+const COLLECTION = "submissions";
+
+export type HubEvent = { v: 1; site: string; submission: string };
+
+/** Nothing in the body is trusted but the two ids; everything else must be the right shape. */
+export function parseHubEvent(input: unknown): HubEvent {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("the body must be an object");
+  const body = input as Record<string, unknown>;
+  if (body.v !== 1) throw new Error("unsupported event version");
+  if (typeof body.site !== "string" || !body.site) throw new Error("site is required");
+  if (typeof body.submission !== "string" || !body.submission) throw new Error("submission is required");
+  return { v: 1, site: body.site, submission: body.submission };
+}
+
+export type HubResult = {
+  ok: boolean;
+  duplicate?: boolean;
+  runId?: string;
+  status?: "sent" | "failed";
+  error?: string;
+};
+
+/** What `runHubEvent` needs from outside itself; the defaults are the real implementations. */
+export type HubDeps = {
+  readSubmission: (siteId: string, submissionId: string) => Promise<Submission | null>;
+  ownerEmails: (customerId: string) => Promise<string[]>;
+  deliver: (message: MailMessage) => Promise<{ messageId: string }>;
+};
+
+/** Claim the run for (site, event, ref, ability) exactly once. Null means it already exists. */
+async function claimRun(
+  database: D1Database,
+  key: { siteId: string; eventType: string; ref: string; ability: string },
+): Promise<string | null> {
+  const id = crypto.randomUUID();
+  const now = nowIso();
+  const result = await database
+    .prepare(
+      `INSERT INTO hub_runs (id, site_id, event_type, ref, ability, status, attempts, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 'queued', 1, ?6, ?6)
+       ON CONFLICT (site_id, event_type, ref, ability) DO NOTHING`,
+    )
+    .bind(id, key.siteId, key.eventType, key.ref, key.ability, now)
+    .run();
+  return (result.meta?.changes ?? 0) > 0 ? id : null;
+}
+
+async function finishRun(database: D1Database, id: string, status: "sent" | "failed", error: string | null): Promise<void> {
+  await database.prepare("UPDATE hub_runs SET status = ?2, error = ?3, updated_at = ?4 WHERE id = ?1").bind(id, status, error, nowIso()).run();
+}
+
+/** Read the stored submission back from the site's own API, with the platform token. */
+async function readSubmission(siteId: string, submissionId: string): Promise<Submission | null> {
+  const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+  const got = await siteApi<{ item?: { data?: Record<string, unknown> } }>(
+    siteId,
+    key,
+    `/_emdash/api/content/${COLLECTION}/${encodeURIComponent(submissionId)}`,
+  );
+  const data = got.item?.data;
+  if (!data) return null;
+  let fields: Record<string, string> = {};
+  try {
+    const parsed = JSON.parse(String(data.fields ?? "{}")) as Record<string, unknown>;
+    fields = Object.fromEntries(Object.entries(parsed).map(([name, value]) => [name, String(value)]));
+  } catch {
+    fields = {};
+  }
+  return {
+    id: submissionId,
+    form: String(data.form ?? ""),
+    page: String(data.page ?? ""),
+    name: String(data.name ?? ""),
+    email: String(data.email ?? ""),
+    message: String(data.message ?? ""),
+    fields,
+  };
+}
+
+const DEFAULT_DEPS: HubDeps = {
+  readSubmission,
+  ownerEmails,
+  deliver: (message) => cloudflareEmail.deliver(message),
+};
+
+/** The whole pipeline for one event, with the database and side effects passed in (for tests). */
+export async function runHubEvent(database: D1Database, event: HubEvent, deps: HubDeps = DEFAULT_DEPS): Promise<HubResult> {
+  const site = await first<{ id: string; customer_id: string }>(
+    database.prepare("SELECT id, customer_id FROM sites WHERE id = ?1").bind(event.site),
+  );
+  if (!site) return { ok: false, error: `unknown site: ${event.site}` };
+
+  const rule = ruleFor(FORM_SUBMITTED);
+  if (!rule) return { ok: false, error: `no rule for ${FORM_SUBMITTED}` };
+
+  const runId = await claimRun(database, { siteId: site.id, eventType: FORM_SUBMITTED, ref: event.submission, ability: rule.ability });
+  if (!runId) return { ok: true, duplicate: true };
+
+  try {
+    const submission = await deps.readSubmission(site.id, event.submission);
+    if (!submission) throw new Error("the submission was not found on the site");
+    const recipients = await deps.ownerEmails(site.customer_id);
+    if (!recipients.length) throw new Error("the account has no verified owner email to deliver to");
+    const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(site.customer_id));
+    const ability = rule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients });
+    await deps.deliver(ability);
+    await finishRun(database, runId, "sent", null);
+    return { ok: true, runId, status: "sent" };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await finishRun(database, runId, "failed", message.slice(0, 500));
+    return { ok: false, runId, status: "failed", error: message };
+  }
+}
+
+/** The route's entry point: the real database and the real side effects. */
+export async function handleHubEvent(event: HubEvent): Promise<HubResult> {
+  return runHubEvent(await db(), event);
+}

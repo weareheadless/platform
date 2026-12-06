@@ -3,6 +3,7 @@
 import { Image } from "emdash/ui";
 import Btn from "../parts/Btn.astro";
 import Kicker from "../parts/Kicker.astro";
+import ContactForm from "../../../kit/ContactForm.astro";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
@@ -30,5 +31,14 @@ const ways = [value.email, value.phone, value.address, value.hours].filter(Boole
 			{value.address && <div><dt>Visit</dt><dd>{value.address}</dd></div>}
 			{value.hours && <div><dt>Hours</dt><dd>{value.hours}</dd></div>}
 		</dl>
+	)}
+	{value.form_enabled && (
+		<ContactForm
+			class="vo-contact__form"
+			formName="volt_contact"
+			heading={value.form_heading}
+			buttonLabel={value.form_button_label}
+			successMessage={value.form_success}
+		/>
 	)}
 </section>

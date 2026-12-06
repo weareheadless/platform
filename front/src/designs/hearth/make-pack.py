@@ -34,6 +34,7 @@ for slug, title, price, compare, badge, summary, img, alt in products:
 visit_block = lambda key, **extra: block("visit", key, eyebrow="Visit us", headline="Come in, the oven's on",
     text="Pull up a stool by the window or take a warm loaf home. Cake orders need two days' notice.",
     address=ADDRESS, hours=HOURS, phone=PHONE, email=EMAIL,
+    form_enabled=True, form_heading="Send us a message", form_button_label="Send", form_success="Thank you. We will get back to you soon.",
     image=photo("GGq1li58aJI", "A bakery storefront with chairs stacked outside the window"), anchor_id="visit", **extra)
 
 home = [

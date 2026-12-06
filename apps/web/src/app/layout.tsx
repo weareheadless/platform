@@ -1,11 +1,12 @@
 import { ClerkProvider, UserButton } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { CustomerSwitcher } from "@/components/customer-switcher";
 import { SectionNav, SectionTitle } from "@/components/section-nav";
+import { SiteSwitcher } from "@/components/site-switcher";
 import { readSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { listSitesForSwitcher } from "@/lib/sites";
 
 import "./globals.css";
 
@@ -24,6 +25,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     ? (await (await db()).prepare("SELECT id, name FROM customers WHERE status != 'retired' ORDER BY name").all<{ id: string; name: string }>()).results
     : [];
   const visible = session?.role === "operator" ? rows : rows.filter((row) => row.id === session?.customerId);
+  // The sites behind the WH logo: this account's, or every account's for the operator.
+  const sites = placed && session ? await listSitesForSwitcher(await db(), session.role === "operator" ? null : session.customerId ?? null) : [];
 
   return (
     <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/sign-in">
@@ -34,10 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {placed && session ? (
           <div className="shell">
             <aside className="rail">
-              <Link className="rail-brand" href="/" aria-label="weareheadless home">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/favicon.svg" alt="" width="30" height="30" />
-              </Link>
+              <SiteSwitcher sites={sites} operator={session.role === "operator"} fallbackCustomer={session.customerId ?? "all"} />
               <SectionNav fallbackCustomer={session.customerId ?? "all"} operator={session.role === "operator"} />
               <div className="rail-foot">
                 {session.role === "operator" ? (

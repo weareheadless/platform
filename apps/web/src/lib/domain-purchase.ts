@@ -26,7 +26,7 @@ import type { D1Database } from "./d1";
 import { first, isoMinutesAgo, nowIso } from "./db";
 import { connectSiteDomain } from "./domain";
 import { formatE164Phone } from "./phone";
-import { readSite, sitesCloudflare } from "./sites";
+import { readSiteById, sitesCloudflare } from "./sites";
 
 export type DomainPurchaseStatus = "pending" | "registering" | "registered" | "connected" | "failed";
 
@@ -94,10 +94,10 @@ export async function domainCheckoutUrl(
   termsAcceptedAt: string,
   origin: string,
 ): Promise<string> {
-  const back = `${origin}/c/${customerId}/opportunities`;
+  const back = `${origin}/c/${customerId}/site/${siteId}`;
   const session = await stripe<{ id: string; url: string }>("POST", "/checkout/sessions", {
     mode: "subscription",
-    customer: await stripeCustomerFor(database, customerId),
+    customer: await stripeCustomerFor(database, customerId, siteId),
     client_reference_id: customerId,
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][product_data][name]": `Domain ${domain}`,
@@ -197,9 +197,9 @@ export async function fulfillDomainSubscription(database: D1Database, subscripti
  * Re-drive a purchase left mid-flight (the popover's "Check again"). Idempotent: a done or
  * failed purchase is left alone, and the fulfil steps are safe to repeat.
  */
-export async function resumeDomainPurchase(database: D1Database, customerId: string): Promise<void> {
-  const site = await readSite(database, customerId);
-  if (!site) return;
+export async function resumeDomainPurchase(database: D1Database, customerId: string, siteId: string): Promise<void> {
+  const site = await readSiteById(database, siteId);
+  if (!site || site.customer_id !== customerId) return;
   const row = await readDomainPurchase(database, site.id);
   if (!row || row.status === "connected" || row.status === "failed") return;
   if (!row.stripe_customer_id || !row.stripe_subscription_id) return; // checkout not finished yet
@@ -314,8 +314,8 @@ async function fulfillDomainPurchase(
 
   // Connect (idempotent; a re-run whose row is already 'registered' lands here directly).
   try {
-    const site = await readSite(database, customerId);
-    if (!site || site.id !== siteId) throw new Error("the site for this domain is gone");
+    const site = await readSiteById(database, siteId);
+    if (!site) throw new Error("the site for this domain is gone");
     // A re-run after a failure (the owner pressed "Check again") connects without re-registering.
     await database.prepare("UPDATE site_domains_bought SET error = NULL, updated_at = ?2 WHERE domain_name = ?1").bind(domain, nowIso()).run();
     const connected = await connectSiteDomain(database, site, domain);

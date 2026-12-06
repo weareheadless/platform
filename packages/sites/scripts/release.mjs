@@ -118,7 +118,7 @@ if (gate) {
 	console.log(`gate: ${canary} (front ${front}), ${before.size} pages saved`);
 	const databaseId = await findDatabase(cf, siteNames(canary).database);
 	await uploadSiteScript(cf, await openRelease(store.store, version, front), { siteId: canary, databaseId, placement, url });
-	await syncSiteSchema(canary, JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private, 90_000, url);
+	await syncSiteSchema(canary, JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private, 90_000, url, version);
 	await servedBy(url, version);
 	const after = await publicPages(url, [...before.keys()]);
 	const different = [...before.keys()].filter((path) => before.get(path) !== after.get(path));

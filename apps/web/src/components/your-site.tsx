@@ -1,4 +1,4 @@
-import { createSiteAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { createSiteAction, retrySiteAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { Icon } from "@/components/icon";
 import { RefreshWhile } from "@/components/refresh-while";
 import { STEP_WORDS, type SiteRow } from "@/lib/sites";
@@ -84,7 +84,7 @@ export function YourSite({ customerId, customerName, site, designs = {} }: { cus
         </h2>
         <p className="heads-up">Something went wrong while building it. Trying again starts over cleanly.</p>
         {site.error ? <p className="note" style={{ marginTop: "0.5rem" }}>{site.error}</p> : null}
-        <form action={createSiteAction.bind(null, customerId)} style={{ marginTop: "1rem" }}>
+        <form action={retrySiteAction.bind(null, customerId, site.id)} style={{ marginTop: "1rem" }}>
           <button className="btn" type="submit">
             Try again <span className="btn-arrow"><Icon name="arrow" size={14} /></span>
           </button>

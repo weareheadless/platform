@@ -77,7 +77,7 @@ export function WebmasterChat({
                     +{message.cards.length - 4} more
                   </span>
                 ) : null}
-                {message === undoable && !working ? <ActionButton action={undoTurnAction.bind(null, customerId, message.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
+                {message === undoable && !working ? <ActionButton action={undoTurnAction.bind(null, customerId, site.id, message.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
               </div>
             ) : null}
           </li>
@@ -95,13 +95,13 @@ export function WebmasterChat({
       {lastWaiting && !working ? (
         <div className="chat-pending">
           <p>Earlier changes are ready but not on your site yet.</p>
-          <ActionButton action={publishAllAction.bind(null, customerId, lastWaiting.id)} label="Put them on my site" busy="Updating…" />
+          <ActionButton action={publishAllAction.bind(null, customerId, site.id, lastWaiting.id)} label="Put them on my site" busy="Updating…" />
         </div>
       ) : null}
 
-      {needsFirstBuild ? <AutoStart customerId={customerId} /> : null}
+      {needsFirstBuild ? <AutoStart customerId={customerId} siteId={site.id} /> : null}
       {working ? <RefreshWhile ms={3000} /> : null}
-      <ChatForm action={sendMessageAction.bind(null, customerId)} disabled={working} />
+      <ChatForm action={sendMessageAction.bind(null, customerId, site.id)} disabled={working} />
 
       {snapshots.length ? (
         <details className="chat-history">
@@ -113,10 +113,10 @@ export function WebmasterChat({
                 <span>
                   <strong>{new Date(snapshot.created_at).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC</strong> · {snapshot.reason}
                 </span>
-                <a className="btn-quiet" href={`/c/${customerId}/snapshots/${snapshot.id}`}>
+                <a className="btn-quiet" href={`/c/${customerId}/site/${site.id}/snapshots/${snapshot.id}`}>
                   Download
                 </a>
-                <ActionButton action={restoreAction.bind(null, customerId, snapshot.id)} label="Go back to this" busy="Restoring…" variant="quiet" />
+                <ActionButton action={restoreAction.bind(null, customerId, site.id, snapshot.id)} label="Go back to this" busy="Restoring…" variant="quiet" />
               </li>
             ))}
           </ol>

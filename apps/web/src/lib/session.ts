@@ -12,6 +12,12 @@ export type Session = {
   role: Role;
   /** Present for a customer session; the operator may see every customer. */
   customerId?: string;
+  /**
+   * A platform administrator's own verified email and name, from Clerk, so the editor shows them
+   * as themselves. Absent for the legacy password operator, who has no Clerk identity.
+   */
+  email?: string;
+  name?: string;
   exp: number;
 };
 

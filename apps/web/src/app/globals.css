@@ -503,6 +503,24 @@ summary.btn::-webkit-details-marker { display: none; }
 .pop { position: absolute; right: 0; top: calc(100% + 0.55rem); z-index: 30; width: min(21rem, 86vw); display: grid; gap: 0.6rem; padding: 1.1rem; border-radius: 18px; background: rgba(14, 17, 26, 0.92); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: var(--hi), 0 0 0 1px var(--hair-2), 0 30px 60px -10px rgba(0,0,0,0.7); animation: pop 0.45s var(--ease); font-size: 0.88rem; }
 .pop-eyebrow { font: 600 0.64rem var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); }
 .pop-error { margin: 0; padding: 0.55rem 0.7rem; border-radius: 10px; background: rgba(255, 92, 120, 0.1); color: #ff9db0; }
+
+/* The WH logo opens the site switcher; the popover opens to the right of the rail. */
+.site-switch { position: relative; }
+.site-switch > summary { list-style: none; cursor: pointer; }
+.site-switch > summary::-webkit-details-marker { display: none; }
+.site-switch-menu { left: calc(100% + 0.75rem); right: auto; top: 0; width: min(20rem, 86vw); }
+.site-search { width: 100%; }
+.site-list { display: grid; gap: 0.35rem; max-height: 60vh; overflow: auto; }
+.site-group { display: grid; gap: 0.15rem; }
+.site-group + .site-group { margin-top: 0.35rem; }
+.site-group-name { margin: 0.4rem 0 0.1rem; font: 600 0.64rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.site-item { display: grid; gap: 0.1rem; padding: 0.5rem 0.6rem; border-radius: 12px; text-decoration: none; color: var(--body); }
+.site-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); }
+.site-item[aria-current="true"] { color: var(--ink); background: rgba(34, 230, 240, 0.1); box-shadow: inset 0 0 0 1px rgba(34, 230, 240, 0.25); }
+.site-item-name { font-weight: 550; }
+.site-item-meta { font: 0.72rem var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-create { display: block; margin-top: 0.35rem; padding: 0.55rem 0.6rem; border-radius: 12px; text-decoration: none; color: var(--cyan); font-weight: 550; }
+.site-create:hover { background: rgba(34, 230, 240, 0.1); }
 .dns-records { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .dns-records li { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.5rem; padding: 0.55rem 0.65rem; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
 .dns-records code { font: 0.76rem var(--mono); overflow-wrap: anywhere; color: var(--fg, #e8ecf4); }
