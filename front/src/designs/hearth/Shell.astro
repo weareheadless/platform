@@ -8,6 +8,7 @@ import Arrow from "./parts/Arrow.astro";
 import Star from "./parts/Star.astro";
 import Sticker from "./parts/Sticker.astro";
 import { linkableColumns, linkableItems } from "../../kit/menu";
+import PhotoCreditsLine from "../../kit/PhotoCreditsLine.astro";
 
 type Props = ShellProps;
 const props = Astro.props;
@@ -16,7 +17,7 @@ const props = Astro.props;
 const nav = linkableItems(props.nav);
 const buttons = linkableItems(props.buttons);
 const footerColumns = linkableColumns(props.footerColumns);
-const { siteTitle, siteTagline, siteLogo, year, path } = props;
+const { siteTitle, siteTagline, siteLogo, year, path, photoCredits } = props;
 const cta = buttons[0];
 const base = (url: string) => url.split("#")[0] || "/";
 const active = (url: string) => (url.includes("#") ? false : url === "/" ? path === "/" : path.startsWith(base(url)));
@@ -108,6 +109,7 @@ const markSize = Math.max(3.2, Math.min(15, 150 / Math.max(6, siteTitle.length))
 			<span>{siteTitle}</span>
 			<Star class="he-footer__star" kind="burst" />
 		</p>
+		<PhotoCreditsLine credits={photoCredits} class="he-footer__credits" />
 		<div class="he-footer__base">
 			<span>© {year} {siteTitle}</span>
 			<a href="#main">Back to the top ↑</a>

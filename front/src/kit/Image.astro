@@ -1,25 +1,37 @@
 ---
-/** An image field, rendered by the front (same markup contract as before: img.emdash-image-media). */
+/**
+ * An image field, rendered by the front (same markup contract as before: img.emdash-image-media).
+ * An Unsplash photo also carries the credit its API guidelines require (PhotoCredit); the img
+ * gets data-credit so the credit's containing block can be found in CSS, and the credit sits
+ * right after it in the DOM.
+ */
 import { resolveMedia, type MediaValue } from "./media";
+import { creditOf } from "./credit";
+import PhotoCredit from "./PhotoCredit.astro";
 interface Props { image: MediaValue | string | null | undefined; alt?: string; width?: number; height?: number; sizes?: string; class?: string; priority?: boolean; quality?: number; placeholder?: boolean; [key: string]: unknown }
 const { image, alt, width, height, sizes, class: className, priority, quality, placeholder = true, darkVariant: _dark, formats: _f, fallbackFormat: _ff, ...attrs } = Astro.props;
 const r = resolveMedia(image, width, height, typeof quality === "number" ? quality : undefined, Astro.url.origin);
+const credit = creditOf(image);
 ---
 {r && r.src && (
-	<img
-		src={r.src}
-		srcset={r.srcset}
-		sizes={r.srcset ? (sizes ?? r.sizes) : undefined}
-		width={r.width}
-		height={r.height}
-		alt={alt ?? r.alt ?? ""}
-		loading={priority ? "eager" : "lazy"}
-		fetchpriority={priority ? "high" : undefined}
-		decoding="async"
-		style={(placeholder && r.style) || undefined}
-		class={["emdash-image-media", className].filter(Boolean).join(" ")}
-		{...attrs}
-	/>
+	<>
+		<img
+			src={r.src}
+			srcset={r.srcset}
+			sizes={r.srcset ? (sizes ?? r.sizes) : undefined}
+			width={r.width}
+			height={r.height}
+			alt={alt ?? r.alt ?? ""}
+			loading={priority ? "eager" : "lazy"}
+			fetchpriority={priority ? "high" : undefined}
+			decoding="async"
+			style={(placeholder && r.style) || undefined}
+			data-credit={credit ? "" : undefined}
+			class={["emdash-image-media", className].filter(Boolean).join(" ")}
+			{...attrs}
+		/>
+		{credit && <PhotoCredit image={image} />}
+	</>
 )}
 
 <style>

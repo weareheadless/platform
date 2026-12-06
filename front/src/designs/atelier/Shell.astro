@@ -5,6 +5,7 @@
  */
 import type { ShellProps } from "../index";
 import { linkableColumns, linkableItems } from "../../kit/menu";
+import PhotoCreditsLine from "../../kit/PhotoCreditsLine.astro";
 
 type Props = ShellProps;
 const props = Astro.props;
@@ -13,7 +14,7 @@ const props = Astro.props;
 const nav = linkableItems(props.nav);
 const buttons = linkableItems(props.buttons);
 const footerColumns = linkableColumns(props.footerColumns);
-const { siteTitle, siteTagline, siteLogo, year, path } = props;
+const { siteTitle, siteTagline, siteLogo, year, path, photoCredits } = props;
 const cta = buttons[0];
 const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
 ---
@@ -81,6 +82,7 @@ const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(ur
 		</div>
 	</div>
 	<p class="at-footer__mark" aria-hidden="true">{siteTitle}</p>
+	<PhotoCreditsLine credits={photoCredits} class="at-footer__credits" />
 	<div class="at-footer__base">
 		<span>© {year} {siteTitle}</span>
 		<a href="#main">Back to top ↑</a>

@@ -1,0 +1,105 @@
+---
+/**
+ * The credit Unsplash's API guidelines require on each of its photos: "Photo: <name> / Unsplash",
+ * the photographer linked to their Unsplash profile and Unsplash linked, both with the app's utm
+ * parameters. Renders nothing for an owner's own upload (no unsplash provider, no photographer).
+ *
+ * Desktop (a fine pointer) keeps it quiet until the photo is hovered or a credit link is
+ * focused; a touch device shows it as a small caption line, always. It never covers a face: it
+ * sits in a corner, small, over the photo's own frame.
+ */
+import { UTM, creditOf, withUtm } from "./credit";
+
+interface Props {
+	image: unknown;
+	class?: string;
+}
+
+const { image, class: className } = Astro.props;
+const credit = creditOf(image);
+---
+
+{
+	credit && (
+		<p class:list={["photo-credit", "photo-credit--overlay", className]}>
+			<span>Photo: </span>
+			{credit.url ? (
+				<a href={withUtm(credit.url)} rel="noopener" target="_blank">
+					{credit.name}
+				</a>
+			) : (
+				<span>{credit.name}</span>
+			)}
+			<span> / </span>
+			<a href={`https://unsplash.com/?${UTM}`} rel="noopener" target="_blank">
+				Unsplash
+			</a>
+		</p>
+	)
+}
+
+<style is:global>
+	/*
+	 * The element that directly holds an Unsplash photo becomes the credit's containing block.
+	 * Zero specificity (:where), so a design's own position rule on that element always wins;
+	 * only an image that actually carries a credit is matched (data-credit on the img).
+	 */
+	:where(main :has(> img.emdash-image-media[data-credit])) {
+		position: relative;
+	}
+
+	.photo-credit--overlay {
+		position: absolute;
+		z-index: 2;
+		inset-block-end: 8px;
+		inset-inline-end: 10px;
+		max-width: calc(100% - 20px);
+		margin: 0;
+		padding: 3px 9px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--photo-credit-bg, #000) 55%, transparent);
+		color: var(--photo-credit-fg, #fff);
+		font-family: var(--font-body, inherit);
+		font-size: 11px;
+		line-height: 1.5;
+		letter-spacing: 0.01em;
+		text-wrap: balance;
+		-webkit-backdrop-filter: blur(3px);
+		backdrop-filter: blur(3px);
+	}
+
+	.photo-credit--overlay a:not([class]) {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	/* Desktop: quiet until the photo is hovered or a credit link has keyboard focus. */
+	@media (hover: hover) and (pointer: fine) {
+		.photo-credit--overlay {
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.18s ease;
+		}
+
+		img.emdash-image-media:hover + .photo-credit--overlay,
+		.photo-credit--overlay:hover,
+		.photo-credit--overlay:focus-within {
+			opacity: 1;
+			pointer-events: auto;
+		}
+	}
+
+	/* Touch: no hover, so it is always shown, as a small caption line along the bottom. */
+	@media (hover: none) {
+		.photo-credit--overlay {
+			inset-inline: 0;
+			inset-block-end: 0;
+			max-width: none;
+			padding: 6px 10px;
+			border-radius: 0;
+			background: linear-gradient(to top, color-mix(in srgb, var(--photo-credit-bg, #000) 62%, transparent), transparent);
+			text-align: end;
+		}
+	}
+</style>

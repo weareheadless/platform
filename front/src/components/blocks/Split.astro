@@ -2,7 +2,6 @@
 import { Icon } from "astro-iconset/components";
 import { sanitizeHref } from "emdash";
 import { Image, type BlockComponentProps } from "emdash/ui";
-import PhotoCredit from "../PhotoCredit.astro";
 import type { PageContentBlock } from "../../../emdash-env";
 import { toParagraphs } from "../../utils/text";
 
@@ -65,7 +64,6 @@ const cta =
 						{image_caption}
 					</figcaption>
 				)}
-				<PhotoCredit image={image} />
 			</figure>
 		)}
 	</div>

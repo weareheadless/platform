@@ -34,6 +34,8 @@ export type ShellProps = {
 	footerColumns: { heading?: string | null; items: { label: string; url: string }[] }[];
 	year: number;
 	path: string;
+	/** The photographers of the photos on this page, for the footer's credit line. */
+	photoCredits?: { name: string; url?: string | null }[];
 };
 
 const infos = import.meta.glob<DesignInfo>("./*/design.json", { eager: true, import: "default" });

@@ -5,6 +5,7 @@
  */
 import type { ShellProps } from "../index";
 import { linkableColumns, linkableItems } from "../../kit/menu";
+import PhotoCreditsLine from "../../kit/PhotoCreditsLine.astro";
 
 type Props = ShellProps;
 const props = Astro.props;
@@ -13,7 +14,7 @@ const props = Astro.props;
 const nav = linkableItems(props.nav);
 const buttons = linkableItems(props.buttons);
 const footerColumns = linkableColumns(props.footerColumns);
-const { siteTitle, siteTagline, siteLogo, year, path } = props;
+const { siteTitle, siteTagline, siteLogo, year, path, photoCredits } = props;
 const cta = buttons[0];
 const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
 const arrow = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12L12 2M4.5 2H12v7.5"/></svg>`;
@@ -91,6 +92,7 @@ const arrow = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" strok
 		</div>
 	</div>
 	<p class="vo-footer__mark" aria-hidden="true" style={`--len:${Math.max(siteTitle.length, 3)}`}><span>{siteTitle}</span></p>
+	<PhotoCreditsLine credits={photoCredits} class="vo-footer__credits" />
 	<div class="vo-footer__base">
 		<span>© {year} {siteTitle}</span>
 		<a href="#main">Back to top ↑</a>

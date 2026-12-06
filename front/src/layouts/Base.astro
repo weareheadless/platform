@@ -8,6 +8,7 @@ import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
 import { resolveCode } from "../utils/code";
 import { linkableColumns, linkableItems } from "../kit/menu";
+import PhotoCreditsLine from "../kit/PhotoCreditsLine.astro";
 import { cssOf, shellOf } from "../designs";
 import "../styles/tokens.css";
 import "../styles/theme.css";
@@ -20,9 +21,11 @@ interface Props {
 	canonical?: string | null;
 	robots?: string | null;
 	content?: { collection: string; id: string; slug?: string | null };
+	/** The photographers of the photos on this page, for the footer's credit line. */
+	photoCredits?: { name: string; url?: string | null }[];
 }
 
-const { title, pageTitle, description, image, canonical, robots, content } = Astro.props;
+const { title, pageTitle, description, image, canonical, robots, content, photoCredits } = Astro.props;
 const [settingsResult, menuResult, footerProductResult, footerCompanyResult, footerSupportResult] =
 	await Promise.all([
 		getSiteSettingsWithCacheHint(),
@@ -100,6 +103,7 @@ const shellProps = {
 	footerColumns: footerColumns.map((column) => ({ heading: column.heading, items: column.items.map((item) => ({ label: item.label, url: item.url })) })),
 	year,
 	path: Astro.url.pathname,
+	photoCredits,
 };
 ---
 
@@ -267,6 +271,9 @@ const shellProps = {
 							</div>
 						))
 					}
+				</div>
+				<div class="footer__credits">
+					<PhotoCreditsLine credits={photoCredits} />
 				</div>
 				<div class="footer__legal">
 					<p>&copy; {year} {siteTitle}. All rights reserved.</p>
@@ -1298,6 +1305,12 @@ const shellProps = {
 
 			.footer__link:hover {
 				color: var(--color-text);
+			}
+
+			.footer__credits {
+				margin-top: 56px;
+				font-size: 13.5px;
+				color: var(--color-muted);
 			}
 
 			.footer__legal {
