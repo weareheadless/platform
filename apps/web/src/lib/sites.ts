@@ -129,6 +129,37 @@ export async function siteMcpToken(database: D1Database, siteId: string): Promis
 // --- Create ----------------------------------------------------------------------------
 
 /**
+ * What a direction is for, in one line: the heading its author gave it and the first sentence
+ * of the paragraph under it ("A restaurant or café lives and dies on appetite: …"). The picker
+ * reads this, not the file name, so it can tell a trades direction from a restaurant one.
+ */
+function directionGist(text: string): string {
+  const lines = text.split("\n").map((line) => line.trim());
+  const heading = (lines.find((line) => line.startsWith("#")) ?? "").replace(/^#+\s*/, "").replace(/\s*:\s*the creative direction\s*$/i, "").trim();
+  const body = lines.filter((line) => line && !line.startsWith("#")).join(" ");
+  // A first sentence, or the first clause if the sentence is long.
+  const sentence = (body.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? body).trim();
+  const short = sentence.length > 240 ? `${sentence.slice(0, 240).replace(/[,;:]?\s*\S*$/, "")}…` : sentence;
+  return heading ? `${heading}. ${short}` : short;
+}
+
+/** The picker's own prompt: the designs, and what each of their directions is actually for. */
+export function pickDesignPrompt(designs: Record<string, DesignManifest>): { system: string; user: (brief: string) => string } | null {
+  if (!designs || !Object.keys(designs).length) return null;
+  const options = Object.entries(designs).map(([id, d]) => {
+    // A direction is a kind of business, and its name is a file name: the picker needs to know
+    // what each one is for, or a bakery direction looks as good as a trades one.
+    const directions = Object.entries(d.directions ?? {}).map(([kind, direction]) => `    - ${kind}: ${directionGist(direction.text)}`);
+    return `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}${directions.length ? `\n  Directions:\n${directions.join("\n")}` : ""}`;
+  });
+  return {
+    system:
+      'You choose the design, and the creative direction within it, that best fit a business. Answer as JSON only: {"design":"<id>","direction":"<kind or null>"}. direction must be one of the kinds listed for that design, or null. Pick the direction by what the business does, not by the name of its file.',
+    user: (brief) => `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design fits best? A business that sells products online needs a design with a shop.`,
+  };
+}
+
+/**
  * "Choose for me": the model picks the design that suits the business, from each design's own
  * description. A judgement, so it is the model's; a reply that names no design leaves the
  * default look (no guess in code).
@@ -139,19 +170,13 @@ export async function siteMcpToken(database: D1Database, siteId: string): Promis
  * recipe alone then guides the writers.
  */
 async function pickDesign(brief: string, designs: Record<string, DesignManifest>): Promise<{ design: string | null; direction: string | null }> {
-  const options = Object.entries(designs).map(([id, d]) => {
-    const kinds = Object.keys(d.directions ?? {});
-    return `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}${kinds.length ? ` Directions: ${kinds.join(", ")}.` : ""}`;
-  });
+  const prompt = pickDesignPrompt(designs);
+  if (!prompt) return { design: null, direction: null };
   const complete = await llmSession();
   const answer = await complete<{ content: string | null }>({
     messages: [
-      {
-        role: "system",
-        content:
-          'You choose the design, and the creative direction within it, that best fit a business. Answer as JSON only: {"design":"<id>","direction":"<kind or null>"}. direction must be one of the kinds listed for that design, or null.',
-      },
-      { role: "user", content: `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design fits best? A business that sells products online needs a design with a shop.` },
+      { role: "system", content: prompt.system },
+      { role: "user", content: prompt.user(brief) },
     ],
     max_tokens: 1200,
     thinking: "minimal",

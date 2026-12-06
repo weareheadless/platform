@@ -44,7 +44,12 @@ export const WEBMASTER_TOOLS = new Set([
 /** Tools whose call leaves a draft the person should see. */
 const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplicate", "content_discard_draft"]);
 
-const MAX_ROUNDS = 16;
+/**
+ * A chat turn is a request to change something, not a page to write: six rounds is room for
+ * reading what it needs and writing it. The first build's loops each set their own (3 or 4),
+ * because they write a page rather than answer a request.
+ */
+const CHAT_MAX_ROUNDS = 6;
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
@@ -305,6 +310,86 @@ function touchedEntry(name: string, args: Record<string, unknown>, resultText: s
   return typeof args.id === "string" ? { collection: args.collection, id: args.id } : null;
 }
 
+/**
+ * EmDash's `content_update` does not merge a blocks field by `_key`: it validates the array it
+ * was given and stores that array, so blocks the model left out are deleted. (Measured on a
+ * disposable site: one block sent, six of the page's seven gone.) A block is a strict schema
+ * too, so a block sent with only the field it changes is refused outright.
+ *
+ * Both are facts about the site's API, not judgements, so they are handled here: the model sends
+ * the blocks it changes, and this puts them into the page's current content by `_key`, keeping
+ * every block it did not mention exactly as it was. A block sent whole replaces its own; a block
+ * sent with a few fields keeps its other fields from the one stored.
+ */
+type Block = Record<string, unknown> & { _key?: string };
+
+export function mergeBlocks(current: unknown, incoming: unknown): { merged: Block[]; changed: string[]; added: number } | null {
+  if (!Array.isArray(current) || !Array.isArray(incoming)) return null;
+  if (!current.some((block) => typeof (block as Block)?._key === "string")) return null;
+  const written = incoming as Block[];
+  if (!written.every((block) => block && typeof block === "object")) return null;
+
+  const replaced = new Set<string>();
+  const merged = (current as Block[]).map((block) => {
+    const key = typeof block._key === "string" ? block._key : null;
+    const replacement = key ? written.find((candidate) => candidate._key === key) : undefined;
+    if (!key || !replacement) return block;
+    replaced.add(key);
+    // The stored block first, then the fields the model sent: a partial block keeps the rest.
+    return { ...block, ...replacement };
+  });
+  // A block the page does not have yet (no _key, or a key that is not there) is appended, never
+  // dropped: it is content the model wrote.
+  const appended = written.filter((block) => typeof block._key !== "string" || !replaced.has(block._key));
+  merged.push(...appended);
+
+  const changed = written.filter((block) => typeof block._key === "string" && replaced.has(block._key)).map((block) => block._key as string);
+  return { merged, changed, added: appended.length };
+}
+
+/**
+ * Whether a write is an edit of the page (merge by `_key`) or the page's new content. The model
+ * says so with the tool's own `replaceBlocks`, which EmDash requires for a keyless array
+ * anyway: a keyless edit would be refused, so nothing is guessed from the shape of the array.
+ */
+export function isPageEdit(args: Record<string, unknown>): boolean {
+  if (args.replaceBlocks === true) return false;
+  const data = args.data as Record<string, unknown> | undefined;
+  const blocks = data?.[BLOCKS_FIELD];
+  return Array.isArray(blocks) && blocks.some((block) => typeof (block as Block)?._key === "string");
+}
+
+/** The fields a draft call changed, for the model to read instead of its saved entry. */
+function changedFields(data: Record<string, unknown>): string[] {
+  return Object.keys(data).filter((field) => field !== "_rev");
+}
+
+/**
+ * What the model reads after a write, instead of the whole saved entry. The entire entry was
+ * 5 k tokens of echo for a change of six words, and it invited a loop: rewrite the page, read
+ * the page, rewrite it. The confirmation names what changed and carries the new `_rev`, so the
+ * next call on the same entry still works without reading it again.
+ */
+export function confirmation(name: string, collection: string, saved: { item?: { id?: string; status?: string; data?: Record<string, unknown> }; _rev?: string }, args: Record<string, unknown>, blocks?: { changed: string[]; added: number; replacement?: string[] }): string {
+  const item = saved.item;
+  const title = String(item?.data?.title ?? (args.data as Record<string, unknown> | undefined)?.title ?? args.id ?? "");
+  const fields = args.data && typeof args.data === "object" ? changedFields(args.data as Record<string, unknown>) : [];
+  const parts = [`${name === "content_create" ? "Created" : "Saved"} ${collection} ${item?.id ?? args.id}${title ? ` ("${title}")` : ""}.`];
+  if (fields.length) parts.push(`Fields changed: ${fields.join(", ")}.`);
+  if (blocks?.replacement) {
+    // A replacement is the page's new content: the model needs the keys to edit it next.
+    parts.push(`The page now has these blocks, in this order: ${blocks.replacement.join(", ")}. Everything else was removed.`);
+  } else if (blocks) {
+    const said = blocks.changed.join(", ") || "none";
+    parts.push(`Blocks changed: ${said}${blocks.added ? `, ${blocks.added} new block(s) added` : ""}. Every block you did not name is unchanged.`);
+  }
+  parts.push(`Status: ${item?.status ?? "unchanged"}.${saved._rev ? ` _rev for your next call on this entry: ${saved._rev}` : ""}`);
+  return parts.join(" ");
+}
+
+/** Entries whose content is a blocks field of the page, so a write to them is a block edit. */
+const BLOCKS_FIELD = "content";
+
 // --- The tool loop -------------------------------------------------------------------------
 
 type Complete = Awaited<ReturnType<typeof llmSession>>;
@@ -344,6 +429,13 @@ type Loop = {
    * its entry (a first-build writer): nobody else edits it, so the version check guards nothing.
    */
   freshRev?: boolean;
+  /**
+   * The blocks the model sends are an edit of the page, not the page: merge them into the
+   * entry's current content by `_key`, so everything it did not name is kept. For a loop that
+   * changes part of a page (a chat turn). Never for a writer building the page, which must be
+   * able to drop a section: there the model's array is the page.
+   */
+  editBlocks?: boolean;
 };
 
 /** A photo from a direction's own set, picked by plain word overlap with its tags. */
@@ -500,22 +592,58 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
               }
               args.data = await resolvePhotos(args.data, runPhoto);
             }
-            if (loop.freshRev && call.function.name === "content_update") {
-              const current = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
+            // A page's content is one array of blocks and the site replaces it whole, so the
+            // blocks the model named are merged into the entry's current array here: a block it
+            // did not mention must never be lost (see mergeBlocks). That read is the one a fresh
+            // `_rev` needs too, so it is made once and serves both.
+            let merge: { changed: string[]; added: number; replacement?: string[] } | undefined;
+            const data = args.data as Record<string, unknown> | undefined;
+            const editing = call.function.name === "content_update";
+            const editingBlocks = Boolean(loop.editBlocks) && editing && data && isPageEdit(args);
+            if (editingBlocks || (loop.freshRev && editing)) {
+              const read = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
                 content?: { text?: string }[];
               };
-              const rev = (JSON.parse((current.content ?? []).map((part) => part.text ?? "").join("")) as { _rev?: string })._rev;
-              if (rev) args._rev = rev;
+              const parsed = JSON.parse((read.content ?? []).map((part) => part.text ?? "").join("")) as { item?: { data?: Record<string, unknown> }; _rev?: string };
+              if (parsed._rev) args._rev = parsed._rev;
+              if (editingBlocks) {
+                const outcome = mergeBlocks(parsed.item?.data?.[BLOCKS_FIELD], data![BLOCKS_FIELD]);
+                if (outcome) {
+                  data![BLOCKS_FIELD] = outcome.merged;
+                  merge = { changed: outcome.changed, added: outcome.added };
+                }
+              }
             }
             const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
               content?: { type: string; text?: string }[];
               isError?: boolean;
             };
-            text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-            if (result.isError) text = `Error: ${text}`;
+            const saved = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+            // A page replaced whole (a removal): name the blocks it now has, with the keys the
+            // site gave the keyless ones, or the next edit has nothing to name.
+            if (!result.isError && editing && loop.editBlocks && data && Array.isArray(data[BLOCKS_FIELD]) && !merge) {
+              try {
+                const written = (JSON.parse(saved).item?.data?.[BLOCKS_FIELD] ?? []) as Block[];
+                merge = { changed: [], added: written.length, replacement: written.map((block) => String(block._key ?? block._type ?? "block")) };
+              } catch {
+                merge = undefined;
+              }
+            }
+            if (result.isError) text = `Error: ${saved}`;
             else {
-              const entry = touchedEntry(call.function.name, args, text);
+              const entry = touchedEntry(call.function.name, args, saved);
               if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
+              // A draft write answers with a short confirmation, never the entry it saved; a
+              // read answers with everything it read. See confirmation().
+              if (DRAFT_TOOLS.has(call.function.name)) {
+                try {
+                  text = confirmation(call.function.name, String(args.collection ?? ""), JSON.parse(saved), args, merge);
+                } catch {
+                  text = saved;
+                }
+              } else {
+                text = saved;
+              }
             }
           }
         } catch (error) {
@@ -752,6 +880,18 @@ async function changedSince(database: D1Database, siteId: string, since: number)
   return row?.count ?? 0;
 }
 
+/**
+ * What a chat turn may do that a first-build writer may not: change part of a page. A writer is
+ * told to build the page (and which sections to drop), so telling it that everything it does not
+ * name is kept would contradict its brief. A chat turn only edits, so the blocks it leaves out
+ * are kept for it by lib/webmaster's mergeBlocks.
+ */
+const CHAT_EDITING = `
+
+Changing one thing on a page:
+- Send only the blocks you change, each with the "_key" content_get showed, and only the fields you change on it. Every block you do not name stays exactly as it is, so a headline change is one block, not the whole page.
+- To remove a block, send the page's remaining blocks in order, each without a "_key", and set "replaceBlocks": true: that list is then the page's new content.`;
+
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const started = Date.now();
   await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
@@ -760,14 +900,14 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
     const [{ turn, jwk, toolsFor }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
     const messages: ChatMessage[] = [
-      { role: "system", content: SYSTEM + designSystem(design) },
+      { role: "system", content: SYSTEM + designSystem(design) + CHAT_EDITING },
       ...history.map((m) => ({
         role: m.role,
         content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
       })),
       { role: "user", content: userText },
     ];
-    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: MAX_ROUNDS });
+    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: CHAT_MAX_ROUNDS, editBlocks: true });
     return { turn, jwk, reply: reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot };
   });
 }
@@ -1012,7 +1152,10 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const catalogue = runLoop(turn, {
     label: "catalogue",
     messages: [
-      { role: "system", content: SYSTEM + designSystem(design) + CATALOGUE },
+      // The creative direction is about how the design carries a business (voice, photos, what a
+      // page leads with); the catalogue writes products and questions, so it reads the recipe's
+      // rules for them and not the direction.
+      { role: "system", content: SYSTEM + designSystem(design ? { ...design, direction: null } : null) + CATALOGUE },
       { role: "user", content: `The owner's description:\n${brief}` },
     ],
     tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
