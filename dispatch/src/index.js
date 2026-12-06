@@ -10,10 +10,26 @@
  * When a site has its own domain, HOSTS also holds `canonical:<id>` → that hostname, and the
  * platform address redirects there, so search engines see one site.
  *
+ * Public pages are cached here for visitors (a site's own Worker has no cache in the
+ * namespace): HTML only, for at most PAGE_TTL seconds, never for a signed-in editor, an engine
+ * path or the owner's view in the app (its frame asks with Sec-Fetch-Dest: iframe), so a change
+ * shows at once in the app and reaches visitors within a minute.
+ *
  * Holds no site state and no credentials; the same code for every site.
  */
 const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
 const LOOKUP_TTL = 300;
+const PAGE_TTL = 60;
+const ENGINE = ["/_emdash", "/wh-", "/_image", "/_server-islands"];
+
+/** A visitor's plain page view: the only kind of request answered from the cache. */
+function cacheable(request, url) {
+	if (request.method !== "GET") return false;
+	if (ENGINE.some((prefix) => url.pathname.startsWith(prefix))) return false;
+	if (request.headers.get("sec-fetch-dest") === "iframe" || request.headers.has("authorization")) return false;
+	const cookie = request.headers.get("cookie") ?? "";
+	return !/session|emdash|astro/i.test(cookie);
+}
 
 function notFound() {
 	return new Response(
@@ -34,7 +50,7 @@ async function siteFor(hostname, env) {
 }
 
 export default {
-	async fetch(request, env) {
+	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
 		const site = await siteFor(url.hostname, env);
 		if (!site || !SITE_ID.test(site.id)) return notFound();
@@ -52,8 +68,27 @@ export default {
 		} catch {
 			return notFound();
 		}
+		const cache = caches.default;
+		const useCache = cacheable(request, url);
+		const key = new Request(url.toString(), { method: "GET" });
+		if (useCache) {
+			const hit = await cache.match(key);
+			if (hit) {
+				const response = new Response(hit.body, hit);
+				response.headers.set("cache-control", "no-cache");
+				response.headers.set("x-wh-cache", "HIT");
+				return response;
+			}
+		}
 		try {
-			return await worker.fetch(request);
+			const response = await worker.fetch(request);
+			if (!useCache || response.status !== 200 || response.headers.has("set-cookie") || !(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+			const stored = new Response(response.clone().body, response);
+			stored.headers.set("cache-control", `public, max-age=${PAGE_TTL}`);
+			ctx.waitUntil(cache.put(key, stored));
+			const sent = new Response(response.body, response);
+			sent.headers.set("x-wh-cache", "MISS");
+			return sent;
 		} catch (error) {
 			if (String(error?.message ?? error).startsWith("Worker not found")) return notFound();
 			throw error;

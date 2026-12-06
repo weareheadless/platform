@@ -2,7 +2,7 @@ import { createSiteAction } from "@/app/c/[customerId]/opportunities/site-action
 import { Icon } from "@/components/icon";
 import { RefreshWhile } from "@/components/refresh-while";
 import { STEP_WORDS, type SiteRow } from "@/lib/sites";
-import type { DesignManifest } from "@platform/sites";
+import { siteNames, type DesignManifest } from "@platform/sites";
 
 const ORDER = ["database", "assets", "worker", "first request", "setup", "sign in", "design", "mcp token"];
 
@@ -50,7 +50,7 @@ export function YourSite({ customerId, customerName, site, designs = {} }: { cus
                       {design.ecommerce ? <span className="design-tag">Shop</span> : null}
                     </span>
                     <span className="design-line">{design.tagline}</span>
-                    <a className="design-demo" href={`https://wh-site-demo-${id}.weareheadless.workers.dev`} target="_blank" rel="noreferrer">See it live ↗</a>
+                    <a className="design-demo" href={siteNames(`demo-${id}`).url} target="_blank" rel="noreferrer">See it live ↗</a>
                   </label>
                 ))}
               </div>
