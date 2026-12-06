@@ -3,8 +3,8 @@
 **The product:** someone who is not technical signs up, describes their business, and has a
 real website in about two minutes. They change it by chatting; each change goes live at once and
 can be undone. They pay only for their own domain. One interface, app.weareheadless.com, for
-everything. Current state and the decided architecture (engine/front split, connectors, shared
-Mailflare): `docs/STATUS.md`.
+everything. Current state and the decided architecture (engine/front split, connectors, mail and
+calendar through the owner's Google/Microsoft): `docs/STATUS.md`.
 
 Built in the simplest way that is still clean. Tracked as GitHub milestones and issues in this
 repository.
