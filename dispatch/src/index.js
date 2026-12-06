@@ -52,6 +52,8 @@ async function siteFor(hostname, env) {
 export default {
 	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
+		// The sites domain itself is no site: it points at the product.
+		if (url.hostname === env.SITES_DOMAIN || url.hostname === `www.${env.SITES_DOMAIN}`) return Response.redirect("https://weareheadless.com/", 301);
 		const site = await siteFor(url.hostname, env);
 		if (!site || !SITE_ID.test(site.id)) return notFound();
 

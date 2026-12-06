@@ -4,14 +4,17 @@
  * Workers for Platforms namespace, where the dispatch Worker serves them at their platform
  * address (https://<id>.<SITES_DOMAIN>).
  *
- *   node packages/sites/scripts/migrate-to-namespace.mjs [--release <engine>] [--keep-account] [siteId ...]
+ *   node packages/sites/scripts/migrate-to-namespace.mjs [--release <engine>] [siteId ...]
  *
- * Per site: the same database, bucket and front, uploaded with the given engine (default the
- * current one) into the namespace; the platform address must answer with that engine and front;
- * then the app's record of the site (platform D1 `sites.url`) points at the new address, and the
- * account Worker is deleted (unless --keep-account). Content, media and sessions live
+ * Per site: its database, bucket and front are read; the account Worker is deleted first
+ * (Durable Object namespaces are named after the script, so the two cannot exist side by side;
+ * the site is offline ~20 s, on the workers.dev address being retired); the same database,
+ * bucket and front go into the namespace with the given engine (default the current one), and
+ * the platform address must answer with that engine and front. If that fails, the account
+ * Worker is put back. Then the app's record of the site (platform D1 `sites.url`) points at the
+ * new address. Content, media and sessions live
  * in the site's D1 and R2, so nothing moves but the code. Idempotent: a site already in the
- * namespace is uploaded again and its leftover account Worker removed.
+ * namespace is uploaded again.
  * Needs SITES_DOMAIN set in src/provision.ts and the dispatch Worker deployed with it.
  */
 import { readFileSync } from "node:fs";
@@ -30,8 +33,11 @@ const flag = (name) => {
 	const [, value] = args.splice(at, 2);
 	return value;
 };
-const keepAccount = args.includes("--keep-account") && args.splice(args.indexOf("--keep-account"), 1);
-const store = r2RestStore(account);
+// Release objects are read once for all sites (each site needs the same assets; the API is
+// rate limited at 1200 calls per 5 minutes).
+const rest = r2RestStore(account);
+const objects = new Map();
+const store = { ...rest, get: (key) => (objects.has(key) ? objects.get(key) : (objects.set(key, rest.get(key)), objects.get(key))) };
 const engine = flag("--release") ?? (await currentVersions(store)).version;
 const signingJwk = JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private;
 const all = await listSites(cf);
@@ -63,16 +69,27 @@ for (const { siteId } of sites) {
 		const front = await siteFront(cf, siteId, from);
 		if (!front) throw new Error("no front (a site from before the split)");
 		if (!releases.has(front)) releases.set(front, openRelease(store, engine, front));
-		await uploadSiteScript(cf, await releases.get(front), { siteId, databaseId, placement: "namespace", url: names.url });
-		const status = await serves(names.url, front);
-		await syncSiteSchema(siteId, signingJwk, 90_000, names.url);
-		await cf.call("POST", `/d1/database/${APP_DB}/query`, { sql: "UPDATE sites SET url = ?1 WHERE id = ?2", params: [names.url, siteId] });
-		if (from === "account" && !keepAccount) {
+		const release = await releases.get(front);
+		if (from === "account") {
 			await cf.call("DELETE", `${scriptPath(names.script, "account")}?force=true`).catch((error) => {
 				if (!(error instanceof CloudflareError && error.status === 404)) throw error;
 			});
 		}
-		console.log(`  ${siteId}: ${names.url} (home ${status}, front ${front}) in ${((Date.now() - started) / 1000).toFixed(1)} s${from === "account" && !keepAccount ? "; account Worker deleted" : ""}`);
+		let status;
+		try {
+			await uploadSiteScript(cf, release, { siteId, databaseId, placement: "namespace", url: names.url });
+			status = await serves(names.url, front);
+		} catch (error) {
+			if (from === "account") {
+				await uploadSiteScript(cf, release, { siteId, databaseId, placement: "account", url: names.legacyUrl }).catch((back) => console.log(`  ${siteId}: ROLLBACK FAILED ${back.message}`));
+				onAccount.add(names.script);
+			}
+			throw error;
+		}
+		await syncSiteSchema(siteId, signingJwk, 90_000, names.url);
+		await cf.call("POST", `/d1/database/${APP_DB}/query`, { sql: "UPDATE sites SET url = ?1 WHERE id = ?2", params: [names.url, siteId] });
+		console.log(`  ${siteId}: ${names.url} (home ${status}, front ${front}) in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+		await sleep(4000); // stay under the API's 1200 calls / 5 minutes
 	} catch (error) {
 		failed += 1;
 		console.log(`  ${siteId}: FAILED ${error instanceof Error ? error.message : error}`);

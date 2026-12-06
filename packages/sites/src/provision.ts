@@ -24,7 +24,7 @@ export const SITES_NAMESPACE = "wh-sites";
  * dispatch Worker (its SITES_DOMAIN var must match). null until the domain is chosen: then
  * sites keep their workers.dev address.
  */
-export const SITES_DOMAIN: string | null = null;
+export const SITES_DOMAIN: string | null = "weareheadless.site";
 export type Placement = "namespace" | "account";
 
 /** The API path of a site's Worker script, wherever it lives. */

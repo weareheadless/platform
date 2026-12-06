@@ -19,25 +19,16 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 | Design packs (added) | **Live.** Five designs (atelier, volt, hearth, meridian, prism), picker with thumbnails, "Choose for me". Demos: see "Links". |
 | Engine/front split (added) | **Live on all sites since 2026-12-05.** Engine `f0da73d02f7a`; new sites get front `603f93380940`. Release gate proven both ways. See "Decided architecture". |
 | First-build pipeline (added) | **Live.** Design + creative direction picked in one model call; direction text and its photo set drive writers and look. Measured: physiotherapy 80 s (Meridian), cleaning 126 s (Hearth + cleaning direction); chat change 24-52 s. Target < 2 min. |
-| A3 #32 Custom domains + Workers for Platforms | **Built and proven; cutover waits on the user buying `weareheadless.site`** (still unregistered 2026-12-06; Cloudflare's API can't register). Done: namespace `wh-sites` (trusted); dispatch Worker `wh-dispatch` (`dispatch/`, KV `wh-hosts` b1fc281f…) with visitor page cache (60 s, bypassed for the app frame `Sec-Fetch-Dest: iframe`, editors, engine paths; TTFB 1.09 → 0.19 s on hits); placement-aware provisioning/update-sites/release gate; `migrate-to-namespace.mjs`; `dispatch/setup-zone.mjs`; SiteClock DO replaces the cron (live on all sites, engine `3dc2933aa15d`); custom-domain flow in the app (packages/sites `domains.ts`, app `lib/domain.ts`, migration 0014 applied). Proven: probe `wfp-probe` in the namespace (created 20.8 s, scheduled post published by the clock); a real custom hostname went active in 80 s and served over HTTPS. **Never put the catch-all route `*/*` on weareheadless.com**: zone routes beat Workers Custom Domains; it took the app and marketing site down for ~1 min. Owners' domains live on the sites-only zone. |
+| A3 #32 Custom domains + Workers for Platforms | **Live (2026-12-06).** Every site is a Worker in the `wh-sites` namespace (trusted), served by `wh-dispatch` at `https://<id>.weareheadless.site`; no account `wh-site-*` Workers remain. Sites zone `weareheadless.site` (c77da3a5…, sites only): wildcard + `*.weareheadless.site/*`, Cloudflare for SaaS with fallback origin `domains.weareheadless.site` and catch-all `*/*`; apex → weareheadless.com. Owners' domains: CNAME to `domains.weareheadless.site`, connected from the app's domain panel (paying customers); proven: active in 80 s, HTTPS, platform address 301s to it. Visitor page cache in the dispatcher (60 s; never the app frame, editors, engine paths). Site clock (DO) replaces the cron. Verified after the move: all 31 sites 200 at their new address (`migrate-to-namespace.mjs`), sign-up → site online 26 s → first build 123 s → chat change 28 s → Undo, release gate in the namespace (24 pages identical). **Never put a catch-all route on weareheadless.com** (zone routes beat Workers Custom Domains; it took the app down for ~1 min). |
 | Connectors + owner's Google/Microsoft for mail and calendar (added) | Decided (see architecture). Not started. Google OAuth app verification needs the user and takes weeks: start early. |
 | A3 #33 Search Console + GA4 + CrawlSEO | Not built. Decided: Search Console and GA4 come **through CrawlSEO** (it owns those connections); the app gets one CrawlSEO API connector showing opportunities, analytics, PSI, crawl state. |
 | A3 #23 Shop opt-in | Replaced: designs show products with Stripe Payment Links (`buy_url`); becomes the Stripe connector (owner's account, Stripe Connect). |
 | A3 #24 SSO to the editor | Done (one-time code). Summaries part not built. |
 | B Growth for any site (#1-#3, #6-#18, #20) | Not touched in this track. |
 
-### Cutover to weareheadless.site (once the user has registered it in this Cloudflare account)
-
-1. User: Custom Hostnames on for the weareheadless.site zone (SSL/TLS > Custom Hostnames).
-2. Add the zone to token `weareheadless-sites` (DNS, Workers Routes, SSL and Certificates edit, Zone read), via the account tokens API with site-agent's token (`/SOCIAL/site-agent/.env`), as done for weareheadless.com.
-3. Code: `SITES_DOMAIN = "weareheadless.site"` (packages/sites/src/provision.ts), `SAAS_ZONE_ID = <zone id>` (domains.ts), dispatch var `SITES_DOMAIN`, drop the wfp-probe custom domain route; deploy the dispatcher.
-4. `node dispatch/setup-zone.mjs <zone> weareheadless.site --saas` (wildcard, `*.weareheadless.site/*`, fallback origin `domains.weareheadless.site`, `*/*` — safe on a sites-only zone).
-5. `migrate-to-namespace.mjs` (sites token), retry failures; then rebuild and deploy the app (siteNames().url and new-site placement flip with SITES_DOMAIN).
-6. Check: Fresh Start, demos, `workspace-e2e.mjs` with `SITES_DOMAIN=weareheadless.site`, a custom hostname on a test domain, PSI.
-
 ### Next steps, in the agreed order
 
-1. **Workers for Platforms + custom domains (A3 #32).** Moves sites off the 500-Workers cap (31
+1. ~~**Workers for Platforms + custom domains (A3 #32).**~~ Done 2026-12-06 (see the table). Original plan kept below for reference. Moves sites off the 500-Workers cap (31
    `wh-site-*` Workers today) and gives the plan its product.
    - One dispatch namespace (`wh-sites`), one dispatch Worker routing a hostname to its site
      script; `uploadSiteScript` uploads to
@@ -256,14 +247,15 @@ screenshots for before/after pixel comparisons).
 ## Links
 
 - App: https://app.weareheadless.com
-- Design demos (all on the split): `https://wh-site-demo-<id>.weareheadless.workers.dev` for
+- Design demos (all on the split): `https://demo-<id>.weareheadless.site` for
   atelier, volt, hearth, meridian, prism. Second pages: atelier/volt `/shop`, meridian/prism
   `/contact`, hearth `/visit`.
+- Latest sign-up test (namespace, 2026-12-06): https://clerk-test-bakery-two-935f11.weareheadless.site
 - Pipeline test sites: cleaning (Hearth + direction)
-  https://wh-site-clerk-test-bakery-two-198b01.weareheadless.workers.dev, physiotherapy
-  (Meridian) https://wh-site-clerk-test-bakery-two-90cda6.weareheadless.workers.dev.
+  https://clerk-test-bakery-two-198b01.weareheadless.site, physiotherapy
+  (Meridian) https://clerk-test-bakery-two-90cda6.weareheadless.site.
 - The user's own site (Fresh Start Cleaning, don't delete):
-  https://wh-site-weareheadless-38cc74.weareheadless.workers.dev
+  https://weareheadless-38cc74.weareheadless.site
 
 ## Design packs (live)
 

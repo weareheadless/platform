@@ -7,7 +7,7 @@
 	"workers_dev": false,
 	"dispatch_namespaces": [{ "binding": "SITES", "namespace": "wh-sites" }],
 	"kv_namespaces": [{ "binding": "HOSTS", "id": "b1fc281f374d454fab86853a9da358ad" }],
-	"vars": { "SITES_DOMAIN": "sites.invalid" },
-	"routes": [{ "pattern": "wfp-probe.weareheadless.com", "custom_domain": true }],
+	"vars": { "SITES_DOMAIN": "weareheadless.site" },
+	// Routes on the sites-only zone are set by setup-zone.mjs (wildcard and the SaaS catch-all).
 	"observability": { "enabled": true },
 }

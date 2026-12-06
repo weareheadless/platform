@@ -21,11 +21,11 @@ export const HOSTS_KV = "b1fc281f374d454fab86853a9da358ad";
  * weareheadless.com took the app and the marketing site down (2026-12-06, about a minute).
  * null until the zone exists.
  */
-export const SAAS_ZONE_ID: string | null = null;
+export const SAAS_ZONE_ID: string | null = "c77da3a5e6773b9628cbf085740238cb";
 /** What an owner's CNAME points at: the sites zone's fallback origin. */
 export const DOMAIN_TARGET = "domains.weareheadless.site";
 
-const OURS = ["weareheadless.com", "workers.dev", ...(SITES_DOMAIN ? [SITES_DOMAIN] : [])];
+const OURS = ["weareheadless.com", "weareheadless.site", "workers.dev", ...(SITES_DOMAIN ? [SITES_DOMAIN] : [])];
 
 /** A hostname an owner typed ("https://www.Example.com/about" → "www.example.com"), or an error message. */
 export function normalizeHostname(input: string): { hostname: string } | { error: string } {
