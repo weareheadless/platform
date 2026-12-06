@@ -2,11 +2,12 @@
 /**
  * Point a zone at the dispatch Worker, once.
  *
- *   node dispatch/setup-zone.mjs <zoneId> <domain> [--saas]
+ *   node dispatch/setup-zone.mjs <zoneId> <domain> [--saas] [--no-platform]
  *
  * - `*.<domain>` (proxied wildcard record) and the route `*.<domain>/*` → wh-dispatch: every
- *   site's platform address <id>.<domain>. Hostnames that are Workers Custom Domains (app.,
- *   www., the apex on weareheadless.com) keep their own Worker: custom domains win over routes.
+ *   site's platform address <id>.<domain>.
+ * Use it only on a zone that holds nothing but sites (weareheadless.site): a zone route wins
+ * over Workers Custom Domains, so on weareheadless.com the catch-all took the app down.
  * - --saas (Cloudflare for SaaS must be switched on for the zone first): the fallback origin
  *   `domains.<domain>`, which owners' CNAMEs point at, and the catch-all route `*\/*` that sends
  *   their hostnames to the dispatcher.
@@ -35,8 +36,10 @@ async function route(pattern) {
 	console.log(`route ${pattern}: → ${SCRIPT}`);
 }
 
-await record(`*.${domain}`);
-await route(`*.${domain}/*`);
+if (!flags.includes("--no-platform")) {
+	await record(`*.${domain}`);
+	await route(`*.${domain}/*`);
+}
 if (flags.includes("--saas")) {
 	await record(`domains.${domain}`);
 	await cf.call("PUT", `/zones/${zone}/custom_hostnames/fallback_origin`, { origin: `domains.${domain}` });

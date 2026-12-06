@@ -14,10 +14,16 @@ import { SITE_ID, SITES_DOMAIN } from "./provision.ts";
 
 /** The dispatch Worker's hostname map (dispatch/wrangler.jsonc binds it as HOSTS). */
 export const HOSTS_KV = "b1fc281f374d454fab86853a9da358ad";
-/** The zone with Cloudflare for SaaS switched on; null until it is (the API refuses before). */
+/**
+ * The sites zone (weareheadless.site), with Cloudflare for SaaS: owners' hostnames are its
+ * custom hostnames and its catch-all route `*\/*` sends them to the dispatcher. It must be a
+ * zone used only by sites: a zone route wins over Workers Custom Domains, so a catch-all on
+ * weareheadless.com took the app and the marketing site down (2026-12-06, about a minute).
+ * null until the zone exists.
+ */
 export const SAAS_ZONE_ID: string | null = null;
-/** What an owner's CNAME points at: the zone's fallback origin. */
-export const DOMAIN_TARGET = SITES_DOMAIN ? `domains.${SITES_DOMAIN}` : null;
+/** What an owner's CNAME points at: the sites zone's fallback origin. */
+export const DOMAIN_TARGET = "domains.weareheadless.site";
 
 const OURS = ["weareheadless.com", "workers.dev", ...(SITES_DOMAIN ? [SITES_DOMAIN] : [])];
 
@@ -37,17 +43,20 @@ export function normalizeHostname(input: string): { hostname: string } | { error
 	return { hostname };
 }
 
+/** KV's API finds "canonical:<id>" only with the colon as is (an encoded one misses on reads). */
+const keyPath = (key: string) => encodeURIComponent(key).replace(/%3A/gi, ":");
+
 async function kvGet(cf: Cloudflare, key: string): Promise<string | null> {
 	try {
-		return await cf.call<string>("GET", `/storage/kv/namespaces/${HOSTS_KV}/values/${encodeURIComponent(key)}`);
+		return await cf.call<string>("GET", `/storage/kv/namespaces/${HOSTS_KV}/values/${keyPath(key)}`);
 	} catch (error) {
 		if (error instanceof CloudflareError && error.status === 404) return null;
 		throw error;
 	}
 }
-const kvPut = (cf: Cloudflare, key: string, value: string) => cf.call("PUT", `/storage/kv/namespaces/${HOSTS_KV}/values/${encodeURIComponent(key)}`, value, { "content-type": "text/plain" });
+const kvPut = (cf: Cloudflare, key: string, value: string) => cf.call("PUT", `/storage/kv/namespaces/${HOSTS_KV}/values/${keyPath(key)}`, value, { "content-type": "text/plain" });
 const kvDelete = (cf: Cloudflare, key: string) =>
-	cf.call("DELETE", `/storage/kv/namespaces/${HOSTS_KV}/values/${encodeURIComponent(key)}`).catch((error) => {
+	cf.call("DELETE", `/storage/kv/namespaces/${HOSTS_KV}/values/${keyPath(key)}`).catch((error) => {
 		if (!(error instanceof CloudflareError && error.status === 404)) throw error;
 	});
 
@@ -75,7 +84,7 @@ type CustomHostname = {
 function stateOf(found: CustomHostname): DomainState {
 	const sslActive = found.ssl?.status === "active";
 	const active = found.status === "active" && sslActive;
-	const records: DnsRecord[] = [{ type: "CNAME", name: found.hostname, value: DOMAIN_TARGET ?? "", why: "Points your domain at your site." }];
+	const records: DnsRecord[] = [{ type: "CNAME", name: found.hostname, value: DOMAIN_TARGET, why: "Points your domain at your site." }];
 	if (!active && found.ownership_verification?.name && found.status !== "active") {
 		records.push({ type: "TXT", name: found.ownership_verification.name, value: found.ownership_verification.value ?? "", why: "Proves the domain is yours (only needed if the CNAME can't be added yet)." });
 	}
