@@ -28,8 +28,12 @@ import { createSite, deleteSite, exportSql, findDatabase, sitePlacement, siteFro
 import { openRelease } from "../src/release.ts";
 import { account, bucket, readAssets, readModules, withoutFiles } from "./build-store.mjs";
 
-/** The content contracts this engine serves (site/src/pages/wh-content-v1.ts). */
-const CONTRACTS = ["content-v1"];
+/**
+ * The content contracts this engine serves. A front names the one it reads, and openRelease
+ * pairs them only when they match (packages/sites/src/release.ts). v2 adds locale-aware,
+ * filtered and paged reads; v1 keeps answering exactly as before.
+ */
+const CONTRACTS = ["content-v1", "content-v2"];
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {

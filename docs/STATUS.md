@@ -110,6 +110,13 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
 1. **Content v1** (engine → front): `site` (settings + named menus), `entry(collection, slug)`,
    `entries(collection, limit, order)`; published content only, plain JSON; media addresses under
    `/_emdash/api/media/file/`. `site/src/pages/wh-content-v1.ts`.
+   **Content v2** sits beside it and answers the same plus locale (`en`/`es`), field filters,
+   ordering and cursor pages, for the structured collections an external pipeline writes
+   (`listings`, `places`, `signals`, `lists`, `datasets`). `site/src/pages/wh-content-v2.ts`;
+   the front's client is `front/src/kit/content-v2.ts` (`emdash/content-v2`). An engine release
+   lists both (`contracts: ["content-v1","content-v2"]`), so a v1 front still pairs. Sites are
+   bilingual: Astro i18n, default `en` unprefixed, `es` under `/es`, `es` falls back to `en`.
+   The pipeline import contract (REST writes, media, a narrow token) is `docs/CONTENT-V2.md`.
 2. **Events v1** (front → engine → hub): form submitted, booking requested, order paid… one
    endpoint; the engine stores the submission in the owner's content first, then passes it on.
 3. **Connector abilities** (rule → connector): each action/source declares a typed input, e.g.
@@ -307,18 +314,22 @@ GSAP + Lenis), `pack.json` (starter pages, menus, theme, entries; built by `make
   `src/worker.ts` (EmDash Worker + setup guard + admin branding), `src/auth/*` (platform ES256
   token or the site's session cookie; `wh-sso`), `src/media/unsplash.ts` (provider "unsplash":
   base URL in `meta.raw`), `src/pages/wh-content-v1.ts` (the content contract),
+  `src/pages/wh-content-v2.ts` (locale/filter/page reads, beside v1),
   `wh-schema-sync.ts` (schema-only additive sync), `wh-apply-design.ts`, `src/designs.ts`.
 - **Front** `front/` (the owner's public site): `src/pages`, `layouts/Base.astro`,
   `components/`, `designs/`, `kit/` (the front's `emdash`, `emdash/ui`, `emdash/page`: data over
   the contract via `engine.ts` / `siteOnce`, EmDash 1.7.0's Portable Text renderers in `kit/pt`,
   `Head.astro` = EmDash's SEO head, `Image.astro` + `media.ts` incl. the engine's `/_image` for the
-  site's own photos). `front/scripts/link-deps.sh` links `site/node_modules` (shared install).
+  site's own photos; `kit/content-v2.ts` is content contract v2, imported as
+  `emdash/content-v2`). `front/scripts/link-deps.sh` links `site/node_modules` (shared install).
 - **Composition** `compose/main.mjs` (routes engine paths, stamps `x-wh-engine`/`x-wh-front`).
 - **Provisioning** `packages/sites/`: `src/release.ts` (`openRelease(store, engine?, front?)`,
   `frontFingerprint`, `currentVersions`), `src/provision.ts` (`uploadSiteScript` with
   `FRONT_VERSION`/`ENGINE_VERSION` bindings, `siteFront`, `createSite`, `syncSiteSchema`,
-  `applyDesign`, `siteApi`, `mintMcpToken`, `deleteSite`), scripts `release.mjs` (engine + gate),
-  `release-front.mjs`, `update-sites.mjs`, `create-site.mjs`, `build-store.mjs`.
+  `applyDesign`, `siteApi`, `mintMcpToken`, `mintPipelineToken`, `deleteSite`), scripts
+  `release.mjs` (engine + gate),
+  `release-front.mjs`, `update-sites.mjs`, `create-site.mjs`, `mint-pipeline-token.mjs`,
+  `build-store.mjs`.
 - **App** `apps/web/` (Next 16.3 on OpenNext / Workers): `lib/sites.ts` (creation, `pickDesign`,
   `readDesigns`), `lib/webmaster.ts` (`runLoop`, `webmasterTurn`, `firstBuildTurn`, photo
   resolution), `lib/photos.ts`, `lib/llm.ts` (chain OPENCODE → COMMANDCODE → OPENROUTER, DeepSeek
@@ -339,7 +350,12 @@ set -a; . /SOCIAL/configs/cloudflare.env; set +a
 PLATFORM_SIGNING_KEY_FILE=/home/admin/.platform-site-signing-key.json node packages/sites/scripts/release.mjs   # [--no-promote] [--canary split-b] [--no-gate]
 set -a; . /SOCIAL/configs/cloudflare-sites.env; set +a
 PLATFORM_SIGNING_KEY_FILE=/home/admin/.platform-site-signing-key.json node packages/sites/scripts/update-sites.mjs [siteId ...]
-#   read every FAILED line; a site right after upload may answer with the old version for ~20 s
+#   read every FAILED line; update-sites waits for the new engine before the schema sync, since a
+#   site right after upload answers with the old version for ~20 s and the old seed would apply
+
+# One site's content pipeline token (content/media read+write only); written to the file, mode 0600
+PLATFORM_SIGNING_KEY_FILE=/home/admin/.platform-site-signing-key.json node packages/sites/scripts/mint-pipeline-token.mjs <siteId> <tokenFile> [--name <label>]
+#   what to call with it: docs/CONTENT-V2.md
 
 # Front change (designs, layout, rendering): a new front version; no site changes by itself
 cd front && sh scripts/link-deps.sh && npx astro build && cd ..

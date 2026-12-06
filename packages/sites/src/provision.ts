@@ -309,12 +309,38 @@ export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, 
 	return (body.data ?? body) as T;
 }
 
+/**
+ * What a content pipeline's token may do: read and write content and media, nothing else.
+ * No schema, menus, settings, taxonomies or MCP: a pipeline writes entries and pictures.
+ * Content write implies menus/taxonomies at the site's middleware, so those two are granted
+ * implicitly; this list keeps the token to the content domain.
+ */
+export const PIPELINE_SCOPES = ["content:read", "content:write", "media:read", "media:write"];
+
 export async function mintMcpToken(siteId: string, jwk: SigningJwk, url = siteNames(siteId).url): Promise<string> {
 	const created = await siteApi<{ token?: string }>(
 		siteId,
 		jwk,
 		"/_emdash/api/admin/api-tokens",
 		{ method: "POST", body: JSON.stringify({ name: "weareheadless webmaster", scopes: WEBMASTER_SCOPES }) },
+		url,
+	);
+	if (!created.token) throw new Error("the site returned no API token");
+	return created.token;
+}
+
+/**
+ * A token for an external content pipeline (a CrawlSEO sync, a crawler, an import): read and
+ * write content and media on this one site, and nothing else. Minted by the platform, shown
+ * once; the caller writes it where the pipeline keeps its credentials, never in this repo.
+ * The import contract it drives is docs/CONTENT-V2.md.
+ */
+export async function mintPipelineToken(siteId: string, jwk: SigningJwk, name = "content pipeline", url = siteNames(siteId).url): Promise<string> {
+	const created = await siteApi<{ token?: string }>(
+		siteId,
+		jwk,
+		"/_emdash/api/admin/api-tokens",
+		{ method: "POST", body: JSON.stringify({ name, scopes: PIPELINE_SCOPES }) },
 		url,
 	);
 	if (!created.token) throw new Error("the site returned no API token");

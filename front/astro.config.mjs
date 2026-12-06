@@ -38,6 +38,10 @@ export default defineConfig({
 				{ find: /^emdash$/, replacement: kit("emdash.ts") },
 				{ find: /^emdash\/ui$/, replacement: kit("ui.ts") },
 				{ find: /^emdash\/page$/, replacement: kit("page.ts") },
+				// Content contract v2 (locale-aware, filtered reads). A design imports this
+				// explicitly; the "emdash" above stays on v1, so nothing changes for a page
+				// that does not ask for it.
+				{ find: /^emdash\/content-v2$/, replacement: kit("content-v2.ts") },
 			],
 		},
 		css: { lightningcss: { exclude: Features.LightDark } },

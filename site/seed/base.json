@@ -1228,6 +1228,500 @@
 					"required": true
 				}
 			]
+		},
+		{
+			"slug": "listings",
+			"label": "Listings",
+			"labelSingular": "Listing",
+			"description": "Structured properties, units or offers. Written by an external pipeline through the site API; translatable text only.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"hidden": true,
+			"titleField": "title",
+			"dateField": "updated_from_source_at",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "summary",
+					"label": "Summary",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "source_id",
+					"label": "External id (idempotency key)",
+					"type": "string",
+					"unique": true,
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "town",
+					"label": "Town",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "town_slug",
+					"label": "Town slug",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "neighbourhood",
+					"label": "Neighbourhood",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "lat",
+					"label": "Latitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "lng",
+					"label": "Longitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "price_from",
+					"label": "Price from",
+					"type": "number",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "price_to",
+					"label": "Price to",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "currency",
+					"label": "Currency",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"USD",
+							"MXN",
+							"CAD",
+							"EUR"
+						]
+					}
+				},
+				{
+					"slug": "price_sheet_date",
+					"label": "Price sheet date",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "size_m2_min",
+					"label": "Size, min m²",
+					"type": "number",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "size_m2_max",
+					"label": "Size, max m²",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "bedrooms_min",
+					"label": "Bedrooms, min",
+					"type": "integer",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "bedrooms_max",
+					"label": "Bedrooms, max",
+					"type": "integer",
+					"translatable": false
+				},
+				{
+					"slug": "property_types",
+					"label": "Property types",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "delivery_status",
+					"label": "Delivery status",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"ready",
+							"under_construction",
+							"presale",
+							"unknown"
+						]
+					}
+				},
+				{
+					"slug": "delivery_date",
+					"label": "Delivery date",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "sold_pct",
+					"label": "Sold, percent",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "total_units",
+					"label": "Total units",
+					"type": "integer",
+					"translatable": false
+				},
+				{
+					"slug": "developer",
+					"label": "Developer",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "freshness",
+					"label": "Freshness",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"fresh",
+							"stale",
+							"expired"
+						]
+					}
+				},
+				{
+					"slug": "freshness_as_of",
+					"label": "Freshness as of",
+					"type": "datetime",
+					"translatable": false
+				},
+				{
+					"slug": "price_per_sqm",
+					"label": "Price per m² (by currency)",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "price_history",
+					"label": "Price history",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "construction",
+					"label": "Construction",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "amenities",
+					"label": "Amenities",
+					"type": "json",
+					"translatable": true
+				},
+				{
+					"slug": "pois",
+					"label": "Points of interest",
+					"type": "json",
+					"translatable": true
+				},
+				{
+					"slug": "brief",
+					"label": "Brief",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "memo",
+					"label": "Memo",
+					"type": "portableText",
+					"translatable": true
+				},
+				{
+					"slug": "verdict",
+					"label": "Verdict",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "rating",
+					"label": "Rating",
+					"type": "string",
+					"translatable": true
+				},
+				{
+					"slug": "gallery",
+					"label": "Gallery",
+					"type": "repeater",
+					"translatable": true,
+					"validation": {
+						"subFields": [
+							{
+								"slug": "image",
+								"label": "Image",
+								"type": "image"
+							},
+							{
+								"slug": "caption",
+								"label": "Caption",
+								"type": "string"
+							}
+						]
+					}
+				},
+				{
+					"slug": "cover",
+					"label": "Cover image",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "updated_from_source_at",
+					"label": "Updated from source at",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "places",
+			"label": "Places",
+			"labelSingular": "Place",
+			"description": "Towns, neighbourhoods and areas a site talks about. Facts are place data, not prose.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"hidden": true,
+			"titleField": "title",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "summary",
+					"label": "Summary",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "town_slug",
+					"label": "Town slug (the slug key is the place)",
+					"type": "string",
+					"unique": true,
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "facts",
+					"label": "Facts",
+					"type": "json",
+					"translatable": true
+				},
+				{
+					"slug": "cover",
+					"label": "Cover image",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "bounds",
+					"label": "Bounds",
+					"type": "json",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "signals",
+			"label": "Signals",
+			"labelSingular": "Signal",
+			"description": "Events worth showing: a price change, new stock, a promotion, a construction milestone.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"hidden": true,
+			"titleField": "headline",
+			"dateField": "at",
+			"fields": [
+				{
+					"slug": "source_id",
+					"label": "External id (idempotency key)",
+					"type": "string",
+					"required": true,
+					"unique": true,
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "headline",
+					"label": "Headline",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "category",
+					"label": "Category",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"price",
+							"inventory",
+							"promo",
+							"construction",
+							"financing",
+							"delivery",
+							"media"
+						]
+					}
+				},
+				{
+					"slug": "town_slug",
+					"label": "Town slug",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "listing_source_id",
+					"label": "Listing external id",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "at",
+					"label": "At",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "deltas",
+					"label": "Deltas",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "image",
+					"label": "Image",
+					"type": "image",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "lists",
+			"label": "Lists",
+			"labelSingular": "List",
+			"description": "Saved selections: a shortlist, a comparison set, a curated guide.",
+			"supports": [
+				"drafts",
+				"revisions"
+			],
+			"hidden": true,
+			"titleField": "title",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "summary",
+					"label": "Summary",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "criteria",
+					"label": "Criteria",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "cover",
+					"label": "Cover image",
+					"type": "image",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "datasets",
+			"label": "Datasets",
+			"labelSingular": "Dataset",
+			"description": "Site-level JSON snapshots keyed by slug (an exchange-rate table, for example).",
+			"supports": [
+				"drafts",
+				"revisions"
+			],
+			"hidden": true,
+			"titleField": "title",
+			"dateField": "as_of",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "data",
+					"label": "Data",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "as_of",
+					"label": "As of",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				}
+			]
 		}
 	],
 	"menus": [
