@@ -250,10 +250,6 @@ screenshots for before/after pixel comparisons).
 - Design demos (all on the split): `https://demo-<id>.weareheadless.site` for
   atelier, volt, hearth, meridian, prism. Second pages: atelier/volt `/shop`, meridian/prism
   `/contact`, hearth `/visit`.
-- Latest sign-up test (namespace, 2026-12-06): https://clerk-test-bakery-two-935f11.weareheadless.site
-- Pipeline test sites: cleaning (Hearth + direction)
-  https://clerk-test-bakery-two-198b01.weareheadless.site, physiotherapy
-  (Meridian) https://clerk-test-bakery-two-90cda6.weareheadless.site.
 - The user's own site (Fresh Start Cleaning, don't delete):
   https://weareheadless-38cc74.weareheadless.site
 
@@ -382,17 +378,18 @@ resolves): `workspace-e2e.mjs`, `visual-snap.mjs`, `design-shots.mjs` (`BASE=`),
   it works, What's included, Questions, Contact; footer columns Cleaning / Fresh Start Cleaning /
   Get in touch). No phone or email was invented. Check them with the owner.
 
-## Sites (31 `wh-site-*` Workers)
+## Sites (7 Workers in the wh-sites namespace, cleaned 2026-12-06)
 
-- **Don't delete:** `weareheadless-38cc74` (the user's Fresh Start Cleaning).
-- Disposable: `demo-<design>` ×5, `split-a`, `split-b` (release-gate canary: keep it on the split
-  with a front), `proof-a`, `proof-c`, `wh-test-bakery`, `wh-test-florist`, `wh-test-fleurs`,
-  `wh-test-surf`, `clerk-test-bakery-e7b08d` (Stripe customer), `-eda2e9` (active test
-  subscription), `clerk-test-cleaning-5e2be6`, and the pipeline runs `clerk-test-bakery-two-*`
-  (152e46, 1967b5, 198b01, 20744b, 241f91, 4c9ecf, 50325f, 5739c1, 90cda6, ccabc3, dbccaa, e61cf3,
-  fd00cd). `rel-f674904fdd0a` is a leftover release snapshot site: delete it.
-- Fronts in use: most sites `39e70e0e335c`; `e61cf3` and `demo-hearth` `7615a268e1c2`; new sites
-  `603f93380940`. Engine everywhere `f0da73d02f7a`.
+- **Don't delete:** `weareheadless-38cc74` (the user's Fresh Start Cleaning, rebuilt with the
+  pipeline 2026-12-06: Hearth + cleaning-service).
+- Kept on purpose: `demo-<design>` ×5 (the picker's "See it live" links), `split-b` (release-gate
+  canary: keep it on the split with a front).
+- Everything else is test residue and is deleted: `packages/sites/scripts/delete-sites.mjs <id ...>`
+  (Worker, D1, bucket, app rows, snapshot files; refuses anything not matching the disposable
+  prefixes clerk-test-/wh-test-/proof-/split-a/wfp-probe/rel-) and `--orphans` (databases and
+  buckets without a Worker, e.g. a release snapshot whose cleanup hit the rate limit).
+  `workspace-e2e.mjs` deletes its own site after the run unless `KEEP=1`. Mind the API limit
+  (1200 calls / 5 min) on bulk deletes.
 
 ## Known gaps
 
