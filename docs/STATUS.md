@@ -19,7 +19,7 @@ the update architecture and connectors. Where each stands:
 | A3 #33 Search Console + GA4 + CrawlSEO | Not built. Decided: Search Console and GA4 are connected **through CrawlSEO** (it owns those connections); the app gets one CrawlSEO API connector and shows its data: opportunities, analytics, PSI results, crawl state. No direct Google connection in the app. |
 | A3 #23 Shop opt-in | Replaced: design packs show products with Stripe Payment Links (`buy_url`); becomes the Stripe connector (owner's account, Stripe Connect). |
 | A3 #24 SSO to the editor | Done (one-time code). Summaries part not built. |
-| Design packs (added) | Five designs merged on main; platform side committed. **Not released, not deployed** (see "To ship"). |
+| Design packs (added) | **Shipped 2026-12-05**: release `dab50489c42a` promoted, 19 sites updated (no failures), thumbnails, migration 0012, app deployed. E2E: sign-up → Hearth bakery 120-133 s, Volt shop 97 s; chat change + Undo verified on Hearth. PSI mobile: Hearth 98 (CLS 0), Volt 98 (**CLS 0.067**, fix). One chat turn hung with no reply (user message saved, none written; not reproduced). `/c/<id>/opportunities` redirect loop for new customers. |
 | Workers for Platforms | User subscribed 2026-12-05; migration starts with step 3. |
 | Update architecture (added) | Decided; prototype proven on branch `spike/engine-site-split`. Not built for real. |
 | Connectors + shared Mailflare (added) | Decided. Not started. |
@@ -115,7 +115,11 @@ version). Known limits to design for: **no cron triggers on namespaced Workers**
 scheduled publishing uses one; use Durable Object alarms), **`caches.default` disabled** (plan HTML
 caching another way), no gradual deployments (fine: all-at-once versions).
 
-## Design packs (merged on main, NOT yet released to customer sites or deployed)
+**Lost to the pre-fix menu reset:** Fresh Start (`weareheadless-38cc74`) menus were reset to the
+template's at 17:21 UTC 2026-12-05 (before `0f6abfa`); its only snapshot (17:49) is after that.
+Demo volt/hearth/meridian menus restored by re-applying their designs.
+
+## Design packs (shipped 2026-12-05, release `dab50489c42a`)
 
 The user's ask: first builds must be fast AND wow. Decision: one engine, several fully designed
 "design packs"; each is designed in advance (layout, effects, starter content, a recipe the AI
