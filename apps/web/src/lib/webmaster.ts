@@ -6,6 +6,7 @@
  * it touched, so the owner sees the change on their site at once. Undo restores that
  * snapshot. Publishing, deleting, scheduling and schema changes are never offered to the model.
  */
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
@@ -598,6 +599,30 @@ async function resolvePhotos(value: unknown, runPhoto: RunPhoto): Promise<unknow
   return Object.fromEntries(entries);
 }
 
+/**
+ * resolvePhotos for a group writer, best effort: an image the photo library refuses is left out of
+ * its block, so mergeBlocks keeps the image the page already has. A group writer has already
+ * written its whole group and cannot retry a single field the way the single writer does, so one
+ * unavailable photo must never cost its text.
+ */
+export async function resolvePhotosBestEffort(value: unknown, runPhoto: RunPhoto): Promise<unknown> {
+  if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotosBestEffort(item, runPhoto)));
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (typeof record.photo_id === "string" && keys.every((key) => key === "photo_id" || key === "alt")) {
+    try {
+      const used = await runPhoto("photo_use", { photo_id: record.photo_id, alt: record.alt ?? "" });
+      if (used.text.startsWith("Error")) return undefined;
+      return (JSON.parse(used.text) as { image_field_value: unknown }).image_field_value;
+    } catch {
+      return undefined;
+    }
+  }
+  const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotosBestEffort(record[key], runPhoto)] as const));
+  return Object.fromEntries(entries.filter(([, item]) => item !== undefined));
+}
+
 async function recordUsage(database: D1Database, site: SiteRow, answer: { usage: { prompt_tokens: number; completion_tokens: number; cost?: number } | null; provider: string; model: string }) {
   if (!answer.usage) return;
   await database
@@ -902,6 +927,22 @@ async function goLive(database: D1Database, site: SiteRow, jwk: SigningJwk, turn
   }
 }
 
+/**
+ * Run work after the response has been sent, through the Worker's waitUntil, so a slow or
+ * rate-limited photo-download flush never holds a turn open. Without a Worker context (a test, a
+ * plain call) the work is left to run on its own; either way its failure never reaches the turn.
+ */
+async function afterResponse(work: Promise<unknown>): Promise<void> {
+  const settled = work.catch((error) => console.error("[webmaster] background work", error));
+  try {
+    const { ctx } = await getCloudflareContext({ async: true });
+    ctx.waitUntil(settled);
+  } catch (error) {
+    console.error("[webmaster] could not schedule background work", error);
+    void settled;
+  }
+}
+
 async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string, author: string, snapshot: Promise<string | null>, askedId: string | null = null) {
   // The reply must be stored even if publishing or the snapshot fails: a stored user message
   // with no answer is the one thing that leaves the chat stuck. So it is saved first, without
@@ -921,8 +962,9 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
     const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
     for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
     await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
-    // Unsplash asks that a chosen photo's download be pinged: send what this turn queued, now.
-    await flushPhotoDownloads(database).catch(() => undefined);
+    // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
+    // response, so a slow or rate-limited library never holds the turn open.
+    await afterResponse(flushPhotoDownloads(database));
     if (!entries.length || !messageId) return;
     const cards = await withTimeout(
       Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
@@ -1214,8 +1256,8 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
     );
   }
   // The build's writers (the home page's parallel groups among them) queued a download
-  // notification per photo they chose; send them now, whatever path the build took.
-  await flushPhotoDownloads(database).catch(() => undefined);
+  // notification per photo they chose; send them after the response, whatever path the build took.
+  await afterResponse(flushPhotoDownloads(database));
 }
 
 async function buildFirstVersion(database: D1Database, site: SiteRow, brief: string, author: string, started: number, deadline: number, asked: string): Promise<void> {
@@ -1473,12 +1515,12 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
             groupBlocks = fillEmptyImages(groupBlocks, turn.photoSet, turn.usedPhotos, "") as PageBlocks;
             groupBlocks = (await resolvePhotoKeywords(groupBlocks, turn.photoSet, turn.usedPhotos, turn.database, turn.site.id)) as PageBlocks;
           }
-          groupBlocks = (await resolvePhotos(groupBlocks, turn.runPhoto)) as PageBlocks;
+          // Best effort: a photo the library refuses is left out of its block, and mergeBlocks
+          // keeps the page's own image, so one unavailable photo never costs this writer's text.
+          groupBlocks = (await resolvePhotosBestEffort(groupBlocks, turn.runPhoto)) as PageBlocks;
         } catch (error) {
-          // A photo the writer named but the library refused: leave this group as it was.
           console.error(`[webmaster] ${site.id} write ${slug} ${label} photos`, error);
-          failed.push(label);
-          continue;
+          groupBlocks = outcome.blocks;
         }
         kept.push(...groupBlocks);
         outcome.removed.forEach((key) => removeKeys.add(key));

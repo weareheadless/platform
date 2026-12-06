@@ -200,6 +200,27 @@ describe("download notifications", () => {
     allow = true;
     expect(await flushPhotoDownloads(database, deliver)).toEqual({ sent: 1, queued: 0 });
   });
+
+  it("aborts the rest of the batch when the library rate-limits, leaving them queued", async () => {
+    const fake = db() as unknown as FakeD1;
+    const database = fake as unknown as D1Database;
+    await enqueuePhotoDownload(database, "site-1", "p1", "u1");
+    await enqueuePhotoDownload(database, "site-1", "p2", "u2");
+    await enqueuePhotoDownload(database, "site-1", "p3", "u3");
+    // The first entry is refused for the rate limit; the other two only answer if not aborted.
+    const deliver: DownloadDeliver = (_key, url, signal) =>
+      url === "u1"
+        ? Promise.resolve({ ok: false, error: "HTTP 429", rateLimited: true })
+        : new Promise((resolve) => {
+            const timer = setTimeout(() => resolve({ ok: true }), 2000);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              resolve({ ok: false, error: "aborted" });
+            });
+          });
+    expect(await flushPhotoDownloads(database, deliver)).toEqual({ sent: 0, queued: 3 });
+    expect([...fake.downloads.values()].every((entry) => entry.status === "queued")).toBe(true);
+  });
 });
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mergeBlocks, partitionSections, validateSectionGroup } from "../src/lib/webmaster";
+import { mergeBlocks, partitionSections, resolvePhotosBestEffort, validateSectionGroup } from "../src/lib/webmaster";
 
 /**
  * The home page's sections are split into contiguous groups and written by parallel writers, then
@@ -102,6 +102,32 @@ describe("checking one writer's group", () => {
   it("refuses a new section with no _type, and a reply that is not a list", () => {
     expect(validateSectionGroup(group, [...group, { _key: "products" }], pageKeys)).toHaveProperty("error");
     expect(validateSectionGroup(group, "not a list", pageKeys)).toHaveProperty("error");
+  });
+});
+
+/**
+ * A group writer has written its whole group and cannot retry one field, so a photo the library
+ * refuses must leave that image out of its block (mergeBlocks then keeps the page's own image),
+ * never cost the group's text. The single writer instead gets the error and retries.
+ */
+describe("a group's photos, resolved best effort", () => {
+  const blocks = [
+    { _key: "hearth-hero", _type: "hearth_hero", _version: 1, headline: "Country loaves and rye", image: { photo_id: "p1", alt: "A loaf" } },
+    { _key: "hearth-deck", _type: "hearth_deck", _version: 1, headline: "Today, on the counter" },
+  ];
+
+  it("keeps the writer's text and drops only the image the library refused", async () => {
+    const runPhoto = Object.assign(async () => ({ text: "Error: photos are unavailable right now (the photo library's hourly limit is reached)." }), { unavailable: false });
+    const out = (await resolvePhotosBestEffort(blocks, runPhoto)) as Record<string, unknown>[];
+    expect(out[0]).toEqual({ _key: "hearth-hero", _type: "hearth_hero", _version: 1, headline: "Country loaves and rye" });
+    expect(out[1]).toEqual(blocks[1]);
+  });
+
+  it("puts the photo's value in when the library answers", async () => {
+    const runPhoto = Object.assign(async () => ({ text: JSON.stringify({ image_field_value: { provider: "unsplash", id: "p1", meta: { photographer: "Ada" } } }) }), { unavailable: false });
+    const out = (await resolvePhotosBestEffort(blocks, runPhoto)) as Record<string, unknown>[];
+    expect((out[0]!.image as { id: string }).id).toBe("p1");
+    expect(out[0]!.headline).toBe("Country loaves and rye");
   });
 });
 

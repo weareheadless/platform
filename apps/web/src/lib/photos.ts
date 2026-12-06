@@ -323,12 +323,18 @@ export async function matchCatalog(database: D1Database, query: string, limit = 
 
 // --- Download notifications ------------------------------------------------------------------
 
-export type DownloadDeliver = (key: string, url: string) => Promise<{ ok: boolean; error?: string }>;
+/** How long one download ping may take: it records the use, it never holds a turn. */
+export const PHOTO_DOWNLOAD_TIMEOUT_MS = 5_000;
 
-async function deliverDownload(key: string, url: string): Promise<{ ok: boolean; error?: string }> {
+export type DownloadDeliver = (key: string, url: string, signal?: AbortSignal) => Promise<{ ok: boolean; error?: string; rateLimited?: boolean }>;
+
+async function deliverDownload(key: string, url: string, signal?: AbortSignal): Promise<{ ok: boolean; error?: string; rateLimited?: boolean }> {
+  const timeout = AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { headers: { authorization: `Client-ID ${key}` } });
-    return response.ok ? { ok: true } : { ok: false, error: `HTTP ${response.status}` };
+    const response = await fetch(url, { headers: { authorization: `Client-ID ${key}` }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (response.ok) return { ok: true };
+    // 403/429 is the library refusing for its rate limit: the caller stops the batch.
+    return { ok: false, error: `HTTP ${response.status}`, rateLimited: response.status === 403 || response.status === 429 };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
@@ -352,24 +358,32 @@ export async function enqueuePhotoDownload(database: D1Database, siteId: string,
  * send stays queued for flushPhotoDownloads.
  */
 async function sendQueuedNow(database: D1Database, key: string, siteId: string, photoId: string, deliver: DownloadDeliver): Promise<void> {
-  const queued = await row<{ id: string; download_location: string }>(
-    database,
-    "SELECT id, download_location FROM photo_downloads WHERE site_id = ?1 AND photo_id = ?2 AND status = 'queued' LIMIT 1",
-    siteId,
-    photoId,
-  );
-  if (!queued) return;
-  const outcome = await deliver(key, queued.download_location);
-  await database
-    .prepare("UPDATE photo_downloads SET status = ?2, attempts = attempts + 1, error = ?3, updated_at = ?4 WHERE id = ?1")
-    .bind(queued.id, outcome.ok ? "sent" : "queued", outcome.ok ? null : outcome.error ?? "not sent", iso())
-    .run();
+  try {
+    const queued = await row<{ id: string; download_location: string }>(
+      database,
+      "SELECT id, download_location FROM photo_downloads WHERE site_id = ?1 AND photo_id = ?2 AND status = 'queued' LIMIT 1",
+      siteId,
+      photoId,
+    );
+    if (!queued) return;
+    // Bounded to five seconds, and never thrown into the turn: a ping that does not answer stays
+    // queued for flushPhotoDownloads.
+    const outcome = await deliver(key, queued.download_location, AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS));
+    await database
+      .prepare("UPDATE photo_downloads SET status = ?2, attempts = attempts + 1, error = ?3, updated_at = ?4 WHERE id = ?1")
+      .bind(queued.id, outcome.ok ? "sent" : "queued", outcome.ok ? null : outcome.error ?? "not sent", iso())
+      .run();
+  } catch (error) {
+    console.warn("[photos] download ping", error instanceof Error ? error.message : error);
+  }
 }
 
 /**
- * The webmaster calls this after a turn: it sends the queued download notifications, at most
- * PHOTO_DOWNLOADS_PER_RUN of them, and leaves the rest (and anything that failed) queued for the
- * next run. Best effort: a missing key or a refused request never fails the turn.
+ * The webmaster calls this after a turn, through waitUntil: it sends the queued download
+ * notifications, at most PHOTO_DOWNLOADS_PER_RUN of them, all in parallel, and stops at the first
+ * 403/429 so a rate-limited library is not hammered. Anything not sent (including the aborted
+ * rest) stays queued for a later run. Best effort: a missing key or a refused request never fails
+ * the turn.
  */
 export async function flushPhotoDownloads(
   database: D1Database,
@@ -382,15 +396,24 @@ export async function flushPhotoDownloads(
     "SELECT id, download_location FROM photo_downloads WHERE status = 'queued' ORDER BY created_at LIMIT ?1",
     PHOTO_DOWNLOADS_PER_RUN,
   );
+  if (!pending.length) return { sent: 0, queued: 0 };
+  // The batch goes out in parallel; the first 403/429 aborts the rest, because the library is done
+  // answering for now. Anything not sent stays queued for a later run.
+  const controller = new AbortController();
   let sent = 0;
-  for (const entry of pending) {
-    const outcome = await deliver(key, entry.download_location);
-    if (outcome.ok) sent += 1;
-    await database
-      .prepare("UPDATE photo_downloads SET status = ?2, attempts = attempts + 1, error = ?3, updated_at = ?4 WHERE id = ?1")
-      .bind(entry.id, outcome.ok ? "sent" : "queued", outcome.ok ? null : outcome.error ?? "not sent", iso())
-      .run();
-  }
+  await Promise.all(
+    pending.map(async (entry) => {
+      const outcome = await deliver(key, entry.download_location, controller.signal).catch(
+        (): { ok: boolean; error?: string; rateLimited?: boolean } => ({ ok: false, error: "not sent" }),
+      );
+      if (outcome.ok) sent += 1;
+      else if (outcome.rateLimited) controller.abort();
+      await database
+        .prepare("UPDATE photo_downloads SET status = ?2, attempts = attempts + 1, error = ?3, updated_at = ?4 WHERE id = ?1")
+        .bind(entry.id, outcome.ok ? "sent" : "queued", outcome.ok ? null : outcome.error ?? "not sent", iso())
+        .run();
+    }),
+  );
   return { sent, queued: pending.length - sent };
 }
 
@@ -508,11 +531,15 @@ export async function designPhotoTools(credits: string, set: DesignPhotos, datab
   return Object.assign(run, { unavailable: false });
 }
 
-/** Queue a download and try it once now; a pair already sent is never sent again. */
+/** Queue a download and try it once now; a pair already sent is never sent again. Never throws into the turn. */
 async function recordPhotoDownload(database: D1Database, key: string, siteId: string, photo: PhotoRef, deliver: DownloadDeliver = deliverDownload): Promise<void> {
-  const location = photo.downloadLocation ?? `${API}/photos/${encodeURIComponent(photo.id)}/download`;
-  await enqueuePhotoDownload(database, siteId, photo.id, location);
-  await sendQueuedNow(database, key, siteId, photo.id, deliver);
+  try {
+    const location = photo.downloadLocation ?? `${API}/photos/${encodeURIComponent(photo.id)}/download`;
+    await enqueuePhotoDownload(database, siteId, photo.id, location);
+    await sendQueuedNow(database, key, siteId, photo.id, deliver);
+  } catch (error) {
+    console.warn("[photos] could not record a download", error instanceof Error ? error.message : error);
+  }
 }
 
 /** Small previews for the model to look at: about 320 px wide, a few KB each. */
