@@ -36,6 +36,17 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 - Verified: sign-up → online 23 s → first build 93 s → chat 30 s → Undo (yoga studio, deleted after).
 - Working mode: the orchestrator plans/reviews; coding goes to DeepSeek subagents (`commandcode/deepseek/deepseek-v4.1-flash`, `deepseek-v4-pro` for larger work), no commits/deploys by workers.
 
+### Shipped 2026-12-06 evening (`9905115` … `fccbbca`)
+
+- **Multisite**: `/c/<customer>/site/<site>`, WH switcher (operator sees every account), site ids from the business name, $19 plan per site (subscriptions.site_id), 3 free sites per account (operators exempt), owner deletion. Tests: `shot/multisite-e2e.mjs` (7/7).
+- **Admin**: `PLATFORM_ADMIN_EMAILS` = valle.benjamin@gmail.com (verified Clerk email → operator everywhere, admin in every editor). Password `/login` kept for old test scripts.
+- **Contact forms**: ContactForm in every design's contact section; Events v1 `POST /wh-events-v1` stores into `submissions` then pings the hub with ids; hub re-reads, claims once (`hub_runs`), `mail.deliver v1` via the `send_email` binding (EMAIL) to the account's verified admin emails, Reply-To the visitor. Proven live on Fresh Start.
+- **First build**: home page written by 2–3 parallel group writers merged by key; measured 67–95 s (bakery 78 s, dentist 67 s), chat 10–14 s. Chat edits merge by block key, short write confirmations.
+- **Photos**: shared Unsplash catalogue (photo_catalog/photo_queries, 30-day cache, strict relevance fallback), images hotlinked, one download ping per (site, photo) after the response, credits on every image + footer line. The demo key's 50/hour is the binding limit in testing; production access pending (describe the AI as suggesting photos the owner reviews). The cleaning set lacks download_location/profile links (data to fill).
+- **Ops**: schema sync/apply-design wait for the uploaded engine (x-wh-engine); tests delete their sites and Clerk org/user (`shot/clerk-cleanup.mjs`); `delete-sites.mjs --customer`.
+- Another session works in this repo (it created `wh-test-adapter-emdash`): commit only your own files.
+- Remaining before domain purchase: Stripe live (user's keys), Unsplash production + Google OAuth (outside reviews). Domain purchase last, one real test with the user's go.
+
 ### Next steps, in the agreed order
 
 1. ~~**Workers for Platforms + custom domains (A3 #32).**~~ Done 2026-12-06 (see the table). Original plan kept below for reference. Moves sites off the 500-Workers cap (31
