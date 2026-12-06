@@ -1,0 +1,23 @@
+---
+/** An image field, rendered by the front (same markup contract as before: img.emdash-image-media). */
+import { resolveMedia, type MediaValue } from "./media";
+interface Props { image: MediaValue | string | null | undefined; alt?: string; width?: number; height?: number; sizes?: string; class?: string; priority?: boolean; quality?: number; placeholder?: boolean; [key: string]: unknown }
+const { image, alt, width, height, sizes, class: className, priority, quality, placeholder = true, darkVariant: _dark, formats: _f, fallbackFormat: _ff, ...attrs } = Astro.props;
+const r = resolveMedia(image, width, height, typeof quality === "number" ? quality : undefined, Astro.url.origin);
+---
+{r && r.src && (
+	<img
+		src={r.src}
+		srcset={r.srcset}
+		sizes={r.srcset ? (sizes ?? r.sizes) : undefined}
+		width={r.width}
+		height={r.height}
+		alt={alt ?? r.alt ?? ""}
+		loading={priority ? "eager" : "lazy"}
+		fetchpriority={priority ? "high" : undefined}
+		decoding="async"
+		style={(placeholder && r.style) || undefined}
+		class={["emdash-image-media", className].filter(Boolean).join(" ")}
+		{...attrs}
+	/>
+)}

@@ -1,0 +1,105 @@
+---
+/**
+ * The page's SEO tags: the front's copy of what EmDash 1.7.0's EmDashHead renders (base and
+ * site contributions, page/seo-contributions.ts and page/jsonld.ts), in the same order:
+ * meta, then Open Graph properties, then links, then JSON-LD, then the favicon. Plugin
+ * contributions are not rendered: the hosted sites run no EmDash plugins.
+ */
+import { getSiteSettings } from "./emdash";
+const { page } = Astro.props as { page: Record<string, any> };
+const settings = (await getSiteSettings()) ?? {};
+
+const description = page.description as string | undefined;
+const ogTitle = page.seo?.ogTitle ?? page.pageTitle ?? page.title;
+const ogDescription = page.seo?.ogDescription || description;
+const absolute = (url: string | undefined | null) => (url && settings.url && url.startsWith("/") ? `${String(settings.url).replace(/\/$/, "")}${url}` : url || null);
+const ogImage = page.seo?.ogImage || page.image || absolute(settings.seo?.defaultOgImage?.url) || null;
+const canonical = page.canonical as string | undefined;
+const siteName = page.siteName as string | undefined;
+const article = page.pageType === "article";
+
+// First one wins for a name (the staging robots tag overrides the page's).
+const meta: [string, string][] = [];
+const addMeta = (name: string, content: unknown) => {
+	if (content && !meta.some(([n]) => n === name)) meta.push([name, String(content)]);
+};
+if (settings.staging) addMeta("robots", "noindex, nofollow");
+addMeta("google-site-verification", settings.seo?.googleVerification);
+addMeta("msvalidate.01", settings.seo?.bingVerification);
+addMeta("description", description);
+addMeta("robots", page.seo?.robots);
+addMeta("twitter:card", ogImage ? "summary_large_image" : "summary");
+addMeta("twitter:title", ogTitle);
+addMeta("twitter:description", ogDescription);
+addMeta("twitter:image", ogImage);
+
+const properties: [string, string][] = (
+	[
+		["og:type", article ? "article" : "website"],
+		["og:title", ogTitle],
+		["og:description", ogDescription],
+		["og:image", ogImage],
+		["og:url", canonical],
+		["og:site_name", siteName],
+		...(article && page.articleMeta
+			? [
+					["article:published_time", page.articleMeta.publishedTime],
+					["article:modified_time", page.articleMeta.modifiedTime],
+					["article:author", page.articleMeta.author],
+				]
+			: []),
+	] as [string, unknown][]
+)
+	.filter(([, content]) => content)
+	.map(([property, content]) => [property, String(content)]);
+
+function clean(value: Record<string, unknown>): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([, v]) => v !== undefined && v !== null)
+			.map(([k, v]) => [k, typeof v === "object" && !Array.isArray(v) ? clean(v as Record<string, unknown>) : v]),
+	);
+}
+const origin = (() => {
+	if (page.siteUrl) {
+		try { return new URL(page.siteUrl).origin; } catch { return page.siteUrl; }
+	}
+	try { return new URL(page.url ?? `${page.origin}${page.path}`).origin; } catch { return canonical || page.origin; }
+})();
+let jsonLd: Record<string, unknown> | null = null;
+if (article) {
+	if (canonical) {
+		const { publishedTime, modifiedTime, author } = page.articleMeta ?? {};
+		jsonLd = clean({
+			"@context": "https://schema.org",
+			"@type": "BlogPosting",
+			"@id": `${canonical}#article`,
+			headline: ogTitle,
+			description: ogDescription,
+			image: ogImage || undefined,
+			url: canonical,
+			datePublished: publishedTime || undefined,
+			dateModified: modifiedTime || publishedTime || undefined,
+			author: author ? { "@type": "Person", name: author } : undefined,
+			publisher: siteName ? { "@type": "Organization", "@id": `${origin}/#organization`, name: siteName } : undefined,
+			mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+		});
+	}
+} else if (siteName) {
+	jsonLd = clean({ "@context": "https://schema.org", "@type": "WebSite", "@id": `${origin}/#website`, name: siteName, url: origin });
+}
+// EmDash's safeJsonLdSerialize (page/metadata.ts).
+const escapeJson = (json: string) => json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+const favicon = settings.favicon?.url as string | undefined;
+// EmDash's renderPageMetadata: escaped attributes, one tag per line; links only with a safe scheme.
+const attr = (value: string) => value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+const metadataHtml = [
+	...meta.map(([name, content]) => `<meta name="${attr(name)}" content="${attr(content)}">`),
+	...properties.map(([property, content]) => `<meta property="${attr(property)}" content="${attr(content)}">`),
+	...(canonical && /^(https?|at):\/\//i.test(canonical) ? [`<link rel="canonical" href="${attr(canonical)}">`] : []),
+].join("\n");
+const iconHtml = favicon ? `<link rel="icon" href="${attr(favicon)}"${settings.favicon?.contentType ? ` type="${attr(settings.favicon.contentType)}"` : ""}>` : "";
+---
+<Fragment set:html={metadataHtml} />
+{jsonLd && <script type="application/ld+json" set:html={escapeJson(JSON.stringify(jsonLd))} />}
+<Fragment set:html={iconHtml} />

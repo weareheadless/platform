@@ -1,0 +1,43 @@
+// Copied from EmDash 1.7.0; the front's own copy, it does not change with the engine.
+---
+import { sanitizeHref } from ".././utils/url.js";
+
+/**
+ * Portable Text Link mark component
+ *
+ * Receives node with markDef containing link details from astro-portabletext
+ */
+export interface Props {
+	node: {
+		markDef: {
+			_type: "link";
+			_key: string;
+			href: string;
+			blank?: boolean;
+			title?: string;
+		};
+	};
+}
+
+const { node } = Astro.props;
+const href = sanitizeHref(node?.markDef?.href);
+// Same-page anchor links (`#section`) are on-page jumps — opening them in a
+// new tab is never desirable, so force same-tab regardless of the mark's
+// `blank` flag.
+const isSamePageAnchor = href.startsWith("#");
+const blank = !isSamePageAnchor && node?.markDef?.blank;
+// Advisory title (hover text). The editor round-trip keeps extra markDef
+// fields, so a title written by an import or a plugin survives saving; only
+// strings are rendered.
+const rawTitle = node?.markDef?.title;
+const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle : undefined;
+---
+
+<a
+	href={href}
+	target={blank ? "_blank" : undefined}
+	rel={blank ? "noopener noreferrer" : undefined}
+	title={title}
+>
+	<slot />
+</a>

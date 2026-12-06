@@ -103,6 +103,12 @@ export async function findDatabase(cf: Cloudflare, name: string): Promise<string
 // ---------------------------------------------------------------------------------------
 // Worker
 
+/** The front version a site's Worker carries (its FRONT_VERSION binding), or null before the split. */
+export async function siteFront(cf: Cloudflare, siteId: string): Promise<string | null> {
+	const settings = await cf.call<{ bindings: { name: string; type: string; text?: string }[] }>("GET", `/workers/scripts/${siteNames(siteId).script}/settings`);
+	return settings.bindings.find((binding) => binding.name === "FRONT_VERSION")?.text ?? null;
+}
+
 /** Upload the release as the site's Worker. Used for creation and for every template update. */
 export async function uploadSiteScript(
 	cf: Cloudflare,
@@ -154,6 +160,8 @@ export async function uploadSiteScript(
 			bindings: [
 				{ name: "SITE_ID", type: "plain_text", text: site.siteId },
 				{ name: "EMDASH_SITE_URL", type: "plain_text", text: url },
+				// The front this Worker carries; the fleet update reads it back and keeps it.
+				...(manifest.front ? [{ name: "FRONT_VERSION", type: "plain_text", text: manifest.front }, { name: "ENGINE_VERSION", type: "plain_text", text: manifest.version }] : []),
 				...Object.entries(manifest.exports)
 					.filter(([, e]) => e.type === "durable-object")
 					.map(([className]) => ({ name: "EMDASH_ROOMS", type: "durable_object_namespace", class_name: className })),

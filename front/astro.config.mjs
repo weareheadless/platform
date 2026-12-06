@@ -1,0 +1,94 @@
+import cloudflare from "@astrojs/cloudflare";
+import icon from "astro-iconset";
+import { defineConfig, fontProviders } from "astro/config";
+import { Features } from "lightningcss";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
+
+// Each design (src/designs/<id>/design.json) brings its own fonts.
+const designsDir = fileURLToPath(new URL("./src/designs/", import.meta.url));
+const designFonts = readdirSync(designsDir, { withFileTypes: true })
+	.filter((d) => d.isDirectory() && existsSync(`${designsDir}${d.name}/design.json`))
+	.flatMap((d) => JSON.parse(readFileSync(`${designsDir}${d.name}/design.json`, "utf8")).fonts ?? [])
+	.map((font) => ({ provider: fontProviders.google(), fallbacks: ["sans-serif"], ...font }));
+const baseFonts = [
+		{ provider: fontProviders.google(), name: "Inter", cssVariable: "--font-inter", weights: [400, 500, 600, 700], fallbacks: ["sans-serif"] },
+		{ provider: fontProviders.google(), name: "Instrument Serif", cssVariable: "--font-instrument", weights: [400], styles: ["normal", "italic"], fallbacks: ["serif"] },
+		{ provider: fontProviders.google(), name: "DM Sans", cssVariable: "--font-dm-sans", weights: [400, 500, 600, 700], fallbacks: ["sans-serif"] },
+		{ provider: fontProviders.google(), name: "Space Grotesk", cssVariable: "--font-space-grotesk", weights: [400, 500, 600, 700], fallbacks: ["sans-serif"] },
+		{ provider: fontProviders.google(), name: "Fraunces", cssVariable: "--font-fraunces", weights: [400, 600], styles: ["normal", "italic"], fallbacks: ["serif"] },
+		{ provider: fontProviders.google(), name: "Playfair Display", cssVariable: "--font-playfair", weights: [400, 600], styles: ["normal", "italic"], fallbacks: ["serif"] },
+];
+
+/**
+ * The public site: the owner's pages. Built once per front version and never rebuilt by an
+ * engine release. It reads content only through the engine's content contract: "emdash" and
+ * "emdash/ui" resolve to the front's own kit (src/kit), not to EmDash.
+ */
+export default defineConfig({
+	output: "server",
+	adapter: cloudflare({ imageService: "passthrough" }),
+	build: { assets: "_front", inlineStylesheets: "always" },
+	image: { layout: "constrained", responsiveStyles: true },
+	vite: {
+		resolve: {
+			alias: [
+				{ find: /^emdash$/, replacement: kit("emdash.ts") },
+				{ find: /^emdash\/ui$/, replacement: kit("ui.ts") },
+				{ find: /^emdash\/page$/, replacement: kit("page.ts") },
+			],
+		},
+		css: { lightningcss: { exclude: Features.LightDark } },
+		ssr: { optimizeDeps: { include: ["astro-iconset/components"] } },
+	},
+	integrations: [
+		icon({
+			// Only ship the Phosphor icons actually referenced in templates,
+			// not the full @iconify-json/ph set (which adds megabytes to the
+			// deployed worker bundle).
+			include: {
+				ph: [
+					"arrow-right",
+					"bell-simple",
+					"buildings",
+					"chart-bar",
+					"chat-circle",
+					"check",
+					"check-circle",
+					"clock",
+					"cloud",
+					"code",
+					"currency-dollar",
+					"envelope",
+					"file-text",
+					"gauge",
+					"globe",
+					"heart",
+					"leaf",
+					"lifebuoy",
+					"lightning",
+					"list",
+					"lock",
+					"map-pin",
+					"pause",
+					"phone",
+					"play",
+					"plug",
+					"plus",
+					"shield-check",
+					"sparkle",
+					"star",
+					"sun",
+					"thermometer-simple",
+					"trend-up",
+					"users-three",
+					"x",
+				],
+			},
+		}),
+	],
+	fonts: [...baseFonts, ...designFonts].filter((font, index, all) => all.findIndex((other) => other.cssVariable === font.cssVariable) === index),
+	devToolbar: { enabled: false },
+});

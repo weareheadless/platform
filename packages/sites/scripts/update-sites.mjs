@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 /**
- * Upload the current release to every hosted site (or the ids given).
+ * Upload the current engine release to every hosted site (or the ids given).
  *
- *   node packages/sites/scripts/update-sites.mjs [siteId ...]
+ *   node packages/sites/scripts/update-sites.mjs [--release <v>] [--front-for-unsplit <v|current>] [--set-front <v|current>] [--design <id>] [siteId ...]
  *
- * The fleet mechanism: a template change reaches every site the same way. Sites are the
- * Workers named wh-site-*. Each upload keeps the site's own database and bucket.
+ * The fleet mechanism: an engine change reaches every site the same way. Sites are the
+ * Workers named wh-site-*. Each upload keeps the site's own database and bucket, and the
+ * site's own front: the front version its Worker carries is read back and uploaded unchanged
+ * (its bytes are checked against its version first). A site from before the split has no
+ * front; it is refused unless --front-for-unsplit names the front to give it (a one-time move).
+ * --set-front changes the front of the sites named (never all: give ids): the owner's choice
+ * of a newer front, or a disposable site.
  * After each upload, the site adds what the new template declares and it lacks (new
  * content types, fields, section types and their starting entries), keeping everything
  * that exists. Needs CLOUDFLARE_API_TOKEN (or CLOUDFLARE_SITES_TOKEN), CLOUDFLARE_ACCOUNT_ID
@@ -14,8 +19,8 @@
 import { cloudflare } from "../src/cloudflare.ts";
 import { readFileSync } from "node:fs";
 
-import { applyDesign, findDatabase, siteNames, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
-import { openRelease, r2RestStore } from "../src/release.ts";
+import { applyDesign, findDatabase, siteFront, siteNames, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { currentVersions, openRelease, r2RestStore } from "../src/release.ts";
 
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
 const cf = cloudflare(account);
@@ -30,20 +35,35 @@ const flag = (name) => {
 };
 const version = flag("--release");
 const design = flag("--design");
-const release = await openRelease(r2RestStore(account), version);
+const forUnsplit = flag("--front-for-unsplit");
+const setFront = flag("--set-front");
+const store = r2RestStore(account);
+const current = await currentVersions(store);
+const engine = version ?? current.version;
+// One combined release per front, opened once.
+const releases = new Map();
+const releaseFor = (front) => {
+	if (!releases.has(front ?? "")) releases.set(front ?? "", openRelease(store, engine, front ?? undefined));
+	return releases.get(front ?? "");
+};
 const signingJwk = JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private;
 let ids = args;
+if (setFront && !ids.length) throw new Error("--set-front changes a site's public pages: name the sites");
 if (!ids.length) {
 	const scripts = await cf.call("GET", "/workers/scripts");
 	ids = scripts.map((s) => s.id).filter((id) => id.startsWith("wh-site-")).map((id) => id.slice("wh-site-".length));
 }
-console.log(`release ${release.manifest.version} → ${ids.length} sites`);
+console.log(`engine ${engine} → ${ids.length} sites`);
 let failed = 0;
 for (const siteId of ids) {
 	const started = Date.now();
 	try {
 		const databaseId = await findDatabase(cf, siteNames(siteId).database);
 		if (!databaseId) throw new Error("no database");
+		let front = setFront ? (setFront === "current" ? current.front : setFront) : await siteFront(cf, siteId);
+		if (!front && forUnsplit) front = forUnsplit === "current" ? current.front : forUnsplit;
+		const release = await releaseFor(front);
+		if (release.manifest.contracts && !front) throw new Error("site from before the split: pass --front-for-unsplit <version|current> to give it a front");
 		await uploadSiteScript(cf, release, { siteId, databaseId });
 		const sync = await syncSiteSchema(siteId, signingJwk);
 		const added = [
@@ -59,7 +79,7 @@ for (const siteId of ids) {
 			const applied = await applyDesign(siteId, signingJwk, design);
 			added.push(`design ${design} (pages ${applied.applied?.created ?? "?"}+${applied.applied?.updated ?? "?"}, starter ${applied.starter.join(", ") || "none"}, trashed ${applied.trashed.join(", ") || "none"})`);
 		}
-		console.log(`  ${siteId}: updated in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);
+		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);
 	} catch (error) {
 		failed += 1;
 		console.log(`  ${siteId}: FAILED ${error instanceof Error ? error.message : error}`);

@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
 const base = JSON.parse(readFileSync(new URL("seed/base.json", root), "utf8"));
-const dir = new URL("src/designs/", root);
+const dir = new URL("../front/src/designs/", root);
 const designs = readdirSync(dir, { withFileTypes: true })
 	.filter((d) => d.isDirectory() && existsSync(new URL(`${d.name}/design.json`, dir)))
 	.map((d) => d.name)

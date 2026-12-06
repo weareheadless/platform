@@ -1,0 +1,16 @@
+---
+// Copied from EmDash 1.7.0; the front's own copy, it does not change with the engine.
+import { PortableText as BasePortableText, mergeComponents } from "astro-portabletext";
+import { buildPortableTextListTree } from "./pt/content/portable-text-lists";
+import { groupBlockquoteRuns } from "./pt/portable-text-blockquote-group";
+import { emdashComponents } from "./pt";
+
+const { value = [], components: userComponents, listNestingMode = "html", ...rest } =
+  Astro.props as { value?: unknown; components?: Record<string, unknown>; listNestingMode?: "html" | "direct"; [key: string]: unknown };
+const blocks = Array.isArray(value) ? structuredClone(value) : value ? [structuredClone(value)] : [];
+const renderValue = buildPortableTextListTree(groupBlockquoteRuns(blocks) as Array<Record<string, unknown>>, listNestingMode);
+const mergedComponents = userComponents
+  ? mergeComponents(emdashComponents as never, userComponents as never)
+  : emdashComponents;
+---
+<BasePortableText value={renderValue as never} components={mergedComponents as never} listNestingMode={listNestingMode} {...rest} />

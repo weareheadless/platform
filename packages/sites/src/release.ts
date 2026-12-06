@@ -1,11 +1,23 @@
 /**
- * A template release: one build of `site/`, stored once, uploaded to every site.
+ * What a site's Worker is made of, stored once and uploaded to every site. A site's Worker has
+ * two parts, built and versioned apart:
+ *
+ * - the **engine** (`site/`): EmDash, the content manager, MCP, the platform's endpoints. An
+ *   engine release is what the fleet update installs on every site.
+ * - the **front** (`front/`): the owner's public site (designs, sections, layout). A front
+ *   version is never rebuilt or replaced by an engine release; each site keeps the front it
+ *   has (its Worker's FRONT_VERSION binding) until the owner chooses a newer one.
+ *
+ * They meet only through versioned contracts: an engine release lists the content contracts it
+ * serves, a front names the one it reads, and they are only combined when they match.
  *
  * Layout in the releases bucket (shell configuration, the same for every site):
- *   current.json                         { "version": "<version>" }
- *   releases/<version>/manifest.json     ReleaseManifest
+ *   current.json                         { "version": "<engine>", "front": "<front for new sites>" }
+ *   releases/<version>/manifest.json     ReleaseManifest (engine; or a whole pre-split build)
  *   releases/<version>/modules.json.gz   { "<module path>": "<source>" }
  *   releases/<version>/empty.sql         the database after EmDash's migrations, before setup
+ *   fronts/<front>/manifest.json         FrontManifest
+ *   fronts/<front>/modules.json.gz       { "front/<module path>": "<source>" }
  *   assets/<hash>                        static files, shared across releases by content hash
  */
 export type AssetEntry = { hash: string; size: number; contentType: string };
@@ -24,8 +36,22 @@ export type ReleaseManifest = {
 	assets: Record<string, AssetEntry>;
 	/** False until the release step has stored empty.sql. */
 	hasEmptyDb: boolean;
-	/** The designs in this release (src/designs/<id>), with the recipe the AI follows. */
+	/** An engine release: the content contracts it serves (e.g. "content-v1"). Absent on a pre-split build. */
+	contracts?: string[];
+	/** The designs a site can be built with. A pre-split build carries them; otherwise the front does. */
 	designs?: Record<string, DesignManifest>;
+	/** Set on a combined release: the front version it carries. */
+	front?: string;
+};
+
+export type FrontManifest = {
+	version: string;
+	createdAt: string;
+	/** The content contract it reads, e.g. "content-v1". */
+	contract: string;
+	/** Its static files, all under /_front/. */
+	assets: Record<string, AssetEntry>;
+	designs: Record<string, DesignManifest>;
 };
 
 export type DesignManifest = { name: string; tagline: string; bestFor: string[]; ecommerce: boolean; pages: string[]; recipe: string };
@@ -65,6 +91,18 @@ async function gunzip(bytes: Uint8Array): Promise<string> {
 
 const decoder = new TextDecoder();
 
+/**
+ * A front's version is the fingerprint of its bytes: every module's source and every asset's
+ * content hash. So a stored front can be checked against its name before it reaches a site.
+ */
+export async function frontFingerprint(modules: Record<string, string>, assets: Record<string, AssetEntry>): Promise<string> {
+	let text = "";
+	for (const name of Object.keys(modules).sort()) text += `${name}\0${modules[name]}\0`;
+	for (const path of Object.keys(assets).sort()) text += `${path}\0${assets[path]!.hash}\0`;
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 12);
+}
+
 export type Release = {
 	manifest: ReleaseManifest;
 	modules(): Promise<Record<string, string>>;
@@ -72,19 +110,53 @@ export type Release = {
 	emptyDb(): Promise<string>;
 };
 
-export async function openRelease(store: ObjectStore, version?: string): Promise<Release> {
+export async function currentVersions(store: ObjectStore): Promise<{ version: string; front?: string }> {
+	const bytes = await store.get("current.json");
+	if (!bytes) throw new Error("current.json is missing");
+	return JSON.parse(decoder.decode(bytes));
+}
+
+/**
+ * Open an engine release combined with a front (the given one, else the front for new sites).
+ * A pre-split build opens as it is. The front's bytes are checked against its version when its
+ * modules are read: a front that does not match its name never reaches a site.
+ */
+export async function openRelease(store: ObjectStore, version?: string, frontVersion?: string): Promise<Release> {
 	const need = async (key: string) => {
 		const bytes = await store.get(key);
 		if (!bytes) throw new Error(`release object ${key} is missing`);
 		return bytes;
 	};
-	const resolved = version ?? (JSON.parse(decoder.decode(await need("current.json"))) as { version: string }).version;
+	const current = version && frontVersion ? null : await currentVersions(store);
+	const resolved = version ?? current!.version;
 	const prefix = `releases/${resolved}/`;
-	const manifest = JSON.parse(decoder.decode(await need(`${prefix}manifest.json`))) as ReleaseManifest;
+	const engine = JSON.parse(decoder.decode(await need(`${prefix}manifest.json`))) as ReleaseManifest;
+	const engineModules = async () => JSON.parse(await gunzip(await need(`${prefix}modules.json.gz`))) as Record<string, string>;
+	const base = {
+		asset: (hash: string) => need(`assets/${hash}`),
+		emptyDb: async () => decoder.decode(await need(`${prefix}empty.sql`)),
+	};
+	if (!engine.contracts) {
+		if (frontVersion) throw new Error(`release ${resolved} is a pre-split build: it cannot carry front ${frontVersion}`);
+		return { manifest: engine, modules: engineModules, ...base };
+	}
+
+	const front = frontVersion ?? current?.front;
+	if (!front) throw new Error(`release ${resolved} is an engine release and no front was given (current.json names none)`);
+	const frontManifest = JSON.parse(decoder.decode(await need(`fronts/${front}/manifest.json`))) as FrontManifest;
+	if (!engine.contracts.includes(frontManifest.contract)) {
+		throw new Error(`front ${front} reads ${frontManifest.contract}; engine ${resolved} serves ${engine.contracts.join(", ")}`);
+	}
+	const manifest: ReleaseManifest = { ...engine, assets: { ...engine.assets, ...frontManifest.assets }, designs: frontManifest.designs, front };
 	return {
 		manifest,
-		modules: async () => JSON.parse(await gunzip(await need(`${prefix}modules.json.gz`))) as Record<string, string>,
-		asset: (hash) => need(`assets/${hash}`),
-		emptyDb: async () => decoder.decode(await need(`${prefix}empty.sql`)),
+		...base,
+		async modules() {
+			const [engineSource, frontSource] = await Promise.all([engineModules(), gunzip(await need(`fronts/${front}/modules.json.gz`))]);
+			const frontModules = JSON.parse(frontSource) as Record<string, string>;
+			const actual = await frontFingerprint(frontModules, frontManifest.assets);
+			if (actual !== front) throw new Error(`front ${front} does not match its bytes (${actual}); refusing to upload it`);
+			return { ...engineSource, ...frontModules };
+		},
 	};
 }
