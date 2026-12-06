@@ -7,6 +7,7 @@ import { Font } from "astro:assets";
 import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
 import { resolveCode } from "../utils/code";
+import { linkableColumns, linkableItems } from "../kit/menu";
 import { cssOf, shellOf } from "../designs";
 import "../styles/tokens.css";
 import "../styles/theme.css";
@@ -53,16 +54,19 @@ const fullTitle = title
 		: `${title} ${titleSeparator} ${siteTitle}`
 	: siteTitle;
 const WHITESPACE = /\s+/;
-const menuItems = menuResult.data?.items ?? [];
+const menuItems = linkableItems(menuResult.data?.items ?? []);
 const isButtonItem = (item: (typeof menuItems)[number]) =>
 	item.cssClasses?.split(WHITESPACE).includes("button") ?? false;
 const navLinks = menuItems.filter((item) => !isButtonItem(item));
 const navButtons = menuItems.filter(isButtonItem);
 const panelButtons = navButtons.slice(1);
 
-const footerColumns = [footerProductResult, footerCompanyResult, footerSupportResult]
-	.map((result) => ({ heading: result.data?.label, items: result.data?.items ?? [] }))
-	.filter((column) => column.items.length > 0);
+const footerColumns = linkableColumns(
+	[footerProductResult, footerCompanyResult, footerSupportResult].map((result) => ({
+		heading: result.data?.label,
+		items: result.data?.items ?? [],
+	})),
+);
 
 const pageCtx = createPublicPageContext({
 	Astro,

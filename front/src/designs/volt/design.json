@@ -25,10 +25,7 @@
 				800,
 				900
 			],
-			"fallbacks": [
-				"Impact",
-				"sans-serif"
-			]
+			"fallbacks": []
 		},
 		{
 			"name": "Geist",

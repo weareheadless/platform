@@ -4,6 +4,7 @@
  */
 import { applySubscription, stripe, verifyWebhook } from "@/lib/billing";
 import { db } from "@/lib/db";
+import { fulfillDomainSubscription } from "@/lib/domain-purchase";
 
 type Event = { type: string; data: { object: Record<string, unknown> } };
 
@@ -16,10 +17,16 @@ export async function POST(request: Request): Promise<Response> {
   const database = await db();
   try {
     if (event.type.startsWith("customer.subscription.")) {
-      await applySubscription(database, event.data.object as never);
+      const subscription = event.data.object as { metadata?: Record<string, string> };
+      if (subscription.metadata?.kind === "domain") await fulfillDomainSubscription(database, subscription as never);
+      else await applySubscription(database, event.data.object as never);
     } else if (event.type === "checkout.session.completed") {
       const subscriptionId = event.data.object.subscription;
-      if (typeof subscriptionId === "string") await applySubscription(database, await stripe("GET", `/subscriptions/${subscriptionId}`));
+      if (typeof subscriptionId === "string") {
+        const subscription = await stripe<{ metadata?: Record<string, string> }>("GET", `/subscriptions/${subscriptionId}`);
+        if (subscription.metadata?.kind === "domain") await fulfillDomainSubscription(database, subscription as never);
+        else await applySubscription(database, subscription as never);
+      }
     }
   } catch (error) {
     console.error("[billing] webhook", event.type, error);

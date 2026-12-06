@@ -510,6 +510,11 @@ summary.btn::-webkit-details-marker { display: none; }
 .dns-type { font: 600 0.64rem var(--mono); letter-spacing: 0.1em; color: var(--violet, #9d8cff); align-self: center; }
 .domain-form { display: grid; gap: 0.55rem; }
 .domain-label { display: grid; gap: 0.3rem; }
+.domain-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.domain-options li { display: grid; }
+.domain-options .btn { text-align: left; }
+.domain-terms { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.8rem; line-height: 1.35; }
+.domain-terms input { margin-top: 0.2rem; }
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
 .notice { grid-column: 1 / -1; padding: 0.55rem 0.9rem; border-radius: 12px; background: rgba(34, 230, 240, 0.07); color: var(--ink); font-size: 0.88rem; }
 

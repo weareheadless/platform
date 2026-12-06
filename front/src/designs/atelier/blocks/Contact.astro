@@ -1,6 +1,7 @@
 ---
 /** The closing statement and every way to reach the business. */
 import { Image } from "emdash/ui";
+import { isLinkableUrl } from "../../../kit/menu";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
@@ -18,8 +19,8 @@ const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : 
 			{value.address && <div><dt>Visit</dt><dd>{value.address}</dd></div>}
 			{value.hours && <div><dt>Hours</dt><dd>{value.hours}</dd></div>}
 		</dl>
-		{value.cta_label && (
-			<a class="at-pill at-pill--light at-pill--big" href={value.cta_url || (value.email ? `mailto:${value.email}` : "#")}>
+		{value.cta_label && (isLinkableUrl(value.cta_url) || value.email) && (
+			<a class="at-pill at-pill--light at-pill--big" href={isLinkableUrl(value.cta_url) ? value.cta_url : `mailto:${value.email}`}>
 				<span>{value.cta_label}</span>
 				<span class="at-pill__dot" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 10L10 2M4 2h6v6" /></svg></span>
 			</a>

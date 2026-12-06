@@ -71,11 +71,6 @@
 					"type": "custom",
 					"label": "Questions",
 					"url": "/visit#questions"
-				},
-				{
-					"type": "custom",
-					"label": "Call us",
-					"url": "tel:+15550142"
 				}
 			]
 		}
@@ -112,12 +107,12 @@
 								"photoUrl": "https://unsplash.com/photos/view-of-baked-bread-on-jute-kU7TkW9FIJY"
 							}
 						},
-						"hours_line": "Open Tuesday to Sunday from 7am",
+						"hours_line": "",
 						"sticker": "Baked fresh this morning",
 						"cta_label": "See what's baking",
 						"cta_url": "/#menu",
 						"secondary_label": "Call to order",
-						"secondary_url": "tel:+15550142"
+						"secondary_url": ""
 					},
 					{
 						"_type": "hearth_ribbon",
@@ -322,7 +317,7 @@
 						"headline": "Order a cake, a tart or a big box of pastries",
 						"text": "Tell us the day and how many people. We need two days' notice and will call you back to confirm.\n\nCakes & tarts\nFrom $28\nTwo days' notice",
 						"cta_label": "Call to order",
-						"cta_url": "tel:+15550142",
+						"cta_url": "",
 						"sticker": "Made to order"
 					},
 					{
@@ -332,10 +327,10 @@
 						"eyebrow": "Visit us",
 						"headline": "Come in, the oven's on",
 						"text": "Pull up a stool by the window or take a warm loaf home. Cake orders need two days' notice.",
-						"address": "14 Linden Street\nCorner of Mill Lane",
-						"hours": "Tuesday to Friday: 7am – 6pm\nSaturday & Sunday: 8am – 4pm\nMonday: closed",
-						"phone": "+1 555 0142",
-						"email": "hello@example.com",
+						"address": "",
+						"hours": "",
+						"phone": "",
+						"email": "",
 						"image": {
 							"provider": "unsplash",
 							"id": "GGq1li58aJI",
@@ -410,10 +405,10 @@
 						"eyebrow": "Visit us",
 						"headline": "Come in, the oven's on",
 						"text": "Pull up a stool by the window or take a warm loaf home. Cake orders need two days' notice.",
-						"address": "14 Linden Street\nCorner of Mill Lane",
-						"hours": "Tuesday to Friday: 7am – 6pm\nSaturday & Sunday: 8am – 4pm\nMonday: closed",
-						"phone": "+1 555 0142",
-						"email": "hello@example.com",
+						"address": "",
+						"hours": "",
+						"phone": "",
+						"email": "",
 						"image": {
 							"provider": "unsplash",
 							"id": "GGq1li58aJI",

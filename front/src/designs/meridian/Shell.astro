@@ -6,9 +6,16 @@
  */
 import type { ShellProps } from "../index";
 import Mark from "./Mark.astro";
+import { linkableColumns, linkableItems } from "../../kit/menu";
 
 type Props = ShellProps;
-const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const props = Astro.props;
+// A menu item without a usable link is not drawn, and a column left with none is not drawn
+// either, heading included (see kit/menu).
+const nav = linkableItems(props.nav);
+const buttons = linkableItems(props.buttons);
+const footerColumns = linkableColumns(props.footerColumns);
+const { siteTitle, siteTagline, siteLogo, year, path } = props;
 const cta = buttons[0];
 const active = (url: string) => (url === "/" ? path === "/" : !url.includes("#") && path.startsWith(url));
 const columns = footerColumns.length ? footerColumns : nav.length ? [{ heading: "Explore", items: nav }] : [];

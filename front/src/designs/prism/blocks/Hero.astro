@@ -5,6 +5,7 @@
  * scramble that never changes its size.
  */
 import { Image } from "emdash/ui";
+import { isLinkableUrl } from "../../../kit/menu";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const tags: string[] = (value.tags ?? []).map((tag: any) => tag?.text).filter(Boolean);
@@ -32,7 +33,7 @@ const arrow = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" strok
 								<span class="pr-btn__icon" aria-hidden="true" set:html={arrow} />
 							</a>
 						)}
-						{value.secondary_label && <a class="pr-btn pr-btn--glass" href={value.secondary_url || "#"}><span>{value.secondary_label}</span></a>}
+						{value.secondary_label && isLinkableUrl(value.secondary_url) && <a class="pr-btn pr-btn--glass" href={value.secondary_url}><span>{value.secondary_label}</span></a>}
 					</div>
 				)}
 			</div>

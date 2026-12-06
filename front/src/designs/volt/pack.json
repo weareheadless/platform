@@ -282,11 +282,11 @@
 						"eyebrow": "Drop alerts",
 						"headline": "Never miss a drop",
 						"text": "Write to us for sizing help, wholesale, or to get on the list for the next release.",
-						"email": "hello@example.com",
-						"address": "Kerbside store\n48 Canal Street",
-						"hours": "Thursday to Saturday\n12 to 8pm",
+						"email": "",
+						"address": "",
+						"hours": "",
 						"cta_label": "Join the drop list",
-						"cta_url": "mailto:hello@example.com",
+						"cta_url": "/#questions",
 						"image": {
 							"provider": "unsplash",
 							"id": "K4L-tHqCYnA",
@@ -360,9 +360,9 @@
 						"eyebrow": "Need a hand?",
 						"headline": "Ask us anything",
 						"text": "Sizing, stock or a pair you cannot find: write and we answer within a day.",
-						"email": "hello@example.com",
+						"email": "",
 						"cta_label": "Write to us",
-						"cta_url": "mailto:hello@example.com",
+						"cta_url": "/#contact",
 						"anchor_id": "contact"
 					}
 				]

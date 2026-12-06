@@ -3,6 +3,28 @@
  * the rest. Hairlines, section indices, small-caps meta and a fine grain carry the detail.
  * Everything is scoped to html[data-design=volt]; every class starts with "vo-". */
 
+/* The face this design paints while Big Shoulders is still in flight, metric-matched to it so the
+ * swap never reflows. design.json gives the display font no fallbacks, so Astro generates neither a
+ * metric face nor a generic family for it and this rule is the only thing between the webfont and
+ * the page: Astro's generated face asks for `local("Arial Bold")`, which Android and Linux do not
+ * have, so an unadjusted system face painted first and the uppercase headline re-wrapped from two
+ * lines to one a moment later — that reflow was this page's CLS. A plain local() list resolves
+ * everywhere, and the size-adjust is tuned on uppercase advances because the face is only ever used
+ * uppercase (an x-width average, which is what Astro computes, undershoots an uppercase line). */
+@font-face {
+	font-family: "Volt Display Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"),
+		local("Roboto Bold"), local("Helvetica Neue Bold"), local("Segoe UI Bold"), local("DejaVu Sans Bold"),
+		local("Noto Sans Bold"), local("FreeSans Bold"), local("Nimbus Sans Bold");
+	size-adjust: 72%;
+	ascent-override: 136.868%;
+	descent-override: 29.785%;
+	line-gap-override: 0%;
+	font-weight: 700 900;
+	font-style: normal;
+	font-display: swap;
+}
+
 html[data-design="volt"] {
 	/* Tones: paper (band 1), sand (band 2), stone (band 3), ink (band 4). */
 	--vo-paper: var(--t-bg, #efebe3);
@@ -17,7 +39,7 @@ html[data-design="volt"] {
 	--vo-line-strong: color-mix(in srgb, var(--vo-ink) 34%, transparent);
 	--vo-dim: color-mix(in srgb, var(--vo-paper) 68%, var(--vo-ink));
 	--vo-line-dark: color-mix(in srgb, var(--vo-paper) 18%, transparent);
-	--vo-display: var(--font-bigshoulders), "Big Shoulders", Impact, sans-serif;
+	--vo-display: var(--font-bigshoulders), "Big Shoulders", "Volt Display Fallback", Impact, sans-serif;
 	--vo-sans: var(--font-geist), "Geist", system-ui, sans-serif;
 	--vo-ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--vo-snap: cubic-bezier(0.65, 0, 0.35, 1);
@@ -147,7 +169,7 @@ html.vo-menu-open .vo-nav__cta { visibility: hidden; }
 .vo-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: clamp(1.5rem, 4vw, 4rem); min-height: min(84svh, 43rem); padding-top: var(--vo-head); }
 .vo-hero__copy { display: flex; flex-direction: column; justify-content: flex-end; gap: 1.5rem; padding: clamp(1.5rem, 3vw, 2.5rem) 0 clamp(2rem, 4vw, 3rem) var(--vo-pad); }
 .vo-hero__top { margin-top: auto; }
-.vo-hero__title { font: 800 clamp(2.6rem, 5.6vw, 5.15rem)/0.94 var(--vo-display); letter-spacing: -0.002em; text-transform: uppercase; overflow-wrap: break-word; hyphens: auto; max-width: 12ch; }
+.vo-hero__title { font: 800 clamp(2.6rem, 5.6vw, 5.15rem)/0.94 var(--vo-display); letter-spacing: -0.002em; text-transform: uppercase; overflow-wrap: break-word; hyphens: auto; max-width: 6.09em; }
 .vo-w { display: inline-block; vertical-align: top; }
 .vo-w--hl > span { padding: 0 0.08em 0.04em; background: var(--vo-accent); color: var(--vo-on-accent); }
 .vo-hero__foot { display: grid; gap: 1.15rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--vo-line); }
@@ -310,7 +332,7 @@ html[data-design="volt"] .vo-q__answer > :where(p) { margin: 0; }
 .vo-contact .vo-kicker { color: var(--vo-on-accent); }
 .vo-contact .vo-kicker__label { color: color-mix(in srgb, var(--vo-on-accent) 84%, transparent); }
 .vo-contact .vo-kicker__num { color: var(--vo-on-accent); }
-.vo-contact__title { font: 800 clamp(2.4rem, 5.6vw, 5rem)/0.94 var(--vo-display); text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; max-width: 18ch; }
+.vo-contact__title { font: 800 clamp(2.4rem, 5.6vw, 5rem)/0.94 var(--vo-display); text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; max-width: 9.14em; }
 .vo-contact__text { max-width: 42ch; font-size: 1rem; line-height: 1.5; }
 	.vo-contact__card { position: relative; overflow: hidden; aspect-ratio: 4 / 5; background: color-mix(in srgb, var(--vo-on-accent) 12%, var(--vo-accent)); box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--vo-on-accent) 60%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--vo-on-accent) 20%, transparent); rotate: 2.5deg; }
 .vo-contact__card img { width: 100%; height: 100%; object-fit: cover; }
@@ -326,7 +348,7 @@ html[data-design="volt"] .vo-q__answer > :where(p) { margin: 0; }
 .vo-shop__top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--vo-line); }
 .vo-shop__count { font: 600 0.64rem/1 var(--vo-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--vo-muted); }
 .vo-shop__count span { font: 700 0.72rem/1 var(--vo-sans); color: var(--vo-ink); margin-right: 0.15rem; }
-.vo-shop__title { font: 800 clamp(2.7rem, 6.4vw, 5.5rem)/0.92 var(--vo-display); letter-spacing: -0.005em; text-transform: uppercase; overflow-wrap: break-word; hyphens: auto; max-width: 14ch; }
+.vo-shop__title { font: 800 clamp(2.7rem, 6.4vw, 5.5rem)/0.92 var(--vo-display); letter-spacing: -0.005em; text-transform: uppercase; overflow-wrap: break-word; hyphens: auto; max-width: 7.11em; }
 .vo-shop__bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.25rem 2rem; padding-top: 1.1rem; border-top: 1px solid var(--vo-line); }
 .vo-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .vo-chips button { height: 2.1rem; padding: 0 0.85rem; border: 0; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1px var(--vo-line-strong); font: 600 0.64rem/1 var(--vo-sans); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: background-color 0.3s var(--vo-ease), color 0.3s var(--vo-ease), box-shadow 0.3s; }
@@ -418,7 +440,7 @@ html[data-design="volt"] .vo-q__answer > :where(p) { margin: 0; }
 	.vo-hero__frame { min-height: 0; width: 100%; aspect-ratio: 4 / 3.6; }
 	.vo-hero__side { display: none; }
 	.vo-hero__copy { padding: 1.5rem var(--vo-pad) 2rem; gap: 1.5rem; }
-	.vo-hero__title { font-size: clamp(2.5rem, 11vw, 4.5rem); max-width: 14ch; }
+	.vo-hero__title { font-size: clamp(2.5rem, 11vw, 4.5rem); max-width: 7.11em; }
 	.vo-sticker { left: auto; right: calc(var(--vo-pad) + 0.75rem); bottom: calc(var(--vo-head) * -1 + 0.5rem); width: 5.5rem; box-shadow: 0 0 0 4px var(--vo-paper); }
 	.vo-feature { grid-template-columns: minmax(0, 1fr); }
 	.vo-feature__small { right: 0.75rem; }

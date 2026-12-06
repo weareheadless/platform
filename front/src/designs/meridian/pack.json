@@ -110,7 +110,7 @@
 						"text": "Assessment, hands-on treatment and guided exercise for pain, injury and recovery after surgery.",
 						"cta_label": "Book an appointment",
 						"cta_url": "#book",
-						"phone": "+1 (555) 010-0142",
+						"phone": "",
 						"note": "Same-week appointments, early mornings and Saturdays.",
 						"image": {
 							"provider": "unsplash",
@@ -237,10 +237,10 @@
 						"text": "Choose a time online, or call and we will find one with you. Appointments start at 7am on weekdays.",
 						"cta_label": "Book an appointment",
 						"cta_url": "",
-						"phone": "+1 (555) 010-0142",
-						"email": "hello@example.com",
-						"address": "24 Harbour Street\nSecond floor",
-						"hours": "Monday to Friday: 7am to 8pm\nSaturday: 8am to 1pm\nSunday: Closed",
+						"phone": "",
+						"email": "",
+						"address": "",
+						"hours": "",
 						"note": "Step-free entrance and a lift to the second floor.",
 						"anchor_id": "book"
 					}
@@ -287,10 +287,10 @@
 						"text": "First assessments last sixty minutes; follow-up visits thirty to forty-five.",
 						"cta_label": "Book an appointment",
 						"cta_url": "",
-						"phone": "+1 (555) 010-0142",
-						"email": "hello@example.com",
-						"address": "24 Harbour Street\nSecond floor",
-						"hours": "Monday to Friday: 7am to 8pm\nSaturday: 8am to 1pm\nSunday: Closed",
+						"phone": "",
+						"email": "",
+						"address": "",
+						"hours": "",
 						"note": "Step-free entrance and a lift to the second floor.",
 						"anchor_id": "book"
 					},

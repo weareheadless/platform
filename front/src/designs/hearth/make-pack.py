@@ -9,10 +9,10 @@ def block(t, key, **fields):
 def body(text):
     return [{"_type": "block", "_key": "b1", "style": "normal", "children": [{"_type": "span", "_key": "s1", "text": text}]}]
 
-ADDRESS = "14 Linden Street\nCorner of Mill Lane"
-HOURS = "Tuesday to Friday: 7am – 6pm\nSaturday & Sunday: 8am – 4pm\nMonday: closed"
-PHONE = "+1 555 0142"
-EMAIL = "hello@example.com"
+ADDRESS = ""
+HOURS = ""
+PHONE = ""
+EMAIL = ""
 
 products = [
     ("country-sourdough", "Country sourdough", "$9", None, "Daily", "Our house loaf: a 36-hour ferment, a dark blistered crust and a soft, open crumb.", "-ee84xVMlOA", "A round sourdough loaf with a dark scored crust on a board"),
@@ -41,11 +41,11 @@ home = [
         headline="Bread worth", headline_accent="getting up for",
         text="Sourdough, croissants and good coffee, baked on Linden Street since 2009. Come early for the warm ones.",
         image=photo("kU7TkW9FIJY", "Round sourdough loaves dusted with flour on a jute cloth"),
-        hours_line="Open Tuesday to Sunday from 7am", sticker="Baked fresh this morning",
-        cta_label="See what's baking", cta_url="/#menu", secondary_label="Call to order", secondary_url="tel:+15550142"),
+        hours_line="", sticker="Baked fresh this morning",
+        cta_label="See what's baking", cta_url="/#menu", secondary_label="Call to order", secondary_url=""),
     block("ribbon", "ribbon", text="Fresh every morning ✦ Open Tuesday to Sunday", sticker_1="Since 2009", sticker_2="Hot from the oven"),
     block("deck", "deck", eyebrow="Out of the oven", headline="Today, on the counter", text="A few favourites from the shelves. The full menu changes a little every season.",
-        limit=5, link_label="See the whole menu", link_url="/visit#menu", anchor_id="menu"),
+        count_label="on the counter", limit=5, link_label="See the whole menu", link_url="/visit#menu", anchor_id="menu"),
     block("story", "story", eyebrow="Who bakes it", headline="Flour, water, salt and a very early alarm",
         body="We light the oven at four. The sourdough has been rising since the day before yesterday, and the croissant dough has been folded six times.\n\nWe are a family bakery, and the neighbours keep us honest: the same loaf, every day, as good as we can make it.",
         image=photo("2uiZDQYTHBM", "Hands shaping a ball of dough on a floured table"), image_small=photo("SEb14_nBjc4", "Flour being sprinkled over baguettes"),
@@ -62,7 +62,7 @@ home = [
         ]),
     block("banner", "banner", eyebrow="Birthdays, weddings, Sunday lunch", headline="Order a cake, a tart or a big box of pastries",
         text="Tell us the day and how many people. We need two days' notice and will call you back to confirm.\n\nCakes & tarts\nFrom $28\nTwo days' notice",
-        cta_label="Call to order", cta_url="tel:+15550142", sticker="Made to order",
+        cta_label="Call to order", cta_url="", sticker="Made to order",
 ),
     visit_block("visit"),
 ]
@@ -102,7 +102,6 @@ pack = {
         ]},
         {"name": "footer_support", "label": "Help", "items": [
             {"type": "custom", "label": "Questions", "url": "/visit#questions"},
-            {"type": "custom", "label": "Call us", "url": "tel:+15550142"},
         ]},
     ],
     "pages": [

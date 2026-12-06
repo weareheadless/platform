@@ -4,9 +4,16 @@
  * ink menu on phones; a footer in ink with the name set across the whole width.
  */
 import type { ShellProps } from "../index";
+import { linkableColumns, linkableItems } from "../../kit/menu";
 
 type Props = ShellProps;
-const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const props = Astro.props;
+// A menu item without a usable link is not drawn, and a column left with none is not drawn
+// either, heading included (see kit/menu).
+const nav = linkableItems(props.nav);
+const buttons = linkableItems(props.buttons);
+const footerColumns = linkableColumns(props.footerColumns);
+const { siteTitle, siteTagline, siteLogo, year, path } = props;
 const cta = buttons[0];
 const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
 const arrow = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12L12 2M4.5 2H12v7.5"/></svg>`;

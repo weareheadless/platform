@@ -4,11 +4,14 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { checkDomains, normalizeHostname } from "@platform/sites";
+
 import { requireAccess } from "@/lib/auth";
 import { checkoutUrl, isPaying, portalUrl, readSubscription } from "@/lib/billing";
+import { db, first, nowIso } from "@/lib/db";
+import { domainCheckoutUrl, resumeDomainPurchase } from "@/lib/domain-purchase";
 import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/lib/domain";
-import { db, first } from "@/lib/db";
-import { claimBrief, editorLink, readSite, startSiteCreation } from "@/lib/sites";
+import { claimBrief, editorLink, readSite, sitesCloudflare, startSiteCreation } from "@/lib/sites";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
 import { firstBuildTurn, webmasterTurn } from "@/lib/webmaster";
@@ -114,7 +117,11 @@ export async function checkDomainAction(customerId: string): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
   const site = await readSite(database, customerId);
-  if (site?.status === "ready") await refreshSiteDomain(database, site);
+  if (site?.status === "ready") {
+    await refreshSiteDomain(database, site);
+    // A bought domain left mid-flight: push it along (register is idempotent, done/failed is a no-op).
+    await resumeDomainPurchase(database, customerId).catch((error) => console.error("[domain] resume", error));
+  }
   redirect(`/c/${customerId}/opportunities?domain=open`);
 }
 
@@ -124,6 +131,60 @@ export async function disconnectDomainAction(customerId: string): Promise<void> 
   const site = await readSite(database, customerId);
   if (site?.status === "ready") await disconnectSiteDomain(database, site);
   redirect(`/c/${customerId}/opportunities?domain=open`);
+}
+
+/** Search for a domain to buy (the results render on the next page). */
+export async function searchDomainAction(customerId: string, formData: FormData): Promise<void> {
+  await requireAccess(customerId);
+  const query = clean(formData, "q", 120);
+  redirect(`/c/${customerId}/opportunities?domain=open${query ? `&domain_search=${encodeURIComponent(query)}` : ""}`);
+}
+
+/** Buy a domain: re-check price and availability, require terms, record the intent, open Checkout. */
+export async function buyDomainAction(customerId: string, formData: FormData): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSite(database, customerId);
+  if (site?.status !== "ready") redirect(`/c/${customerId}/opportunities`);
+  if (!isPaying(await readSubscription(database, customerId))) redirect(await checkoutUrl(database, customerId, await origin()));
+  // The Domain Registration Agreement binds the owner; Checkout must not start without it.
+  if (String(formData.get("agree") ?? "").trim() !== "yes") {
+    redirect(`/c/${customerId}/opportunities?domain=open&domain_error=${encodeURIComponent("You must agree to the domain registration terms before you buy.")}`);
+    return;
+  }
+  const termsAcceptedAt = nowIso();
+
+  const parsed = normalizeHostname(clean(formData, "domain", 260));
+  if ("error" in parsed) {
+    redirect(`/c/${customerId}/opportunities?domain=open&domain_error=${encodeURIComponent(parsed.error)}`);
+    return;
+  }
+  const hostname = parsed.hostname;
+  const [checked] = await checkDomains(await sitesCloudflare(), [hostname]);
+  if (!checked?.available || !checked.pricing) {
+    const why =
+      checked?.reason === "premium"
+        ? "That domain has a premium price we can't offer."
+        : checked?.reason
+          ? `That domain can't be bought right now (${checked.reason}).`
+          : "That domain isn't available.";
+    redirect(`/c/${customerId}/opportunities?domain=open&domain_error=${encodeURIComponent(why)}`);
+    return;
+  }
+
+  const costCents = Math.round(checked.pricing.cost * 100);
+  const priceCents = checked.pricing.ownerPriceCents;
+  // Record the intent (and the terms acceptance) before Checkout so the webhook always has a row to fulfil.
+  await database
+    .prepare(
+      `INSERT INTO site_domains_bought (domain_name, site_id, customer_id, status, cost_cents, price_cents, terms_accepted_at, updated_at)
+       VALUES (?1, ?2, ?3, 'pending', ?4, ?5, ?6, ?7)
+       ON CONFLICT(domain_name) DO NOTHING`,
+    )
+    .bind(hostname, site.id, customerId, costCents, priceCents, termsAcceptedAt, nowIso())
+    .run();
+
+  redirect(await domainCheckoutUrl(database, customerId, site.id, hostname, costCents, priceCents, termsAcceptedAt, await origin()));
 }
 
 export async function subscribeAction(customerId: string): Promise<void> {

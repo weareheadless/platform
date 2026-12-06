@@ -9,10 +9,10 @@ def block(t, key, **fields):
 def text(*paragraphs):
     return [{"_type": "block", "_key": f"b{i}", "style": "normal", "children": [{"_type": "span", "_key": f"s{i}", "text": p}]} for i, p in enumerate(paragraphs)]
 
-EMAIL = "hello@example.com"
-PHONE = "+1 (555) 010-0142"
-ADDRESS = "24 Harbour Street\nSecond floor"
-HOURS = "Monday to Friday: 7am to 8pm\nSaturday: 8am to 1pm\nSunday: Closed"
+EMAIL = ""
+PHONE = ""
+ADDRESS = ""
+HOURS = ""
 
 services = [
     ("post-surgery", "Post-surgery rehabilitation", "From $85", "Guided recovery after joint replacement, ligament repair or fracture, in step with your surgeon.",

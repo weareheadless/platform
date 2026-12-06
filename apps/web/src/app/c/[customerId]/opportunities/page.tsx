@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { Workspace } from "@/components/workspace";
 import { readSubscription, recordCheckout } from "@/lib/billing";
+import { recordDomainCheckout, searchDomainOptions } from "@/lib/domain-purchase";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -37,7 +38,7 @@ export default async function WebsitePage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string; domain?: string; domain_error?: string }>;
+  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string; domain?: string; domain_error?: string; domain_search?: string; domain_bought?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -51,21 +52,30 @@ export default async function WebsitePage({
   }
 
   const database = await db();
-  const [bindings, hosted, customer] = await Promise.all([
+  const [bindings, customer] = await Promise.all([
     readBindings(database, customerId),
-    readSite(database, customerId),
     database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>(),
   ]);
+  let hosted = await readSite(database, customerId);
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
   // A customer whose site lives elsewhere (Wix, WordPress…) is offered no hosted site.
   const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
   // Back from Stripe Checkout: record the subscription now rather than wait for the webhook.
   if (query.billing === "done" && query.cs) await recordCheckout(database, customerId, query.cs).catch((error) => console.error("[billing] checkout return", error));
+  if (query.domain_bought === "done" && query.cs) {
+    await recordDomainCheckout(database, customerId, query.cs).catch((error) => console.error("[domain] checkout return", error));
+    hosted = await readSite(database, customerId); // the fulfilment may have connected the domain
+  }
   const [messages, publishes, snapshots, subscription] =
     hosted?.status === "ready"
       ? await Promise.all([readMessages(database, hosted.id), readPublishes(database, hosted.id), readSnapshots(database, hosted.id), readSubscription(database, customerId)])
       : [null, [], [], null];
   const notice = query.billing === "done" || query.billing === "cancelled" ? query.billing : undefined;
+  // A domain search runs when the popover's search box was submitted; results render there.
+  const domainSearch = query.domain_search?.slice(0, 120) ?? null;
+  const domainResults = domainSearch && hosted?.status === "ready"
+    ? await searchDomainOptions(domainSearch).catch(() => null)
+    : null;
   // A ready site is one screen: the chat and the live site side by side.
   if (hosted?.status === "ready" && messages && !projectId) {
     return (
@@ -77,8 +87,10 @@ export default async function WebsitePage({
         snapshots={snapshots}
         subscription={subscription}
         notice={notice}
-        domainOpen={query.domain === "open" || Boolean(query.domain_error)}
+        domainOpen={query.domain === "open" || Boolean(query.domain_error) || query.domain_bought === "done"}
         domainError={query.domain_error?.slice(0, 200)}
+        domainSearch={domainSearch}
+        domainResults={domainResults}
       />
     );
   }

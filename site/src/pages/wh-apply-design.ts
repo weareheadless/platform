@@ -8,9 +8,12 @@
  * - collections: a pack's entries are added only to collections that are still empty, so an
  *   owner's products, posts or questions are never touched;
  * - menus and the tagline come from the pack; the site title (the business name) is kept.
+ *   Each menu's label (a footer column's heading) is written from the pack too, because
+ *   EmDash's seeding only labels a menu it creates and an existing site would keep the base
+ *   seed's "Product / Company / Support".
  */
 import type { APIRoute } from "astro";
-import { applySeed, ContentRepository, type SeedFile } from "emdash";
+import { applySeed, ContentRepository, invalidateMenuObjectCache, type SeedFile } from "emdash";
 
 import { platformAuth } from "../auth/config";
 import { HEADER, verifyPlatformToken, type WeareheadlessAuthConfig } from "../auth/weareheadless";
@@ -30,6 +33,39 @@ type Pack = {
 	collections?: Record<string, Entry[]>;
 };
 
+/**
+ * Set each menu's label from the pack. A footer column's heading is its menu's label, and
+ * EmDash's seeding writes a label only when it creates the menu: an existing site keeps the
+ * base seed's "Product / Company / Support" headings when a design is applied. The label is
+ * the design's starter text (the webmaster then rewrites it in the owner's language), so it
+ * follows the pack; the items were just rewritten by applySeed and are left alone.
+ */
+async function labelMenus(db: Parameters<typeof applySeed>[0], menus: SeedFile["menus"]) {
+	let changed = 0;
+	for (const menu of menus ?? []) {
+		const label = menu.label?.trim();
+		if (!label) continue;
+		const { numUpdatedRows } = await db.updateTable("_emdash_menus").set({ label }).where("name", "=", menu.name).executeTakeFirst();
+		changed += Number(numUpdatedRows ?? 0);
+	}
+	// getMenu reads through the object cache: without this, pages keep the old headings.
+	if (changed > 0) invalidateMenuObjectCache();
+	return changed;
+}
+
+/**
+ * Drop a menu item that has no link. EmDash's seed validation rejects a custom item with an
+ * empty url ("url is required for custom menu items"), and its menu API rejects an empty
+ * customUrl too, so an item whose fact the pack does not have must not be written at all.
+ * Decided on the URL alone, never on a label: an item with a real phone or email is kept.
+ */
+function linkableMenus(menus: SeedFile["menus"]): SeedFile["menus"] {
+	return (menus ?? []).map((menu) => ({
+		...menu,
+		items: (menu.items ?? []).filter((item) => (item.type !== "custom" ? true : typeof item.url === "string" && item.url.trim() !== "")),
+	}));
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
 	const token = request.headers.get(HEADER);
 	try {
@@ -43,6 +79,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	const pack = id ? (packOf(id) as Pack | null) : null;
 	if (!design || !pack) return json({ error: `unknown design: ${id}` }, 400);
 
+	try {
+		return await apply(design.id, pack, locals);
+	} catch (error) {
+		// Platform administrators only, and the caller is a CLI: a 500 with an empty body turned
+		// one bad pack into an afternoon. The message says what failed.
+		console.error("[wh-apply-design]", design.id, error);
+		return json({ error: error instanceof Error ? error.message : String(error), design: design.id }, 500);
+	}
+};
+
+async function apply(designId: string, pack: Pack, locals: Parameters<APIRoute>[0]["locals"]): Promise<Response> {
+	const design = { id: designId };
 	const holder = (globalThis as Record<symbol, unknown>)[Symbol.for("emdash:runtime-holder")] as { instance?: { db?: unknown } | null } | undefined;
 	const db = (locals.emdash?.db ?? holder?.instance?.db) as Parameters<typeof applySeed>[0] | undefined;
 	if (!db) return json({ error: "EmDash is not initialized" }, 500);
@@ -69,13 +117,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	const seed = {
 		version: "1",
 		// Every menu the template draws is set, so the template's sample links never remain.
-		menus: ["primary", "footer_product", "footer_company", "footer_support"].map(
-			(name) => (pack.menus ?? []).find((menu) => menu.name === name) ?? { name, label: name, items: [] },
+		menus: linkableMenus(
+			["primary", "footer_product", "footer_company", "footer_support"].map(
+				(name) => (pack.menus ?? []).find((menu) => menu.name === name) ?? { name, label: name, items: [] },
+			),
 		),
 		settings: pack.tagline ? { tagline: pack.tagline } : undefined,
 		content: { theme: [theme], pages },
 	} as unknown as SeedFile;
 	const applied = await applySeed(db, seed, { onConflict: "update", includeContent: true, skipMediaDownload: true });
+	// The design's own column headings. Seeding above only labels a menu it creates.
+	const labelled = await labelMenus(db, seed.menus);
 
 	const added = Object.keys(starter).length
 		? await applySeed(db, { version: "1", content: starter } as unknown as SeedFile, { onConflict: "skip", includeContent: true, skipMediaDownload: true })
@@ -91,5 +143,5 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			trashed.push(page.slug);
 		}
 	}
-	return json({ design: design.id, applied: applied.content ?? applied, starter: Object.keys(starter), added: added?.content ?? null, trashed });
-};
+	return json({ design: design.id, applied: applied.content ?? applied, starter: Object.keys(starter), added: added?.content ?? null, trashed, menusLabelled: labelled });
+}

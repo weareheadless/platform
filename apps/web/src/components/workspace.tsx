@@ -1,15 +1,17 @@
-import { checkDomainAction, connectDomainAction, disconnectDomainAction, manageBillingAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { buyDomainAction, checkDomainAction, connectDomainAction, disconnectDomainAction, manageBillingAction, searchDomainAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
 import { planPrice } from "@/components/plan-note";
 import { SiteFrame } from "@/components/site-frame";
 import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { db } from "@/lib/db";
+import { readDomainPurchase } from "@/lib/domain-purchase";
 import { refreshSiteDomain } from "@/lib/domain";
 import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
 import type { StoredMessage } from "@/lib/webmaster";
+import type { DomainCheck } from "@platform/sites";
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }) : "");
 
@@ -27,6 +29,8 @@ export async function Workspace({
   notice,
   domainOpen,
   domainError,
+  domainSearch,
+  domainResults,
 }: {
   customerId: string;
   site: SiteRow;
@@ -37,6 +41,8 @@ export async function Workspace({
   notice?: "done" | "cancelled";
   domainOpen?: boolean;
   domainError?: string;
+  domainSearch?: string | null;
+  domainResults?: DomainCheck[] | null;
 }) {
   const paying = isPaying(subscription);
   const price = paying ? null : await planPrice().catch(() => null);
@@ -45,7 +51,10 @@ export async function Workspace({
   const version = `${publishes[0]?.id ?? "0"}-${messages.length}`;
   // A connection in progress is checked each time the page draws (one cheap call).
   const domainState = paying && site.domain_id && site.domain_status !== "active" ? await refreshSiteDomain(await db(), site).catch(() => null) : null;
+  // A domain bought from us, when one is in flight or already delivered.
+  const purchase = paying ? await readDomainPurchase(await db(), site.id).catch(() => null) : null;
   const status = domainState?.status ?? site.domain_status;
+  const availableOptions = (domainResults ?? []).filter((option) => option.available && option.pricing);
   const domain = (
     <details className="pop-anchor" open={domainOpen}>
       <summary className="btn btn-small">
@@ -55,7 +64,16 @@ export async function Workspace({
         {paying ? (
           <>
             {domainError ? <p className="pop-error">{domainError}</p> : null}
-            {status === "active" ? (
+            {purchase?.status === "failed" ? (
+              <>
+                <p className="pop-eyebrow">We couldn't register {purchase.domain_name}</p>
+                <p className="pop-error">{purchase.error}</p>
+                <p className="muted small">
+                  You've been charged, and we'll put it right — your site stays online at its current address. We won't retry this on our own.
+                </p>
+                <ActionButton action={manageBillingAction.bind(null, customerId)} label="Manage billing" busy="Opening…" variant="quiet" />
+              </>
+            ) : status === "active" ? (
               <>
                 <p className="pop-eyebrow">Live on your domain</p>
                 <p>
@@ -67,37 +85,100 @@ export async function Workspace({
                 </p>
               </>
             ) : site.domain ? (
+              purchase ? (
+                <>
+                  <p className="pop-eyebrow">{status === "failed" ? "Couldn't connect" : "Connecting your domain"}</p>
+                  <p>
+                    Your domain <strong>{site.domain}</strong> is registered. We're pointing it at your site automatically.
+                  </p>
+                  {purchase.note ? <p className="muted small">{purchase.note}</p> : null}
+                  <p className="muted small">It usually takes a few minutes. Your site stays online at its current address meanwhile.</p>
+                  <ActionButton action={checkDomainAction.bind(null, customerId)} label="Check again" busy="Checking…" />
+                </>
+              ) : (
+                <>
+                  <p className="pop-eyebrow">{status === "failed" ? "Couldn't connect" : "Waiting for your domain"}</p>
+                  <p>
+                    At the company where you bought <strong>{site.domain}</strong>, open its DNS settings and add {(domainState?.records.length ?? 1) > 1 ? "these records" : "this record"}:
+                  </p>
+                  <ul className="dns-records">
+                    {(domainState?.records ?? []).map((record) => (
+                      <li key={`${record.type}${record.name}`}>
+                        <span className="dns-type">{record.type}</span>
+                        <code>{record.name}</code>
+                        <span className="muted">→</span>
+                        <code>{record.value}</code>
+                        <span className="muted small">{record.why}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {domainState?.problems.length ? <p className="muted small">{domainState.problems.join(" ")}</p> : null}
+                  <p className="muted small">It usually takes a few minutes, sometimes up to a day. Your site stays online at its current address meanwhile.</p>
+                  <ActionButton action={checkDomainAction.bind(null, customerId)} label="Check again" busy="Checking…" />
+                </>
+              )
+            ) : purchase ? (
               <>
-                <p className="pop-eyebrow">{status === "failed" ? "Couldn't connect" : "Waiting for your domain"}</p>
+                <p className="pop-eyebrow">Buying {purchase.domain_name}</p>
                 <p>
-                  At the company where you bought <strong>{site.domain}</strong>, open its DNS settings and add {(domainState?.records.length ?? 1) > 1 ? "these records" : "this record"}:
+                  We've taken your payment and are registering <strong>{purchase.domain_name}</strong>. This usually takes a few seconds.
                 </p>
-                <ul className="dns-records">
-                  {(domainState?.records ?? []).map((record) => (
-                    <li key={`${record.type}${record.name}`}>
-                      <span className="dns-type">{record.type}</span>
-                      <code>{record.name}</code>
-                      <span className="muted">→</span>
-                      <code>{record.value}</code>
-                      <span className="muted small">{record.why}</span>
-                    </li>
-                  ))}
-                </ul>
-                {domainState?.problems.length ? <p className="muted small">{domainState.problems.join(" ")}</p> : null}
-                <p className="muted small">It usually takes a few minutes, sometimes up to a day. Your site stays online at its current address meanwhile.</p>
+                {purchase.registration_state ? <p className="muted small">Status: {purchase.registration_state}.</p> : null}
+                {purchase.note ? <p className="muted small">{purchase.note}</p> : null}
                 <ActionButton action={checkDomainAction.bind(null, customerId)} label="Check again" busy="Checking…" />
               </>
             ) : (
-              <form action={connectDomainAction.bind(null, customerId)} className="domain-form">
-                <p className="pop-eyebrow">Connect your domain</p>
-                <label className="domain-label">
-                  <span className="muted small">Your domain</span>
-                  <input name="domain" className="chat-input" placeholder="www.yourbusiness.com" autoComplete="off" required />
-                </label>
-                <button className="btn btn-small" type="submit">
-                  Connect
-                </button>
-              </form>
+              <>
+                <form action={connectDomainAction.bind(null, customerId)} className="domain-form">
+                  <p className="pop-eyebrow">Connect your domain</p>
+                  <label className="domain-label">
+                    <span className="muted small">Your domain</span>
+                    <input name="domain" className="chat-input" placeholder="www.yourbusiness.com" autoComplete="off" required />
+                  </label>
+                  <button className="btn btn-small" type="submit">
+                    Connect
+                  </button>
+                </form>
+                <form action={searchDomainAction.bind(null, customerId)} className="domain-form">
+                  <p className="pop-eyebrow">Or buy one from us</p>
+                  <label className="domain-label">
+                    <span className="muted small">A name for your business</span>
+                    <input name="q" className="chat-input" placeholder="yourbusiness" autoComplete="off" required defaultValue={domainSearch ?? ""} />
+                  </label>
+                  <button className="btn btn-small" type="submit">
+                    Search
+                  </button>
+                </form>
+                {domainSearch ? (
+                  domainResults === null ? (
+                    <p className="muted small">Couldn't search right now. Try again in a moment.</p>
+                  ) : availableOptions.length ? (
+                    <form action={buyDomainAction.bind(null, customerId)} className="domain-form">
+                      <ul className="domain-options">
+                        {availableOptions.map((option) => (
+                          <li key={option.name}>
+                            <button className="btn btn-small" type="submit" name="domain" value={option.name}>
+                              Buy {option.name} — ${option.pricing!.ownerPrice.toFixed(2)}/year
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <label className="domain-terms">
+                        <input type="checkbox" name="agree" value="yes" required />
+                        <span>
+                          I agree to the{" "}
+                          <a href="https://www.cloudflare.com/domain-registration-agreement/" target="_blank" rel="noreferrer">
+                            domain registration terms
+                          </a>
+                          .
+                        </span>
+                      </label>
+                    </form>
+                  ) : (
+                    <p className="muted small">No domains available for that name. Try another word.</p>
+                  )
+                ) : null}
+              </>
             )}
             {site.domain ? <ActionButton action={disconnectDomainAction.bind(null, customerId)} label="Disconnect this domain" busy="Disconnecting…" variant="quiet" /> : null}
             <p className="muted small">

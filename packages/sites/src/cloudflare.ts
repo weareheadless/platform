@@ -24,8 +24,10 @@ export function cloudflare(account: CloudflareAccount) {
 	async function call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
 		const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 		const raw = body === undefined || isForm || typeof body === "string" || body instanceof Uint8Array || body instanceof ArrayBuffer;
-		// Zone-level calls (custom hostnames, DNS) start with /zones/; everything else is the account's.
-		const response = await fetch(`${path.startsWith("/zones/") ? root : base}${path}`, {
+		// Zone-level calls (custom hostnames, DNS, list zones) address the zone, not the account:
+		// /zones/<id>/… and the /zones?name=… list both live under the API root.
+		const isZone = path.startsWith("/zones/") || path === "/zones" || path.startsWith("/zones?");
+		const response = await fetch(`${isZone ? root : base}${path}`, {
 			method,
 			headers: {
 				authorization: `Bearer ${account.apiToken}`,

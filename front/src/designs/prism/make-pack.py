@@ -58,8 +58,8 @@ home = [
         text="Anything else? Write to us; we reply within two working days.", anchor_id="questions"),
     block("contact", "contact", eyebrow="Start a project", headline="Tell us what you are building",
         text="A short call is the fastest way to see if we are a fit. No preparation needed: bring the idea, we bring the questions.",
-        cta_label="Book a call", cta_url="mailto:hello@example.com?subject=Book%20a%20call",
-        email="hello@example.com", address="Remote studio\nWorking with teams worldwide", hours="Monday to Thursday\n9am to 5pm",
+        cta_label="Book a call", cta_url="",
+        email="", address="", hours="",
         anchor_id="contact"),
 ]
 contact = [
@@ -67,8 +67,8 @@ contact = [
         text="Tell us about the project, the timing and the budget you have in mind. We reply within two working days."),
     block("contact", "contact", eyebrow="Book a call", headline="Twenty minutes, no slides",
         text="Pick a time that suits you, or write to us if you prefer. Either way you talk to the people who will do the work.",
-        cta_label="Book a call", cta_url="mailto:hello@example.com?subject=Book%20a%20call",
-        email="hello@example.com", address="Remote studio\nWorking with teams worldwide", hours="Monday to Thursday\n9am to 5pm",
+        cta_label="Book a call", cta_url="",
+        email="", address="", hours="",
         anchor_id="contact"),
     block("questions", "questions", eyebrow="Before you write", headline="Questions, answered", anchor_id="questions"),
 ]
@@ -103,7 +103,6 @@ pack = {
         ]},
         {"name": "footer_support", "label": "Help", "items": [
             {"type": "custom", "label": "Questions", "url": "/contact#questions"},
-            {"type": "custom", "label": "Email us", "url": "mailto:hello@example.com"},
         ]},
     ],
     "pages": [

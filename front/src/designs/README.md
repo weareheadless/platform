@@ -26,7 +26,7 @@ every photo for their business, following the design's `recipe.md`. So a design 
 | `design.json` | `name`, `tagline`, `bestFor` (kinds of business), `ecommerce`, `fontVars` `{body, display}`, `fonts` (Google Fonts: `name`, `cssVariable`, `weights`, `styles`, `fallbacks`), `pages` |
 | `blocks.json` | Its section types. Each `slug` is `<id>_<name>`; each has `label`, `description` (the AI reads it), `versions[0].fields`. Every section has an `anchor_id` string field. |
 | `blocks/<Name>.astro` | One component per section type: `blocks/Hero.astro` renders `<id>_hero`, `blocks/ProductRail.astro` renders `<id>_product_rail`. Props: `{ value }` (the section's fields). |
-| `Shell.astro` | Header, menu, `<main id="main">` with a `<slot />`, footer. Props: `ShellProps` (see `index.ts`): site title, tagline, logo, `nav`, `buttons` (menu items with class "button"), `footerColumns`, `year`, `path`. |
+| `Shell.astro` | Header, menu, `<main id="main">` with a `<slot />`, footer. Props: `ShellProps` (see `index.ts`): site title, tagline, logo, `nav`, `buttons` (menu items with class "button"), `footerColumns`, `year`, `path`. Menu items and footer columns arrive already filtered: a link whose URL is a contact scheme without its value (`tel:` with no number, `mailto:` with no address, `wa.me` with no number) or empty/`#` is dropped, and a column left with none is gone, heading included. The filter is `linkableItems`/`linkableColumns` in `src/kit/menu.ts`; never re-decide it from a label. |
 | `Product.astro` | (e-commerce designs) the product page. Props `{ entry }`. |
 | `Post.astro` | (optional) the blog post page. Props `{ entry }`. |
 | `design.css` | All its CSS. Injected inline only on sites using this design. |

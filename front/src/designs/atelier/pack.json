@@ -425,11 +425,11 @@
 						"eyebrow": "Visit or write",
 						"headline": "Come and see the kiln",
 						"text": "The studio shop is open on weekends. Or write to us about a piece, a commission or a wholesale order.",
-						"email": "hello@example.com",
-						"address": "Studio & shop\n12 Rue des Potiers",
-						"hours": "Saturday and Sunday\n10am to 6pm",
+						"email": "",
+						"address": "",
+						"hours": "",
 						"cta_label": "Write to us",
-						"cta_url": "mailto:hello@example.com",
+						"cta_url": "",
 						"image": {
 							"provider": "unsplash",
 							"id": "T24w1_pxkqg",
@@ -491,9 +491,9 @@
 						"_key": "contact",
 						"eyebrow": "Questions about a piece?",
 						"headline": "We are happy to help",
-						"email": "hello@example.com",
+						"email": "",
 						"cta_label": "Write to us",
-						"cta_url": "mailto:hello@example.com",
+						"cta_url": "",
 						"anchor_id": "contact"
 					}
 				]

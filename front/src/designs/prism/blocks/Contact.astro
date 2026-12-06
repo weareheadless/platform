@@ -1,8 +1,10 @@
 ---
 /** The closing panel: an invitation, a book-a-call button, and every way to reach the business. */
+import { isLinkableUrl } from "../../../kit/menu";
+
 const { value } = Astro.props as { value: Record<string, any> };
 const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
-const href = value.cta_url || (value.email ? `mailto:${value.email}` : "#");
+const href = isLinkableUrl(value.cta_url) ? value.cta_url : `mailto:${value.email}`;
 const ways = [value.email, value.phone, value.address, value.hours].filter(Boolean).length;
 const arrow = `<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 10L10 2M4 2h6v6" /></svg>`;
 ---
@@ -17,7 +19,7 @@ const arrow = `<svg width="13" height="13" viewBox="0 0 12 12" fill="none" strok
 					{value.eyebrow && <p class="pr-eyebrow">{value.eyebrow}</p>}
 					<h2 class="pr-contact__title" data-pr-scramble>{value.headline}</h2>
 					{value.text && <p class="pr-contact__text">{value.text}</p>}
-					{(value.cta_label || value.email) && (
+					{(value.cta_label || value.email) && isLinkableUrl(href) && (
 						<div class="pr-actions">
 							{value.cta_label && (
 								<a class="pr-btn pr-btn--light pr-btn--lg" href={href}>

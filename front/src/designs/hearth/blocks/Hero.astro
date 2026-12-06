@@ -5,6 +5,7 @@ import { Image } from "emdash/ui";
 import Arrow from "../parts/Arrow.astro";
 import Star from "../parts/Star.astro";
 import Sticker from "../parts/Sticker.astro";
+import { isLinkableUrl } from "../../../kit/menu";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const secondaryKind = String(value.secondary_url ?? "").startsWith("tel:") ? "phone" : String(value.secondary_url ?? "").startsWith("mailto:") ? "mail" : "arrow";
@@ -34,8 +35,8 @@ const secondaryKind = String(value.secondary_url ?? "").startsWith("tel:") ? "ph
 						<Arrow />
 					</a>
 				)}
-				{value.secondary_label && (
-					<a class="he-btn he-btn--outline he-btn--lg" href={value.secondary_url || "#"}>
+				{value.secondary_label && isLinkableUrl(value.secondary_url) && (
+					<a class="he-btn he-btn--outline he-btn--lg" href={value.secondary_url}>
 						<span>{value.secondary_label}</span>
 						<Arrow kind={secondaryKind} />
 					</a>

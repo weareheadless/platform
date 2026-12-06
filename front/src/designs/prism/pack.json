@@ -91,11 +91,6 @@
 					"type": "custom",
 					"label": "Questions",
 					"url": "/contact#questions"
-				},
-				{
-					"type": "custom",
-					"label": "Email us",
-					"url": "mailto:hello@example.com"
 				}
 			]
 		}
@@ -298,10 +293,10 @@
 						"headline": "Tell us what you are building",
 						"text": "A short call is the fastest way to see if we are a fit. No preparation needed: bring the idea, we bring the questions.",
 						"cta_label": "Book a call",
-						"cta_url": "mailto:hello@example.com?subject=Book%20a%20call",
-						"email": "hello@example.com",
-						"address": "Remote studio\nWorking with teams worldwide",
-						"hours": "Monday to Thursday\n9am to 5pm",
+						"cta_url": "",
+						"email": "",
+						"address": "",
+						"hours": "",
 						"anchor_id": "contact"
 					}
 				]
@@ -328,10 +323,10 @@
 						"headline": "Twenty minutes, no slides",
 						"text": "Pick a time that suits you, or write to us if you prefer. Either way you talk to the people who will do the work.",
 						"cta_label": "Book a call",
-						"cta_url": "mailto:hello@example.com?subject=Book%20a%20call",
-						"email": "hello@example.com",
-						"address": "Remote studio\nWorking with teams worldwide",
-						"hours": "Monday to Thursday\n9am to 5pm",
+						"cta_url": "",
+						"email": "",
+						"address": "",
+						"hours": "",
 						"anchor_id": "contact"
 					},
 					{

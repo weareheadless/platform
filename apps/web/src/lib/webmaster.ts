@@ -515,7 +515,8 @@ const LOOK = `${FIRST_BUILD_CONTEXT}
 
 Your part is the look and the menus. Do it in one step, calling the tools together:
 - content_update on the theme ("theme", id "site"): colours, font pairing, corners and motion that fit the business and the feel they asked for (lively for bold or playful, calm otherwise). Keep text readable. You may also set site-wide CSS in the code entry ("code", id "site") if the feel calls for it.
-- menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for. When the description names products or services, also point one item to /products (the list of what they offer, filled by another helper now).
+- menu_update for each footer menu: its label is the heading that column shows above its links, and the template's labels ("Product", "Company", "Support", or a design's own) are starter text. Write each in the owner's language, short, saying what the column collects ("Shop", "Our bakery", "Practical", "Help"). Never invent a fact.
+- menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for. When the description names products or services, also point one item to /products (the list of what they offer, filled by another helper now). A contact link (tel:, mailto:, sms:, https://wa.me/) is only for a phone number, email address or number the owner gave you: add one only with a fact they gave, and with none add no contact item at all (never an item with an empty URL). A column left without it simply has one link fewer.
 - settings_update: the site title (the business name) and a tagline.
 Then answer with one short sentence.`;
 
@@ -574,7 +575,7 @@ In as few steps as possible:
 Never create testimonials or posts, and never invent a fact. Then answer with one short sentence saying what you created.`;
 
 const CATALOGUE_TOOLS = new Set(["content_create"]);
-const LOOK_TOOLS = new Set(["content_update", "menu_set_items", "settings_update"]);
+const LOOK_TOOLS = new Set(["content_update", "menu_update", "menu_set_items", "settings_update"]);
 const WRITER_TOOLS = new Set(["content_update", "schema_get_block_type"]);
 
 /** The fields of each section type's current version, without the version history. */
@@ -610,7 +611,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
           .replace(/What the business offers and its questions are in the[^\n]*\n/, "")
       : text;
   const DESIGN_LOOK = design
-    ? `\n\nThis site has a finished design. On the theme, set only the colour fields of the palette from the recipe that fits this business, or the one the creative direction names (all empty for the default palette); leave fonts, corners and motion as they are. Keep the menus' structure and links; only rewrite their labels in the owner's language to match the pages.`
+    ? `\n\nThis site has a finished design. On the theme, set only the colour fields of the palette from the recipe that fits this business, or the one the creative direction names (all empty for the default palette); leave fonts, corners and motion as they are. Keep the menus' structure and links; only rewrite their labels in the owner's language to match the pages. The one exception is a contact link (tel:, mailto:, sms:, https://wa.me/): keep it only for a phone number, email address or number the owner gave you, and otherwise remove that item (never an item with an empty URL).`
     : "";
   // With a direction's own photo set, every image field is filled from it: the model writes
   // {"photo": keywords} and never searches, so a page cannot be left with the sample pictures.

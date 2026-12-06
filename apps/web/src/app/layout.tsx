@@ -17,7 +17,10 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = await readSession();
-  const rows = session
+  // The shell has customer links in it, so it is for a viewer the app has placed: the operator, or
+  // a customer in their own company. A session without one is being set up and gets the bare page.
+  const placed = session?.role === "operator" || Boolean(session?.customerId);
+  const rows = placed
     ? (await (await db()).prepare("SELECT id, name FROM customers WHERE status != 'retired' ORDER BY name").all<{ id: string; name: string }>()).results
     : [];
   const visible = session?.role === "operator" ? rows : rows.filter((row) => row.id === session?.customerId);
@@ -28,7 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <div className="bg-mesh" aria-hidden="true" />
         <div className="bg-grain" aria-hidden="true" />
-        {session ? (
+        {placed && session ? (
           <div className="shell">
             <aside className="rail">
               <Link className="rail-brand" href="/" aria-label="weareheadless home">

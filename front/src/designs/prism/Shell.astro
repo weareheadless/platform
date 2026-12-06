@@ -4,12 +4,18 @@
  * full-screen glass menu on phones, and a footer with the name drawn as a light outline.
  */
 import type { ShellProps } from "../index";
+import { linkableColumns, linkableItems } from "../../kit/menu";
 
 type Props = ShellProps;
-const { siteTitle, siteTagline, siteLogo, nav, buttons, footerColumns, year, path } = Astro.props;
+const props = Astro.props;
+// A menu item without a usable link is not drawn, and a column left with none is not drawn
+// either, heading included (see kit/menu).
+const nav = linkableItems(props.nav);
+const buttons = linkableItems(props.buttons);
+const footerColumns = linkableColumns(props.footerColumns);
+const { siteTitle, siteTagline, siteLogo, year, path } = props;
 const cta = buttons[0];
 const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
-const columns = footerColumns.filter((column) => column.items.length > 0);
 ---
 
 <a href="#main" class="pr-skip">Skip to content</a>
@@ -82,13 +88,13 @@ const columns = footerColumns.filter((column) => column.items.length > 0);
 			)}
 		</div>
 		<div class="pr-footer__cols">
-			{columns.map((column) => (
+			{footerColumns.map((column) => (
 				<div>
 					{column.heading && <p class="pr-label">{column.heading}</p>}
 					<ul role="list">{column.items.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
 				</div>
 			))}
-			{columns.length === 0 && nav.length > 0 && (
+			{footerColumns.length === 0 && nav.length > 0 && (
 				<div>
 					<p class="pr-label">Navigate</p>
 					<ul role="list">{nav.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>

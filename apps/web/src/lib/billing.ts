@@ -56,7 +56,7 @@ export async function canGoLive(database: D1Database, session: Session, customer
   return isPaying(await readSubscription(database, customerId));
 }
 
-async function stripeCustomerFor(database: D1Database, customerId: string): Promise<string> {
+export async function stripeCustomerFor(database: D1Database, customerId: string): Promise<string> {
   const existing = await readSubscription(database, customerId);
   if (existing) return existing.stripe_customer_id;
   const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
