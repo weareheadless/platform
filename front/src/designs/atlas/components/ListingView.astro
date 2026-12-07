@@ -31,6 +31,7 @@ import AtlasMap from "../components/Map.astro";
 import Photo from "../components/Photo.astro";
 import Price from "../components/Price.astro";
 import SignalRow from "../components/SignalRow.astro";
+import type { Marine } from "../lib/sea";
 
 interface Props {
 	item: import("../lib/model").Listing;
@@ -42,6 +43,7 @@ interface Props {
 
 const { item, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
+const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 const place = placeOf(data, item.townSlug);
 const townMedian = perSqm(place);
 const view = priceView(item, { units, fx, locale });
@@ -228,6 +230,8 @@ if (view.amount !== null && item.currency) {
 						zoom={14.6}
 						fxFresh={Boolean(fx?.fresh)}
 						caption={item.title}
+						marine={marine}
+						seaTown={item.townSlug}
 					/>
 				</div>
 			)}

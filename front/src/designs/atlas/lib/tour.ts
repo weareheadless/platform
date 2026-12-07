@@ -38,6 +38,7 @@ export type TourStop = {
 	href: string;
 	name: string;
 	town: string;
+	townSlug: string;
 	price: string | null;
 	priceCurrency: string | null;
 	state: "fresh" | "stale" | "expired" | "unknown";
@@ -188,6 +189,7 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 			href: `${locale === "es" ? "/es" : ""}/listings/${listing.slug}`,
 			name: listing.title,
 			town: listing.town,
+			townSlug: listing.townSlug,
 			price: view.display,
 			priceCurrency: view.currency,
 			state: view.state,

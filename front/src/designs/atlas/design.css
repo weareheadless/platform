@@ -123,6 +123,19 @@ html[data-design="atlas"] .ca-head.ca-head--over.is-scrolled {
 	backdrop-filter: blur(16px) saturate(1.1);
 	border-bottom-color: var(--ca-line);
 }
+/* Night over the map: the bar is transparent, so its own text turns ivory and the
+   active unit inverts. Only the home header sits over the map. */
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over { color: var(--ca-ivory); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-wordmark,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-nav a,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-lang,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-units a,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-drawer__toggle { color: var(--ca-ivory); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-units { border-color: rgba(246, 241, 231, 0.28); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-units a[aria-current="true"] { background: var(--ca-ivory); color: var(--ca-ink); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-lang { border-color: rgba(246, 241, 231, 0.28); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-drawer__lines { border-color: var(--ca-ivory); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-head--over .ca-nav a:hover { color: var(--ca-ivory); border-color: var(--ca-coral); }
 
 html[data-design="atlas"] .ca-head {
 	position: sticky;
@@ -230,7 +243,7 @@ html[data-design="atlas"] .ca-stat__unit { font-size: 0.44em; letter-spacing: 0;
 
 /* ---------- map ---------- */
 
-html[data-design="atlas"] .ca-map { position: relative; width: 100%; height: clamp(380px, 62vh, 720px); background: var(--ca-ivory); overflow: hidden; }
+html[data-design="atlas"] .ca-map { position: relative; width: 100%; height: clamp(380px, 62vh, 720px); background: var(--ca-sky-ground, var(--ca-ivory)); overflow: hidden; }
 html[data-design="atlas"] .ca-map--town, html[data-design="atlas"] .ca-map--listing { height: clamp(420px, 66vh, 760px); }
 html[data-design="atlas"] .ca-map__canvas, html[data-design="atlas"] .ca-map__mount { position: absolute; inset: 0; width: 100%; height: 100%; }
 html[data-design="atlas"] .ca-map__canvas { z-index: 1; mask-image: radial-gradient(125% 112% at 50% 46%, #000 46%, transparent 92%); }
@@ -250,13 +263,13 @@ html[data-design="atlas"] .ca-map.is-live .ca-map__mount { opacity: 1; }
 html[data-design="atlas"] .ca-map.is-live .ca-map__canvas { opacity: 0; transition: opacity 0.7s var(--ca-ease); }
 html[data-design="atlas"] .ca-map__fog {
 	position: absolute; inset: 0; z-index: 3; pointer-events: none;
-	background: radial-gradient(125% 112% at 50% 46%, transparent 52%, rgba(246, 241, 231, 0.5) 80%, var(--ca-ivory) 100%);
+	background: radial-gradient(125% 112% at 50% 46%, transparent 52%, var(--ca-sky-fog-soft, rgba(246, 241, 231, 0.5)) 80%, var(--ca-sky-fog, var(--ca-ivory)) 100%);
 }
 html[data-design="atlas"] .ca-map__beams-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 html[data-design="atlas"] .ca-map__beams { display: block; width: 100%; height: 100%; }
 html[data-design="atlas"] .ca-map__dots {
 	position: absolute; inset: auto 0 0 0; height: 40%; z-index: 5; pointer-events: none;
-	background-image: radial-gradient(rgba(20, 20, 19, 0.24) 0.8px, transparent 0.9px);
+	background-image: radial-gradient(var(--ca-sky-dots, rgba(20, 20, 19, 0.24)) 0.8px, transparent 0.9px);
 	background-size: 9px 9px;
 	mask-image: linear-gradient(180deg, transparent, #000 74%);
 	opacity: 0.45;
@@ -272,7 +285,7 @@ html[data-design="atlas"] .ca-map__scan::after {
 html[data-design="atlas"] .ca-map__hud { position: absolute; z-index: 7; pointer-events: none; }
 html[data-design="atlas"] .ca-map__hud--tl { top: 16px; left: 16px; }
 html[data-design="atlas"] .ca-map__hud--bl { bottom: 16px; left: 16px; }
-html[data-design="atlas"] .ca-map__hud--br { bottom: 16px; right: 16px; text-align: right; display: grid; gap: 6px; justify-items: end; }
+html[data-design="atlas"] .ca-map__hud--br { bottom: 16px; right: 16px; text-align: right; display: grid; gap: 6px; justify-items: end; max-width: calc(100% - 32px); }
 html[data-design="atlas"] .ca-map__hud--tr { top: 16px; right: 16px; text-align: right; }
 html[data-design="atlas"] .ca-map__hud--info { top: 54px; left: 16px; }
 html[data-design="atlas"] .ca-map__pill { display: inline-block; background: var(--ca-ivory); border: 1px solid var(--ca-line); padding: 6px 9px; }
@@ -296,6 +309,13 @@ html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-attrib { display: none
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid var(--ca-line); }
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group button { width: 30px; height: 30px; }
 html[data-design="atlas"] .ca-map__mount .maplibregl-canvas { outline: none; }
+html[data-design="atlas"] .ca-map__hud--tl { display: grid; gap: 6px; justify-items: start; }
+html[data-design="atlas"] .ca-map__sky { display: grid; gap: 2px; }
+html[data-design="atlas"] .ca-map__sun { white-space: nowrap; }
+html[data-design="atlas"] .ca-map__sea { max-width: 46ch; line-height: 1.4; }
+html[data-design="atlas"] .ca-home__sky { display: grid; gap: 2px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--ca-line-soft); }
+html[data-design="atlas"] .ca-map__attrib { max-width: 100%; font-size: 9px; letter-spacing: 0.02em; line-height: 1.4; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-design="atlas"] .ca-map--night .ca-map__noscript { color: var(--ca-ivory); }
 
 /* ---------- home: the map is the page ---------- */
 

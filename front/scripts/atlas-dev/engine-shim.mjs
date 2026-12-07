@@ -13,8 +13,11 @@
  */
 const ENGINE = Symbol.for("weareheadless:engine");
 
-/** `poiLayers` is read by the dev plugin and passed in, so this module runs anywhere. */
-export function createShim({ site, token, pack, poiLayers = [], title, tagline }) {
+/**
+ * `poiLayers` and `marineFixture` are read by the dev plugin and passed in, so this module
+ * runs in the built worker without filesystem access.
+ */
+export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, title, tagline }) {
 	const base = site.replace(/\/+$/, "");
 	const headers = {
 		authorization: `Bearer ${token}`,
@@ -102,6 +105,17 @@ export function createShim({ site, token, pack, poiLayers = [], title, tagline }
 				});
 			}
 		}
+		if (marineFixture) {
+			const marine = { ...marineFixture, as_of: new Date().toISOString() };
+			rows.push({
+				id: "marine",
+				type: "datasets",
+				slug: "marine",
+				status: "published",
+				locale: "en",
+				data: { title: "Marine conditions", summary: marine.attribution, data: marine, as_of: marine.as_of },
+			});
+		}
 		return rows;
 	}
 
@@ -112,7 +126,8 @@ export function createShim({ site, token, pack, poiLayers = [], title, tagline }
 		const limit = options.limit ?? 100;
 		if (page > 1) return { items: [], total: 0 };
 		const live = await list(collection, { ...options, limit: 100 });
-		const synthetic = datasets(options.locale);
+		const liveSlugs = new Set(live.items.map((item) => item.slug ?? item.id));
+		const synthetic = datasets(options.locale).filter((item) => !liveSlugs.has(item.slug));
 		const items = [...live.items, ...synthetic].filter((item) => {
 			if (!options.where) return true;
 			return Object.entries(options.where).every(([field, value]) => {

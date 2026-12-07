@@ -42,9 +42,11 @@ export function atlasDev({ site, tokenFile, assetsDir, packFile, poiDir }) {
 		}
 	}
 	const shimFile = new URL("./engine-shim.mjs", import.meta.url).pathname;
+	const marineFile = new URL("../../src/designs/atlas/fixtures/marine.json", import.meta.url).pathname;
+	const marineFixture = existsSync(marineFile) ? JSON.parse(readFileSync(marineFile, "utf8")) : null;
 	const virtual = "\0virtual:atlas-dev-engine";
 	const shimSource = `import { createShim, installShim } from ${JSON.stringify(shimFile)};
-const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers, title: process.env.WH_DEV_TITLE, tagline: process.env.WH_DEV_TAGLINE })});
+const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers, marineFixture, title: process.env.WH_DEV_TITLE, tagline: process.env.WH_DEV_TAGLINE })});
 installShim(shim);
 export default shim;`;
 

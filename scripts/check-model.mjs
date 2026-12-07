@@ -14,12 +14,19 @@ import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "atlas-model-"));
 const out = join(dir, "model.mjs");
+const seaOut = join(dir, "sea.mjs");
 execFileSync(
 	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
 	["front/src/designs/atlas/lib/model.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${out}`, "--log-level=error"],
 	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
 );
+execFileSync(
+	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
+	["front/src/designs/atlas/lib/sea.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${seaOut}`, "--log-level=error"],
+	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
+);
 const model = await import(out);
+const sea = await import(seaOut);
 
 const checks = [];
 const check = (name, condition, detail = "") => checks.push({ name, ok: Boolean(condition), detail });
@@ -184,6 +191,62 @@ const place = { slug: "tulum", title: "Tulum", summary: null, townSlug: "tulum",
 check("split: not measured without an FX series", model.currencySplit(place, { ...freshFx, series: {} }).measured === false);
 const split = model.currencySplit(place, { ...freshFx, series: { MXN: [["2026-11-01", 18], ["2026-12-01", 20]] } });
 check("split: measured when a series covers the window", split.measured && Math.abs(split.currency - 11.11) < 0.1 && split.developer !== null, JSON.stringify(split));
+
+// Sea: the real marine row shape, its six-hour window, the lagoon, the calm default and the
+// rough debug state.
+const seaNow = new Date();
+const marine = {
+	version: "marine-v1",
+	as_of: new Date(seaNow.getTime() - 60 * 60 * 1000).toISOString(),
+	stale: false,
+	stale_after_hours: 6,
+	step_hours: 3,
+	horizon_hours: 24,
+	units: { wave_height: "m", wave_period: "s", wave_direction: "degrees (from)", wind_speed: "m/s", wind_direction: "degrees (from)", sst: "°C" },
+	source: "Test source",
+	attribution: "Test sea",
+	licence: "Test licence",
+	towns: {
+		tulum: {
+			point: { lat: 20.13, lng: -87.4, note: "3 km off the Tulum beach." },
+			cells: { waves: { lat: 20, lng: -87 }, wind: { lat: 20, lng: -87.5 }, sst: { lat: 20.13, lng: -87.4 } },
+			now: { at: "2026-12-07T06:00:00Z", sst_at: "2026-12-05T09:00:00Z", wave_height_m: 1.54, wave_period_peak_s: 8.5, wave_direction_deg: 113, wind_speed_ms: 4.07, wind_direction_deg: 117.7, sst_c: 28.7 },
+			next: [],
+		},
+	},
+};
+const liveSea = sea.seaFor(marine, "tulum", seaNow, null);
+check(
+	"sea: a fresh row uses wave_period_peak_s / wave_direction_deg",
+	liveSea.sourceKind === "data" && liveSea.waveHeight === 1.54 && liveSea.period === 8.5 && liveSea.direction === 113 && liveSea.sst === 28.7 && liveSea.attribution === "Test sea" && liveSea.licence === "Test licence",
+	JSON.stringify(liveSea),
+);
+const flaggedSea = sea.seaFor({ ...marine, stale: true }, "tulum", seaNow, null);
+check("sea: the pipeline's stale flag falls back to calm", flaggedSea.sourceKind === "calm" && flaggedSea.waveHeight === 0.3);
+const staleSea = sea.seaFor({ ...marine, as_of: new Date(seaNow.getTime() - 7 * 60 * 60 * 1000).toISOString() }, "tulum", seaNow, null);
+check("sea: older than 6 h falls back to calm", staleSea.sourceKind === "calm" && staleSea.waveHeight === 0.3 && staleSea.stale, JSON.stringify(staleSea));
+const absentSea = sea.seaFor(null, "tulum", seaNow, null);
+check("sea: absent dataset falls back to calm", absentSea.sourceKind === "calm" && absentSea.waveHeight === 0.3);
+const roughSea = sea.seaFor(marine, "tulum", seaNow, "rough");
+check("sea: ?sea=rough overrides the row", roughSea.sourceKind === "debug" && roughSea.waveHeight === 2.6 && roughSea.period === 11);
+check("sea: compass points", sea.compass(90, "en") === "E" && sea.compass(113, "en") === "ESE" && sea.compass(45, "es") === "NE" && sea.compass(0, "es") === "N", `${sea.compass(90, "en")} ${sea.compass(113, "en")} ${sea.compass(45, "es")}`);
+const seaLine = sea.seaText(absentSea, "en");
+const seaLineEs = sea.seaText(absentSea, "es");
+check("sea: the calm HUD line", seaLine === "Waves 0.3 m · 6 s · from E (90°) · sea 28 °C" && seaLineEs === "Oleaje 0.3 m · 6 s · del E (90°) · mar 28 °C", `${seaLine} / ${seaLineEs}`);
+check("sea: the Tulum HUD line", sea.seaText(liveSea, "en") === "Waves 1.54 m · 8.5 s · from ESE (113°) · sea 28.7 °C", sea.seaText(liveSea, "en"));
+const lagoonMarine = {
+	...marine,
+	towns: {
+		bacalar: {
+			point: { lat: 18.55, lng: -87.87, note: "Bacalar is inland (a lagoon, which no wave model resolves); this is the nearest open Caribbean water, about 40 km east." },
+			now: { at: "2026-12-07T06:00:00Z", wave_height_m: 1.64, wave_period_peak_s: 8.7, wave_direction_deg: 103 },
+		},
+	},
+};
+const lagoon = sea.seaFor(lagoonMarine, "bacalar", seaNow, null);
+check("sea: a lagoon is calm and has no wave line", lagoon.sourceKind === "lagoon" && lagoon.lagoon && lagoon.waveHeight === 0.1 && lagoon.sst === null && sea.seaText(lagoon, "en") === "Lagoon · calm", `${lagoon.sourceKind} ${sea.seaText(lagoon, "en")}`);
+const lagoonSst = sea.seaFor({ ...lagoonMarine, towns: { bacalar: { ...lagoonMarine.towns.bacalar, now: { ...lagoonMarine.towns.bacalar.now, sst_c: 28.7 } } } }, "bacalar", seaNow, null);
+check("sea: a lagoon temperature is labelled Caribbean", sea.seaText(lagoonSst, "en") === "Lagoon · calm · Caribbean sea 28.7 °C" && sea.seaText(lagoonSst, "es") === "Laguna · en calma · mar Caribe 28.7 °C", sea.seaText(lagoonSst, "en"));
 
 let failed = 0;
 for (const item of checks) {

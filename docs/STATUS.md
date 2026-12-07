@@ -316,6 +316,19 @@ not a special case.
   until focused. No visitor-facing "not translated" notice or badge is shown: missing prose is
   absent. `scripts/check-towns.mjs` reports every listing whose stated town disagrees with the
   nearest published town centroid (a data report; the front never guesses a town).
+- The map follows the real sun (`lib/sun.ts`, a low-precision solar position, no library): its
+  azimuth/altitude drive MapLibre's light and one of five ground palettes (dawn, day, midday,
+  golden hour, night). Night is a deep blue-ink ground with ivory building edges and brighter
+  filaments; the home header turns ivory over it, and every text pair keeps AA. The sea reads
+  the pipeline's `datasets/marine` row (the `stale` flag or an `as_of` older than 6 h, or a
+  missing/town-less row → a calm default) and drifts the sea dot field by wave direction,
+  period and height — one small pattern pass, off under reduced motion and Save-Data, slower
+  on phones. A HUD line reads `Waves 1.54 m · 8.5 s · from ESE (113°) · sea 28.7 °C`; the
+  `attribution` string is in the map's attribution box (the `licence` on hover), and a lagoon
+  town (Bacalar) reads `Lagoon · calm` with the offshore temperature labelled as the
+  Caribbean. Debug values: `?t=2026-12-07T06:30` (local Cancun time) and `?sea=rough`. The
+  marine fixture is loaded by the dev shim only when the live row is absent; the shipped
+  front never shows a fake observation.
 - Data rules live in `lib/model.ts` and are checked by `scripts/check-model.mjs`: price states
   (fresh / stale + date / expired → status unknown + last seen), the 48-hour FX window (an
   older rate shows source currency only and removes the beams), m² canonical with ft² a

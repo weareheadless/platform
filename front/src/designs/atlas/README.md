@@ -98,17 +98,20 @@ Two stages, both fed by the same server-rendered data:
    along the coast, **pale-to-mid green jungle**, a **warm sand band** at the waterline and
    ivory land, each field carrying its own darker **dot texture** (never grey). The coast is a
    crisp ink hairline over a soft white surf glow. A radial mask and an ivory fog dissolve the
-   canvas into the page — the tile extract never shows an edge. Buildings from
-   `heights.pmtiles` are **solid ivory extrusions** lit by a warm sun from the south-west
-   (walls shade differently, taller is a touch warmer) with thin ink footprint edges; the
-   phone keeps the volumes and drops only the edge line, at a z13 tile cap. Listings are
-   **screen-space light filaments**: a hairline with a gradient fading upward, an additive
-   glow, an ivory halo so they read over the fields, and a base ring; coral for the top tenth
-   of the view, a hollow ring when the status is unknown. The active tour stop is taller and
-   brighter with a soft pulse at its base and a thin leader to the widget; the others dim. A
-   slow scan sweeps the ground and birds glide over it; under reduced motion the frame is
-   static. Hover or tap a beam for its name and price in the HUD. A small coast inset shows
-   the town ticks and the current view.
+   canvas into the page — the tile extract never shows an edge. The fog and the fields follow
+   the real sun (dawn pink-gold, midday neutral, golden amber, night blue-ink). Buildings from
+   `heights.pmtiles` are **solid ivory extrusions** lit by that sun's azimuth and altitude
+   (walls shade differently, taller is a touch warmer) with thin ink footprint edges — ivory
+   edges at night; the phone keeps the volumes and drops only the edge line, at a z13 tile
+   cap. The sea dot field drifts with the live wave direction, period and height (see below).
+   Listings are **screen-space light filaments**: a hairline with a gradient fading upward, an
+   additive glow, an ivory halo so they read over the fields, and a base ring; coral for the
+   top tenth of the view, a hollow ring when the status is unknown; at night the non-coral
+   filaments turn ivory and glow brighter. The active tour stop is taller and brighter with a
+   soft pulse at its base and a thin leader to the widget; the others dim. A slow scan sweeps
+   the ground and birds glide over it; under reduced motion the frame is static. Hover or tap
+   a beam for its name and price in the HUD. A small coast inset shows the town ticks and the
+   current view.
 
 Default framing is per page, never a coast plane:
 
@@ -159,6 +162,40 @@ transparent header, and a tour flies from development to development.
   (Save-Data keeps the data-drawn poster and moves the widget only). Without JavaScript the
   poster, the first stop's widget and the index link are the page.
 
+## The sky and the sea
+
+The map follows the real hour. `lib/sun.ts` computes the sun's azimuth and altitude for the
+camera's centre and the visitor's current time (America/Cancun, UTC-5; no library, no
+network). The sun drives MapLibre's light position, colour and intensity, so the building
+faces shade as they would at that hour, and it picks one of five ground palettes: **dawn**
+(warm pink-gold), **day**, **midday** (neutral bright), **golden hour** (amber) and **night**
+(deep blue-ink ground, ivory building edges, brighter filaments). A tiny HUD line reads
+`Playa del Carmen 17:30 · golden hour`. At night the home header turns ivory over the map;
+all HUD text stays on its ivory pill or the ink tour card, so every text pair keeps AA.
+
+The sea is the pipeline's `datasets/marine` row: `{version, as_of, stale,
+stale_after_hours, step_hours, horizon_hours, units, source, attribution, licence, towns:
+{slug: {point: {lat, lng, note}, cells, now: {at, wave_height_m, wave_period_peak_s,
+wave_direction_deg, wind_speed_ms, wind_direction_deg, sst_c, sst_at}, next: [8 readings]}}}`.
+The sea dot pattern drifts with the wave direction, pulses on the period and grows with the
+height; it is one small pattern pass, off under reduced motion and Save-Data and slower on
+phones. The pipeline's `stale` flag or an `as_of` older than six hours (or a missing
+dataset/town) falls back to a calm default and says so in the attribution. A HUD line reads
+`Waves 1.54 m · 8.5 s · from ESE (113°) · sea 28.7 °C` (`Oleaje … del ESE (113°) … mar
+28.7 °C`); the wave and sea-temperature times are on hover. The `attribution` string is in
+the map's attribution box, with the `licence` on hover.
+
+A town whose `point.note` says it is a lagoon (Bacalar: the point is the nearest open
+Caribbean water, about 40 km east) keeps the lagoon calm and omits the wave line: the HUD
+reads `Lagoon · calm` (`Laguna · en calma`), with the offshore temperature only when it is
+labelled `Caribbean sea` / `mar Caribe`. The sea pattern is still for a lagoon.
+
+Debug values for the acceptance run: `?t=2026-12-07T06:30` (a local time without a zone is
+read as Cancun time) and `?sea=rough`. The marine fixture lives in `fixtures/marine.json`
+with the row's shape and the main towns; the dev shim loads it only when the site has no live
+marine row, with `as_of` set at build time. The live row wins, and the shipped front never
+shows a fake observation: a missing or stale row falls back to the calm default.
+
 ## Local preview
 
 `scripts/atlas-dev/` is a **dev-only** harness; it is not part of a build.
@@ -171,12 +208,16 @@ WH_DEV_TITLE="Costa Atlas" WH_DEV_TAGLINE="Riviera Maya, measured." \
 ```
 
 The shim answers content v1/v2 from the site's REST API with the pipeline token, overlays the
-pack's theme/menus (what applying the design would write), and adds the POI datasets from
-`WH_DEV_POI` (default `.map-assets/poi`). It never writes. A production-weight run is a build
-plus `astro preview` behind `scripts/atlas-dev/preview-proxy.mjs`, which serves the map assets
-and proxies `/_image` and media to the site.
+pack's theme/menus (what applying the design would write), adds the POI datasets from
+`WH_DEV_POI` (default `.map-assets/poi`) and the marine fixture from `fixtures/marine.json`
+(with `as_of` set to the build time; a live `marine` dataset wins). It never writes. A
+production-weight run is a build plus `astro preview` behind
+`scripts/atlas-dev/preview-proxy.mjs`, which serves the map assets and proxies `/_image` and
+media to the site.
 
-`scripts/verify-atlas.mjs` (repo root) takes the screenshots and runs the acceptance checks.
+`scripts/verify-atlas.mjs` (repo root) takes the screenshots and runs the acceptance checks,
+including the sun's position at three known times (against an independent NOAA reference,
+within 2°), the night contrast, the calm/rough sea crops and the reduced-motion sea.
 
 ## Limits worth knowing
 

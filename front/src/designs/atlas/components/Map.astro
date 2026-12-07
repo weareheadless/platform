@@ -9,8 +9,11 @@
  * header, and a tour flies from development to development with that stop's data beside it.
  */
 import type { Locale, MapPoint, PoiLayer } from "../lib/model";
+import { formatDate } from "../lib/model";
 import type { TourStop } from "../lib/tour";
 import { copy as copyFor } from "../lib/copy";
+import { sunFor, skyFor, parseTimeParam } from "../lib/sun";
+import { seaFor, seaText, type Marine } from "../lib/sea";
 
 interface Props {
 	id: string;
@@ -29,6 +32,9 @@ interface Props {
 	tagline?: string;
 	figures?: { listings: number; towns: number; fx: string | null };
 	indexHref?: string;
+	// The pipeline's marine row and the town whose sea this map shows.
+	marine?: Marine | null;
+	seaTown?: string | null;
 }
 
 const {
@@ -47,6 +53,8 @@ const {
 	tagline = "",
 	figures = null,
 	indexHref = locale === "es" ? "/es/listings" : "/listings",
+	marine = null,
+	seaTown = null,
 } = Astro.props;
 const t = copyFor(locale);
 const priced = points.filter((point) => point.price !== null).length;
@@ -66,6 +74,46 @@ for (const point of points) {
 const towns = [...groups.values()]
 	.map((town) => ({ name: town.name, lng: town.lng / town.n, lat: town.lat / town.n, n: town.n }))
 	.sort((a, b) => b.n - a.n);
+const homeTown = towns[0] ?? null;
+
+// The sky and the sea for the camera's own centre. `?t=` and `?sea=rough` are debug values
+// the acceptance run uses; a visitor gets the current time and the live row (or calm).
+const debugTime = Astro.url.searchParams.get("t");
+const debugSea = Astro.url.searchParams.get("sea");
+const at = parseTimeParam(debugTime) ?? new Date();
+const skyCenter: [number, number] | null =
+	center ?? (tour[0] ? [tour[0].lng, tour[0].lat] : null) ?? (homeTown ? [homeTown.lng, homeTown.lat] : null);
+const sun = skyCenter ? sunFor({ lat: skyCenter[1], lng: skyCenter[0] }, at) : null;
+const sky = sun ? skyFor(sun, locale) : null;
+const seaTownUsed = seaTown ?? tour[0]?.townSlug ?? null;
+// The sea's freshness is real time; `?t=` moves the sun only, so a dawn screenshot does not
+// make a fresh marine row look hours old.
+const sea = seaFor(marine, seaTownUsed, new Date(), debugSea);
+const seaAttribution =
+	sea.sourceKind === "data" || sea.sourceKind === "lagoon"
+		? (sea.attribution ?? sea.source ?? "")
+		: sea.sourceKind === "debug"
+			? t.sea.debugAttribution
+			: t.sea.calmAttribution;
+const seaAttributionTitle = sea.licence ? `${seaAttribution} — ${sea.licence}` : seaAttribution;
+const seaLine = seaText(sea, locale);
+const seaTitle = sea.lagoon
+	? [sea.note, sea.sstAt ? `${t.sea.sstAt} ${formatDate(sea.sstAt, locale)}` : null].filter(Boolean).join(" · ")
+	: [sea.at ? `${t.sea.wavesAt} ${formatDate(sea.at, locale)}` : null, sea.sstAt ? `${t.sea.sstAt} ${formatDate(sea.sstAt, locale)}` : null].filter(Boolean).join(" · ");
+const sunPlace =
+	mode === "home"
+		? (tour[0]?.town ?? homeTown?.name ?? "")
+		: mode === "town"
+			? (poi?.town ?? homeTown?.name ?? "")
+			: mode === "listing"
+				? (points[0]?.[5] ?? homeTown?.name ?? "")
+				: (homeTown?.name ?? points[0]?.[5] ?? "");
+const skyLabels = { night: t.sun.night, dawn: t.sun.dawn, day: t.sun.day, midday: t.sun.midday, golden: t.sun.golden };
+const sunStateLabel = sun ? skyLabels[sun.state] : "";
+const readoutText = skyCenter
+	? `${Math.abs(skyCenter[1]).toFixed(2)}°${skyCenter[1] >= 0 ? "N" : "S"} · ${Math.abs(skyCenter[0]).toFixed(2)}°${skyCenter[0] >= 0 ? "E" : "W"}`
+	: "—";
+const skyStyle = `--ca-sky-ground:${sky?.ground.bg ?? "#f6f1e7"};--ca-sky-fog:${sky?.ground.fog ?? "#f6f1e7"};--ca-sky-fog-soft:${sky?.ground.fogSoft ?? "rgba(246,241,231,0.5)"};--ca-sky-dots:${sky?.ground.dots ?? "rgba(20,20,19,0.24)"}`;
 
 const payload = {
 	id,
@@ -75,10 +123,18 @@ const payload = {
 	zoom,
 	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0]),
 	towns,
-	homeTown: towns[0] ?? null,
+	homeTown,
 	fxFresh,
 	poiUrl,
 	attribution: poi?.attribution ?? t.map.attribution,
+	sky,
+	skyCenter,
+	debugTime,
+	debugSea,
+	sunPlace,
+	sea,
+	seaAttribution,
+	skyLabels,
 	tour: tour.map((stop) => ({
 		slug: stop.slug,
 		href: stop.href,
@@ -105,16 +161,16 @@ const payload = {
 	})),
 };
 const counter = String(tour.length).padStart(2, "0");
-// The readout is the camera's own centre from the first paint, not a coast-wide default:
-// a listing page must not name a different town until the map is dragged.
-const readoutCenter: [number, number] | null =
-	center ?? (tour[0] ? [tour[0].lng, tour[0].lat] : null) ?? (payload.homeTown ? [payload.homeTown.lng, payload.homeTown.lat] : null);
-const readoutText = readoutCenter
-	? `${Math.abs(readoutCenter[1]).toFixed(2)}°${readoutCenter[1] >= 0 ? "N" : "S"} · ${Math.abs(readoutCenter[0]).toFixed(2)}°${readoutCenter[0] >= 0 ? "E" : "W"}`
-	: "—";
 ---
 
-<figure class:list={["ca-map", `ca-map--${mode}`, { "ca-map--tour": mode === "home" && tour.length > 0 }]} data-map data-map-mode={mode} data-map-id={id} data-poi-url={poiUrl ?? undefined}>
+<figure
+	class:list={["ca-map", `ca-map--${mode}`, sky ? `ca-map--${sky.state}` : "", { "ca-map--tour": mode === "home" && tour.length > 0 }]}
+	style={skyStyle}
+	data-map
+	data-map-mode={mode}
+	data-map-id={id}
+	data-poi-url={poiUrl ?? undefined}
+>
 	<canvas class="ca-map__canvas" aria-hidden="true" data-map-canvas></canvas>
 	<div class="ca-map__mount" data-map-mount aria-hidden="true"></div>
 	<div class="ca-map__beams-layer" aria-hidden="true"></div>
@@ -124,7 +180,13 @@ const readoutText = readoutCenter
 
 	{mode === "home" && tour.length === 0 && (
 		<div class="ca-map__hud ca-map__hud--home">
-			<h1 class="ca-home__title"><span class="ca-home__name">{title}</span>{tagline && <span class="ca-home__tag"> — {tagline}</span>}</h1>
+			<div class="ca-home__panel">
+				<h1 class="ca-home__title"><span class="ca-home__name">{title}</span>{tagline && <span class="ca-home__tag"> — {tagline}</span>}</h1>
+				<div class="ca-home__sky">
+					<p class="ca-mono ca-map__sun" data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></p>
+					<p class="ca-mono ca-map__sea" data-sea title={seaTitle || undefined}>{seaLine}</p>
+				</div>
+			</div>
 		</div>
 	)}
 	{mode === "home" && tour.length > 0 ? (
@@ -140,6 +202,10 @@ const readoutText = readoutCenter
 							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
 						</p>
 					)}
+					<div class="ca-home__sky">
+						<p class="ca-mono ca-map__sun" data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></p>
+						<p class="ca-mono ca-map__sea" data-sea title={seaTitle || undefined}>{seaLine}</p>
+					</div>
 				</div>
 				<p class="ca-mono ca-map__legend-line ca-home__legend">{t.map.legendLine}</p>
 			</div>
@@ -181,6 +247,10 @@ const readoutText = readoutCenter
 						? `${t.map.map}${points.length > 1 ? ` · ${points.length - 1} ${t.map.nearby}` : ""}`
 						: `${mode === "town" ? (poi ? poi.town : t.map.map) : t.map.map} · ${points.length} ${t.common.listings}`}
 				</span>
+				<div class="ca-map__pill ca-mono ca-map__sky" data-sky-hud>
+					<p class="ca-map__sun" data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></p>
+					<p class="ca-map__sea" data-sea title={seaTitle || undefined}>{seaLine}</p>
+				</div>
 			</div>
 			<div class="ca-map__hud ca-map__hud--tr">
 				<span class="ca-map__pill ca-mono" data-map-readout>{readoutText}</span>
@@ -204,6 +274,7 @@ const readoutText = readoutCenter
 			<canvas class="ca-map__inset" width="132" height="84" data-map-inset aria-hidden="true"></canvas>
 		</div>
 		<span class="ca-map__pill ca-mono">{payload.attribution}</span>
+		{seaAttribution && <span class="ca-map__pill ca-mono ca-map__attrib" data-sea-attribution title={seaAttributionTitle}>{seaAttribution}</span>}
 	</div>
 
 	<script type="application/json" data-map-data set:html={JSON.stringify(payload)}></script>
@@ -215,8 +286,12 @@ const readoutText = readoutCenter
 			var data = JSON.parse(root.querySelector("[data-map-data]").textContent);
 			var points = data.points;
 			if (!canvas || !points.length) return;
-			var ink = "rgba(20,20,19,0.5)";
-			var coral = "rgba(217,119,87,0.95)";
+			var poster = (data.sky && data.sky.poster) || {};
+			var ink = poster.ink || "rgba(20,20,19,0.5)";
+			var coral = poster.coral || "rgba(217,119,87,0.95)";
+			var groundDot = poster.ground || "rgba(20,20,19,0.11)";
+			var label = poster.label || "rgba(20,20,19,0.55)";
+			var hairline = poster.hairline || "rgba(20,20,19,0.18)";
 			var dpr = Math.min(window.devicePixelRatio || 1, 2);
 
 			function draw() {
@@ -253,7 +328,7 @@ const readoutText = readoutCenter
 				function y(lat) { return h - offY - (lat - minLat) * scale; }
 
 				// The ground: a dot matrix that fades toward the horizon.
-				ctx.fillStyle = "rgba(20,20,19,0.11)";
+				ctx.fillStyle = groundDot;
 				for (var gx = 0; gx < w; gx += 18) {
 					for (var gy = 0; gy < h; gy += 18) {
 						var fade = 1 - gy / h;
@@ -285,7 +360,7 @@ const readoutText = readoutCenter
 						ctx.arc(px, py - height, q[7] ? 2 : 1.2, 0, 6.283);
 						ctx.fill();
 					} else {
-						ctx.strokeStyle = "rgba(20,20,19,0.55)";
+						ctx.strokeStyle = ink;
 						ctx.lineWidth = 1;
 						ctx.beginPath();
 						ctx.arc(px, py, 3, 0, 6.283);
@@ -294,12 +369,12 @@ const readoutText = readoutCenter
 					var town = q[5];
 					if (town && !seen[town]) {
 						seen[town] = 1;
-						ctx.fillStyle = "rgba(20,20,19,0.55)";
+						ctx.fillStyle = label;
 						ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
 						ctx.fillText(town.toUpperCase(), px + 6, py + 3);
 					}
 				}
-				ctx.fillStyle = "rgba(20,20,19,0.18)";
+				ctx.fillStyle = hairline;
 				ctx.fillRect(0, h - 1, w, 1);
 			}
 

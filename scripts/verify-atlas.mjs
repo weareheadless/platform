@@ -45,6 +45,16 @@ const FORBIDDEN = [
 	{ label: "best", re: /\bbest\b/i },
 ];
 
+// The map's fields and light follow the sky state; the check follows the same palette.
+const SKY_FIELDS = {
+	day: { water: "#b9ded9", vegetation: "#cfe0c2" },
+	midday: { water: "#c3e5df", vegetation: "#d4e3c8" },
+	dawn: { water: "#c9dcd8", vegetation: "#d9dcc2" },
+	golden: { water: "#c6d4cc", vegetation: "#d8d2ab" },
+	night: { water: "#0d1a24", vegetation: "#16232a" },
+};
+const SKY_LIGHT = { day: "#fff1dd", midday: "#fff8ee", dawn: "#ffd2b4", golden: "#ffb070", night: "#8fa6c8" };
+
 const browser = await chromium.launch({ args: ["--disable-gpu", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
 const report = { base, at: new Date().toISOString(), runs: [] };
 
@@ -139,6 +149,9 @@ for (const page of pages) {
 							}))
 						: [],
 					readout: document.querySelector("[data-map-readout]")?.textContent?.trim() ?? null,
+					sun: document.querySelector("[data-sun]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+					sea: document.querySelector("[data-sea]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+					seaAttribution: document.querySelector("[data-sea-attribution]")?.textContent?.trim() ?? null,
 					area: area
 						? {
 								text: area.innerText.replace(/\s+/g, " ").trim(),
@@ -250,6 +263,7 @@ for (const page of pages) {
 				}
 				const brokenImages = [...document.images].filter((image) => image.complete && image.naturalWidth === 0).map((image) => image.currentSrc.slice(0, 120));
 				const text = body.innerText.toLowerCase();
+				const skyState = window.__atlasSun?.state ?? (document.querySelector(".ca-map--night") ? "night" : "day");
 				const mapState = map ? { live: map.classList.contains("is-live"), height: Math.round(map.getBoundingClientRect().height), canvas: Boolean(map.querySelector("canvas")), pois: Boolean(map.querySelector(".maplibregl-canvas")) } : null;
 				return {
 					title: document.title,
@@ -314,7 +328,7 @@ for (const page of pages) {
 								node = node.parentElement;
 							}
 							if (!bg) {
-								if (element.closest(".ca-head--over")) bg = { r: 246, g: 241, b: 231, a: 1 };
+								if (element.closest(".ca-head--over")) bg = skyState === "night" ? { r: 11, g: 15, b: 22, a: 1 } : { r: 246, g: 241, b: 231, a: 1 };
 								else { failures.push({ text: element.textContent.trim().slice(0, 28), reason: "no solid background" }); continue; }
 							}
 							const value = ratio(over(fg, bg), bg);
@@ -368,6 +382,9 @@ for (const page of pages) {
 						return { width: Math.round(box.width), height: Math.round(box.height), clip: getComputedStyle(element).clipPath };
 					})(),
 					headerBg: header ? getComputedStyle(header).backgroundColor : null,
+					skyState,
+					sun: window.__atlasSun ?? null,
+					seaRuntime: window.__atlasSea ?? null,
 					text,
 					cls: Math.round((window.__cls ?? 0) * 10000) / 10000,
 					shifts: window.__shifts ?? [],
@@ -415,13 +432,14 @@ for (const page of pages) {
 						metrics.atlasMap.layers.includes("heights-3d") &&
 						(viewport.name === "phone" || metrics.atlasMap.layers.includes("heights-line")),
 				);
+			const skyFields = SKY_FIELDS[metrics.skyState] ?? SKY_FIELDS.day;
 			const fieldsOk =
 				!page.map ||
 				Boolean(
-					metrics.atlasMap?.fields?.water === "#b9ded9" &&
-						metrics.atlasMap?.fields?.vegetation === "#cfe0c2" &&
-						Number(metrics.atlasMap?.fields?.extrusion) === 1 &&
-						Boolean(metrics.atlasMap?.fields?.light),
+					metrics.atlasMap?.fields?.water === skyFields.water &&
+						metrics.atlasMap?.fields?.vegetation === skyFields.vegetation &&
+						metrics.atlasMap?.fields?.light === SKY_LIGHT[metrics.skyState] &&
+						Number(metrics.atlasMap?.fields?.extrusion) === 1,
 				);
 			const minZoom = page.name === "home" ? 13.5 : page.name.startsWith("listing-") ? 14.5 : page.name.startsWith("town") ? 13 : 8;
 			const unpricedListing = Boolean(page.states?.some((state) => state === "expired" || state === "unknown"));
@@ -544,6 +562,15 @@ for (const page of pages) {
 							return Math.abs(lat - center.lat) <= 0.02 && Math.abs(lng - center.lng) <= 0.02;
 						})(),
 				);
+			const sunHudOk = !page.map || Boolean(firstView.sun && /^\S.* \d{2}:\d{2} · \S/.test(firstView.sun));
+			const seaHudOk =
+				!page.map ||
+				Boolean(
+					firstView.sea &&
+						(/^(Waves|Oleaje) [\d.,]+ m · [\d.,]+ s · (from|del) [A-Z]+ \([\d.]+°\) · (sea|mar) [\d.,]+ °C$/.test(firstView.sea) ||
+							/^(Lagoon|Laguna) · /.test(firstView.sea)),
+				);
+			const seaAttributionOk = !page.map || Boolean(firstView.seaAttribution);
 			const galleryDupes = metrics.images.map((image) => image.src).filter((src, index, list) => src && list.indexOf(src) !== index);
 			const galleryOk =
 				!listingPage ||
@@ -560,7 +587,7 @@ for (const page of pages) {
 				metrics.internalNotices === 0 &&
 				!/not translated|sin traducir|no untranslated text|no se muestra texto/i.test(metrics.textRaw);
 			const sourceFormatOk =
-				metrics.sourceLines.every((line) => /^(Source|Fuente) (MXN|USD|EUR|CAD) [\d.,]+( · FX .+)?$/.test(line)) &&
+				metrics.sourceLines.every((line) => /^(Source|Fuente) (MXN|USD|EUR|CAD) [\d.,]+( · (FX .+|source currency|moneda de origen))?$/.test(line)) &&
 				!/\$[\d,.]+\s*(MXN|USD|EUR|CAD)\b/.test(metrics.textRaw);
 			const aroundOk =
 				!listingPage ||
@@ -671,6 +698,9 @@ for (const page of pages) {
 				sizeNoteOk,
 				bedsNoteOk,
 				readoutOk,
+				sunHudOk,
+				seaHudOk,
+				seaAttributionOk,
 				galleryOk,
 				descriptionOk,
 				unitsNoteOk,
@@ -711,7 +741,7 @@ for (const page of pages) {
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} sun:${flag(sunHudOk)} sea:${flag(seaHudOk && seaAttributionOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}
@@ -806,6 +836,214 @@ for (const page of pages) {
 	console.log(`tour screenshots: ${shots.length}`);
 }
 
+// The sun and the sea: a known ephemeris, four hours of screenshots, calm vs rough, and the
+// night header's contrast.
+{
+	const solarReference = (date, lat, lng) => {
+		const rad = Math.PI / 180;
+		const jd = date.getTime() / 86400000 + 2440587.5;
+		const T = (jd - 2451545.0) / 36525;
+		const L0 = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360;
+		const M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+		const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+		const C = Math.sin(M * rad) * (1.914602 - T * (0.004817 + 0.000014 * T)) + Math.sin(2 * M * rad) * (0.019993 - 0.000101 * T) + Math.sin(3 * M * rad) * 0.000289;
+		const omega = 125.04 - 1934.136 * T;
+		const lambda = L0 + C - 0.00569 - 0.00478 * Math.sin(omega * rad);
+		const epsilon0 = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60;
+		const epsilon = epsilon0 + 0.00256 * Math.cos(omega * rad);
+		const delta = Math.asin(Math.sin(epsilon * rad) * Math.sin(lambda * rad));
+		const y = Math.tan((epsilon / 2) * rad) ** 2;
+		const eqTime = (4 * (y * Math.sin(2 * L0 * rad) - 2 * e * Math.sin(M * rad) + 4 * e * y * Math.sin(M * rad) * Math.cos(2 * L0 * rad) - 0.5 * y * y * Math.sin(4 * L0 * rad) - 1.25 * e * e * Math.sin(2 * M * rad))) / rad;
+		const minutesUTC = (date.getTime() % 86400000) / 60000;
+		const trueSolarTime = (minutesUTC + eqTime + 4 * lng) % 1440;
+		const hourAngle = (trueSolarTime / 4 - 180) * rad;
+		const latRad = lat * rad;
+		const sinAltitude = Math.sin(latRad) * Math.sin(delta) + Math.cos(latRad) * Math.cos(delta) * Math.cos(hourAngle);
+		const altitude = Math.asin(sinAltitude) / rad;
+		const cosAzimuth = (Math.sin(delta) - Math.sin(latRad) * sinAltitude) / (Math.cos(latRad) * Math.cos(altitude * rad));
+		const azimuthBase = Math.acos(Math.max(-1, Math.min(1, cosAzimuth))) / rad;
+		const azimuth = Math.sin(hourAngle) > 0 ? 360 - azimuthBase : azimuthBase;
+		return { azimuth, altitude };
+	};
+	const sunChecks = [];
+	const states = { "06:30": "dawn", "12:30": "midday", "17:30": "golden" };
+	for (const local of ["2026-12-07T06:30", "2026-12-07T12:30", "2026-12-07T17:30"]) {
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		const errors = [];
+		tab.on("pageerror", (error) => errors.push(error.message));
+		await tab.goto(`${base}/towns/tulum?t=${local}`, { waitUntil: "load", timeout: 120000 });
+		await tab.evaluate(() => document.querySelector("[data-map]")?.scrollIntoView({ block: "center" })).catch(() => {});
+		await tab.waitForFunction(() => window.__atlasSun, null, { timeout: 30000 }).catch(() => {});
+		const got = await tab.evaluate(() => window.__atlasSun ?? null);
+		const expected = solarReference(new Date(`${local}:00-05:00`), 20.197748447540995, -87.4663641622951);
+		const dAz = got ? Math.abs(((got.azimuth - expected.azimuth + 540) % 360) - 180) : 999;
+		const dAlt = got ? Math.abs(got.altitude - expected.altitude) : 999;
+		sunChecks.push({ local, got, expected, dAz: Math.round(dAz * 100) / 100, dAlt: Math.round(dAlt * 100) / 100, state: states[local.slice(11)], errors, ok: Boolean(got && dAz <= 2 && dAlt <= 2 && got.state === states[local.slice(11)] && !errors.length) });
+		await context.close();
+	}
+	const sunOk = sunChecks.every((row) => row.ok);
+	report.sun = { sunChecks, sunOk };
+	console.log(`sun: ${sunChecks.map((row) => `${row.local.slice(11)} ${row.got?.state ?? "none"} az ${row.got?.azimuth?.toFixed(2) ?? "?"} alt ${row.got?.altitude?.toFixed(2) ?? "?"} (Δ ${row.dAz}° / ${row.dAlt}°)`).join(" · ")} ${sunOk ? "ok" : "FAIL"}`);
+
+	const skyShots = [];
+	for (const [name, time] of [["dawn", "06:30"], ["noon", "12:30"], ["golden", "17:30"], ["night", "21:00"]]) {
+		const views = name === "night" ? [["desktop", 1440, 900], ["phone", 390, 844]] : [["desktop", 1440, 900]];
+		for (const [viewportName, width, height] of views) {
+			const context = await browser.newContext({ viewport: { width, height } });
+			const tab = await context.newPage();
+			const errors = [];
+			tab.on("pageerror", (error) => errors.push(error.message));
+			await tab.addInitScript(() => {
+				window.__cls = 0;
+				new PerformanceObserver((list) => {
+					for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__cls += entry.value;
+				}).observe({ type: "layout-shift", buffered: true });
+			});
+			await tab.goto(`${base}/?t=2026-12-07T${time}`, { waitUntil: "load", timeout: 120000 });
+			await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+			await tab.waitForTimeout(1200);
+			const state = await tab.evaluate(() => ({ sun: window.__atlasSun ?? null, sea: window.__atlasSea ?? null, cls: Math.round((window.__cls ?? 0) * 10000) / 10000 }));
+			const file = `${out}/sky-${name}-${viewportName}.jpg`;
+			await tab.screenshot({ path: file, type: "jpeg", quality: 82, timeout: 90000 });
+			skyShots.push(file);
+			report[`sky_${name}_${viewportName}`] = { state, errors, file };
+			if (name === "night" && viewportName === "desktop") {
+				const headerContrast = await tab.evaluate(() => {
+					const parse = (value) => {
+						const match = /rgba?\(([^)]+)\)/.exec(value || "");
+						if (!match) return null;
+						const parts = match[1].split(",").map((part) => Number(part.trim()));
+						return { r: parts[0] ?? 0, g: parts[1] ?? 0, b: parts[2] ?? 0, a: parts.length > 3 ? parts[3] : 1 };
+					};
+					const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a) });
+					const lum = (color) => {
+						const channel = (value) => { const x = value / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+						return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+					};
+					const ratio = (a, b) => { const l1 = lum(a); const l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+					const bg = { r: 11, g: 15, b: 22, a: 1 };
+					return [...document.querySelectorAll('.ca-head--over .ca-wordmark, .ca-head--over .ca-nav a, .ca-head--over .ca-lang, .ca-head--over .ca-units a:not([aria-current="true"]), .ca-head--over .ca-drawer__toggle')].map((element) => {
+						const style = getComputedStyle(element);
+						const fg = parse(style.color);
+						return { text: element.textContent.trim().slice(0, 24), color: style.color, ratio: fg ? Math.round(ratio(over(fg, bg), bg) * 100) / 100 : null };
+					});
+				});
+				const nightContrastOk = headerContrast.length > 0 && headerContrast.every((row) => row.ratio !== null && row.ratio >= 4.5);
+				const nightOk = Boolean(state.sun?.state === "night" && state.cls <= 0.001 && state.sea?.animated === true && nightContrastOk && !errors.length);
+				report.night = { state, headerContrast, nightContrastOk, nightOk };
+				console.log(`night: ${state.sun?.state ?? "none"} cls ${state.cls} sea ${state.sea?.animated ? "animated" : "static"} contrast ${nightContrastOk ? "ok" : "FAIL"} ${nightOk ? "ok" : "FAIL"}`);
+			}
+			await context.close();
+		}
+	}
+	report.skyShots = skyShots;
+	console.log(`sky screenshots: ${skyShots.length}`);
+
+	const seaShots = [];
+	for (const mode of ["calm", "rough"]) {
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		await tab.goto(`${base}/?t=2026-12-07T12:30${mode === "rough" ? "&sea=rough" : ""}`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+		await tab.waitForTimeout(1200);
+		const info = await tab.evaluate(() => ({
+			sea: document.querySelector("[data-sea]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+			attribution: document.querySelector("[data-sea-attribution]")?.textContent?.trim() ?? null,
+			runtime: window.__atlasSea ?? null,
+		}));
+		const box = await tab.evaluate(() => {
+			const element = document.querySelector("[data-map]");
+			if (!element) return null;
+			const rect = element.getBoundingClientRect();
+			return { x: Math.round(rect.x + rect.width * 0.55), y: Math.round(rect.y + rect.height * 0.32), width: Math.round(rect.width * 0.4), height: Math.round(rect.height * 0.38) };
+		});
+		const file = `${out}/sea-${mode}-desktop.jpg`;
+		if (box) await tab.screenshot({ path: file, clip: box, type: "jpeg", quality: 82 });
+		seaShots.push({ mode, info, file });
+		await context.close();
+	}
+	// Today's Tulum reading, as the live marine row has it, captured from the town map.
+	{
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		await tab.goto(`${base}/towns/tulum?t=2026-12-07T12:30`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForTimeout(1200);
+		await tab.evaluate(() => document.querySelector("[data-map]")?.scrollIntoView({ block: "center" })).catch(() => {});
+		await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+		await tab.waitForTimeout(1000);
+		const info = await tab.evaluate(() => ({
+			sea: document.querySelector("[data-sea]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+			attribution: document.querySelector("[data-sea-attribution]")?.textContent?.trim() ?? null,
+			runtime: window.__atlasSea ?? null,
+		}));
+		const box = await tab.evaluate(() => {
+			const element = document.querySelector("[data-map]");
+			if (!element) return null;
+			const rect = element.getBoundingClientRect();
+			const x = Math.max(0, Math.min(window.innerWidth - 240, Math.round(rect.x + 10)));
+			const y = Math.max(0, Math.min(window.innerHeight - 180, Math.round(rect.y + 10)));
+			const width = Math.max(220, Math.min(560, Math.round(rect.width - 20), window.innerWidth - x - 10));
+			const height = Math.max(140, Math.min(230, window.innerHeight - y - 10));
+			return { x, y, width, height };
+		});
+		const file = `${out}/sea-tulum-desktop.jpg`;
+		if (box) await tab.screenshot({ path: file, clip: box, type: "jpeg", quality: 82 });
+		seaShots.push({ mode: "tulum", info, file });
+		await context.close();
+	}
+	// The Bacalar lagoon: calm, no wave line, the sea pattern still.
+	{
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		await tab.goto(`${base}/towns/bacalar?t=2026-12-07T12:30`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForTimeout(1200);
+		await tab.evaluate(() => document.querySelector("[data-map]")?.scrollIntoView({ block: "center" })).catch(() => {});
+		await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+		await tab.waitForTimeout(1000);
+		const info = await tab.evaluate(() => ({
+			sea: document.querySelector("[data-sea]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+			attribution: document.querySelector("[data-sea-attribution]")?.textContent?.trim() ?? null,
+			runtime: window.__atlasSea ?? null,
+		}));
+		const box = await tab.evaluate(() => {
+			const element = document.querySelector("[data-map]");
+			if (!element) return null;
+			const rect = element.getBoundingClientRect();
+			const x = Math.max(0, Math.min(window.innerWidth - 240, Math.round(rect.x + 10)));
+			const y = Math.max(0, Math.min(window.innerHeight - 180, Math.round(rect.y + 10)));
+			const width = Math.max(220, Math.min(560, Math.round(rect.width - 20), window.innerWidth - x - 10));
+			const height = Math.max(140, Math.min(230, window.innerHeight - y - 10));
+			return { x, y, width, height };
+		});
+		const file = `${out}/sea-bacalar-desktop.jpg`;
+		if (box) await tab.screenshot({ path: file, clip: box, type: "jpeg", quality: 82 });
+		seaShots.push({ mode: "bacalar", info, file });
+		await context.close();
+	}
+	const calm = seaShots.find((row) => row.mode === "calm");
+	const rough = seaShots.find((row) => row.mode === "rough");
+	const tulum = seaShots.find((row) => row.mode === "tulum");
+	const bacalar = seaShots.find((row) => row.mode === "bacalar");
+	const seaOk = Boolean(
+		calm &&
+			rough &&
+			tulum &&
+			bacalar &&
+			calm.info.runtime &&
+			rough.info.runtime &&
+			rough.info.runtime.waveHeight > calm.info.runtime.waveHeight &&
+			calm.info.sea !== rough.info.sea &&
+			tulum.info.sea &&
+			/^(Waves|Oleaje) [\d.,]+ m · [\d.,]+ s · (from|del) [A-Z]+ \([\d.]+°\) · (sea|mar) [\d.,]+ °C$/.test(tulum.info.sea) &&
+			bacalar.info.runtime?.sourceKind === "lagoon" &&
+			bacalar.info.runtime?.animated === false &&
+			/^(Lagoon|Laguna) · /.test(bacalar.info.sea ?? ""),
+	);
+	report.sea = { seaShots, seaOk, tulum: tulum?.info ?? null, bacalar: bacalar?.info ?? null };
+	console.log(`sea: ${seaShots.map((row) => `${row.mode} ${row.info.runtime?.waveHeight ?? "?"} m (${row.info.sea ?? "no line"})`).join(" · ")} ${seaOk ? "ok" : "FAIL"}`);
+}
+
 // Reduced motion: the map must be a static frame (no drift, no scan, no birds).
 {
 	const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
@@ -824,6 +1062,7 @@ for (const page of pages) {
 			camera: window.__atlasMap?.camera(),
 			scanAnimation: scan ? getComputedStyle(scan, "::after").animationName : null,
 			birds: Boolean(document.querySelector(".ca-map__birds")),
+			sea: window.__atlasSea ?? null,
 		};
 	});
 	const staticFrame = Boolean(
@@ -833,10 +1072,12 @@ for (const page of pages) {
 			Math.abs(first.center.lat - after.camera.center.lat) < 0.00001 &&
 			after.scanAnimation === "none" &&
 			!after.birds &&
+			after.sea?.animated === false &&
+			after.sea?.updates === 0 &&
 			!errors.length,
 	);
 	report.reducedMotion = { staticFrame, first, after, errors };
-	console.log(`reduced motion static frame: ${staticFrame ? "ok" : "FAIL"} (scan ${after.scanAnimation}, birds ${after.birds})`);
+	console.log(`reduced motion static frame: ${staticFrame ? "ok" : "FAIL"} (scan ${after.scanAnimation}, birds ${after.birds}, sea ${after.sea?.animated ? "animated" : "static"})`);
 	await context.close();
 }
 
@@ -865,6 +1106,9 @@ const failures = report.runs.filter(
 		!run.sizeNoteOk ||
 		!run.bedsNoteOk ||
 		!run.readoutOk ||
+		!run.sunHudOk ||
+		!run.seaHudOk ||
+		!run.seaAttributionOk ||
 		!run.galleryOk ||
 		!run.descriptionOk ||
 		!run.unitsNoteOk ||
@@ -893,6 +1137,9 @@ const tourOk = Boolean(
 		report.tour?.cls === 0 &&
 		!report.tour?.errors.length,
 );
-console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}`);
+const sunOk = report.sun?.sunOk === true;
+const seaOk = report.sea?.seaOk === true;
+const nightOk = report.night?.nightOk === true;
+console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}`);
 for (const failure of failures) console.log("FAIL", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
-process.exit(failures.length || !reducedOk || !tourOk ? 1 : 0);
+process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk ? 1 : 0);

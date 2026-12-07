@@ -9,6 +9,7 @@ import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Row from "../components/Row.astro";
 import SignalRow from "../components/SignalRow.astro";
+import type { Marine } from "../lib/sea";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
 
@@ -17,6 +18,7 @@ const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
 const fx = fxOf(data.datasets.get("fx"));
+const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 const points = mapPoints(data.listings, { units, fx, locale });
 const towns = townsWithListings(data);
 const settings = await getSiteSettings();
@@ -94,6 +96,8 @@ const jsonLd = {
 		indexHref={localeHref("/listings", locale)}
 		fxFresh={Boolean(fx?.fresh)}
 		caption={t.home.mapNote}
+		marine={marine}
+		seaTown={tour[0]?.townSlug ?? null}
 	/>
 
 	<section class="ca-wrap ca-home__below">

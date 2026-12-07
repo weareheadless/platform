@@ -7,6 +7,9 @@
  * not as filled polygons, and the whole canvas is masked into the page with a radial fog so
  * the tile extract never shows an edge. The coast stays as a hairline.
  */
+import { parseTimeParam, skyFor, sunFor, type Sky, type SkyState } from "./sun";
+import type { SeaState } from "./sea";
+
 type Town = { name: string; lng: number; lat: number; n: number };
 type MapPayload = {
 	id: string;
@@ -26,6 +29,14 @@ type MapPayload = {
 	fxFresh: boolean;
 	poiUrl: string | null;
 	attribution: string;
+	sky: Sky | null;
+	skyCenter: [number, number] | null;
+	debugTime: string | null;
+	debugSea: string | null;
+	sunPlace: string;
+	sea: SeaState;
+	seaAttribution: string | null;
+	skyLabels: Record<SkyState, string>;
 };
 
 const PALETTE = {
@@ -76,7 +87,7 @@ const rgba = (hex: string, alpha: number) => {
  * A tile of the field's own colour with a darker dot: the dots are texture on the sea,
  * jungle and land, never a grey veil over a transparent fill.
  */
-function dotPattern(background: string, dot: string, size: number, radius: number): ImageData {
+function dotPattern(background: string, dot: string, size: number, radius: number, dx = 0, dy = 0): ImageData {
 	const canvas = document.createElement("canvas");
 	canvas.width = size;
 	canvas.height = size;
@@ -84,57 +95,71 @@ function dotPattern(background: string, dot: string, size: number, radius: numbe
 	context.fillStyle = background;
 	context.fillRect(0, 0, size, size);
 	context.fillStyle = dot;
-	context.beginPath();
-	context.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
-	context.fill();
+	// Draw the dot and its wrapped copies, so a phase offset never pops at the tile edge.
+	for (const ox of [-size, 0, size]) {
+		for (const oy of [-size, 0, size]) {
+			context.beginPath();
+			context.arc(size / 2 + dx + ox, size / 2 + dy + oy, radius, 0, Math.PI * 2);
+			context.fill();
+		}
+	}
 	return context.getImageData(0, 0, size, size);
 }
 
-function styleFor(payload: MapPayload, phone: boolean) {
-	const ink = PALETTE.ink;
+const DAY_SKY = skyFor({ azimuth: 210, altitude: 45, hourAngle: 0, state: "day", localTime: "", iso: "" });
+
+function styleFor(payload: MapPayload, phone: boolean, sky: Sky | null) {
+	const palette = sky ?? payload.sky ?? DAY_SKY;
+	const ground = palette.ground;
 	const mono = ["costa-mono"];
+	const waterFilter = ["in", ["get", "kind"], ["literal", ["water", "ocean", "lake", "river", "stream", "strait", "bay", "lagoon"]]];
+	const coastFilter = ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]];
 	const style: any = {
 		version: 8,
-		name: "Atlas light",
+		name: "Atlas sky",
 		glyphs: "/atlas-map/glyphs/{fontstack}/{range}.pbf",
-		// A warm sun from the south-west, fixed to the viewport, so the walls of every
-		// extrusion shade differently and the roofs read as lit.
-		light: { anchor: "viewport", color: "#fff1dd", intensity: 0.62, position: [1.15, 210, 30] },
+		// The real sun: its azimuth and altitude set the light's direction, colour and
+		// intensity, so the extrusion faces shade as they would at that hour.
+		light: { anchor: "viewport", ...palette.light },
 		sources: {
 			basemap: { type: "vector", url: "pmtiles:///atlas-map/basemap.pmtiles", attribution: "© OpenStreetMap · Protomaps" },
 			heights: { type: "vector", url: "pmtiles:///atlas-map/heights.pmtiles" },
 			pois: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
 		},
 		layers: [
-			{ id: "bg", type: "background", paint: { "background-color": PALETTE.ivory } },
+			{ id: "bg", type: "background", paint: { "background-color": ground.bg } },
 			// The ground: real fields first, then their dot textures on top.
-			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": "#f4ecdd", "fill-opacity": 1 } },
+			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": ground.earth, "fill-opacity": 1 } },
 			{
 				id: "vegetation",
 				type: "fill",
 				source: "basemap",
 				"source-layer": "landuse",
 				filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "park", "garden", "recreation_ground", "grassland", "grass", "golf_course", "wetland", "marsh", "swamp"]]],
-				paint: { "fill-color": "#cfe0c2", "fill-opacity": 1 },
+				paint: { "fill-color": ground.vegetation, "fill-opacity": 1 },
 			},
-			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": "#ecd9b8", "fill-opacity": 1 } },
+			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": ground.beach, "fill-opacity": 1 } },
+			// A time-of-day tint over the land, below the roads and the buildings.
+			{ id: "ground-tint", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": ground.tintLand, "fill-opacity": ground.tintOpacity } },
 			{
 				id: "water",
 				type: "fill",
 				source: "basemap",
 				"source-layer": "water",
-				filter: ["in", ["get", "kind"], ["literal", ["water", "ocean", "lake", "river", "stream", "strait", "bay", "lagoon"]]],
-				paint: { "fill-color": "#b9ded9", "fill-opacity": 1 },
+				filter: waterFilter,
+				paint: { "fill-color": ground.water, "fill-opacity": 1 },
 			},
+			// The sea tint, under the shallow band and the coast hairline.
+			{ id: "water-tint", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": ground.tintWater, "fill-opacity": ground.tintOpacity } },
 			{
 				// A pale shallow band along the coast: two tones of sea, no bathymetry needed.
 				id: "shallow",
 				type: "line",
 				source: "basemap",
 				"source-layer": "water",
-				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
+				filter: coastFilter,
 				paint: {
-					"line-color": "#d8efea",
+					"line-color": ground.shallow,
 					"line-width": ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 16, 15, 36],
 					"line-blur": ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 24],
 					"line-opacity": 0.7,
@@ -146,26 +171,26 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				type: "line",
 				source: "basemap",
 				"source-layer": "water",
-				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
-				paint: { "line-color": "#ecd9b8", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8], "line-opacity": 0.9 },
+				filter: coastFilter,
+				paint: { "line-color": ground.sand, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8], "line-opacity": 0.9 },
 			},
 			{
-				// A soft white surf glow on the sea side of the coast.
+				// A soft surf glow on the sea side of the coast.
 				id: "surf",
 				type: "line",
 				source: "basemap",
 				"source-layer": "water",
-				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
-				paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5, 15, 5], "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 15, 3], "line-opacity": 0.8 },
+				filter: coastFilter,
+				paint: { "line-color": ground.surf, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5, 15, 5], "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 15, 3], "line-opacity": 0.8 },
 			},
 			{
-				// The coastline: a crisp ink hairline on top of the surf.
+				// The coastline: a crisp hairline on top of the surf.
 				id: "coast",
 				type: "line",
 				source: "basemap",
 				"source-layer": "water",
-				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
-				paint: { "line-color": rgba(ink, 0.55), "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
+				filter: coastFilter,
+				paint: { "line-color": ground.coast, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
 			},
 			{
 				id: "roads-path",
@@ -174,7 +199,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				"source-layer": "roads",
 				filter: ["==", ["get", "kind"], "path"],
 				minzoom: 12.5,
-				paint: { "line-color": rgba(ink, 0.07), "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.3, 16, 0.7] },
+				paint: { "line-color": ground.road, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.3, 16, 0.7] },
 			},
 			{
 				id: "roads-minor",
@@ -182,7 +207,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
-				paint: { "line-color": rgba(ink, 0.14), "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.6, 16, 1.1] },
+				paint: { "line-color": ground.road, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.6, 16, 1.1] },
 			},
 			{
 				id: "roads-major",
@@ -190,16 +215,16 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": rgba(ink, 0.2), "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
+				paint: { "line-color": ground.road, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
 			},
 			{
-				// A thin ink edge on the footprints; the volume itself is the extrusion below.
+				// A thin edge on the footprints; ivory at night, ink by day.
 				id: "heights-line",
 				type: "line",
 				source: "heights",
 				"source-layer": "buildings",
 				minzoom: 13.6,
-				paint: { "line-color": rgba(ink, 0.3), "line-width": ["interpolate", ["linear"], ["zoom"], 13.6, 0.4, 16, 0.75] },
+				paint: { "line-color": ground.edge, "line-width": ["interpolate", ["linear"], ["zoom"], 13.6, 0.4, 16, 0.75] },
 			},
 			{
 				id: "heights-3d",
@@ -209,7 +234,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				minzoom: 13.2,
 				paint: {
 					// Ivory walls, a touch warmer with height; the light shades the faces.
-					"fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fbf6ec", 40, "#f4e7d3", 120, "#ecd8ba"],
+					"fill-extrusion-color": ground.walls,
 					"fill-extrusion-height": ["coalesce", ["get", "height"], 6],
 					"fill-extrusion-opacity": 1,
 					"fill-extrusion-vertical-gradient": true,
@@ -231,7 +256,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"text-max-width": 8,
 					"text-padding": 6,
 				},
-				paint: { "text-color": rgba(ink, 0.6), "text-halo-color": PALETTE.ivory, "text-halo-width": 1.4 },
+				paint: { "text-color": ground.label, "text-halo-color": ground.labelHalo, "text-halo-width": 1.4 },
 			},
 			{
 				id: "pois",
@@ -242,7 +267,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"circle-color": ["get", "color"],
 					"circle-opacity": 0.85,
 					"circle-stroke-width": ["case", ["==", ["get", "well"], 1], 1, 0],
-					"circle-stroke-color": PALETTE.ivory,
+					"circle-stroke-color": ground.poiStroke,
 				},
 			},
 		],
@@ -307,10 +332,20 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const saveData = Boolean((navigator as any).connection?.saveData);
 	const camera = cameraFor(payload, phone);
+	const sunAt = (date: Date) => (payload.skyCenter ? sunFor({ lat: payload.skyCenter[1], lng: payload.skyCenter[0] }, date) : null);
+	const at = parseTimeParam(payload.debugTime) ?? new Date();
+	const initialSun = sunAt(at);
+	let sky: Sky = initialSun ? skyFor(initialSun, payload.locale) : (payload.sky ?? DAY_SKY);
+	const sea = payload.sea;
+	// A lagoon has no wave model: keep its pattern calm and still.
+	const seaAnimated = !reduced && !saveData && sea.sourceKind !== "lagoon";
+	const seaRadius = () => 0.8 + Math.min(sea.waveHeight, 4) * 0.45;
+	let seaUpdates = 0;
+	let seaVisible = true;
 
 	const map = new maplibregl.Map({
 		container: mount,
-		style: styleFor(payload, phone),
+		style: styleFor(payload, phone, sky),
 		attributionControl: false,
 		dragRotate: false,
 		touchPitch: false,
@@ -365,7 +400,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			for (const town of payload.towns) {
 				const screen = map.project([town.lng, town.lat]);
 				if (screen.x < -60 || screen.x > width + 60 || screen.y < -40 || screen.y > height + 40) continue;
-				context.strokeStyle = rgba(PALETTE.ink, 0.7);
+				context.strokeStyle = rgba(sky.beams.ink, 0.7);
 				context.lineWidth = 1.2;
 				context.beginPath();
 				context.moveTo(screen.x, screen.y);
@@ -373,10 +408,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				context.stroke();
 				context.beginPath();
 				context.arc(screen.x, screen.y, 2.4, 0, Math.PI * 2);
-				context.fillStyle = rgba(PALETTE.ink, 0.8);
+				context.fillStyle = rgba(sky.beams.ink, 0.8);
 				context.fill();
 				context.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
-				context.fillStyle = rgba(PALETTE.ink, 0.7);
+				context.fillStyle = rgba(sky.beams.ink, 0.7);
 				context.fillText(`${town.name.toUpperCase()} ${town.n}`, screen.x + 6, screen.y - 12);
 			}
 			(window as any).__atlasBeams = { count: payload.towns.length, coral: 0, hollow: 0, aggregated: true };
@@ -406,7 +441,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			const { x: px, y: py, point } = item;
 			if (point[2] === null) {
 				const activeNull = activeSlug !== null && point[3] === activeSlug;
-				context.strokeStyle = activeNull ? "rgba(217,119,87,0.95)" : rgba(PALETTE.ink, 0.6);
+				context.strokeStyle = activeNull ? rgba(sky.beams.coral, 0.95) : rgba(sky.beams.ink, 0.6);
 				context.lineWidth = activeNull ? 2 : 1;
 				context.beginPath();
 				context.arc(px, py, activeNull ? 8 : 4, 0, Math.PI * 2);
@@ -425,7 +460,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			const active = activeSlug !== null && point[3] === activeSlug;
 			const beam = (18 + norm * tallest) * (active ? 1.3 : 1);
 			const coral = point[2] >= viewCoralFrom;
-			const color = active ? PALETTE.coral : coral ? PALETTE.coral : PALETTE.ink;
+			const color = active ? sky.beams.coral : coral ? sky.beams.coral : sky.beams.ink;
 			const dim = activeSlug !== null && !active;
 			beamCount += 1;
 			if (coral || active) coralCount += 1;
@@ -435,7 +470,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				const tx = Math.max(widgetRect.left - rootRect.left, Math.min(px, widgetRect.right - rootRect.left));
 				const ty = Math.max(widgetRect.top - rootRect.top, Math.min(py, widgetRect.bottom - rootRect.top));
 				context.save();
-				context.strokeStyle = rgba(PALETTE.ink, 0.32);
+				context.strokeStyle = rgba(sky.beams.ink, 0.32);
 				context.lineWidth = 0.7;
 				context.setLineDash([2, 4]);
 				context.beginPath();
@@ -452,22 +487,22 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			context.arc(px, py, active ? 7 : coral ? 4.5 : 3.6, 0, Math.PI * 2);
 			context.stroke();
 			if (active) {
-				context.strokeStyle = rgba(PALETTE.coral, 0.55 * (1 - pulse));
+				context.strokeStyle = rgba(sky.beams.coral, 0.55 * (1 - pulse));
 				context.lineWidth = 1.2;
 				context.beginPath();
 				context.arc(px, py, 9 + pulse * 12, 0, Math.PI * 2);
 				context.stroke();
 			}
 
-			// soft additive glow
+			// soft additive glow; night glass lets the filaments glow brighter
 			context.save();
 			context.globalCompositeOperation = "lighter";
 			context.globalAlpha = dim ? 0.25 : 1;
 			const glow = context.createLinearGradient(px, py, px, py - beam);
-			glow.addColorStop(0, rgba(color, active ? 0.55 : coral ? 0.3 : 0.16));
+			glow.addColorStop(0, rgba(color, (active ? 0.55 : coral ? 0.3 : 0.16) * sky.beams.glow));
 			glow.addColorStop(1, rgba(color, 0));
 			context.strokeStyle = glow;
-			context.lineWidth = active ? 8 : coral ? 6 : 4;
+			context.lineWidth = (active ? 8 : coral ? 6 : 4) * Math.min(sky.beams.glow, 1.5);
 			context.beginPath();
 			context.moveTo(px, py);
 			context.lineTo(px, py - beam);
@@ -476,10 +511,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 
 			// the filament: a hairline that fades upward
 			const filament = context.createLinearGradient(px, py, px, py - beam);
-			filament.addColorStop(0, rgba(color, active ? 1 : coral ? (dim ? 0.45 : 0.95) : dim ? 0.4 : 0.8));
+			filament.addColorStop(0, rgba(color, (active ? 1 : coral ? (dim ? 0.45 : 0.95) : dim ? 0.4 : 0.8) * Math.min(sky.beams.glow, 1.3)));
 			filament.addColorStop(1, rgba(color, 0));
 			context.strokeStyle = filament;
-			context.lineWidth = active ? 2.4 : coral ? 1.5 : 1;
+			context.lineWidth = (active ? 2.4 : coral ? 1.5 : 1) * Math.min(sky.beams.glow, 1.25);
 			context.beginPath();
 			context.moveTo(px, py);
 			context.lineTo(px, py - beam);
@@ -775,12 +810,99 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		}
 	};
 
+	// ---------- the sun and the sea, applied to the live map ----------
+	const updateSunHud = (next: Sky) => {
+		const timeEl = root.querySelector<HTMLElement>("[data-sun-time]");
+		const stateEl = root.querySelector<HTMLElement>("[data-sun-state]");
+		if (timeEl) timeEl.textContent = next.localTime;
+		if (stateEl) stateEl.textContent = payload.skyLabels[next.state] ?? "";
+		(window as any).__atlasSun = {
+			azimuth: next.azimuth,
+			altitude: next.altitude,
+			state: next.state,
+			localTime: next.localTime,
+			place: payload.sunPlace,
+			debugTime: payload.debugTime,
+		};
+	};
+
+	const applySky = (next: Sky) => {
+		sky = next;
+		root.style.setProperty("--ca-sky-ground", next.ground.bg);
+		root.style.setProperty("--ca-sky-fog", next.ground.fog);
+		root.style.setProperty("--ca-sky-fog-soft", next.ground.fogSoft);
+		root.style.setProperty("--ca-sky-dots", next.ground.dots);
+		for (const state of ["night", "dawn", "day", "midday", "golden"] as SkyState[]) root.classList.toggle(`ca-map--${state}`, next.state === state);
+		map.setLight({ anchor: "viewport", ...next.light });
+		map.setPaintProperty("bg", "background-color", next.ground.bg);
+		map.setPaintProperty("earth", "fill-color", next.ground.earth);
+		map.setPaintProperty("vegetation", "fill-color", next.ground.vegetation);
+		map.setPaintProperty("beach", "fill-color", next.ground.beach);
+		map.setPaintProperty("water", "fill-color", next.ground.water);
+		map.setPaintProperty("ground-tint", "fill-color", next.ground.tintLand);
+		map.setPaintProperty("ground-tint", "fill-opacity", next.ground.tintOpacity);
+		map.setPaintProperty("water-tint", "fill-color", next.ground.tintWater);
+		map.setPaintProperty("water-tint", "fill-opacity", next.ground.tintOpacity);
+		map.setPaintProperty("shallow", "line-color", next.ground.shallow);
+		map.setPaintProperty("sand-band", "line-color", next.ground.sand);
+		map.setPaintProperty("surf", "line-color", next.ground.surf);
+		map.setPaintProperty("coast", "line-color", next.ground.coast);
+		map.setPaintProperty("roads-path", "line-color", next.ground.road);
+		map.setPaintProperty("roads-minor", "line-color", next.ground.road);
+		map.setPaintProperty("roads-major", "line-color", next.ground.road);
+		if (map.getLayer("heights-line")) map.setPaintProperty("heights-line", "line-color", next.ground.edge);
+		map.setPaintProperty("heights-3d", "fill-extrusion-color", next.ground.walls);
+		map.setPaintProperty("places", "text-color", next.ground.label);
+		map.setPaintProperty("places", "text-halo-color", next.ground.labelHalo);
+		map.setPaintProperty("pois", "circle-stroke-color", next.ground.poiStroke);
+		map.updateImage("dots-land", dotPattern(next.ground.earth, next.ground.earthDot, 12, 0.9));
+		map.updateImage("dots-sea", dotPattern(next.ground.water, next.ground.waterDot, 8, seaRadius(), 0, 0));
+		map.updateImage("dots-jungle", dotPattern(next.ground.vegetation, next.ground.vegetationDot, 9, 1.0));
+		map.updateImage("dots-beach", dotPattern(next.ground.beach, next.ground.beachDot, 6, 0.9));
+		drawBeams();
+		updateSunHud(next);
+	};
+
+	const startSea = () => {
+		(window as any).__atlasSea = {
+			animated: seaAnimated,
+			updates: 0,
+			waveHeight: sea.waveHeight,
+			period: sea.period,
+			direction: sea.direction,
+			sourceKind: sea.sourceKind,
+			stale: sea.stale,
+		};
+		if (!seaAnimated) return;
+		const io = new IntersectionObserver((entries) => {
+			seaVisible = entries[0]?.isIntersecting ?? true;
+		}, { threshold: 0 });
+		io.observe(root);
+		let last = 0;
+		const tick = (time: number) => {
+			if (seaVisible && !document.hidden && time - last > (phone ? 120 : 70)) {
+				last = time;
+				const size = 8;
+				const phase = (time / (sea.period * 1000)) % 1;
+				const travel = ((sea.direction + 180) * Math.PI) / 180;
+				const dx = Math.sin(travel) * size * phase;
+				const dy = -Math.cos(travel) * size * phase;
+				const radius = seaRadius() * (1 + 0.18 * Math.sin(phase * Math.PI * 2));
+				map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, size, radius, dx, dy));
+				seaUpdates += 1;
+				(window as any).__atlasSea.updates = seaUpdates;
+			}
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	};
+
 	// ---------- load: patterns, framing, drift ----------
 	map.on("load", () => {
-		map.addImage("dots-land", dotPattern("#f4ecdd", "#c9bda6", 12, 0.9));
-		map.addImage("dots-sea", dotPattern("#b9ded9", "#6fb3ac", 8, 1.1));
-		map.addImage("dots-jungle", dotPattern("#cfe0c2", "#8aa874", 9, 1.0));
-		map.addImage("dots-beach", dotPattern("#ecd9b8", "#c9a86f", 6, 0.9));
+		map.addImage("dots-land", dotPattern(sky.ground.earth, sky.ground.earthDot, 12, 0.9));
+		map.addImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, 8, seaRadius()));
+		map.addImage("dots-jungle", dotPattern(sky.ground.vegetation, sky.ground.vegetationDot, 9, 1.0));
+		map.addImage("dots-beach", dotPattern(sky.ground.beach, sky.ground.beachDot, 6, 0.9));
 		map.setPaintProperty("earth", "fill-pattern", "dots-land");
 		map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
 		map.setPaintProperty("water", "fill-pattern", "dots-sea");
@@ -802,11 +924,13 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		// home, town and listing are already framed by cameraFor.
 
 		if (payload.mode === "listing" && payload.points.length) activeSlug = payload.points[0]![3];
+		applySky(sky);
 		root.classList.add("is-live");
-		if (!phone && !reduced) drawBirds(root);
+		if (!phone && !reduced) drawBirds(root, sky.beams.ink);
 		drawBeams();
 		drawInset();
 		startTour();
+		startSea();
 
 		(window as any).__atlasMap = {
 			mode: payload.mode,
@@ -832,6 +956,17 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			setLayer: (id: string, visible: boolean) => map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"),
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
+
+		// A visitor who leaves the page open sees the hour change; a debug time is frozen.
+		if (!payload.debugTime) {
+			setInterval(() => {
+				const nextSun = sunAt(new Date());
+				if (!nextSun) return;
+				const nextSky = skyFor(nextSun, payload.locale);
+				if (nextSky.state !== sky.state) applySky(nextSky);
+				else updateSunHud(nextSky);
+			}, 60_000);
+		}
 	});
 
 	const updateReadout = () => {
@@ -877,7 +1012,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	});
 }
 
-function drawBirds(root: HTMLElement) {
+function drawBirds(root: HTMLElement, ink = PALETTE.ink) {
 	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 	const connection = (navigator as any).connection;
 	if (connection?.saveData) return;
@@ -916,7 +1051,7 @@ function drawBirds(root: HTMLElement) {
 	const render = (time: number) => {
 		if (!visible) return;
 		context.clearRect(0, 0, width, height);
-		context.strokeStyle = "rgba(20,20,19,0.4)";
+		context.strokeStyle = rgba(ink, 0.4);
 		context.lineWidth = 1.1;
 		for (const bird of birds) {
 			const drift = ((time * 0.000018 + bird.phase) % 1.3) - 0.15;

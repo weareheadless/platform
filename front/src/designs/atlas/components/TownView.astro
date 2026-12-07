@@ -7,6 +7,7 @@ import { buyAreaNote, convert, displayUsd, formatArea, formatMoney, formatNumber
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Row from "../components/Row.astro";
+import type { Marine } from "../lib/sea";
 
 interface Props {
 	slug: string;
@@ -18,6 +19,7 @@ interface Props {
 
 const { slug, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
+const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 const place = placeOf(data, slug);
 const listings = data.listings.filter((listing) => listing.townSlug === slug);
 const poi = poiOf(data, slug);
@@ -199,7 +201,7 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 				<p class="ca-mono">{t.towns.aroundNote}</p>
 			</div>
 		</div>
-		<AtlasMap id={`town-${slug}`} points={points} locale={locale} mode="town" poi={poi} poiUrl={poiUrl} fxFresh={Boolean(fx?.fresh)} caption={poi?.attribution} />
+		<AtlasMap id={`town-${slug}`} points={points} locale={locale} mode="town" poi={poi} poiUrl={poiUrl} fxFresh={Boolean(fx?.fresh)} caption={poi?.attribution} marine={marine} seaTown={slug} />
 		<div class="ca-wrap">
 			{poi ? (
 				<>

@@ -7,12 +7,14 @@ import { beamPrice, fxOf, mapPoints, type Listing } from "../lib/model";
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Row from "../components/Row.astro";
+import type { Marine } from "../lib/sea";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
 const fx = fxOf(data.datasets.get("fx"));
+const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 
 const query = Astro.url.searchParams;
 const townList = townsWithListings(data);
@@ -127,7 +129,16 @@ const stateLabel = (value: string) =>
 		</div>
 	</form>
 
-	<AtlasMap id="listings" points={points} locale={locale} mode="listings" fxFresh={Boolean(fx?.fresh)} caption={t.listings.mapNote} />
+	<AtlasMap
+		id="listings"
+		points={points}
+		locale={locale}
+		mode="listings"
+		fxFresh={Boolean(fx?.fresh)}
+		caption={t.listings.mapNote}
+		marine={marine}
+		seaTown={town ?? townList[0]?.slug ?? null}
+	/>
 
 	<section class="ca-wrap ca-results">
 		<div class="ca-results__head">
