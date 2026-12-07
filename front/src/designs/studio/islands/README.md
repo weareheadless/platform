@@ -21,13 +21,12 @@ export default async function studio() {
 
 `mountStudioIslands()` finds each island by `data-studio-island`, checks its
 conditions, and **dynamic-imports only the island it needs**. A phone, a
-reduced-motion visitor, or a page without the reel never downloads the egg, the
-reel, the lab or anything else. Each island is imported once per element.
+reduced-motion visitor, or a page without the lab never downloads the egg, the
+lab or anything else. Each island is imported once per element.
 
 | `data-studio-island` | Where | When it is imported |
 | --- | --- | --- |
 | `egg` | the `.egg-stage` div in `.studio-nav` | fine pointer, ≥900px, not reduced-motion, >2 cores |
-| `reel` | the `.reel` wrapper | element exists with a slide payload |
 | `live` | the live `<section>` | element exists with a `data-studio-live` payload |
 | `queue` | the `.queue-card` | element exists |
 | `lab` | the `.lab` | element exists |
@@ -59,52 +58,6 @@ walker that fades out when he comes alive). The island hides the visible
 
 The tolerant fallback: `data-studio-island="egg"` on the pill itself, the mark as
 `.brand img`, and `data-studio-egg-frame` / `data-studio-egg-figure` on the pill.
-
----
-
-## `reel`
-
-`data-studio-island="reel"` goes on the `.reel` wrapper. The block renders the
-static fallback (slide 1 as an eager, high-priority `<img>`, the chrome, the
-caption, the ticks, the pause button and the screen-reader list) and a JSON
-payload with the full slide list.
-
-```json
-{
-	"slides": [
-		{
-			"key": "susi",
-			"name": "Susi MacDonald",
-			"note": "Riviera Maya real estate",
-			"domain": "susimacdonald.com",
-			"url": "https://susimacdonald.com",
-			"poster": "/reel/susi-1440.webp",
-			"posterSmall": "/reel/susi-720.webp",
-			"film": "/reel/susi-scroll-1280.mp4",
-			"metric": "health 92% · speed 88%"
-		}
-	],
-	"copy": { "label": "Recent work", "live": "Live", "browse": "…", "next": "Show", "pause": "Pause", "play": "Play" }
-}
-```
-
-`metric` is optional; the caption falls back to `domain`. `poster`/`posterSmall`
-(and the older `poster1440`/`poster720`) are accepted. The JSON rides in
-`<script type="application/json" data-studio-reel>`.
-
-The island reads the rest from the markup's own classes (the original's
-selectors, ported): `.reel-stage`, `.reel-canvas`, `.reel-url b`,
-`.reel-caption-index` (its leading number is rewritten without touching the
-`<em>/NN</em>`), `.reel-caption-name` (+ its `<small>`), `.reel-caption-metric`,
-`.reel-rail` (its inner `<b>` is the bar), `.reel-ticks button`, `.reel-pause`.
-The pack styles `.reel-hint` but does not render it; the island creates it, as
-the original did, and shows it only when the window can be scrubbed.
-
-The tolerant fallback: `data-reel-stage`, `data-reel-canvas`, `data-reel-url`,
-`data-reel-index`, `data-reel-name`/`data-reel-name-text`, `data-reel-note`,
-`data-reel-metric`, `data-reel-rail`, `data-reel-hint`, `data-reel-tick`,
-`data-reel-pause`, and a `data-studio-reel-data` JSON with `words` instead of
-`copy`.
 
 ---
 
@@ -183,7 +136,6 @@ example cannot disagree; keep them in step.
 | `index.ts` | `mountStudioIslands()`; the lazy loader |
 | `egg-sim.ts` | the stickman's simulation, copied unchanged from the source |
 | `egg.ts` | the egg's vanilla driver |
-| `reel.ts` | the reel's vanilla port |
 | `live.ts` | the live section's vanilla port |
 | `queue.ts` | the queue's vanilla port |
 | `lab.ts` | the scoring lab's vanilla port |

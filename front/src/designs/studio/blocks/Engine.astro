@@ -25,7 +25,7 @@ const methodSteps = (value.method_steps ?? []).filter((step: any) => step?.title
 	<div class="engine-rail" aria-hidden="true"><i /></div>
 	<div class="engine-grid">
 		{steps.map((step: any) => (
-			<article data-reveal>
+			<article>
 				<span class="engine-number">{step.n}</span>
 				<span class="engine-icon"><Icon name={step.icon || "read"} /></span>
 				<h3>{step.title}</h3>

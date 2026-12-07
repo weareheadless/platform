@@ -1,0 +1,104 @@
+---
+/**
+ * The work, in numbers. No screenshots and no recordings: per site its name, what it is, and
+ * the growth the endpoint actually records — every dated series it offers (PageSpeed, crawl
+ * health, growth index), drawn as one continuous line from the first point to the last, with
+ * the "since we started" change in big numbers and the domain as the link.
+ *
+ * The rows are the whole content — a phone, a reduced-motion visitor or a failed effect sees
+ * the plain list with its numbers. On desktop the effect turns the same markup into a pinned
+ * instrument panel (effects/work.ts) that fits the viewport.
+ */
+import { fetchPortfolio, seriesFor, timeRange, chartPath } from "../parts/portfolio";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const cases = (value.cases ?? []).filter((item: any) => item?.name);
+const portfolio = await fetchPortfolio(value.endpoint);
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const round = (n: number) => Math.round(n);
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n))}`;
+const fmtDate = (iso?: string) => {
+	if (!iso) return "";
+	const date = new Date(iso);
+	return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(date);
+};
+
+const rows = cases.map((item: any, index: number) => {
+	const series = item.key ? seriesFor(portfolio, item.key) : [];
+	const { tMin, tMax } = timeRange(series);
+	const stats = series.map((s) => ({ id: s.id, label: s.label, first: round(s.first), last: round(s.last), delta: signed(s.delta) }));
+	const paths: Record<string, string> = {};
+	for (const s of series) paths[s.id] = chartPath(s.points, tMin, tMax, 100, 40);
+	const from = series.length ? fmtDate(series[0]!.from) : "";
+	const to = series.length ? fmtDate(series[0]!.to) : "";
+	return {
+		index,
+		name: item.name,
+		note: item.note ?? "",
+		domain: item.domain ?? "",
+		url: item.url ?? "",
+		stats,
+		paths,
+		span: from && to ? `${from} → ${to}` : "",
+		summary: stats.map((s) => `${s.label} ${s.first}→${s.last}`).join(" · "),
+	};
+});
+const payload = rows.map((row) => ({ i: row.index, name: row.name, note: row.note, domain: row.domain, url: row.url, span: row.span, stats: row.stats, paths: row.paths }));
+const first = rows[0];
+---
+
+<section class="work-section" id={value.anchor_id || "work"} data-studio-effect="work">
+	<div class="work-pin">
+		<div class="wrap">
+			<div class="section-intro" data-reveal>
+				<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+				<h2 class="display-title">
+					{value.title_a}
+					<br />
+					<em>{value.title_b}</em>
+				</h2>
+				{value.lede && <p>{value.lede}</p>}
+			</div>
+
+			<div class="work-stage">
+				<ol class="work-rows" data-work-rows>
+					{rows.map((row) => (
+						<li class="work-row" data-i={row.index}>
+							<a class="work-row-link" href={row.url || undefined} target="_blank" rel="noreferrer" aria-label={row.url ? `${row.name} ↗` : row.name}>
+								<span class="work-row-index">{pad(row.index + 1)}</span>
+								<span class="work-row-name">{row.name}</span>
+								{row.domain && <span class="work-row-domain">{row.domain}</span>}
+							</a>
+							{row.summary && <p class="work-row-summary">{row.summary}</p>}
+						</li>
+					))}
+				</ol>
+
+				<div class="work-readout" aria-hidden="true" data-work-readout>
+					<div class="work-readout-head">
+						<span class="work-readout-index" data-work-index>{pad(1)}</span>
+						<span class="work-readout-span" data-work-span>{first?.span ?? ""}</span>
+					</div>
+					<div class="work-readout-name" data-work-name>{first?.name ?? ""}</div>
+					<div class="work-readout-note" data-work-note>{first?.note ?? ""}</div>
+					<a class="work-readout-domain" data-work-domain href={first?.url || undefined} target="_blank" rel="noreferrer">{first?.domain ?? ""}</a>
+					<dl class="work-stats" data-work-stats></dl>
+					<svg class="work-chart" viewBox="0 0 100 40" preserveAspectRatio="none" data-work-chart>
+						<defs>
+							<clipPath id="work-reveal"><rect class="work-reveal" x="0" y="0" width="0" height="40" /></clipPath>
+						</defs>
+					</svg>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	{value.note && (
+		<div class="wrap">
+			<p class="work-note" data-reveal>{value.note}</p>
+		</div>
+	)}
+
+	<script type="application/json" data-studio-work set:html={JSON.stringify(payload)} />
+</section>

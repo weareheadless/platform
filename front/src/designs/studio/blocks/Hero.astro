@@ -1,16 +1,32 @@
 ---
 /**
- * The opening: the claim, one line of support, two actions, and the reel of shipped work.
- * The reel is the proof column and the page's LCP (see parts/Reel.astro).
+ * The opening: the claim, one line of support, two actions, and — behind the headline — a
+ * WebGL field of flowing light lines (effects/field.ts) with a static gradient under it. The
+ * headline paints at once and is the page's LCP; the field is decorative and aria-hidden.
+ * A quiet live line, read from the public portfolio endpoint, sits under the actions.
  */
-import Reel from "../parts/Reel.astro";
+import { fetchPortfolio, median } from "../parts/portfolio";
 
 const { value } = Astro.props as { value: Record<string, any> };
-const slides = (value.reel_slides ?? []).filter((slide: any) => slide?.name);
+
+// The live line: honest, from the public portfolio endpoint, and nothing invented. If the
+// endpoint is unavailable the line is simply not rendered.
+const portfolio = await fetchPortfolio(value.portfolio_endpoint ?? value.reel_endpoint);
+const scores = (portfolio?.sites ?? []).map((site) => site?.speed?.score).filter((score): score is number => typeof score === "number");
+const medianSpeed = median(scores);
+const liveLine =
+	portfolio && portfolio.sites?.length && medianSpeed !== undefined
+		? `${portfolio.sites.length} ${String(value.live_lead ?? "sites live").trim()} · ${String(value.live_tail ?? "median speed").trim()} ${medianSpeed}`
+		: "";
 ---
 
-<section class="studio-hero wrap" id={value.anchor_id || "top"}>
-	<div class="hero-intro">
+<section class="studio-hero" id={value.anchor_id || "top"} data-studio-effect="field">
+	<div class="hero-field" aria-hidden="true">
+		<span class="hero-field-glow"></span>
+		<canvas class="hero-field-canvas"></canvas>
+	</div>
+
+	<div class="hero-intro wrap">
 		<p class="eyebrow"><i />{value.eyebrow}</p>
 		<h1 class="hero-title">
 			<span class="mline"><span>{value.title_a} </span></span>
@@ -20,27 +36,17 @@ const slides = (value.reel_slides ?? []).filter((slide: any) => slide?.name);
 		{value.lede && <p class="lede">{value.lede}</p>}
 		<div class="actions">
 			{value.cta && (
-				<a class="button primary" href={value.cta_url || "#contact"}>
+				<a class="button primary" data-magnetic href={value.cta_url || "#contact"}>
 					{value.cta}
 					<span>↗</span>
 				</a>
 			)}
 			{value.cta2 && (
-				<a class="quiet-link" href={value.cta2_url || "#offers"}>{value.cta2} ↓</a>
+				<a class="quiet-link" data-magnetic href={value.cta2_url || "#plans"}>{value.cta2} ↓</a>
 			)}
 		</div>
+		{liveLine && (
+			<p class="hero-live"><i />{liveLine}</p>
+		)}
 	</div>
-
-	<Reel
-		slides={slides}
-		endpoint={value.reel_endpoint}
-		copy={{
-			label: value.reel_label,
-			live: value.reel_live,
-			browse: value.reel_browse,
-			next: value.reel_next,
-			pause: value.reel_pause,
-			play: value.reel_play,
-		}}
-	/>
 </section>

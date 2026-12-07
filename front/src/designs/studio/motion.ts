@@ -1,18 +1,18 @@
 /**
  * Studio's motion. Runs after first paint; the page is complete without it.
  *
- * Ported from the source site's `useStudioMotion` plus the reveal-on-scroll observer its
- * pages ran. Nothing here is an island: the egg, the reel, the live numbers, the queue and
- * the scoring lab are separate modules mounted by their `data-studio-island` placeholders.
- *
- * - The hero entrance (wide screens only) and the reveal-on-scroll of every `[data-reveal]`.
+ * - The hero entrance (wide screens only), a masked per-line rise of the headline.
+ * - The reveal-on-scroll of every `[data-reveal]`, on a rAF sweep (see the note below).
  * - The reading-progress bar and the pill nav's scrolled state.
- * - The marquee strip, the engine step rail, the magnetic primary buttons and the glow that
+ * - The marquee strip, the engine step rail, the magnetic primary links and the glow that
  *   follows the pointer.
+ * - The page's background temperature, scrubbed from cyan toward violet down the page.
  * - The method page's contents rail highlights the section you are reading.
+ * - Smooth scrolling (the kit's Lenis), the scroll effects (effects.ts) and the islands.
  * With prefers-reduced-motion nothing moves and every section is shown.
  */
-import { finePointer, gsapKit, reducedMotion } from "../_shared/motion-kit";
+import { finePointer, gsapKit, reducedMotion, smoothScroll } from "../_shared/motion-kit";
+import { mountStudioEffects } from "./effects";
 import { mountStudioIslands } from "./islands";
 
 export default async function studio() {
@@ -26,7 +26,10 @@ export default async function studio() {
 	if (reducedMotion()) {
 		doc.classList.remove("motion");
 		for (const node of document.querySelectorAll("[data-reveal]")) node.classList.add("visible");
-		// The islands still mount: the reel shows its stills, and the queue and lab stay usable.
+		// The scroll effects still mount: each one stops itself under reduced motion except the
+		// plans, whose monthly/yearly toggle is a control, not an animation. The islands mount
+		// too: the queue and lab stay usable.
+		await mountStudioEffects();
 		await mountStudioIslands();
 		return;
 	}
@@ -36,46 +39,88 @@ export default async function studio() {
 	const fine = finePointer();
 
 	/* ---------------- hero ---------------- */
-	// The entrance runs on wide screens only: on a phone it would hold the largest paint back
-	// by a second, and the page's own claim is that it is fast.
+	// The headline's masked per-line rise is a CSS animation (see design.css): it starts at the
+	// first paint, before any script has loaded, so the headline — the page's LCP — is painted
+	// at once rather than waiting for gsap. gsap brings the support in around it.
 	if (wide) {
 		const intro = gsap.timeline({ defaults: { ease: "expo.out" } });
 		intro
-			.from(".hero-intro .eyebrow", { opacity: 0, y: 8, duration: 0.6 })
-			.from(".hero-title .mline > span", { yPercent: 115, duration: 1.15, stagger: 0.075 }, "-=0.45")
-			.from(".hero-intro .lede", { opacity: 0, y: 18, duration: 0.9 }, "-=0.95")
-			.from(".hero-intro .actions > *", { opacity: 0, y: 14, duration: 0.8, stagger: 0.08 }, "-=0.8")
-			.from(".reel", { opacity: 0, y: 44, rotate: 7, scale: 0.95, duration: 1.2 }, "-=1.05");
+			.from(".hero-intro .eyebrow", { opacity: 0, y: 8, duration: 0.5 }, 0)
+			.from(".hero-intro .lede", { opacity: 0, y: 18, duration: 0.8 }, 0.35)
+			.from(".hero-intro .actions > *", { opacity: 0, y: 14, duration: 0.7, stagger: 0.08 }, 0.55)
+			.from(".hero-intro .hero-live", { opacity: 0, y: 12, duration: 0.7 }, 0.75);
+		// The headline's masked rise is a CSS animation. Once it has finished, drop the class
+		// so the final state is the exact, untransformed text — no lingering mask.
+		setTimeout(() => doc.classList.remove("hero-in"), 1500);
 	}
-	doc.classList.remove("motion");
+
+	// Smooth scrolling, the kit's own (Lenis): desktop and a real pointer only. It drives
+	// ScrollTrigger through the shared ticker, so pins and scrubs stay in step.
+	if (wide && fine) {
+		const lenis = await smoothScroll(gsap, ScrollTrigger);
+		// Exposed so a test or a script can scroll through Lenis's own API rather than fight it.
+		(window as unknown as { __studioLenis?: unknown }).__studioLenis = lenis;
+	}
 
 	/* ---------------- reveal on scroll ---------------- */
+	// The quiet reveal. It rides on `reveal-armed` (added by the inline script, removed only by
+	// its fallback timer), not on `motion` — that class comes off here the moment the hero is
+	// handed to gsap. A rAF-throttled sweep, not an IntersectionObserver: it cannot miss an
+	// element that a fast or programmatic scroll carried past, and the set is small.
 	const reveal = [...document.querySelectorAll<HTMLElement>("[data-reveal]")];
 	if (reveal.length) {
-		if (!("IntersectionObserver" in window)) reveal.forEach((node) => node.classList.add("visible"));
-		else {
-			const observer = new IntersectionObserver(
-				(entries) =>
-					entries.forEach((entry) => {
-						if (!entry.isIntersecting) return;
-						entry.target.classList.add("visible");
-						observer.unobserve(entry.target);
-					}),
-				{ threshold: 0.08 },
-			);
-			reveal.forEach((node) => observer.observe(node));
-		}
+		let pending = false;
+		const sweep = () => {
+			pending = false;
+			const limit = window.innerHeight * 0.92;
+			const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+			for (const node of reveal) {
+				if (node.classList.contains("visible")) continue;
+				if (atBottom || node.getBoundingClientRect().top < limit) node.classList.add("visible");
+			}
+		};
+		const onReveal = () => {
+			if (!pending) {
+				pending = true;
+				requestAnimationFrame(sweep);
+			}
+		};
+		addEventListener("scroll", onReveal, { passive: true });
+		addEventListener("resize", onReveal);
+		sweep();
+		// A slow safety net: a scroll event can be coalesced away by a fast or programmatic
+		// scroll, so the sweep also runs on a timer until every section has shown itself.
+		const settle = setInterval(() => {
+			sweep();
+			if (reveal.every((node) => node.classList.contains("visible"))) clearInterval(settle);
+		}, 250);
 	}
+	// Only once the sweep is live: if anything above threw, the inline fallback still reveals.
+	clearTimeout((window as unknown as { __studioMotionFallback?: ReturnType<typeof setTimeout> }).__studioMotionFallback);
+	doc.classList.remove("motion");
 
-	/* ---------------- reading progress and the floating bar ---------------- */
-	const bar = root.querySelector<HTMLElement>(".scroll-progress");
+	/* ---------------- the page's temperature ---------------- */
+	// One scrubbed variable: the background drifts from a cyan tint toward violet down the page.
+	// Throttled to whole percent: the value only changes ~100 times over the whole page, so the
+	// background is not repainted on every scroll frame.
+	let lastTemp = -1;
+	ScrollTrigger.create({
+		start: 0,
+		end: "max",
+		onUpdate: (self) => {
+			const value = Math.round(self.progress * 100) / 100;
+			if (value === lastTemp) return;
+			lastTemp = value;
+			root.style.setProperty("--studio-temp", String(value));
+		},
+	});
+
+	/* ---------------- the floating bar's scrolled state ---------------- */
 	const nav = root.querySelector<HTMLElement>(".studio-nav");
 	let frame = 0;
 	const sync = () => {
 		frame = 0;
 		const y = window.scrollY;
-		const max = document.documentElement.scrollHeight - window.innerHeight;
-		if (bar) bar.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, y / max)) : 0})`;
 		if (nav) nav.classList.toggle("is-scrolled", y > 72);
 	};
 	const onScroll = () => {
@@ -107,18 +152,20 @@ export default async function studio() {
 	if (engine) {
 		const rail = engine.querySelector<HTMLElement>(".engine-rail i");
 		const steps = [...engine.querySelectorAll<HTMLElement>(".engine-grid article")];
-		const timeline = gsap.timeline({
-			scrollTrigger: { trigger: engine.querySelector(".engine-grid") ?? engine, start: "top 88%", end: "bottom 62%", scrub: 0.55 },
-		});
-		if (rail) timeline.fromTo(rail, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: 1 }, 0);
-		steps.forEach((step, index) => {
-			const at = 0.06 + index * 0.23;
-			timeline.fromTo(step, { opacity: 0.3, y: 18 }, { opacity: 1, y: 0, duration: 0.26, ease: "power2.out" }, at);
-			const number = step.querySelector("span");
-			if (number) timeline.fromTo(number, { color: "#4a5878" }, { color: "#22e6f0", duration: 0.26 }, at);
-		});
-		const source = engine.querySelector(".engine-source");
-		if (source) timeline.fromTo(source, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.2 }, 0.94);
+		if (rail || steps.length) {
+			const timeline = gsap.timeline({
+				scrollTrigger: { trigger: engine.querySelector(".engine-grid") ?? engine, start: "top 88%", end: "bottom 62%", scrub: 0.55 },
+			});
+			if (rail) timeline.fromTo(rail, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: 1 }, 0);
+			steps.forEach((step, index) => {
+				const at = 0.06 + index * 0.23;
+				timeline.fromTo(step, { opacity: 0.3, y: 18 }, { opacity: 1, y: 0, duration: 0.26, ease: "power2.out" }, at);
+				const number = step.querySelector("span");
+				if (number) timeline.fromTo(number, { color: "#4a5878" }, { color: "#22e6f0", duration: 0.26 }, at);
+			});
+			const source = engine.querySelector(".engine-source");
+			if (source) timeline.fromTo(source, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.2 }, 0.94);
+		}
 	}
 
 	/* ---------------- the method page's contents rail ---------------- */
@@ -140,19 +187,21 @@ export default async function studio() {
 
 	/* ---------------- magnetic calls ---------------- */
 	if (fine) {
-		root.querySelectorAll<HTMLElement>(".button.primary").forEach((button) => {
-			const x = gsap.quickTo(button, "x", { duration: 0.5, ease: "power3.out" });
-			const y = gsap.quickTo(button, "y", { duration: 0.5, ease: "power3.out" });
-			button.addEventListener("pointermove", (event) => {
-				const rect = button.getBoundingClientRect();
-				x((event.clientX - (rect.left + rect.width / 2)) * 0.16);
-				y((event.clientY - (rect.top + rect.height / 2)) * 0.22);
+		root.querySelectorAll<HTMLElement>(".button.primary, [data-magnetic]").forEach((target) => {
+			const strong = target.classList.contains("primary");
+			const strength = strong ? { x: 0.16, y: 0.22 } : { x: 0.11, y: 0.16 };
+			const x = gsap.quickTo(target, "x", { duration: 0.5, ease: "power3.out" });
+			const y = gsap.quickTo(target, "y", { duration: 0.5, ease: "power3.out" });
+			target.addEventListener("pointermove", (event) => {
+				const rect = target.getBoundingClientRect();
+				x((event.clientX - (rect.left + rect.width / 2)) * strength.x);
+				y((event.clientY - (rect.top + rect.height / 2)) * strength.y);
 			});
-			button.addEventListener("pointerenter", () => button.classList.add("gsap-owned"));
-			button.addEventListener("pointerleave", () => {
+			target.addEventListener("pointerenter", () => target.classList.add("gsap-owned"));
+			target.addEventListener("pointerleave", () => {
 				x(0);
 				y(0);
-				setTimeout(() => button.classList.remove("gsap-owned"), 500);
+				setTimeout(() => target.classList.remove("gsap-owned"), 500);
 			});
 		});
 	}
@@ -184,7 +233,8 @@ export default async function studio() {
 	document.fonts?.ready.then(() => ScrollTrigger.refresh());
 	addEventListener("load", () => ScrollTrigger.refresh(), { once: true });
 
-	// The interactive pieces (egg, reel, live numbers, queue, scoring lab). Each is imported
-	// only when its `data-studio-island` element exists and its own conditions hold.
+	// The scroll effects (hero field, work panel, plans, method, dev) and the interactive
+	// pieces (egg, queue, live, lab). Each effect is imported only when its section nears.
+	await mountStudioEffects();
 	await mountStudioIslands();
 }

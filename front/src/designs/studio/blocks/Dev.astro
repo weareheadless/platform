@@ -1,0 +1,37 @@
+---
+/**
+ * For developers: connect a site's SEO and marketing data to your own AI through MCP. The
+ * request types itself and the answer streams in when the section enters (effects/dev.ts);
+ * the full code is in the HTML first and is what a phone or reduced-motion visitor sees.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+---
+
+<section class="wrap section-roomy dev-section" id={value.anchor_id || undefined} data-studio-effect="dev">
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2 class="display-title">
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="dev">
+		{value.request_code && (
+			<div class="code-pane" data-reveal>
+				<span class="code-label">{value.request_label}</span>
+				<pre><code data-dev-code="request">{value.request_code}</code></pre>
+			</div>
+		)}
+		{value.response_code && (
+			<div class="code-pane" data-reveal>
+				<span class="code-label">{value.response_label}</span>
+				<pre><code data-dev-code="response">{value.response_code}</code></pre>
+			</div>
+		)}
+	</div>
+
+	{value.note && <p class="dev-note" data-reveal>{value.note}</p>}
+</section>

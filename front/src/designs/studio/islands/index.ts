@@ -4,13 +4,12 @@
  * The design pack's `motion.ts` calls `mountStudioIslands()` after first paint.
  * Each island is imported lazily, and only when its element is on the page and
  * the conditions for it hold — so a phone, a reduced-motion visitor or a page
- * without the reel never downloads the egg, the reel, the lab or anything else.
+ * without the lab never downloads the egg, the live section or anything else.
  * Nothing here runs before first paint, and nothing here is required for the
  * page's content: every island enhances markup the block already rendered.
  *
  * Mount points (the block renders the element; see `README.md`):
  *   data-studio-island="egg"   the pill nav; the stickman in the logo
- *   data-studio-island="reel"  the hero reel of site recordings
  *   data-studio-island="live"  the live proof section (optional client refresh)
  *   data-studio-island="queue" the approval queue
  *   data-studio-island="lab"   the engine page's scoring lab
@@ -34,12 +33,6 @@ export async function mountStudioIslands(): Promise<void> {
   if (egg && !mounted.has(egg) && eggAllowed()) {
     mounted.add(egg);
     jobs.push(import("./egg").then((m) => void m.mountEgg(egg)));
-  }
-
-  const reel = document.querySelector<HTMLElement>('[data-studio-island="reel"]');
-  if (reel && !mounted.has(reel)) {
-    mounted.add(reel);
-    jobs.push(import("./reel").then((m) => void m.mountReel(reel)));
   }
 
   const queue = document.querySelector<HTMLElement>('[data-studio-island="queue"]');

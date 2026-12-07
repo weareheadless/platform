@@ -33,28 +33,36 @@ const footerCols = footerColumns.length > 0;
 <a href="#main" class="studio-skip">Skip to content</a>
 <script is:inline>
 	// The hero's entrance is a mask, which needs a hidden first frame. This runs before the
-	// hero paints; if motion.ts never arrives, the timer removes the class and reveals every
-	// section, so nothing stays hidden waiting for JavaScript.
+	// hero paints; if motion.ts never arrives, the timer removes the classes and reveals every
+	// section, so nothing stays hidden waiting for JavaScript. `reveal-armed` is separate from
+	// `motion`: motion.ts drops `motion` the moment the hero is handed to gsap, but the reveal
+	// state must survive that, so it rides on `reveal-armed` and the observer's `visible` class.
 	(function () {
 		var d = document.documentElement;
 		try {
 			if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 			if (window.innerWidth < 900) return;
 			d.classList.add("motion");
-			setTimeout(function () {
+			d.classList.add("reveal-armed");
+			d.classList.add("hero-in");
+			window.__studioMotionFallback = setTimeout(function () {
 				d.classList.remove("motion");
+				d.classList.remove("reveal-armed");
+				d.classList.remove("hero-in");
 				document.querySelectorAll("[data-reveal]").forEach(function (node) { node.classList.add("visible"); });
 			}, 3200);
 		} catch (error) {
 			d.classList.remove("motion");
+			d.classList.remove("reveal-armed");
+			d.classList.remove("hero-in");
 		}
 	})();
 </script>
-<div class="scroll-progress" aria-hidden="true"></div>
 <div class="studio-glow" aria-hidden="true"></div>
 <div class="studio-grain" aria-hidden="true"></div>
 
 <div class="studio">
+	<div class="studio-temp" aria-hidden="true"></div>
 	<header class="studio-nav">
 		<a class="brand" href="/" aria-label={`${siteTitle}, home`}>
 			<span class="brand-mark" data-studio-brand-mark>
@@ -72,6 +80,7 @@ const footerCols = footerColumns.length > 0;
 			))}
 		</nav>
 		<div class="nav-actions">
+			<a class="nav-signin" href="https://app.weareheadless.com">Sign in</a>
 			{cta && (
 				<a class="nav-contact" href={cta.url} target={cta.target ?? undefined}>
 					{cta.label}
@@ -87,6 +96,7 @@ const footerCols = footerColumns.length > 0;
 	<nav class="mobile-menu" id="studio-menu" aria-label="Mobile navigation" data-studio-menu>
 		{nav.map((item) => <a href={item.url} target={item.target ?? undefined}>{item.label}</a>)}
 		{cta && <a href={cta.url}>{cta.label}</a>}
+		<a href="https://app.weareheadless.com">Sign in</a>
 	</nav>
 
 	<main id="main" tabindex="-1">
@@ -101,6 +111,7 @@ const footerCols = footerColumns.length > 0;
 			{mark.replace(/\*/g, "")}
 		</a>
 		{siteTagline && <span>{siteTagline}</span>}
+		<a class="studio-footer-signin" href="https://app.weareheadless.com">Sign in</a>
 		<span>© {year}</span>
 		{footerCols && (
 			<div class="studio-footer__cols">

@@ -1,0 +1,25 @@
+---
+/**
+ * The closing line: one sentence and two plain links, to the app and to email. No card and
+ * no form — the sign-up and the inbox are the two doors out.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const email = String(value.email ?? "").trim();
+const mailto = email ? `mailto:${email}?subject=${encodeURIComponent(value.subject || "")}` : "";
+---
+
+<section class="wrap close" id={value.anchor_id || "contact"}>
+	<div class="close-inner" data-reveal>
+		{value.eyebrow && <p class="eyebrow">{value.eyebrow}</p>}
+		{value.line && <p class="close-line">{value.line}</p>}
+		<div class="close-links">
+			{value.app_label && (
+				<a class="close-link" data-magnetic href={value.app_url || "#"}>{value.app_label}<span>↗</span></a>
+			)}
+			{email && (
+				<a class="close-link" data-magnetic href={mailto}>{email}<span>↗</span></a>
+			)}
+		</div>
+		{value.note && <small>{value.note}</small>}
+	</div>
+</section>

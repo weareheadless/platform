@@ -3,7 +3,7 @@
 		"motion": "none",
 		"wordmark": "weare*headless*.com"
 	},
-	"tagline": "Headless websites, built to be found. Thoughtfully cared for.",
+	"tagline": "The agency you can watch work.",
 	"menus": [
 		{
 			"name": "primary",
@@ -11,13 +11,13 @@
 			"items": [
 				{
 					"type": "custom",
-					"label": "Services",
-					"url": "/#services"
+					"label": "Plans",
+					"url": "/#plans"
 				},
 				{
 					"type": "custom",
-					"label": "Migrations",
-					"url": "/#migrations"
+					"label": "Work",
+					"url": "/#work"
 				},
 				{
 					"type": "custom",
@@ -26,17 +26,17 @@
 				},
 				{
 					"type": "custom",
-					"label": "The offer",
-					"url": "/#offers"
+					"label": "Keep your site",
+					"url": "/#keep"
 				},
 				{
 					"type": "custom",
-					"label": "Process",
-					"url": "/#process"
+					"label": "Developers",
+					"url": "/#developers"
 				},
 				{
 					"type": "custom",
-					"label": "Let’s talk",
+					"label": "Let's talk",
 					"url": "/#contact",
 					"cssClasses": "button"
 				}
@@ -44,7 +44,7 @@
 		},
 		{
 			"name": "footer_product",
-			"label": "Services",
+			"label": "Product",
 			"items": []
 		},
 		{
@@ -68,81 +68,100 @@
 						"_type": "studio_hero",
 						"_version": 1,
 						"_key": "hero",
-						"eyebrow": "HEADLESS DEVELOPMENT · NEXT.JS & ASTRO · SEO GROWTH INCLUDED",
-						"title_a": "Keep your CMS.",
-						"title_b": "Replace the",
-						"title_c": "frontend.",
-						"lede": "We build a headless frontend in Next.js or Astro on top of the CMS you already use — WordPress, Wix, or our own. Your team keeps publishing where it publishes today. Visitors get a site that loads in under a second and is built to be found.",
-						"cta": "See the offer",
-						"cta_url": "#contact",
-						"cta2": "Send us your site",
-						"cta2_url": "#offers",
-						"reel_label": "Shipped work",
-						"reel_live": "live",
-						"reel_browse": "Scroll to browse the page",
-						"reel_next": "Show",
-						"reel_pause": "Pause the reel",
-						"reel_play": "Play the reel",
-						"reel_endpoint": "https://api.helloada.app/v1/public/portfolio",
-						"reel_slides": [
+						"eyebrow": "AI-NATIVE WEB AGENCY",
+						"title_a": "The agency",
+						"title_b": "you can watch",
+						"title_c": "work.",
+						"lede": "We build and run websites that get found, and show you the work as it happens. Run it yourself in the app, or have us run it for you.",
+						"cta": "Start in the app",
+						"cta_url": "https://app.weareheadless.com/sign-up",
+						"cta2": "See the plans",
+						"cta2_url": "#plans",
+						"portfolio_endpoint": "https://api.helloada.app/v1/public/portfolio",
+						"live_lead": "sites live",
+						"live_tail": "median speed",
+						"anchor_id": "top"
+					},
+					{
+						"_type": "studio_plans",
+						"_version": 1,
+						"_key": "plans",
+						"number": "01",
+						"eyebrow": "THE PLANS",
+						"title_a": "Run it yourself,",
+						"title_b": "or have us run it.",
+						"lede": "One app, four plans, per site. Start with one and move up when it earns its place.",
+						"toggle_monthly": "Monthly",
+						"toggle_yearly": "Yearly",
+						"note": "Per site. Pay yearly and get two months free — the yearly price is shown as a monthly equivalent.",
+						"plans": [
 							{
-								"key": "susi",
-								"name": "Susi MacDonald",
-								"domain": "susimacdonald.com",
-								"url": "https://susimacdonald.com",
-								"note": "Riviera Maya real estate"
+								"id": "website",
+								"name": "Website",
+								"tagline": "Your own domain, live and editable by chat.",
+								"price": "19",
+								"period": "per month, per site",
+								"features": "Your own domain\nUnlimited edits by chat\nA contact form",
+								"cta": "Start with Website",
+								"badge": ""
 							},
 							{
-								"key": "casamigo",
-								"name": "Casamigo",
-								"domain": "casamigo.net",
-								"url": "https://casamigo.net",
-								"note": "Market intelligence"
+								"id": "seo",
+								"name": "SEO",
+								"tagline": "The research and the ranked next actions.",
+								"price": "39",
+								"period": "per month, per site",
+								"features": "Everything in Website\nBusiness and competitor research\nUp to four pages or articles a month\nSearch tracking and advanced data",
+								"cta": "Start with SEO",
+								"badge": ""
 							},
 							{
-								"key": "inmersion",
-								"name": "Immersion Freediving",
-								"domain": "inmersionfreediving.com",
-								"url": "https://inmersionfreediving.com",
-								"note": "Freediving school"
+								"id": "marketing",
+								"name": "Marketing",
+								"tagline": "SEO, plus the posts and the newsletter.",
+								"price": "59",
+								"period": "per month, per site",
+								"features": "Everything in SEO\nUp to twelve social posts a month, each previewed\nA monthly newsletter written for you\nSent from your own email tool",
+								"cta": "Start with Marketing",
+								"badge": "Recommended"
 							},
 							{
-								"key": "astridrincon",
-								"name": "Astrid Rincón",
-								"domain": "astridrincon.com",
-								"url": "https://astridrincon.com",
-								"note": "Hair studio"
-							},
-							{
-								"key": "atelier",
-								"name": "Atelier de l'harmonie",
-								"domain": "atelier-harmonie.com",
-								"url": "https://atelier-harmonie.com",
-								"note": "Artisan upholstery"
-							},
-							{
-								"key": "oceanicvibes",
-								"name": "Oceanic Vibes",
-								"domain": "oceanicvibes.com",
-								"url": "https://oceanicvibes.com",
-								"note": "Freediving coaching"
-							},
-							{
-								"key": "alaguillotine",
-								"name": "À La Guillotine",
-								"domain": "alaguillotine.com",
-								"url": "https://alaguillotine.com",
-								"note": "Satirical art installation"
-							},
-							{
-								"key": "superincompetence",
-								"name": "Superincompetence",
-								"domain": "superincompetence.com",
-								"url": "https://superincompetence.com",
-								"note": "Adversarial assistant"
+								"id": "autopilot",
+								"name": "Autopilot",
+								"tagline": "Everything, published within your rules.",
+								"price": "99",
+								"period": "per month, per site",
+								"features": "Everything in Marketing\nPublished within your rules\nA weekly summary, and undo for anything\nMore posts, and a few videos",
+								"cta": "Start with Autopilot",
+								"badge": ""
 							}
 						],
-						"anchor_id": "top"
+						"studio_kicker": "HAVE US RUN IT — THE STUDIO",
+						"studio_title": "Designed, then run.",
+						"studio_note": "For the businesses that would rather hand it over. We design the site, run the growth, and meet you every month.",
+						"studio_cta": "Talk to us",
+						"studio_cta_url": "mailto:hello@weareheadless.com?subject=Studio%20enquiry",
+						"studio_items": [
+							{
+								"name": "Custom design",
+								"price": "from $1,250",
+								"period": "one-off",
+								"body": "A site designed and built for you, on our platform, with the rankings kept."
+							},
+							{
+								"name": "Growth management",
+								"price": "from $450",
+								"period": "per month",
+								"body": "We run it. A monthly review, in person or on a call."
+							},
+							{
+								"name": "Coaching",
+								"price": "$150",
+								"period": "per month, or $75 a session",
+								"body": "We teach your team to run it themselves."
+							}
+						],
+						"anchor_id": "plans"
 					},
 					{
 						"_type": "studio_strip",
@@ -150,396 +169,172 @@
 						"_key": "strip",
 						"items": [
 							{
-								"text": "HEADLESS DEVELOPMENT"
+								"text": "AI-NATIVE WEBSITES"
 							},
 							{
-								"text": "NEXT.JS · ASTRO"
+								"text": "SEO THAT SHIPS"
 							},
 							{
-								"text": "WORDPRESS · WIX · PAYLOAD"
+								"text": "MEASURED WEEKLY"
 							},
 							{
-								"text": "CORE WEB VITALS"
+								"text": "APPROVED BY YOU"
 							},
 							{
-								"text": "SEO IN THE CODE"
+								"text": "CONNECTED BY MCP"
 							},
 							{
-								"text": "NO THEME BLOAT"
+								"text": "WE RUN IT TOO"
 							}
 						]
 					},
 					{
-						"_type": "studio_services",
+						"_type": "studio_work",
 						"_version": 1,
-						"_key": "services",
-						"number": "01",
-						"eyebrow": "WHAT WE DO",
-						"title_a": "Engineering,",
-						"title_b": "and the growth after it.",
-						"lede": "A frontend built for speed, and an organic programme that keeps working on it. The two are one partnership because neither works alone: a fast site with nothing behind it still does not rank.",
-						"items": [
-							{
-								"n": "01",
-								"icon": "headless",
-								"tag": "HEADLESS DEVELOPMENT",
-								"title": "Your CMS. A new frontend.",
-								"body": "A custom Next.js or Astro frontend over the CMS you already run. No theme, no plugin stack, no page-builder runtime between your visitor and your content.",
-								"chips": "Next.js or Astro\nWordPress, Wix or Payload\nTop-tier Core Web Vitals"
-							},
-							{
-								"n": "02",
-								"icon": "migrate",
-								"tag": "MIGRATION",
-								"title": "Off the builder. Nothing lost.",
-								"body": "Every URL is mapped before we touch anything, then checked against the live index after launch. Content stays in the CMS your team knows.",
-								"chips": "Free with the annual plan\nURL map, verified live\nZero downtime cutover"
-							},
-							{
-								"n": "03",
-								"icon": "search",
-								"tag": "ORGANIC GROWTH",
-								"title": "Research, then execution.",
-								"body": "Business and competitor research, keyword clusters, a monthly roadmap — then we implement it: technical fixes, performance, structure, content.",
-								"chips": "7-step growth approach\nMonthly implementation\nMeasured against positions"
-							},
-							{
-								"n": "04",
-								"icon": "flow",
-								"tag": "MANAGED, END TO END",
-								"title": "One team, one invoice.",
-								"body": "Hosting, maintenance, monitoring, content and SEO in a single plan. No plugin licences, no separate agency, nothing to stitch together yourself.",
-								"chips": "Hosting and uptime\nCore updates and security\nContent and newsletter"
-							}
-						],
-						"anchor_id": "services"
-					},
-					{
-						"_type": "studio_migration",
-						"_version": 1,
-						"_key": "migration",
+						"_key": "work",
 						"number": "02",
-						"eyebrow": "MIGRATIONS",
-						"title_a": "The site you have.",
-						"title_b": "The speed you want.",
-						"lede": "Headless does not mean starting again. The CMS stays, the content stays, the editor stays — what changes is the frontend your visitors load, and everything that follows from it.",
-						"lanes": [
+						"eyebrow": "THE WORK",
+						"title_a": "The work,",
+						"title_b": "in numbers.",
+						"lede": "Sites we designed and run. Every number comes from the same public dashboard we give every client.",
+						"note": "PageSpeed, crawl health and growth, read live from our public portfolio — the whole series, not a snapshot.",
+						"endpoint": "https://api.helloada.app/v1/public/portfolio",
+						"label_health": "Health",
+						"label_speed": "Speed",
+						"cases": [
 							{
-								"icon": "wix",
-								"tag": "WORDPRESS → HEADLESS",
-								"title": "Your WordPress, without WordPress on every page.",
-								"body": "WordPress keeps the content and the editor your team knows. Next.js or Astro serves the pages, as static HTML from the edge.",
-								"keeps": "Your admin\nYour content\nYour plugins still publish"
+								"key": "susi",
+								"name": "Susi MacDonald",
+								"note": "Riviera Maya real estate",
+								"domain": "susimacdonald.com",
+								"url": "https://susimacdonald.com"
 							},
 							{
-								"icon": "headless",
-								"tag": "WIX / WIX HEADLESS",
-								"title": "The Wix admin, without the builder payload.",
-								"body": "Your team edits in Wix. Visitors get a page that carries no builder runtime, no theme bloat, and no script it did not ask for.",
-								"keeps": "Wix editor\nHeadless delivery\nSame domain"
+								"key": "inmersion",
+								"name": "Immersion Freediving",
+								"note": "Freediving school",
+								"domain": "inmersionfreediving.com",
+								"url": "https://inmersionfreediving.com"
 							},
 							{
-								"icon": "layers",
-								"tag": "OUR STACK",
-								"title": "Payload, when you would rather own it all.",
-								"body": "The same frontend, on a CMS and database you own outright — with messaging, enquiries, booking and Ada in the same place.",
-								"keeps": "Your database\nYour media\nNo platform fee"
+								"key": "oceanicvibes",
+								"name": "Oceanic Vibes",
+								"note": "Freediving coaching",
+								"domain": "oceanicvibes.com",
+								"url": "https://oceanicvibes.com"
+							},
+							{
+								"key": "casamigo",
+								"name": "Casamigo",
+								"note": "Market intelligence",
+								"domain": "casamigo.net",
+								"url": "https://casamigo.net"
+							},
+							{
+								"key": "superincompetence",
+								"name": "Superincompetence",
+								"note": "Adversarial assistant",
+								"domain": "superincompetence.com",
+								"url": "https://superincompetence.com"
+							},
+							{
+								"key": "atelier",
+								"name": "Atelier de l'harmonie",
+								"note": "Artisan upholstery",
+								"domain": "atelier-harmonie.com",
+								"url": "https://atelier-harmonie.com"
+							},
+							{
+								"key": "alaguillotine",
+								"name": "À La Guillotine",
+								"note": "Satirical art installation",
+								"domain": "alaguillotine.com",
+								"url": "https://alaguillotine.com"
+							},
+							{
+								"key": "astridrincon",
+								"name": "Astrid Rincón",
+								"note": "Hair studio",
+								"domain": "astridrincon.com",
+								"url": "https://astridrincon.com"
 							}
 						],
-						"compare_before": "PAGE BUILDER",
-						"compare_after": "HEADLESS",
-						"compare_rows": [
-							{
-								"label": "What loads",
-								"before": "Builder runtime, every visit",
-								"after": "One document from the edge"
-							},
-							{
-								"label": "SEO",
-								"before": "Plugins and settings",
-								"after": "In the source, per page"
-							},
-							{
-								"label": "Editing",
-								"before": "Drag and drop",
-								"after": "A CMS you own, or code"
-							},
-							{
-								"label": "Migration",
-								"before": "Redirects by hand",
-								"after": "URL map, verified live"
-							},
-							{
-								"label": "Invoice",
-								"before": "Platform plus plugins",
-								"after": "One team, one invoice"
-							}
-						],
-						"note": "The migration is free with the annual growth plan. Without it, a headless build is quoted per project after a free audit — so the price is fixed and in writing before anything moves.",
-						"anchor_id": "migrations"
+						"anchor_id": "work"
 					},
 					{
-						"_type": "studio_engine",
+						"_type": "studio_method",
 						"_version": 1,
-						"_key": "engine",
+						"_key": "method",
 						"number": "03",
 						"eyebrow": "THE ENGINE",
 						"title_a": "It does not stop",
 						"title_b": "at launch.",
-						"lede": "The site is the beginning. Every week the engine reads your market, proposes the exact change worth making, and writes it.",
-						"steps": [
+						"lede": "Every week the engine reads your market, proposes the one change worth making, and writes it. Nothing publishes without you.",
+						"points": [
 							{
 								"n": "01",
-								"icon": "read",
 								"title": "It reads",
 								"body": "Your pages, your competitors, the searches that bring customers."
 							},
 							{
 								"n": "02",
-								"icon": "propose",
 								"title": "It proposes",
-								"body": "A specific change, with the evidence attached."
+								"body": "A specific change, with the evidence attached and the reason it ranks first."
 							},
 							{
 								"n": "03",
-								"icon": "approve",
 								"title": "You approve",
-								"body": "One click. Nothing publishes without you."
-							},
-							{
-								"n": "04",
-								"icon": "measure",
-								"title": "It measures",
-								"body": "What the change brought, then the next round."
+								"body": "One click, and it measures what the change brought."
 							}
 						],
-						"source": "CrawlSEO finds it. Editorial writes it. HelloAda is where you approve it.",
-						"method_title": "The seven steps it runs on",
-						"method_note": "Every month, in this order. It is not a pitch deck; it is the sequence the workspace executes, and the reason a change arrives with its evidence attached.",
-						"method_steps": [
-							{
-								"n": "01",
-								"title": "Business and market research",
-								"body": "Your model, your audience, your revenue drivers, the way a customer actually converts."
-							},
-							{
-								"n": "02",
-								"title": "Competitor research",
-								"body": "Their keywords, their links, their technical gaps, and how often they publish."
-							},
-							{
-								"n": "03",
-								"title": "Keyword research and clustering",
-								"body": "High-intent searches, grouped into topic clusters a site can actually own."
-							},
-							{
-								"n": "04",
-								"title": "Opportunity planning",
-								"body": "A ranked roadmap of the changes with the highest return this month, not a list of everything."
-							},
-							{
-								"n": "05",
-								"title": "Hands-on implementation",
-								"body": "Technical fixes, performance, structure and content — executed, not recommended."
-							},
-							{
-								"n": "06",
-								"title": "Deployment and verification",
-								"body": "Tested and shipped continuously, indexation checked after each deploy."
-							},
-							{
-								"n": "07",
-								"title": "Ongoing measurement",
-								"body": "Impressions, positions, speed and conversions, fed back into next month."
-							}
-						],
-						"queue_eyebrow": "INSIDE THE QUEUE",
-						"queue_title_a": "What approval",
-						"queue_title_b": "actually looks like.",
-						"queue_body": "A proposal arrives with its evidence. You approve it, it publishes. You decline it, the next one is better.",
-						"queue_note": "An interactive example. In your workspace every proposal carries its source, and nothing publishes without you.",
-						"queue_kicker": "PROPOSED · HIGH IMPACT",
-						"queue_proposal": "Add a page: “Villas for sale in Tulum”",
-						"queue_why": "Buyers search for the town before they search for an agent, and no page on the site answers it.",
-						"queue_evidence": "1,900 searches a month\nNo page ranks\n3 competitors cover it",
-						"queue_approve": "Approve & publish",
-						"queue_decline": "Decline",
-						"queue_approved": "Published",
-						"queue_approved_note": "Live on the site, sitemap updated.",
-						"queue_declined": "Declined",
-						"queue_declined_note": "Noted. The engine drops it and moves on.",
-						"queue_pipeline": "Proposed\nApproved\nLive",
-						"queue_replay": "Replay",
+						"link_label": "Read the full method",
+						"link_url": "/engine",
 						"anchor_id": "engine"
 					},
 					{
-						"_type": "studio_live",
+						"_type": "studio_keepmove",
 						"_version": 1,
-						"_key": "live",
+						"_key": "keep",
 						"number": "04",
-						"eyebrow": "LIVE",
-						"title_a": "The work, measured.",
-						"title_b": "Not screenshots.",
-						"lede": "Every site we run reports the same numbers, every day. Percentages only — the traffic belongs to the client.",
-						"note": "Updated daily from CrawlSEO, our own crawler and PageSpeed pipeline. One dashboard, every site, the same rules.",
-						"endpoint": "https://api.helloada.app/v1/public/portfolio",
-						"label_sites": "Sites reporting",
-						"label_health": "Crawl health",
-						"label_speed": "PageSpeed",
-						"label_growth": "Traffic growth",
-						"label_fixes": "High-impact work shipped",
-						"label_fixes_note": "of the high-impact work we accepted, delivered",
-						"label_growth_window": "last 28 days vs the 28 before",
-						"label_since_launch": "since launch",
-						"label_updated": "Updated",
-						"label_daily": "Updated daily",
-						"label_live": "Live",
-						"label_new_site": "First audit pending",
-						"label_first_window": "First 28 days",
-						"label_no_growth": "Website only: growth work is a separate plan.",
-						"label_see_plans": "See the plans",
-						"label_percent_only": "Percentages only",
-						"anchor_id": "live"
+						"eyebrow": "ALREADY HAVE A WEBSITE?",
+						"title_a": "Keep it.",
+						"title_b": "Or we'll move it.",
+						"lede": "Your site does not have to be rebuilt to work with us. The engine plugs into it where it is.",
+						"keep_tag": "KEEP YOUR SITE",
+						"keep_title": "Our engine, your site.",
+						"keep_body": "Our connectors plug into WordPress, Wix and the rest, so the plans work on the site you already have.",
+						"keep_items": "WordPress, Wix and others\nNo rebuild required\nThe plans work as they are",
+						"move_tag": "MOVE IT TO US",
+						"move_title": "Faster, rankings kept.",
+						"move_body": "We rebuild it on our platform — static, fast, and yours to run. The move is part of custom design.",
+						"move_items": "Built for speed\nEvery URL mapped and redirected\nRankings watched after the move",
+						"note": "Either way, you keep your domain and your content. Nothing is retyped.",
+						"anchor_id": "keep"
 					},
 					{
-						"_type": "studio_offers",
+						"_type": "studio_dev",
 						"_version": 1,
-						"_key": "offers",
+						"_key": "developers",
 						"number": "05",
-						"eyebrow": "THE OFFER",
-						"title_a": "Headless, then",
-						"title_b": "growth.",
-						"lede": "The migration is free when you take the annual growth plan. After that you choose how much we run: the plan alone, the plan with the site looked after, or the whole thing operated for you.",
-						"programme_kicker": "THE MIGRATION IS THE ENTRY",
-						"programme_name": "FREE HEADLESS MIGRATION",
-						"programme_price": "Free",
-						"programme_currency": "USD",
-						"programme_period": "with the annual growth plan",
-						"programme_headline": "Moved, mapped, verified.",
-						"programme_body": "We build a Next.js or Astro frontend over the CMS you already run, so nothing is retyped and your team keeps its editor. Every URL is mapped before we touch anything and checked against the live index after launch. That work is what the annual plan buys, so the migration itself costs nothing.",
-						"programme_items": "Next.js or Astro, over your own CMS\nEvery URL mapped and redirected\nContent stays where your team edits it\nZero downtime, verified against the live index",
-						"programme_cta": "Start with a free audit",
-						"programme_slash_label": "An agency charges",
-						"programme_slash_value": "$8,000–$15,000",
-						"programme_facts": [
-							{
-								"label": "Time to live",
-								"value": "4 weeks"
-							},
-							{
-								"label": "Positions watched after",
-								"value": "90 days"
-							}
-						],
-						"items": [
-							{
-								"name": "GROWTH",
-								"price": "$39",
-								"currency": "USD",
-								"period": "per month, billed yearly",
-								"summary": "The research and the roadmap. We tell you what to fix, in what order, and why.",
-								"items": "Business and competitor research\nKeyword clusters and a monthly roadmap\nTechnical audit every month\nA written report you can act on"
-							},
-							{
-								"name": "GROWTH + IMPLEMENTATION",
-								"price": "$59",
-								"currency": "USD",
-								"period": "per month, billed yearly",
-								"summary": "The roadmap, and we do the work. Technical fixes, performance and structure.",
-								"items": "Everything in Growth\nWe implement the technical fixes\nPerformance and indexation work\nStructural changes, deployed for you"
-							},
-							{
-								"name": "GROWTH PRO",
-								"price": "$89",
-								"currency": "USD",
-								"period": "per month, billed yearly",
-								"summary": "Hands-on organic management, every month. This is the plan that includes the free migration.",
-								"items": "Everything in Growth + Implementation\nContent updates and on-page work\nRank, impression and conversion tracking\nThe free headless migration"
-							}
-						],
-						"full_badge": "THE ONE THAT REPLACES THE AGENCY",
-						"full_name": "OPERATED",
-						"full_price": "$449",
-						"full_currency": "USD",
-						"full_period": "per month, billed yearly",
-						"full_summary": "Everything, run by us: the site, the hosting, the SEO, the content and the automations.",
-						"full_items": "Headless development and hosting\nMaintenance, security and uptime monitoring\nThe Growth Pro programme, executed\nFour articles, twelve social posts, four newsletters\nAutomations: enquiry routing, booking, follow-up\nAda, the assistant that makes changes when you ask",
-						"addons_title": "CONTENT, ON DEMAND",
-						"addons_note": "Priced per piece, so you can start with one and see whether it earns its place. Included in Operated.",
-						"addon_rows": [
-							{
-								"name": "ARTICLES",
-								"price": "$75",
-								"currency": "USD",
-								"period": "each, four minimum",
-								"summary": "Researched, sourced and published. Every claim carries its source."
-							},
-							{
-								"name": "SOCIAL",
-								"price": "$99",
-								"currency": "USD",
-								"period": "per month",
-								"summary": "Twelve posts a month from the same research the articles came from."
-							},
-							{
-								"name": "NEWSLETTER",
-								"price": "$69",
-								"currency": "USD",
-								"period": "per month",
-								"summary": "Four issues a month to the list you already own."
-							},
-							{
-								"name": "ALL THREE",
-								"price": "$199",
-								"currency": "USD",
-								"period": "per month",
-								"summary": "Four articles, twelve posts and four newsletters. Cheaper than buying them apart."
-							}
-						],
-						"care_name": "WEBSITE CARE",
-						"care_price": "$49",
-						"care_currency": "USD",
-						"care_period": "per month",
-						"care_summary": "Core updates, security, uptime monitoring and small site changes. For a site we built that you run yourself.",
-						"note": "Prices in US dollars. A headless build bought without the annual plan is quoted per project. Mexican businesses can be invoiced in MXN plus IVA at the exchange rate of the day.",
-						"anchor_id": "offers"
+						"eyebrow": "FOR DEVELOPERS",
+						"title_a": "Your data,",
+						"title_b": "your own AI.",
+						"lede": "Connect your site's SEO and marketing data to your own model through MCP. One endpoint, your tools, your rules.",
+						"request_label": "REQUEST",
+						"request_code": "POST /mcp\n{\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_opportunities\",\n    \"arguments\": { \"site\": \"your-site.com\", \"limit\": 2 }\n  }\n}",
+						"response_label": "ANSWER",
+						"response_code": "{\n  \"opportunities\": [\n    { \"title\": \"Add a page: villas in Tulum\",\n      \"impact\": \"high\", \"demand\": 1900 },\n    { \"title\": \"Rewrite the title tag on /pricing\",\n      \"impact\": \"medium\", \"ctr_gap\": 0.031 }\n  ]\n}",
+						"note": "The same read-only data the engine works from, over MCP. No writes, no lock-in.",
+						"anchor_id": "developers"
 					},
 					{
-						"_type": "studio_process",
-						"_version": 1,
-						"_key": "process",
-						"number": "06",
-						"eyebrow": "HOW IT RUNS",
-						"title_a": "Four weeks",
-						"title_b": "to headless.",
-						"steps": [
-							{
-								"n": "01",
-								"title": "We audit the site",
-								"body": "Week one. Every URL, every ranking, every form. You get the URL map and the fixed price in writing before anything moves."
-							},
-							{
-								"n": "02",
-								"title": "We build the headless site",
-								"body": "Weeks two and three. The new site is built alongside the old one, so nothing goes dark while it happens."
-							},
-							{
-								"n": "03",
-								"title": "We cut over and watch",
-								"body": "Week four. Redirects live, Search Console checked, positions watched for 90 days. Then the programme takes over the growth."
-							}
-						],
-						"invoice": "The migration is free when you take the annual growth plan. Without it, a headless build is quoted per project after a free audit. Invoices in MXN or USD.",
-						"anchor_id": "process"
-					},
-					{
-						"_type": "studio_contact",
+						"_type": "studio_close",
 						"_version": 1,
 						"_key": "contact",
-						"eyebrow": "LET’S MAKE YOUR NEXT MOVE",
-						"title_a": "Your website can",
-						"title_b": "do more for you.",
-						"lede": "Send the URL and what the site is built on. You get the URL map, the fixed price, a date, and a straight answer about whether it is worth doing.",
+						"eyebrow": "START, OR ASK",
+						"line": "Start now, or send us your site.",
+						"app_label": "Open the app",
+						"app_url": "https://app.weareheadless.com/sign-up",
 						"email": "hello@weareheadless.com",
 						"subject": "My website project",
 						"note": "Playa del Carmen · Riviera Maya · in English, Spanish or French",

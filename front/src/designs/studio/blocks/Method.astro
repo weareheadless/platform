@@ -1,0 +1,44 @@
+---
+/**
+ * The engine, as a short confident teaser: what it does in three or four lines, then a link
+ * to the method page (/engine). On desktop the sequence pins and one cyan line draws through
+ * the three steps (effects/method.ts); on a phone the line still draws as the list scrolls.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const points = (value.points ?? []).filter((point: any) => point?.title);
+---
+
+<section class="wrap section-roomy method-section" id={value.anchor_id || "engine"} data-studio-effect="method">
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2 class="display-title">
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="method-seq">
+		<div class="method-rail" aria-hidden="true">
+			<svg viewBox="0 0 1000 2" preserveAspectRatio="none"><path class="method-line" d="M0,1 H1000" pathLength="1" /></svg>
+		</div>
+		<ol class="method-teaser">
+			{points.map((point: any, index: number) => (
+				<li class="method-step" data-step={index}>
+					<span class="method-node" aria-hidden="true" />
+					<span class="mt-number">{point.n || String(index + 1).padStart(2, "0")}</span>
+					<h3>{point.title}</h3>
+					{point.body && <p>{point.body}</p>}
+				</li>
+			))}
+		</ol>
+	</div>
+
+	{value.link_label && (
+		<a class="method-link" data-magnetic href={value.link_url || "/engine"}>
+			{value.link_label}
+			<span>→</span>
+		</a>
+	)}
+</section>
