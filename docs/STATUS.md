@@ -320,11 +320,14 @@ not a special case.
   azimuth/altitude drive MapLibre's light. Day and midday are neutral bright; dawn and golden
   hour are a 12–14% warm grade over the same fields, a low warm light on the walls and a thin
   haze in the fog — never a recolour, so the sea stays turquoise, the jungle green, the coast
-  crisp and the building faces light. Night is a deep blue-ink ground with ivory building
-  edges and brighter filaments; the home header and the tour controls invert to ivory, and
-  every text pair keeps AA. The price-per-area label follows the unit actually shown (m² when
-  a stale rate leaves the source per-m²), in the tour widget, the listing panel and the town
-  page. The sea reads
+  crisp and the building faces light. The light's polar angle is clamped below 20° and its
+  intensity kept low, with a light warm-grey base on the extrusions, so shaded faces and roofs
+  stay above 0.55 luminance instead of going brown; the grade check samples the home view, the
+  town map and the listing map at dawn, golden hour and noon. Night is a deep blue-ink ground
+  with ivory building edges and brighter filaments; the home header and the tour controls
+  invert to ivory, and every text pair keeps AA. The price-per-area label follows the unit
+  actually shown (m² when a stale rate leaves the source per-m²), in the tour widget, the
+  listing panel and the town page. The sea reads
   the pipeline's `datasets/marine` row (the `stale` flag or an `as_of` older than 6 h, or a
   missing/town-less row → a calm default) and drifts the sea dot field by wave direction,
   period and height — one small pattern pass, off under reduced motion and Save-Data, slower

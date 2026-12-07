@@ -55,7 +55,7 @@ const SKY_FIELDS = {
 	golden: { water: "#b9ded9", vegetation: "#cfe0c2" },
 	night: { water: "#0d1a24", vegetation: "#16232a" },
 };
-const SKY_LIGHT = { day: "#fff1dd", midday: "#fff8ee", dawn: "#ffe0c8", golden: "#ffd2a6", night: "#8fa6c8" };
+const SKY_LIGHT = { day: "#fff6ea", midday: "#fffaf2", dawn: "#fff1e4", golden: "#ffe9d6", night: "#8fa6c8" };
 
 const srgb = (value) => { const x = value / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
 const luminance = (color) => 0.2126 * srgb(color.r) + 0.7152 * srgb(color.g) + 0.0722 * srgb(color.b);
@@ -87,6 +87,31 @@ const hueOf = (color) => {
 	else if (max === color.g) hue = (color.b - color.r) / delta + 2;
 	else hue = (color.r - color.g) / delta + 4;
 	return (hue * 60 + 360) % 360;
+};
+const saturation = (color) => {
+	const max = Math.max(color.r, color.g, color.b);
+	const min = Math.min(color.r, color.g, color.b);
+	return max ? (max - min) / max : 0;
+};
+/**
+ * The shaded and lit faces of a building crop: the 15–35th percentile is the shaded side, the
+ * 75–90th the lit side. A brown shaded face has a high saturation and a low luminance.
+ */
+const buildingStats = async (file, crop) => {
+	const { data, info } = await sharp(file).extract(crop).raw().toBuffer({ resolveWithObject: true });
+	const values = [];
+	for (let i = 0; i < data.length; i += info.channels) {
+		const color = { r: data[i], g: data[i + 1], b: data[i + 2] };
+		values.push({ l: luminance(color), color });
+	}
+	values.sort((a, b) => a.l - b.l);
+	const band = (from, to) => {
+		const slice = values.slice(Math.floor(values.length * from), Math.max(Math.floor(values.length * from) + 1, Math.floor(values.length * to)));
+		const mean = slice.reduce((sum, item) => ({ r: sum.r + item.color.r, g: sum.g + item.color.g, b: sum.b + item.color.b }), { r: 0, g: 0, b: 0 });
+		const color = { r: mean.r / slice.length, g: mean.g / slice.length, b: mean.b / slice.length };
+		return { lum: Math.round((slice.reduce((sum, item) => sum + item.l, 0) / slice.length) * 1000) / 1000, sat: Math.round(saturation(color) * 1000) / 1000, rgb: [color.r, color.g, color.b].map((value) => Math.round(value)) };
+	};
+	return { shaded: band(0.15, 0.35), lit: band(0.75, 0.9) };
 };
 
 const browser = await chromium.launch({ args: ["--disable-gpu", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
@@ -1057,6 +1082,18 @@ for (const page of pages) {
 		const seaMean = await meanCrop(townFile, { left: Math.round(tw * 0.7), top: Math.round(th * 0.45), width: Math.round(tw * 0.15), height: Math.round(th * 0.15) });
 		const jungleMean = await meanCrop(townFile, { left: Math.round(tw * 0.68), top: Math.round(th * 0.07), width: Math.round(tw * 0.05), height: Math.round(th * 0.07) });
 
+		// The town's building cluster without the POI dots, labels, roads and edges: the faces.
+		await tab.evaluate(() => {
+			const map = window.__atlasMap;
+			for (const id of ["pois", "places", "roads-path", "roads-minor", "roads-major", "coast", "heights-line"]) {
+				try { map.setLayer(id, false); } catch { /* the phone has no edge line */ }
+			}
+		});
+		await tab.waitForTimeout(600);
+		const townBuildFile = `${out}/hue-building-town-${state}.jpg`;
+		await tab.locator("[data-map]").screenshot({ path: townBuildFile, type: "jpeg", quality: 82, timeout: 90000 });
+		const townBuilding = await buildingStats(townBuildFile, { left: Math.round(tw * 0.43), top: Math.round(th * 0.47), width: Math.round(tw * 0.14), height: Math.round(th * 0.16) });
+
 		// The listing map frames one building; its centre is the building face to measure.
 		await tab.goto(`${base}/listings/kolmena?t=2026-12-07T${time}`, { waitUntil: "load", timeout: 120000 });
 		await tab.waitForTimeout(1200);
@@ -1072,20 +1109,28 @@ for (const page of pages) {
 		await tab.locator("[data-map]").screenshot({ path: buildFile, type: "jpeg", quality: 82, timeout: 90000 });
 		const bw = buildBox?.width ?? 677;
 		const bh = buildBox?.height ?? 833;
-		const buildingMean = await meanCrop(buildFile, { left: Math.round(bw * 0.44), top: Math.round(bh * 0.44), width: Math.round(bw * 0.12), height: Math.round(bh * 0.14) });
+		const listingBuilding = await buildingStats(buildFile, { left: Math.round(bw * 0.44), top: Math.round(bh * 0.44), width: Math.round(bw * 0.12), height: Math.round(bh * 0.14) });
+
+		// The home tour view's building cluster, from the home capture already written.
+		const homeFile = `${out}/sky-${state}-desktop.jpg`;
+		const homeBuilding = await buildingStats(homeFile, { left: Math.round(1440 * 0.4), top: Math.round(900 * 0.38), width: Math.round(1440 * 0.26), height: Math.round(900 * 0.28) });
 
 		const seaHue = Math.round(hueOf(seaMean) * 10) / 10;
 		const jungleHue = Math.round(hueOf(jungleMean) * 10) / 10;
-		const buildingLum = Math.round(luminance(buildingMean) * 100) / 100;
 		const seaOk = seaHue >= 155 && seaHue <= 215;
 		const jungleOk = state === "night" ? jungleHue >= 150 && jungleHue <= 225 : jungleHue >= 55 && jungleHue <= 140;
-		const buildingOk = state === "night" || buildingLum >= 0.6;
-		gradeStates.push({ state, seaHue, jungleHue, buildingLum, seaOk, jungleOk, buildingOk, files: [townFile, buildFile] });
+		const faceOk = (faces) => faces.shaded.lum >= 0.55 && faces.shaded.sat <= 0.22 && faces.lit.lum >= 0.6 && faces.lit.lum > faces.shaded.lum;
+		const buildingOk = state === "night" || (faceOk(homeBuilding) && faceOk(townBuilding) && faceOk(listingBuilding));
+		gradeStates.push({ state, seaHue, jungleHue, homeBuilding, townBuilding, listingBuilding, seaOk, jungleOk, buildingOk, files: [homeFile, townFile, townBuildFile, buildFile] });
 		await context.close();
 	}
 	const gradeOk = gradeStates.length === 4 && gradeStates.every((row) => row.seaOk && row.jungleOk && row.buildingOk);
 	report.grade = { states: gradeStates, gradeOk };
-	console.log(`grade: ${gradeStates.map((row) => `${row.state} sea ${row.seaHue}° jungle ${row.jungleHue}° wall ${row.buildingLum}`).join(" · ")} ${gradeOk ? "ok" : "FAIL"}`);
+	console.log(
+		`grade: ${gradeStates
+			.map((row) => `${row.state} sea ${row.seaHue}° jungle ${row.jungleHue}° wall home ${row.homeBuilding.shaded.lum}/${row.homeBuilding.shaded.sat} town ${row.townBuilding.shaded.lum}/${row.townBuilding.shaded.sat} listing ${row.listingBuilding.shaded.lum}/${row.listingBuilding.shaded.sat}`)
+			.join(" · ")} ${gradeOk ? "ok" : "FAIL"}`,
+	);
 
 	const seaShots = [];
 	for (const mode of ["calm", "rough"]) {

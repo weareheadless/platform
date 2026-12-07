@@ -173,8 +173,11 @@ network). The sun drives MapLibre's light position, colour and intensity, so the
 faces shade as they would at that hour. **Day** and **midday** are neutral bright. **Dawn**
 and **golden hour** are a 12–14% warm grade over the same fields, a low warm light on the
 walls and a thin haze in the fog — never a recolour: the sea stays turquoise, the jungle
-green, the coast crisp and the building faces light. **Night** is a deep blue-ink ground with
-ivory building edges and brighter filaments. A tiny HUD line reads
+green, the coast crisp and the building faces light. The light's polar angle is clamped below
+20° and its intensity kept low, so shaded faces and roofs stay a light warm-grey (luminance
+≥0.55) rather than brown; the low sun reads as the lit/shaded contrast and a warm lit side.
+**Night** is a deep blue-ink ground with ivory building edges and brighter filaments. A tiny
+HUD line reads
 `Playa del Carmen 17:30 · golden hour`. At night the home header turns ivory over the map and
 the tour controls (←, pause, →, the counter, the index) invert to ivory fill with ink text;
 all HUD text stays on its ivory pill or the ink tour card, so every text pair keeps AA.
@@ -225,7 +228,9 @@ media to the site.
 
 `scripts/verify-atlas.mjs` (repo root) takes the screenshots and runs the acceptance checks,
 including the sun's position at three known times (against an independent NOAA reference,
-within 2°), the night contrast, the calm/rough sea crops and the reduced-motion sea.
+within 2°), the night contrast and controls, the calm/rough sea crops, the reduced-motion sea,
+and the grade: the sea and jungle hues plus the shaded and lit building faces on the home
+view, the town map and the listing map at dawn, golden hour and noon.
 
 ## Limits worth knowing
 

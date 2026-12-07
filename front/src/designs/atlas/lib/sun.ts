@@ -135,12 +135,14 @@ export function sunFor(center: { lat: number; lng: number }, date: Date): Sun {
 
 type Palette = Omit<Sky, "state" | "azimuth" | "altitude" | "localTime" | "light"> & { light: Omit<SkyLight, "position"> };
 
-const WALLS_DAY = ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fbf6ec", 40, "#f4e7d3", 120, "#ecd8ba"];
+// A light warm-grey base, so even the shaded side and the vertical gradient stay light; the
+// low sun then reads as the lit/shaded contrast, not as dark walls.
+const WALLS_DAY = ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"];
 const WALLS_NIGHT = ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#c9d4e4", 40, "#b9c6da", 120, "#a8b8cf"];
 
 const PALETTES: Record<SkyState, Palette> = {
 	day: {
-		light: { color: "#fff1dd", intensity: 0.62 },
+		light: { color: "#fff6ea", intensity: 0.4 },
 		ground: {
 			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
@@ -154,7 +156,7 @@ const PALETTES: Record<SkyState, Palette> = {
 		poster: { ground: "rgba(20,20,19,0.11)", dot: "rgba(20,20,19,0.5)", label: "rgba(20,20,19,0.55)", ink: "rgba(20,20,19,0.5)", coral: "rgba(217,119,87,0.95)", hairline: "rgba(20,20,19,0.18)" },
 	},
 	midday: {
-		light: { color: "#fff8ee", intensity: 0.7 },
+		light: { color: "#fffaf2", intensity: 0.42 },
 		ground: {
 			bg: "#faf6ee", earth: "#f8f1e3", vegetation: "#d4e3c8", water: "#c3e5df", beach: "#f0dfc2",
 			earthDot: "#cdc1aa", vegetationDot: "#91b07b", waterDot: "#74b9b2", beachDot: "#cdab72",
@@ -170,7 +172,7 @@ const PALETTES: Record<SkyState, Palette> = {
 	dawn: {
 		// The fields keep their own colours; dawn is a 12% warm grade, a low warm light and a
 		// thin haze in the fog. The walls stay the day ivory.
-		light: { color: "#ffe0c8", intensity: 0.64 },
+		light: { color: "#fff1e4", intensity: 0.38 },
 		ground: {
 			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
@@ -185,7 +187,7 @@ const PALETTES: Record<SkyState, Palette> = {
 	},
 	golden: {
 		// The same day fields with a 14% amber grade, a low amber light and a warm haze.
-		light: { color: "#ffd2a6", intensity: 0.66 },
+		light: { color: "#ffe9d6", intensity: 0.38 },
 		ground: {
 			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
@@ -216,9 +218,10 @@ const PALETTES: Record<SkyState, Palette> = {
 
 export function skyFor(sun: Sun, _locale: "en" | "es" = "en"): Sky {
 	const palette = PALETTES[sun.state];
-	// A low sun rakes the walls; at night the sun is below the horizon, so a soft high moon
-	// keeps the volumes readable instead of lighting the buildings from underneath.
-	const polar = sun.state === "night" ? 55 : Math.max(8, 90 - Math.max(sun.altitude, 2));
+	// A low sun rakes the walls, but never edge-on: below ~20° the polar angle is clamped, so
+	// the shaded faces keep some light and the walls do not read as dark brown. At night a
+	// soft high moon keeps the volumes readable instead of lighting them from underneath.
+	const polar = sun.state === "night" ? 55 : Math.min(65, Math.max(30, 90 - Math.max(sun.altitude, 20)));
 	return {
 		state: sun.state,
 		azimuth: sun.azimuth,
