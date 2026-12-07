@@ -47,6 +47,13 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 - Another session works in this repo (it created `wh-test-adapter-emdash`): commit only your own files.
 - Remaining before domain purchase: Stripe live (user's keys), Unsplash production + Google OAuth (outside reviews). Domain purchase last, one real test with the user's go.
 
+### Shipped 2026-12-07 (`0d53564` … `e322f1e`; engine 9ae20b9697d4, front d58a636f48dd)
+
+- **weareheadless.com is on the platform**: site `weareheadless-com` (owner's account, design `studio`), English only. Cutover 2026-12-07: Workers Custom Domains weareheadless.com + www → wh-dispatch (override_existing_origin), HOSTS `weareheadless.com`/`www…` → weareheadless-com, `canonical:weareheadless-com` = weareheadless.com (www and the platform address 301 to it), /es, /fr → 302 English (EmDash redirects, reached via compose's 404 fallback), indexable. **Rollback**: reattach both hostnames to `helloada-weareheadless` (kept deployed ~30 days); KV/canonical can stay.
+- **Owner home = one feed** (Feed · Website · Pages · Posts · Settings): weekly story, pinned decisions with previews/why/what happens, research rating, advanced data. Research findings + ratings need CrawlSEO PR weareheadless/crawlseo#278 (draft; merge + deploy pending the user).
+- **Platform fixes found by the move**: redirects reach the engine (compose: front 404 → engine 3xx), sitemap home `/`, sitemap/robots on the request host, canonical-host 301 for any host, og:title from the SEO title, theme `wordmark`, MCP token minted on first use, **sites indexable once the first build completes** (every site had been noindex; Fresh Start fixed; `set-indexable.mjs`).
+- Follow-ups: studio og.jpg/favicon live in front/public (shared) — move to the site's media; translations (EN only; multilingual is platform work, ~2–4 weeks); stickman reacting to live platform events, live research hero, homepage changelog margin notes (website ideas 1, 5, 2) now build on the platform site.
+
 ### Next steps, in the agreed order
 
 1. ~~**Workers for Platforms + custom domains (A3 #32).**~~ Done 2026-12-06 (see the table). Original plan kept below for reference. Moves sites off the 500-Workers cap (31
