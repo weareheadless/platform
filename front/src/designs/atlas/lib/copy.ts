@@ -250,6 +250,10 @@ export function copy(locale: Locale) {
 			stop: t("Back to browsing", "Volver a explorar"),
 			developments: t("developments", "desarrollos"),
 			selected: t("Selected", "Seleccionado"),
+			price: t("Price", "Precio"),
+			delivery: t("Delivery", "Entrega"),
+			plan: t("Plan", "Plano"),
+			moreAreas: t("More areas", "Más zonas"),
 		},
 		rail: {
 			title: t("Live", "En vivo"),

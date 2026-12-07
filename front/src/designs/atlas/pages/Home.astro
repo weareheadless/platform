@@ -33,8 +33,8 @@ const cityParam = Astro.url.searchParams.get("city");
 const devParam = Astro.url.searchParams.get("dev");
 const hoodParam = Astro.url.searchParams.get("hood");
 const city = cities.find((entry) => entry.slug === cityParam) ?? cityOfDev(cities, devParam);
-const hood = city && hoodParam && city.neighbourhoods.includes(hoodParam) ? hoodParam : null;
-const cards = city ? (hood ? city.cards.filter((card) => card.neighbourhood === hood) : city.cards) : [];
+const hood = city && hoodParam && city.hoods.some((entry) => entry.key === hoodParam) ? hoodParam : null;
+const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
 const selected = cards.find((card) => card.slug === devParam) ?? null;
 const cityPoints = city ? points.filter((point) => city.cards.some((card) => card.slug === point.slug)) : points;
 const devHref = (card: { slug: string }) => {
@@ -123,74 +123,97 @@ const jsonLd = {
 			explorer={{ city: city ? { slug: city.slug, center: city.center, bounds: city.bounds } : null, dev: selected && selected.lng !== null && selected.lat !== null ? [selected.lng, selected.lat] : null, devSlug: selected?.slug ?? null, pois: selected?.pois ?? [] }}
 		/>
 		<aside class="ca-explore" data-explore aria-label={t.explorer.areas}>
-			<header class="ca-explore__head">
-				<h1 class="ca-explore__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
-				{figures && (
-					<p class="ca-mono ca-explore__figures">
-						{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
-					</p>
-				)}
-				<p class="ca-mono ca-explore__eyebrow">{t.explorer.areas}</p>
-				<nav class="ca-cities" aria-label={t.explorer.areas}>
-					<a href={homeHref} aria-current={city ? undefined : "page"}>{t.explorer.all}<span>{points.length}</span></a>
-					{cities.map((entry) => (
-						<a href={`${homeHref}?city=${entry.slug}`} aria-current={city?.slug === entry.slug ? "page" : undefined}>
-							{entry.name}<span>{entry.count}</span>
-						</a>
-					))}
-				</nav>
-			</header>
-			{city ? (
-				<section class="ca-city" aria-label={city.name}>
-					<header class="ca-city__head">
-						<h2 class="ca-city__name">{city.name}</h2>
-						<p class="ca-mono">{city.count} {t.explorer.developments}</p>
-					</header>
-					{city.neighbourhoods.length > 1 && (
-						<nav class="ca-hoods" aria-label={t.explorer.neighbourhoods}>
-							<a href={`${homeHref}?city=${city.slug}`} aria-current={hood ? undefined : "page"}>{t.explorer.all}</a>
-							{city.neighbourhoods.map((name) => (
-								<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(name)}`} aria-current={hood === name ? "page" : undefined}>{name}</a>
-							))}
-						</nav>
+			<div class="ca-explore__scroll">
+				<header class="ca-explore__head">
+					<h1 class="ca-explore__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
+					{figures && (
+						<p class="ca-mono ca-explore__figures">
+							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
+						</p>
 					)}
-					<ol class="ca-cards">
-						{cards.map((card) => (
-							<li class:list={["ca-card", { "is-selected": selected?.slug === card.slug, "is-unpinned": card.lng === null }]}>
-								<a class="ca-card__link" href={devHref(card)} aria-current={selected?.slug === card.slug ? "true" : undefined} data-dev={card.slug}>
-									<span class="ca-card__photo">
-										{card.photo ? <Photo image={card.photo} width={selected?.slug === card.slug ? 720 : 320} height={selected?.slug === card.slug ? 450 : 200} sizes={selected?.slug === card.slug ? "(max-width: 860px) 92vw, 360px" : "120px"} /> : <span class="ca-card__noimg" aria-hidden="true" />}
-									</span>
-									<span class="ca-card__body">
-										<span class="ca-card__name">{card.name}</span>
-										<span class="ca-card__price ca-num">{card.price ?? t.common.statusUnknown}</span>
-										{card.delivery && <span class="ca-card__delivery ca-mono">{card.delivery}</span>}
-										{card.lng === null && <span class="ca-card__nopin ca-mono">{t.explorer.noPin}</span>}
-									</span>
-								</a>
-								{selected?.slug === card.slug && (
-									<div class="ca-card__detail">
-										<p class="ca-mono">{card.town}{card.neighbourhood ? ` · ${card.neighbourhood}` : ""}</p>
-										<a class="ca-card__open" href={card.href}>{t.explorer.open} ↗</a>
-										{card.pois.length > 0 && (
-											<div class="ca-pois">
-												<p class="ca-mono">{t.explorer.nearby}</p>
-												<ul>
-													{card.pois.map((poi) => <li><span class="ca-mono">{poi.label}</span></li>)}
-												</ul>
-											</div>
-										)}
-									</div>
-								)}
-							</li>
+					<nav class="ca-cities" aria-label={t.explorer.areas}>
+						<a href={homeHref} aria-current={city ? undefined : "page"}>{t.explorer.all}<span>{data.listings.length}</span></a>
+						{cities.map((entry) => (
+							<a href={`${homeHref}?city=${entry.slug}`} aria-current={city?.slug === entry.slug ? "page" : undefined}>
+								{entry.name}<span>{entry.count}</span>
+							</a>
 						))}
-					</ol>
-				</section>
-			) : (
-				<section class="ca-coast" aria-label={t.explorer.coast}>
-					<p class="ca-mono">{t.explorer.coastNote}</p>
-				</section>
-			)}
+					</nav>
+				</header>
+				{city ? (
+					<section class="ca-city" aria-label={city.name}>
+						<header class="ca-city__head">
+							<h2 class="ca-city__name">{city.name}</h2>
+							<p class="ca-mono">{city.count} {t.explorer.developments}</p>
+						</header>
+						{city.hoods.length > 1 && (
+							<div class="ca-hoods-wrap">
+								<nav class="ca-hoods" aria-label={t.explorer.neighbourhoods}>
+									<a href={`${homeHref}?city=${city.slug}`} aria-current={hood ? undefined : "page"}>{t.explorer.all}</a>
+									{city.hoods.slice(0, 8).map((entry) => (
+										<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined}>
+											{entry.label}<span>{entry.count}</span>
+										</a>
+									))}
+								</nav>
+								{city.hoods.length > 8 && (
+									<details class="ca-more">
+										<summary class="ca-mono">{t.explorer.moreAreas} ({city.hoods.length - 8})</summary>
+										<nav class="ca-hoods ca-hoods--more" aria-label={t.explorer.moreAreas}>
+											{city.hoods.slice(8).map((entry) => (
+												<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined}>
+													{entry.label}<span>{entry.count}</span>
+												</a>
+											))}
+										</nav>
+									</details>
+								)}
+							</div>
+						)}
+						<ol class="ca-cards">
+							{cards.map((card) => (
+								<li class:list={["ca-card", { "is-selected": selected?.slug === card.slug, "is-unpinned": card.lng === null }]}>
+									<a class="ca-card__link" href={devHref(card)} aria-current={selected?.slug === card.slug ? "true" : undefined} data-dev={card.slug}>
+										<span class="ca-card__photo">
+											{card.hero ? <Photo image={card.hero} width={selected?.slug === card.slug ? 720 : 320} height={selected?.slug === card.slug ? 450 : 200} sizes={selected?.slug === card.slug ? "(max-width: 860px) 92vw, 360px" : "120px"} /> : <span class="ca-card__noimg" aria-hidden="true" />}
+										</span>
+										<span class="ca-card__body">
+											<span class="ca-card__name">{card.name}</span>
+											<span class="ca-card__price ca-num"><span class="ca-card__label">{t.explorer.price}</span>{card.price ?? t.common.statusUnknown}</span>
+											{card.delivery && <span class="ca-card__delivery ca-mono"><span class="ca-card__label">{t.explorer.delivery}</span>{card.delivery}</span>}
+											{card.lng === null && <span class="ca-card__nopin ca-mono">{t.explorer.noPin}</span>}
+										</span>
+									</a>
+									{selected?.slug === card.slug && (
+										<div class="ca-card__detail">
+											<p class="ca-mono">{card.town}{card.hoodLabel ? ` · ${card.hoodLabel}` : ""}</p>
+											<a class="ca-card__open" href={card.href}>{t.explorer.open} ↗</a>
+											{card.plan && (
+												<figure class="ca-card__plan">
+													<Photo image={card.plan} width={360} height={225} sizes="180px" />
+													<figcaption class="ca-mono">{t.explorer.plan}</figcaption>
+												</figure>
+											)}
+											{card.pois.length > 0 && (
+												<div class="ca-pois">
+													<p class="ca-mono">{t.explorer.nearby}</p>
+													<ul>
+														{card.pois.map((poi) => <li><span class="ca-mono">{poi.label}</span></li>)}
+													</ul>
+												</div>
+											)}
+										</div>
+									)}
+								</li>
+							))}
+						</ol>
+					</section>
+				) : (
+					<section class="ca-coast" aria-label={t.explorer.coast}>
+						<p class="ca-mono">{t.explorer.coastNote}</p>
+					</section>
+				)}
+			</div>
 			<button class="ca-play-tour" type="button" data-play-tour>{t.explorer.play}</button>
 		</aside>
 	</div>
@@ -379,6 +402,10 @@ const jsonLd = {
 			explorer.classList.add("is-touring");
 			document.dispatchEvent(new CustomEvent("atlas:tour"));
 		});
+		// A selected card opens fully: scroll the panel to it, never under the pinned Play.
+		const selected = explorer?.querySelector(".ca-card.is-selected");
+		const scroll = explorer?.querySelector(".ca-explore__scroll");
+		if (selected && scroll) scroll.scrollTop = Math.max(0, selected.offsetTop - scroll.offsetTop - 8);
 	</script>
 </Base>
 

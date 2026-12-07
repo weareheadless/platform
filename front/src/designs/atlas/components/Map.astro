@@ -367,8 +367,8 @@ const rail = [
 			<span class="ca-mono">{t.map.coast}</span>
 			<canvas class="ca-map__inset" width="132" height="84" data-map-inset aria-hidden="true"></canvas>
 		</div>
-		<span class="ca-map__pill ca-mono ca-attrib" data-sea-attribution title={`${payload.attribution}${seaAttribution ? ` — ${seaAttributionTitle}` : ""}`}>
-			{payload.attribution}{seaAttribution ? ` · ${seaAttribution}` : ""}
+		<span class="ca-map__pill ca-mono ca-attrib" data-sea-attribution title={`${payload.attribution}${seaAttribution ? ` — ${seaAttributionTitle}` : ""}`} aria-label={`${payload.attribution}${seaAttribution ? ` — ${seaAttribution}` : ""}`}>
+			© OpenStreetMap · Overture · Foursquare{seaAttribution ? " · NOAA" : ""}
 		</span>
 	</div>
 

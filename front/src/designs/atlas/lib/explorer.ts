@@ -1,26 +1,17 @@
 /**
  * The Explorer: the coast as the page, then one city at a time.
  *
- * Everything here is drawn from the catalogue that already exists: the towns that have a
- * published listing, the listings themselves, and their own POI records. Nothing is guessed:
- * a card without coordinates stays in the list and simply has no pin; a neighbourhood filter
- * only appears for locality names the catalogue actually carries for that city.
+ * Everything is drawn from the catalogue: the towns with a published listing, the listings
+ * themselves and their own POI records. Nothing is guessed: a listing without coordinates
+ * stays in the list and has no pin; area chips are canonicalised catalogue values, one per
+ * area, with a count.
  */
 import { placeOf, poiOf, townsWithListings, type Bundle } from "./data";
-import {
-	deliveryText,
-	formatDistance,
-	priceView,
-	text,
-	type Fx,
-	type Locale,
-	type Listing,
-	type Media,
-	type Units,
-} from "./model";
+import { deliveryText, formatDistance, priceView, text, type Fx, type Locale, type Listing, type Media, type Units } from "./model";
 import { nearestPoi, poiValue } from "./tour";
 
 export type ExplorerPoint = { lng: number; lat: number; label: string };
+export type ExplorerHood = { key: string; label: string; count: number };
 
 export type ExplorerCard = {
 	slug: string;
@@ -32,10 +23,12 @@ export type ExplorerCard = {
 	currency: string | null;
 	state: string;
 	delivery: string | null;
-	neighbourhood: string | null;
+	hood: string | null;
+	hoodLabel: string | null;
 	lng: number | null;
 	lat: number | null;
-	photo: Media | null;
+	hero: Media | null;
+	plan: Media | null;
 	beach: string | null;
 	cenote: string | null;
 	beachPoint: ExplorerPoint | null;
@@ -49,11 +42,39 @@ export type ExplorerCity = {
 	count: number;
 	center: [number, number] | null;
 	bounds: [[number, number], [number, number]] | null;
-	neighbourhoods: string[];
+	hoods: ExplorerHood[];
 	cards: ExplorerCard[];
 };
 
 const CATEGORIES = ["beach", "cenote", "restaurant", "grocery"] as const;
+const PLAN = /plan|planta|floor|arquitect|blueprint|plano|croquis/i;
+
+function isPlan(media: Media | null | undefined): boolean {
+	if (!media) return false;
+	return PLAN.test([media.alt, media.caption, media.filename, media.meta?.raw].filter(Boolean).join(" "));
+}
+
+/** Lowercase, no accents, no trailing ", TOWN" / "(TOWN)", single spaces. */
+const TOWNS = ["tulum", "playa del carmen", "puerto aventuras", "bacalar", "cancun", "akumal", "chemuyil", "cozumel", "puerto morelos"];
+
+export function hoodKey(value: string | null | undefined, town: string | null | undefined): string {
+	if (!value) return "";
+	let label = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+	const names = [...new Set([...(town ? [town] : []), ...TOWNS])].map((name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+	for (const name of names) {
+		const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		// "Holistika, Tulum" / "Holistika (Tulum)" / "Holistika Tulum" all become "holistika".
+		label = label.replace(new RegExp(`\\s*[,;(]\\s*${escaped}\\s*\\)?\\s*$`), "").replace(new RegExp(`\\s+${escaped}\\s*$`), "").trim();
+	}
+	label = label.replace(/^[,;(\s]+|[,;)\s]+$/g, "").trim();
+	// A label that is only the town is not an area.
+	return names.includes(label) ? "" : label;
+}
+
+/** The display form comes from the canonical key: case and accents are not source data. */
+export function hoodLabelFromKey(key: string): string {
+	return key.replace(/\b\p{L}/gu, (char) => char.toLocaleUpperCase());
+}
 
 function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; units: Units; locale: Locale }): ExplorerCard {
 	const view = priceView(listing, options);
@@ -65,6 +86,10 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 		if (!nearest || nearest.lng === undefined || nearest.lat === undefined) continue;
 		pois.push({ lng: nearest.lng, lat: nearest.lat, label: poiValue(nearest, category, options.locale) ?? category });
 	}
+	const images = [listing.cover, ...listing.gallery].filter((media): media is Media => Boolean(media));
+	const photo = images.find((media) => !isPlan(media)) ?? null;
+	const plan = images.find((media) => isPlan(media)) ?? null;
+	const key = hoodKey(listing.neighbourhood, listing.town);
 	return {
 		slug: listing.slug,
 		name: listing.title,
@@ -75,10 +100,12 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 		currency: view.currency,
 		state: view.state,
 		delivery: deliveryText(listing.delivery, listing.deliveryDate, options.locale),
-		neighbourhood: listing.neighbourhood,
+		hood: key || null,
+		hoodLabel: key ? hoodLabelFromKey(key) : null,
 		lng: listing.lng,
 		lat: listing.lat,
-		photo: listing.cover,
+		hero: photo,
+		plan,
 		beach: poiValue(beach, "beach", options.locale),
 		cenote: poiValue(cenote, "cenote", options.locale),
 		beachPoint: beach?.lng !== undefined && beach?.lat !== undefined ? { lng: beach.lng, lat: beach.lat, label: poiValue(beach, "beach", options.locale) ?? "" } : null,
@@ -87,28 +114,40 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 	};
 }
 
+function cityOf(slug: string, name: string, cards: ExplorerCard[]): ExplorerCity {
+	const withCoords = cards.filter((card) => card.lng !== null && card.lat !== null) as (ExplorerCard & { lng: number; lat: number })[];
+	const center: [number, number] | null = withCoords.length
+		? [withCoords.reduce((sum, card) => sum + card.lng, 0) / withCoords.length, withCoords.reduce((sum, card) => sum + card.lat, 0) / withCoords.length]
+		: null;
+	const bounds: ExplorerCity["bounds"] = withCoords.length
+		? [
+				[Math.min(...withCoords.map((card) => card.lng)), Math.min(...withCoords.map((card) => card.lat))],
+				[Math.max(...withCoords.map((card) => card.lng)), Math.max(...withCoords.map((card) => card.lat))],
+			]
+		: null;
+	const byKey = new Map<string, ExplorerHood>();
+	for (const card of cards) {
+		if (!card.hood) continue;
+		const entry = byKey.get(card.hood) ?? { key: card.hood, label: card.hoodLabel ?? card.hood, count: 0 };
+		entry.count += 1;
+		byKey.set(card.hood, entry);
+	}
+	const hoods = [...byKey.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+	return { slug, name, count: cards.length, center, bounds, hoods, cards };
+}
+
 export function explorerCities(bundle: Bundle, options: { fx: Fx | null; units: Units; locale: Locale }): ExplorerCity[] {
-	return townsWithListings(bundle)
-		.map((town) => {
-			const cards = town.listings.map((listing) => cardOf(bundle, listing, options));
-			const withCoords = cards.filter((card) => card.lng !== null && card.lat !== null) as (ExplorerCard & { lng: number; lat: number })[];
-			const place = placeOf(bundle, town.slug);
-			const center: [number, number] | null =
-				place?.lat != null && place?.lng != null
-					? [place.lng, place.lat]
-					: withCoords.length
-						? [withCoords.reduce((sum, card) => sum + card.lng, 0) / withCoords.length, withCoords.reduce((sum, card) => sum + card.lat, 0) / withCoords.length]
-						: null;
-			const bounds: ExplorerCity["bounds"] = withCoords.length
-				? [
-						[Math.min(...withCoords.map((card) => card.lng)), Math.min(...withCoords.map((card) => card.lat))],
-						[Math.max(...withCoords.map((card) => card.lng)), Math.max(...withCoords.map((card) => card.lat))],
-					]
-				: null;
-			const neighbourhoods = [...new Set(cards.map((card) => card.neighbourhood).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
-			return { slug: town.slug, name: town.name, count: cards.length, center, bounds, neighbourhoods, cards };
-		})
-		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+	const cities = townsWithListings(bundle).map((town) => {
+		const cards = town.listings.map((listing) => cardOf(bundle, listing, options));
+		const place = placeOf(bundle, town.slug);
+		const city = cityOf(town.slug, town.name, cards);
+		if (place?.lat != null && place?.lng != null) city.center = [place.lng, place.lat];
+		return city;
+	});
+	const townSlugs = new Set(townsWithListings(bundle).map((town) => town.slug));
+	const unassigned = bundle.listings.filter((listing) => !listing.townSlug || !townSlugs.has(listing.townSlug)).map((listing) => cardOf(bundle, listing, options));
+	if (unassigned.length) cities.push(cityOf("unassigned", options.locale === "es" ? "Pueblo no registrado" : "Town not recorded", unassigned));
+	return cities.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 /** The city a development belongs to, from the catalogue's own town slug. */

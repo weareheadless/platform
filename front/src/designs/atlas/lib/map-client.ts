@@ -294,7 +294,7 @@ function cameraFor(payload: MapPayload, phone: boolean) {
 	if (payload.explorer) {
 		if (payload.explorer.dev) return { center: payload.explorer.dev, zoom: phone ? 14.4 : 15, pitch: phone ? 64 : 70, bearing: -12 };
 		if (payload.explorer.city?.center) return { center: payload.explorer.city.center, zoom: phone ? 12.6 : 13, pitch: phone ? 60 : 66, bearing: -12 };
-		return { center: (home ? [home.lng, home.lat] : [-87.35, 20.24]) as [number, number], zoom: 6.4, pitch: 0, bearing: 0 };
+		return { center: (home ? [home.lng, home.lat] : [-87.35, 20.24]) as [number, number], zoom: 6.4, pitch: 30, bearing: 0 };
 	}
 	// The opening overview: the whole Riviera, where the globe projection is visible.
 	if (payload.zoom !== null && payload.zoom <= 10) {
@@ -472,7 +472,16 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const rootRect = root.getBoundingClientRect();
 		const widgetRect = widget ? widget.getBoundingClientRect() : null;
 
-		for (const item of inView) {
+		// The city view declutters: the highest-priced 20, never within 6 px of each other.
+		const declutter = Boolean(payload.explorer && !payload.explorer.dev && map.getZoom() < 14.5);
+		const ordered = declutter ? [...inView].sort((a, b) => (b.point[2] ?? -1) - (a.point[2] ?? -1)) : inView;
+		const drawn: { x: number; y: number }[] = [];
+		for (const item of ordered) {
+			if (declutter) {
+				if (drawn.length >= 20) break;
+				if (drawn.some((other) => Math.hypot(other.x - item.x, other.y - item.y) < 6)) continue;
+				drawn.push({ x: item.x, y: item.y });
+			}
 			const { x: px, y: py, point } = item;
 			if (point[2] === null) {
 				const activeNull = activeSlug !== null && point[3] === activeSlug;
@@ -1084,6 +1093,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		if (!payload.explorer.city?.bounds || payload.explorer.dev) map.jumpTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, bearing: camera.bearing });
 		const dev = payload.explorer.dev;
 		const pois = payload.explorer.pois ?? [];
+		requestAnimationFrame(() => map.resize());
 		if (!dev || !pois.length || map.getSource("explore-pois")) return;
 		const lines = pois.map((poi) => ({
 			type: "Feature" as const,
@@ -1275,6 +1285,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		if (payload.mode === "listing" && payload.points.length) activeSlug = payload.points[0]![3];
 		applySky(sky);
 		root.classList.add("is-live");
+		requestAnimationFrame(() => map.resize());
 		if (camera.zoom <= 10) {
 			root.classList.add("ca-map--globe");
 			if (typeof (map as any).setProjection === "function") (map as any).setProjection({ type: "globe" });
@@ -1287,6 +1298,8 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		if (!(payload.zoom !== null && payload.zoom <= 10)) {
 			startTour();
 			if (payload.explorer) {
+				activeSlug = payload.explorer.devSlug ?? null;
+				activeStop = payload.explorer.devSlug ? payload.tour.find((stop) => stop.slug === payload.explorer.devSlug) ?? null : null;
 				applyExplorerView();
 				const legacy = parseHash(location.hash);
 				if (legacy.stop && payload.tour.some((stop) => stop.slug === legacy.stop)) {
