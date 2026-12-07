@@ -82,7 +82,7 @@ check("map: expired and never-priced have no beam", points.filter((point) => poi
 const beams = points.filter((point) => point.price !== null);
 const coral = points.filter((point) => point.coral);
 check("map: top tenth is coral", coral.length === Math.max(1, Math.round(beams.length * 0.1)), `${coral.length} of ${beams.length}`);
-check("map: a stale rate removes every beam", model.mapPoints(listings, { units: "usd", fx: staleFx, locale: "en" }).every((point) => point.price === null));
+check("map: a stale rate still gives beams (a relative visual)", model.mapPoints(listings, { units: "usd", fx: staleFx, locale: "en" }).filter((point) => point.price !== null).length === 5);
 
 // Split
 const place = { slug: "tulum", title: "Tulum", summary: null, townSlug: "tulum", cover: null, translated: true, facts: { town: "Tulum", town_slug: "tulum", listings: 1, priced: 1, price_change: { median_change_pct_usd: 8 } } };
