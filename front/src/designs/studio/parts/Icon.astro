@@ -1,0 +1,51 @@
+---
+/**
+ * The studio drawing set: one stroke weight, one 24px grid, no library.
+ * Ported from the source site's `StudioIcons.tsx`; copy names a shape, not a file.
+ */
+type IconName =
+	| 'headless'
+	| 'search'
+	| 'migrate'
+	| 'flow'
+	| 'wix'
+	| 'layers'
+	| 'read'
+	| 'propose'
+	| 'approve'
+	| 'measure'
+	| 'check'
+	| 'cross'
+	| 'arrow';
+
+const shapes: Record<IconName, string> = {
+	headless:
+		'<rect x="3" y="3.2" width="18" height="3.6" rx="1.4" /><path d="M5 10.2h14v8.3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" /><path d="M8.4 13.8h7.2M8.4 16.6h4.2" />',
+	search:
+		'<circle cx="10.4" cy="10.4" r="6.6" /><path d="m15.3 15.3 5.2 5.2" /><path d="M7.9 12.9v-2M10.4 12.9V8.7M12.9 12.9v-3" />',
+	migrate:
+		'<rect x="2.4" y="8.4" width="6" height="7.6" rx="1.4" /><rect x="15.6" y="8.4" width="6" height="7.6" rx="1.4" /><path d="M9.4 12.2h5.2" /><path d="m12.8 10.3 2 1.9-2 1.9" /><path d="M4.6 6.1a9 9 0 0 1 14.8 0" stroke-dasharray="2 2.6" />',
+	flow:
+		'<circle cx="5.2" cy="6.2" r="2.3" /><circle cx="18.8" cy="6.2" r="2.3" /><circle cx="12" cy="18" r="2.3" /><path d="M7.5 6.2h8.9M6.5 8.2 10.6 16M17.5 8.2 13.4 16" />',
+	wix:
+		'<rect x="3" y="3" width="18" height="18" rx="2.6" /><path d="M3 9.2h18M9.4 9.2V21" /><path d="M12.6 12.6h5.4M12.6 16.2h3.4" />',
+	layers:
+		'<path d="m12 3 8.6 4.5L12 12 3.4 7.5 12 3Z" /><path d="m4.4 12 7.6 4 7.6-4" /><path d="m4.4 16.4 7.6 4 7.6-4" />',
+	read:
+		'<path d="M2.6 12S6.1 6.4 12 6.4 21.4 12 21.4 12 17.9 17.6 12 17.6 2.6 12 2.6 12Z" /><circle cx="12" cy="12" r="2.7" />',
+	propose:
+		'<rect x="3" y="4.4" width="18" height="15.2" rx="2.6" /><path d="M12 9v6.4M8.8 12.2h6.4" />',
+	approve:
+		'<circle cx="12" cy="12" r="9" /><path d="m7.7 12.4 2.9 2.9 5.7-6.2" />',
+	measure:
+		'<path d="M3 20.4h18" /><path d="m4.6 16.2 4.6-4.7 3.6 3.1 6.6-7.2" /><path d="M15.6 7.4h4.2v4.2" />',
+	check: '<path d="m4.6 12.6 4.9 4.9L19.6 6.8" />',
+	cross: '<path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8" />',
+	arrow: '<path d="M3.8 12h15.4" /><path d="m13.6 6.4 5.6 5.6-5.6 5.6" />',
+};
+
+const { name } = Astro.props as { name: IconName };
+const body = shapes[name] ?? shapes.check;
+---
+
+<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" set:html={body} />

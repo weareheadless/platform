@@ -1,0 +1,34 @@
+---
+/**
+ * The method page masthead and its contents rail.
+ *
+ * The masthead and the rail are two sibling elements: `.page-blocks` is a grid on this page
+ * (see design.css, `:has(.ep-mast)`), so the masthead spans both columns and the rail holds
+ * the left one, exactly like the source site's `.ep-body`.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const sections = (value.sections ?? []).filter((section: any) => section?.id);
+---
+
+<section class="ep-mast wrap" id={value.anchor_id || "top"}>
+	<p class="eyebrow"><i />{value.eyebrow}</p>
+	<h1>
+		{value.title_a}
+		<br />
+		<em>{value.title_b}</em>
+	</h1>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	{value.note && <p class="ep-note">{value.note}</p>}
+</section>
+
+{sections.length > 0 && (
+	<aside class="ep-rail" data-engine-rail aria-label={value.nav_on_this_page}>
+		<p>{value.nav_on_this_page}</p>
+		<ol>
+			{sections.map((section: any, index: number) => (
+				<li><a href={`#${section.id}`} aria-current={index === 0 ? "true" : undefined}>{section.label}</a></li>
+			))}
+		</ol>
+		{value.nav_back && <a class="ep-back" href="/">← {value.nav_back}</a>}
+	</aside>
+)}

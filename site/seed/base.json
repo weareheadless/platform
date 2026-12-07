@@ -941,6 +941,11 @@
 					"required": true
 				},
 				{
+					"slug": "wordmark",
+					"label": "Wordmark (the name in the header; the part in *asterisks* is bold; empty = the site name)",
+					"type": "string"
+				},
+				{
 					"slug": "design",
 					"label": "Design (set at creation; changing it changes every page's look)",
 					"type": "select",

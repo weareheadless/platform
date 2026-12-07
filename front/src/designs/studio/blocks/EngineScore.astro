@@ -1,0 +1,40 @@
+---
+/**
+ * 04 How it ranks: the formula, the terms that order a proposal, and the deliberate ceilings.
+ * The interactive scoring lab is at the end of the worked example (studio_engine_worked),
+ * where the source site puts it: the example claims you can redo the sum, the lab lets you.
+ */
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const terms = (value.terms ?? []).filter((term: any) => term?.label);
+const ceilingItems = lines(value.ceilings_items);
+---
+
+<section id={value.anchor_id || "score"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	{value.formula && (
+		<div class="ep-formula" data-reveal>
+			<code>{value.formula}</code>
+			<p>{value.formula_note}</p>
+		</div>
+	)}
+	{terms.length > 0 && (
+		<dl class="ep-terms">
+			{terms.map((term: any) => (
+				<div data-reveal>
+					<dt>{term.label}</dt>
+					<dd>{term.body}</dd>
+				</div>
+			))}
+		</dl>
+	)}
+	{ceilingItems.length > 0 && (
+		<div class="ep-ceilings" data-reveal>
+			<h3>{value.ceilings_title}</h3>
+			<ul>{ceilingItems.map((item) => <li>{item}</li>)}</ul>
+		</div>
+	)}
+</section>

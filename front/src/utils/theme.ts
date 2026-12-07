@@ -28,6 +28,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 type ThemeData = {
 	design?: string;
+	/** The name in the header; `*asterisks*` mark the emphasised part. Empty = the site title. */
+	wordmark?: string;
 	brand_color?: string;
 	brand_text_color?: string;
 	accent_color?: string;
@@ -43,13 +45,13 @@ type ThemeData = {
 export const MOTION = ["none", "calm", "lively"] as const;
 export type Motion = (typeof MOTION)[number];
 
-export type ResolvedTheme = { css: string; fonts: { body: string; display: string }; motion: Motion; design: DesignInfo | null; isPreview: boolean };
+export type ResolvedTheme = { css: string; fonts: { body: string; display: string }; motion: Motion; design: DesignInfo | null; wordmark: string | null; isPreview: boolean };
 
 function color(value: string | undefined): string | null {
 	return value && HEX.test(value.trim()) ? value.trim() : null;
 }
 
-export function themeCss(data: ThemeData): { css: string; fonts: { body: string; display: string }; motion: Motion; design: DesignInfo | null } {
+export function themeCss(data: ThemeData): { css: string; fonts: { body: string; display: string }; motion: Motion; design: DesignInfo | null; wordmark: string | null } {
 	const design = designOf(data.design);
 	const pairing = (data.font_pairing && data.font_pairing in FONT_PAIRINGS ? data.font_pairing : "editorial") as FontPairing;
 	// A design brings its own fonts; the pairing applies to the default look only.
@@ -83,7 +85,7 @@ export function themeCss(data: ThemeData): { css: string; fonts: { body: string;
 		set("--glow-dusk", "none");
 	}
 	const motion = (MOTION as readonly string[]).includes(data.motion ?? "") ? (data.motion as Motion) : "calm";
-	return { css: `:root{${rules.join("")}}`, fonts, motion, design };
+	return { css: `:root{${rules.join("")}}`, fonts, motion, design, wordmark: data.wordmark?.trim() || null };
 }
 
 /** The published theme, or its draft when the request carries a preview link for it. */

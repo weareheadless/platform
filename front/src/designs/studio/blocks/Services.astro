@@ -1,0 +1,42 @@
+---
+/** The four capabilities, as cards. The title may carry a line break; chips are one per line. */
+import Icon from "../parts/Icon.astro";
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const items = (value.items ?? []).filter((item: any) => item?.title);
+---
+
+<section class="wrap section-space" id={value.anchor_id || undefined}>
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2>
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+	<div class="cap-grid">
+		{items.map((service: any) => (
+			<article class="cap-card" data-reveal>
+				<div class="cap-head">
+					<span class="cap-icon"><Icon name={service.icon || "headless"} /></span>
+					<span class="cap-meta">
+						<span class="cap-n">{service.n}</span>
+						<span class="cap-tag">{service.tag}</span>
+					</span>
+				</div>
+				<h3>
+					{lines(service.title).map((line, index) => (<>{index > 0 && <br />}{line}</>))}
+				</h3>
+				<p class="cap-body">{service.body}</p>
+				{lines(service.chips).length > 0 && (
+					<ul class="cap-chips">
+						{lines(service.chips).map((chip) => <li>{chip}</li>)}
+					</ul>
+				)}
+			</article>
+		))}
+	</div>
+</section>

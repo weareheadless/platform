@@ -1,0 +1,56 @@
+---
+/** The migration band: three lanes, a before/after comparison and the note about price. */
+import Icon from "../parts/Icon.astro";
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const lanes = (value.lanes ?? []).filter((lane: any) => lane?.title);
+const rows = (value.compare_rows ?? []).filter((row: any) => row?.label);
+---
+
+<section class="mig-band" id={value.anchor_id || undefined}>
+	<div class="wrap">
+		<div class="section-intro" data-reveal>
+			<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+			<h2>
+				{value.title_a}
+				<br />
+				<em>{value.title_b}</em>
+			</h2>
+			{value.lede && <p>{value.lede}</p>}
+		</div>
+
+		<div class="mig-lanes">
+			{lanes.map((lane: any) => (
+				<article class="mig-lane" data-reveal>
+					<span class="mig-icon"><Icon name={lane.icon || "headless"} /></span>
+					<p class="mig-tag">{lane.tag}</p>
+					<h3>{lane.title}</h3>
+					<p class="mig-body">{lane.body}</p>
+					{lines(lane.keeps).length > 0 && (
+						<ul class="mig-keeps">{lines(lane.keeps).map((item) => <li>{item}</li>)}</ul>
+					)}
+				</article>
+			))}
+		</div>
+
+		{rows.length > 0 && (
+			<div class="mig-compare" data-reveal>
+				<div class="mig-head">
+					<span />
+					<span class="mig-before-label">{value.compare_before}</span>
+					<span class="mig-after-label">{value.compare_after}</span>
+				</div>
+				{rows.map((row: any) => (
+					<div class="mig-row">
+						<span class="mig-label">{row.label}</span>
+						<span class="mig-before">{row.before}</span>
+						<span class="mig-after"><Icon name="check" />{row.after}</span>
+					</div>
+				))}
+			</div>
+		)}
+
+		{value.note && <p class="mig-note" data-reveal>{value.note}</p>}
+	</div>
+</section>

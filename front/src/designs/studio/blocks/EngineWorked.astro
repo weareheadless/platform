@@ -1,0 +1,175 @@
+---
+/**
+ * 05 A worked example, and the scoring lab.
+ *
+ * The observed inputs, the arithmetic and the result are the constant example (constants.ts).
+ * The lab is server-rendered at that example's state (a complete, correct fallback) and
+ * upgraded by the island (`data-studio-island="lab"`) to move the inputs; it is the same
+ * function the example was computed from.
+ */
+import { WORKED_INPUTS, WORKED_STEPS, WORKED_RESULT, LAB_COPY, WORKED_EXAMPLE, score, INTENT_MULTIPLIER, RELEVANCE_BY_SOURCE, LEG_COMPLETENESS } from "../constants";
+
+const { value } = Astro.props as { value: Record<string, any> };
+
+const input = WORKED_EXAMPLE;
+const r = score(input);
+const format = (v: number, digits = 2) => v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const share = (v: number) => Math.max(0.001, Math.min(1, v));
+const bars = [
+	{ key: "clicks", label: LAB_COPY.clicks, value: format(r.incrementalClicks, 1), share: Math.min(1, r.incrementalClicks / 120) },
+	{ key: "money", label: LAB_COPY.money, value: format(r.valuePerMonth, 2), share: Math.min(1, r.logTerm) },
+	{ key: "log", label: LAB_COPY.log, value: format(r.logTerm, 3), share: Math.min(1, r.logTerm) },
+	{ key: "factor", label: LAB_COPY.factor, value: format(r.completeness * r.freshness * r.stability, 3), share: share(r.completeness * r.freshness * r.stability) },
+];
+const intents = Object.keys(INTENT_MULTIPLIER);
+const values = ["declared", "estimated", "unknown"];
+const relevances = Object.keys(RELEVANCE_BY_SOURCE);
+const completeness = Object.keys(LEG_COMPLETENESS);
+const labData = { input, copy: LAB_COPY };
+---
+
+<section id={value.anchor_id || "worked"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	<div class="ep-worked" data-reveal>
+		<div class="ep-worked-inputs">
+			<h3>{value.input_title}</h3>
+			<dl>
+				{WORKED_INPUTS.map((entry) => (
+					<div><dt>{entry.label}</dt><dd>{entry.value}</dd></div>
+				))}
+			</dl>
+		</div>
+		<div class="ep-worked-steps">
+			<h3>{value.step_title}</h3>
+			<ol>
+				{WORKED_STEPS.map((step) => <li>{step}</li>)}
+			</ol>
+		</div>
+	</div>
+	<div class="ep-worked-result" data-reveal>
+		<h3>{value.result_title}</h3>
+		<p>{WORKED_RESULT}</p>
+	</div>
+
+	<div class="lab" data-reveal data-studio-island="lab">
+		<div class="lab-head">
+			<h3>{LAB_COPY.title}</h3>
+			<p>{LAB_COPY.note}</p>
+		</div>
+
+		<div class="lab-body">
+			<div class="lab-controls">
+				<p class="lab-legend">{LAB_COPY.inputs}</p>
+
+				<label class="lab-slider">
+					<span>{LAB_COPY.demand}<b>{input.monthlySearches.toLocaleString("en-US")}</b></span>
+					<input type="range" min="10" max="5000" step="10" value={input.monthlySearches} />
+				</label>
+				<label class="lab-slider">
+					<span>{LAB_COPY.position}<b>{format(input.currentPosition, 1)}</b></span>
+					<input type="range" min="2" max="40" step="0.1" value={input.currentPosition} />
+				</label>
+				<label class="lab-slider">
+					<span>{LAB_COPY.target}<b>{input.targetPosition}</b></span>
+					<input type="range" min="1" max="20" step="1" value={input.targetPosition} />
+				</label>
+				<label class="lab-slider">
+					<span>{LAB_COPY.winChance}<b>{Math.round(input.winChance * 100)}%</b></span>
+					<input type="range" min="0.05" max="1" step="0.01" value={input.winChance} />
+				</label>
+				<label class="lab-slider">
+					<span>{LAB_COPY.freshness}<b>{format(input.freshness, 2)}</b></span>
+					<input type="range" min="0.05" max="1" step="0.01" value={input.freshness} />
+				</label>
+
+				<div class="lab-choice">
+					<span>{LAB_COPY.intent}</span>
+					<div role="group" aria-label={LAB_COPY.intent}>
+						{intents.map((option) => (
+							<button type="button" aria-pressed={option === input.intent ? "true" : "false"}>
+								{(LAB_COPY.intentLabels as Record<string, string>)[option]}
+							</button>
+						))}
+					</div>
+				</div>
+				<div class="lab-choice">
+					<span>{LAB_COPY.value}</span>
+					<div role="group" aria-label={LAB_COPY.value}>
+						{values.map((option) => (
+							<button type="button" aria-pressed={option === input.value ? "true" : "false"}>
+								{(LAB_COPY.valueLabels as Record<string, string>)[option]}
+							</button>
+						))}
+					</div>
+				</div>
+				<div class="lab-choice">
+					<span>{LAB_COPY.relevance}</span>
+					<div role="group" aria-label={LAB_COPY.relevance}>
+						{relevances.map((option) => (
+							<button type="button" aria-pressed={option === input.relevance ? "true" : "false"}>
+								{(LAB_COPY.relevanceLabels as Record<string, string>)[option]}
+							</button>
+						))}
+					</div>
+				</div>
+				<div class="lab-choice">
+					<span>{LAB_COPY.completeness}</span>
+					<div role="group" aria-label={LAB_COPY.completeness}>
+						{completeness.map((option) => (
+							<button type="button" aria-pressed={option === input.completeness ? "true" : "false"}>
+								{(LAB_COPY.completenessLabels as Record<string, string>)[option]}
+							</button>
+						))}
+					</div>
+				</div>
+
+				<button type="button" class="lab-reset">↺ {LAB_COPY.reset}</button>
+			</div>
+
+			<div class="lab-readout">
+				<p class="lab-legend">{LAB_COPY.score}</p>
+				<div class={`lab-score${r.capped ? " is-capped" : ""}`}>
+					<b>{r.score}</b>
+					<span>/ 100</span>
+					{r.capped ? <em>{LAB_COPY.capped}</em> : null}
+				</div>
+				{r.capped ? <p class="lab-capped">{LAB_COPY.cappedNote}</p> : null}
+
+				<div class="lab-tower" aria-hidden="true">
+					<p>{LAB_COPY.tower}</p>
+					{bars.map((bar) => (
+						<div class="lab-bar">
+							<span>{bar.label}</span>
+							<i><em style={`transform:scaleX(${share(bar.share)})`} /></i>
+							<b>{bar.value}</b>
+						</div>
+					))}
+				</div>
+
+				<dl class="lab-math">
+					<div>
+						<dt>{LAB_COPY.clicks}</dt>
+						<dd>{format(r.reachableImpressions, 0)} × {format(r.targetCtr * 100, 1)}% − {format(r.currentCtr * 100, 2)}% = <b>{format(r.incrementalClicks, 1)}</b></dd>
+					</div>
+					<div>
+						<dt>{LAB_COPY.money}</dt>
+						<dd>{format(r.incrementalClicks, 1)} × {format(r.winChance, 2)} × {format(r.businessValue, 2)} × {format(r.relevance, 2)} × {format(r.intentMultiplier, 2)} × {format(r.moneyTerm, 2)} = <b>{format(r.valuePerMonth, 2)}</b></dd>
+					</div>
+					<div>
+						<dt>{LAB_COPY.log}</dt>
+						<dd>log₁₀(1 + {format(r.valuePerMonth, 2)}) ÷ log₁₀(1 + 400) = <b>{format(r.logTerm, 3)}</b></dd>
+					</div>
+					<div>
+						<dt>{LAB_COPY.factor}</dt>
+						<dd>{format(r.completeness, 2)} × {format(r.freshness, 2)} × {format(r.stability, 2)} = <b>{format(r.completeness * r.freshness * r.stability, 3)}</b></dd>
+					</div>
+				</dl>
+			</div>
+		</div>
+
+		<p class="lab-announce" aria-live="polite">{LAB_COPY.score}: {r.score} / 100</p>
+		<script type="application/json" data-studio-lab set:html={JSON.stringify(labData)} />
+	</div>
+</section>

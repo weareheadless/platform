@@ -1,0 +1,66 @@
+---
+/**
+ * The live proof section: percentage-only numbers for every site the studio runs.
+ *
+ * Server-rendered as the header, the totals shell and an honest empty grid; the island
+ * (`data-studio-island="live"`) fetches the public portfolio endpoint and fills the cards.
+ * With no portfolio, the island leaves the section as the header only.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const labels = {
+	sites: value.label_sites,
+	health: value.label_health,
+	speed: value.label_speed,
+	growth: value.label_growth,
+	fixes: value.label_fixes,
+	fixesNote: value.label_fixes_note,
+	growthWindow: value.label_growth_window,
+	sinceLaunch: value.label_since_launch,
+	updated: value.label_updated,
+	daily: value.label_daily,
+	live: value.label_live,
+	newSite: value.label_new_site,
+	firstWindow: value.label_first_window,
+	noGrowth: value.label_no_growth,
+	seePlans: value.label_see_plans,
+	percentOnly: value.label_percent_only,
+};
+const data = {
+	endpoint: value.endpoint || "https://api.helloada.app/v1/public/portfolio",
+	note: value.note,
+	labels,
+	packages: {
+		website: "Website only",
+		upgrade: "Upgrade",
+		new_site: "New site",
+		quarter: "Site + first quarter",
+		growth: "Growth",
+		growth_content: "Growth + content",
+		automation: "Automation",
+	},
+};
+---
+
+<section class="wrap section-space" id={value.anchor_id || undefined} data-studio-island="live" data-studio-island-state="loading">
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2>
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="live-totals" data-reveal>
+		<div><span>{labels.sites}</span><b>—</b></div>
+		<div><span>{labels.health}</span><b>—</b></div>
+		<div><span>{labels.speed}</span><b>—</b></div>
+		<div><span>{labels.fixes}</span><b>—</b></div>
+		<p class="live-totals-note">{value.note}</p>
+	</div>
+
+	<div class="live-grid" data-studio-live-grid></div>
+
+	<script type="application/json" data-studio-live set:html={JSON.stringify(data)} />
+</section>

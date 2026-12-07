@@ -1,0 +1,46 @@
+---
+/**
+ * The opening: the claim, one line of support, two actions, and the reel of shipped work.
+ * The reel is the proof column and the page's LCP (see parts/Reel.astro).
+ */
+import Reel from "../parts/Reel.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const slides = (value.reel_slides ?? []).filter((slide: any) => slide?.name);
+---
+
+<section class="studio-hero wrap" id={value.anchor_id || "top"}>
+	<div class="hero-intro">
+		<p class="eyebrow"><i />{value.eyebrow}</p>
+		<h1 class="hero-title">
+			<span class="mline"><span>{value.title_a} </span></span>
+			<span class="mline"><span><em>{value.title_b}</em> </span></span>
+			<span class="mline"><span><em>{value.title_c}</em></span></span>
+		</h1>
+		{value.lede && <p class="lede">{value.lede}</p>}
+		<div class="actions">
+			{value.cta && (
+				<a class="button primary" href={value.cta_url || "#contact"}>
+					{value.cta}
+					<span>↗</span>
+				</a>
+			)}
+			{value.cta2 && (
+				<a class="quiet-link" href={value.cta2_url || "#offers"}>{value.cta2} ↓</a>
+			)}
+		</div>
+	</div>
+
+	<Reel
+		slides={slides}
+		endpoint={value.reel_endpoint}
+		copy={{
+			label: value.reel_label,
+			live: value.reel_live,
+			browse: value.reel_browse,
+			next: value.reel_next,
+			pause: value.reel_pause,
+			play: value.reel_play,
+		}}
+	/>
+</section>

@@ -30,6 +30,7 @@ const seoTitle = page ? getContentSeo(page)?.title || undefined : undefined;
 	title={seoTitle}
 	pageTitle={seoTitle}
 	description={seo?.description}
+	ogTitle={seo?.ogTitle}
 	image={seo?.ogImage}
 	canonical={seo?.canonical}
 	robots={seo?.robots}

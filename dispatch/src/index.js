@@ -57,11 +57,13 @@ export default {
 		const site = await siteFor(url.hostname, env);
 		if (!site || !SITE_ID.test(site.id)) return notFound();
 
-		// One address per site: the platform address yields to the owner's domain (its
-		// engine paths stay reachable, the app and the editor use them).
-		if (site.platform && !url.pathname.startsWith("/_emdash") && !url.pathname.startsWith("/wh-")) {
+		// One address per site: whichever host reached us (the platform address or the owner's
+		// own domain), if the site declares a canonical host and this isn't it, send the visitor
+		// there with the same path and query. Engine paths stay on the host that asked, because
+		// the app and the editor use them.
+		if (!url.pathname.startsWith("/_emdash") && !url.pathname.startsWith("/wh-")) {
 			const canonical = await env.HOSTS.get(`canonical:${site.id}`, { cacheTtl: LOOKUP_TTL });
-			if (canonical) return Response.redirect(`https://${canonical}${url.pathname}${url.search}`, 301);
+			if (canonical && canonical !== url.hostname) return Response.redirect(`https://${canonical}${url.pathname}${url.search}`, 301);
 		}
 
 		let worker;

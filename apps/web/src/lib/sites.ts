@@ -11,8 +11,10 @@ import {
   cloudflare,
   createSite,
   deleteSite,
+  mintMcpToken,
   openRelease,
   r2BindingStore,
+  siteApi,
   siteNames,
   signInCode,
   type DesignManifest,
@@ -174,6 +176,15 @@ async function signingJwk(): Promise<SigningJwk> {
   return JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
 }
 
+/**
+ * A site is indexable once its first build has finished (platform rule). New sites start in
+ * staging — noindex — so an unfinished or sample-pages site is never indexed; the first build
+ * clears it through the site's own settings API.
+ */
+export async function setIndexable(siteId: string, indexable = true): Promise<void> {
+  await siteApi(siteId, await signingJwk(), "/_emdash/api/settings", { method: "POST", body: JSON.stringify({ staging: !indexable }) });
+}
+
 export async function sitesCloudflare() {
   return cloudflare(await account());
 }
@@ -195,11 +206,30 @@ async function seal(value: string): Promise<string> {
   return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...sealed))}`;
 }
 
+async function decryptMcpToken(sealed: string): Promise<string> {
+  const [iv, payload] = sealed.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), payload!));
+}
+
+/**
+ * The site's MCP token, decrypted. A site whose row has no token (one created outside the app,
+ * whose minted token was never stored) gets one minted and sealed on first read; the UPDATE is
+ * guarded on `mcp_token IS NULL`, so concurrent callers mint once and the losers re-read the
+ * winner's value.
+ */
 export async function siteMcpToken(database: D1Database, siteId: string): Promise<string | null> {
   const row = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
-  if (!row?.mcp_token) return null;
-  const [iv, sealed] = row.mcp_token.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), sealed!));
+  if (!row) return null;
+  if (row.mcp_token) return decryptMcpToken(row.mcp_token);
+  try {
+    const token = await mintMcpToken(siteId, await signingJwk(), siteNames(siteId).url);
+    await database.prepare("UPDATE sites SET mcp_token = ?2 WHERE id = ?1 AND mcp_token IS NULL").bind(siteId, await seal(token)).run();
+  } catch (error) {
+    console.error("[sites] mcp token mint", siteId, error);
+    return null;
+  }
+  const stored = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
+  return stored?.mcp_token ? decryptMcpToken(stored.mcp_token) : null;
 }
 
 // --- Create ----------------------------------------------------------------------------
@@ -295,6 +325,8 @@ export async function rebuildSite(siteId: string, title: string): Promise<SiteRo
   await work!();
   const site = await readSiteById(database, siteId);
   if (site?.status !== "ready") throw new Error(`rebuild failed: ${site?.error ?? "unknown"}`);
+  // A rebuilt site is a finished site: indexable again (a rebuild may have re-created the row).
+  await setIndexable(siteId).catch((error) => console.error("[sites] set indexable", siteId, error));
   return site;
 }
 

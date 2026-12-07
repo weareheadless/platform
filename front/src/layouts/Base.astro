@@ -17,6 +17,8 @@ interface Props {
 	title?: string;
 	pageTitle?: string | null;
 	description?: string | null;
+	/** The entry's own SEO title, when set: it becomes og:title. */
+	ogTitle?: string | null;
 	image?: string | null;
 	canonical?: string | null;
 	robots?: string | null;
@@ -25,7 +27,7 @@ interface Props {
 	photoCredits?: { name: string; url?: string | null }[];
 }
 
-const { title, pageTitle, description, image, canonical, robots, content, photoCredits } = Astro.props;
+const { title, pageTitle, description, ogTitle, image, canonical, robots, content, photoCredits } = Astro.props;
 const [settingsResult, menuResult, footerProductResult, footerCompanyResult, footerSupportResult] =
 	await Promise.all([
 		getSiteSettingsWithCacheHint(),
@@ -81,7 +83,7 @@ const pageCtx = createPublicPageContext({
 	canonical: canonical ?? `${Astro.url.origin}${Astro.url.pathname}`,
 	image,
 	content,
-	seo: { ogImage: image, robots },
+	seo: { ogTitle: ogTitle ?? undefined, ogImage: image, robots },
 	siteName: siteTitle,
 });
 
@@ -103,6 +105,7 @@ const shellProps = {
 	footerColumns: footerColumns.map((column) => ({ heading: column.heading, items: column.items.map((item) => ({ label: item.label, url: item.url })) })),
 	year,
 	path: Astro.url.pathname,
+	wordmark: theme.wordmark,
 	photoCredits,
 };
 ---

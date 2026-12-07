@@ -1,0 +1,832 @@
+{
+	"theme": {
+		"motion": "none",
+		"wordmark": "weare*headless*.com"
+	},
+	"tagline": "Headless websites, built to be found. Thoughtfully cared for.",
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Services",
+					"url": "/#services"
+				},
+				{
+					"type": "custom",
+					"label": "Migrations",
+					"url": "/#migrations"
+				},
+				{
+					"type": "custom",
+					"label": "The engine",
+					"url": "/engine"
+				},
+				{
+					"type": "custom",
+					"label": "The offer",
+					"url": "/#offers"
+				},
+				{
+					"type": "custom",
+					"label": "Process",
+					"url": "/#process"
+				},
+				{
+					"type": "custom",
+					"label": "Let’s talk",
+					"url": "/#contact",
+					"cssClasses": "button"
+				}
+			]
+		},
+		{
+			"name": "footer_product",
+			"label": "Services",
+			"items": []
+		},
+		{
+			"name": "footer_company",
+			"label": "Studio",
+			"items": []
+		},
+		{
+			"name": "footer_support",
+			"label": "Help",
+			"items": []
+		}
+	],
+	"pages": [
+		{
+			"id": "home",
+			"data": {
+				"title": "Home",
+				"content": [
+					{
+						"_type": "studio_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "HEADLESS DEVELOPMENT · NEXT.JS & ASTRO · SEO GROWTH INCLUDED",
+						"title_a": "Keep your CMS.",
+						"title_b": "Replace the",
+						"title_c": "frontend.",
+						"lede": "We build a headless frontend in Next.js or Astro on top of the CMS you already use — WordPress, Wix, or our own. Your team keeps publishing where it publishes today. Visitors get a site that loads in under a second and is built to be found.",
+						"cta": "See the offer",
+						"cta_url": "#contact",
+						"cta2": "Send us your site",
+						"cta2_url": "#offers",
+						"reel_label": "Shipped work",
+						"reel_live": "live",
+						"reel_browse": "Scroll to browse the page",
+						"reel_next": "Show",
+						"reel_pause": "Pause the reel",
+						"reel_play": "Play the reel",
+						"reel_endpoint": "https://api.helloada.app/v1/public/portfolio",
+						"reel_slides": [
+							{
+								"key": "susi",
+								"name": "Susi MacDonald",
+								"domain": "susimacdonald.com",
+								"url": "https://susimacdonald.com",
+								"note": "Riviera Maya real estate"
+							},
+							{
+								"key": "casamigo",
+								"name": "Casamigo",
+								"domain": "casamigo.net",
+								"url": "https://casamigo.net",
+								"note": "Market intelligence"
+							},
+							{
+								"key": "inmersion",
+								"name": "Immersion Freediving",
+								"domain": "inmersionfreediving.com",
+								"url": "https://inmersionfreediving.com",
+								"note": "Freediving school"
+							},
+							{
+								"key": "astridrincon",
+								"name": "Astrid Rincón",
+								"domain": "astridrincon.com",
+								"url": "https://astridrincon.com",
+								"note": "Hair studio"
+							},
+							{
+								"key": "atelier",
+								"name": "Atelier de l'harmonie",
+								"domain": "atelier-harmonie.com",
+								"url": "https://atelier-harmonie.com",
+								"note": "Artisan upholstery"
+							},
+							{
+								"key": "oceanicvibes",
+								"name": "Oceanic Vibes",
+								"domain": "oceanicvibes.com",
+								"url": "https://oceanicvibes.com",
+								"note": "Freediving coaching"
+							},
+							{
+								"key": "alaguillotine",
+								"name": "À La Guillotine",
+								"domain": "alaguillotine.com",
+								"url": "https://alaguillotine.com",
+								"note": "Satirical art installation"
+							},
+							{
+								"key": "superincompetence",
+								"name": "Superincompetence",
+								"domain": "superincompetence.com",
+								"url": "https://superincompetence.com",
+								"note": "Adversarial assistant"
+							}
+						],
+						"anchor_id": "top"
+					},
+					{
+						"_type": "studio_strip",
+						"_version": 1,
+						"_key": "strip",
+						"items": [
+							{
+								"text": "HEADLESS DEVELOPMENT"
+							},
+							{
+								"text": "NEXT.JS · ASTRO"
+							},
+							{
+								"text": "WORDPRESS · WIX · PAYLOAD"
+							},
+							{
+								"text": "CORE WEB VITALS"
+							},
+							{
+								"text": "SEO IN THE CODE"
+							},
+							{
+								"text": "NO THEME BLOAT"
+							}
+						]
+					},
+					{
+						"_type": "studio_services",
+						"_version": 1,
+						"_key": "services",
+						"number": "01",
+						"eyebrow": "WHAT WE DO",
+						"title_a": "Engineering,",
+						"title_b": "and the growth after it.",
+						"lede": "A frontend built for speed, and an organic programme that keeps working on it. The two are one partnership because neither works alone: a fast site with nothing behind it still does not rank.",
+						"items": [
+							{
+								"n": "01",
+								"icon": "headless",
+								"tag": "HEADLESS DEVELOPMENT",
+								"title": "Your CMS. A new frontend.",
+								"body": "A custom Next.js or Astro frontend over the CMS you already run. No theme, no plugin stack, no page-builder runtime between your visitor and your content.",
+								"chips": "Next.js or Astro\nWordPress, Wix or Payload\nTop-tier Core Web Vitals"
+							},
+							{
+								"n": "02",
+								"icon": "migrate",
+								"tag": "MIGRATION",
+								"title": "Off the builder. Nothing lost.",
+								"body": "Every URL is mapped before we touch anything, then checked against the live index after launch. Content stays in the CMS your team knows.",
+								"chips": "Free with the annual plan\nURL map, verified live\nZero downtime cutover"
+							},
+							{
+								"n": "03",
+								"icon": "search",
+								"tag": "ORGANIC GROWTH",
+								"title": "Research, then execution.",
+								"body": "Business and competitor research, keyword clusters, a monthly roadmap — then we implement it: technical fixes, performance, structure, content.",
+								"chips": "7-step growth approach\nMonthly implementation\nMeasured against positions"
+							},
+							{
+								"n": "04",
+								"icon": "flow",
+								"tag": "MANAGED, END TO END",
+								"title": "One team, one invoice.",
+								"body": "Hosting, maintenance, monitoring, content and SEO in a single plan. No plugin licences, no separate agency, nothing to stitch together yourself.",
+								"chips": "Hosting and uptime\nCore updates and security\nContent and newsletter"
+							}
+						],
+						"anchor_id": "services"
+					},
+					{
+						"_type": "studio_migration",
+						"_version": 1,
+						"_key": "migration",
+						"number": "02",
+						"eyebrow": "MIGRATIONS",
+						"title_a": "The site you have.",
+						"title_b": "The speed you want.",
+						"lede": "Headless does not mean starting again. The CMS stays, the content stays, the editor stays — what changes is the frontend your visitors load, and everything that follows from it.",
+						"lanes": [
+							{
+								"icon": "wix",
+								"tag": "WORDPRESS → HEADLESS",
+								"title": "Your WordPress, without WordPress on every page.",
+								"body": "WordPress keeps the content and the editor your team knows. Next.js or Astro serves the pages, as static HTML from the edge.",
+								"keeps": "Your admin\nYour content\nYour plugins still publish"
+							},
+							{
+								"icon": "headless",
+								"tag": "WIX / WIX HEADLESS",
+								"title": "The Wix admin, without the builder payload.",
+								"body": "Your team edits in Wix. Visitors get a page that carries no builder runtime, no theme bloat, and no script it did not ask for.",
+								"keeps": "Wix editor\nHeadless delivery\nSame domain"
+							},
+							{
+								"icon": "layers",
+								"tag": "OUR STACK",
+								"title": "Payload, when you would rather own it all.",
+								"body": "The same frontend, on a CMS and database you own outright — with messaging, enquiries, booking and Ada in the same place.",
+								"keeps": "Your database\nYour media\nNo platform fee"
+							}
+						],
+						"compare_before": "PAGE BUILDER",
+						"compare_after": "HEADLESS",
+						"compare_rows": [
+							{
+								"label": "What loads",
+								"before": "Builder runtime, every visit",
+								"after": "One document from the edge"
+							},
+							{
+								"label": "SEO",
+								"before": "Plugins and settings",
+								"after": "In the source, per page"
+							},
+							{
+								"label": "Editing",
+								"before": "Drag and drop",
+								"after": "A CMS you own, or code"
+							},
+							{
+								"label": "Migration",
+								"before": "Redirects by hand",
+								"after": "URL map, verified live"
+							},
+							{
+								"label": "Invoice",
+								"before": "Platform plus plugins",
+								"after": "One team, one invoice"
+							}
+						],
+						"note": "The migration is free with the annual growth plan. Without it, a headless build is quoted per project after a free audit — so the price is fixed and in writing before anything moves.",
+						"anchor_id": "migrations"
+					},
+					{
+						"_type": "studio_engine",
+						"_version": 1,
+						"_key": "engine",
+						"number": "03",
+						"eyebrow": "THE ENGINE",
+						"title_a": "It does not stop",
+						"title_b": "at launch.",
+						"lede": "The site is the beginning. Every week the engine reads your market, proposes the exact change worth making, and writes it.",
+						"steps": [
+							{
+								"n": "01",
+								"icon": "read",
+								"title": "It reads",
+								"body": "Your pages, your competitors, the searches that bring customers."
+							},
+							{
+								"n": "02",
+								"icon": "propose",
+								"title": "It proposes",
+								"body": "A specific change, with the evidence attached."
+							},
+							{
+								"n": "03",
+								"icon": "approve",
+								"title": "You approve",
+								"body": "One click. Nothing publishes without you."
+							},
+							{
+								"n": "04",
+								"icon": "measure",
+								"title": "It measures",
+								"body": "What the change brought, then the next round."
+							}
+						],
+						"source": "CrawlSEO finds it. Editorial writes it. HelloAda is where you approve it.",
+						"method_title": "The seven steps it runs on",
+						"method_note": "Every month, in this order. It is not a pitch deck; it is the sequence the workspace executes, and the reason a change arrives with its evidence attached.",
+						"method_steps": [
+							{
+								"n": "01",
+								"title": "Business and market research",
+								"body": "Your model, your audience, your revenue drivers, the way a customer actually converts."
+							},
+							{
+								"n": "02",
+								"title": "Competitor research",
+								"body": "Their keywords, their links, their technical gaps, and how often they publish."
+							},
+							{
+								"n": "03",
+								"title": "Keyword research and clustering",
+								"body": "High-intent searches, grouped into topic clusters a site can actually own."
+							},
+							{
+								"n": "04",
+								"title": "Opportunity planning",
+								"body": "A ranked roadmap of the changes with the highest return this month, not a list of everything."
+							},
+							{
+								"n": "05",
+								"title": "Hands-on implementation",
+								"body": "Technical fixes, performance, structure and content — executed, not recommended."
+							},
+							{
+								"n": "06",
+								"title": "Deployment and verification",
+								"body": "Tested and shipped continuously, indexation checked after each deploy."
+							},
+							{
+								"n": "07",
+								"title": "Ongoing measurement",
+								"body": "Impressions, positions, speed and conversions, fed back into next month."
+							}
+						],
+						"queue_eyebrow": "INSIDE THE QUEUE",
+						"queue_title_a": "What approval",
+						"queue_title_b": "actually looks like.",
+						"queue_body": "A proposal arrives with its evidence. You approve it, it publishes. You decline it, the next one is better.",
+						"queue_note": "An interactive example. In your workspace every proposal carries its source, and nothing publishes without you.",
+						"queue_kicker": "PROPOSED · HIGH IMPACT",
+						"queue_proposal": "Add a page: “Villas for sale in Tulum”",
+						"queue_why": "Buyers search for the town before they search for an agent, and no page on the site answers it.",
+						"queue_evidence": "1,900 searches a month\nNo page ranks\n3 competitors cover it",
+						"queue_approve": "Approve & publish",
+						"queue_decline": "Decline",
+						"queue_approved": "Published",
+						"queue_approved_note": "Live on the site, sitemap updated.",
+						"queue_declined": "Declined",
+						"queue_declined_note": "Noted. The engine drops it and moves on.",
+						"queue_pipeline": "Proposed\nApproved\nLive",
+						"queue_replay": "Replay",
+						"anchor_id": "engine"
+					},
+					{
+						"_type": "studio_live",
+						"_version": 1,
+						"_key": "live",
+						"number": "04",
+						"eyebrow": "LIVE",
+						"title_a": "The work, measured.",
+						"title_b": "Not screenshots.",
+						"lede": "Every site we run reports the same numbers, every day. Percentages only — the traffic belongs to the client.",
+						"note": "Updated daily from CrawlSEO, our own crawler and PageSpeed pipeline. One dashboard, every site, the same rules.",
+						"endpoint": "https://api.helloada.app/v1/public/portfolio",
+						"label_sites": "Sites reporting",
+						"label_health": "Crawl health",
+						"label_speed": "PageSpeed",
+						"label_growth": "Traffic growth",
+						"label_fixes": "High-impact work shipped",
+						"label_fixes_note": "of the high-impact work we accepted, delivered",
+						"label_growth_window": "last 28 days vs the 28 before",
+						"label_since_launch": "since launch",
+						"label_updated": "Updated",
+						"label_daily": "Updated daily",
+						"label_live": "Live",
+						"label_new_site": "First audit pending",
+						"label_first_window": "First 28 days",
+						"label_no_growth": "Website only: growth work is a separate plan.",
+						"label_see_plans": "See the plans",
+						"label_percent_only": "Percentages only",
+						"anchor_id": "live"
+					},
+					{
+						"_type": "studio_offers",
+						"_version": 1,
+						"_key": "offers",
+						"number": "05",
+						"eyebrow": "THE OFFER",
+						"title_a": "Headless, then",
+						"title_b": "growth.",
+						"lede": "The migration is free when you take the annual growth plan. After that you choose how much we run: the plan alone, the plan with the site looked after, or the whole thing operated for you.",
+						"programme_kicker": "THE MIGRATION IS THE ENTRY",
+						"programme_name": "FREE HEADLESS MIGRATION",
+						"programme_price": "Free",
+						"programme_currency": "USD",
+						"programme_period": "with the annual growth plan",
+						"programme_headline": "Moved, mapped, verified.",
+						"programme_body": "We build a Next.js or Astro frontend over the CMS you already run, so nothing is retyped and your team keeps its editor. Every URL is mapped before we touch anything and checked against the live index after launch. That work is what the annual plan buys, so the migration itself costs nothing.",
+						"programme_items": "Next.js or Astro, over your own CMS\nEvery URL mapped and redirected\nContent stays where your team edits it\nZero downtime, verified against the live index",
+						"programme_cta": "Start with a free audit",
+						"programme_slash_label": "An agency charges",
+						"programme_slash_value": "$8,000–$15,000",
+						"programme_facts": [
+							{
+								"label": "Time to live",
+								"value": "4 weeks"
+							},
+							{
+								"label": "Positions watched after",
+								"value": "90 days"
+							}
+						],
+						"items": [
+							{
+								"name": "GROWTH",
+								"price": "$39",
+								"currency": "USD",
+								"period": "per month, billed yearly",
+								"summary": "The research and the roadmap. We tell you what to fix, in what order, and why.",
+								"items": "Business and competitor research\nKeyword clusters and a monthly roadmap\nTechnical audit every month\nA written report you can act on"
+							},
+							{
+								"name": "GROWTH + IMPLEMENTATION",
+								"price": "$59",
+								"currency": "USD",
+								"period": "per month, billed yearly",
+								"summary": "The roadmap, and we do the work. Technical fixes, performance and structure.",
+								"items": "Everything in Growth\nWe implement the technical fixes\nPerformance and indexation work\nStructural changes, deployed for you"
+							},
+							{
+								"name": "GROWTH PRO",
+								"price": "$89",
+								"currency": "USD",
+								"period": "per month, billed yearly",
+								"summary": "Hands-on organic management, every month. This is the plan that includes the free migration.",
+								"items": "Everything in Growth + Implementation\nContent updates and on-page work\nRank, impression and conversion tracking\nThe free headless migration"
+							}
+						],
+						"full_badge": "THE ONE THAT REPLACES THE AGENCY",
+						"full_name": "OPERATED",
+						"full_price": "$449",
+						"full_currency": "USD",
+						"full_period": "per month, billed yearly",
+						"full_summary": "Everything, run by us: the site, the hosting, the SEO, the content and the automations.",
+						"full_items": "Headless development and hosting\nMaintenance, security and uptime monitoring\nThe Growth Pro programme, executed\nFour articles, twelve social posts, four newsletters\nAutomations: enquiry routing, booking, follow-up\nAda, the assistant that makes changes when you ask",
+						"addons_title": "CONTENT, ON DEMAND",
+						"addons_note": "Priced per piece, so you can start with one and see whether it earns its place. Included in Operated.",
+						"addon_rows": [
+							{
+								"name": "ARTICLES",
+								"price": "$75",
+								"currency": "USD",
+								"period": "each, four minimum",
+								"summary": "Researched, sourced and published. Every claim carries its source."
+							},
+							{
+								"name": "SOCIAL",
+								"price": "$99",
+								"currency": "USD",
+								"period": "per month",
+								"summary": "Twelve posts a month from the same research the articles came from."
+							},
+							{
+								"name": "NEWSLETTER",
+								"price": "$69",
+								"currency": "USD",
+								"period": "per month",
+								"summary": "Four issues a month to the list you already own."
+							},
+							{
+								"name": "ALL THREE",
+								"price": "$199",
+								"currency": "USD",
+								"period": "per month",
+								"summary": "Four articles, twelve posts and four newsletters. Cheaper than buying them apart."
+							}
+						],
+						"care_name": "WEBSITE CARE",
+						"care_price": "$49",
+						"care_currency": "USD",
+						"care_period": "per month",
+						"care_summary": "Core updates, security, uptime monitoring and small site changes. For a site we built that you run yourself.",
+						"note": "Prices in US dollars. A headless build bought without the annual plan is quoted per project. Mexican businesses can be invoiced in MXN plus IVA at the exchange rate of the day.",
+						"anchor_id": "offers"
+					},
+					{
+						"_type": "studio_process",
+						"_version": 1,
+						"_key": "process",
+						"number": "06",
+						"eyebrow": "HOW IT RUNS",
+						"title_a": "Four weeks",
+						"title_b": "to headless.",
+						"steps": [
+							{
+								"n": "01",
+								"title": "We audit the site",
+								"body": "Week one. Every URL, every ranking, every form. You get the URL map and the fixed price in writing before anything moves."
+							},
+							{
+								"n": "02",
+								"title": "We build the headless site",
+								"body": "Weeks two and three. The new site is built alongside the old one, so nothing goes dark while it happens."
+							},
+							{
+								"n": "03",
+								"title": "We cut over and watch",
+								"body": "Week four. Redirects live, Search Console checked, positions watched for 90 days. Then the programme takes over the growth."
+							}
+						],
+						"invoice": "The migration is free when you take the annual growth plan. Without it, a headless build is quoted per project after a free audit. Invoices in MXN or USD.",
+						"anchor_id": "process"
+					},
+					{
+						"_type": "studio_contact",
+						"_version": 1,
+						"_key": "contact",
+						"eyebrow": "LET’S MAKE YOUR NEXT MOVE",
+						"title_a": "Your website can",
+						"title_b": "do more for you.",
+						"lede": "Send the URL and what the site is built on. You get the URL map, the fixed price, a date, and a straight answer about whether it is worth doing.",
+						"email": "hello@weareheadless.com",
+						"subject": "My website project",
+						"note": "Playa del Carmen · Riviera Maya · in English, Spanish or French",
+						"anchor_id": "contact"
+					}
+				]
+			}
+		},
+		{
+			"id": "engine",
+			"data": {
+				"title": "How the engine finds an opportunity",
+				"content": [
+					{
+						"_type": "studio_engine_hero",
+						"_version": 1,
+						"_key": "hero",
+						"eyebrow": "THE ENGINE / PUBLISHED IN FULL",
+						"title_a": "How we decide",
+						"title_b": "what to work on.",
+						"lede": "Most SEO is sold as a mystery: an audit arrives, a number is attached, and no one can say where it came from. This page is the opposite of that. It is the actual rule set the engine runs — the signals it reads, the threshold at which each one becomes a proposal, and the arithmetic that orders them.",
+						"note": "Written from the running code, not from a deck. Where a rule is a judgement call, it says so.",
+						"nav_on_this_page": "ON THIS PAGE",
+						"nav_back": "Back to the studio",
+						"sections": [
+							{
+								"id": "chain",
+								"label": "The chain"
+							},
+							{
+								"id": "evidence",
+								"label": "What it reads"
+							},
+							{
+								"id": "detectors",
+								"label": "The fourteen detectors"
+							},
+							{
+								"id": "score",
+								"label": "How it ranks"
+							},
+							{
+								"id": "worked",
+								"label": "A worked example"
+							},
+							{
+								"id": "honest",
+								"label": "What it will not claim"
+							},
+							{
+								"id": "roadmap",
+								"label": "What is coming next"
+							}
+						],
+						"anchor_id": "top"
+					},
+					{
+						"_type": "studio_engine_chain",
+						"_version": 1,
+						"_key": "chain",
+						"eyebrow": "01 / THE CHAIN",
+						"title_a": "Evidence,",
+						"title_b": "not opinions.",
+						"lede": "Every piece of work is the end of one chain. Nothing reaches a proposal unless something downstream of it can be pointed at.",
+						"steps": [
+							{
+								"n": "01",
+								"title": "A signal is collected",
+								"body": "Search Console, a crawl of the site, search results for a query, the pages that rank, an AI answer, or a research note. Each is recorded with its source and the time it was observed."
+							},
+							{
+								"n": "02",
+								"title": "It becomes evidence",
+								"body": "Normalized into one record with a declared kind, dimensions and units. A number never arrives without where it came from, and an old record is superseded rather than deleted."
+							},
+							{
+								"n": "03",
+								"title": "A detector reads it",
+								"body": "Fourteen rules, each requiring a specific kind of evidence. If that evidence is missing the detector reports itself as disabled rather than empty — an empty board means no gap, never no data."
+							},
+							{
+								"n": "04",
+								"title": "A proposal is made",
+								"body": "What the change is, why it exists, what it is worth, what it costs, and the evidence behind it. The system proposes; a person accepts, parks or rejects."
+							},
+							{
+								"n": "05",
+								"title": "Delivery is verified",
+								"body": "A baseline is recorded before anything publishes. After it ships, the same metric is read again and the verdict is a measured delta — not an impression that it probably helped."
+							}
+						],
+						"anchor_id": "chain"
+					},
+					{
+						"_type": "studio_engine_evidence",
+						"_version": 1,
+						"_key": "evidence",
+						"eyebrow": "02 / WHAT IT READS",
+						"title_a": "Two legs, scored,",
+						"title_b": "not gated.",
+						"lede": "An opportunity stands on two kinds of evidence: why it matters to the business, and how it can actually be won. They are scored separately and shown separately, because folding them into one number is where SEO reporting usually stops being true.",
+						"legs": [
+							{
+								"tag": "WHY",
+								"title": "Business evidence",
+								"body": "What you sell, who buys it, the words your customers use, and what a converted customer is worth. This is what stops a site being told to chase traffic that will never buy.",
+								"items": "Offers and services\nAudience and market\nResearch findings\nQuestions customers ask"
+							},
+							{
+								"tag": "HOW",
+								"title": "Search evidence",
+								"body": "Where the site actually appears, what it competes against, and how far it is from winning. Measured on your own domain, not inferred from an industry benchmark.",
+								"items": "Impressions, clicks, position\nCrawl and page health\nCompetitor coverage\nAI answer citations"
+							}
+						],
+						"missing_title": "A missing leg is shown, not hidden",
+						"missing_body": "An opportunity with only one leg is still valid and still visible — often it is the best work available. What changes is the score, and the board says which leg is missing so you can see why it ranks where it does. What the engine will not do is fill the gap with a guess.",
+						"honesty_title": "Observed and estimated are never added together",
+						"honesty_body": "Impressions your site received and a provider’s estimate of what a market searches are different claims. They are recorded as different kinds of evidence and never summed into one total, because a total that mixes them cannot be argued with.",
+						"anchor_id": "evidence"
+					},
+					{
+						"_type": "studio_engine_detectors",
+						"_version": 1,
+						"_key": "detectors",
+						"eyebrow": "03 / THE FOURTEEN DETECTORS",
+						"title_a": "The exact rules,",
+						"title_b": "including the thresholds.",
+						"lede": "Each row is one rule that can raise a proposal. The middle column is the condition it fires on, as it is implemented. Nothing else raises an opportunity, and a rule that cannot see its evidence declares itself disabled rather than staying silent.",
+						"column_code": "ID",
+						"column_name": "What it finds",
+						"column_fires": "Fires when",
+						"column_play": "The work it proposes",
+						"footnote": "Thresholds shown are the implemented values: 10 searches or 10 impressions as the demand floor, 2% as the low click-through rate, 3 pages for a systemic crawl issue, 3 places for a decline, 2.5 seconds for a slow page. They are constants in the code, not intentions.",
+						"anchor_id": "detectors"
+					},
+					{
+						"_type": "studio_engine_score",
+						"_version": 1,
+						"_key": "score",
+						"eyebrow": "04 / HOW IT RANKS",
+						"title_a": "A priority you",
+						"title_b": "can argue with.",
+						"lede": "Every proposal carries the numbers that ordered it. The score asks which page is worth writing first, given what a visitor to it is worth: the clicks a month the play could add, times the chance of winning it, times what the searcher is trying to do, times what one of those visitors is worth to this business. Effort is not in it. Because the product spans orders of magnitude, it is placed on a declared log scale.",
+						"formula": "incremental clicks = market × target CTR − clicks already earned",
+						"formula_note": "The market is your measured search demand, reconciled with what your rank lets you see: a page ranked 40th is shown for a sliver of the searches a query gets, so a small impression count is the consequence of the rank rather than evidence of a small opportunity. The target click-through rate comes from a declared curve by position. Under 10 impressions a month the engine refuses to estimate until one search-result snapshot resolves the query.",
+						"terms": [
+							{
+								"label": "Worth",
+								"body": "Expected additional clicks a month, from the formula above, against the market rather than against the impressions you happen to have today. A defect with no traffic of its own is never given an invented click count."
+							},
+							{
+								"label": "Chance of winning",
+								"body": "How close you already are, the authority gap, page strength, how crowded the result page is, and what kind of play it is."
+							},
+							{
+								"label": "Intent",
+								"body": "What the searcher is trying to do, from the topic’s own intent: a transactional query is somebody with the wallet out, an informational one is somebody forming an opinion. A declared multiplier, not an equal step — measured, the same page at the same demand and rank scored 1.6 as informational and 7.2 as commercial."
+							},
+							{
+								"label": "Visitor value",
+								"body": "What one converted visitor to this page is worth, relative to the site’s best offer. Declared by you and it counts in full; estimated by the model from a price published on the page and damped to 0.6, because it has not been confirmed by the person who owns the number; unknown takes a declared floor of 0.25 instead of a plausible-looking guess, and the card says so."
+							},
+							{
+								"label": "Relevance",
+								"body": "Where the commercial judgement came from, as a declared table rather than a guess: a fact from your business or a topic rated against it counts in full, a model’s weaker topic rating counts 0.6, and an unknown relevance is dampened to a quarter. The source is stored on the row and printed on the card."
+							},
+							{
+								"label": "Freshness",
+								"body": "Evidence halves in value every 14 days, and a stored score is recomputed at the end of every pipeline run rather than frozen when the row was first seen. Accepted work is left alone: a number cannot move under a brief someone is already writing."
+							},
+							{
+								"label": "Completeness",
+								"body": "Both legs score full weight, one leg scores 0.6, none scores 0.25. The multiplier is visible on the proposal."
+							}
+						],
+						"ceilings_title": "What is deliberately capped",
+						"ceilings_items": "A proposal that needs investigation is capped between 6 and 12 depending on whether its demand was measured, so a question can never outrank work that is ready.\nA finding whose demand is measured but whose fix is unquantified is capped at 18. Research backlog is capped at 4, and a question nobody has been shown to search sits at 3.\nA technical defect is capped at 14 and ordered by severity and reach — never by a fabricated click count. Reach is the demand the page already carries.\nAt most 100 open proposals per site. Overflow parks with a stated reason; nothing is deleted.\nThe board is ordered by evidence class before score: measured work first, then estimated, then technical, then hypotheses. A projection never displaces a measurement, however large its number.\nWhen one issue spans many pages, the grouped demand is capped at 300 impressions for scoring. Summing 120 pages pins every site-wide fix at the ceiling and erases the ranking it was meant to express. The raw demand stays in the evidence.\nA winnability score that is entirely assumed cannot reach the top band. If no stored difficulty, no referring-domain comparison and no crawled target page exist, the row is capped and labelled rather than scored as a fair fight.",
+						"anchor_id": "score"
+					},
+					{
+						"_type": "studio_engine_worked",
+						"_version": 1,
+						"_key": "worked",
+						"eyebrow": "05 / A WORKED EXAMPLE",
+						"title_a": "One query,",
+						"title_b": "the whole arithmetic.",
+						"lede": "This is a real pattern from a connected site, rounded for legibility. Every number below is one the engine stores and shows on the proposal, so you can redo the sum yourself and disagree with it.",
+						"input_title": "What was observed",
+						"step_title": "What the engine does with it",
+						"result_title": "Why it is money, and not a forecast of revenue",
+						"anchor_id": "worked"
+					},
+					{
+						"_type": "studio_engine_honest",
+						"_version": 1,
+						"_key": "honest",
+						"eyebrow": "06 / WHAT IT WILL NOT CLAIM",
+						"title_a": "The limits,",
+						"title_b": "stated up front.",
+						"lede": "Transparency is not a page that lists every data source. It is a system willing to say what it cannot know. These are the honest gaps, and each one is enforced in code rather than left to judgement.",
+						"items": [
+							{
+								"title": "It will not promise a ranking",
+								"body": "A click-through curve is a declared assumption, not a guarantee. Search results, advertising and AI answers all change what a position is worth, and the estimate says so on every card that carries one."
+							},
+							{
+								"title": "It will not call overlap a problem",
+								"body": "Two of your pages ranking for one query may be cannibalisation or may be a healthy result set. The engine raises it as a question to investigate, not a task to execute."
+							},
+							{
+								"title": "It will not diagnose a decline",
+								"body": "A dropped position has many possible causes. The detector reports the movement and the window it happened in, and refuses to prescribe a refresh from the movement alone."
+							},
+							{
+								"title": "It will not invent demand",
+								"body": "A question generated from what you know about your business is not a search. It is scored as unmeasured, capped at 3, and marked as needing validation before it can climb."
+							},
+							{
+								"title": "It will not publish on its own",
+								"body": "The system proposes. You accept, park or reject. Nothing reaches your live site without an explicit approval, and every proposal carries the evidence it was built from."
+							}
+						],
+						"anchor_id": "honest"
+					},
+					{
+						"_type": "studio_engine_roadmap",
+						"_version": 1,
+						"_key": "roadmap",
+						"eyebrow": "07 / WHAT THE NEXT RELEASES ADD",
+						"title_a": "Already paid for.",
+						"title_b": "Not yet wired.",
+						"lede": "The engine buys data on one condition: that it reaches a decision you see on the board. Where it does not yet, the data is still paid for and still arriving every month. Each row below is upside already bought — a capability the next release finishes, not a purchase still to make.",
+						"lead": "SHIPPING TODAY",
+						"lead_body": "Fourteen detectors, the two-leg scoring model, the demand map, monthly keyword and search-result collection, AI citation checks, the click forecast on every card, and the approval and delivery chain.",
+						"column_capability": "What the next release adds",
+						"column_adds": "What it will do for you",
+						"column_from": "The data we already hold",
+						"rows": [
+							{
+								"capability": "A verdict on every delivered page",
+								"adds": "You learn whether the page we shipped earned the clicks its card forecast — not only whether its position moved.",
+								"from": "The click forecast is already printed on every card, and a baseline is already taken the moment you accept."
+							},
+							{
+								"capability": "Seasonal scheduling",
+								"adds": "A topic that peaks in December is written for December, instead of the month it happened to be found.",
+								"from": "Twelve months of search trend is already inside the keyword data we buy, at no extra cost."
+							},
+							{
+								"capability": "A difficulty gate",
+								"adds": "A topic your site cannot realistically win stops reaching your queue, however large its demand.",
+								"from": "Difficulty ships in the same purchase as the volume, and is already measured."
+							},
+							{
+								"capability": "A page that contradicts you, raised as work",
+								"adds": "A page still stating the old address, hours or price becomes a proposal with the correction on it.",
+								"from": "The crawler already reads and compares it; today the finding stops before the board."
+							},
+							{
+								"capability": "A slow revenue page, raised as work",
+								"adds": "A commercial page failing its speed budget becomes a task with a measured before and after.",
+								"from": "Performance is already measured on a schedule and kept in its own report, with a history to compare against."
+							},
+							{
+								"capability": "Internal links as a proposal",
+								"adds": "A specific link to add — from this page to that one, for this query — with the same evidence as a content change.",
+								"from": "The link graph between your pages is already crawled and stored."
+							}
+						],
+						"parked_title": "What we deliberately do not buy",
+						"parked_body": "A data product is bought only when all three hold: something we already run produces it, something consumes it and the consumption reaches a decision you make, and a reviewer can tell from it when it is wrong. OnPage crawl is not bought because our own crawler produces the same facts. Backlink data is not bought because the only proposal it could raise is one nobody here can execute — purchasing it would produce a queue of regrets, not a queue of work. A no-buy is not a claim that the data is worthless. It is a statement about what this system can turn into work.",
+						"closing": "Every number on this page is a constant in the code that runs the proposals, and the detector table above is generated from the same source. If one of them changes, this page changes in the same commit — otherwise the page is a claim rather than a description.",
+						"anchor_id": "roadmap"
+					},
+					{
+						"_type": "studio_engine_cta",
+						"_version": 1,
+						"_key": "cta",
+						"eyebrow": "STILL READING?",
+						"title": "Ask us to show you the workspace.",
+						"body": "The proposal board, the evidence behind each card, and the score with its components are all part of what a client gets. If a competitor will not show you theirs, that is the answer.",
+						"button": "Start with a free audit"
+					}
+				]
+			}
+		}
+	],
+	"collections": {}
+}

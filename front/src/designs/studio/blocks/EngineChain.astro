@@ -1,0 +1,22 @@
+---
+/** 01 The chain: the five steps every piece of work passes through. */
+const { value } = Astro.props as { value: Record<string, any> };
+const steps = (value.steps ?? []).filter((step: any) => step?.title);
+---
+
+<section id={value.anchor_id || "chain"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	<ol class="ep-chain">
+		{steps.map((step: any) => (
+			<li data-reveal>
+				<span class="ep-n">{step.n}</span>
+				<div>
+					<h3>{step.title}</h3>
+					<p>{step.body}</p>
+				</div>
+			</li>
+		))}
+	</ol>
+</section>

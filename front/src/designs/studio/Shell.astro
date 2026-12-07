@@ -1,0 +1,136 @@
+---
+/**
+ * Studio's frame: the pill navigation with the brand mark (the stickman's stage), a phone
+ * menu, and the minimal footer the source site carries. Ported from StudioHome/StudioEngine.
+ */
+import type { ShellProps } from "../index";
+import { linkableColumns, linkableItems } from "../../kit/menu";
+import { brandMark, brandFrame, brandFigure } from "./assets";
+
+type Props = ShellProps;
+const props = Astro.props;
+const nav = linkableItems(props.nav);
+const buttons = linkableItems(props.buttons);
+const footerColumns = linkableColumns(props.footerColumns);
+const { siteTitle, siteTagline, siteLogo, year, path, wordmark } = props;
+const cta = buttons[0];
+const active = (url: string) => (url === "/" ? path === "/" : path.startsWith(url.split("#")[0]!) && url.split("#")[0] !== "/");
+// The wordmark: the theme's own header name, else the site title. The part in *asterisks* is
+// bold (the studio's mark does it for its product word), and the last dot-segment renders small
+// as a domain suffix — "weare*headless*.com" → weare<b>headless</b>.com.
+const mark = (wordmark?.trim() || siteTitle).trim();
+const dot = mark.lastIndexOf(".");
+const brandName = dot > 0 ? mark.slice(0, dot) : mark;
+const brandTld = dot > 0 ? mark.slice(dot + 1) : "";
+const brandParts = brandName
+	.split(/(\*[^*]*\*)/g)
+	.filter(Boolean)
+	.map((part) => (part.length > 2 && part.startsWith("*") && part.endsWith("*") ? { bold: true, text: part.slice(1, -1) } : { bold: false, text: part }));
+const egg = { mark: siteLogo?.url ?? brandMark, frame: brandFrame, figure: brandFigure, markSelector: "[data-studio-brand-mark] img" };
+const footerCols = footerColumns.length > 0;
+---
+
+<a href="#main" class="studio-skip">Skip to content</a>
+<script is:inline>
+	// The hero's entrance is a mask, which needs a hidden first frame. This runs before the
+	// hero paints; if motion.ts never arrives, the timer removes the class and reveals every
+	// section, so nothing stays hidden waiting for JavaScript.
+	(function () {
+		var d = document.documentElement;
+		try {
+			if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+			if (window.innerWidth < 900) return;
+			d.classList.add("motion");
+			setTimeout(function () {
+				d.classList.remove("motion");
+				document.querySelectorAll("[data-reveal]").forEach(function (node) { node.classList.add("visible"); });
+			}, 3200);
+		} catch (error) {
+			d.classList.remove("motion");
+		}
+	})();
+</script>
+<div class="scroll-progress" aria-hidden="true"></div>
+<div class="studio-glow" aria-hidden="true"></div>
+<div class="studio-grain" aria-hidden="true"></div>
+
+<div class="studio">
+	<header class="studio-nav">
+		<a class="brand" href="/" aria-label={`${siteTitle}, home`}>
+			<span class="brand-mark" data-studio-brand-mark>
+				{siteLogo ? (
+					<img src={siteLogo.url} alt={siteLogo.alt || ""} width="38" height="38" />
+				) : (
+					<img src={brandMark} alt="" width="38" height="38" />
+				)}
+			</span>
+			<span class="brand-name">{brandParts.map((part) => (part.bold ? <b>{part.text}</b> : part.text))}{brandTld && <small>.{brandTld}</small>}</span>
+		</a>
+		<nav aria-label="Main">
+			{nav.slice(0, 5).map((item) => (
+				<a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a>
+			))}
+		</nav>
+		<div class="nav-actions">
+			{cta && (
+				<a class="nav-contact" href={cta.url} target={cta.target ?? undefined}>
+					{cta.label}
+					<span>↗</span>
+				</a>
+			)}
+			<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="studio-menu" data-studio-burger aria-label="Toggle navigation">☰</button>
+		</div>
+		<div class="egg-stage" data-studio-island="egg" aria-hidden="true"></div>
+		<script type="application/json" data-studio-egg set:html={JSON.stringify(egg)} />
+	</header>
+
+	<nav class="mobile-menu" id="studio-menu" aria-label="Mobile navigation" data-studio-menu>
+		{nav.map((item) => <a href={item.url} target={item.target ?? undefined}>{item.label}</a>)}
+		{cta && <a href={cta.url}>{cta.label}</a>}
+	</nav>
+
+	<main id="main" tabindex="-1">
+		<slot />
+	</main>
+
+	<footer class="wrap studio-footer">
+		<a class="brand" href="/">
+			<span class="brand-mark" data-studio-brand-mark aria-hidden="true">
+				{siteLogo ? <img src={siteLogo.url} alt="" width="30" height="30" /> : <img src={brandMark} alt="" width="30" height="30" />}
+			</span>
+			{mark.replace(/\*/g, "")}
+		</a>
+		{siteTagline && <span>{siteTagline}</span>}
+		<span>© {year}</span>
+		{footerCols && (
+			<div class="studio-footer__cols">
+				{footerColumns.map((column) => (
+					<div>
+						{column.heading && <p class="eyebrow">{column.heading}</p>}
+						<ul>{column.items.map((item) => <li><a href={item.url}>{item.label}</a></li>)}</ul>
+					</div>
+				))}
+			</div>
+		)}
+	</footer>
+</div>
+
+<script>
+	// The phone menu: the pill nav collapses and this panel takes over.
+	const burger = document.querySelector<HTMLButtonElement>("[data-studio-burger]");
+	const menu = document.querySelector<HTMLElement>("[data-studio-menu]");
+	if (burger && menu) {
+		const set = (open: boolean) => {
+			burger.setAttribute("aria-expanded", String(open));
+			menu.classList.toggle("open", open);
+		};
+		burger.addEventListener("click", () => set(burger.getAttribute("aria-expanded") !== "true"));
+		menu.addEventListener("click", (event) => (event.target as HTMLElement).closest("a") && set(false));
+		addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && burger.getAttribute("aria-expanded") === "true") {
+				set(false);
+				burger.focus();
+			}
+		});
+	}
+</script>

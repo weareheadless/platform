@@ -34,6 +34,8 @@ export type ShellProps = {
 	footerColumns: { heading?: string | null; items: { label: string; url: string }[] }[];
 	year: number;
 	path: string;
+	/** The site's header name, when the theme sets one; `*asterisks*` mark the bold part. */
+	wordmark?: string | null;
 	/** The photographers of the photos on this page, for the footer's credit line. */
 	photoCredits?: { name: string; url?: string | null }[];
 };

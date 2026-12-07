@@ -15,7 +15,7 @@ import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { publishEntry } from "./site-publish";
-import { readDesigns, siteMcpToken, type SiteRow } from "./sites";
+import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -1240,10 +1240,12 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   const started = Date.now();
   const deadline = started + FIRST_BUILD_BUDGET_MS;
   let asked: string | null = null;
+  let built = false;
   try {
     asked = await saveMessage(database, site.id, "user", brief, [], author);
     // A build that cannot even read its site is still a turn: it answers, below.
     await withTimeout(buildFirstVersion(database, site, brief, author, started, deadline, asked), deadline - Date.now(), "the first build");
+    built = true;
   } catch (error) {
     console.error(`[webmaster] ${site.id} first build stopped`, error);
   }
@@ -1255,6 +1257,9 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
       console.error(`[webmaster] ${site.id} could not store an answer`, error),
     );
   }
+  // A site whose first build finished is indexable (platform rule). A build that stopped stays
+  // in staging (noindex) until a later turn finishes the pages.
+  if (built) await setIndexable(site.id).catch((error) => console.error(`[webmaster] ${site.id} could not clear staging`, error));
   // The build's writers (the home page's parallel groups among them) queued a download
   // notification per photo they chose; send them after the response, whatever path the build took.
   await afterResponse(flushPhotoDownloads(database));

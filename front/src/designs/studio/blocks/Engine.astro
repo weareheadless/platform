@@ -1,0 +1,73 @@
+---
+/**
+ * The engine teaser on the home page: the four visible steps, the seven-step method behind
+ * them, and the approval queue (parts/Queue.astro).
+ */
+import Icon from "../parts/Icon.astro";
+import Queue from "../parts/Queue.astro";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const steps = (value.steps ?? []).filter((step: any) => step?.title);
+const methodSteps = (value.method_steps ?? []).filter((step: any) => step?.title);
+---
+
+<section class="wrap section-space" id={value.anchor_id || undefined}>
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2>
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="engine-rail" aria-hidden="true"><i /></div>
+	<div class="engine-grid">
+		{steps.map((step: any) => (
+			<article data-reveal>
+				<span class="engine-number">{step.n}</span>
+				<span class="engine-icon"><Icon name={step.icon || "read"} /></span>
+				<h3>{step.title}</h3>
+				<p>{step.body}</p>
+			</article>
+		))}
+	</div>
+	{value.source && <p class="engine-source" data-reveal>{value.source}</p>}
+
+	{methodSteps.length > 0 && (
+		<div class="method" data-reveal>
+			<div class="method-head">
+				<p class="eyebrow">{value.method_title}</p>
+				<p>{value.method_note}</p>
+			</div>
+			<ol class="method-grid">
+				{methodSteps.map((step: any) => (
+					<li>
+						<span class="method-number">{step.n}</span>
+						<div>
+							<h4>{step.title}</h4>
+							<p>{step.body}</p>
+						</div>
+					</li>
+				))}
+			</ol>
+		</div>
+	)}
+
+	{value.queue_proposal && (
+		<div class="queue-block">
+			<div class="queue-copy" data-reveal>
+				<p class="eyebrow">{value.queue_eyebrow}</p>
+				<h3>
+					{value.queue_title_a}
+					<br />
+					<em>{value.queue_title_b}</em>
+				</h3>
+				<p>{value.queue_body}</p>
+				<small>{value.queue_note}</small>
+			</div>
+			<Queue value={value} />
+		</div>
+	)}
+</section>

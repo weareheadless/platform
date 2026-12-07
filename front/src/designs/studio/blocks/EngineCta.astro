@@ -1,0 +1,16 @@
+---
+/** The closing call to action on the method page. */
+const { value } = Astro.props as { value: Record<string, any> };
+---
+
+<section class="ep-cta" data-reveal>
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title}</h2>
+	{value.body && <p>{value.body}</p>}
+	{value.button && (
+		<a class="button primary" href="/#contact">
+			{value.button}
+			<span>↗</span>
+		</a>
+	)}
+</section>

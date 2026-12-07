@@ -31,6 +31,16 @@ export default class SiteWorker extends Engine {
 		if (pathname.startsWith(CONTRACT)) return new Response("Not found", { status: 404 });
 		if (ENGINE_PATHS.some((prefix) => pathname.startsWith(prefix))) return stamp(await super.fetch(request), this.env);
 		globalThis[ENGINE] = (inner) => super.fetch(inner);
-		return stamp(await front.fetch(request, this.env, this.ctx), this.env);
+		const response = await front.fetch(request, this.env, this.ctx);
+		// A redirect the site configured (EmDash's redirects table) must reach front paths too,
+		// but the engine's redirect middleware only runs on engine routes. So when the front has
+		// no page, ask the engine once: a 3xx from its middleware is the redirect, anything else
+		// leaves the front's own 404 untouched (byte-identical — the release gate compares 404
+		// pages). GET/HEAD only, so a request body is never read twice.
+		if (response.status === 404 && (request.method === "GET" || request.method === "HEAD")) {
+			const redirected = await super.fetch(request);
+			if (redirected.status >= 300 && redirected.status < 400) return stamp(redirected, this.env);
+		}
+		return stamp(response, this.env);
 	}
 }
