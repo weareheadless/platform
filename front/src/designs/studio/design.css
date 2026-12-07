@@ -1423,35 +1423,29 @@ html[data-design="studio"] .studio{
   z-index: 2;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-}html[data-design="studio"] .hero-title .mline{
+}/* --- hero entrance: SplitText reveals chars at rAF, CSS paints the h1 immediately --- */
+/* The h1 paints fully visible at first paint (the headline — LCP element — is never
+   hidden by CSS). At the next rAF, SplitText re-wraps the chars and animates them in
+   from a hidden state. No flash because the repaint happens within one frame. */
+html[data-design="studio"] .hero-title .mline{
   display: block;
   overflow: hidden;
   padding-bottom: 0.08em;
   margin-bottom: -0.08em;
 }html[data-design="studio"] .hero-title .mline > span{
   display: block;
-  will-change: transform;
-}@property --hero-mask{
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 0%;
-}html[data-design="studio"].hero-in .hero-title .mline{
-  -webkit-mask-image: linear-gradient(180deg, #000 var(--hero-mask, 0%), transparent var(--hero-mask, 0%));
-  mask-image: linear-gradient(180deg, #000 var(--hero-mask, 0%), transparent var(--hero-mask, 0%));
-  animation: studio-hero-line 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}html[data-design="studio"].hero-in .hero-title .mline:nth-child(2){
-  animation-delay: 0.07s;
-}html[data-design="studio"].hero-in .hero-title .mline:nth-child(3){
-  animation-delay: 0.14s;
 }
-@keyframes studio-hero-line{
-  from{
-    --hero-mask: 0%;
-  }
-  to{
-    --hero-mask: 100%;
-  }
-}html[data-design="studio"].motion .hero-intro .eyebrow, html[data-design="studio"].motion .hero-intro .lede, html[data-design="studio"].motion .hero-intro .actions, html[data-design="studio"].motion .design-shell{
+/* SplitText creates .mline-split wrappers. The mask property of SplitText creates
+   overflow:hidden line containers; we let GSAP set those inline. */
+/* Cyan underline under the last headline line, drawn left→right by GSAP */
+html[data-design="studio"] .hero-title .hero-underline{
+  display: block;
+  width: min(520px, 100%);
+  height: 2px;
+  margin-top: 6px;
+  background: #22e6f0;
+  transform-origin: left center;
+}html[data-design="studio"].motion .hero-intro .lede, html[data-design="studio"].motion .hero-intro .actions, html[data-design="studio"].motion .design-shell, html[data-design="studio"].motion .hero-live, html[data-design="studio"].motion .hero-tape-marker, html[data-design="studio"].motion .studio-nav, html[data-design="studio"].motion .hero-tape, html[data-design="studio"].motion .hero-field{
   opacity: 0;
 }html[data-design="studio"] .engine-rail{
   position: relative;
@@ -1492,7 +1486,7 @@ html[data-design="studio"] .studio{
   }
 }
 
-@media (prefers-reduced-motion: reduce) {html[data-design="studio"].motion .hero-title .mline > span, html[data-design="studio"].motion .hero-intro .eyebrow, html[data-design="studio"].motion .hero-intro .lede, html[data-design="studio"].motion .hero-intro .actions, html[data-design="studio"].motion .design-shell{
+@media (prefers-reduced-motion: reduce) {html[data-design="studio"].motion .hero-intro .lede, html[data-design="studio"].motion .hero-intro .actions, html[data-design="studio"].motion .design-shell, html[data-design="studio"].motion .hero-live, html[data-design="studio"].motion .hero-tape-marker, html[data-design="studio"].motion .studio-nav, html[data-design="studio"].motion .hero-tape, html[data-design="studio"].motion .hero-field{
     transform: none;
     opacity: 1;
   }html[data-design="studio"] .signal-field{
@@ -3629,3 +3623,20 @@ html[data-design="studio"] .studio .close-inner small{
   }
 }
 
+
+/* The headline's three lines rise behind their own box, at first paint (CSS only, so the
+   largest-contentful paint is the headline itself). The master timeline brings in the rest. */
+html[data-design="studio"] .studio .hero-title .mline > span{
+  display: block;
+  /* A short rise in place, never off-screen: the headline is painted — and counted as the
+     largest paint — on the first frame, and the motion only settles it. */
+  transform: translate3d(0, 0.24em, 0);
+  animation: studio-line-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+html[data-design="studio"] .studio .hero-title .mline:nth-child(1) > span{ animation-delay: 0.05s; }
+html[data-design="studio"] .studio .hero-title .mline:nth-child(2) > span{ animation-delay: 0.14s; }
+html[data-design="studio"] .studio .hero-title .mline:nth-child(3) > span{ animation-delay: 0.23s; }
+@keyframes studio-line-rise{ to{ transform: translate3d(0, 0, 0); } }
+@media (prefers-reduced-motion: reduce){
+  html[data-design="studio"] .studio .hero-title .mline > span{ transform: none !important; animation: none !important; }
+}

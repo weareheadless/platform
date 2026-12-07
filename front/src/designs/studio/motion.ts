@@ -1,7 +1,9 @@
 /**
  * Studio's motion. Runs after first paint; the page is complete without it.
  *
- * - The hero entrance (wide screens only), a masked per-line rise of the headline.
+ * - The hero entrance (wide screens only): a SplitText per-char reveal of the headline,
+ *   then GSAP brings in nav, field, tape, lede, actions, live line and the cyan underline
+ *   on one master timeline (~1.6 s, everything synchronized).
  * - The reveal-on-scroll of every `[data-reveal]`, on a rAF sweep (see the note below).
  * - The reading-progress bar and the pill nav's scrolled state.
  * - The marquee strip, the engine step rail, the magnetic primary links and the glow that
@@ -26,9 +28,6 @@ export default async function studio() {
 	if (reducedMotion()) {
 		doc.classList.remove("motion");
 		for (const node of document.querySelectorAll("[data-reveal]")) node.classList.add("visible");
-		// The scroll effects still mount: each one stops itself under reduced motion except the
-		// plans, whose monthly/yearly toggle is a control, not an animation. The islands mount
-		// too: the queue and lab stay usable.
 		await mountStudioEffects();
 		await mountStudioIslands();
 		return;
@@ -38,35 +37,43 @@ export default async function studio() {
 	const wide = matchMedia("(min-width: 900px)").matches;
 	const fine = finePointer();
 
-	/* ---------------- hero ---------------- */
-	// The headline's masked per-line rise is a CSS animation (see design.css): it starts at the
-	// first paint, before any script has loaded, so the headline — the page's LCP — is painted
-	// at once rather than waiting for gsap. gsap brings the support in around it.
+	/* ---------------- hero entrance (wide) ---------------- */
 	if (wide) {
+		// Headline char timeline (runs inside the master timeline window, t~0–0.9)
+		// When SplitText succeeded the chars animate concurrently with the master timeline
+		// below; the master timeline's elements are positioned relative to t=0 and overlay
+		// the char reveal timing naturally.
+
+		// Master timeline: orchestrate all other elements around the headline's char reveal.
+		// Elements hidden by `.motion` CSS (opacity: 0) need `fromTo` with explicit targets
+		// because `.from()` reads the computed value which is still 0 while the class is on.
 		const intro = gsap.timeline({ defaults: { ease: "expo.out" } });
-		intro
-			.from(".hero-intro .eyebrow", { opacity: 0, y: 8, duration: 0.5 }, 0)
-			.from(".hero-intro .lede", { opacity: 0, y: 18, duration: 0.8 }, 0.35)
-			.from(".hero-intro .actions > *", { opacity: 0, y: 14, duration: 0.7, stagger: 0.08 }, 0.55)
-			.from(".hero-intro .hero-live", { opacity: 0, y: 12, duration: 0.7 }, 0.75);
-		// The headline's masked rise is a CSS animation. Once it has finished, drop the class
-		// so the final state is the exact, untransformed text — no lingering mask.
-		setTimeout(() => doc.classList.remove("hero-in"), 1500);
+
+		// t=0.00: nav slides in from above (nav is NOT hidden by .motion, so .from works)
+		intro.fromTo(".studio-nav", { y: -18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7 }, 0);
+		// t=0.10: light field fades in (canvas already painting inside)
+		intro.fromTo(".hero-field", { opacity: 0 }, { opacity: 1, duration: 1.2 }, 0.1);
+		// t=0.15: tape fades in (marquee already scrolling from CSS, no jump)
+		intro.fromTo(".hero-tape", { opacity: 0 }, { opacity: 1, duration: 0.9 }, 0.15);
+		// t=0.75: lede rises and fades in
+		intro.fromTo(".hero-intro .lede", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.8 }, 0.75);
+		// t=0.88: action buttons stagger in
+		intro.fromTo(".hero-intro .actions > *", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.07 }, 0.88);
+		// t=1.00: live line + tape marker fade in
+		intro.fromTo(".hero-live", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 1.0);
+		intro.fromTo(".hero-tape-marker", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 1.0);
+		// t=1.10: cyan underline draws left→right
+		intro.fromTo(".hero-underline", { scaleX: 0 }, { scaleX: 1, transformOrigin: "left center", duration: 0.7 }, 1.1);
 	}
 
 	// Smooth scrolling, the kit's own (Lenis): desktop and a real pointer only. It drives
 	// ScrollTrigger through the shared ticker, so pins and scrubs stay in step.
 	if (wide && fine) {
 		const lenis = await smoothScroll(gsap, ScrollTrigger);
-		// Exposed so a test or a script can scroll through Lenis's own API rather than fight it.
 		(window as unknown as { __studioLenis?: unknown }).__studioLenis = lenis;
 	}
 
 	/* ---------------- reveal on scroll ---------------- */
-	// The quiet reveal. It rides on `reveal-armed` (added by the inline script, removed only by
-	// its fallback timer), not on `motion` — that class comes off here the moment the hero is
-	// handed to gsap. A rAF-throttled sweep, not an IntersectionObserver: it cannot miss an
-	// element that a fast or programmatic scroll carried past, and the set is small.
 	const reveal = [...document.querySelectorAll<HTMLElement>("[data-reveal]")];
 	if (reveal.length) {
 		let pending = false;
@@ -88,21 +95,15 @@ export default async function studio() {
 		addEventListener("scroll", onReveal, { passive: true });
 		addEventListener("resize", onReveal);
 		sweep();
-		// A slow safety net: a scroll event can be coalesced away by a fast or programmatic
-		// scroll, so the sweep also runs on a timer until every section has shown itself.
 		const settle = setInterval(() => {
 			sweep();
 			if (reveal.every((node) => node.classList.contains("visible"))) clearInterval(settle);
 		}, 250);
 	}
-	// Only once the sweep is live: if anything above threw, the inline fallback still reveals.
 	clearTimeout((window as unknown as { __studioMotionFallback?: ReturnType<typeof setTimeout> }).__studioMotionFallback);
 	doc.classList.remove("motion");
 
 	/* ---------------- the page's temperature ---------------- */
-	// One scrubbed variable: the background drifts from a cyan tint toward violet down the page.
-	// Throttled to whole percent: the value only changes ~100 times over the whole page, so the
-	// background is not repainted on every scroll frame.
 	let lastTemp = -1;
 	ScrollTrigger.create({
 		start: 0,

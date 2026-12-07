@@ -64,10 +64,13 @@ const tapeEndpoint = String(value.tape_endpoint ?? "").trim();
 
 	<div class="hero-intro wrap">
 		<p class="eyebrow"><i />{value.eyebrow}</p>
-		<h1 class="hero-title">
-			<span class="mline"><span>{value.title_a} </span></span>
-			<span class="mline"><span><em>{value.title_b}</em> </span></span>
-			<span class="mline"><span><em>{value.title_c}</em></span></span>
+		{/* One accessible sentence: the three lines are separate boxes for the reveal, so the
+		    h1 carries the spoken text and the visual lines are hidden from assistive tech. */}
+		<h1 class="hero-title" aria-label={[value.title_a, value.title_b, value.title_c].filter(Boolean).join(" ")}>
+			<span class="mline" aria-hidden="true"><span>{value.title_a}</span></span>
+			<span class="mline is-accent" aria-hidden="true"><span><em>{value.title_b}</em></span></span>
+			<span class="mline is-accent" aria-hidden="true"><span><em>{value.title_c}</em></span></span>
+			<span class="hero-underline" aria-hidden="true"></span>
 		</h1>
 		{value.lede && <p class="lede">{value.lede}</p>}
 		<div class="actions">
