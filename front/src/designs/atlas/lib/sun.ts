@@ -172,7 +172,7 @@ const PALETTES: Record<SkyState, Palette> = {
 	dawn: {
 		// The fields keep their own colours; dawn is a 12% warm grade, a low warm light and a
 		// thin haze in the fog. The walls stay the day ivory.
-		light: { color: "#fff1e4", intensity: 0.38 },
+		light: { color: "#fff1e4", intensity: 0.30 },
 		ground: {
 			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
@@ -187,7 +187,7 @@ const PALETTES: Record<SkyState, Palette> = {
 	},
 	golden: {
 		// The same day fields with a 14% amber grade, a low amber light and a warm haze.
-		light: { color: "#ffe9d6", intensity: 0.38 },
+		light: { color: "#ffe9d6", intensity: 0.30 },
 		ground: {
 			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",

@@ -120,10 +120,10 @@ Default framing is per page, never a coast plane:
 
 | page | camera |
 | --- | --- |
-| home | the tour (below): one development at a time, z15.2 / pitch 60, flying from stop to stop |
-| listings | the filtered set's own bounds; zoomed out, one tick and a count per town instead of 300 filaments |
-| town | that town's centre, z13.7 (13.2 on a phone), where the buildings read |
-| listing | that building, its nearest published neighbours and the coast, z14.6 |
+| home | the tour (below): one development at a time, z14.2 / pitch 70 (66 on a phone), flying from stop to stop |
+| listings | the filtered set's own bounds; zoomed out, one tick and a count per town instead of 300 filaments; at z ≤ 10 the globe projection |
+| town | that town's centre, z13.7 (13.2 on a phone), pitch 68, where the buildings read |
+| listing | that building, its nearest published neighbours and the coast, z14.6, pitch 68 |
 
 Map assets are **one shared set, not per tenant**. The pack reads them from one
 content-addressed base, `/atlas-map/<set-hash>/`, and every page and every site using the design
@@ -179,6 +179,37 @@ transparent header, and a tour flies from development to development.
   (Save-Data keeps the data-drawn poster and moves the widget only). Without JavaScript the
   poster, the first stop's widget and the index link are the page.
 
+## The instrument
+
+The map is the ground; the surface over it is the instrument. Four hairline corner marks, a
+mono readout block at the top right (camera centre, local time and sun state, azimuth, units),
+a right-hand rail of six live readouts, and the stop timeline along the bottom with the
+transport controls and the index link. Ivory paper, ink, one coral accent, hairlines only; at
+night the same surface inverts to ink. The tour card keeps its place at the lower left.
+
+The rail is interactive: each readout is a button (`01`–`06`, or keys `1`–`6`) that draws its
+layer on the ground with the data already on the page:
+
+| readout | layer |
+| --- | --- |
+| Waves | the sea dot field drifts with the live wave direction, period and height |
+| Sea temperature | the sea tints to its SST band for a moment, then restores |
+| Sun | a hairline needle from the development to the sun's azimuth; a scrubber moves the sun through today and releases to now |
+| Nearest beach | hairline arcs from the development to the nearest beach and cenote, with the distances |
+| Town median | a ring on each comparable listing in the town and a tick at the town median |
+| Currency | the beams rescale for a moment, the same prices re-read |
+
+Extras: the price numeral ticks to its value on arrival (≤360 ms, tabular, off under reduced
+motion), the camera centre updates live during a flight (rAF-throttled), one scan line crosses
+the map on each arrival (CSS transform only), dragging the timeline jumps to a stop, and the
+URL hash keeps the view: `#maia/waves` is the first stop with the Waves readout open. Without
+JavaScript the server-rendered card, the first stop and the index link are the page.
+
+The map is idle when nothing moves: the tour's arrival ease is the only continuous camera
+motion, the sea animates only while Waves is selected, and the scan line runs once per arrival.
+A frame counter (`window.__atlasFrames`) stays flat over five seconds with the tour paused.
+Save-Data and reduced motion are static (no flying, no orbit, no scan, no ticking).
+
 ## The sky and the sea
 
 The map follows the real hour. `lib/sun.ts` computes the sun's azimuth and altitude for the
@@ -195,6 +226,12 @@ HUD line reads
 `Playa del Carmen 17:30 · golden hour`. At night the home header turns ivory over the map and
 the tour controls (←, pause, →, the counter, the index) invert to ivory fill with ink text;
 all HUD text stays on its ivory pill or the ink tour card, so every text pair keeps AA.
+
+The horizon is MapLibre's own atmosphere (`setSky` with the state's fog and ground colours),
+not a post-processing pass: the ground fades into the sky at the far edge and the map reads as
+a landscape receding into distance. At street zoom curvature is physically invisible, so it is
+drawn where it shows: a very wide elliptical arc masks the map's top edge, with one thin ink
+hairline along it; at z ≤ 10 (the debug overview, `?zoom=9`) the real globe projection is used.
 
 The sea is the pipeline's `datasets/marine` row: `{version, as_of, stale,
 stale_after_hours, step_hours, horizon_hours, units, source, attribution, licence, towns:

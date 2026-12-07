@@ -55,6 +55,9 @@ export type TourStop = {
 	beachSource: "listing" | "layer" | null;
 	cenote: string | null;
 	cenoteSource: "listing" | "layer" | null;
+	/** The layer point, when the nearest place came from the town layer: the arc needs it. */
+	beachPoint: { lng: number; lat: number; label: string } | null;
+	cenotePoint: { lng: number; lat: number; label: string } | null;
 	signal: string | null;
 	lng: number;
 	lat: number;
@@ -62,7 +65,7 @@ export type TourStop = {
 
 const CATEGORY = { beach: 3, cenote: 4 };
 
-export type NearestPoi = { name: string | null; meters: number; source: "listing" | "layer" };
+export type NearestPoi = { name: string | null; meters: number; source: "listing" | "layer"; lng?: number; lat?: number };
 
 /**
  * The nearest place of a category: the listing's own POI metrics first (the pipeline writes
@@ -78,13 +81,13 @@ export function nearestPoi(bundle: Bundle, listing: Listing, category: "beach" |
 	if (!layer) return null;
 	const index = CATEGORY[category as "beach" | "cenote"];
 	if (index === undefined) return null;
-	let best: { name: string | null; meters: number } | null = null;
+	let best: { name: string | null; meters: number; lng: number; lat: number } | null = null;
 	for (const point of layer.points) {
 		if (point[2] !== index) continue;
 		const meters = distanceMeters(listing.lat, listing.lng, point[1], point[0]);
-		if (!best || meters < best.meters) best = { name: text(point[4]), meters };
+		if (!best || meters < best.meters) best = { name: text(point[4]), meters, lng: point[0], lat: point[1] };
 	}
-	return best ? { name: best.name, meters: best.meters, source: "layer" } : null;
+	return best ? { name: best.name, meters: best.meters, source: "layer", lng: best.lng, lat: best.lat } : null;
 }
 
 /** The distance first, then the name; an unnamed place says its category ("Beach · 720 m"). */
@@ -215,6 +218,8 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 			beachSource: beachPoi?.source ?? null,
 			cenote: poiValue(cenotePoi, "cenote", locale),
 			cenoteSource: cenotePoi?.source ?? null,
+			beachPoint: beachPoi?.lng !== undefined && beachPoi?.lat !== undefined ? { lng: beachPoi.lng, lat: beachPoi.lat, label: poiValue(beachPoi, "beach", locale) ?? "" } : null,
+			cenotePoint: cenotePoi?.lng !== undefined && cenotePoi?.lat !== undefined ? { lng: cenotePoi.lng, lat: cenotePoi.lat, label: poiValue(cenotePoi, "cenote", locale) ?? "" } : null,
 			signal: signal ? `${signal.headline} · ${formatDate(signal.at, locale)}` : null,
 			lng: listing.lng!,
 			lat: listing.lat!,

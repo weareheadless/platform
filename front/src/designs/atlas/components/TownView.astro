@@ -203,7 +203,7 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 				<p class="ca-mono">{t.towns.aroundNote}</p>
 			</div>
 		</div>
-		<AtlasMap id={`town-${slug}`} points={points} locale={locale} mode="town" poi={poi} poiUrl={poiUrl} fxFresh={Boolean(fx?.fresh)} caption={poi?.attribution} marine={marine} seaTown={slug} />
+		<AtlasMap id={`town-${slug}`} points={points} locale={locale} mode="town" poi={poi} poiUrl={poiUrl} fxFresh={Boolean(fx?.fresh)} caption={poi?.attribution} marine={marine} seaTown={slug} units={units} />
 		<div class="ca-wrap">
 			{poi ? (
 				<>

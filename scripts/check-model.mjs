@@ -15,6 +15,7 @@ import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "atlas-model-"));
 const out = join(dir, "model.mjs");
 const seaOut = join(dir, "sea.mjs");
+const instrumentOut = join(dir, "instrument.mjs");
 execFileSync(
 	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
 	["front/src/designs/atlas/lib/model.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${out}`, "--log-level=error"],
@@ -25,8 +26,14 @@ execFileSync(
 	["front/src/designs/atlas/lib/sea.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${seaOut}`, "--log-level=error"],
 	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
 );
+execFileSync(
+	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
+	["front/src/designs/atlas/lib/instrument.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${instrumentOut}`, "--log-level=error"],
+	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
+);
 const model = await import(out);
 const sea = await import(seaOut);
+const instrument = await import(instrumentOut);
 
 const checks = [];
 const check = (name, condition, detail = "") => checks.push({ name, ok: Boolean(condition), detail });
@@ -247,6 +254,17 @@ const lagoon = sea.seaFor(lagoonMarine, "bacalar", seaNow, null);
 check("sea: a lagoon is calm and has no wave line", lagoon.sourceKind === "lagoon" && lagoon.lagoon && lagoon.waveHeight === 0.1 && lagoon.sst === null && sea.seaText(lagoon, "en") === "Lagoon · calm", `${lagoon.sourceKind} ${sea.seaText(lagoon, "en")}`);
 const lagoonSst = sea.seaFor({ ...lagoonMarine, towns: { bacalar: { ...lagoonMarine.towns.bacalar, now: { ...lagoonMarine.towns.bacalar.now, sst_c: 28.7 } } } }, "bacalar", seaNow, null);
 check("sea: a lagoon temperature is labelled Caribbean", sea.seaText(lagoonSst, "en") === "Lagoon · calm · Caribbean sea 28.7 °C" && sea.seaText(lagoonSst, "es") === "Laguna · en calma · mar Caribe 28.7 °C", sea.seaText(lagoonSst, "en"));
+
+// The instrument: the readout rail and the shareable hash
+check("instrument: six readouts, in rail order", instrument.READOUTS.length === 6 && instrument.READOUTS[0] === "waves" && instrument.READOUTS[5] === "fx");
+const deep = instrument.parseHash("#maia/waves");
+check("instrument: a hash carries a stop and a readout", deep.stop === "maia" && deep.readout === "waves", JSON.stringify(deep));
+check("instrument: an unknown readout is dropped, not guessed", instrument.parseHash("#maia/rain").readout === null && instrument.parseHash("#maia/rain").stop === "maia");
+check("instrument: the hash round-trips", instrument.formatHash("maia", "waves") === "#maia/waves" && instrument.formatHash("maia", null) === "#maia" && instrument.formatHash(null, "waves") === "");
+check("instrument: 1–6 step the rail and stop at the ends", instrument.nextReadout("waves", -1) === null && instrument.nextReadout("fx", 1) === null && instrument.nextReadout("sea", 1) === "sun");
+check("instrument: numerals ease to their value", instrument.tickValue(0, 100, 0) === 0 && instrument.tickValue(0, 100, 1) === 100 && instrument.tickValue(0, 100, 0.5) > 50);
+check("instrument: a price keeps the rendered grouping", instrument.formatLike(155384, "155,384") === "155,384" && instrument.formatLike(155384, "155.384") === "155.384");
+check("instrument: the sea band needs a reading and follows it", instrument.seaBand(null) === null && instrument.seaBand(27) !== instrument.seaBand(30));
 
 let failed = 0;
 for (const item of checks) {

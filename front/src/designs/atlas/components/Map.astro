@@ -35,6 +35,8 @@ interface Props {
 	// The pipeline's marine row and the town whose sea this map shows.
 	marine?: Marine | null;
 	seaTown?: string | null;
+	/** The active unit switch, so the rail can name it. */
+	units?: "usd" | "mxn";
 }
 
 const {
@@ -55,6 +57,7 @@ const {
 	indexHref = locale === "es" ? "/es/listings" : "/listings",
 	marine = null,
 	seaTown = null,
+	units = "usd",
 } = Astro.props;
 const t = copyFor(locale);
 const priced = points.filter((point) => point.price !== null).length;
@@ -80,6 +83,8 @@ const homeTown = towns[0] ?? null;
 // the acceptance run uses; a visitor gets the current time and the live row (or calm).
 const debugTime = Astro.url.searchParams.get("t");
 const debugSea = Astro.url.searchParams.get("sea");
+// Debug: an overview at zoom ≤10, where the globe is visible.
+const debugZoom = Number(Astro.url.searchParams.get("zoom")) || null;
 const at = parseTimeParam(debugTime) ?? new Date();
 const skyCenter: [number, number] | null =
 	center ?? (tour[0] ? [tour[0].lng, tour[0].lat] : null) ?? (homeTown ? [homeTown.lng, homeTown.lat] : null);
@@ -137,6 +142,7 @@ const payload = {
 	skyCenter,
 	debugTime,
 	debugSea,
+	zoom: debugZoom ?? zoom,
 	sunPlace,
 	sea,
 	seaAttribution,
@@ -161,12 +167,28 @@ const payload = {
 		beachSource: stop.beachSource,
 		cenote: stop.cenote,
 		cenoteSource: stop.cenoteSource,
+		beachPoint: stop.beachPoint,
+		cenotePoint: stop.cenotePoint,
 		signal: stop.signal,
 		lng: stop.lng,
 		lat: stop.lat,
 	})),
 };
 const counter = String(tour.length).padStart(2, "0");
+const unitsLabel = units === "usd" ? "USD · ft²" : "MXN · m²";
+const wavesShort = sea.lagoon ? `${t.sea.lagoon} · ${t.sea.calm}` : `${sea.waveHeight.toFixed(1)} m · ${sea.period} s`;
+const seaShort = sea.sst !== null ? `${sea.sst.toFixed(1)} °C` : "—";
+const sunShort = sun ? `${Math.round(sun.azimuth)}° · ${sun.localTime}` : "—";
+const beachShort = first?.beach ?? "—";
+const medianShort = first?.perArea ?? "—";
+const rail = [
+	{ id: "waves", key: "01", label: t.rail.waves, value: wavesShort },
+	{ id: "sea", key: "02", label: t.rail.sea, value: seaShort },
+	{ id: "sun", key: "03", label: t.rail.sun, value: sunShort },
+	{ id: "beach", key: "04", label: t.rail.beach, value: beachShort },
+	{ id: "median", key: "05", label: t.rail.median, value: medianShort },
+	{ id: "fx", key: "06", label: t.rail.fx, value: unitsLabel },
+];
 ---
 
 <figure
@@ -183,6 +205,18 @@ const counter = String(tour.length).padStart(2, "0");
 	<div class="ca-map__fog" aria-hidden="true"></div>
 	<div class="ca-map__dots" aria-hidden="true"></div>
 	<div class="ca-map__scan" aria-hidden="true"></div>
+	<div class="ca-inst" aria-hidden="true">
+		<span class="ca-inst__corner ca-inst__corner--tl"></span>
+		<span class="ca-inst__corner ca-inst__corner--tr"></span>
+		<span class="ca-inst__corner ca-inst__corner--bl"></span>
+		<span class="ca-inst__corner ca-inst__corner--br"></span>
+	</div>
+	<div class="ca-inst__tr">
+		<span class="ca-mono" data-map-readout>{readoutText}</span>
+		<span class="ca-mono" data-sun-clock><span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></span>
+		<span class="ca-mono" data-sun-azimuth>{sun ? `${Math.round(sun.azimuth)}°` : "—"}</span>
+		<span class="ca-mono ca-inst__units">{unitsLabel}</span>
+	</div>
 
 	{mode === "home" && tour.length === 0 && (
 		<div class="ca-map__hud ca-map__hud--home">
@@ -216,12 +250,18 @@ const counter = String(tour.length).padStart(2, "0");
 				<p class="ca-mono ca-map__legend-line ca-home__legend">{t.map.legendLine}</p>
 			</div>
 
-			<div class="ca-map__hud ca-map__hud--tour" data-tour-controls>
-				<button class="ca-tour__btn" type="button" data-tour-prev aria-label={t.tour.previous}>←</button>
-				<button class="ca-tour__btn" type="button" data-tour-play data-play-label={t.tour.play} data-pause-label={t.tour.pause} aria-label={t.tour.pause}>{t.tour.pause}</button>
-				<button class="ca-tour__btn" type="button" data-tour-next aria-label={t.tour.next}>→</button>
-				<span class="ca-mono ca-tour__counter" data-tour-counter>01 / {counter}</span>
-				<a class="ca-tour__index" href={indexHref}>{t.tour.index}</a>
+			<div class="ca-timeline" data-timeline>
+				<div class="ca-timeline__track" data-timeline-track aria-hidden="true">
+					{tour.map((_, index) => <i class:list={["ca-timeline__tick", { "is-first": index === 0 }]} />)}
+					<span class="ca-timeline__marker" data-timeline-marker></span>
+				</div>
+				<div class="ca-timeline__controls" data-tour-controls>
+					<button class="ca-tour__btn" type="button" data-tour-prev aria-label={t.tour.previous}>←</button>
+					<button class="ca-tour__btn" type="button" data-tour-play data-play-label={t.tour.play} data-pause-label={t.tour.pause} aria-label={t.tour.pause}>{t.tour.pause}</button>
+					<button class="ca-tour__btn" type="button" data-tour-next aria-label={t.tour.next}>→</button>
+					<span class="ca-mono ca-tour__counter" data-tour-counter>01 / {counter}</span>
+					<a class="ca-tour__index" href={indexHref}>{t.tour.index} ↗</a>
+				</div>
 			</div>
 
 			{first && (
@@ -244,6 +284,20 @@ const counter = String(tour.length).padStart(2, "0");
 					<a class="ca-tour__open" data-tour-open href={first.href}>{t.tour.open} →</a>
 				</aside>
 			)}
+			<aside class="ca-rail" data-rail aria-label={t.rail.title}>
+				<p class="ca-mono ca-rail__title"><span>{t.rail.title}</span><span class="ca-rail__hint">{t.rail.hint}</span></p>
+				{rail.map((item) => (
+					<button class="ca-rail__item" type="button" data-readout={item.id} aria-pressed="false">
+						<span class="ca-mono ca-rail__key">{item.key}</span>
+						<span class="ca-rail__label">{item.label}</span>
+						<span class="ca-rail__value ca-num" data-readout-value={item.id}>{item.value}</span>
+					</button>
+				))}
+				<label class="ca-rail__scrub-wrap" data-sun-scrub-wrap hidden>
+					<span class="ca-mono">{t.rail.sun} · 00–24</span>
+					<input class="ca-rail__scrub" type="range" min="0" max="1439" step="15" value="720" data-sun-scrub />
+				</label>
+			</aside>
 		</>
 	) : (
 		<>
@@ -257,9 +311,6 @@ const counter = String(tour.length).padStart(2, "0");
 					<p class="ca-map__sun" data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></p>
 					<p class="ca-map__sea" data-sea title={seaTitle || undefined}>{seaLine}</p>
 				</div>
-			</div>
-			<div class="ca-map__hud ca-map__hud--tr">
-				<span class="ca-map__pill ca-mono" data-map-readout>{readoutText}</span>
 			</div>
 			<div class="ca-map__hud ca-map__hud--info">
 				<a class="ca-map__info" data-map-info hidden>

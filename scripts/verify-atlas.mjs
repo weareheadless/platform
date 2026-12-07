@@ -1034,9 +1034,10 @@ for (const page of pages) {
 				const mapCrop = controls.bar
 					? {
 							left: Math.max(0, Math.round(controls.bar.x)),
-							top: Math.max(0, Math.round(controls.bar.y + controls.bar.height + 8)),
+							// The controls sit at the bottom of the map now: sample the ground just above them.
+							top: Math.max(0, Math.min(900 - 40, Math.round(controls.bar.y - 44))),
 							width: Math.max(40, Math.round(Math.min(controls.bar.width, 1440 - controls.bar.x - 8))),
-							height: Math.max(24, Math.min(36, 900 - Math.round(controls.bar.y + controls.bar.height + 8) - 8)),
+							height: 32,
 						}
 					: null;
 				const mapMean = mapCrop ? await meanCrop(file, mapCrop) : null;
@@ -1273,6 +1274,58 @@ for (const page of pages) {
 	await context.close();
 }
 
+// ---------- round 10: the instrument (readouts, deep link, timeline, idle) ----------
+const instrument = { readoutsOk: false, deepLinkOk: false, timelineOk: false, keyboardOk: false, idleOk: false, idleFrames: -1, errors: [] };
+{
+	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	const tab = await context.newPage();
+	tab.on("pageerror", (error) => instrument.errors.push(String(error)));
+	await tab.goto(`${base}/?t=2026-12-07T12:30#maia/waves`, { waitUntil: "load", timeout: 120000 });
+	await tab.waitForFunction(() => window.__atlasTour && window.__atlasReadout, null, { timeout: 30000 }).catch(() => {});
+	await tab.waitForTimeout(1400);
+	const state = await tab.evaluate(() => ({
+		hash: location.hash,
+		slug: window.__atlasTour?.slug,
+		active: window.__atlasReadout?.active,
+		sea: window.__atlasSea?.active,
+		ticks: document.querySelectorAll(".ca-timeline__tick").length,
+		marker: Boolean(document.querySelector("[data-timeline-marker]")),
+		rail: document.querySelectorAll("[data-readout]").length,
+		pressed: [...document.querySelectorAll("[data-readout]")].filter((button) => button.getAttribute("aria-pressed") === "true").length,
+	}));
+	instrument.deepLinkOk = state.hash === "#maia/waves" && state.slug === "maia" && state.active === "waves" && state.sea === true && state.pressed === 1;
+	instrument.readoutsOk = state.rail === 6;
+	instrument.timelineOk = state.ticks === 148 && state.marker;
+	await tab.keyboard.press("3");
+	await tab.waitForTimeout(300);
+	const key = await tab.evaluate(() => ({ active: window.__atlasReadout?.active, hash: location.hash }));
+	instrument.keyboardOk = key.active === "sun" && key.hash.endsWith("/sun");
+	await tab.evaluate(() => {
+		const track = document.querySelector("[data-timeline-track]");
+		const rect = track.getBoundingClientRect();
+		track.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: rect.left + rect.width * 0.5, pointerId: 1 }));
+	});
+	await tab.waitForTimeout(500);
+	const scrubbed = await tab.evaluate(() => window.__atlasTour?.index ?? -1);
+	instrument.timelineOk = instrument.timelineOk && Math.abs(scrubbed - 74) <= 1;
+	await tab.keyboard.press("Escape");
+	// The scrub above already paused the tour; pressing Space here would resume it.
+	await tab.evaluate(() => { if (window.__atlasTour?.playing) document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true })); });
+	await tab.waitForTimeout(3200);
+	const idle = await tab.evaluate(() => window.__atlasFrames ?? 0);
+	await tab.waitForTimeout(5000);
+	const idle2 = await tab.evaluate(() => window.__atlasFrames ?? 0);
+	await tab.waitForTimeout(5000);
+	const idle3 = await tab.evaluate(() => window.__atlasFrames ?? 0);
+	// A late tile can render once after arrival; the steady-state window must be zero.
+	instrument.idleFirst = idle2 - idle;
+	instrument.idleFrames = idle3 - idle2;
+	instrument.idleOk = instrument.idleFrames === 0 && !instrument.errors.length;
+	await context.close();
+}
+console.log(`instrument: readouts ${instrument.readoutsOk ? "ok" : "FAIL"} · deep link ${instrument.deepLinkOk ? "ok" : "FAIL"} · timeline ${instrument.timelineOk ? "ok" : "FAIL"} · keyboard ${instrument.keyboardOk ? "ok" : "FAIL"} · idle ${instrument.idleFrames} frames (first window ${instrument.idleFirst ?? "?"}) ${instrument.idleOk ? "ok" : "FAIL"}${instrument.errors.length ? ` · errors ${instrument.errors.slice(0, 2).join(" | ")}` : ""}`);
+const instrumentOk = instrument.readoutsOk && instrument.deepLinkOk && instrument.timelineOk && instrument.keyboardOk && instrument.idleOk;
+
 await browser.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
 const failures = report.runs.filter(
@@ -1336,6 +1389,6 @@ const sunOk = report.sun?.sunOk === true;
 const seaOk = report.sea?.seaOk === true;
 const nightOk = report.night?.nightOk === true;
 const gradeOk = report.grade?.gradeOk === true;
-console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}${gradeOk ? "" : ", grade FAIL"}`);
+console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}${gradeOk ? "" : ", grade FAIL"}${instrumentOk ? "" : ", instrument FAIL"}`);
 for (const failure of failures) console.log("FAIL", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
-process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk || !gradeOk ? 1 : 0);
+process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk || !gradeOk || !instrumentOk ? 1 : 0);

@@ -237,6 +237,16 @@ export function copy(locale: Locale) {
 			golden: t("golden hour", "hora dorada"),
 			night: t("night", "noche"),
 		},
+		rail: {
+			title: t("Live", "En vivo"),
+			waves: t("Waves", "Oleaje"),
+			sea: t("Sea temperature", "Temperatura del mar"),
+			sun: t("Sun", "Sol"),
+			beach: t("Nearest beach", "Playa más cercana"),
+			median: t("Town median", "Mediana del destino"),
+			fx: t("Currency", "Moneda"),
+			hint: t("Select a readout to draw its layer on the map", "Elige una lectura para dibujar su capa en el mapa"),
+		},
 		sea: {
 			waves: t("Waves", "Oleaje"),
 			from: t("from", "del"),

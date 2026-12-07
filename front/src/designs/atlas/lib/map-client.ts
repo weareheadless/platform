@@ -10,6 +10,7 @@
 import { parseTimeParam, skyFor, sunFor, type Sky, type SkyState } from "./sun";
 import type { SeaState } from "./sea";
 import { MAP_BASE } from "./map-assets";
+import { formatHash, formatLike, parseHash, READOUTS, seaBand, tickValue, type Readout } from "./instrument";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 type MapPayload = {
@@ -26,6 +27,8 @@ type MapPayload = {
 		state: string; stateLabel: string; stateNote: string | null; source: string | null; perArea: string | null; perAreaTitle: string | null;
 		beds: string | null; delivery: string | null; effect: string | null;
 		beach: string | null; beachSource: string | null; cenote: string | null; cenoteSource: string | null; signal: string | null; lng: number; lat: number;
+		beachPoint: { lng: number; lat: number; label: string } | null;
+		cenotePoint: { lng: number; lat: number; label: string } | null;
 	}[];
 	fxFresh: boolean;
 	poiUrl: string | null;
@@ -282,21 +285,25 @@ function styleFor(payload: MapPayload, phone: boolean, sky: Sky | null) {
 
 function cameraFor(payload: MapPayload, phone: boolean) {
 	const home = payload.homeTown ?? payload.towns[0] ?? null;
+	// The opening overview: the whole Riviera, where the globe projection is visible.
+	if (payload.zoom !== null && payload.zoom <= 10) {
+		return { center: (payload.center ?? (home ? [home.lng, home.lat] : [-87.35, 20.24])) as [number, number], zoom: payload.zoom, pitch: 0, bearing: 0 };
+	}
 	if (payload.mode === "home" && payload.tour.length) {
 		const stop = payload.tour[0]!;
-		return { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: 60, bearing: -12 };
+		return { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: phone ? 66 : 70, bearing: -12 };
 	}
 	if (payload.mode === "home" && home) {
-		return { center: [home.lng, home.lat] as [number, number], zoom: phone ? 13.7 : 14.2, pitch: 60, bearing: -18 };
+		return { center: [home.lng, home.lat] as [number, number], zoom: phone ? 13.7 : 14.2, pitch: phone ? 66 : 70, bearing: -18 };
 	}
 	if (payload.mode === "listing" && payload.center) {
-		return { center: payload.center, zoom: payload.zoom ?? 14.6, pitch: 55, bearing: -12 };
+		return { center: payload.center, zoom: payload.zoom ?? 14.6, pitch: phone ? 64 : 68, bearing: -12 };
 	}
 	if (payload.mode === "town" && home) {
 		// The town, at a scale where the buildings read; the whole municipality is the inset.
-		return { center: [home.lng, home.lat] as [number, number], zoom: phone ? 13.2 : 13.7, pitch: 56, bearing: -14 };
+		return { center: [home.lng, home.lat] as [number, number], zoom: phone ? 13.2 : 13.7, pitch: phone ? 64 : 68, bearing: -14 };
 	}
-	return { center: payload.center ?? [-87.35, 20.24], zoom: payload.zoom ?? 13.6, pitch: 56, bearing: -14 };
+	return { center: payload.center ?? [-87.35, 20.24], zoom: payload.zoom ?? 13.6, pitch: phone ? 64 : 68, bearing: -14 };
 }
 
 function fitBounds(points: MapPayload["points"]): [[number, number], [number, number]] | null {
@@ -327,11 +334,13 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	const infoTown = root.querySelector<HTMLElement>("[data-map-info-town]");
 	const infoName = root.querySelector<HTMLElement>("[data-map-info-name]");
 	const infoPrice = root.querySelector<HTMLElement>("[data-map-info-price]");
-	const readout = root.querySelector<HTMLElement>("[data-map-readout]");
+	const readoutEl = root.querySelector<HTMLElement>("[data-map-readout]");
 	const inset = root.querySelector<HTMLCanvasElement>("[data-map-inset]");
 	const phone = matchMedia("(max-width: 720px)").matches;
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const saveData = Boolean((navigator as any).connection?.saveData);
+	// A low-end phone keeps the ground and the camera, and drops the per-frame overlay work.
+	const lowEnd = !reduced && ((navigator as any).hardwareConcurrency ?? 8) <= 4 || ((navigator as any).deviceMemory ?? 8) <= 4;
 	const camera = cameraFor(payload, phone);
 	const sunAt = (date: Date) => (payload.skyCenter ? sunFor({ lat: payload.skyCenter[1], lng: payload.skyCenter[0] }, date) : null);
 	const at = parseTimeParam(payload.debugTime) ?? new Date();
@@ -352,6 +361,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		touchPitch: false,
 		maxZoom: 17,
 		minZoom: 8,
+		maxPitch: 85,
 		antialias: !phone,
 		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) } : {}),
 		center: camera.center,
@@ -377,12 +387,16 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	let beamCount = 0;
 	let coralCount = 0;
 	let activeSlug: string | null = null;
+	let activeStop: MapPayload["tour"][number] | null = null;
+	let readout: Readout | null = null;
+	let beamScale = 1;
 	let moving = false;
 	let flying = false;
 	let lastBeams = 0;
 
 	const drawBeams = () => {
 		if (!context) return;
+		(window as any).__atlasFrames = ((window as any).__atlasFrames ?? 0) + 1;
 		const width = root.clientWidth;
 		const height = root.clientHeight;
 		if (!width || !height) return;
@@ -432,8 +446,6 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			.sort((a, b) => b - a);
 		const viewCoralFrom = visiblePrices.length ? visiblePrices[Math.max(0, Math.floor(visiblePrices.length * 0.1) - 1)]! : Infinity;
 		const tallest = height * 0.4;
-		const now = performance.now();
-		const pulse = activeSlug && !reduced ? (Math.sin(now / 620) + 1) / 2 : 0;
 		const widget = root.querySelector<HTMLElement>("[data-tour-widget]");
 		const rootRect = root.getBoundingClientRect();
 		const widgetRect = widget ? widget.getBoundingClientRect() : null;
@@ -459,7 +471,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			}
 			const norm = (Math.log10(Math.max(point[2], 10)) - minLog) / (maxLog - minLog || 1);
 			const active = activeSlug !== null && point[3] === activeSlug;
-			const beam = (18 + norm * tallest) * (active ? 1.3 : 1);
+			const beam = (18 + norm * tallest) * (active ? 1.3 : 1) * beamScale;
 			const coral = point[2] >= viewCoralFrom;
 			const color = active ? sky.beams.coral : coral ? sky.beams.coral : sky.beams.ink;
 			const dim = activeSlug !== null && !active;
@@ -481,34 +493,12 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				context.restore();
 			}
 
-			// base ring; the active stop gets a white halo and a soft pulse
-			context.strokeStyle = active ? "rgba(255,255,255,0.95)" : rgba(color, dim ? 0.3 : 0.55);
-			context.lineWidth = active ? 2 : 1;
+			// The ground ring: one thin coral ring for the current development, ink for the rest.
+			context.strokeStyle = active ? rgba(sky.beams.coral, 0.95) : rgba(color, dim ? 0.3 : 0.55);
+			context.lineWidth = active ? 1.6 : 1;
 			context.beginPath();
-			context.arc(px, py, active ? 7 : coral ? 4.5 : 3.6, 0, Math.PI * 2);
+			context.arc(px, py, active ? 8 : coral ? 4.5 : 3.6, 0, Math.PI * 2);
 			context.stroke();
-			if (active) {
-				context.strokeStyle = rgba(sky.beams.coral, 0.55 * (1 - pulse));
-				context.lineWidth = 1.2;
-				context.beginPath();
-				context.arc(px, py, 9 + pulse * 12, 0, Math.PI * 2);
-				context.stroke();
-			}
-
-			// soft additive glow; night glass lets the filaments glow brighter
-			context.save();
-			context.globalCompositeOperation = "lighter";
-			context.globalAlpha = dim ? 0.25 : 1;
-			const glow = context.createLinearGradient(px, py, px, py - beam);
-			glow.addColorStop(0, rgba(color, (active ? 0.55 : coral ? 0.3 : 0.16) * sky.beams.glow));
-			glow.addColorStop(1, rgba(color, 0));
-			context.strokeStyle = glow;
-			context.lineWidth = (active ? 8 : coral ? 6 : 4) * Math.min(sky.beams.glow, 1.5);
-			context.beginPath();
-			context.moveTo(px, py);
-			context.lineTo(px, py - beam);
-			context.stroke();
-			context.restore();
 
 			// the filament: a hairline that fades upward
 			const filament = context.createLinearGradient(px, py, px, py - beam);
@@ -535,6 +525,85 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			projected.push({ x: px, y: py, point, height: beam });
 		}
 		(window as any).__atlasBeams = { count: beamCount, coral: coralCount, hollow: payload.points.filter((point) => point[2] === null).length, aggregated: false, active: activeSlug };
+		drawHighlights(context, width, height);
+	};
+
+	/** The readout's own layer, drawn over the beams; static unless the readout animates. */
+	const drawHighlights = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+		if (!readout || !activeStop) return;
+		const stop = activeStop;
+		const from = map.project([stop.lng, stop.lat]);
+		ctx.save();
+		if (readout === "sun") {
+			const bearing = map.getBearing();
+			const angle = ((sky.azimuth - bearing) * Math.PI) / 180;
+			const length = Math.min(width, height) * 0.16;
+			const x = from.x + Math.sin(angle) * length;
+			const y = from.y - Math.cos(angle) * length;
+			ctx.strokeStyle = rgba(sky.beams.ink, 0.75);
+			ctx.lineWidth = 1;
+			ctx.setLineDash([3, 4]);
+			ctx.beginPath();
+			ctx.moveTo(from.x, from.y);
+			ctx.lineTo(x, y);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.beginPath();
+			ctx.arc(x, y, 3, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+			ctx.fillStyle = rgba(sky.beams.ink, 0.8);
+			ctx.fillText(`${Math.round(sky.azimuth)}° · ${sky.localTime}`, x + 7, y + 3);
+		}
+		if (readout === "median") {
+			const peers = payload.points.filter((point) => point[5] === stop.town && point[2] !== null);
+			const prices = peers.map((point) => point[2]!).sort((a, b) => a - b);
+			const medianPrice = prices.length ? prices[Math.floor(prices.length / 2)]! : null;
+			for (const point of payload.points) {
+				if (point[5] !== stop.town) continue;
+				const screen = map.project([point[0], point[1]]);
+				if (screen.x < 0 || screen.x > width || screen.y < 0 || screen.y > height) continue;
+				ctx.strokeStyle = rgba(sky.beams.ink, 0.45);
+				ctx.lineWidth = 0.8;
+				ctx.beginPath();
+				ctx.arc(screen.x, screen.y, 9, 0, Math.PI * 2);
+				ctx.stroke();
+			}
+			if (medianPrice !== null) {
+				const norm = (Math.log10(Math.max(medianPrice, 10)) - minLog) / (maxLog - minLog || 1);
+				const tick = 18 + norm * (height * 0.4);
+				ctx.strokeStyle = rgba(sky.beams.ink, 0.8);
+				ctx.lineWidth = 1;
+				ctx.beginPath();
+				ctx.moveTo(from.x - 10, from.y - tick);
+				ctx.lineTo(from.x + 10, from.y - tick);
+				ctx.stroke();
+				ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+				ctx.fillStyle = rgba(sky.beams.ink, 0.8);
+				ctx.fillText("MEDIAN", from.x + 13, from.y - tick + 3);
+			}
+		}
+		if (readout === "beach") {
+			const targets = [stop.beachPoint, stop.cenotePoint].filter(Boolean) as { lng: number; lat: number; label: string }[];
+			for (const target of targets) {
+				const to = map.project([target.lng, target.lat]);
+				ctx.strokeStyle = rgba(sky.beams.coral, 0.8);
+				ctx.lineWidth = 1;
+				ctx.setLineDash([2, 3]);
+				ctx.beginPath();
+				ctx.moveTo(from.x, from.y);
+				ctx.quadraticCurveTo((from.x + to.x) / 2, Math.min(from.y, to.y) - 36, to.x, to.y);
+				ctx.stroke();
+				ctx.setLineDash([]);
+				ctx.beginPath();
+				ctx.arc(to.x, to.y, 3, 0, Math.PI * 2);
+				ctx.stroke();
+				ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+				ctx.fillStyle = rgba(sky.beams.ink, 0.85);
+				ctx.fillText(target.label, to.x + 6, to.y + 3);
+			}
+		}
+		ctx.restore();
 	};
 
 	const nearest = (x: number, y: number) => {
@@ -579,8 +648,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	// Beams at 25 fps rather than every map frame: the camera can move faster than the
 	// overlay needs to, and on a phone the canvas redraw is the expensive part.
 	const drawBeamsThrottled = () => {
+		if (flying) return;
 		const now = performance.now();
-		if (now - lastBeams < 40) return;
+		if (now - lastBeams < (lowEnd ? 90 : 40)) return;
 		lastBeams = now;
 		drawBeams();
 	};
@@ -598,6 +668,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		flying = false;
 		map.setLayoutProperty("heights-3d", "visibility", "visible");
 		if (map.getLayer("heights-line")) map.setLayoutProperty("heights-line", "visibility", "visible");
+		drawBeams();
 	});
 
 	// ---------- the coast inset ----------
@@ -649,6 +720,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const counter = root.querySelector<HTMLElement>("[data-tour-counter]");
 		const playBtn = root.querySelector<HTMLButtonElement>("[data-tour-play]");
 		const open = root.querySelector<HTMLAnchorElement>("[data-tour-open]");
+		const track = root.querySelector<HTMLElement>("[data-timeline-track]");
+		const marker = root.querySelector<HTMLElement>("[data-timeline-marker]");
+		const scrubWrap = root.querySelector<HTMLElement>("[data-sun-scrub-wrap]");
+		const scrub = root.querySelector<HTMLInputElement>("[data-sun-scrub]");
 		const playLabel = playBtn?.dataset.playLabel ?? "Play";
 		const pauseLabel = playBtn?.dataset.pauseLabel ?? "Pause";
 		const pad = (value: number) => String(value).padStart(2, "0");
@@ -667,6 +742,39 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			element.classList.toggle("is-empty", !value);
 		};
 
+		// The price ticks to its value on arrival: tabular figures, no motion under reduced motion.
+		const setPrice = (text: string | null | undefined) => {
+			const element = root.querySelector<HTMLElement>('[data-tour-field="price"]');
+			if (!element) return;
+			if (!text) {
+				element.textContent = "";
+				element.classList.add("is-empty");
+				return;
+			}
+			element.classList.remove("is-empty");
+			const match = /([\d][\d.,]*)/.exec(text);
+			const target = match ? Number(match[1].replace(/[.,]/g, "")) : NaN;
+			if (!match || !Number.isFinite(target) || reduced || saveData) {
+				element.textContent = text;
+				return;
+			}
+			const prefix = text.slice(0, match.index);
+			const suffix = text.slice(match.index + match[1].length);
+			const began = performance.now();
+			const step = (now: number) => {
+				const progress = Math.min(1, (now - began) / 360);
+				element.textContent = `${prefix}${formatLike(tickValue(0, target, progress), match[1])}${suffix}`;
+				if (progress < 1) requestAnimationFrame(step);
+				else element.textContent = text;
+			};
+			requestAnimationFrame(step);
+		};
+
+		const setRail = (id: string, value: string | null | undefined) => {
+			const element = root.querySelector<HTMLElement>(`[data-readout-value="${id}"]`);
+			if (element) element.textContent = value ?? "—";
+		};
+
 		const update = (stop: MapPayload["tour"][number]) => {
 			if (widget) {
 				widget.dataset.tourIndex = String(index);
@@ -674,7 +782,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			}
 			setField("town", stop.town);
 			setField("name", stop.name);
-			setField("price", stop.price);
+			setPrice(stop.price);
 			const priceEl = root.querySelector<HTMLElement>('[data-tour-field="price"]');
 			if (priceEl) priceEl.dataset.tourPriceCurrency = stop.priceCurrency ?? "";
 			setField("stateLabel", stop.stateLabel);
@@ -699,7 +807,30 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			}
 			if (open) open.href = stop.href;
 			if (counter) counter.textContent = `${pad(index + 1)} / ${pad(tour.length)}`;
+			setRail("beach", stop.beach);
+			setRail("median", stop.perArea);
+			setRail("sun", sky ? `${Math.round(sky.azimuth)}° · ${sky.localTime}` : "—");
 			(window as any).__atlasTour = { index, slug: stop.slug, playing, length: tour.length };
+		};
+
+		const writeHash = () => {
+			const stop = tour[index];
+			if (!stop) return;
+			const next = formatHash(stop.slug, readout);
+			if (location.hash !== next) history.replaceState(null, "", `${location.pathname}${location.search}${next}`);
+		};
+
+		const markTimeline = () => {
+			if (marker) marker.style.left = `${tour.length > 1 ? (index / (tour.length - 1)) * 100 : 0}%`;
+		};
+
+		// One scan line per arrival: a CSS transform, never a frame loop.
+		const scan = () => {
+			if (reduced || saveData) return;
+			root.classList.remove("is-scan");
+			void root.offsetWidth;
+			root.classList.add("is-scan");
+			window.setTimeout(() => root.classList.remove("is-scan"), 950);
 		};
 
 		const schedule = () => {
@@ -727,20 +858,42 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			index = ((next % tour.length) + tour.length) % tour.length;
 			const stop = tour[index]!;
 			activeSlug = stop.slug;
+			activeStop = stop;
 			update(stop);
 			drawBeams();
-			const camera = { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: 60, bearing: -12 + (index % 5) * 3, ...(phone ? { offset: [0, -130] as [number, number] } : {}) };
+			markTimeline();
+			writeHash();
+			const camera = { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: phone ? 66 : 70, bearing: -12 + (index % 5) * 3, ...(phone ? { offset: [0, -130] as [number, number] } : {}) };
 			if (fly && !reduced && !saveData) {
 				flying = true;
-				map.flyTo({ ...camera, duration: 2000, essential: true });
-			} else map.jumpTo(camera);
+				map.flyTo({ ...camera, duration: 2200, curve: 1.55, speed: 0.75, essential: true });
+				window.setTimeout(scan, 2300);
+			} else {
+				map.jumpTo(camera);
+				scan();
+			}
+			// One slow bearing ease on arrival, then the map idles: no continuous orbit.
 			clearTimeout(orbit);
-			if (fly && playing && !reduced) {
+			if (!reduced && !saveData) {
 				orbit = window.setTimeout(() => {
-					if (playing) map.easeTo({ bearing: map.getBearing() + 7, duration: 4200, essential: true });
-				}, 2100);
+					if (!moving && !document.hidden) map.easeTo({ bearing: map.getBearing() + 4, duration: 1600, essential: true });
+				}, fly ? 2400 : 400);
 			}
 			schedule();
+		};
+
+		const setReadout = (next: Readout | null, write = true) => {
+			readout = next;
+			for (const button of root.querySelectorAll<HTMLElement>("[data-readout]")) {
+				button.setAttribute("aria-pressed", String(button.dataset.readout === next));
+			}
+			if (scrubWrap) scrubWrap.hidden = next !== "sun";
+			setSeaActive(next === "waves");
+			if (next === "sea") flashSea();
+			if (next === "fx") pulseBeams();
+			(window as any).__atlasReadout = { active: next, order: [...READOUTS] };
+			drawBeams();
+			if (write) writeHash();
 		};
 
 		const interact = () => {
@@ -770,6 +923,40 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			userPaused = playing;
 			setPlaying(!playing);
 		});
+		for (const button of root.querySelectorAll<HTMLElement>("[data-readout]")) {
+			button.addEventListener("click", () => setReadout(readout === button.dataset.readout ? null : (button.dataset.readout as Readout)));
+		}
+
+		// The bottom timeline is the scrubber: drag to jump to a stop.
+		const scrubTo = (clientX: number) => {
+			if (!track) return;
+			const rect = track.getBoundingClientRect();
+			const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+			userPaused = true;
+			setPlaying(false);
+			goTo(Math.round(ratio * (tour.length - 1)), false);
+		};
+		track?.addEventListener("pointerdown", (event) => {
+			(event.target as HTMLElement).setPointerCapture?.(event.pointerId);
+			scrubTo(event.clientX);
+		});
+		track?.addEventListener("pointermove", (event) => {
+			if (event.buttons) scrubTo(event.clientX);
+		});
+
+		// The sun readout carries a scrubber: move the sun through today, release to now.
+		scrub?.addEventListener("input", () => {
+			const minutes = Number(scrub.value);
+			const day = new Date(payload.debugTime ? (parseTimeParam(payload.debugTime) ?? new Date()) : new Date());
+			day.setHours(0, minutes, 0, 0);
+			const next = sunAt(day);
+			if (next) applySky(skyFor(next, payload.locale));
+		});
+		scrub?.addEventListener("change", () => {
+			const next = sunAt(new Date());
+			if (next) applySky(skyFor(next, payload.locale));
+		});
+
 		document.addEventListener("keydown", (event) => {
 			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
 			if (event.code === "Space") {
@@ -786,37 +973,38 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				userPaused = true;
 				setPlaying(false);
 				goTo(index - 1, false);
+			} else if (/^[1-6]$/.test(event.key)) {
+				const next = READOUTS[Number(event.key) - 1] ?? null;
+				setReadout(readout === next ? null : next);
+			} else if (event.key === "Escape" && readout) {
+				setReadout(null);
 			}
+		});
+		window.addEventListener("hashchange", () => {
+			const state = parseHash(location.hash);
+			const at = state.stop ? tour.findIndex((stop) => stop.slug === state.stop) : -1;
+			if (at >= 0 && at !== index) goTo(at, false);
+			if (state.readout !== readout) setReadout(state.readout, false);
 		});
 
 		if (reduced || saveData) {
 			setPlaying(false);
 			if (playBtn) playBtn.hidden = true;
 		}
-		update(tour[0]!);
-		activeSlug = tour[0]!.slug;
+		const initial = parseHash(location.hash);
+		const startIndex = initial.stop ? tour.findIndex((stop) => stop.slug === initial.stop) : 0;
+		goTo(startIndex >= 0 ? startIndex : 0, false);
+		if (initial.readout) setReadout(initial.readout, true);
 		if (playing) schedule();
-
-		// The active stop breathes: a soft base pulse, 30 fps, off under reduced motion.
-		if (!reduced) {
-			let last = 0;
-			const tick = (time: number) => {
-				if (!moving && time - last > 40) {
-					drawBeams();
-					last = time;
-				}
-				requestAnimationFrame(tick);
-			};
-			requestAnimationFrame(tick);
-		}
 	};
-
 	// ---------- the sun and the sea, applied to the live map ----------
 	const updateSunHud = (next: Sky) => {
-		const timeEl = root.querySelector<HTMLElement>("[data-sun-time]");
-		const stateEl = root.querySelector<HTMLElement>("[data-sun-state]");
-		if (timeEl) timeEl.textContent = next.localTime;
-		if (stateEl) stateEl.textContent = payload.skyLabels[next.state] ?? "";
+		for (const timeEl of root.querySelectorAll<HTMLElement>("[data-sun-time]")) timeEl.textContent = next.localTime;
+		for (const stateEl of root.querySelectorAll<HTMLElement>("[data-sun-state]")) stateEl.textContent = payload.skyLabels[next.state] ?? "";
+		const azimuthEl = root.querySelector<HTMLElement>("[data-sun-azimuth]");
+		if (azimuthEl) azimuthEl.textContent = `${Math.round(next.azimuth)}°`;
+		const railSun = root.querySelector<HTMLElement>('[data-readout-value="sun"]');
+		if (railSun) railSun.textContent = `${Math.round(next.azimuth)}° · ${next.localTime}`;
 		(window as any).__atlasSun = {
 			azimuth: next.azimuth,
 			altitude: next.altitude,
@@ -827,8 +1015,32 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		};
 	};
 
+	const applyHorizon = (next: Sky) => {
+		if (typeof (map as any).setSky === "function") {
+			(map as any).setSky({
+				"sky-color": next.ground.fog,
+				"horizon-color": next.ground.bg,
+				"fog-color": next.ground.fog,
+				"sky-horizon-blend": 0.6,
+				"horizon-fog-blend": 0.5,
+				"fog-ground-blend": 0.18,
+				"atmosphere-blend": next.state === "night" ? 0.9 : 0.55,
+			});
+		}
+		if (typeof (map as any).setFog === "function") {
+			(map as any).setFog({
+				color: next.ground.fog,
+				"high-color": next.ground.bg,
+				"horizon-blend": 0.18,
+				"space-color": next.state === "night" ? "#0d1118" : next.ground.bg,
+				"star-intensity": next.state === "night" ? 0.25 : 0,
+			});
+		}
+	};
+
 	const applySky = (next: Sky) => {
 		sky = next;
+		applyHorizon(next);
 		root.style.setProperty("--ca-sky-ground", next.ground.bg);
 		root.style.setProperty("--ca-sky-fog", next.ground.fog);
 		root.style.setProperty("--ca-sky-fog-soft", next.ground.fogSoft);
@@ -864,9 +1076,42 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		updateSunHud(next);
 	};
 
+	// The sea is a readout, not decoration: the pattern drifts only while Waves is selected,
+	// pauses when the tab is hidden or the map is off-screen, and is static otherwise.
+	let seaRaf = 0;
+	let seaLast = 0;
+	const seaFrame = (time: number) => {
+		seaRaf = 0;
+		if (!seaVisible || document.hidden) return;
+		if (time - seaLast > (phone ? 120 : 70)) {
+			seaLast = time;
+			const size = 8;
+			const phase = (time / (sea.period * 1000)) % 1;
+			const travel = ((sea.direction + 180) * Math.PI) / 180;
+			const dx = Math.sin(travel) * size * phase;
+			const dy = -Math.cos(travel) * size * phase;
+			const radius = seaRadius() * (1 + 0.18 * Math.sin(phase * Math.PI * 2));
+			map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, size, radius, dx, dy));
+			seaUpdates += 1;
+			(window as any).__atlasSea.updates = seaUpdates;
+		}
+		seaRaf = requestAnimationFrame(seaFrame);
+	};
+	const setSeaActive = (on: boolean) => {
+		if (!seaAnimated) return;
+		const state = (window as any).__atlasSea;
+		if (state) state.active = on;
+		if (on && !seaRaf) seaRaf = requestAnimationFrame(seaFrame);
+		if (!on && seaRaf) {
+			cancelAnimationFrame(seaRaf);
+			seaRaf = 0;
+			map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, 8, seaRadius(), 0, 0));
+		}
+	};
 	const startSea = () => {
 		(window as any).__atlasSea = {
 			animated: seaAnimated,
+			active: false,
 			updates: 0,
 			waveHeight: sea.waveHeight,
 			period: sea.period,
@@ -879,25 +1124,40 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			seaVisible = entries[0]?.isIntersecting ?? true;
 		}, { threshold: 0 });
 		io.observe(root);
-		let last = 0;
-		const tick = (time: number) => {
-			if (seaVisible && !document.hidden && time - last > (phone ? 120 : 70)) {
-				last = time;
-				const size = 8;
-				const phase = (time / (sea.period * 1000)) % 1;
-				const travel = ((sea.direction + 180) * Math.PI) / 180;
-				const dx = Math.sin(travel) * size * phase;
-				const dy = -Math.cos(travel) * size * phase;
-				const radius = seaRadius() * (1 + 0.18 * Math.sin(phase * Math.PI * 2));
-				map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, size, radius, dx, dy));
-				seaUpdates += 1;
-				(window as any).__atlasSea.updates = seaUpdates;
+		document.addEventListener("visibilitychange", () => {
+			if (document.hidden && seaRaf) {
+				cancelAnimationFrame(seaRaf);
+				seaRaf = 0;
+			} else if (!document.hidden && (window as any).__atlasSea?.active && !seaRaf) {
+				seaRaf = requestAnimationFrame(seaFrame);
 			}
-			requestAnimationFrame(tick);
-		};
-		requestAnimationFrame(tick);
+		});
 	};
-
+	/** The sea-temperature readout tints the sea for a moment, then restores the field. */
+	const flashSea = () => {
+		const tint = seaBand(sea.sst);
+		if (!tint) return;
+		map.updateImage("dots-sea", dotPattern(tint, sky.ground.waterDot, 8, seaRadius()));
+		window.setTimeout(() => {
+			if (!(window as any).__atlasSea?.active) map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, 8, seaRadius()));
+		}, 1800);
+	};
+	/** The currency readout rescales the beams for a moment: the same prices, re-read. */
+	const pulseBeams = () => {
+		if (reduced) return;
+		const began = performance.now();
+		const step = (now: number) => {
+			const progress = Math.min(1, (now - began) / 320);
+			beamScale = 1 + 0.12 * (1 - progress);
+			drawBeams();
+			if (progress < 1) requestAnimationFrame(step);
+			else {
+				beamScale = 1;
+				drawBeams();
+			}
+		};
+		requestAnimationFrame(step);
+	};
 	// ---------- load: patterns, framing, drift ----------
 	map.on("load", () => {
 		map.addImage("dots-land", dotPattern(sky.ground.earth, sky.ground.earthDot, 12, 0.9));
@@ -927,11 +1187,15 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		if (payload.mode === "listing" && payload.points.length) activeSlug = payload.points[0]![3];
 		applySky(sky);
 		root.classList.add("is-live");
-		if (!phone && !reduced) drawBirds(root, sky.beams.ink);
+		if (camera.zoom <= 10 && typeof (map as any).setProjection === "function") {
+			(map as any).setProjection({ type: "globe" });
+		}
+		applyHorizon(sky);
 		drawBeams();
 		drawInset();
-		startTour();
 		startSea();
+		// The debug overview is a still frame of the whole coast; the tour would fly away from it.
+		if (!(payload.zoom !== null && payload.zoom <= 10)) startTour();
 
 		(window as any).__atlasMap = {
 			mode: payload.mode,
@@ -953,7 +1217,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			},
 			masked: getComputedStyle(mount).maskImage !== "none",
 			liveAt: Math.round(performance.now()),
+			lowEnd,
+			dropped: lowEnd ? "beam overlay redraw during flight" : null,
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
+			raw: map,
 			setLayer: (id: string, visible: boolean) => map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"),
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
@@ -971,16 +1238,23 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	});
 
 	const updateReadout = () => {
-		if (!readout) return;
+		if (!readoutEl) return;
 		const center = map.getCenter();
-		readout.textContent = `${Math.abs(center.lat).toFixed(2)}°${center.lat >= 0 ? "N" : "S"} · ${Math.abs(center.lng).toFixed(2)}°${center.lng >= 0 ? "E" : "W"}`;
+		readoutEl.textContent = `${Math.abs(center.lat).toFixed(2)}°${center.lat >= 0 ? "N" : "S"} · ${Math.abs(center.lng).toFixed(2)}°${center.lng >= 0 ? "E" : "W"}`;
 	};
 	// The server renders the camera's centre; this keeps it true after a fit or a drag.
 	updateReadout();
-	map.on("move", () => {
-		updateReadout();
-		drawInset();
-	});
+	// Coordinates tick live during a flight, at most once per frame.
+	let readoutFrame = 0;
+	const queueReadout = () => {
+		if (readoutFrame) return;
+		readoutFrame = requestAnimationFrame(() => {
+			readoutFrame = 0;
+			updateReadout();
+			drawInset();
+		});
+	};
+	map.on("move", queueReadout);
 
 	// ---------- POI layer, fetched only when the map is live ----------
 	if (payload.poiUrl) {
@@ -1010,74 +1284,6 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	root.addEventListener("atlas:fly", (event: any) => {
 		const { lng, lat } = event.detail ?? {};
 		if (typeof lng === "number" && typeof lat === "number") map.flyTo({ center: [lng, lat], zoom: 15, duration: 1400 });
-	});
-}
-
-function drawBirds(root: HTMLElement, ink = PALETTE.ink) {
-	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-	const connection = (navigator as any).connection;
-	if (connection?.saveData) return;
-	if (matchMedia("(max-width: 720px)").matches) return;
-
-	const canvas = document.createElement("canvas");
-	canvas.className = "ca-map__birds";
-	canvas.setAttribute("aria-hidden", "true");
-	root.append(canvas);
-	const context = canvas.getContext("2d");
-	if (!context) return;
-	let width = 0;
-	let height = 0;
-	let visible = true;
-
-	const resize = () => {
-		const dpr = Math.min(window.devicePixelRatio || 1, 2);
-		width = root.clientWidth;
-		height = root.clientHeight;
-		canvas.width = Math.round(width * dpr);
-		canvas.height = Math.round(height * dpr);
-		canvas.style.width = `${width}px`;
-		canvas.style.height = `${height}px`;
-		context.setTransform(dpr, 0, 0, dpr, 0, 0);
-	};
-	resize();
-	addEventListener("resize", resize, { passive: true });
-
-	const birds = [
-		{ x: 0.16, y: 0.2, s: 1, phase: 0 },
-		{ x: 0.42, y: 0.12, s: 0.8, phase: 2.1 },
-		{ x: 0.68, y: 0.24, s: 1.15, phase: 4.2 },
-		{ x: 0.84, y: 0.16, s: 0.7, phase: 1.2 },
-	];
-
-	const render = (time: number) => {
-		if (!visible) return;
-		context.clearRect(0, 0, width, height);
-		context.strokeStyle = rgba(ink, 0.4);
-		context.lineWidth = 1.1;
-		for (const bird of birds) {
-			const drift = ((time * 0.000018 + bird.phase) % 1.3) - 0.15;
-			const x = (bird.x + drift) * width;
-			const y = bird.y * height + Math.sin(time * 0.0004 + bird.phase) * 10;
-			const span = 7 * bird.s;
-			const flap = Math.sin(time * 0.0016 + bird.phase) * 2.4 * bird.s;
-			context.beginPath();
-			context.moveTo(x - span, y + flap);
-			context.quadraticCurveTo(x - span * 0.45, y - 2.4 * bird.s, x, y);
-			context.quadraticCurveTo(x + span * 0.45, y - 2.4 * bird.s, x + span, y + flap);
-			context.stroke();
-		}
-		requestAnimationFrame(render);
-	};
-	requestAnimationFrame(render);
-
-	const io = new IntersectionObserver((entries) => {
-		visible = entries[0]?.isIntersecting ?? false;
-		if (visible) requestAnimationFrame(render);
-	});
-	io.observe(root);
-	document.addEventListener("visibilitychange", () => {
-		visible = !document.hidden;
-		if (visible) requestAnimationFrame(render);
 	});
 }
 
