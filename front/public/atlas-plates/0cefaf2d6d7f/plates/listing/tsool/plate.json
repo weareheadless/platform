@@ -1,0 +1,118 @@
+{
+	"slug": "listing/tsool",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.466069,
+			20.186421
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.595735,
+				1508603.911947,
+				1715.258386,
+				-7329.919255,
+				298491.742116
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256783489,
+				14553.256027682,
+				1115248.027727814,
+				300.147622152,
+				-1282.761734165,
+				52647.092874963,
+				-2.830186109,
+				12.093632872,
+				-490.672414403
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.06,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "82ffcb68f414b14575a1caa5ce2fad68ec47a56818ee8e10ec6f529fe1dfad83",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4469,
+			"webp": 5938
+		},
+		"1000": {
+			"avif": 11592,
+			"webp": 16892
+		},
+		"1600": {
+			"avif": 37741,
+			"webp": 49572
+		}
+	},
+	"totalBytes": 126204,
+	"town": "tulum",
+	"title": "Tsool",
+	"freshness": "stale",
+	"priceFrom": 3330000
+}

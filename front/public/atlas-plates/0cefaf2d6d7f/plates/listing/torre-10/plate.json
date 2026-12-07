@@ -1,0 +1,118 @@
+{
+	"slug": "listing/torre-10",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.057154,
+			20.653019
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4893.409879,
+				1498512.024406,
+				1715.258386,
+				-7352.176989,
+				301670.164685
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253027954,
+				14597.427304738,
+				1100961.271269198,
+				300.148229343,
+				-1286.662679444,
+				53203.511469828,
+				-2.830184208,
+				12.130334751,
+				-495.915816844
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.72,
+			"altitude": 46.62,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "ecb3cb7e5feb12d727b1099e653d4e58faf68c03be6dd564e36c40e0a0283243",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7943,
+			"webp": 11188
+		},
+		"1000": {
+			"avif": 18715,
+			"webp": 28088
+		},
+		"1600": {
+			"avif": 63750,
+			"webp": 76720
+		}
+	},
+	"totalBytes": 206404,
+	"town": "playa-del-carmen",
+	"title": "Torre 10",
+	"freshness": "fresh",
+	"priceFrom": 2800000
+}

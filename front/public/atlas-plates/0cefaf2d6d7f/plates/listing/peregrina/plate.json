@@ -1,0 +1,118 @@
+{
+	"slug": "listing/peregrina",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.443635,
+			20.225211
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.811563,
+				1507978.085008,
+				1715.258386,
+				-7331.745995,
+				298774.540194
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256470841,
+				14556.881242576,
+				1114248.956968102,
+				300.147672705,
+				-1283.081898822,
+				52696.598264563,
+				-2.83018595,
+				12.096645056,
+				-491.138949513
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.17,
+			"altitude": 47.03,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "03f381b7bee4d0d421e5a6cddc240470af676bb5bbe9637a3605d868eb877f49",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6479,
+			"webp": 9110
+		},
+		"1000": {
+			"avif": 16099,
+			"webp": 23676
+		},
+		"1600": {
+			"avif": 50125,
+			"webp": 67862
+		}
+	},
+	"totalBytes": 173351,
+	"town": "tulum",
+	"title": "Peregrina",
+	"freshness": "fresh",
+	"priceFrom": 3398000
+}

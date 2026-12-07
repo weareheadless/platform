@@ -1,0 +1,118 @@
+{
+	"slug": "listing/alto-mare",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.054101,
+			20.651054
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4893.346609,
+				1498466.882983,
+				1715.258386,
+				-7352.081928,
+				301648.515076
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253043755,
+				14597.238651978,
+				1100944.705843634,
+				300.148226794,
+				-1286.646019148,
+				53199.722066555,
+				-2.830184216,
+				12.130178,
+				-495.880099223
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.72,
+			"altitude": 46.62,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "3c3f3aaf7a5411f56ad8fe92b32b810a5adaad3ab886a0dc1a18106b0e6ca70c",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7355,
+			"webp": 10578
+		},
+		"1000": {
+			"avif": 18771,
+			"webp": 27280
+		},
+		"1600": {
+			"avif": 62820,
+			"webp": 75386
+		}
+	},
+	"totalBytes": 202190,
+	"town": "playa-del-carmen",
+	"title": "Alto Mare",
+	"freshness": "stale",
+	"priceFrom": 2001089.92
+}

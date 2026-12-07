@@ -1,0 +1,118 @@
+{
+	"slug": "town/tulum-country",
+	"class": "town",
+	"camera": {
+		"center": [
+			-87.336291,
+			20.378024
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.791338,
+				4885.230363,
+				1505161.415737,
+				1715.269928,
+				-7339.887551,
+				299877.715594
+			],
+			"validRadiusDeg": 0.0025,
+			"samples": 121,
+			"maxResidualPx": 1.5,
+			"rmsResidualPx": 0.6
+		},
+		"homography": {
+			"matrix": [
+				16100.255239949,
+				14571.245109008,
+				1110003.400382526,
+				300.147871711,
+				-1284.350445962,
+				52886.317769851,
+				-2.830185328,
+				12.108579973,
+				-492.92681831
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.33,
+			"altitude": 46.88,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "178b407c73b5024d5e91905a2ba39545a8576e53817f0b923bee419d4532c6fd",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 5706,
+			"webp": 7358
+		},
+		"1000": {
+			"avif": 14017,
+			"webp": 21300
+		},
+		"1600": {
+			"avif": 49167,
+			"webp": 63336
+		}
+	},
+	"totalBytes": 160884,
+	"town": "tulum-country",
+	"townName": "Tulum Country",
+	"listings": 4,
+	"listingsWithCoords": 2
+}

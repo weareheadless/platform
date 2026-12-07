@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kabax",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.080635,
+			20.625559
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667766,
+				4892.526556,
+				1499095.835964,
+				1715.258386,
+				-7350.849827,
+				301481.17552
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253248655,
+				14594.793491543,
+				1101794.509594598,
+				300.148193661,
+				-1286.430081907,
+				53170.426783225,
+				-2.83018432,
+				12.128146315,
+				-495.604043918
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.68,
+			"altitude": 46.65,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "8ecef6ca5f2112eedadcb2db88d251fd16b5b79894cfa1dec3b26278ca33fa36",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7089,
+			"webp": 9882
+		},
+		"1000": {
+			"avif": 17776,
+			"webp": 26472
+		},
+		"1600": {
+			"avif": 58265,
+			"webp": 72450
+		}
+	},
+	"totalBytes": 191934,
+	"town": "playa-del-carmen",
+	"title": "Kabax",
+	"freshness": "expired",
+	"priceFrom": 2550850
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "listing/distrito-zen",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-86.811503,
+			21.158676
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4909.934889,
+				1491176.696508,
+				1715.258386,
+				-7377.005237,
+				305491.825985
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.248971067,
+				14646.700359544,
+				1088582.032645296,
+				300.148885259,
+				-1291.01396964,
+				53872.51467874,
+				-2.830182155,
+				12.17127581,
+				-502.220454306
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 177.07,
+			"altitude": 46.13,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "6b4c5529852d65ce2d4fc8cec08176b6e2ff5862f452ce0ee45e7564efd71bf5",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6849,
+			"webp": 9348
+		},
+		"1000": {
+			"avif": 16480,
+			"webp": 24564
+		},
+		"1600": {
+			"avif": 54294,
+			"webp": 69450
+		}
+	},
+	"totalBytes": 180985,
+	"town": "cancun",
+	"title": "Distrito Zen",
+	"freshness": "stale",
+	"priceFrom": 11624833.44
+}

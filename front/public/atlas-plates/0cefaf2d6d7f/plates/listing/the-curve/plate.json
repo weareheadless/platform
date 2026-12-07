@@ -1,0 +1,118 @@
+{
+	"slug": "listing/the-curve",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.460756,
+			20.198724
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.98106,
+				1508438.526263,
+				1715.258386,
+				-7330.498193,
+				298584.505734
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.25668431,
+				14554.404945711,
+				1114960.209288604,
+				300.147638184,
+				-1282.863202207,
+				52663.331452158,
+				-2.830186058,
+				12.094587505,
+				-490.8254485
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "bab74bf18d43f84a1f3a0fc13fc958971e03ac4b6ca063412b139e88744f26ed",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4426,
+			"webp": 6264
+		},
+		"1000": {
+			"avif": 11722,
+			"webp": 17508
+		},
+		"1600": {
+			"avif": 38238,
+			"webp": 50794
+		}
+	},
+	"totalBytes": 128952,
+	"town": "tulum",
+	"title": "The Curve",
+	"freshness": "stale",
+	"priceFrom": 2025182.25
+}

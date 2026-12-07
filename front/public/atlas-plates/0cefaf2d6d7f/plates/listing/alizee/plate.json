@@ -1,0 +1,118 @@
+{
+	"slug": "listing/alizee",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.066144,
+			20.637456
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667766,
+				4892.909063,
+				1498763.609627,
+				1715.258386,
+				-7351.42453,
+				301555.629707
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253153046,
+				14595.93401591,
+				1101364.021732488,
+				300.148209119,
+				-1286.530804072,
+				53183.461380507,
+				-2.830184272,
+				12.129093977,
+				-495.726867693
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.71,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "85effddf685bf24a6a3dd7e82a20526804b0358390532cf0ec03259cd5364d91",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7540,
+			"webp": 11022
+		},
+		"1000": {
+			"avif": 19381,
+			"webp": 28878
+		},
+		"1600": {
+			"avif": 64045,
+			"webp": 77128
+		}
+	},
+	"totalBytes": 207994,
+	"town": "playa-del-carmen",
+	"title": "Alizee",
+	"freshness": "expired",
+	"priceFrom": 162500
+}

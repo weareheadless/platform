@@ -1,0 +1,118 @@
+{
+	"slug": "listing/nativo-sunset",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.066153,
+			20.638248
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.934547,
+				1498759.37043,
+				1715.258386,
+				-7351.462819,
+				301562.259742
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.25314667,
+				14596.010002211,
+				1101351.031887146,
+				300.148210148,
+				-1286.53751458,
+				53184.621952548,
+				-2.830184268,
+				12.129157114,
+				-495.73780552
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.71,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "9fff508b7017d3e64d3172a8c9b5bfcb03c5a7fad7f4de4e0a016f3257a097ef",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7615,
+			"webp": 11076
+		},
+		"1000": {
+			"avif": 19304,
+			"webp": 28876
+		},
+		"1600": {
+			"avif": 64639,
+			"webp": 78964
+		}
+	},
+	"totalBytes": 210474,
+	"town": "playa-del-carmen",
+	"title": "Nativo Sunset",
+	"freshness": "fresh",
+	"priceFrom": 3279195
+}

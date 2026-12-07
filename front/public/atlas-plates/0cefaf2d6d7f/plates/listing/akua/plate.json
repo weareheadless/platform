@@ -1,0 +1,118 @@
+{
+	"slug": "listing/akua",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.464856,
+			20.197363
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.938419,
+				1508521.339964,
+				1715.258386,
+				-7330.434125,
+				298580.268291
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256695277,
+				14554.277802343,
+				1115048.613751451,
+				300.147636412,
+				-1282.851973398,
+				52662.589275746,
+				-2.830186064,
+				12.094481862,
+				-490.818459638
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "d0d3a48e7c937fd6c581648c013452d5dea4cb5b6602b41e7c443da74e711557",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4390,
+			"webp": 6020
+		},
+		"1000": {
+			"avif": 11404,
+			"webp": 17094
+		},
+		"1600": {
+			"avif": 38766,
+			"webp": 50028
+		}
+	},
+	"totalBytes": 127702,
+	"town": "tulum",
+	"title": "Akua",
+	"freshness": "fresh",
+	"priceFrom": 2890000
+}

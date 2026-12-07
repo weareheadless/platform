@@ -1,0 +1,118 @@
+{
+	"slug": "listing/wamai",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.478079,
+			20.197897
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.955154,
+				1508761.226077,
+				1715.258386,
+				-7330.459269,
+				298607.372421
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256690975,
+				14554.327701901,
+				1115252.719478044,
+				300.147637107,
+				-1282.856380334,
+				52667.332408851,
+				-2.830186062,
+				12.094523324,
+				-490.863180455
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "233a08bd0a9a009b7f15b323734aa61800abf7c875a78aacf321ee2e7ab7a83a",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3689,
+			"webp": 5156
+		},
+		"1000": {
+			"avif": 10375,
+			"webp": 14742
+		},
+		"1600": {
+			"avif": 36623,
+			"webp": 47266
+		}
+	},
+	"totalBytes": 117851,
+	"town": "tulum",
+	"title": "Wamai",
+	"freshness": "expired",
+	"priceFrom": 2600000
+}

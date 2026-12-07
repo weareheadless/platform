@@ -1,0 +1,118 @@
+{
+	"slug": "listing/eden",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.070042,
+			20.636176
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.867911,
+				1498842.310264,
+				1715.258386,
+				-7351.3627,
+				301551.634233
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253163321,
+				14595.811311769,
+				1101447.99388544,
+				300.148207452,
+				-1286.519967808,
+				53182.76156838,
+				-2.830184277,
+				12.128992022,
+				-495.720277919
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "421706aa2015e5545de45692f1cc1f4008ccdbc3fafe28fe306a00530edecb0e",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 8131,
+			"webp": 11288
+		},
+		"1000": {
+			"avif": 20330,
+			"webp": 29554
+		},
+		"1600": {
+			"avif": 65463,
+			"webp": 81520
+		}
+	},
+	"totalBytes": 216286,
+	"town": "playa-del-carmen",
+	"title": "Eden",
+	"freshness": "expired",
+	"priceFrom": 4400000
+}

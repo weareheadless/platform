@@ -1,0 +1,118 @@
+{
+	"slug": "listing/magia-102g",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.069429,
+			20.628709
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.627807,
+				1498872.541749,
+				1715.258386,
+				-7351.001953,
+				301488.246925
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253223346,
+				14595.095393142,
+				1101561.887973647,
+				300.148197751,
+				-1286.4567435,
+				53171.665797812,
+				-2.830184307,
+				12.128397165,
+				-495.615704919
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.65,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "70be0b59ff49225fb505d67bf6305fa6e77dfada7ce676eb9f05eb314b7ea4f2",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7116,
+			"webp": 10444
+		},
+		"1000": {
+			"avif": 19529,
+			"webp": 28488
+		},
+		"1600": {
+			"avif": 61352,
+			"webp": 76760
+		}
+	},
+	"totalBytes": 203689,
+	"town": "playa-del-carmen",
+	"title": "Magia 102G",
+	"freshness": "fresh",
+	"priceFrom": 319000
+}

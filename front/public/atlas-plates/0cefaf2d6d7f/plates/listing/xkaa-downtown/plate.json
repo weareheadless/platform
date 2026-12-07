@@ -1,0 +1,118 @@
+{
+	"slug": "listing/xkaa-downtown",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.071439,
+			20.636755
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.886517,
+				1498864.758574,
+				1715.258386,
+				-7351.390654,
+				301558.860778
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253158666,
+				14595.866788798,
+				1101460.903431363,
+				300.148208204,
+				-1286.524867103,
+				53184.026418098,
+				-2.830184274,
+				12.129038118,
+				-495.732200504
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "024aed1dc64df69b59643b3851a4c19f3909586b3cde1636fd173d2001407873",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7762,
+			"webp": 11382
+		},
+		"1000": {
+			"avif": 20279,
+			"webp": 29936
+		},
+		"1600": {
+			"avif": 67076,
+			"webp": 81252
+		}
+	},
+	"totalBytes": 217687,
+	"town": "playa-del-carmen",
+	"title": "Xkaa Downtown",
+	"freshness": "stale",
+	"priceFrom": 2592000
+}

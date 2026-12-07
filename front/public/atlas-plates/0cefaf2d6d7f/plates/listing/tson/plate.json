@@ -1,0 +1,118 @@
+{
+	"slug": "listing/tson",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.471437,
+			20.19959
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.008177,
+				1508629.916094,
+				1715.258386,
+				-7330.538935,
+				298609.994604
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256677332,
+				14554.485799412,
+				1115117.951911064,
+				300.14763931,
+				-1282.870342891,
+				52667.792104297,
+				-2.830186055,
+				12.094654687,
+				-490.867503439
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "3e2edad3a6a33ce0b28aaf4db4c135b99bf3a1cc5a09bf3e017fcdd902c467cc",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4223,
+			"webp": 5608
+		},
+		"1000": {
+			"avif": 10920,
+			"webp": 16008
+		},
+		"1600": {
+			"avif": 36836,
+			"webp": 47890
+		}
+	},
+	"totalBytes": 121485,
+	"town": "tulum",
+	"title": "TsOn",
+	"freshness": "expired",
+	"priceFrom": 2358700
+}

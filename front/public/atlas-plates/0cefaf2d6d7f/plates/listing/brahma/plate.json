@@ -1,0 +1,118 @@
+{
+	"slug": "listing/brahma",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.455428,
+			20.197165
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.932197,
+				1508349.29252,
+				1715.258386,
+				-7330.424777,
+				298562.452231
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256696873,
+				14554.259251553,
+				1114900.085823759,
+				300.14763615,
+				-1282.850335063,
+				52659.471596838,
+				-2.830186065,
+				12.094466448,
+				-490.789063436
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.15,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "0c7352a642f95973c32fefe37a28e21d5974a46e9a7f8995637e1c6ff25e6033",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4556,
+			"webp": 6476
+		},
+		"1000": {
+			"avif": 11811,
+			"webp": 18078
+		},
+		"1600": {
+			"avif": 41429,
+			"webp": 52404
+		}
+	},
+	"totalBytes": 134754,
+	"town": "tulum",
+	"title": "Brahma",
+	"freshness": "stale",
+	"priceFrom": null
+}

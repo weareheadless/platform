@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kataleya",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.454707,
+			20.1998
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.01476,
+				1508321.517149,
+				1715.258386,
+				-7330.548825,
+				298583.038265
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256675644,
+				14554.505427275,
+				1114845.140092934,
+				300.147639587,
+				-1282.872076347,
+				52663.075205044,
+				-2.830186054,
+				12.094670995,
+				-490.823024871
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.15,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "ffb94dd013b24b7055c3f88ba22348728b02095cace09b1b5aea2226a6882496",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4580,
+			"webp": 6546
+		},
+		"1000": {
+			"avif": 12259,
+			"webp": 18412
+		},
+		"1600": {
+			"avif": 42126,
+			"webp": 53440
+		}
+	},
+	"totalBytes": 137363,
+	"town": "tulum",
+	"title": "Kataleya",
+	"freshness": "expired",
+	"priceFrom": 336000
+}

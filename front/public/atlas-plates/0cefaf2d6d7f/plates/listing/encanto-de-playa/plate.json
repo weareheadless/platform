@@ -1,0 +1,118 @@
+{
+	"slug": "listing/encanto-de-playa",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.094735,
+			20.621961
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.410912,
+				1499374.775173,
+				1715.258386,
+				-7350.676074,
+				301475.326942
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253277585,
+				14594.448672822,
+				1102081.160867113,
+				300.148188983,
+				-1286.399630199,
+				53169.401522761,
+				-2.830184335,
+				12.127859805,
+				-495.594401605
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.67,
+			"altitude": 46.65,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "23d7c7c596e264d7547ab80b80392127ab64da129eb5c57d944f043e9be6e3ce",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7205,
+			"webp": 10408
+		},
+		"1000": {
+			"avif": 18284,
+			"webp": 26880
+		},
+		"1600": {
+			"avif": 60110,
+			"webp": 75124
+		}
+	},
+	"totalBytes": 198011,
+	"town": "playa-del-carmen",
+	"title": "Encanto de Playa",
+	"freshness": "fresh",
+	"priceFrom": 2644488
+}

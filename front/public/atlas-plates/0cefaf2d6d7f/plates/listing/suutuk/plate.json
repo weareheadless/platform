@@ -1,0 +1,118 @@
+{
+	"slug": "listing/suutuk",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.096136,
+			20.623992
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.47619,
+				1499389.210576,
+				1715.258386,
+				-7350.774153,
+				301494.683343
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253261254,
+				14594.643314218,
+				1102070.047863823,
+				300.148191621,
+				-1286.416819414,
+				53172.789683108,
+				-2.830184326,
+				12.128021533,
+				-495.626335349
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.66,
+			"altitude": 46.65,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "7b5b6edb8ac8a2d480af89a4680ea635756ce8d63520b020dc755cc5fffec0e9",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7845,
+			"webp": 10572
+		},
+		"1000": {
+			"avif": 18734,
+			"webp": 27204
+		},
+		"1600": {
+			"avif": 61200,
+			"webp": 76012
+		}
+	},
+	"totalBytes": 201567,
+	"town": "playa-del-carmen",
+	"title": "Suutuk",
+	"freshness": "fresh",
+	"priceFrom": 3200000
+}

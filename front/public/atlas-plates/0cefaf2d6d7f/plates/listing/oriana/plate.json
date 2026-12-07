@@ -1,0 +1,118 @@
+{
+	"slug": "listing/oriana",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.475604,
+			20.195487
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.879658,
+				1508729.060193,
+				1715.258386,
+				-7330.345839,
+				298583.170316
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256710397,
+				14554.102596814,
+				1115252.498297826,
+				300.147633966,
+				-1282.836499923,
+				52663.096151104,
+				-2.830186072,
+				12.094336284,
+				-490.823252018
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "289e7b9f7fde2d9c303c89ede5e07b8fb89511615b955ea0fc2c3bdecaa3fec1",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3921,
+			"webp": 5422
+		},
+		"1000": {
+			"avif": 10547,
+			"webp": 15160
+		},
+		"1600": {
+			"avif": 36078,
+			"webp": 46306
+		}
+	},
+	"totalBytes": 117434,
+	"town": "tulum",
+	"title": "Oriana",
+	"freshness": "stale",
+	"priceFrom": 2991093
+}

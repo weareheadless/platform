@@ -1,0 +1,118 @@
+{
+	"slug": "listing/laurel",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-86.959153,
+			20.491952
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4888.249305,
+				1497606.192707,
+				1715.258386,
+				-7344.423405,
+				300158.986796
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.254323052,
+				14582.039987924,
+				1102050.03213517,
+				300.14801995,
+				-1285.303784169,
+				52938.992883804,
+				-2.830184864,
+				12.11754943,
+				-493.422717354
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.84,
+			"altitude": 46.79,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "5b72526cb9acc648a6fdeae69d1b045026e61c1c6ea35177986f19227e0d249a",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 5991,
+			"webp": 7794
+		},
+		"1000": {
+			"avif": 13844,
+			"webp": 21044
+		},
+		"1600": {
+			"avif": 48462,
+			"webp": 65066
+		}
+	},
+	"totalBytes": 162201,
+	"town": "cozumel",
+	"title": "Laurel",
+	"freshness": "fresh",
+	"priceFrom": 6800000
+}

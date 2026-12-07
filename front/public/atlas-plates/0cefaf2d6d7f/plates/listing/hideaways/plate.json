@@ -1,0 +1,118 @@
+{
+	"slug": "listing/hideaways",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.457836,
+			20.174818
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.232603,
+				1508516.652746,
+				1715.258386,
+				-7329.373662,
+				298381.562983
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256877019,
+				14552.17328573,
+				1115306.194172198,
+				300.147607026,
+				-1282.666110415,
+				52627.807168322,
+				-2.830186156,
+				12.092733223,
+				-490.490643109
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.15,
+			"altitude": 47.08,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "3a47afb2532fbec972a36786970f9bd37a159d4c5c097833bc7992967a8414d7",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4772,
+			"webp": 6326
+		},
+		"1000": {
+			"avif": 11683,
+			"webp": 18280
+		},
+		"1600": {
+			"avif": 39680,
+			"webp": 52300
+		}
+	},
+	"totalBytes": 133041,
+	"town": "tulum",
+	"title": "Hideaways",
+	"freshness": "stale",
+	"priceFrom": null
+}

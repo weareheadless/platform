@@ -1,0 +1,118 @@
+{
+	"slug": "listing/muunek",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.469791,
+			20.205191
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.183711,
+				1508568.815126,
+				1715.258386,
+				-7330.802668,
+				298653.562444
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256632187,
+				14555.009185114,
+				1114999.34810094,
+				300.147646613,
+				-1282.916566265,
+				52675.418708409,
+				-2.830186032,
+				12.095089567,
+				-490.939378565
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "274d1fec057f70eed49975be6eb5e3dcc103ffde4ef5dab667fac3f49b7c8245",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3991,
+			"webp": 5664
+		},
+		"1000": {
+			"avif": 11034,
+			"webp": 16262
+		},
+		"1600": {
+			"avif": 38202,
+			"webp": 49666
+		}
+	},
+	"totalBytes": 124819,
+	"town": "tulum",
+	"title": "Muunek",
+	"freshness": "fresh",
+	"priceFrom": 2722884.4
+}

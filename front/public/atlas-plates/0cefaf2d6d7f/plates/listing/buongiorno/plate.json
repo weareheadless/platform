@@ -1,0 +1,118 @@
+{
+	"slug": "listing/buongiorno",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.459724,
+			20.199617
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.009032,
+				1508414.662163,
+				1715.258386,
+				-7330.54022,
+				298590.130064
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256677116,
+				14554.488349814,
+				1114928.922341168,
+				300.14763935,
+				-1282.870568132,
+				52664.31608066,
+				-2.830186055,
+				12.094656806,
+				-490.834726731
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.15,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "5da304497968c20dba6df9e412464066ba6dc606f8107c49d33240dec818b05e",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4553,
+			"webp": 6138
+		},
+		"1000": {
+			"avif": 11674,
+			"webp": 17770
+		},
+		"1600": {
+			"avif": 40133,
+			"webp": 50712
+		}
+	},
+	"totalBytes": 130980,
+	"town": "tulum",
+	"title": "BuonGiorno",
+	"freshness": "expired",
+	"priceFrom": 119809
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "listing/adhonai",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.477369,
+			20.19218
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.776077,
+				1508779.692952,
+				1715.258386,
+				-7330.190213,
+				298558.812438
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256737048,
+				14553.793751707,
+				1115335.279270004,
+				300.147629653,
+				-1282.809223908,
+				52658.832184748,
+				-2.830186085,
+				12.094079666,
+				-490.783068472
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.06,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "22891014ed783dc8b61881d18e84c22b52ec934ddbd624d029fc4aa297973703",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3709,
+			"webp": 5256
+		},
+		"1000": {
+			"avif": 10327,
+			"webp": 14890
+		},
+		"1600": {
+			"avif": 35394,
+			"webp": 45686
+		}
+	},
+	"totalBytes": 115262,
+	"town": "tulum",
+	"title": "Adhonai",
+	"freshness": "fresh",
+	"priceFrom": 4725000
+}

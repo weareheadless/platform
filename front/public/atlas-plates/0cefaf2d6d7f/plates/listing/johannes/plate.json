@@ -1,0 +1,118 @@
+{
+	"slug": "listing/johannes",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.06726,
+			20.638353
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.937915,
+				1498779.122,
+				1715.258386,
+				-7351.467879,
+				301565.032981
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253145824,
+				14596.02004383,
+				1101367.122569072,
+				300.148210282,
+				-1286.538401378,
+				53185.107290822,
+				-2.830184268,
+				12.129165458,
+				-495.742381184
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "4c1050d22025824a840cc83f86dbb8f22bd468e10814eaa4c7c06402ffad3932",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7719,
+			"webp": 11070
+		},
+		"1000": {
+			"avif": 19672,
+			"webp": 29026
+		},
+		"1600": {
+			"avif": 63771,
+			"webp": 77786
+		}
+	},
+	"totalBytes": 209044,
+	"town": "playa-del-carmen",
+	"title": "Johannes",
+	"freshness": "expired",
+	"priceFrom": 3000000
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "listing/abund",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.070373,
+			20.636363
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.873918,
+				1498847.354688,
+				1715.258386,
+				-7351.371726,
+				301553.761821
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253161827,
+				14595.829225316,
+				1101450.22999121,
+				300.148207703,
+				-1286.521549794,
+				53183.133967562,
+				-2.830184276,
+				12.129006907,
+				-495.723788063
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "c012f6212421459b43d0b08fe88d15b99c6f6b30dbee80aa991b4f6af6b9f4be",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7885,
+			"webp": 11108
+		},
+		"1000": {
+			"avif": 19726,
+			"webp": 29476
+		},
+		"1600": {
+			"avif": 64627,
+			"webp": 79922
+		}
+	},
+	"totalBytes": 212744,
+	"town": "playa-del-carmen",
+	"title": "Abund",
+	"freshness": "fresh",
+	"priceFrom": 7174440
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "town/chemuyil",
+	"class": "town",
+	"camera": {
+		"center": [
+			-87.384607,
+			20.360629
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.791338,
+				4884.679549,
+				1506144.931727,
+				1715.269928,
+				-7339.059973,
+				299816.062526
+			],
+			"validRadiusDeg": 0.0025,
+			"samples": 121,
+			"maxResidualPx": 1.5,
+			"rmsResidualPx": 0.6
+		},
+		"homography": {
+			"matrix": [
+				16100.255380004,
+				14569.603357925,
+				1111068.216600562,
+				300.147849065,
+				-1284.20545548,
+				52875.524246778,
+				-2.830185398,
+				12.107215844,
+				-492.825163312
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.26,
+			"altitude": 46.9,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "743e110a241a9b2119b85757fc8780f8a0c7126569c36b5b128db85bbb792aa0",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 2848,
+			"webp": 3886
+		},
+		"1000": {
+			"avif": 8522,
+			"webp": 13018
+		},
+		"1600": {
+			"avif": 30033,
+			"webp": 43210
+		}
+	},
+	"totalBytes": 101517,
+	"town": "chemuyil",
+	"townName": "Chemuyil",
+	"listings": 1,
+	"listingsWithCoords": 1
+}

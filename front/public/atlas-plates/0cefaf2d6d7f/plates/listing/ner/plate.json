@@ -1,0 +1,8 @@
+{
+	"slug": "listing/ner",
+	"class": "listing",
+	"fallback": "town/tankah",
+	"reason": "no coordinates",
+	"town": "tankah",
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare"
+}

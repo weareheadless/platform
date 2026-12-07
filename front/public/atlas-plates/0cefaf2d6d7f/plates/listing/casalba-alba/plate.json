@@ -1,0 +1,118 @@
+{
+	"slug": "listing/casalba-alba",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.478891,
+			20.2181
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.588468,
+				1508664.756903,
+				1715.258386,
+				-7331.410801,
+				298776.099958
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256528132,
+				14556.216042112,
+				1114933.552472266,
+				300.147663427,
+				-1283.023151041,
+				52696.867637986,
+				-2.830185979,
+				12.096092342,
+				-491.141538454
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.03,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "241cd3bc819e3bafb1bc212cd1dc326f4e677e7396efcc987dbd53f63ee374ac",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 5515,
+			"webp": 7514
+		},
+		"1000": {
+			"avif": 15860,
+			"webp": 20842
+		},
+		"1600": {
+			"avif": 48553,
+			"webp": 65666
+		}
+	},
+	"totalBytes": 163950,
+	"town": "tulum",
+	"title": "Casalba - Alba",
+	"freshness": "expired",
+	"priceFrom": 3500000
+}

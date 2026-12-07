@@ -1,0 +1,8 @@
+{
+	"slug": "listing/greenview",
+	"class": "listing",
+	"fallback": "town/tulum-country",
+	"reason": "no coordinates",
+	"town": "tulum-country",
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare"
+}
