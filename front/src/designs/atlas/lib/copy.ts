@@ -6,6 +6,30 @@ import type { Locale } from "./model";
 
 export type Copy = ReturnType<typeof copy>;
 
+/**
+ * Site chrome that arrives from the CMS — menu labels, footer headings, the tagline — is
+ * content in the catalogue's language, not in this file. The design still owns how a
+ * Spanish page reads, so the fixed chrome the design itself sets up is translated here, by
+ * its English value. A label this map does not know is left as the catalogue wrote it.
+ */
+const CHROME_ES: Record<string, string> = {
+	Listings: "Listados",
+	Towns: "Destinos",
+	Pulse: "Pulso",
+	Method: "Método",
+	Map: "Mapa",
+	Index: "Índice",
+	Data: "Datos",
+	"What is measured": "Qué se mide",
+	Freshness: "Vigencia",
+	Currency: "Moneda",
+	Sources: "Fuentes",
+	"How this works": "Cómo funciona",
+	"What is around": "Qué hay alrededor",
+	"Riviera Maya, measured.": "Riviera Maya, medido.",
+	"Every listing, measured.": "Cada listado, medido.",
+};
+
 export function copy(locale: Locale) {
 	const es = locale === "es";
 	const t = (en: string, spanish: string) => (es ? spanish : en);
@@ -15,6 +39,11 @@ export function copy(locale: Locale) {
 		lang: es ? "es" : "en",
 		other: es ? "EN" : "ES",
 		otherName: es ? "English" : "Español",
+		chrome: (value: string | null | undefined): string => {
+			if (!value) return "";
+			const key = value.trim();
+			return es ? (CHROME_ES[key] ?? value) : value;
+		},
 		nav: {
 			listings: t("Listings", "Listados"),
 			towns: t("Towns", "Destinos"),
@@ -22,6 +51,7 @@ export function copy(locale: Locale) {
 			method: t("Method", "Método"),
 			menu: t("Menu", "Menú"),
 			skip: t("Skip to content", "Saltar al contenido"),
+			index: t("Index", "Índice"),
 		},
 		home: {
 			eyebrow: t("Riviera Maya · measured", "Riviera Maya · medido"),
@@ -35,6 +65,7 @@ export function copy(locale: Locale) {
 			median: t("Median asking price", "Precio medio de venta"),
 			fresh: t("Fresh prices", "Precios vigentes"),
 			explore: t("Open the index", "Abrir el índice"),
+			openMap: t("Open the map", "Abrir el mapa"),
 			mapTitle: t("The catalogue, in one view", "El catálogo, en una vista"),
 			mapNote: t("Each beam is a listing. Height is the asking price.", "Cada haz es un listado. La altura es el precio."),
 			marketTitle: t("What the catalogue says", "Lo que dice el catálogo"),
@@ -88,6 +119,7 @@ export function copy(locale: Locale) {
 			previous: t("Previous", "Anterior"),
 			next: t("Next", "Siguiente"),
 			page: t("Page", "Página"),
+			pagination: t("Pagination", "Paginación"),
 			of: t("of", "de"),
 			results: t("results", "resultados"),
 			view: t("View", "Ver"),
@@ -290,7 +322,13 @@ export function copy(locale: Locale) {
 			attribution: t("© OpenStreetMap contributors · Overture Maps Foundation · Foursquare", "© OpenStreetMap contributors · Overture Maps Foundation · Foursquare"),
 			coast: t("Coast", "Costa"),
 			map: t("Map", "Mapa"),
+			title: t("Map", "Mapa"),
+			plateNote: t("Straight-line distances. No routing, no ratings.", "Distancias en línea recta. Sin rutas, sin calificaciones."),
 			nearby: t("nearby", "cercanos"),
+			nearbyChip: t("nearby", "cerca"),
+			nearbyPlaces: t("Nearby places", "Lugares cercanos"),
+			nearbyMore: t("Show all nearby places", "Mostrar todos los lugares cercanos"),
+			nearbyLess: t("Show the nearest only", "Mostrar solo los más cercanos"),
 			open: t("Open listing", "Abrir listado"),
 		},
 		footer: {

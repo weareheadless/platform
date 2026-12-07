@@ -11,6 +11,7 @@ import { parseTimeParam, skyFor, sunFor, type Sky, type SkyState } from "./sun";
 import type { SeaState } from "./sea";
 import { MAP_BASE } from "./map-assets";
 import { formatHash, formatLike, nextReadout, parseHash, READOUTS, seaBand, tickValue, type Readout } from "./instrument";
+import { initPoiOverlay } from "./poi-overlay";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 type MapPayload = {
@@ -19,6 +20,7 @@ type MapPayload = {
 	mode: "home" | "listings" | "town" | "listing";
 	center: [number, number] | null;
 	zoom: number | null;
+	pitch: number | null;
 	points: [number, number, number | null, string, string, string, string, number][];
 	towns: Town[];
 	homeTown: Town | null;
@@ -46,6 +48,11 @@ type MapPayload = {
 		dev: [number, number] | null;
 		devSlug: string | null;
 		pois: { lng: number; lat: number; label: string }[];
+	} | null;
+	nearby: {
+		dev: [number, number];
+		name: string;
+		pois: { lng: number; lat: number; name: string | null; category: string; meters: number; distance: string; label: string }[];
 	} | null;
 };
 
@@ -1106,24 +1113,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			map.setPitch(phone ? 60 : 66);
 		}
 		if (!payload.explorer.city?.bounds || payload.explorer.dev) map.jumpTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, bearing: camera.bearing });
-		const dev = payload.explorer.dev;
-		const pois = payload.explorer.pois ?? [];
+		// The selected development's places are drawn by the DOM overlay (lib/poi-overlay.ts):
+		// a chip has a box a script can measure and an ivory ground that fixes its contrast.
 		requestAnimationFrame(() => map.resize());
-		if (!dev || !pois.length || map.getSource("explore-pois")) return;
-		const lines = pois.map((poi) => ({
-			type: "Feature" as const,
-			properties: { label: poi.label },
-			geometry: { type: "LineString" as const, coordinates: [dev, [poi.lng, poi.lat]] },
-		}));
-		const dots = pois.map((poi) => ({
-			type: "Feature" as const,
-			properties: { label: poi.label },
-			geometry: { type: "Point" as const, coordinates: [poi.lng, poi.lat] },
-		}));
-		map.addSource("explore-pois", { type: "geojson", data: { type: "FeatureCollection", features: [...lines, ...dots] } });
-		map.addLayer({ id: "explore-poi-line", type: "line", source: "explore-pois", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": sky.beams.coral, "line-width": 1, "line-dasharray": [2, 3], "line-opacity": 0.85 } });
-		map.addLayer({ id: "explore-poi-dot", type: "circle", source: "explore-pois", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 3, "circle-color": sky.beams.ink, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1 } });
-		map.addLayer({ id: "explore-poi-label", type: "symbol", source: "explore-pois", filter: ["==", ["geometry-type"], "Point"], layout: { "text-field": ["get", "label"], "text-font": ["costa-mono"], "text-size": 10, "text-offset": [0, 1.2], "text-anchor": "top" }, paint: { "text-color": sky.beams.ink, "text-halo-color": "#ffffff", "text-halo-width": 1 } });
 	};
 
 	const updateSunHud = (next: Sky) => {
@@ -1319,6 +1311,13 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 					document.querySelector(".ca-explorer")?.classList.add("is-touring");
 					(window as any).__atlasTourStart?.();
 				}
+			}
+			// A selected development's places: the ring, the dots and the chips.
+			if (payload.nearby?.pois?.length) initPoiOverlay(map, root, payload, phone);
+			// ?lat=&lon=: the map page's coordinate. One ease, then still.
+			if (!payload.explorer && payload.center) {
+				map.jumpTo({ center: [payload.center[0], payload.center[1] - 0.004], zoom: Math.max(9, (payload.zoom ?? 15) - 1.2), pitch: 30 });
+				map.easeTo({ center: payload.center, zoom: payload.zoom ?? 15, pitch: payload.pitch ?? 60, duration: 900, essential: true });
 			}
 		}
 

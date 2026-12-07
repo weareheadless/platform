@@ -11,6 +11,11 @@
 			"items": [
 				{
 					"type": "custom",
+					"label": "Map",
+					"url": "/map"
+				},
+				{
+					"type": "custom",
 					"label": "Listings",
 					"url": "/listings"
 				},

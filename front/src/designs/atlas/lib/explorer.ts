@@ -7,11 +7,41 @@
  * area, with a count.
  */
 import { placeOf, poiOf, townsWithListings, type Bundle } from "./data";
-import { deliveryText, formatDistance, priceView, text, type Fx, type Locale, type Listing, type Media, type Units } from "./model";
+import { deliveryText, distanceMeters, formatDistance, poiCategorySingular, priceView, text, type Fx, type Locale, type Listing, type Media, type Units } from "./model";
 import { nearestPoi, poiValue } from "./tour";
 
 export type ExplorerPoint = { lng: number; lat: number; label: string };
 export type ExplorerHood = { key: string; label: string; count: number };
+
+/** A place near the selected development, as the map draws it: name first, distance second. */
+export type NearbyPoi = { lng: number; lat: number; name: string | null; category: string; meters: number; distance: string; label: string };
+
+/**
+ * The nearest published places around a development, from the town's own POI layer.
+ *
+ * The catalogue's name and the straight-line distance are kept as they are. A place whose
+ * name is only its category says the distance alone (`270 m`), never "Beach · 270 m".
+ */
+export function nearbyPois(bundle: Bundle, subject: { lat: number; lng: number; townSlug: string | null }, locale: Locale, limit = 12): NearbyPoi[] {
+	if (!subject.townSlug) return [];
+	const layer = poiOf(bundle, subject.townSlug);
+	if (!layer) return [];
+	const seen = new Set<string>();
+	const rows: NearbyPoi[] = [];
+	for (const point of layer.points) {
+		const category = layer.categories[point[2]] ?? "other";
+		const name = text(point[4]);
+		const meters = distanceMeters(subject.lat, subject.lng, point[1], point[0]);
+		const key = name ? name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : `${category}:${Math.round(meters / 50)}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const categoryName = poiCategorySingular(category, locale);
+		const bare = !name || name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === categoryName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+		const distance = formatDistance(meters, locale);
+		rows.push({ lng: point[0], lat: point[1], name: bare ? null : name, category, meters, distance, label: bare ? distance : `${name} · ${distance}` });
+	}
+	return rows.sort((a, b) => a.meters - b.meters).slice(0, limit);
+}
 
 export type ExplorerCard = {
 	slug: string;
@@ -34,6 +64,7 @@ export type ExplorerCard = {
 	beachPoint: ExplorerPoint | null;
 	cenotePoint: ExplorerPoint | null;
 	pois: ExplorerPoint[];
+	nearby: NearbyPoi[];
 };
 
 export type ExplorerCity = {
@@ -111,6 +142,7 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 		beachPoint: beach?.lng !== undefined && beach?.lat !== undefined ? { lng: beach.lng, lat: beach.lat, label: poiValue(beach, "beach", options.locale) ?? "" } : null,
 		cenotePoint: cenote?.lng !== undefined && cenote?.lat !== undefined ? { lng: cenote.lng, lat: cenote.lat, label: poiValue(cenote, "cenote", options.locale) ?? "" } : null,
 		pois,
+		nearby: listing.lat !== null && listing.lng !== null ? nearbyPois(bundle, { lat: listing.lat, lng: listing.lng, townSlug: listing.townSlug }, options.locale) : [],
 	};
 }
 

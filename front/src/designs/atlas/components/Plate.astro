@@ -1,0 +1,127 @@
+---
+/**
+ * A place, as a still: the pre-rendered plate, and its pins as ordinary HTML.
+ *
+ * No map library, no tiles, no camera: the plate is an image with a fixed aspect, and each pin
+ * is positioned by the plate's own homography (percent of the image). The small script beside
+ * it only moves chips so their labels never overlap; the dots and the page are complete
+ * without it.
+ */
+import { copy as copyFor } from "../lib/copy";
+import { platePercent, plateSrc, srcset, type Plate } from "../lib/plate";
+import { glyphMarkup } from "../lib/glyphs";
+import type { Locale } from "../lib/model";
+
+export type PlatePin = {
+	lng: number;
+	lat: number;
+	label: string;
+	kind: "place" | "poi" | "town" | "listing";
+	category?: string;
+	distance?: string;
+	name?: string | null;
+	href?: string;
+};
+
+interface Props {
+	plate: Plate;
+	pins?: PlatePin[];
+	/** The development the plate is centred on: coral ring and its name. */
+	marker?: { lng: number; lat: number; name: string } | null;
+	locale: Locale;
+	alt: string;
+	class?: string;
+	sizes?: string;
+	eager?: boolean;
+	/** More places than are shown: the control's count and label. */
+	more?: { total: number; shown: number; label: string; rest: string } | null;
+	note?: string | null;
+}
+
+const { plate, pins = [], marker = null, locale, alt, class: className = "", sizes = "(min-width: 1100px) 46vw, 100vw", eager = false, more = null, note = null } = Astro.props;
+const t = copyFor(locale);
+const placed = pins.map((pin) => {
+	const point = platePercent(plate, pin.lng, pin.lat);
+	return { ...pin, x: point.x, y: point.y };
+});
+const markerPoint = marker ? platePercent(plate, marker.lng, marker.lat) : null;
+const total = more?.total ?? placed.length;
+---
+
+<figure class:list={["ca-plate", `ca-plate--${plate.kind}`, className]} data-plate data-plate-set={plate.key} style={`--ca-plate-ratio:${plate.w} / ${plate.h}`}>
+	<picture class="ca-plate__frame">
+		<source type="image/avif" srcset={srcset(plate, "avif")} sizes={sizes} />
+		<source type="image/webp" srcset={srcset(plate, "webp")} sizes={sizes} />
+		<img
+			src={plateSrc(plate, "avif")}
+			alt={alt}
+			width={plate.w}
+			height={plate.h}
+			decoding="async"
+			loading={eager ? "eager" : "lazy"}
+			fetchpriority={eager ? "high" : undefined}
+		/>
+	</picture>
+	<div class="ca-plate__pins" data-plate-pins>
+		{markerPoint && marker && (
+			<span class="ca-pin-marker" data-pin-marker data-pin-x={markerPoint.x} data-pin-y={markerPoint.y} style={`left:${markerPoint.x}%;top:${markerPoint.y}%`}>
+				<span class="ca-pin-marker__ring"></span>
+				<span class="ca-pin-marker__label">{marker.name}</span>
+			</span>
+		)}
+		{placed.map((pin, index) => (
+			<span
+				class:list={["ca-pin", `ca-pin--${pin.kind}`, { "ca-pin--labelled": Boolean(pin.distance || pin.category) }]}
+				data-pin
+				data-pin-x={pin.x}
+				data-pin-y={pin.y}
+				data-pin-index={index}
+				data-pin-category={pin.category}
+				data-pin-name={pin.name ?? ""}
+				data-pin-distance={pin.distance ?? ""}
+				title={pin.distance ? undefined : pin.label}
+				style={`left:${pin.x}%;top:${pin.y}%`}
+				aria-hidden="true"
+			>
+				<span class="ca-pin__dot"></span>
+				{(pin.distance || pin.category) && (
+					<span class="ca-pin__chip">
+						{pin.category && <span class="ca-pin__glyph" set:html={glyphMarkup(pin.category)} />}
+						<span class="ca-pin__label">
+							{pin.name ? (
+								<>
+									<span class="ca-pin__name">{pin.name}</span>
+									<span class="ca-pin__sep">·</span>
+									<span class="ca-pin__dist">{pin.distance}</span>
+								</>
+							) : (
+								<span class="ca-pin__dist">{pin.distance}</span>
+							)}
+						</span>
+					</span>
+				)}
+			</span>
+		))}
+	</div>
+	{more && total > more.shown && (
+		<button
+			class="ca-plate__more"
+			type="button"
+			data-pin-more
+			hidden
+			aria-pressed="false"
+			data-pin-shown={more.shown}
+			data-label-total={more.label}
+			data-label-rest={more.rest}
+			data-label-more={t.map.nearbyMore}
+			data-label-less={t.map.nearbyLess}
+			aria-label={`${t.map.nearbyMore} (${total})`}
+		>{more.label}</button>
+	)}
+	<figcaption class="ca-plate__credit ca-mono">{note ?? plate.attribution}</figcaption>
+</figure>
+
+<script>
+	import { initPlatePins } from "../lib/plate-pins";
+	initPlatePins();
+</script>

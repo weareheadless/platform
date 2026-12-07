@@ -3,18 +3,18 @@ import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { beamPrice, fxOf, mapPoints, type Listing } from "../lib/model";
+import { beamPrice, fxOf, type Listing } from "../lib/model";
 import { localeHref } from "../../router";
-import AtlasMap from "../components/Map.astro";
+import Plate from "../components/Plate.astro";
+import { coastPlate } from "../lib/plate";
 import Row from "../components/Row.astro";
-import type { Marine } from "../lib/sea";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
 const fx = fxOf(data.datasets.get("fx"));
-const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
+const coast = coastPlate();
 
 const query = Astro.url.searchParams;
 const townList = townsWithListings(data);
@@ -55,7 +55,6 @@ const pageParam = Number(query.get("page"));
 const page = Number.isFinite(pageParam) ? Math.min(pages, Math.max(1, Math.trunc(pageParam))) : 1;
 const shown = sorted.slice((page - 1) * pageSize, page * pageSize);
 
-const points = mapPoints(filtered, { units, fx, locale });
 const hrefFor = (patch: Record<string, string | null>) => {
 	const url = new URL(Astro.url);
 	for (const [key, value] of Object.entries(patch)) {
@@ -129,16 +128,18 @@ const stateLabel = (value: string) =>
 		</div>
 	</form>
 
-	<AtlasMap
-		id="listings"
-		points={points}
-		locale={locale}
-		mode="listings"
-		fxFresh={Boolean(fx?.fresh)}
-		caption={t.listings.mapNote}
-		marine={marine}
-		seaTown={town ?? townList[0]?.slug ?? null}
-	/>
+	{coast ? (
+		<div class="ca-plate-wrap ca-plate-wrap--index">
+			<Plate
+				plate={coast}
+				pins={shown.filter((listing) => listing.lat !== null && listing.lng !== null).map((listing) => ({ lng: listing.lng!, lat: listing.lat!, label: listing.title, kind: "listing" as const }))}
+				locale={locale}
+				alt={t.listings.title}
+				sizes="(min-width: 1100px) 92vw, 100vw"
+			/>
+			<p class="ca-plate-link ca-mono"><a href={localeHref("/map", locale)}>{t.map.open} ↗</a></p>
+		</div>
+	) : null}
 
 	<section class="ca-wrap ca-results">
 		<div class="ca-results__head">

@@ -26,6 +26,7 @@ interface Props {
 	fxFresh?: boolean;
 	center?: [number, number] | null;
 	zoom?: number | null;
+	pitch?: number | null;
 	// Home tour
 	tour?: TourStop[];
 	title?: string;
@@ -44,6 +45,16 @@ interface Props {
 		devSlug: string | null;
 		pois: { lng: number; lat: number; label: string }[];
 	} | null;
+	/**
+	 * A selected development and the places around it: the coral ring and its name, a filled
+	 * dot with an ivory halo and a name · distance chip for each nearby place, and a hairline
+	 * from the development to each. Six by default; the control reveals the rest.
+	 */
+	nearby?: {
+		dev: [number, number];
+		name: string;
+		pois: import("../lib/explorer").NearbyPoi[];
+	} | null;
 }
 
 const {
@@ -57,6 +68,7 @@ const {
 	fxFresh = true,
 	center = null,
 	zoom = null,
+	pitch = null,
 	tour = [],
 	title = "",
 	tagline = "",
@@ -66,6 +78,7 @@ const {
 	seaTown = null,
 	units = "usd",
 	explorer = null,
+	nearby = null,
 } = Astro.props;
 const t = copyFor(locale);
 const priced = points.filter((point) => point.price !== null).length;
@@ -149,6 +162,7 @@ const payload = {
 	mode,
 	center,
 	zoom,
+	pitch,
 	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0]),
 	towns,
 	homeTown,
@@ -161,6 +175,7 @@ const payload = {
 	debugSea,
 	zoom: debugZoom ?? zoom,
 	explorer,
+	nearby,
 	sunPlace,
 	sea,
 	seaAttribution,
@@ -218,10 +233,17 @@ const rail = [
 	data-map-mode={mode}
 	data-map-id={id}
 	data-poi-url={poiUrl ?? undefined}
+	data-poi-overlay={nearby && nearby.pois.length ? "1" : undefined}
 >
 	<canvas class="ca-map__canvas" aria-hidden="true" data-map-canvas></canvas>
 	<div class="ca-map__mount" data-map-mount aria-hidden="true"></div>
 	<div class="ca-map__beams-layer" aria-hidden="true"></div>
+	{nearby && nearby.pois.length > 0 && (
+		<div class="ca-pois-overlay" data-pois aria-hidden="true">
+			<svg class="ca-pois-overlay__links" data-poi-links aria-hidden="true"></svg>
+			<div class="ca-pois-overlay__layer" data-poi-layer></div>
+		</div>
+	)}
 	<div class="ca-map__fog" aria-hidden="true"></div>
 	<div class="ca-veil" data-readout-veil aria-hidden="true"></div>
 	<div class="ca-map__dots" aria-hidden="true"></div>
@@ -369,6 +391,21 @@ const rail = [
 			© OpenStreetMap · Overture · Foursquare{seaAttribution ? " · NOAA" : ""}
 		</span>
 	</div>
+
+	{nearby && nearby.pois.length > 6 && (
+		<button
+			class="ca-pois-more"
+			type="button"
+			data-poi-more
+			hidden
+			aria-pressed="false"
+			data-label-total={`${nearby.pois.length} ${t.map.nearbyChip}`}
+			data-label-rest={`${nearby.pois.length - 6} ${t.map.nearbyChip}`}
+			data-label-more={t.map.nearbyMore}
+			data-label-less={t.map.nearbyLess}
+			aria-label={`${t.map.nearbyMore} (${nearby.pois.length})`}
+		>{nearby.pois.length} {t.map.nearbyChip}</button>
+	)}
 
 	<script type="application/json" data-map-data set:html={JSON.stringify(payload)}></script>
 	<script is:inline>

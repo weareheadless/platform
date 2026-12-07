@@ -3,11 +3,11 @@ import Base from "../../../layouts/Base.astro";
 import { placeOf, poiOf } from "../lib/data";
 import { alternatesFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { buyAreaNote, convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, mapPoints, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
+import { buyAreaNote, convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
 import { localeHref } from "../../router";
-import AtlasMap from "../components/Map.astro";
+import Plate from "../components/Plate.astro";
+import { plateFor } from "../lib/plate";
 import Row from "../components/Row.astro";
-import type { Marine } from "../lib/sea";
 
 interface Props {
 	slug: string;
@@ -19,7 +19,6 @@ interface Props {
 
 const { slug, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
-const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 const place = placeOf(data, slug);
 const listings = data.listings.filter((listing) => listing.townSlug === slug);
 const poi = poiOf(data, slug);
@@ -49,8 +48,11 @@ const typologies = Object.entries(facts?.price_per_sqm_usd?.by_typology ?? {})
 	.slice(0, 6);
 const newThisWeek = facts?.new_this_week ?? [];
 const changedThisWeek = facts?.changed_this_week ?? [];
-const points = mapPoints(listings, { units, fx, locale });
-const poiUrl = poi ? `/atlas-map/poi/${slug}.json` : null;
+// The town as a still: its own plate, with one dot per published listing.
+const plate = plateFor("town", slug);
+const pins = listings
+	.filter((listing) => listing.lat !== null && listing.lng !== null)
+	.map((listing) => ({ lng: listing.lng!, lat: listing.lat!, label: listing.title, kind: "listing" as const, href: localeHref(`/listings/${listing.slug}`, locale) }));
 const categoryCounts = poi
 	? poi.categories.map((category, index) => ({ category, n: poi.points.filter((point) => point[2] === index).length })).filter((row) => row.n > 0)
 	: [];
@@ -203,7 +205,14 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 				<p class="ca-mono">{t.towns.aroundNote}</p>
 			</div>
 		</div>
-		<AtlasMap id={`town-${slug}`} points={points} locale={locale} mode="town" poi={poi} poiUrl={poiUrl} fxFresh={Boolean(fx?.fresh)} caption={poi?.attribution} marine={marine} seaTown={slug} units={units} />
+		{plate ? (
+			<div class="ca-plate-wrap">
+				<Plate plate={plate} pins={pins} locale={locale} alt={place?.title ?? slug} sizes="(min-width: 1100px) 92vw, 100vw" note={poi?.attribution ?? plate.attribution} />
+				<p class="ca-plate-link ca-mono"><a href={`${localeHref("/map", locale)}?city=${slug}`}>{t.map.open} ↗</a></p>
+			</div>
+		) : (
+			<p class="ca-wrap ca-mono">{t.towns.noPoiMap}</p>
+		)}
 		<div class="ca-wrap">
 			{poi ? (
 				<>

@@ -72,7 +72,7 @@ const hrefFor = (patch: Record<string, string | null>) => {
 			<p class="ca-empty">{t.pulse.empty}</p>
 		)}
 		{pages > 1 && (
-			<nav class="ca-pager" aria-label="Pagination">
+			<nav class="ca-pager" aria-label={t.common.pagination}>
 				{page > 1 ? <a class="ca-btn ca-btn--ghost" href={hrefFor({ page: String(page - 1) })}>{t.common.previous}</a> : <span></span>}
 				<span class="ca-mono">{t.common.page} {page} {t.common.of} {pages}</span>
 				{page < pages ? <a class="ca-btn ca-btn--ghost" href={hrefFor({ page: String(page + 1) })}>{t.common.next}</a> : <span></span>}

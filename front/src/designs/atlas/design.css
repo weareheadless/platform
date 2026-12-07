@@ -609,6 +609,8 @@ html[data-design="atlas"] .ca-gallery__item { aspect-ratio: 1 / 1; overflow: hid
 html[data-design="atlas"] .ca-gallery__item img { width: 100%; height: 100%; object-fit: cover; }
 html[data-design="atlas"] .ca-prose { max-width: 64ch; font-size: 16px; line-height: 1.6; color: var(--ca-ink); }
 html[data-design="atlas"] .ca-prose p + p { margin-top: 0.9em; }
+/* The Overview renders one <p class="ca-prose"> per paragraph, so spacing is between siblings. */
+html[data-design="atlas"] .ca-prose + .ca-prose { margin-top: 0.9em; }
 html[data-design="atlas"] .ca-brochure { display: none; }
 html[data-design="atlas"] .ca-brochure form { display: grid; gap: 10px; margin-top: 14px; }
 
@@ -1067,8 +1069,10 @@ html[data-design="atlas"] .ca-listing-state i {
 	overflow-wrap: anywhere;
 }
 [data-design="atlas"] .ca-listing-map {
-	position: relative;
-	min-height: 560px;
+	position: sticky;
+	top: calc(var(--ca-head-h) + 12px);
+	align-self: start;
+	min-height: 0;
 	background: var(--ca-ivory);
 }
 [data-design="atlas"] .ca-listing-map .ca-map {
@@ -1247,7 +1251,8 @@ html[data-design="atlas"] .ca-listing-hero__copy {
 	[data-design="atlas"] .ca-listing-map {
 	order: -1;
 	min-height: 0;
-	height: 320px;
+	height: auto;
+	position: static;
 }
 [data-design="atlas"] .ca-listing-gallery__item {
 	flex-basis: 84vw;
@@ -1586,3 +1591,159 @@ html[data-design="atlas"] body:has(.ca-map--night) .ca-card__nopin { color: #e9a
 	html[data-design="atlas"] .ca-card__link { grid-template-columns: 72px minmax(0, 1fr); }
 }
 
+
+/* ---------- the selected development and its places ---------- */
+
+/* A chip is a real box: ivory ground, ink label, one hairline border. The dot is filled ink
+   with an ivory halo, so it reads over sea, sand and jungle alike. */
+html[data-design="atlas"] .ca-pois-overlay { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+html[data-design="atlas"] .ca-pois-overlay__layer { position: absolute; inset: 0; }
+html[data-design="atlas"] .ca-pois-overlay__links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+html[data-design="atlas"] .ca-poi-link { stroke: var(--ca-coral); stroke-width: 1; stroke-opacity: 0.55; fill: none; }
+html[data-design="atlas"] .ca-poi,
+html[data-design="atlas"] .ca-poi-dev { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+html[data-design="atlas"] .ca-poi__dot {
+	position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%;
+	background: var(--ca-ink); box-shadow: 0 0 0 2px var(--ca-ivory), 0 0 0 3px rgba(20, 20, 19, 0.16);
+}
+html[data-design="atlas"] .ca-poi__chip {
+	position: absolute; display: inline-flex; align-items: center; gap: 5px;
+	max-width: 216px; padding: 2px 6px 2px 5px;
+	background: var(--ca-ivory); color: var(--ca-ink);
+	border: 1px solid rgba(20, 20, 19, 0.24); border-radius: 2px;
+	font-family: var(--ca-mono); font-size: 10px; line-height: 1.35; letter-spacing: 0.01em;
+	white-space: nowrap; user-select: none;
+	box-shadow: 0 1px 2px rgba(20, 20, 19, 0.1);
+}
+html[data-design="atlas"] .ca-poi__glyph { display: block; flex: none; color: var(--ca-coral-ink); }
+html[data-design="atlas"] .ca-poi__glyph svg { display: block; width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+html[data-design="atlas"] .ca-poi__label { display: flex; gap: 3px; min-width: 0; align-items: baseline; }
+html[data-design="atlas"] .ca-poi__name { overflow: hidden; text-overflow: ellipsis; }
+html[data-design="atlas"] .ca-poi__sep { color: var(--ca-ink-soft); }
+html[data-design="atlas"] .ca-poi__dist { flex: none; color: var(--ca-ink-soft); font-variant-numeric: tabular-nums; }
+html[data-design="atlas"] .ca-poi-dev__ring {
+	position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%;
+	border: 2px solid var(--ca-coral); box-shadow: 0 0 0 3px rgba(246, 241, 231, 0.9), inset 0 0 0 2px rgba(246, 241, 231, 0.9);
+	background: var(--ca-coral);
+}
+html[data-design="atlas"] .ca-poi-dev__label {
+	position: absolute; max-width: 210px; padding: 2px 7px;
+	background: var(--ca-ink); color: var(--ca-ivory); border-radius: 2px;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none;
+}
+html[data-design="atlas"] .ca-pois-more {
+	position: absolute; left: 16px; bottom: 16px; z-index: 8; pointer-events: auto;
+	padding: 5px 9px; background: var(--ca-ivory); color: var(--ca-ink);
+	border: 1px solid var(--ca-ink); border-radius: 0; cursor: pointer;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+html[data-design="atlas"] .ca-pois-more:hover { background: var(--ca-coral); border-color: var(--ca-coral); color: var(--ca-ink); }
+html[data-design="atlas"] .ca-pois-more[aria-pressed="true"] { background: var(--ca-ink); color: var(--ca-ivory); }
+html[data-design="atlas"] .ca-map--explorer .ca-pois-more { left: 436px; }
+/* The listing map keeps its legend at the bottom-left; the control sits above it. */
+html[data-design="atlas"] .ca-map--listing .ca-pois-more { bottom: 52px; }
+html[data-design="atlas"] .ca-map--night .ca-poi__chip { background: var(--ca-ink); color: var(--ca-ivory); border-color: rgba(246, 241, 231, 0.4); }
+html[data-design="atlas"] .ca-map--night .ca-poi__sep,
+html[data-design="atlas"] .ca-map--night .ca-poi__dist { color: rgba(246, 241, 231, 0.72); }
+html[data-design="atlas"] .ca-map--night .ca-poi__glyph { color: #e9a184; }
+html[data-design="atlas"] .ca-map--night .ca-poi__dot { background: var(--ca-ivory); box-shadow: 0 0 0 2px var(--ca-ink), 0 0 0 3px rgba(246, 241, 231, 0.34); }
+html[data-design="atlas"] .ca-map--night .ca-poi-dev__label { background: var(--ca-ivory); color: var(--ca-ink); }
+html[data-design="atlas"] .ca-map--night .ca-pois-more { background: var(--ca-ink); border-color: rgba(246, 241, 231, 0.5); color: var(--ca-ivory); }
+
+@media (max-width: 860px) {
+	html[data-design="atlas"] .ca-poi__chip { max-width: 168px; font-size: 9.5px; }
+	html[data-design="atlas"] .ca-poi-dev__label { max-width: 150px; font-size: 8.5px; }
+	html[data-design="atlas"] .ca-pois-more,
+	html[data-design="atlas"] .ca-map--explorer .ca-pois-more { left: 10px; bottom: 10px; }
+}
+
+/* ---------- plates: a place as a still, pins as HTML ---------- */
+
+html[data-design="atlas"] .ca-plate { position: relative; margin: 0; background: var(--ca-sand-deep, #e6ddcb); overflow: hidden; }
+html[data-design="atlas"] .ca-plate__frame { display: block; position: relative; aspect-ratio: var(--ca-plate-ratio, 16 / 10); }
+html[data-design="atlas"] .ca-plate__frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html[data-design="atlas"] .ca-plate__pins { position: absolute; inset: 0; pointer-events: none; }
+html[data-design="atlas"] .ca-plate__leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+html[data-design="atlas"] .ca-pin-leader { stroke: var(--ca-coral); stroke-width: 1; stroke-opacity: 0.55; fill: none; }
+html[data-design="atlas"] .ca-pin,
+html[data-design="atlas"] .ca-pin-marker { position: absolute; width: 0; height: 0; }
+html[data-design="atlas"] .ca-pin__dot {
+	position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%;
+	background: var(--ca-ink); box-shadow: 0 0 0 1.5px var(--ca-ivory);
+}
+html[data-design="atlas"] .ca-pin--listing .ca-pin__dot { width: 5px; height: 5px; left: -2.5px; top: -2.5px; box-shadow: 0 0 0 1px rgba(246, 241, 231, 0.9); }
+html[data-design="atlas"] .ca-pin--town .ca-pin__dot { width: 7px; height: 7px; left: -3.5px; top: -3.5px; background: var(--ca-coral); box-shadow: 0 0 0 2px var(--ca-ivory); }
+html[data-design="atlas"] .ca-pin__chip {
+	/* The static default (no script): a chip sits to the right of its dot. The layout pass
+	   moves it with a transform, so placing it never counts as a layout shift. */
+	position: absolute; left: 8px; top: -10px; display: inline-flex; align-items: center; gap: 5px;
+	max-width: 216px; padding: 2px 6px 2px 5px;
+	background: var(--ca-ivory); color: var(--ca-ink);
+	border: 1px solid rgba(20, 20, 19, 0.24); border-radius: 2px;
+	font-family: var(--ca-mono); font-size: 10px; line-height: 1.35; letter-spacing: 0.01em;
+	white-space: nowrap; user-select: none; box-shadow: 0 1px 2px rgba(20, 20, 19, 0.1);
+}
+html[data-design="atlas"] .ca-pin__glyph { display: block; flex: none; color: var(--ca-coral-ink); }
+html[data-design="atlas"] .ca-pin__glyph svg { display: block; width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+html[data-design="atlas"] .ca-pin__label { display: flex; gap: 3px; min-width: 0; align-items: baseline; }
+html[data-design="atlas"] .ca-pin__name { overflow: hidden; text-overflow: ellipsis; }
+html[data-design="atlas"] .ca-pin__sep { color: var(--ca-ink-soft); }
+html[data-design="atlas"] .ca-pin__dist { flex: none; color: var(--ca-ink-soft); font-variant-numeric: tabular-nums; }
+html[data-design="atlas"] .ca-pin-marker__ring {
+	position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%;
+	border: 2px solid var(--ca-coral); background: var(--ca-coral);
+	box-shadow: 0 0 0 3px rgba(246, 241, 231, 0.9), inset 0 0 0 2px rgba(246, 241, 231, 0.9);
+}
+html[data-design="atlas"] .ca-pin-marker__label {
+	position: absolute; max-width: 210px; padding: 2px 7px;
+	background: var(--ca-ink); color: var(--ca-ivory); border-radius: 2px;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none;
+}
+html[data-design="atlas"] .ca-plate__more {
+	position: absolute; left: 12px; bottom: 12px; z-index: 3;
+	padding: 5px 9px; background: var(--ca-ivory); color: var(--ca-ink);
+	border: 1px solid var(--ca-ink); cursor: pointer;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+html[data-design="atlas"] .ca-plate__more:hover { background: var(--ca-coral); border-color: var(--ca-coral); }
+html[data-design="atlas"] .ca-plate__more[aria-pressed="true"] { background: var(--ca-ink); color: var(--ca-ivory); }
+html[data-design="atlas"] .ca-plate__credit {
+	position: absolute; right: 10px; bottom: 8px; z-index: 2;
+	padding: 2px 6px; background: color-mix(in srgb, var(--ca-ivory) 88%, transparent);
+	font-size: 8px; letter-spacing: 0.04em; color: var(--ca-ink-soft); max-width: 62%;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-design="atlas"] .ca-plate-wrap { position: relative; }
+html[data-design="atlas"] .ca-plate-wrap .ca-plate { border-block: 1px solid var(--ca-line); }
+html[data-design="atlas"] .ca-plate-link { padding: 6px 0 0; text-align: right; }
+html[data-design="atlas"] .ca-plate-link a { color: var(--ca-coral-ink); border-bottom: 1px solid var(--ca-coral-ink); padding-bottom: 1px; }
+html[data-design="atlas"] .ca-plate__nopin { position: absolute; left: 12px; top: 12px; background: var(--ca-ivory); padding: 3px 7px; color: var(--ca-coral-ink); }
+
+/* The home hero: the coast as a still, the copy on a paper panel over its lower left. */
+html[data-design="atlas"] .ca-home-hero { position: relative; }
+html[data-design="atlas"] .ca-home-hero__plate .ca-plate__frame { aspect-ratio: 2560 / 1440; }
+html[data-design="atlas"] .ca-home-hero__plate .ca-plate__frame img { object-position: 50% 45%; }
+html[data-design="atlas"] .ca-home-hero__copy {
+	position: absolute; left: clamp(16px, 5vw, 72px); bottom: clamp(16px, 4vw, 48px); z-index: 3;
+	max-width: min(560px, 82vw); padding: 16px 18px;
+	background: color-mix(in srgb, var(--ca-ivory) 92%, transparent);
+	border: 1px solid var(--ca-line);
+}
+html[data-design="atlas"] .ca-home-hero__title { font-size: clamp(26px, 3.4vw, 44px); font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; margin-top: 6px; }
+html[data-design="atlas"] .ca-home-hero__title span { color: var(--ca-ink-soft); }
+html[data-design="atlas"] .ca-home-hero__lead { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--ca-ink-soft); max-width: 46ch; }
+html[data-design="atlas"] .ca-home-hero__actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+html[data-design="atlas"] .ca-home-hero__figures { margin-top: 10px; color: var(--ca-ink-soft); }
+
+@media (max-width: 860px) {
+	html[data-design="atlas"] .ca-home-hero__copy { position: static; max-width: none; border: 0; border-top: 1px solid var(--ca-line); background: var(--ca-ivory); padding: 14px 16px 18px; }
+	html[data-design="atlas"] .ca-pin__chip { max-width: 150px; font-size: 9.5px; }
+	html[data-design="atlas"] .ca-pin-marker__label { max-width: 140px; font-size: 8.5px; }
+	html[data-design="atlas"] .ca-plate__more { left: 8px; bottom: 8px; }
+}
+/* A chip that cannot be placed, and a pin outside the shown count, are drawn but invisible:
+   opacity keeps them out of the layout-shift ledger, where `hidden` would not. */
+html[data-design="atlas"] .ca-pin__chip.is-unplaced,
+html[data-design="atlas"] .ca-pin.is-off { opacity: 0; pointer-events: none; }

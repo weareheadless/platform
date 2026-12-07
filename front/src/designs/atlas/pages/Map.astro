@@ -1,0 +1,209 @@
+---
+/**
+ * The one interactive map.
+ *
+ * This is the only page that loads a map library. It takes a coordinate — `?city=`, `?dev=`,
+ * or `?lat=&lon=&zoom=&pitch=` — and eases the camera there, with the 3D buildings, the price
+ * beams and the selected development's places. Every other page shows a still (Plate.astro).
+ */
+import Base from "../../../layouts/Base.astro";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { formatDate, formatMoney, formatNumber, fxOf, mapPoints, perAreaCurrency, perAreaValue, perSqm } from "../lib/model";
+import { localeHref } from "../../router";
+import AtlasMap from "../components/Map.astro";
+import Photo from "../components/Photo.astro";
+import { cityOfDev, explorerCities } from "../lib/explorer";
+import type { Marine } from "../lib/sea";
+import { getSiteSettings } from "emdash";
+import { resolveSiteIdentity } from "../../../utils/site";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
+const points = mapPoints(data.listings, { units, fx, locale });
+const towns = townsWithListings(data);
+const settings = await getSiteSettings();
+const { siteTitle, siteTagline: rawTagline } = resolveSiteIdentity(settings);
+const siteTagline = t.chrome(rawTagline);
+const cities = explorerCities(data, { fx, units, locale });
+const cityParam = Astro.url.searchParams.get("city");
+const devParam = Astro.url.searchParams.get("dev");
+const hoodParam = Astro.url.searchParams.get("hood");
+const city = cities.find((entry) => entry.slug === cityParam) ?? cityOfDev(cities, devParam);
+const hood = city && hoodParam && city.hoods.some((entry) => entry.key === hoodParam) ? hoodParam : null;
+const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
+const selected = cards.find((card) => card.slug === devParam) ?? null;
+const cityPoints = city ? points.filter((point) => city.cards.some((card) => card.slug === point.slug)) : points;
+const placeBySlug = new Map(towns.map((town) => [town.slug, town.place]));
+const cityStat = (slug: string) => {
+	const place = placeBySlug.get(slug);
+	if (!place) return null;
+	const per = perSqm(place);
+	if (per === null) return null;
+	const value = perAreaValue(per, units, fx);
+	const currency = perAreaCurrency(per, units, fx);
+	return value === null ? null : `${formatMoney(value, currency, locale)} ${units === "usd" ? "/ft²" : "/m²"}`;
+};
+const devHref = (card: { slug: string }) => {
+	const query = new URLSearchParams();
+	if (city) query.set("city", city.slug);
+	if (hood) query.set("hood", hood);
+	query.set("dev", card.slug);
+	return `${localeHref("/map", locale)}?${query.toString()}`;
+};
+const homeHref = localeHref("/map", locale);
+// A coordinate is all the map needs: ?lat=&lon=&zoom=&pitch= eases the camera there.
+const latParam = Number(Astro.url.searchParams.get("lat"));
+const lonParam = Number(Astro.url.searchParams.get("lon"));
+const zoomParam = Number(Astro.url.searchParams.get("zoom")) || null;
+const pitchParam = Number(Astro.url.searchParams.get("pitch")) || null;
+const at: [number, number] | null = Number.isFinite(latParam) && Number.isFinite(lonParam) && latParam !== 0 && lonParam !== 0 ? [lonParam, latParam] : null;
+const figures = {
+	listings: data.listings.length,
+	towns: towns.length,
+	fx: fx ? `USD/MXN ${formatNumber(fx.rates.MXN ?? 0, locale, 4)} · ${formatDate(fx.asOf, locale)}` : null,
+};
+---
+
+<Base
+	title={t.map.title}
+	pageTitle={t.map.title}
+	description={t.explorer.coastNote}
+	lang={locale}
+	alternates={alternatesFor(Astro, locale)}
+>
+	<div class:list={["ca-explorer", { "is-touring": false }]} data-explorer data-city={city?.slug ?? ""} data-dev={selected?.slug ?? ""}>
+		<AtlasMap
+			id="map"
+			points={cityPoints}
+			locale={locale}
+			mode="home"
+			fxFresh={Boolean(fx?.fresh)}
+			caption={t.home.mapNote}
+			marine={marine}
+			seaTown={city?.slug ?? null}
+			units={units}
+			center={at}
+			zoom={at ? (zoomParam ?? 15) : null}
+			pitch={at ? (pitchParam ?? 60) : null}
+			explorer={at ? null : { city: city ? { slug: city.slug, center: city.center, bounds: city.bounds } : null, dev: selected && selected.lng !== null && selected.lat !== null ? [selected.lng, selected.lat] : null, devSlug: selected?.slug ?? null, pois: selected?.pois ?? [] }}
+			nearby={selected && selected.lng !== null && selected.lat !== null && selected.nearby.length > 0 ? { dev: [selected.lng, selected.lat], name: selected.name, pois: selected.nearby } : null}
+		/>
+		<aside class="ca-explore" data-explore aria-label={t.explorer.areas}>
+			<div class="ca-explore__scroll">
+				<header class="ca-explore__head">
+					<h1 class="ca-explore__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
+					{figures && (
+						<p class="ca-mono ca-explore__figures">
+							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
+						</p>
+					)}
+					<ol class="ca-town-index">
+						<li>
+							<a href={homeHref} aria-current={city ? undefined : "page"}>
+								<span class="ca-town-index__name">{t.explorer.all}</span>
+								<span class="ca-town-index__n ca-num">{data.listings.length}</span>
+								<span class="ca-town-index__stat ca-mono" />
+							</a>
+						</li>
+						{cities.map((entry) => (
+							<li>
+								<a href={`${homeHref}?city=${entry.slug}`} aria-current={city?.slug === entry.slug ? "page" : undefined}>
+									<span class="ca-town-index__name">{entry.name}</span>
+									<span class="ca-town-index__n ca-num">{entry.count}</span>
+									<span class="ca-town-index__stat ca-mono">{cityStat(entry.slug) ?? ""}</span>
+								</a>
+							</li>
+						))}
+					</ol>
+				</header>
+				{city ? (
+					<section class="ca-city" aria-label={city.name}>
+						<header class="ca-city__head">
+							<h2 class="ca-city__name">{city.name}</h2>
+							<p class="ca-mono">{city.count} {t.explorer.developments}</p>
+						</header>
+						{city.hoods.length > 1 && (
+							<div class="ca-hoods-wrap">
+								<nav class="ca-hoods" aria-label={t.explorer.neighbourhoods}>
+									<a href={`${homeHref}?city=${city.slug}`} aria-current={hood ? undefined : "page"}>{t.explorer.all}</a>
+									{city.hoods.slice(0, 8).map((entry) => (
+										<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined}>
+											{entry.label}<span>{entry.count}</span>
+										</a>
+									))}
+								</nav>
+								{city.hoods.length > 8 && (
+									<details class="ca-more">
+										<summary class="ca-mono">{t.explorer.moreAreas} ({city.hoods.length - 8})</summary>
+										<nav class="ca-hoods ca-hoods--more" aria-label={t.explorer.moreAreas}>
+											{city.hoods.slice(8).map((entry) => (
+												<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined}>
+													{entry.label}<span>{entry.count}</span>
+												</a>
+											))}
+										</nav>
+									</details>
+								)}
+							</div>
+						)}
+						<ol class="ca-cards">
+							{cards.map((card) => (
+								<li class:list={["ca-card", { "is-selected": selected?.slug === card.slug, "is-unpinned": card.lng === null }]}>
+									<a class="ca-card__link" href={devHref(card)} aria-current={selected?.slug === card.slug ? "true" : undefined} data-dev={card.slug}>
+										<span class="ca-card__photo">
+											{card.hero ? <Photo image={card.hero} width={selected?.slug === card.slug ? 720 : 320} height={selected?.slug === card.slug ? 450 : 200} sizes={selected?.slug === card.slug ? "(max-width: 860px) 92vw, 360px" : "120px"} /> : <span class="ca-card__noimg" aria-hidden="true" />}
+										</span>
+										<span class="ca-card__body">
+											<span class="ca-card__name">{card.name}</span>
+											<span class="ca-card__price ca-num"><span class="ca-card__label">{t.explorer.price}</span>{card.price ?? t.common.statusUnknown}</span>
+											{card.delivery && <span class="ca-card__delivery ca-mono"><span class="ca-card__label">{t.explorer.delivery}</span>{card.delivery}</span>}
+											{card.lng === null && <span class="ca-card__nopin ca-mono">{t.explorer.noPin}</span>}
+										</span>
+									</a>
+									{selected?.slug === card.slug && (
+										<div class="ca-card__detail">
+											<p class="ca-mono">{card.town}{card.hoodLabel ? ` · ${card.hoodLabel}` : ""}</p>
+											<a class="ca-card__open" href={card.href}>{t.explorer.open} ↗</a>
+											{card.plan && (
+												<figure class="ca-card__plan">
+													<Photo image={card.plan} width={360} height={225} sizes="180px" />
+													<figcaption class="ca-mono">{t.explorer.plan}</figcaption>
+												</figure>
+											)}
+											{card.pois.length > 0 && (
+												<div class="ca-pois">
+													<p class="ca-mono">{t.explorer.nearby}</p>
+													<ul>
+														{card.pois.map((poi) => <li><span class="ca-mono">{poi.label}</span></li>)}
+													</ul>
+												</div>
+											)}
+										</div>
+									)}
+								</li>
+							))}
+						</ol>
+					</section>
+				) : (
+					<section class="ca-coast" aria-label={t.explorer.coast}>
+						<p class="ca-mono">{t.explorer.coastNote}</p>
+					</section>
+				)}
+			</div>
+		</aside>
+	</div>
+
+	<script>
+		// The only page with a live map, and it stays off the critical path: the map client is
+		// a dynamic import after load, and MapLibre itself is fetched by that client.
+		const start = () => import("../lib/map-client").then((module) => module.initMaps()).catch((error) => console.warn("[atlas] map", error));
+		if (document.readyState === "complete") window.setTimeout(start, 0);
+		else window.addEventListener("load", start, { once: true });
+	</script>
+</Base>

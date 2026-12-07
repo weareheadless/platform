@@ -3,15 +3,13 @@ import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit, mapPoints } from "../lib/model";
-import { buildTour } from "../lib/tour";
+import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit } from "../lib/model";
 import { localeHref } from "../../router";
-import AtlasMap from "../components/Map.astro";
+import Plate from "../components/Plate.astro";
+import { coastPlate } from "../lib/plate";
 import Photo from "../components/Photo.astro";
-import { cityOfDev, explorerCities } from "../lib/explorer";
 import Row from "../components/Row.astro";
 import SignalRow from "../components/SignalRow.astro";
-import type { Marine } from "../lib/sea";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
 
@@ -20,40 +18,26 @@ const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
 const fx = fxOf(data.datasets.get("fx"));
-const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
-const points = mapPoints(data.listings, { units, fx, locale });
 const towns = townsWithListings(data);
 const settings = await getSiteSettings();
-const { siteTitle, siteTagline } = resolveSiteIdentity(settings);
-const tour = buildTour(data, { fx, units, locale });
-// The Explorer: the coast first, then one city. Selection lives in the query so a link,
-// a reload and the browser's Back all restore it without JavaScript.
-const cities = explorerCities(data, { fx, units, locale });
-const cityParam = Astro.url.searchParams.get("city");
-const devParam = Astro.url.searchParams.get("dev");
-const hoodParam = Astro.url.searchParams.get("hood");
-const city = cities.find((entry) => entry.slug === cityParam) ?? cityOfDev(cities, devParam);
-const hood = city && hoodParam && city.hoods.some((entry) => entry.key === hoodParam) ? hoodParam : null;
-const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
-const selected = cards.find((card) => card.slug === devParam) ?? null;
-const cityPoints = city ? points.filter((point) => city.cards.some((card) => card.slug === point.slug)) : points;
-const placeBySlug = new Map(towns.map((town) => [town.slug, town.place]));
-const cityStat = (slug: string) => {
-	const place = placeBySlug.get(slug);
-	if (!place) return null;
-	const per = perSqm(place);
-	if (per === null) return null;
-	const value = perAreaValue(per, units, fx);
-	const currency = perAreaCurrency(per, units, fx);
-	return value === null ? null : `${formatMoney(value, currency, locale)} ${units === "usd" ? "/ft²" : "/m²"}`;
-};
-const devHref = (card: { slug: string }) => {
-	const query = new URLSearchParams();
-	if (city) query.set("city", city.slug);
-	if (hood) query.set("hood", hood);
-	query.set("dev", card.slug);
-	return `${localeHref("/", locale)}?${query.toString()}`;
-};
+const { siteTitle, siteTagline: rawTagline } = resolveSiteIdentity(settings);
+// The tagline is site chrome: a Spanish page reads it in Spanish.
+const siteTagline = t.chrome(rawTagline);
+// The coast, as a still: the towns are pins, positioned by the plate's own projection.
+const coast = coastPlate();
+// A town sits at the centroid of its own published listings: the catalogue's coordinates,
+// never a guess. A town with no pinned listing gets no pin.
+const townPins = coast
+	? towns
+			.map((town) => {
+				const pinned = town.listings.filter((listing) => listing.lat !== null && listing.lng !== null);
+				if (!pinned.length) return null;
+				const lng = pinned.reduce((sum, listing) => sum + listing.lng!, 0) / pinned.length;
+				const lat = pinned.reduce((sum, listing) => sum + listing.lat!, 0) / pinned.length;
+				return { lng, lat, label: town.name, kind: "town" as const };
+			})
+			.filter((pin): pin is { lng: number; lat: number; label: string; kind: "town" } => pin !== null)
+	: [];
 const figures = {
 	listings: data.listings.length,
 	towns: towns.length,
@@ -114,129 +98,29 @@ const jsonLd = {
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<div class:list={["ca-explorer", { "is-touring": false }]} data-explorer data-city={city?.slug ?? ""} data-dev={selected?.slug ?? ""}>
-		<AtlasMap
-			id="home"
-			points={cityPoints}
+	<section class="ca-home-hero" data-home-hero data-pins-count={townPins.length} data-towns={towns.length}>
+		<Plate
+			plate={coast}
+			pins={townPins}
 			locale={locale}
-			mode="home"
-			tour={tour}
-			title={siteTitle}
-			tagline={siteTagline}
-			figures={figures}
-			indexHref={localeHref("/listings", locale)}
-			fxFresh={Boolean(fx?.fresh)}
-			caption={t.home.mapNote}
-			marine={marine}
-			seaTown={tour[0]?.townSlug ?? null}
-			units={units}
-			explorer={{ city: city ? { slug: city.slug, center: city.center, bounds: city.bounds } : null, dev: selected && selected.lng !== null && selected.lat !== null ? [selected.lng, selected.lat] : null, devSlug: selected?.slug ?? null, pois: selected?.pois ?? [] }}
+			alt={locale === "es" ? "La costa de la Riviera Maya, con los destinos publicados" : "The Riviera Maya coast, with the published towns"}
+			sizes="100vw"
+			eager
+			class="ca-home-hero__plate"
 		/>
-		<aside class="ca-explore" data-explore aria-label={t.explorer.areas}>
-			<div class="ca-explore__scroll">
-				<header class="ca-explore__head">
-					<h1 class="ca-explore__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
-					{figures && (
-						<p class="ca-mono ca-explore__figures">
-							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
-						</p>
-					)}
-					<ol class="ca-town-index">
-						<li>
-							<a href={homeHref} aria-current={city ? undefined : "page"}>
-								<span class="ca-town-index__name">{t.explorer.all}</span>
-								<span class="ca-town-index__n ca-num">{data.listings.length}</span>
-								<span class="ca-town-index__stat ca-mono" />
-							</a>
-						</li>
-						{cities.map((entry) => (
-							<li>
-								<a href={`${homeHref}?city=${entry.slug}`} aria-current={city?.slug === entry.slug ? "page" : undefined}>
-									<span class="ca-town-index__name">{entry.name}</span>
-									<span class="ca-town-index__n ca-num">{entry.count}</span>
-									<span class="ca-town-index__stat ca-mono">{cityStat(entry.slug) ?? ""}</span>
-								</a>
-							</li>
-						))}
-					</ol>
-				</header>
-				{city ? (
-					<section class="ca-city" aria-label={city.name}>
-						<header class="ca-city__head">
-							<h2 class="ca-city__name">{city.name}</h2>
-							<p class="ca-mono">{city.count} {t.explorer.developments}</p>
-						</header>
-						{city.hoods.length > 1 && (
-							<div class="ca-hoods-wrap">
-								<nav class="ca-hoods" aria-label={t.explorer.neighbourhoods}>
-									<a href={`${homeHref}?city=${city.slug}`} aria-current={hood ? undefined : "page"}>{t.explorer.all}</a>
-									{city.hoods.slice(0, 8).map((entry) => (
-										<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined}>
-											{entry.label}<span>{entry.count}</span>
-										</a>
-									))}
-								</nav>
-								{city.hoods.length > 8 && (
-									<details class="ca-more">
-										<summary class="ca-mono">{t.explorer.moreAreas} ({city.hoods.length - 8})</summary>
-										<nav class="ca-hoods ca-hoods--more" aria-label={t.explorer.moreAreas}>
-											{city.hoods.slice(8).map((entry) => (
-												<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined}>
-													{entry.label}<span>{entry.count}</span>
-												</a>
-											))}
-										</nav>
-									</details>
-								)}
-							</div>
-						)}
-						<ol class="ca-cards">
-							{cards.map((card) => (
-								<li class:list={["ca-card", { "is-selected": selected?.slug === card.slug, "is-unpinned": card.lng === null }]}>
-									<a class="ca-card__link" href={devHref(card)} aria-current={selected?.slug === card.slug ? "true" : undefined} data-dev={card.slug}>
-										<span class="ca-card__photo">
-											{card.hero ? <Photo image={card.hero} width={selected?.slug === card.slug ? 720 : 320} height={selected?.slug === card.slug ? 450 : 200} sizes={selected?.slug === card.slug ? "(max-width: 860px) 92vw, 360px" : "120px"} /> : <span class="ca-card__noimg" aria-hidden="true" />}
-										</span>
-										<span class="ca-card__body">
-											<span class="ca-card__name">{card.name}</span>
-											<span class="ca-card__price ca-num"><span class="ca-card__label">{t.explorer.price}</span>{card.price ?? t.common.statusUnknown}</span>
-											{card.delivery && <span class="ca-card__delivery ca-mono"><span class="ca-card__label">{t.explorer.delivery}</span>{card.delivery}</span>}
-											{card.lng === null && <span class="ca-card__nopin ca-mono">{t.explorer.noPin}</span>}
-										</span>
-									</a>
-									{selected?.slug === card.slug && (
-										<div class="ca-card__detail">
-											<p class="ca-mono">{card.town}{card.hoodLabel ? ` · ${card.hoodLabel}` : ""}</p>
-											<a class="ca-card__open" href={card.href}>{t.explorer.open} ↗</a>
-											{card.plan && (
-												<figure class="ca-card__plan">
-													<Photo image={card.plan} width={360} height={225} sizes="180px" />
-													<figcaption class="ca-mono">{t.explorer.plan}</figcaption>
-												</figure>
-											)}
-											{card.pois.length > 0 && (
-												<div class="ca-pois">
-													<p class="ca-mono">{t.explorer.nearby}</p>
-													<ul>
-														{card.pois.map((poi) => <li><span class="ca-mono">{poi.label}</span></li>)}
-													</ul>
-												</div>
-											)}
-										</div>
-									)}
-								</li>
-							))}
-						</ol>
-					</section>
-				) : (
-					<section class="ca-coast" aria-label={t.explorer.coast}>
-						<p class="ca-mono">{t.explorer.coastNote}</p>
-					</section>
-				)}
+		<div class="ca-home-hero__copy">
+			<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.eyebrow}</p>
+			<h1 class="ca-home-hero__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
+			<p class="ca-home-hero__lead">{t.home.lead}</p>
+			<div class="ca-home-hero__actions">
+				<a class="ca-btn ca-btn--solid" href={localeHref("/map", locale)}>{t.home.openMap}</a>
+				<a class="ca-btn" href={localeHref("/listings", locale)}>{t.home.listings}</a>
 			</div>
-			<button class="ca-play-tour" type="button" data-play-tour>{t.explorer.play}</button>
-		</aside>
-	</div>
+			{figures && (
+				<p class="ca-mono ca-home-hero__figures">{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}</p>
+			)}
+		</div>
+	</section>
 
 	<section class="ca-wrap ca-home__below">
 		<div class="ca-stats">
@@ -416,16 +300,5 @@ const jsonLd = {
 			</div>
 		</div>
 	</section>
-	<script>
-		const explorer = document.querySelector("[data-explorer]");
-		explorer?.querySelector("[data-play-tour]")?.addEventListener("click", () => {
-			explorer.classList.add("is-touring");
-			document.dispatchEvent(new CustomEvent("atlas:tour"));
-		});
-		// A selected card opens fully: scroll the panel to it, never under the pinned Play.
-		const selected = explorer?.querySelector(".ca-card.is-selected");
-		const scroll = explorer?.querySelector(".ca-explore__scroll");
-		if (selected && scroll) scroll.scrollTop = Math.max(0, selected.offsetTop - scroll.offsetTop - 8);
-	</script>
 </Base>
 

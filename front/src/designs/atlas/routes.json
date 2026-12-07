@@ -4,6 +4,10 @@
   "page": "Home"
  },
  {
+  "path": "/map",
+  "page": "Map"
+ },
+ {
   "path": "/listings",
   "page": "Listings"
  },

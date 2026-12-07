@@ -40,10 +40,10 @@ const unitsHref = (value: "usd" | "mxn") => {
 			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} class="ca-wordmark__logo" /> : <span class="ca-wordmark__text">{siteTitle}</span>}
 			<span class="ca-wordmark__dot" aria-hidden="true"></span>
 		</a>
-		<nav class="ca-nav" aria-label="Index">
+		<nav class="ca-nav" aria-label={t.nav.index}>
 			<ul role="list">
 				{nav.map((item) => (
-					<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+					<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{t.chrome(item.label)}</a></li>
 				))}
 			</ul>
 		</nav>
@@ -57,8 +57,8 @@ const unitsHref = (value: "usd" | "mxn") => {
 				<summary class="ca-drawer__toggle"><span>{t.nav.menu}</span><span class="ca-drawer__lines" aria-hidden="true"></span></summary>
 				<div class="ca-drawer__panel">
 					<ul role="list">
-						{nav.map((item) => <li><a href={item.url} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>)}
-						{buttons.map((item) => <li><a href={item.url}>{item.label}</a></li>)}
+						{nav.map((item) => <li><a href={item.url} aria-current={active(item.url) ? "page" : undefined}>{t.chrome(item.label)}</a></li>)}
+						{buttons.map((item) => <li><a href={item.url}>{t.chrome(item.label)}</a></li>)}
 					</ul>
 					<div class="ca-drawer__tools">
 						<a href={unitsHref("usd")} aria-current={units === "usd" ? "true" : undefined}>USD · ft²</a>
@@ -79,16 +79,16 @@ const unitsHref = (value: "usd" | "mxn") => {
 	<div class="ca-foot__top">
 		<div class="ca-foot__brand">
 			<a href={home} class="ca-foot__mark">{siteTitle}</a>
-			{siteTagline && <p class="ca-foot__tag">{siteTagline}</p>}
+			{siteTagline && <p class="ca-foot__tag">{t.chrome(siteTagline)}</p>}
 			<p class="ca-foot__note">{t.footer.rights}</p>
 		</div>
 		{footerColumns.length > 0 && (
 			<div class="ca-foot__cols">
 				{footerColumns.map((column) => (
 					<div class="ca-foot__col">
-						{column.heading && <h2 class="ca-foot__head">{column.heading}</h2>}
+						{column.heading && <h2 class="ca-foot__head">{t.chrome(column.heading)}</h2>}
 						<ul role="list">
-							{column.items.map((item) => <li><a href={item.url} target={item.target ?? undefined}>{item.label}</a></li>)}
+							{column.items.map((item) => <li><a href={item.url} target={item.target ?? undefined}>{t.chrome(item.label)}</a></li>)}
 						</ul>
 					</div>
 				))}

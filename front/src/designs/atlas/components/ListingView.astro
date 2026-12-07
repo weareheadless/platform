@@ -15,7 +15,6 @@ import {
 	formatNumber,
 	listingPerArea,
 	listingPhotos,
-	mapPoints,
 	perAreaCurrency,
 	perAreaLabel,
 	perAreaValue,
@@ -26,12 +25,14 @@ import {
 	propertyTypeLabel,
 } from "../lib/model";
 import { nearestPoi } from "../lib/tour";
+import { nearbyPois } from "../lib/explorer";
+import { proseParagraphs } from "../lib/prose";
 import { localeHref } from "../../router";
-import AtlasMap from "../components/Map.astro";
+import Plate from "../components/Plate.astro";
+import { plateFor } from "../lib/plate";
 import Photo from "../components/Photo.astro";
 import Price from "../components/Price.astro";
 import SignalRow from "../components/SignalRow.astro";
-import type { Marine } from "../lib/sea";
 
 interface Props {
 	item: import("../lib/model").Listing;
@@ -43,7 +44,6 @@ interface Props {
 
 const { item, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
-const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 const place = placeOf(data, item.townSlug);
 const townMedian = perSqm(place);
 const view = priceView(item, { units, fx, locale });
@@ -91,6 +91,10 @@ const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.beds
 const delivery = deliveryText(item.delivery, item.deliveryDate, locale);
 const imageCopy = new Set([item.cover, ...item.gallery].map((media) => (media?.alt ?? media?.caption ?? '').trim().toLowerCase()).filter(Boolean));
 const description = showProse && item.summary && !imageCopy.has(item.summary.trim().toLowerCase()) && !/appreciat|\bbest\b/i.test(item.summary) ? item.summary : null;
+// The Overview is prose: paragraphs from plain text, tags removed, fixtures and markup-only
+// values dropped entirely (a seed string is not a description).
+const paragraphs = description ? proseParagraphs(description) : [];
+const proseText = paragraphs.length ? paragraphs.join("\n\n") : null;
 const signals = data.signals.filter((signal) => signal.listingSourceId === item.sourceId).slice(0, 3);
 const priceDeltas = signals.flatMap((signal) =>
 	signal.deltas
@@ -123,20 +127,12 @@ if (areaShown) {
 	});
 }
 
-// The map frames the building: it first, then the nearest published neighbours, so the
-// beam reads against a real block and the coast.
 const hasCoords = item.lat !== null && item.lng !== null;
-const neighbours = hasCoords
-	? data.listings
-			.filter((other) => other.slug !== item.slug && other.townSlug === item.townSlug && other.lat !== null && other.lng !== null)
-			.map((other) => ({ other, meters: distanceMeters(item.lat!, item.lng!, other.lat!, other.lng!) }))
-			.filter((row) => row.meters <= 3000)
-			.sort((a, b) => a.meters - b.meters)
-			.slice(0, 12)
-			.map((row) => row.other)
-	: [];
-const mapListings = hasCoords ? [item, ...neighbours] : [];
-const points = mapListings.length ? mapPoints(mapListings, { units, fx, locale, highlight: item.slug }) : [];
+const nearby = hasCoords ? nearbyPois(data, { lat: item.lat!, lng: item.lng!, townSlug: item.townSlug }, locale) : [];
+// The building, as a still: its own plate (or its town's when it has no coordinates), the
+// development's marker, and the nearest published places with their names and distances.
+const plate = plateFor("listing", item.slug) ?? plateFor("town", item.townSlug);
+const poiPins = nearby.map((poi) => ({ lng: poi.lng, lat: poi.lat, label: poi.label, kind: "poi" as const, category: poi.category, distance: poi.distance, name: poi.name }));
 
 // What is around: one nearest place per category, closest category first, straight-line.
 const poiRows = item.pois?.categories
@@ -168,7 +164,7 @@ const jsonLd: Record<string, unknown> = {
 	address: { "@type": "PostalAddress", addressLocality: item.town, addressCountry: "MX" },
 };
 if (item.cover?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${item.cover.meta.storageKey}`];
-if (description) jsonLd.description = description;
+if (proseText) jsonLd.description = proseText;
 if (view.amount !== null && item.currency) {
 	jsonLd.offers = {
 		"@type": "Offer",
@@ -182,7 +178,7 @@ if (view.amount !== null && item.currency) {
 <Base
 	title={item.title}
 	pageTitle={item.title}
-	description={description ?? `${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
+	description={proseText ?? `${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
 	lang={locale}
 	alternates={alternates}
 >
@@ -190,7 +186,7 @@ if (view.amount !== null && item.currency) {
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<section class="ca-listing-hero" data-listing-hero data-listing-map={points.length ? "1" : "0"}>
+	<section class="ca-listing-hero" data-listing-hero data-listing-map={plate ? "1" : "0"}>
 		<div class="ca-listing-hero__grid">
 			<div class="ca-listing-hero__copy" data-listing-copy>
 				<p class="ca-mono ca-listing-eyebrow">
@@ -220,21 +216,19 @@ if (view.amount !== null && item.currency) {
 					</div>
 				)}
 			</div>
-			{points.length > 0 && (
+			{plate && (
 				<div class="ca-listing-map" data-listing-map-frame>
-					<AtlasMap
-						id={`listing-${item.slug}`}
-						points={points}
+					<Plate
+						plate={plate}
+						pins={hasCoords ? poiPins : []}
+						marker={hasCoords ? { lng: item.lng!, lat: item.lat!, name: item.title } : null}
 						locale={locale}
-						mode="listing"
-						center={hasCoords ? [item.lng!, item.lat!] : null}
-						zoom={14.6}
-						fxFresh={Boolean(fx?.fresh)}
-						caption={item.title}
-						marine={marine}
-						seaTown={item.townSlug}
-						units={units}
+						alt={item.title}
+						sizes="(min-width: 900px) 46vw, 100vw"
+						eager
+						more={poiPins.length > 6 ? { total: poiPins.length, shown: 6, label: `${poiPins.length} ${t.map.nearbyChip}`, rest: `${poiPins.length - 6} ${t.map.nearbyChip}` } : null}
 					/>
+					{!hasCoords && <p class="ca-plate__nopin ca-mono">{t.explorer.noPin}</p>}
 				</div>
 			)}
 		</div>
@@ -261,10 +255,10 @@ if (view.amount !== null && item.currency) {
 
 	<section class="ca-wrap ca-listing-body">
 		<div class="ca-listing-body__main">
-			{description && (
-				<article class="ca-listing-block" data-description>
+			{paragraphs.length > 0 && (
+				<article class="ca-listing-block" data-description data-paragraphs={paragraphs.length}>
 					<h2 class="ca-h3">{t.listing.overview}</h2>
-					<p class="ca-prose">{description}</p>
+					{paragraphs.map((paragraph) => <p class="ca-prose">{paragraph}</p>)}
 				</article>
 			)}
 			{aroundRows.length > 0 && (
