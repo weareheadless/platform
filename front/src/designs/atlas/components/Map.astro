@@ -37,6 +37,13 @@ interface Props {
 	seaTown?: string | null;
 	/** The active unit switch, so the rail can name it. */
 	units?: "usd" | "mxn";
+	/** The Explorer: the coast, a city's bounds, a selected development and its POIs. */
+	explorer?: {
+		city: { slug: string; center: [number, number] | null; bounds: [[number, number], [number, number]] | null } | null;
+		dev: [number, number] | null;
+		devSlug: string | null;
+		pois: { lng: number; lat: number; label: string }[];
+	} | null;
 }
 
 const {
@@ -58,6 +65,7 @@ const {
 	marine = null,
 	seaTown = null,
 	units = "usd",
+	explorer = null,
 } = Astro.props;
 const t = copyFor(locale);
 const priced = points.filter((point) => point.price !== null).length;
@@ -152,6 +160,7 @@ const payload = {
 	debugTime,
 	debugSea,
 	zoom: debugZoom ?? zoom,
+	explorer,
 	sunPlace,
 	sea,
 	seaAttribution,
@@ -202,7 +211,8 @@ const rail = [
 ---
 
 <figure
-	class:list={["ca-map", `ca-map--${mode}`, sky ? `ca-map--${sky.state}` : "", { "ca-map--tour": mode === "home" && tour.length > 0, "ca-map--globe": Boolean((debugZoom ?? zoom) !== null && (debugZoom ?? zoom)! <= 10) }]}
+	class:list={["ca-map", `ca-map--${mode}`, sky ? `ca-map--${sky.state}` : "", { "ca-map--tour": mode === "home" && tour.length > 0, "ca-map--globe": Boolean((debugZoom ?? zoom) !== null && (debugZoom ?? zoom)! <= 10),
+			"ca-map--explorer": Boolean(explorer) }]}
 	style={skyStyle}
 	data-map
 	data-map-mode={mode}
@@ -240,10 +250,10 @@ const rail = [
 		<>
 			<div class="ca-map__hud ca-map__hud--home">
 				<div class="ca-home__panel">
-					<h1 class="ca-home__title">
+					<p class="ca-home__title">
 						<span class="ca-home__name">{title}</span>
 						{tagline && <span class="ca-home__tag"> — {tagline}</span>}
-					</h1>
+					</p>
 					{figures && (
 						<p class="ca-mono ca-home__figures">
 							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}

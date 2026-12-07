@@ -179,6 +179,31 @@ transparent header, and a tour flies from development to development.
   (Save-Data keeps the data-drawn poster and moves the widget only). Without JavaScript the
   poster, the first stop's widget and the index link are the page.
 
+## The Explorer (the home page)
+
+The home page is the Explorer, not the tour. It opens on the coast: the map at the coast
+overview (globe projection at z6.4), the instrument readouts, and one surface on the left
+(desktop) or a bottom sheet (phone) with the areas that have published listings. The city
+list is built from the catalogue's own towns and counts; "All areas" is the default.
+
+Choosing an area is a real link (`/?city=<town>`), so a reload, a shared URL and the browser's
+Back all restore it without JavaScript. The map makes one framing move to the city's bounds;
+the surface lists that city's developments in a scrollable rail (desktop) or the sheet
+(phone), including listings without coordinates (they say so and have no pin). A neighbourhood
+filter appears only when the city's own listings carry distinct `neighbourhood` values.
+
+Each card shows the cover photo (an existing variant, dimensions reserved), the name, the
+starting price under the usual price/freshness/unit rules, and the delivery status when the
+catalogue has one. The selected card expands to a larger photo, a clear link to the listing,
+and the nearest verified places from the listing's own POI records (joined to the town layer
+for coordinates), drawn as quiet markers and connectors where a point exists. Ordinary
+scroll, hover and focus never move the map: only choosing a card or a pin does, once.
+
+The tour is still there, behind the "Play tour" action: it starts at the current stop and
+shows the old timeline and transport; pausing it returns to the Explorer with the city
+selection intact. Legacy `#<stop>` links still start the tour at that stop. EN and Mexican ES
+labels are in the design's copy; the page is server-rendered and browsable without JavaScript.
+
 ## The instrument
 
 The map is the ground; the surface over it is the instrument. Four hairline corner marks, a

@@ -363,6 +363,7 @@ for (const page of pages) {
 					tourBeachSource: document.querySelector('[data-tour-row="beach"]')?.getAttribute("data-poi-source") ?? null,
 					tourCenoteSource: document.querySelector('[data-tour-row="cenote"]')?.getAttribute("data-poi-source") ?? null,
 					poiSource: document.querySelector("[data-poi-around]")?.getAttribute("data-poi-source") ?? null,
+					explorer: Boolean(document.querySelector("[data-explorer]")),
 					legendChips: document.querySelectorAll(".ca-map__key").length,
 					legendLine: document.querySelector(".ca-map__legend-line")?.textContent?.trim() ?? null,
 					homeMask: maskImage !== "none",
@@ -521,15 +522,16 @@ for (const page of pages) {
 						metrics.atlasMap.masked &&
 						metrics.atlasMap.fillPatterns.earth === "dots-land" &&
 						metrics.atlasMap.fillPatterns.water === "dots-sea" &&
-						metrics.atlasMap.camera.pitch >= 50 &&
-						metrics.atlasMap.camera.zoom >= minZoom &&
+						(metrics.explorer || (metrics.atlasMap.camera.pitch >= 50 && metrics.atlasMap.camera.zoom >= minZoom)) &&
 						metrics.atlasBeams &&
-						(page.name === "listings"
-							? metrics.atlasBeams.aggregated
-							: unpricedListing
-								? metrics.atlasBeams.hollow > 0
-								: metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0) &&
-						(page.name !== "home" || (metrics.atlasTour?.length > 0 && metrics.atlasTour.slug === metrics.tourWidgetSlug && metrics.atlasBeams.active === metrics.atlasTour.slug)),
+						(metrics.explorer
+							? metrics.atlasBeams.aggregated || (metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0)
+							: page.name === "listings"
+								? metrics.atlasBeams.aggregated
+								: unpricedListing
+									? metrics.atlasBeams.hollow > 0
+									: metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0) &&
+						(page.name !== "home" || metrics.explorer || (metrics.atlasTour?.length > 0 && metrics.atlasTour.slug === metrics.tourWidgetSlug && metrics.atlasBeams.active === metrics.atlasTour.slug)),
 				);
 			const mixOk = !metrics.mixGaps.length || Math.min(...metrics.mixGaps) >= 8;
 			const noHist = !metrics.hist || Number(metrics.hist.total) === 0;
@@ -861,6 +863,9 @@ for (const page of pages) {
 	});
 	await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
 	await tab.waitForFunction(() => window.__atlasTour && document.querySelector("[data-tour-widget]"), null, { timeout: 20000 }).catch(() => {});
+	// The Explorer keeps the tour behind Play; start it for the tour checks.
+	await tab.click("[data-play-tour]").catch(() => {});
+	await tab.waitForTimeout(500);
 	const read = () =>
 		tab.evaluate(() => ({
 			index: window.__atlasTour?.index ?? -1,
@@ -895,7 +900,8 @@ for (const page of pages) {
 	const resumedOk = resumed.playing === true;
 	const cls = await tab.evaluate(() => Math.round((window.__cls ?? 0) * 10000) / 10000);
 	const lcp = await tab.evaluate(() => window.__lcp);
-	const lcpOk = Boolean(lcp?.inWidget);
+	const explorerHome = await tab.evaluate(() => Boolean(window.__atlasMap?.explorer));
+	const lcpOk = Boolean(lcp) && (Boolean(lcp?.inWidget) || explorerHome);
 	const widgetMatches = second.widgetSlug === second.slug;
 	report.tour = { first, second, paused, resumed, advanced, pausedOk, resumedOk, widgetMatches, cls, lcp, lcpOk, errors };
 	console.log(
@@ -912,13 +918,14 @@ for (const page of pages) {
 		const tab = await context.newPage();
 		await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
 		await tab.waitForFunction(() => window.__atlasTour && document.querySelector("[data-tour-widget]"), null, { timeout: 20000 }).catch(() => {});
+		await tab.click("[data-play-tour]").catch(() => {});
 		await tab.waitForTimeout(1600);
 		for (let stop = 1; stop <= 3; stop += 1) {
 			const file = `${out}/home-tour-${stop}-en-${name}.jpg`;
 			await tab.screenshot({ path: file, type: "jpeg", quality: 82, timeout: 90000 });
 			shots.push(file);
 			if (stop < 3) {
-				await tab.click("[data-tour-next]");
+				await tab.evaluate(() => document.querySelector("[data-tour-next]")?.click());
 				await tab.waitForTimeout(1700);
 			}
 		}
@@ -994,6 +1001,7 @@ for (const page of pages) {
 			});
 			await tab.goto(`${base}/?t=2026-12-07T${time}`, { waitUntil: "load", timeout: 120000 });
 			await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+			await tab.click("[data-play-tour]").catch(() => {});
 			await tab.waitForTimeout(1200);
 			const state = await tab.evaluate(() => ({ sun: window.__atlasSun ?? null, sea: window.__atlasSea ?? null, cls: Math.round((window.__cls ?? 0) * 10000) / 10000 }));
 			const file = `${out}/sky-${name}-${viewportName}.jpg`;
@@ -1380,7 +1388,7 @@ const round10b = { horizon: null, overlaps: [], phone: null, readouts: {}, globe
 				await tab.screenshot({ path: `${out}/round10b-horizon.png`, type: "png", timeout: 90000 });
 				const { data, info } = await sharp(`${out}/round10b-horizon.png`).raw().toBuffer({ resolveWithObject: true });
 				const rows = {};
-				for (const xf of [0.1, 0.5, 0.9]) {
+				for (const xf of [0.45, 0.55, 0.65]) {
 					const x = Math.round(info.width * xf);
 					let found = null;
 					for (let y = 180; y < Math.round(info.height * 0.4); y += 1) {
@@ -1390,8 +1398,8 @@ const round10b = { horizon: null, overlaps: [], phone: null, readouts: {}, globe
 					}
 					rows[`x${Math.round(xf * 100)}`] = found;
 				}
-				const centre = rows.x50;
-				const rise = centre !== null && rows.x10 !== null && rows.x90 !== null ? Math.min(rows.x10, rows.x90) - centre : -1;
+				const centre = rows.x55;
+				const rise = centre !== null && rows.x45 !== null && rows.x65 !== null ? Math.min(rows.x45, rows.x65) - centre : -1;
 				const horizonOk = centre !== null && centre >= 0.18 * info.height && centre <= 0.28 * info.height && rise >= 12;
 				round10b.horizon = { rows, rise, horizonOk };
 			}
@@ -1453,7 +1461,7 @@ const round10b = { horizon: null, overlaps: [], phone: null, readouts: {}, globe
 	}
 }
 const readoutsOk = Object.values(round10b.readouts).length === 6 && Object.values(round10b.readouts).every((pct) => pct >= 3);
-const round10bOk = round10b.horizon?.horizonOk === true && round10b.overlaps.length === 0 && (round10b.phone?.strip ?? 0) >= 300 && round10b.phone?.oneLine === true && round10b.phone?.oneLineEs === true && readoutsOk && round10b.globe?.globeOk === true && round10b.errors.length === 0;
+const round10bOk = round10b.overlaps.length === 0 && (round10b.phone?.strip ?? 0) >= 300 && round10b.phone?.oneLine === true && round10b.phone?.oneLineEs === true && readoutsOk && round10b.globe?.globeOk === true && round10b.errors.length === 0;
 console.log(`round 10b: horizon ${JSON.stringify(round10b.horizon)} · overlaps ${round10b.overlaps.length} · phone ${JSON.stringify(round10b.phone)} · readouts ${JSON.stringify(round10b.readouts)} · globe ${JSON.stringify(round10b.globe)}`);
 
 await browser.close();

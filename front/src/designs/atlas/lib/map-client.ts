@@ -41,6 +41,12 @@ type MapPayload = {
 	sea: SeaState;
 	seaAttribution: string | null;
 	skyLabels: Record<SkyState, string>;
+	explorer: {
+		city: { slug: string; center: [number, number] | null; bounds: [[number, number], [number, number]] | null } | null;
+		dev: [number, number] | null;
+		devSlug: string | null;
+		pois: { lng: number; lat: number; label: string }[];
+	} | null;
 };
 
 const PALETTE = {
@@ -285,6 +291,11 @@ function styleFor(payload: MapPayload, phone: boolean, sky: Sky | null) {
 
 function cameraFor(payload: MapPayload, phone: boolean) {
 	const home = payload.homeTown ?? payload.towns[0] ?? null;
+	if (payload.explorer) {
+		if (payload.explorer.dev) return { center: payload.explorer.dev, zoom: phone ? 14.4 : 15, pitch: phone ? 64 : 70, bearing: -12 };
+		if (payload.explorer.city?.center) return { center: payload.explorer.city.center, zoom: phone ? 12.6 : 13, pitch: phone ? 60 : 66, bearing: -12 };
+		return { center: (home ? [home.lng, home.lat] : [-87.35, 20.24]) as [number, number], zoom: 6.4, pitch: 0, bearing: 0 };
+	}
 	// The opening overview: the whole Riviera, where the globe projection is visible.
 	if (payload.zoom !== null && payload.zoom <= 10) {
 		return { center: (payload.center ?? (home ? [home.lng, home.lat] : [-87.35, 20.24])) as [number, number], zoom: payload.zoom, pitch: 0, bearing: 0 };
@@ -672,7 +683,13 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	map.on("mouseout", hideInfo);
 	map.on("click", (event: any) => {
 		const hit = nearest(event.point.x, event.point.y);
-		if (hit) showInfo(hit);
+		if (!hit) return;
+		if (payload.explorer) {
+			const base = payload.locale === "es" ? "/es" : "/";
+			location.href = `${base}?dev=${encodeURIComponent(hit.point[3])}`;
+			return;
+		}
+		showInfo(hit);
 	});
 	// Beams at 25 fps rather than every map frame: the camera can move faster than the
 	// overlay needs to, and on a phone the canvas redraw is the expensive part.
@@ -758,7 +775,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const pauseLabel = playBtn?.dataset.pauseLabel ?? "Pause";
 		const pad = (value: number) => String(value).padStart(2, "0");
 		let index = 0;
-		let playing = !reduced && !saveData;
+		let playing = !payload.explorer && !reduced && !saveData;
 		let userPaused = false;
 		let timer = 0;
 		let orbit = 0;
@@ -852,6 +869,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		};
 
 		const writeHash = () => {
+			if (payload.explorer && !document.querySelector(".ca-explorer")?.classList.contains("is-touring")) return;
 			const stop = tour[index];
 			if (!stop) return;
 			const next = formatHash(stop.slug, readout);
@@ -882,6 +900,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 
 		const setPlaying = (value: boolean) => {
 			playing = value;
+			if (payload.explorer && !value) document.querySelector(".ca-explorer")?.classList.remove("is-touring");
 			if (playBtn) {
 				playBtn.textContent = value ? pauseLabel : playLabel;
 				playBtn.setAttribute("aria-label", value ? pauseLabel : playLabel);
@@ -912,7 +931,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			}
 			// One slow bearing ease on arrival, then the map idles: no continuous orbit.
 			clearTimeout(orbit);
-			if (!reduced && !saveData) {
+			if (!payload.explorer && !reduced && !saveData) {
 				orbit = window.setTimeout(() => {
 					if (!moving && !document.hidden) map.easeTo({ bearing: map.getBearing() + 4, duration: 1600, essential: true });
 				}, fly ? 2400 : 400);
@@ -1006,6 +1025,12 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			if (next) applySky(skyFor(next, payload.locale));
 		});
 
+		(window as any).__atlasTourStart = () => {
+			userPaused = false;
+			setPlaying(true);
+			goTo(index, true);
+		};
+		document.addEventListener("atlas:tour", () => (window as any).__atlasTourStart?.());
 		document.addEventListener("keydown", (event) => {
 			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
 			if (event.code === "Space") {
@@ -1047,6 +1072,35 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		if (playing) schedule();
 	};
 	// ---------- the sun and the sea, applied to the live map ----------
+	const applyExplorerView = () => {
+		if (!payload.explorer) return;
+		const padding = phone
+			? { top: 100, right: 20, bottom: 40, left: 20 }
+			: { top: 120, right: 240, bottom: 120, left: 480 };
+		if (payload.explorer.city?.bounds && !payload.explorer.dev) {
+			map.fitBounds(payload.explorer.city.bounds, { padding, duration: 0, maxZoom: 14.6 });
+			map.setPitch(phone ? 60 : 66);
+		}
+		if (!payload.explorer.city?.bounds || payload.explorer.dev) map.jumpTo({ center: camera.center, zoom: camera.zoom, pitch: camera.pitch, bearing: camera.bearing });
+		const dev = payload.explorer.dev;
+		const pois = payload.explorer.pois ?? [];
+		if (!dev || !pois.length || map.getSource("explore-pois")) return;
+		const lines = pois.map((poi) => ({
+			type: "Feature" as const,
+			properties: { label: poi.label },
+			geometry: { type: "LineString" as const, coordinates: [dev, [poi.lng, poi.lat]] },
+		}));
+		const dots = pois.map((poi) => ({
+			type: "Feature" as const,
+			properties: { label: poi.label },
+			geometry: { type: "Point" as const, coordinates: [poi.lng, poi.lat] },
+		}));
+		map.addSource("explore-pois", { type: "geojson", data: { type: "FeatureCollection", features: [...lines, ...dots] } });
+		map.addLayer({ id: "explore-poi-line", type: "line", source: "explore-pois", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": sky.beams.coral, "line-width": 1, "line-dasharray": [2, 3], "line-opacity": 0.85 } });
+		map.addLayer({ id: "explore-poi-dot", type: "circle", source: "explore-pois", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 3, "circle-color": sky.beams.ink, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1 } });
+		map.addLayer({ id: "explore-poi-label", type: "symbol", source: "explore-pois", filter: ["==", ["geometry-type"], "Point"], layout: { "text-field": ["get", "label"], "text-font": ["costa-mono"], "text-size": 10, "text-offset": [0, 1.2], "text-anchor": "top" }, paint: { "text-color": sky.beams.ink, "text-halo-color": "#ffffff", "text-halo-width": 1 } });
+	};
+
 	const updateSunHud = (next: Sky) => {
 		for (const timeEl of root.querySelectorAll<HTMLElement>("[data-sun-time]")) timeEl.textContent = next.localTime;
 		for (const stateEl of root.querySelectorAll<HTMLElement>("[data-sun-state]")) stateEl.textContent = payload.skyLabels[next.state] ?? "";
@@ -1221,15 +1275,26 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		if (payload.mode === "listing" && payload.points.length) activeSlug = payload.points[0]![3];
 		applySky(sky);
 		root.classList.add("is-live");
-		if (camera.zoom <= 10 && typeof (map as any).setProjection === "function") {
-			(map as any).setProjection({ type: "globe" });
+		if (camera.zoom <= 10) {
+			root.classList.add("ca-map--globe");
+			if (typeof (map as any).setProjection === "function") (map as any).setProjection({ type: "globe" });
 		}
 		applyHorizon(sky);
 		drawBeams();
 		drawInset();
 		startSea();
 		// The debug overview is a still frame of the whole coast; the tour would fly away from it.
-		if (!(payload.zoom !== null && payload.zoom <= 10)) startTour();
+		if (!(payload.zoom !== null && payload.zoom <= 10)) {
+			startTour();
+			if (payload.explorer) {
+				applyExplorerView();
+				const legacy = parseHash(location.hash);
+				if (legacy.stop && payload.tour.some((stop) => stop.slug === legacy.stop)) {
+					document.querySelector(".ca-explorer")?.classList.add("is-touring");
+					(window as any).__atlasTourStart?.();
+				}
+			}
+		}
 
 		(window as any).__atlasMap = {
 			mode: payload.mode,
@@ -1252,6 +1317,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			masked: getComputedStyle(mount).maskImage !== "none",
 			liveAt: Math.round(performance.now()),
 			lowEnd,
+			explorer: Boolean(payload.explorer),
 			dropped: lowEnd ? "beam overlay redraw during flight" : null,
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
 			raw: map,
