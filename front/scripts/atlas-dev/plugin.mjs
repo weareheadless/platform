@@ -41,6 +41,7 @@ export function atlasDev({ site, tokenFile, assetsDir, packFile, poiDir }) {
 			}
 		}
 	}
+	const manifest = JSON.parse(readFileSync(new URL("../../src/designs/atlas/map-assets.json", import.meta.url), "utf8"));
 	const shimFile = new URL("./engine-shim.mjs", import.meta.url).pathname;
 	const marineFile = new URL("../../src/designs/atlas/fixtures/marine.json", import.meta.url).pathname;
 	const marineFixture = existsSync(marineFile) ? JSON.parse(readFileSync(marineFile, "utf8")) : null;
@@ -74,7 +75,7 @@ export default shim;`;
 				try {
 					if (url.pathname === "/_image") return await proxyImage(req, res, url, site);
 					if (url.pathname.startsWith("/_emdash/api/media/file/")) return await proxyMedia(req, res, url, site);
-					if (url.pathname.startsWith("/atlas-map/")) return await serveAsset(req, res, url, assetsDir);
+					if (url.pathname.startsWith("/atlas-map/")) return await serveAsset(req, res, url, assetsDir, manifest);
 				} catch (error) {
 					res.statusCode = 502;
 					res.end(`dev proxy: ${error?.message ?? error}`);
@@ -121,8 +122,19 @@ async function proxyMedia(req, res, url, site) {
 	res.end(Buffer.from(await response.arrayBuffer()));
 }
 
-async function serveAsset(req, res, url, assetsDir) {
-	let relative = decodeURIComponent(url.pathname.slice("/atlas-map/".length));
+async function serveAsset(req, res, url, assetsDir, manifest) {
+	// `/atlas-map/<set-hash>/...` is the shared immutable set; `/atlas-map/poi/...` is the
+	// site's own POI data and stays outside it. Anything else (an old set hash) is a 404.
+	const rest = decodeURIComponent(url.pathname.slice("/atlas-map/".length));
+	const [first, ...tail] = rest.split("/");
+	const immutable = first === manifest.hash;
+	let relative = immutable ? tail.join("/") : first === "poi" ? rest : "";
+	if (!relative) {
+		res.statusCode = 404;
+		res.setHeader("cache-control", "no-store");
+		res.end(first === "poi" ? "not found" : `map asset set ${manifest.hash} is current; this path is not part of it`);
+		return;
+	}
 	// Glyphs arrive as glyphs/<fontstack>/<range>.pbf; one directory holds every stack.
 	if (relative.startsWith("glyphs/")) relative = `glyphs/${relative.split("/").pop()}`;
 	const file = normalize(join(assetsDir, relative));
@@ -131,15 +143,21 @@ async function serveAsset(req, res, url, assetsDir) {
 		res.end("not found");
 		return;
 	}
-	const type = TYPES[extname(file)] ?? "application/octet-stream";
-	const size = statSync(file).size;
+	const entry = immutable ? manifest.files[relative] : null;
+	const type = entry?.contentType ?? TYPES[extname(file)] ?? "application/octet-stream";
+	const stat = statSync(file);
+	const size = stat.size;
+	const etag = entry ? `"${entry.sha256}"` : `W/"${size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
 	const range = req.headers.range;
 	const wantsGzip = COMPRESSIBLE.has(extname(file)) && /gzip/.test(req.headers["accept-encoding"] ?? "");
 
 	res.setHeader("content-type", type);
-	res.setHeader("cache-control", "no-cache");
+	res.setHeader("cache-control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
 	res.setHeader("access-control-allow-origin", "*");
 	res.setHeader("accept-ranges", "bytes");
+	res.setHeader("etag", wantsGzip ? `W/${etag.replace(/^W\//, "")}-gzip` : etag);
+	res.setHeader("last-modified", new Date(stat.mtimeMs).toUTCString());
+	if (wantsGzip) res.setHeader("vary", "accept-encoding");
 
 	if (range) {
 		const match = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -166,7 +184,6 @@ async function serveAsset(req, res, url, assetsDir) {
 
 	if (wantsGzip) {
 		res.setHeader("content-encoding", "gzip");
-		res.setHeader("vary", "accept-encoding");
 		if (req.method === "HEAD") return res.end();
 		createReadStream(file).pipe(createGzip({ level: 6 })).pipe(res);
 		return;

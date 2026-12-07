@@ -1,0 +1,66 @@
+{
+	"base": "/atlas-map/",
+	"hash": "14fd2d0e0ff4",
+	"files": {
+		"maplibre-atlas.js": {
+			"size": 1067111,
+			"sha256": "81f16e8e2217bbfcb547a075502933e4825f37e8ae344cf54504c8937f9d2768",
+			"contentType": "text/javascript; charset=utf-8"
+		},
+		"maplibre-atlas.css": {
+			"size": 70024,
+			"sha256": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
+			"contentType": "text/css; charset=utf-8"
+		},
+		"basemap.pmtiles": {
+			"size": 24899240,
+			"sha256": "ee015a9d2cf592710baabee271328fedc575bd74e06f5d4f6e0595e3318ee594",
+			"contentType": "application/octet-stream"
+		},
+		"heights.pmtiles": {
+			"size": 2569609,
+			"sha256": "fb6868370e2075b944f878b6de8f4e6a5f3dbc1b6bbb770338b234b104d3beea",
+			"contentType": "application/octet-stream"
+		},
+		"glyphs/0-255.pbf": {
+			"size": 73580,
+			"sha256": "cc8097106e13e378b1270ecf100dd511a3bee062c5b05dd78b5ef3ff7ff67bf5",
+			"contentType": "application/x-protobuf"
+		},
+		"glyphs/256-511.pbf": {
+			"size": 124513,
+			"sha256": "139e541de7304a2a571db5587616c7be9d07ba3bb8264b5587e3628545d12526",
+			"contentType": "application/x-protobuf"
+		},
+		"glyphs/512-767.pbf": {
+			"size": 94212,
+			"sha256": "defb28c41e9adb6439874b06cee52b48d0a23489c496b186986ef8885e086dae",
+			"contentType": "application/x-protobuf"
+		},
+		"glyphs/768-1023.pbf": {
+			"size": 67535,
+			"sha256": "0551679ac8a870fac99bc53a92ea9207eb0f15f5f459f7a7770c3499eeb6a5e9",
+			"contentType": "application/x-protobuf"
+		},
+		"sprites/light.json": {
+			"size": 3549,
+			"sha256": "bfac76cf7ed5c2aa2992695904056a1c6b07785b7fd20e6c640cb44fd6244a2e",
+			"contentType": "application/json; charset=utf-8"
+		},
+		"sprites/light.png": {
+			"size": 16174,
+			"sha256": "b6a34640917bdc57d0bd080836db33376371a3312ebe7b849045268015de3481",
+			"contentType": "image/png"
+		},
+		"sprites/light@2x.json": {
+			"size": 3579,
+			"sha256": "1fb5b123fbe35d2e1f6ac171513ce01df89e671273a417ee89c44886a4c132f0",
+			"contentType": "application/json; charset=utf-8"
+		},
+		"sprites/light@2x.png": {
+			"size": 28852,
+			"sha256": "23f6e9df27c2e9a14385763980a24e3608966bfc8192a106058bc2ca959ab563",
+			"contentType": "image/png"
+		}
+	}
+}

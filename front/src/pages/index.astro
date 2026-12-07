@@ -1,7 +1,6 @@
 ---
 import { getContentSeo, getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
 import Base from "../layouts/Base.astro";
-import PageView from "../components/PageView.astro";
 import { heroSeoDefaults } from "../utils/page";
 import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
@@ -31,6 +30,9 @@ const seo = page
 	: null;
 // The home page is titled after the site unless its SEO panel sets a title.
 const seoTitle = page ? getContentSeo(page)?.title || undefined : undefined;
+// The template's page renderer (and the CSS of every marketing block) is only loaded when a
+// design does not own the home page, so a design page never ships the blocks' styles.
+const PageView = !DesignHome && page ? (await import("../components/PageView.astro")).default : null;
 ---
 
 {
@@ -46,7 +48,7 @@ const seoTitle = page ? getContentSeo(page)?.title || undefined : undefined;
 			robots={seo?.robots}
 			content={page ? { collection: "pages", id: page.data.id, slug: page.id } : undefined}
 		>
-			{page ? (
+			{page && PageView ? (
 				<PageView page={page} heading={siteTitle} />
 			) : (
 				<section class="container empty-state">

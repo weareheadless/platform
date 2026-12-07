@@ -125,21 +125,35 @@ Default framing is per page, never a coast plane:
 | town | that town's centre, z13.7 (13.2 on a phone), where the buildings read |
 | listing | that building, its nearest published neighbours and the coast, z14.6 |
 
-Map assets are **one shared set, not per tenant**: the pack reads them from `/atlas-map/` and
-a deployment may point that path at a shared bucket or asset host. The set is:
+Map assets are **one shared set, not per tenant**. The pack reads them from one
+content-addressed base, `/atlas-map/<set-hash>/`, and every page and every site using the design
+reads the same bytes. The set is identical for every tenant, so it is not part of a site's
+build: a front is built once and uploaded per site, and 28 MB of tiles multiplied by every site
+is wrong. The deployment maps `/atlas-map/` to one shared bucket (R2 behind the asset host),
+served `Cache-Control: public, max-age=31536000, immutable` with Range support; the pack only
+names the path. Nothing here is a tenant setting: the base and the hash are the same for every
+site.
+
+`front/scripts/atlas-map/manifest.mjs` writes `map-assets.json` (each file's SHA-256, size and
+content type, plus the set hash over all of them) from the files themselves. `--check` fails
+when the files and the manifest differ, so the hash changes when — and only when — a file
+changes: a cached page can never mix two versions of the set, and an old hash is a 404.
 
 | path | file | size |
 | --- | --- | --- |
-| `/atlas-map/maplibre-atlas.js` | MapLibre GL JS 5 + pmtiles, bundled | 1.02 MB (292 KB gzip) |
-| `/atlas-map/maplibre-atlas.css` | MapLibre's stylesheet | 68 KB |
-| `/atlas-map/basemap.pmtiles` | Protomaps 20261201 extract, bbox −88.5..−86.6, 18.4..21.6, z15 | 24 MB, range-served |
-| `/atlas-map/heights.pmtiles` | building footprints + heights, z13–15 | 2.5 MB, range-served |
-| `/atlas-map/glyphs/costa-mono/*.pbf` | map labels (mono, gzip on the wire) | 364 KB |
+| `/atlas-map/<hash>/maplibre-atlas.js` | MapLibre GL JS 5 + pmtiles, bundled | 1.02 MB (292 KB gzip) |
+| `/atlas-map/<hash>/maplibre-atlas.css` | MapLibre's stylesheet | 68 KB |
+| `/atlas-map/<hash>/basemap.pmtiles` | Protomaps 20261201 extract, bbox −88.5..−86.6, 18.4..21.6, z15 | 24 MB, range-served |
+| `/atlas-map/<hash>/heights.pmtiles` | building footprints + heights, z13–15 | 2.5 MB, range-served |
+| `/atlas-map/<hash>/glyphs/costa-mono/*.pbf` | map labels (mono, gzip on the wire) | 364 KB |
+| `/atlas-map/<hash>/sprites/*` | MapLibre sprites | 60 KB |
 | `/atlas-map/poi/<town>.json` | one town's POI layer (points, categories, attribution) | 11–492 KB |
 
-The POI layer's metadata (town, date, attribution, categories, counts, well-established names)
-also arrives as the `datasets` entry `poi-<town_slug>`, so the page is complete without
-JavaScript; the point set itself is fetched only when the map goes live.
+The POI layer is the one thing **not** in the immutable set: it is the site's own data, so it
+stays at `/atlas-map/poi/<town>.json`, outside the hashed base, and is not cached forever. Its
+metadata (town, date, attribution, categories, counts, well-established names) also arrives as
+the `datasets` entry `poi-<town_slug>`, so the page is complete without JavaScript; the point
+set itself is fetched only when the map goes live.
 
 ## The home tour
 
@@ -234,10 +248,19 @@ view, the town map and the listing map at dawn, golden hour and noon.
 
 ## Limits worth knowing
 
-- The map assets are not in this folder: 26 MB of tiles per site is wrong. They belong to one
-  shared, self-hosted asset base; the pack only names the path.
-- The template's own CSS (Base, marketing blocks) is inlined on every page by the front's
-  build setting, so a page carries ~60 KB of styles it does not use. That is a front-wide
-  property, not this design's.
+- The map assets are not in this folder: 28 MB of tiles per site is wrong. They belong to one
+  shared, self-hosted, content-addressed base (`/atlas-map/<set-hash>/`); the pack only names
+  the path and `map-assets.json` carries the hash.
+- A design-owned route ships only the design's CSS. The front inlines every component's CSS on
+  every page (`inlineStylesheets: "always"`, one SSR entry), so the default template's block,
+  portable-text and page CSS used to ride along — about 52 KB a design page never used.
+  `src/middleware.ts` removes the Astro-scoped bundle on a route the active design owns, and
+  the design's page styles live in `design.css` (injected once) instead of in `<style>` blocks.
+  Measured on the home page: inline CSS 109,328 → 56,819 bytes (−52.5 KB). Proof:
+  `scripts/visual-capture.mjs` (before/after, 12 captures, map rect recorded) and
+  `scripts/pixel-diff.mjs` (0 differing pixels outside the live map canvas); page weight with
+  `scripts/measure-page-weight.mjs`.
+- The live map canvas is not pixel-stable run to run (software WebGL, tile timing), so the
+  capture tool records its rectangle and the diff skips it. Everything else must be identical.
 - The adapter currently writes some `construction` images without a storage key; the design
   renders that record as dated captions rather than broken images.

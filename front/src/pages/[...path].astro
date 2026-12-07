@@ -6,7 +6,6 @@
  */
 import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
 import Base from "../layouts/Base.astro";
-import PageView from "../components/PageView.astro";
 import { heroSeoDefaults } from "../utils/page";
 import { resolveTheme } from "../utils/theme";
 import { designPageFor, notFoundPageOf } from "../designs/router";
@@ -37,12 +36,15 @@ if (!DesignPage) {
 }
 
 if (!DesignPage && !page) Astro.response.status = 404;
+// The template's page renderer (and the CSS of every marketing block) is only loaded when a
+// design does not own this route, so a design page never ships the blocks' styles.
+const PageView = !DesignPage && page && seo ? (await import("../components/PageView.astro")).default : null;
 ---
 
 {
 	DesignPage && match ? (
 		<DesignPage locale={match.locale} params={match.params} path={match.path} />
-	) : page && seo ? (
+	) : page && seo && PageView ? (
 		<Base
 			title={seo.title}
 			pageTitle={page.data.title}

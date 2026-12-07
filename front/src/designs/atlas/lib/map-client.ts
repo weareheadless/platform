@@ -9,6 +9,7 @@
  */
 import { parseTimeParam, skyFor, sunFor, type Sky, type SkyState } from "./sun";
 import type { SeaState } from "./sea";
+import { MAP_BASE } from "./map-assets";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 type MapPayload = {
@@ -58,12 +59,12 @@ function loadMapLibre(): Promise<any> {
 		if (!document.querySelector("link[data-atlas-maplibre]")) {
 			const link = document.createElement("link");
 			link.rel = "stylesheet";
-			link.href = "/atlas-map/maplibre-atlas.css";
+			link.href = `${MAP_BASE}maplibre-atlas.css`;
 			link.dataset.atlasMaplibre = "1";
 			document.head.append(link);
 		}
 		const script = document.createElement("script");
-		script.src = "/atlas-map/maplibre-atlas.js";
+		script.src = `${MAP_BASE}maplibre-atlas.js`;
 		script.async = true;
 		script.onload = () => resolve((window as any).maplibregl);
 		script.onerror = () => reject(new Error("maplibre failed"));
@@ -117,13 +118,13 @@ function styleFor(payload: MapPayload, phone: boolean, sky: Sky | null) {
 	const style: any = {
 		version: 8,
 		name: "Atlas sky",
-		glyphs: "/atlas-map/glyphs/{fontstack}/{range}.pbf",
+		glyphs: `${MAP_BASE}glyphs/{fontstack}/{range}.pbf`,
 		// The real sun: its azimuth and altitude set the light's direction, colour and
 		// intensity, so the extrusion faces shade as they would at that hour.
 		light: { anchor: "viewport", ...palette.light },
 		sources: {
-			basemap: { type: "vector", url: "pmtiles:///atlas-map/basemap.pmtiles", attribution: "© OpenStreetMap · Protomaps" },
-			heights: { type: "vector", url: "pmtiles:///atlas-map/heights.pmtiles" },
+			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
+			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles` },
 			pois: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
 		},
 		layers: [

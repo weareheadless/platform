@@ -265,24 +265,3 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 	}
 </script>
 
-<style>
-	.ca-town-head { padding-block: clamp(28px, 4vw, 56px) clamp(18px, 2.4vw, 32px); }
-	.ca-town-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr); gap: clamp(24px, 4vw, 64px); padding-bottom: clamp(24px, 4vw, 48px); }
-	.ca-head-row--tight { margin-bottom: 18px; }
-	.ca-town-side { display: grid; gap: 8px; align-content: start; }
-	.ca-facts--tight { grid-template-columns: 1fr 1fr; }
-	.ca-town-typologies { padding-block: clamp(20px, 3vw, 40px); border-top: 1px solid var(--ca-line); }
-	.ca-town-typologies table { margin-top: 12px; }
-	.ca-poi-filter { margin-top: 14px; }
-	.ca-poi-legend { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
-	.ca-established { margin-top: 26px; border-top: 1px solid var(--ca-line); padding-top: 14px; }
-	.ca-established ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin-top: 10px; }
-	.ca-established li { display: flex; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--ca-line-soft); font-size: 14px; }
-	.ca-empty { color: var(--ca-ink-soft); }
-	@media (max-width: 1000px) {
-		.ca-town-grid { grid-template-columns: 1fr; }
-	}
-	@media (max-width: 640px) {
-		.ca-established ul { grid-template-columns: 1fr; }
-	}
-</style>

@@ -1,0 +1,1616 @@
+@layer base;
+
+@layer base {
+	body {
+		display: flex;
+		flex-direction: column;
+		min-height: 100vh;
+		font-family: var(--font-body);
+		font-size: var(--font-size-base);
+		font-feature-settings: "cv11", "ss01";
+		line-height: var(--leading-normal);
+		color: var(--color-text);
+		background: var(--color-bg);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	main {
+		flex: 1;
+	}
+
+	main:focus {
+		outline: none;
+	}
+
+	a:where(:not([class*="emdash"]):not([class*="ec-"])) {
+		color: currentColor;
+		text-decoration: none;
+	}
+
+	/* Bare links in authored content need a visible style; component
+	   links restyle themselves via classes. */
+	p a:not([class]),
+	li a:not([class]) {
+		color: var(--color-brand);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	:where(:not([class*="emdash"]):not([class*="ec-"])):focus-visible {
+		outline: 2px solid var(--color-text);
+		outline-offset: 2px;
+	}
+
+	/* Light buttons sit on dark panels and photos, so their ring is light too */
+	:where(.sheet--night) :focus-visible,
+	.btn-light:focus-visible,
+	.btn-glass:focus-visible {
+		outline-color: var(--color-on-night);
+	}
+
+	img {
+		max-width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	ul {
+		list-style: none;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		font-family: var(--font-heading);
+		font-weight: var(--font-weight-heading);
+		line-height: 1.3;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+	h1 {
+		font-size: var(--font-size-5xl);
+	}
+	h2 {
+		font-size: var(--font-size-3xl);
+	}
+	h3 {
+		font-size: var(--font-size-2xl);
+	}
+	h4 {
+		font-size: var(--font-size-xl);
+	}
+
+	.skip-link {
+		position: fixed;
+		inset-block-start: 12px;
+		inset-inline-start: 12px;
+		z-index: 100;
+		padding: 10px 18px;
+		border-radius: var(--radius-full);
+		background: var(--color-brand);
+		color: var(--color-on-brand);
+		font-size: 14px;
+		font-weight: 500;
+		translate: 0 calc(-100% - 24px);
+		transition: translate var(--transition-fast);
+	}
+
+	.skip-link:focus {
+		translate: 0 0;
+	}
+
+	/* Layout */
+
+	.container {
+		width: min(100% - var(--gutter) * 2, var(--wide-width));
+		margin-inline: auto;
+	}
+
+	/*
+	 * Blocks can come in any order, so every gap is the same: a plain
+	 * section pads half of --section-space and a sheet keeps half of
+	 * it as margin, putting any two neighbours one space apart.
+	 */
+	.section {
+		padding-block: calc(var(--section-space) / 2);
+	}
+
+	.sheet-section {
+		margin-block: calc(var(--section-space) / 2);
+	}
+
+	.sheet-body {
+		padding-block: var(--section-space);
+	}
+
+	/* A flex column, so the margins of two neighbouring sheets add up instead of collapsing */
+	.page-blocks {
+		display: flex;
+		flex-direction: column;
+	}
+	/* A design lays out its own sections; pinned sections (GSAP) need a plain block parent. */
+	html[data-design] .page-blocks {
+		display: block;
+	}
+
+	/* Anchor targets land below the floating header */
+	section[id],
+	main {
+		scroll-margin-top: 88px;
+	}
+
+	.media {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		border-radius: var(--radius-media);
+	}
+
+	.media::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: inset 0 0 0 1px light-dark(oklch(0 0 0 / 0.1), oklch(1 0 0 / 0.1));
+		pointer-events: none;
+	}
+
+	.media__img {
+		display: block;
+	}
+
+	/* After .media, so a photo sheet keeps the sheet radius */
+	.sheet {
+		position: relative;
+		isolation: isolate;
+		width: min(100% - var(--sheet-inset) * 2, var(--sheet-max));
+		margin-inline: auto;
+		border-radius: var(--radius-sheet);
+		overflow: hidden;
+	}
+
+	.sheet--sunken {
+		background: var(--glow-daylight), var(--color-sunken);
+	}
+
+	.sheet--night {
+		color: var(--color-on-night);
+		background: var(--glow-dusk), var(--color-night);
+		box-shadow: inset 0 0 0 1px light-dark(transparent, var(--color-border));
+	}
+
+	/* Type */
+
+	.section-header {
+		max-width: 780px;
+		margin-bottom: clamp(40px, 5vw, 64px);
+	}
+
+	.section-header--center {
+		margin-inline: auto;
+		text-align: center;
+	}
+
+	.section-headline {
+		font-family: var(--font-display);
+		font-size: var(--font-size-h2);
+		font-weight: var(--font-weight-display);
+		line-height: var(--leading-snug);
+		letter-spacing: var(--tracking-snug);
+		text-wrap: balance;
+		overflow-wrap: break-word;
+	}
+
+	.section-headline__muted {
+		color: var(--color-muted);
+	}
+
+	.section-subheadline {
+		margin-top: 20px;
+		font-size: 18px;
+		line-height: 1.55;
+		color: var(--color-text-secondary);
+		text-wrap: pretty;
+	}
+
+	.eyebrow {
+		display: inline-block;
+		font-family: var(--font-body);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+		letter-spacing: normal;
+		color: var(--color-text-secondary);
+	}
+
+	.eyebrow + :is(h1, h2, h3) {
+		margin-top: 18px;
+	}
+
+	.display {
+		font-family: var(--font-display);
+		font-weight: var(--font-weight-display);
+		line-height: var(--leading-snug);
+		letter-spacing: var(--tracking-snug);
+		text-wrap: balance;
+		overflow-wrap: break-word;
+	}
+
+	.lead {
+		font-size: 19px;
+		line-height: 1.55;
+		color: var(--color-text-secondary);
+		text-wrap: pretty;
+	}
+
+	.sheet--night
+		:is(.eyebrow, .lead, .section-subheadline, .section-headline__muted) {
+		color: var(--color-on-night-muted);
+	}
+
+	/* Buttons and links */
+
+	.btn,
+	.btn-primary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 10px 20px;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: var(--color-brand);
+		color: var(--color-on-brand);
+		font-family: inherit;
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 1.2;
+		text-align: center;
+		text-decoration: none;
+		cursor: pointer;
+		transition:
+			background-color var(--transition-fast),
+			box-shadow var(--transition-fast),
+			scale var(--transition-fast);
+	}
+
+	.btn:hover,
+	.btn-primary:hover {
+		background: var(--color-brand-strong);
+	}
+
+	.btn:active,
+	.btn-primary:active {
+		scale: 0.96;
+	}
+
+	.btn-secondary {
+		background: var(--color-surface);
+		color: var(--color-text);
+		box-shadow: var(--shadow-card);
+	}
+
+	.btn-secondary:hover {
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card-hover);
+	}
+
+	.btn-light {
+		background: #fafaf9;
+		color: #141312;
+	}
+
+	.btn-light:hover {
+		background: #ffffff;
+	}
+
+	.btn-glass {
+		background: rgb(255 255 255 / 0.12);
+		color: #ffffff;
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+		-webkit-backdrop-filter: blur(12px);
+		backdrop-filter: blur(12px);
+	}
+
+	.btn-glass:hover {
+		background: rgb(255 255 255 / 0.2);
+	}
+
+	.btn-sm {
+		min-height: 40px;
+		padding-inline: 16px;
+		font-size: 14px;
+	}
+
+	.btn-lg {
+		min-height: 50px;
+		padding-inline: 24px;
+		font-size: 15.5px;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.text-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 15px;
+		font-weight: 500;
+	}
+
+	.arrow {
+		flex: none;
+		transition: translate var(--transition-base);
+	}
+
+	:is(.btn, .text-link) .arrow {
+		font-size: 15px;
+	}
+
+	:is(.btn, .text-link):hover .arrow {
+		translate: 2px 0;
+	}
+
+	:dir(rtl) .arrow {
+		scale: -1 1;
+	}
+
+	:dir(rtl) :is(.btn, .text-link):hover .arrow {
+		translate: -2px 0;
+	}
+
+	/* Surfaces */
+
+	.card {
+		background: var(--color-surface);
+		color: var(--color-text);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-card);
+		transition:
+			box-shadow var(--transition-base),
+			translate var(--transition-base);
+	}
+
+	.card--lift:hover {
+		box-shadow: var(--shadow-card-hover);
+		translate: 0 -2px;
+	}
+
+	.icon-tile {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		border-radius: var(--radius);
+		background: var(--color-sunken);
+		color: var(--color-text);
+		font-size: 21px;
+	}
+
+	/* Unsplash credit (PhotoCredit, and credit_html in custom sections) */
+	.photo-credit {
+		margin: 6px 0 0;
+		font-size: 11px;
+		line-height: 1.6;
+		letter-spacing: 0.01em;
+		opacity: 0.8;
+	}
+	/* :not([class]) to outrank the bare-link rule (p a:not([class])) */
+	.photo-credit a:not([class]) {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.photo-credit--overlay {
+		position: absolute;
+		inset-block-end: 8px;
+		inset-inline-end: 10px;
+		z-index: 2;
+		margin: 0;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: rgb(0 0 0 / 0.5);
+		color: #fff;
+		opacity: 1;
+	}
+
+	.media-chip {
+		position: absolute;
+		inset-block-end: clamp(12px, 1.6vw, 24px);
+		inset-inline-start: clamp(12px, 1.6vw, 24px);
+		z-index: 1;
+		display: inline-flex;
+		align-items: center;
+		max-width: calc(100% - 2 * clamp(12px, 1.6vw, 24px));
+		min-height: 40px;
+		padding-block: 9px;
+		padding-inline: 16px;
+		border-radius: var(--radius-full);
+		background: var(--chip-bg);
+		color: var(--chip-text);
+		font-size: 13.5px;
+		font-weight: 500;
+		line-height: 1.3;
+		box-shadow:
+			inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.1)),
+			0 10px 30px -10px light-dark(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.5));
+		-webkit-backdrop-filter: blur(16px) saturate(1.5);
+		backdrop-filter: blur(16px) saturate(1.5);
+	}
+
+	.tick {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 22px;
+		height: 22px;
+		margin-top: 1px;
+		border-radius: 50%;
+		background: var(--color-sunken);
+		color: var(--color-text);
+		font-size: 12px;
+	}
+
+	.sheet--night .tick {
+		background: rgb(255 255 255 / 0.12);
+		color: var(--color-on-night);
+	}
+
+	.avatar {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		background: var(--color-sunken);
+		box-shadow: inset 0 0 0 1px var(--color-border);
+		color: var(--color-text-secondary);
+		font-size: 13.5px;
+		font-weight: 500;
+		letter-spacing: 0.02em;
+	}
+
+	.empty-state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 20px;
+		max-width: 640px;
+		padding-block: var(--section-space);
+		text-align: center;
+	}
+
+	.empty-state__title {
+		font-size: var(--font-size-h2);
+		line-height: var(--leading-snug);
+	}
+
+	.empty-state .actions {
+		justify-content: center;
+		margin-top: 12px;
+	}
+
+	@media (max-width: 640px) {
+		.media-chip {
+			border-radius: 16px;
+			font-size: 12.5px;
+		}
+	}
+
+	/* Motion */
+
+	@media (prefers-reduced-motion: no-preference) {
+		html:not([data-motion="none"]) .rise {
+			animation: rise-in 900ms var(--ease-out) both;
+			animation-delay: calc(var(--rise-index, 0) * 90ms);
+		}
+
+		@supports (animation-timeline: view()) {
+			html[data-motion="calm"] .settle img {
+	animation: media-settle linear both;
+	animation-timeline: view();
+	animation-range: entry 0% cover 45%;
+			}
+		}
+	}
+
+	/*
+	 * "lively" (a theme choice): sections, cards and photos move as they scroll
+	 * into view. CSS scroll-driven animations only: no script, transforms and
+	 * opacity only, so no layout shift; browsers without support show everything.
+	 */
+	@media (prefers-reduced-motion: no-preference) {
+		@supports (animation-timeline: view()) {
+			html[data-motion="lively"] :is(
+	main section h2,
+	main .card,
+	main .features > li,
+	main .split__grid > *,
+	main .split__points > li,
+	main .stats__item,
+	main .testimonials__grid > *,
+	main .plan,
+	main .faq__list > *,
+	main .cta__content,
+	main .logos
+			) {
+	animation: lively-reveal linear both;
+	animation-timeline: view();
+	animation-range: entry 0% entry 75%;
+			}
+			html[data-motion="lively"] main :is(.features, .split__points, .testimonials__grid) > :nth-child(2n) {
+	animation-range: entry 8% entry 85%;
+			}
+			html[data-motion="lively"] main :is(.media__img, .cta__bg) img {
+	animation: lively-parallax linear both;
+	animation-timeline: view();
+	animation-range: cover 0% cover 100%;
+			}
+			html[data-motion="lively"] .site-header {
+	animation: lively-header linear both;
+	animation-timeline: scroll(root);
+	animation-range: 0 160px;
+			}
+		}
+	}
+
+	@keyframes lively-reveal {
+		from {
+			opacity: 0;
+			translate: 0 48px;
+			scale: 0.97;
+		}
+	}
+
+	@keyframes lively-parallax {
+		from {
+			scale: 1.18;
+			translate: 0 -6%;
+		}
+		to {
+			scale: 1.18;
+			translate: 0 6%;
+		}
+	}
+
+	@keyframes lively-header {
+		to {
+			box-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.22);
+		}
+	}
+
+	@keyframes rise-in {
+		from {
+			opacity: 0;
+			translate: 0 14px;
+			filter: blur(6px);
+		}
+	}
+
+
+	@keyframes media-settle {
+		from {
+			scale: 1.12;
+		}
+
+		to {
+			scale: 1;
+		}
+	}
+}
+
+/*
+ * Outside the layer, and more specific than EmDash's unlayered
+ * ".emdash-image-media { max-width: 100%; height: auto }", so a photo
+ * fills its frame whichever way <Image> renders it. No display here:
+ * EmDash hides the inactive light or dark variant with display: none.
+ */
+.media__img,
+.media__img img,
+.media__img img.emdash-image-media,
+img.media__img.emdash-image-media {
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	object-fit: cover;
+}
+
+/* The default frame (header, footer, theme switcher) */
+}
+		<style is:inline set:html={theme.css} />
+		{siteCode.css && <style is:inline set:html={siteCode.css} />}
+		{siteCode.head && <Fragment set:html={siteCode.head} />}
+		<script is:inline>
+// Apply an explicit theme choice immediately to prevent flash.
+// With no cookie, color-scheme: light dark follows the OS.
+(function () {
+	var c = document.cookie;
+	var i = c.indexOf("theme=");
+	var theme = i >= 0 ? c.slice(i + 6).split(";")[0] : null;
+	if (theme === "dark" || theme === "light") {
+		document.documentElement.classList.add(theme);
+	}
+})();
+// Shown inside the weareheadless app: tell it which page is open, so it reloads this one after a change.
+if (window.parent !== window) window.parent.postMessage({ wh: "path", path: location.pathname }, "https://app.weareheadless.com");
+		</script>
+	</head>
+	<body>
+		<EmDashBodyStart page={pageCtx} />
+		{DesignShell ? (
+<DesignShell {...shellProps}><slot /></DesignShell>
+		) : (
+		<Fragment>
+		<a href="#main" class="skip-link">Skip to content</a>
+		<header class="site-header">
+<div class="nav">
+	<a href="/" class="nav__logo">
+		{
+			siteLogo ? (
+	<img
+		src={siteLogo.url}
+		alt={siteLogo.alt || siteTitle}
+		width={siteLogo.width}
+		height={siteLogo.height}
+		class="nav__logo-img"
+	/>
+			) : (
+	siteTitle
+			)
+		}
+	</a>
+	{
+		navLinks.length > 0 && (
+			<nav class="nav__links" aria-label="Primary">
+	{navLinks.map((item) => (
+		<a
+			href={item.url}
+			target={item.target}
+			rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+		>
+			{item.label}
+		</a>
+	))}
+			</nav>
+		)
+	}
+	<div class="nav__actions">
+		{isLoggedIn && <a href="/_emdash/admin" class="nav__admin">Admin</a>}
+		{navButtons.map((item) => (
+			<a
+	href={item.url}
+	target={item.target}
+	rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+	class="btn btn-sm nav__cta"
+			>
+	{item.label}
+			</a>
+		))}
+		{
+			hasMenuPanel && (
+	<button
+		type="button"
+		class="nav__menu-btn"
+		aria-expanded="false"
+		aria-controls="mobile-menu"
+		aria-label="Menu"
+	>
+		<Icon name="ph:list" class="nav__menu-open" aria-hidden="true" />
+		<Icon name="ph:x" class="nav__menu-close" aria-hidden="true" />
+	</button>
+			)
+		}
+	</div>
+	{
+		hasMenuPanel && (
+			<nav id="mobile-menu" class="nav__panel" aria-label="Primary" hidden>
+	{[...navLinks, ...panelButtons].map((item) => (
+		<a
+			href={item.url}
+			target={item.target}
+			rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+		>
+			{item.label}
+		</a>
+	))}
+	{isLoggedIn && (
+		<a href="/_emdash/admin" class="nav__panel-admin">
+			Admin
+		</a>
+	)}
+			</nav>
+		)
+	}
+</div>
+		</header>
+
+		<main id="main" tabindex="-1">
+<slot />
+		</main>
+
+		<footer class="site-footer">
+<div class="container">
+	<div class="footer__grid">
+		<div class="footer__brand">
+			<a href="/" class="footer__logo">
+	{
+		siteLogo ? (
+			<img
+				src={siteLogo.url}
+				alt={siteLogo.alt || siteTitle}
+				width={siteLogo.width}
+				height={siteLogo.height}
+				class="footer__logo-img"
+			/>
+		) : (
+			siteTitle
+		)
+	}
+			</a>
+			{siteTagline && <p class="footer__tagline">{siteTagline}</p>}
+		</div>
+		{
+			footerColumns.map((column) => (
+	<div class="footer__column">
+		{column.heading && <h2 class="footer__heading">{column.heading}</h2>}
+		<ul class="footer__links">
+			{column.items.map((item) => (
+				<li>
+					<a
+						href={item.url}
+						target={item.target}
+						rel={item.target ? "noopener noreferrer" : undefined}
+						class="footer__link"
+					>
+						{item.label}
+					</a>
+				</li>
+			))}
+		</ul>
+	</div>
+			))
+		}
+	</div>
+	<div class="footer__legal">
+		<p>&copy; {year} {siteTitle}. All rights reserved.</p>
+		<div class="theme-switcher" role="group" aria-label="Theme">
+			<button
+	type="button"
+	class="theme-btn"
+	data-theme="light"
+	aria-pressed="false"
+	aria-label="Light mode">Light</button
+			>
+			<button
+	type="button"
+	class="theme-btn"
+	data-theme="dark"
+	aria-pressed="false"
+	aria-label="Dark mode">Dark</button
+			>
+			<button
+	type="button"
+	class="theme-btn"
+	data-theme="system"
+	aria-pressed="false"
+	aria-label="System theme">System</button
+			>
+		</div>
+	</div>
+</div>
+<div
+	class="footer__wordmark"
+	aria-hidden="true"
+	style={`--wordmark-length: ${wordmarkLength}`}
+>
+	{siteTitle}
+</div>
+		</footer>
+
+		</Fragment>
+		)}
+		<EmDashBodyEnd page={pageCtx} />
+		<script>
+	// The active design's effects, loaded after the page is shown and only for that design.
+	const loaders = import.meta.glob("../designs/*/motion.ts");
+	const id = document.documentElement.dataset.design;
+	const load = loaders[`../designs/${id}/motion.ts`];
+	if (load) {
+		const run = () => load().then((m: any) => m.default?.()).catch((error) => console.warn("[design] motion", error));
+		if (document.readyState === "complete") requestAnimationFrame(run);
+		else addEventListener("load", () => requestAnimationFrame(run), { once: true });
+	}
+		</script>
+
+		<script>
+// Theme switcher
+const THEME_REGEX = /theme=([^;]+)/;
+const themeBtns =
+	document.querySelectorAll<HTMLButtonElement>(".theme-btn");
+const root = document.documentElement;
+
+function setTheme(theme: string) {
+	const secure = location.protocol === "https:" ? "; Secure" : "";
+	if (theme === "system") {
+		document.cookie = `theme=; path=/; max-age=0; SameSite=Lax${secure}`;
+		root.classList.remove("light", "dark");
+	} else {
+		document.cookie = `theme=${theme}; path=/; max-age=31536000; SameSite=Lax${secure}`;
+		root.classList.remove("light", "dark");
+		root.classList.add(theme);
+	}
+	updateActiveBtn(theme);
+}
+
+function updateActiveBtn(theme: string) {
+	themeBtns.forEach((btn) => {
+		const active = btn.dataset.theme === theme;
+		btn.classList.toggle("active", active);
+		btn.setAttribute("aria-pressed", String(active));
+	});
+}
+
+function getStoredTheme(): string {
+	const match = document.cookie.match(THEME_REGEX);
+	return match ? match[1] : "system";
+}
+
+// Initialize - apply stored theme on load
+const storedTheme = getStoredTheme();
+setTheme(storedTheme);
+
+themeBtns.forEach((btn) => {
+	btn.addEventListener("click", () => {
+		setTheme(btn.dataset.theme || "system");
+	});
+});
+		</script>
+
+		<script>
+const header = document.querySelector<HTMLElement>(".site-header");
+const menuButton =
+	header?.querySelector<HTMLButtonElement>(".nav__menu-btn");
+const menuPanel = header?.querySelector<HTMLElement>(".nav__panel");
+
+if (header && menuButton && menuPanel) {
+	const setOpen = (open: boolean) => {
+		menuButton.setAttribute("aria-expanded", String(open));
+		menuPanel.hidden = !open;
+	};
+
+	menuButton.addEventListener("click", () =>
+		setOpen(menuButton.getAttribute("aria-expanded") !== "true"),
+	);
+
+	menuPanel.addEventListener("click", (event) => {
+		if (event.target instanceof Element && event.target.closest("a")) {
+			setOpen(false);
+		}
+	});
+
+	document.addEventListener("click", (event) => {
+		if (
+			!menuPanel.hidden &&
+			event.target instanceof Node &&
+			!header.contains(event.target)
+		) {
+			setOpen(false);
+		}
+	});
+
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape" || menuPanel.hidden) return;
+		setOpen(false);
+		menuButton.focus();
+	});
+
+	header.addEventListener("focusout", (event) => {
+		if (
+			event.relatedTarget instanceof Node &&
+			!header.contains(event.relatedTarget)
+		) {
+			setOpen(false);
+		}
+	});
+
+	window
+		.matchMedia("(max-width: 960px)")
+		.addEventListener("change", (event) => {
+			if (!event.matches) setOpen(false);
+		});
+}
+		</script>
+
+		<style is:global>
+/*
+ * Establish layer order: "base" has lower priority than unlayered
+ * styles, so theme.css overrides always win regardless of source
+ * order in the bundled CSS.
+ */
+@layer base;
+
+@layer base {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0;
+	}
+
+	/*
+	 * Design tokens live in src/styles/tokens.css. Colors are
+	 * defined with light-dark(); these rules pin the scheme when
+	 * the footer switcher sets an explicit choice. With no class,
+	 * color-scheme: light dark follows the OS preference. The
+	 * @supports guard keeps the toggle from forcing dark UA form
+	 * controls on browsers stuck on the plain-light fallback.
+	 */
+	@supports (color: light-dark(#000, #fff)) {
+		:root.light {
+			color-scheme: light;
+		}
+
+		:root.dark {
+			color-scheme: dark;
+		}
+	}
+
+	html {
+		scroll-behavior: smooth;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		html {
+			scroll-behavior: auto;
+		}
+
+		*,
+		*::before,
+		*::after {
+			scroll-behavior: auto !important;
+			transition-duration: 0.01ms !important;
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+		}
+	}
+
+	body {
+		display: flex;
+		flex-direction: column;
+		min-height: 100vh;
+		font-family: var(--font-body);
+		font-size: var(--font-size-base);
+		font-feature-settings: "cv11", "ss01";
+		line-height: var(--leading-normal);
+		color: var(--color-text);
+		background: var(--color-bg);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	main {
+		flex: 1;
+	}
+
+	main:focus {
+		outline: none;
+	}
+
+	a:where(:not([class*="emdash"]):not([class*="ec-"])) {
+		color: currentColor;
+		text-decoration: none;
+	}
+
+	/* Bare links in authored content need a visible style; component
+	   links restyle themselves via classes. */
+	p a:not([class]),
+	li a:not([class]) {
+		color: var(--color-brand);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	:where(:not([class*="emdash"]):not([class*="ec-"])):focus-visible {
+		outline: 2px solid var(--color-text);
+		outline-offset: 2px;
+	}
+
+	/* Light buttons sit on dark panels and photos, so their ring is light too */
+	:where(.sheet--night) :focus-visible,
+	.btn-light:focus-visible,
+	.btn-glass:focus-visible {
+		outline-color: var(--color-on-night);
+	}
+
+	img {
+		max-width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	ul {
+		list-style: none;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		font-family: var(--font-heading);
+		font-weight: var(--font-weight-heading);
+		line-height: 1.3;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+	h1 {
+		font-size: var(--font-size-5xl);
+	}
+	h2 {
+		font-size: var(--font-size-3xl);
+	}
+	h3 {
+		font-size: var(--font-size-2xl);
+	}
+	h4 {
+		font-size: var(--font-size-xl);
+	}
+
+	.skip-link {
+		position: fixed;
+		inset-block-start: 12px;
+		inset-inline-start: 12px;
+		z-index: 100;
+		padding: 10px 18px;
+		border-radius: var(--radius-full);
+		background: var(--color-brand);
+		color: var(--color-on-brand);
+		font-size: 14px;
+		font-weight: 500;
+		translate: 0 calc(-100% - 24px);
+		transition: translate var(--transition-fast);
+	}
+
+	.skip-link:focus {
+		translate: 0 0;
+	}
+
+	/* Layout */
+
+	.container {
+		width: min(100% - var(--gutter) * 2, var(--wide-width));
+		margin-inline: auto;
+	}
+
+	/*
+	 * Blocks can come in any order, so every gap is the same: a plain
+	 * section pads half of --section-space and a sheet keeps half of
+	 * it as margin, putting any two neighbours one space apart.
+	 */
+	.section {
+		padding-block: calc(var(--section-space) / 2);
+	}
+
+	.sheet-section {
+		margin-block: calc(var(--section-space) / 2);
+	}
+
+	.sheet-body {
+		padding-block: var(--section-space);
+	}
+
+	/* A flex column, so the margins of two neighbouring sheets add up instead of collapsing */
+	.page-blocks {
+		display: flex;
+		flex-direction: column;
+	}
+	/* A design lays out its own sections; pinned sections (GSAP) need a plain block parent. */
+	html[data-design] .page-blocks {
+		display: block;
+	}
+
+	/* Anchor targets land below the floating header */
+	section[id],
+	main {
+		scroll-margin-top: 88px;
+	}
+
+	.media {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		border-radius: var(--radius-media);
+	}
+
+	.media::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: inset 0 0 0 1px light-dark(oklch(0 0 0 / 0.1), oklch(1 0 0 / 0.1));
+		pointer-events: none;
+	}
+
+	.media__img {
+		display: block;
+	}
+
+	/* After .media, so a photo sheet keeps the sheet radius */
+	.sheet {
+		position: relative;
+		isolation: isolate;
+		width: min(100% - var(--sheet-inset) * 2, var(--sheet-max));
+		margin-inline: auto;
+		border-radius: var(--radius-sheet);
+		overflow: hidden;
+	}
+
+	.sheet--sunken {
+		background: var(--glow-daylight), var(--color-sunken);
+	}
+
+	.sheet--night {
+		color: var(--color-on-night);
+		background: var(--glow-dusk), var(--color-night);
+		box-shadow: inset 0 0 0 1px light-dark(transparent, var(--color-border));
+	}
+
+	/* Type */
+
+	.section-header {
+		max-width: 780px;
+		margin-bottom: clamp(40px, 5vw, 64px);
+	}
+
+	.section-header--center {
+		margin-inline: auto;
+		text-align: center;
+	}
+
+	.section-headline {
+		font-family: var(--font-display);
+		font-size: var(--font-size-h2);
+		font-weight: var(--font-weight-display);
+		line-height: var(--leading-snug);
+		letter-spacing: var(--tracking-snug);
+		text-wrap: balance;
+		overflow-wrap: break-word;
+	}
+
+	.section-headline__muted {
+		color: var(--color-muted);
+	}
+
+	.section-subheadline {
+		margin-top: 20px;
+		font-size: 18px;
+		line-height: 1.55;
+		color: var(--color-text-secondary);
+		text-wrap: pretty;
+	}
+
+	.eyebrow {
+		display: inline-block;
+		font-family: var(--font-body);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+		letter-spacing: normal;
+		color: var(--color-text-secondary);
+	}
+
+	.eyebrow + :is(h1, h2, h3) {
+		margin-top: 18px;
+	}
+
+	.display {
+		font-family: var(--font-display);
+		font-weight: var(--font-weight-display);
+		line-height: var(--leading-snug);
+		letter-spacing: var(--tracking-snug);
+		text-wrap: balance;
+		overflow-wrap: break-word;
+	}
+
+	.lead {
+		font-size: 19px;
+		line-height: 1.55;
+		color: var(--color-text-secondary);
+		text-wrap: pretty;
+	}
+
+	.sheet--night
+		:is(.eyebrow, .lead, .section-subheadline, .section-headline__muted) {
+		color: var(--color-on-night-muted);
+	}
+
+	/* Buttons and links */
+
+	.btn,
+	.btn-primary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 10px 20px;
+		border: 0;
+		border-radius: var(--radius-full);
+		background: var(--color-brand);
+		color: var(--color-on-brand);
+		font-family: inherit;
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 1.2;
+		text-align: center;
+		text-decoration: none;
+		cursor: pointer;
+		transition:
+			background-color var(--transition-fast),
+			box-shadow var(--transition-fast),
+			scale var(--transition-fast);
+	}
+
+	.btn:hover,
+	.btn-primary:hover {
+		background: var(--color-brand-strong);
+	}
+
+	.btn:active,
+	.btn-primary:active {
+		scale: 0.96;
+	}
+
+	.btn-secondary {
+		background: var(--color-surface);
+		color: var(--color-text);
+		box-shadow: var(--shadow-card);
+	}
+
+	.btn-secondary:hover {
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card-hover);
+	}
+
+	.btn-light {
+		background: #fafaf9;
+		color: #141312;
+	}
+
+	.btn-light:hover {
+		background: #ffffff;
+	}
+
+	.btn-glass {
+		background: rgb(255 255 255 / 0.12);
+		color: #ffffff;
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+		-webkit-backdrop-filter: blur(12px);
+		backdrop-filter: blur(12px);
+	}
+
+	.btn-glass:hover {
+		background: rgb(255 255 255 / 0.2);
+	}
+
+	.btn-sm {
+		min-height: 40px;
+		padding-inline: 16px;
+		font-size: 14px;
+	}
+
+	.btn-lg {
+		min-height: 50px;
+		padding-inline: 24px;
+		font-size: 15.5px;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.text-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 15px;
+		font-weight: 500;
+	}
+
+	.arrow {
+		flex: none;
+		transition: translate var(--transition-base);
+	}
+
+	:is(.btn, .text-link) .arrow {
+		font-size: 15px;
+	}
+
+	:is(.btn, .text-link):hover .arrow {
+		translate: 2px 0;
+	}
+
+	:dir(rtl) .arrow {
+		scale: -1 1;
+	}
+
+	:dir(rtl) :is(.btn, .text-link):hover .arrow {
+		translate: -2px 0;
+	}
+
+	/* Surfaces */
+
+	.card {
+		background: var(--color-surface);
+		color: var(--color-text);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-card);
+		transition:
+			box-shadow var(--transition-base),
+			translate var(--transition-base);
+	}
+
+	.card--lift:hover {
+		box-shadow: var(--shadow-card-hover);
+		translate: 0 -2px;
+	}
+
+	.icon-tile {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		border-radius: var(--radius);
+		background: var(--color-sunken);
+		color: var(--color-text);
+		font-size: 21px;
+	}
+
+	/* Unsplash credit (PhotoCredit, and credit_html in custom sections) */
+	.photo-credit {
+		margin: 6px 0 0;
+		font-size: 11px;
+		line-height: 1.6;
+		letter-spacing: 0.01em;
+		opacity: 0.8;
+	}
+	/* :not([class]) to outrank the bare-link rule (p a:not([class])) */
+	.photo-credit a:not([class]) {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.photo-credit--overlay {
+		position: absolute;
+		inset-block-end: 8px;
+		inset-inline-end: 10px;
+		z-index: 2;
+		margin: 0;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: rgb(0 0 0 / 0.5);
+		color: #fff;
+		opacity: 1;
+	}
+
+	.media-chip {
+		position: absolute;
+		inset-block-end: clamp(12px, 1.6vw, 24px);
+		inset-inline-start: clamp(12px, 1.6vw, 24px);
+		z-index: 1;
+		display: inline-flex;
+		align-items: center;
+		max-width: calc(100% - 2 * clamp(12px, 1.6vw, 24px));
+		min-height: 40px;
+		padding-block: 9px;
+		padding-inline: 16px;
+		border-radius: var(--radius-full);
+		background: var(--chip-bg);
+		color: var(--chip-text);
+		font-size: 13.5px;
+		font-weight: 500;
+		line-height: 1.3;
+		box-shadow:
+			inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.1)),
+			0 10px 30px -10px light-dark(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.5));
+		-webkit-backdrop-filter: blur(16px) saturate(1.5);
+		backdrop-filter: blur(16px) saturate(1.5);
+	}
+
+	.tick {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 22px;
+		height: 22px;
+		margin-top: 1px;
+		border-radius: 50%;
+		background: var(--color-sunken);
+		color: var(--color-text);
+		font-size: 12px;
+	}
+
+	.sheet--night .tick {
+		background: rgb(255 255 255 / 0.12);
+		color: var(--color-on-night);
+	}
+
+	.avatar {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		background: var(--color-sunken);
+		box-shadow: inset 0 0 0 1px var(--color-border);
+		color: var(--color-text-secondary);
+		font-size: 13.5px;
+		font-weight: 500;
+		letter-spacing: 0.02em;
+	}
+
+	.empty-state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 20px;
+		max-width: 640px;
+		padding-block: var(--section-space);
+		text-align: center;
+	}
+
+	.empty-state__title {
+		font-size: var(--font-size-h2);
+		line-height: var(--leading-snug);
+	}
+
+	.empty-state .actions {
+		justify-content: center;
+		margin-top: 12px;
+	}
+
+	@media (max-width: 640px) {
+		.media-chip {
+			border-radius: 16px;
+			font-size: 12.5px;
+		}
+	}
+
+	/* Motion */
+
+	@media (prefers-reduced-motion: no-preference) {
+		html:not([data-motion="none"]) .rise {
+			animation: rise-in 900ms var(--ease-out) both;
+			animation-delay: calc(var(--rise-index, 0) * 90ms);
+		}
+
+		@supports (animation-timeline: view()) {
+			html[data-motion="calm"] .settle img {
+	animation: media-settle linear both;
+	animation-timeline: view();
+	animation-range: entry 0% cover 45%;
+			}
+		}
+	}
+
+	/*
+	 * "lively" (a theme choice): sections, cards and photos move as they scroll
+	 * into view. CSS scroll-driven animations only: no script, transforms and
+	 * opacity only, so no layout shift; browsers without support show everything.
+	 */
+	@media (prefers-reduced-motion: no-preference) {
+		@supports (animation-timeline: view()) {
+			html[data-motion="lively"] :is(
+	main section h2,
+	main .card,
+	main .features > li,
+	main .split__grid > *,
+	main .split__points > li,
+	main .stats__item,
+	main .testimonials__grid > *,
+	main .plan,
+	main .faq__list > *,
+	main .cta__content,
+	main .logos
+			) {
+	animation: lively-reveal linear both;
+	animation-timeline: view();
+	animation-range: entry 0% entry 75%;
+			}
+			html[data-motion="lively"] main :is(.features, .split__points, .testimonials__grid) > :nth-child(2n) {
+	animation-range: entry 8% entry 85%;
+			}
+			html[data-motion="lively"] main :is(.media__img, .cta__bg) img {
+	animation: lively-parallax linear both;
+	animation-timeline: view();
+	animation-range: cover 0% cover 100%;
+			}
+			html[data-motion="lively"] .site-header {
+	animation: lively-header linear both;
+	animation-timeline: scroll(root);
+	animation-range: 0 160px;
+			}
+		}
+	}
+
+	@keyframes lively-reveal {
+		from {
+			opacity: 0;
+			translate: 0 48px;
+			scale: 0.97;
+		}
+	}
+
+	@keyframes lively-parallax {
+		from {
+			scale: 1.18;
+			translate: 0 -6%;
+		}
+		to {
+			scale: 1.18;
+			translate: 0 6%;
+		}
+	}
+
+	@keyframes lively-header {
+		to {
+			box-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.22);
+		}
+	}
+
+	@keyframes rise-in {
+		from {
+			opacity: 0;
+			translate: 0 14px;
+			filter: blur(6px);
+		}
+	}
+
+
+	@keyframes media-settle {
+		from {
+			scale: 1.12;
+		}
+
+		to {
+			scale: 1;
+		}
+	}
+}
+
+/*
+ * Outside the layer, and more specific than EmDash's unlayered
+ * ".emdash-image-media { max-width: 100%; height: auto }", so a photo
+ * fills its frame whichever way <Image> renders it. No display here:
+ * EmDash hides the inactive light or dark variant with display: none.
+ */
+.media__img,
+.media__img img,
+.media__img img.emdash-image-media,
+img.media__img.emdash-image-media {
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	object-fit: cover;
+}

@@ -280,23 +280,3 @@ const jsonLd = {
 	</section>
 </Base>
 
-<style>
-	.ca-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-	.ca-hero__copy { padding-block: clamp(26px, 4vw, 52px) clamp(10px, 2vw, 22px); }
-	.ca-hero__title { max-width: 16ch; }
-	.ca-hero__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: clamp(20px, 4vw, 64px); margin-top: clamp(18px, 2.4vw, 30px); }
-	.ca-hero__meta { display: grid; gap: 6px; text-align: right; }
-	.ca-hero__caption { position: absolute; right: var(--ca-pad); bottom: 14px; z-index: 2; color: var(--ca-ivory); text-shadow: 0 1px 10px rgba(0,0,0,.45); }
-	.ca-note { margin-top: 12px; }
-	.ca-market { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(240px, 0.8fr); gap: clamp(20px, 3vw, 48px); }
-	.ca-market__col { min-width: 0; }
-	.ca-readout { border-top: 1px solid var(--ca-line); padding-top: 12px; margin-bottom: 26px; display: grid; gap: 4px; }
-	.ca-readout__value { font-size: clamp(30px, 3vw, 46px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; margin-block: 4px; }
-	.ca-readout__value--small { font-size: clamp(18px, 1.6vw, 22px); color: var(--ca-ink-soft); letter-spacing: -0.02em; }
-	@media (max-width: 1080px) {
-		.ca-market { grid-template-columns: 1fr 1fr; }
-	}
-	@media (max-width: 720px) {
-		.ca-market { grid-template-columns: 1fr; }
-	}
-</style>

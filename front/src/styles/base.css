@@ -1,0 +1,113 @@
+
+/*
+ * Establish layer order: "base" has lower priority than unlayered
+ * styles, so theme.css overrides always win regardless of source
+ * order in the bundled CSS.
+ */
+@layer base;
+
+@layer base {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0;
+	}
+
+	/*
+	 * Design tokens live in src/styles/tokens.css. Colors are
+	 * defined with light-dark(); these rules pin the scheme when
+	 * the footer switcher sets an explicit choice. With no class,
+	 * color-scheme: light dark follows the OS preference. The
+	 * @supports guard keeps the toggle from forcing dark UA form
+	 * controls on browsers stuck on the plain-light fallback.
+	 */
+	@supports (color: light-dark(#000, #fff)) {
+		:root.light {
+			color-scheme: light;
+		}
+
+		:root.dark {
+			color-scheme: dark;
+		}
+	}
+
+	html {
+		scroll-behavior: smooth;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		html {
+			scroll-behavior: auto;
+		}
+
+		*,
+		*::before,
+		*::after {
+			scroll-behavior: auto !important;
+			transition-duration: 0.01ms !important;
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+		}
+	}
+
+	body {
+		display: flex;
+		flex-direction: column;
+		min-height: 100vh;
+		/* The template's typographic default: the default look and the designs were drawn with
+		   it, so it stays in the reset every page gets. */
+		font-feature-settings: "cv11", "ss01";
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	main {
+		flex: 1;
+	}
+
+	main:focus {
+		outline: none;
+	}
+
+	a:where(:not([class*="emdash"]):not([class*="ec-"])) {
+		color: currentColor;
+		text-decoration: none;
+	}
+
+	
+	img {
+		max-width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	ul {
+		list-style: none;
+	}
+
+	/*
+	 * The heading defaults every page inherits: a design styles its own headings, but an
+	 * unstyled one (the footer's column headings, prose) keeps the template's rhythm.
+	 */
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		font-family: var(--font-heading, inherit);
+		font-weight: var(--font-weight-heading, 500);
+		line-height: 1.3;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+
+	/* Anchor targets land below the floating header */
+	section[id],
+	main {
+		scroll-margin-top: 88px;
+	}
+}

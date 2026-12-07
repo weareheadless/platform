@@ -166,21 +166,3 @@ const stateLabel = (value: string) =>
 	</section>
 </Base>
 
-<style>
-	.ca-page-head { padding-block: clamp(36px, 5vw, 72px) clamp(20px, 2.4vw, 32px); display: grid; gap: 14px; }
-	.ca-page-head__title { font-size: clamp(48px, 8vw, 132px); }
-	.ca-filters { border-block: 1px solid var(--ca-line); padding-block: 16px; }
-	.ca-filters__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
-	.ca-filters__actions { display: flex; gap: 8px; }
-	.ca-results { padding-block: clamp(20px, 3vw, 40px) 0; }
-	.ca-results__head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-	.ca-empty { padding-block: 40px; color: var(--ca-ink-soft); }
-	.ca-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 24px; }
-	@media (max-width: 1080px) {
-		.ca-filters__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-	}
-	@media (max-width: 640px) {
-		.ca-filters__grid { grid-template-columns: 1fr 1fr; }
-		.ca-filters__actions { grid-column: 1 / -1; }
-	}
-</style>

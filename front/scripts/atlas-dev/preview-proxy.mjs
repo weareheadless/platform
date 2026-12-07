@@ -8,7 +8,7 @@
  *
  * Dev-only; never part of a build or a deploy.
  */
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { createGzip, gzipSync } from "node:zlib";
@@ -22,6 +22,7 @@ const app = new URL(arg("app", "http://127.0.0.1:4340"));
 const port = Number(arg("port", "4341"));
 const site = process.env.WH_DEV_SITE;
 const assetsDir = process.env.WH_DEV_ASSETS ?? new URL("../../.map-assets", import.meta.url).pathname;
+const manifest = JSON.parse(readFileSync(new URL("../../src/designs/atlas/map-assets.json", import.meta.url), "utf8"));
 if (!site) throw new Error("WH_DEV_SITE is required");
 
 const TYPES = {
@@ -115,7 +116,19 @@ async function proxyMedia(req, res, url) {
 }
 
 async function serveAsset(req, res, url) {
-	let relative = decodeURIComponent(url.pathname.slice("/atlas-map/".length));
+	// `/atlas-map/<set-hash>/...` is the shared immutable set; `/atlas-map/poi/...` is the
+	// site's own POI data and stays outside it. Anything else (an old set hash) is a 404.
+	const rest = decodeURIComponent(url.pathname.slice("/atlas-map/".length));
+	const [first, ...tail] = rest.split("/");
+	const immutable = first === manifest.hash;
+	let relative = immutable ? tail.join("/") : first === "poi" ? rest : "";
+	if (!relative) {
+		res.statusCode = 404;
+		res.setHeader("cache-control", "no-store");
+		res.end(first === "poi" ? "not found" : `map asset set ${manifest.hash} is current; this path is not part of it`);
+		return;
+	}
+	// Glyphs arrive as glyphs/<fontstack>/<range>.pbf; one directory holds every stack.
 	if (relative.startsWith("glyphs/")) relative = `glyphs/${relative.split("/").pop()}`;
 	const file = normalize(join(assetsDir, relative));
 	if (!file.startsWith(normalize(assetsDir)) || !existsSync(file) || !statSync(file).isFile()) {
@@ -123,36 +136,57 @@ async function serveAsset(req, res, url) {
 		res.end("not found");
 		return;
 	}
-	const type = TYPES[extname(file)] ?? "application/octet-stream";
-	const size = statSync(file).size;
+	const entry = immutable ? manifest.files[relative] : null;
+	const type = entry?.contentType ?? TYPES[extname(file)] ?? "application/octet-stream";
+	const stat = statSync(file);
+	const size = stat.size;
+	const etag = entry ? `"${entry.sha256}"` : `W/"${size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+	const lastModified = new Date(stat.mtimeMs).toUTCString();
 	const range = req.headers.range;
 	const wantsGzip = COMPRESSIBLE.has(extname(file)) && /gzip/.test(req.headers["accept-encoding"] ?? "");
 	res.setHeader("content-type", type);
-	res.setHeader("cache-control", "public, max-age=3600");
+	res.setHeader("cache-control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
 	res.setHeader("access-control-allow-origin", "*");
 	res.setHeader("accept-ranges", "bytes");
+	res.setHeader("etag", wantsGzip ? `W/${etag.replace(/^W\//, "")}-gzip` : etag);
+	res.setHeader("last-modified", lastModified);
+	if (wantsGzip) res.setHeader("vary", "accept-encoding");
+	if (!range && req.headers["if-none-match"]?.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag.replace(/^W\//, ""))) {
+		res.statusCode = 304;
+		res.end();
+		return;
+	}
 	if (range) {
 		const match = /^bytes=(\d*)-(\d*)$/.exec(range);
 		if (!match) {
 			res.statusCode = 416;
+			res.setHeader("content-range", `bytes */${size}`);
 			res.end();
 			return;
 		}
 		const start = match[1] ? Number(match[1]) : 0;
 		const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+		if (start > end) {
+			res.statusCode = 416;
+			res.setHeader("content-range", `bytes */${size}`);
+			res.end();
+			return;
+		}
 		res.statusCode = 206;
 		res.setHeader("content-range", `bytes ${start}-${end}/${size}`);
 		res.setHeader("content-length", String(end - start + 1));
+		if (req.method === "HEAD") return res.end();
 		createReadStream(file, { start, end }).pipe(res);
 		return;
 	}
 	if (wantsGzip) {
 		res.setHeader("content-encoding", "gzip");
-		res.setHeader("vary", "accept-encoding");
+		if (req.method === "HEAD") return res.end();
 		createReadStream(file).pipe(createGzip({ level: 6 })).pipe(res);
 		return;
 	}
 	res.setHeader("content-length", String(size));
+	if (req.method === "HEAD") return res.end();
 	createReadStream(file).pipe(res);
 }
 
