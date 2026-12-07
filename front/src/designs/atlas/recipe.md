@@ -24,9 +24,10 @@ beautiful. "Riviera Maya, measured." is the reference tone: big picture, big typ
 
 ## Slots
 
-- **Home**: the tagline, one big line ("Every listing, measured." / "Cada listado, medido."),
-  the signature map, four market numbers, the latest pulse, towns, latest listings. The hero
-  image is a listing cover and is the page's LCP.
+- **Home**: the map is the page. No photo banner: a tour flies from development to
+  development with that stop's data widget beside it; the headline and tagline are one thin
+  HUD line with the live figures. Below the fold, the market numbers, the latest pulse, the
+  towns and the latest listings.
 - **Listings**: filters by town, type, price state and bedrooms; the map shows exactly the
   filtered set; 24 rows a page.
 - **Listing**: title, town, price and its state, the facts grid, gallery, construction record,

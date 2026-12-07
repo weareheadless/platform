@@ -349,6 +349,49 @@ export function formatDate(value: string | null | undefined, locale: Locale): st
 	return new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(stamp));
 }
 
+/** A USD-per-m² figure in the reader's unit: USD/ft², MXN/m² or MXN/ft². */
+export function perAreaValue(usdPerM2: number | null, units: Units, fx: Fx | null): number | null {
+	if (usdPerM2 === null) return null;
+	const converted = displayUsd(usdPerM2, units, fx);
+	if (converted.value === null) return null;
+	return units === "usd" ? converted.value / M2_TO_FT2 : converted.value;
+}
+
+export function perAreaCurrency(usdPerM2: number | null, units: Units, fx: Fx | null): string {
+	return displayUsd(usdPerM2, units, fx).currency;
+}
+
+export function perAreaLabel(units: Units, locale: Locale): string {
+	if (units === "usd") return locale === "es" ? "Precio por ft²" : "Price per ft²";
+	return locale === "es" ? "Precio por m²" : "Price per m²";
+}
+
+export function buyAreaNote(units: Units, locale: Locale): string {
+	if (units === "usd") {
+		return locale === "es" ? "Pies cuadrados al precio medio por ft² del destino." : "Square feet at the town's median price per ft².";
+	}
+	return locale === "es" ? "Metros cuadrados al precio medio por m² del destino." : "Square metres at the town's median price per m².";
+}
+
+/** A 2:1 equirectangular render (or a file that says so) is not a hero photo. */
+export function isPanorama(media: Media | null | undefined): boolean {
+	if (!media) return false;
+	const ratio = media.width && media.height ? media.width / media.height : 0;
+	if (ratio >= 1.9) return true;
+	const label = `${media.alt ?? ""} ${media.caption ?? ""} ${media.filename ?? ""}`.toLowerCase();
+	return /\b360\b|equirect|panorama|\bpano\b/.test(label);
+}
+
+/** The first non-panoramic photo, cover first; the cover is the fallback. */
+export function heroImage(listing: Listing): Media | null {
+	const candidates = [listing.cover, ...listing.gallery].filter((media): media is Media => Boolean(media));
+	return candidates.find((media) => !isPanorama(media)) ?? listing.cover;
+}
+
+export function galleryImages(listing: Listing, limit = 6): Media[] {
+	return listing.gallery.filter((media) => !isPanorama(media)).slice(0, limit);
+}
+
 export function formatArea(m2: number | null, units: Units, locale: Locale): string | null {
 	if (m2 === null) return null;
 	if (units === "usd") return `${formatNumber(m2 * M2_TO_FT2, locale)} ft²`;
@@ -434,6 +477,7 @@ export function priceView(listing: Listing, { units, fx, locale }: { units: Unit
 
 /** The beam height: a USD asking price, only while the rate is fresh. */
 export function beamPrice(listing: Listing, fx: Fx | null): number | null {
+	if (!fx?.fresh) return null;
 	if (listing.freshness === "expired" || listing.freshness === "unknown") return null;
 	return convert(listing.priceFrom, listing.currency, "USD", fx);
 }
@@ -477,23 +521,65 @@ export function mapPoints(listings: Listing[], { units, fx, locale }: { units: U
 		});
 }
 
-/** Ask-price distribution for one town, fresh and stale only, in USD at the fresh rate. */
-export function priceBins(listings: Listing[], fx: Fx | null, count = 12): { bins: { from: number; to: number; n: number }[]; max: number; total: number } {
+/**
+ * Ask-price distribution for one town: fresh and stale only, in USD at the fresh rate.
+ * One $1M outlier must not empty the chart, so the bars cover p5–p95 and the tails get
+ * their own labelled bars ("< $x", "> $y") instead of being dropped.
+ */
+export function priceBins(listings: Listing[], fx: Fx | null, count = 12): {
+	bins: { from: number; to: number; n: number }[];
+	under: number;
+	over: number;
+	p5: number | null;
+	p95: number | null;
+	max: number;
+	total: number;
+} {
+	// A distribution in one currency needs a current rate; without it the page says so.
+	if (!fx?.fresh) return { bins: [], under: 0, over: 0, p5: null, p95: null, max: 0, total: 0 };
 	const values = listings
 		.filter((listing) => listing.freshness === "fresh" || listing.freshness === "stale")
 		.map((listing) => convert(listing.priceFrom, listing.currency, "USD", fx))
 		.filter((value): value is number => value !== null && value > 0)
 		.sort((a, b) => a - b);
-	if (!values.length) return { bins: [], max: 0, total: 0 };
-	const low = values[0]!;
-	const high = values[values.length - 1]!;
-	const step = (high - low) / count || high || 1;
+	if (!values.length) return { bins: [], under: 0, over: 0, p5: null, p95: null, max: 0, total: 0 };
+	const at = (q: number) => values[Math.min(values.length - 1, Math.max(0, Math.floor((values.length - 1) * q)))]!;
+	const p5 = values.length >= 8 ? at(0.05) : values[0]!;
+	const p95 = values.length >= 8 ? at(0.95) : values[values.length - 1]!;
+	const low = p5;
+	const high = Math.max(p95, low + 1);
+	const step = (high - low) / count || 1;
 	const bins = Array.from({ length: count }, (_, index) => ({ from: low + index * step, to: low + (index + 1) * step, n: 0 }));
+	let under = 0;
+	let over = 0;
 	for (const value of values) {
+		if (value < low) {
+			under += 1;
+			continue;
+		}
+		if (value > high) {
+			over += 1;
+			continue;
+		}
 		const index = Math.min(count - 1, Math.max(0, Math.floor((value - low) / step)));
 		bins[index]!.n += 1;
 	}
-	return { bins, max: Math.max(...bins.map((bin) => bin.n)), total: values.length };
+	return { bins, under, over, p5, p95, max: Math.max(...bins.map((bin) => bin.n), under, over), total: values.length };
+}
+
+/** Straight-line distance in metres (haversine); no routing anywhere in this design. */
+export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+	const radius = 6371000;
+	const toRad = (value: number) => (value * Math.PI) / 180;
+	const dLat = toRad(lat2 - lat1);
+	const dLng = toRad(lng2 - lng1);
+	const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+	return 2 * radius * Math.asin(Math.sqrt(a));
+}
+
+export function formatDistance(meters: number, locale: Locale): string {
+	if (meters < 1000) return `${formatNumber(Math.round(meters / 10) * 10, locale)} m`;
+	return `${formatNumber(meters / 1000, locale, 1)} km`;
 }
 
 export function median(values: number[]): number | null {

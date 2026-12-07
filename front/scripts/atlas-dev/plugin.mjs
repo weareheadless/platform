@@ -44,7 +44,7 @@ export function atlasDev({ site, tokenFile, assetsDir, packFile, poiDir }) {
 	const shimFile = new URL("./engine-shim.mjs", import.meta.url).pathname;
 	const virtual = "\0virtual:atlas-dev-engine";
 	const shimSource = `import { createShim, installShim } from ${JSON.stringify(shimFile)};
-const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers })});
+const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers, title: process.env.WH_DEV_TITLE, tagline: process.env.WH_DEV_TAGLINE })});
 installShim(shim);
 export default shim;`;
 
@@ -99,7 +99,7 @@ async function proxyImage(req, res, url, site) {
 	for (const [key, value] of url.searchParams) {
 		upstream.searchParams.set(key, key === "href" ? target.href : value);
 	}
-	const response = await fetch(upstream, { headers: { accept: req.headers.accept ?? "image/*" } });
+	const response = await fetch(upstream, { headers: { accept: req.headers.accept ?? "image/*", "user-agent": "Mozilla/5.0 atlas-preview" } });
 	res.statusCode = response.status;
 	for (const header of ["content-type", "cache-control", "etag", "content-length"]) {
 		const value = response.headers.get(header);
@@ -110,7 +110,7 @@ async function proxyImage(req, res, url, site) {
 }
 
 async function proxyMedia(req, res, url, site) {
-	const response = await fetch(`${site}${url.pathname}`, { headers: { accept: req.headers.accept ?? "*/*" } });
+	const response = await fetch(`${site}${url.pathname}`, { headers: { accept: req.headers.accept ?? "*/*", "user-agent": "Mozilla/5.0 atlas-preview" } });
 	res.statusCode = response.status;
 	for (const header of ["content-type", "cache-control", "etag", "content-length", "content-disposition"]) {
 		const value = response.headers.get(header);

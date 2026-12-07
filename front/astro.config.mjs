@@ -93,6 +93,7 @@ export default defineConfig({
 			},
 		}),
 	],
-	fonts: [...baseFonts, ...designFonts].filter((font, index, all) => all.findIndex((other) => other.cssVariable === font.cssVariable) === index),
+	// A design may override a shared family (its display strategy, weights), so design fonts come first.
+	fonts: [...designFonts, ...baseFonts].filter((font, index, all) => all.findIndex((other) => other.cssVariable === font.cssVariable) === index),
 	devToolbar: { enabled: false },
 });

@@ -17,6 +17,7 @@ const footerColumns = linkableColumns(props.footerColumns);
 const { siteTitle, siteTagline, siteLogo, year, path, locale } = props;
 const t = copyFor(locale === "es" ? "es" : "en");
 const home = localeHref("/", locale);
+const isHome = path === "/" || path === "/es";
 const other = otherLocale(locale);
 const otherHref = locale === "en" ? (path === "/" ? "/es" : `/es${path}`) : path === "/es" ? "/" : path.replace(/^\/es/, "") || "/";
 const cookieUnits = Astro.cookies.get("atlas_units")?.value;
@@ -33,7 +34,7 @@ const unitsHref = (value: "usd" | "mxn") => {
 ---
 
 <a href="#main" class="ca-skip">Skip to content</a>
-<header class="ca-head" data-ca-head>
+<header class:list={["ca-head", { "ca-head--over": isHome }]} data-ca-head>
 	<div class="ca-head__bar">
 		<a class="ca-wordmark" href={home} aria-label={`${siteTitle}, ${t.nav.listings}`}>
 			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} class="ca-wordmark__logo" /> : <span class="ca-wordmark__text">{siteTitle}</span>}

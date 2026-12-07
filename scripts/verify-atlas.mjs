@@ -86,13 +86,42 @@ for (const page of pages) {
 				new PerformanceObserver((list) => {
 					const entries = list.getEntries();
 					const last = entries[entries.length - 1];
-					if (last) window.__lcp = { time: Math.round(last.startTime), size: last.size, url: last.url, element: last.element ? last.element.tagName + (last.element.currentSrc ? ` ${last.element.currentSrc.slice(0, 120)}` : "") : null };
+					if (last) window.__lcp = { time: Math.round(last.startTime), size: last.size, url: last.url, element: last.element ? last.element.tagName + (last.element.currentSrc ? ` ${last.element.currentSrc.slice(0, 120)}` : "") : null, inWidget: Boolean(last.element?.closest?.("[data-tour-widget]")), text: last.element?.textContent?.slice(0, 90) ?? null };
 				}).observe({ type: "largest-contentful-paint", buffered: true });
 			});
 
-			const response = await tab.goto(`${base}${path}`, { waitUntil: "load", timeout: 60000 });
+			const response = await tab.goto(`${base}${path}`, { waitUntil: "load", timeout: 120000 });
 			const status = response?.status() ?? 0;
 			await tab.waitForTimeout(3200);
+
+			// The first viewport, before any scrolling: where the title, price, kicker and
+			// headline actually sit.
+			const firstView = await tab.evaluate(() => {
+				const rect = (element) => {
+					if (!element) return null;
+					const box = element.getBoundingClientRect();
+					return { top: Math.round(box.top), bottom: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right), height: Math.round(box.height), width: Math.round(box.width) };
+				};
+				const source = document.querySelector(".ca-detail-source");
+				const header = document.querySelector(".ca-head");
+				return {
+					h1: rect(document.querySelector("h1")),
+					price: rect(document.querySelector("[data-detail-price]")),
+					media: rect(document.querySelector(".ca-hero__media")),
+					header: rect(header),
+					eyebrow: rect(document.querySelector(".ca-hero__copy .ca-eyebrow") ?? document.querySelector(".ca-page-head .ca-eyebrow") ?? document.querySelector(".ca-eyebrow")),
+					source: source ? { scrollWidth: source.scrollWidth, clientWidth: source.clientWidth } : null,
+					heroAspect: document.querySelector("[data-hero]")?.dataset.heroAspect ?? null,
+					map: rect(document.querySelector("[data-map]")),
+					heroMedia: rect(document.querySelector(".ca-hero__media")),
+					hudTitle: rect(document.querySelector(".ca-home__title")),
+					title: document.title,
+					wordmark: document.querySelector(".ca-wordmark")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+					clientWidth: document.documentElement.clientWidth,
+					innerWidth: window.innerWidth,
+					headerRight: Math.round(header?.getBoundingClientRect().right ?? 0),
+				};
+			});
 			// Give a map near the viewport its chance to come live.
 			if (page.map) {
 				await tab.evaluate(() => {
@@ -103,7 +132,7 @@ for (const page of pages) {
 					.waitForFunction(() => {
 						const map = document.querySelector("[data-map]");
 						return !map || map.classList.contains("is-live");
-					}, null, { timeout: 12000 })
+					}, null, { timeout: 30000 })
 					.catch(() => {});
 				await tab.waitForTimeout(900);
 				await tab.evaluate(() => window.scrollTo(0, 0));
@@ -126,6 +155,23 @@ for (const page of pages) {
 					encoded: entry.encodedBodySize || 0,
 				}));
 				const nav = performance.getEntriesByType("navigation")[0];
+				const atlasMap = window.__atlasMap
+					? {
+							mode: window.__atlasMap.mode,
+							fxFresh: window.__atlasMap.fxFresh,
+							patterns: window.__atlasMap.patterns,
+							fillPatterns: window.__atlasMap.fillPatterns,
+							masked: window.__atlasMap.masked,
+							layers: window.__atlasMap.layers,
+							camera: window.__atlasMap.camera(),
+						}
+					: null;
+				const atlasBeams = window.__atlasBeams ?? null;
+				const atlasTour = window.__atlasTour ?? null;
+				const tourWidgetEl = document.querySelector("[data-tour-widget]");
+				const townEl = document.querySelector("[data-town-median]");
+				const histEl = document.querySelector("[data-hist-total]");
+				const perAreaLabels = [...document.querySelectorAll(".ca-fact .ca-mono, .ca-table th")].map((element) => element.textContent.trim()).filter((text) => /Price per|Precio por/.test(text));
 				const priceStates = {};
 				const currencies = { USD: 0, MXN: 0, other: 0, converted: 0 };
 				for (const element of document.querySelectorAll("[data-price-state]")) {
@@ -159,6 +205,24 @@ for (const page of pages) {
 					map: mapState,
 					priceStates,
 					currencies,
+					atlasMap,
+					atlasBeams,
+					atlasTour,
+					tourWidgetSlug: tourWidgetEl?.dataset.tourSlug ?? null,
+					town: townEl
+						? { median: townEl.dataset.townMedian, priced: townEl.dataset.townPriced, missing: townEl.dataset.townMissing, units: townEl.dataset.units }
+						: null,
+					hist: histEl
+						? { total: histEl.dataset.histTotal, bins: histEl.dataset.histBins, median: histEl.dataset.histMedian, p5: histEl.dataset.histP5, p95: histEl.dataset.histP95, under: histEl.dataset.histUnder, over: histEl.dataset.histOver }
+						: null,
+					mixGaps: [...document.querySelectorAll(".ca-mix__row")]
+						.map((row) => {
+							const label = row.querySelector(".ca-mix__label");
+							const count = row.querySelector(".ca-mix__n");
+							return label && count ? Math.round(count.getBoundingClientRect().left - label.getBoundingClientRect().right) : null;
+						})
+						.filter((gap) => gap !== null),
+					perAreaLabels,
 					brokenImages,
 					text,
 					cls: Math.round((window.__cls ?? 0) * 10000) / 10000,
@@ -174,6 +238,82 @@ for (const page of pages) {
 			// A 404 page logs its own document request as a console error; that is the check working.
 			const relevantErrors = errors.filter((error) => !((page.status === 404) && /Failed to load resource: the server responded with a status of 404/.test(error)));
 			const forbidden = FORBIDDEN.filter((rule) => rule.re.test(metrics.text)).map((rule) => rule.label);
+
+			// --- the review's items, each one a check ---
+			const brandOk = firstView.title.includes("Costa Atlas") && firstView.wordmark === "Costa Atlas";
+			const gutterOk = firstView.clientWidth === firstView.innerWidth && firstView.headerRight === firstView.innerWidth;
+			const heroOk =
+				page.name !== "home" ||
+				Boolean(
+					firstView.map &&
+						firstView.map.top <= 1 &&
+						firstView.map.height >= viewport.height - 2 &&
+						firstView.h1 &&
+						firstView.header &&
+						firstView.h1.top >= firstView.header.bottom - 1 &&
+						!firstView.heroMedia,
+				);
+			const listingOk =
+				!page.name.startsWith("listing-") ||
+				Boolean(
+					firstView.h1 &&
+						firstView.h1.top >= 0 &&
+						firstView.h1.top < viewport.height &&
+						firstView.price &&
+						firstView.price.top < viewport.height &&
+						(!firstView.source || firstView.source.scrollWidth <= firstView.source.clientWidth + 1) &&
+						(!firstView.heroAspect || Number(firstView.heroAspect) < 1.9),
+				);
+			const heightsOk =
+				!page.map ||
+				Boolean(metrics.atlasMap && (viewport.name === "phone" ? !metrics.atlasMap.layers.includes("heights-3d") : metrics.atlasMap.layers.includes("heights-line")));
+			const minZoom = page.name === "home" ? 13.5 : page.name.startsWith("listing-") ? 14.5 : page.name.startsWith("town") ? 13 : 8;
+			const unpricedListing = Boolean(page.states?.some((state) => state === "expired" || state === "unknown"));
+			const mapOk =
+				!page.map ||
+				Boolean(
+					metrics.atlasMap &&
+						metrics.atlasMap.patterns &&
+						metrics.atlasMap.masked &&
+						metrics.atlasMap.fillPatterns.earth === "dots-land" &&
+						metrics.atlasMap.fillPatterns.water === "dots-sea" &&
+						metrics.atlasMap.camera.pitch >= 50 &&
+						metrics.atlasMap.camera.zoom >= minZoom &&
+						metrics.atlasBeams &&
+						(metrics.atlasMap.fxFresh === false
+							? page.name === "listings"
+								? metrics.atlasBeams.aggregated
+								: metrics.atlasBeams.count === 0
+							: page.name === "listings"
+								? metrics.atlasBeams.aggregated
+								: unpricedListing
+									? metrics.atlasBeams.hollow > 0
+									: metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0) &&
+						(page.name !== "home" || (metrics.atlasTour?.length > 0 && metrics.atlasTour.slug === metrics.tourWidgetSlug)),
+				);
+			const mixOk = !metrics.mixGaps.length || Math.min(...metrics.mixGaps) >= 8;
+			const noHist = !metrics.hist || Number(metrics.hist.total) === 0;
+			const histOk =
+				!metrics.town ||
+				Boolean(
+					noHist
+						? metrics.town.median === "" && (metrics.text.includes("needs a current rate") || metrics.text.includes("necesita un tipo de cambio"))
+						: Number(metrics.hist.bins) + Number(metrics.hist.under) + Number(metrics.hist.over) === Number(metrics.hist.total) &&
+								Number(metrics.hist.p5) < Number(metrics.town.median) &&
+								Number(metrics.town.median) < Number(metrics.hist.p95),
+				);
+			const townOk =
+				!metrics.town ||
+				Boolean(
+					(noHist || String(metrics.town.priced) === String(metrics.hist.total)) &&
+						(noHist || String(metrics.town.median) === String(metrics.hist.median)) &&
+						(locale === "en"
+							? metrics.town.units === "usd" && metrics.perAreaLabels.some((label) => label.includes("ft²"))
+							: metrics.town.units === "mxn" && metrics.perAreaLabels.some((label) => label.includes("m²"))) &&
+						metrics.text.includes(locale === "en" ? "price unknown" : "precio desconocido") &&
+						!metrics.text.includes("withheld") &&
+						!metrics.text.includes("retenidos"),
+				);
 			// A converted price must be in the locale's currency: en USD, es MXN.
 			const langOk = metrics.lang === locale && metrics.design === "atlas" && (status === 404 || metrics.alternates === 2);
 			const currencyOk = metrics.currencies.converted === 0 || (locale === "en" ? metrics.currencies.USD > 0 && metrics.currencies.MXN === 0 && metrics.currencies.other === 0 : metrics.currencies.MXN > 0 && metrics.currencies.USD === 0 && metrics.currencies.other === 0);
@@ -188,9 +328,12 @@ for (const page of pages) {
 			const mapBytes = metrics.resources.filter((r) => r.name.includes("/atlas-map/") || r.name.includes("pmtiles")).reduce((sum, r) => sum + r.transfer, 0);
 			const files = metrics.resources.length;
 
+			const statusOk = status === (page.status ?? 200);
+			const statesOk = !page.states || page.states.every((state) => (metrics.priceStates[state] ?? 0) > 0);
+			const liveOk = !page.map || Boolean(metrics.map?.live);
 			const slug = `${page.name}-${locale}-${viewport.name}`;
-			await tab.screenshot({ path: `${out}/${slug}-fold.jpg`, type: "jpeg", quality: 82 });
-			await tab.screenshot({ path: `${out}/${slug}.jpg`, type: "jpeg", quality: 76, fullPage: true });
+			await tab.screenshot({ path: `${out}/${slug}-fold.jpg`, type: "jpeg", quality: 82, timeout: 90000 });
+			await tab.screenshot({ path: `${out}/${slug}.jpg`, type: "jpeg", quality: 76, fullPage: true, timeout: 90000 });
 
 			const result = {
 				page: page.name,
@@ -214,6 +357,22 @@ for (const page of pages) {
 				currencyOk,
 				langOk,
 				stateTextOk,
+				brandOk,
+				gutterOk,
+				heroOk,
+				listingOk,
+				heightsOk,
+				liveOk,
+				mapOk,
+				mixOk,
+				histOk,
+				townOk,
+				atlasMap: metrics.atlasMap,
+				atlasBeams: metrics.atlasBeams,
+				atlasTour: metrics.atlasTour,
+				town: metrics.town,
+				hist: metrics.hist,
+				firstView,
 				brokenImages: metrics.brokenImages,
 				cls: metrics.cls,
 				shifts: metrics.shifts,
@@ -225,19 +384,165 @@ for (const page of pages) {
 			report.runs.push(result);
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
-			const statusOk = status === (page.status ?? 200);
-			const statesOk = !page.states || page.states.every((state) => (metrics.priceStates[state] ?? 0) > 0);
-			const mapOk = !page.map || Boolean(metrics.map?.live);
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  map:${flag(mapOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk)}  lang:${flag(langOk)}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}
 	}
 }
 
+// The home tour: it advances, pauses on interaction, resumes, keeps CLS at 0, and the LCP
+// is the first stop's widget (never MapLibre).
+{
+	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	const tab = await context.newPage();
+	const errors = [];
+	tab.on("pageerror", (error) => errors.push(error.message));
+	await tab.addInitScript(() => {
+		window.__cls = 0;
+		new PerformanceObserver((list) => {
+			for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__cls += entry.value;
+		}).observe({ type: "layout-shift", buffered: true });
+		window.__lcp = null;
+		new PerformanceObserver((list) => {
+			const entries = list.getEntries();
+			const last = entries[entries.length - 1];
+			if (last) window.__lcp = { time: Math.round(last.startTime), size: last.size, element: last.element ? last.element.tagName + (last.element.currentSrc ? ` ${last.element.currentSrc.slice(0, 90)}` : "") : null, inWidget: Boolean(last.element?.closest?.("[data-tour-widget]")), text: last.element?.textContent?.slice(0, 90) ?? null };
+		}).observe({ type: "largest-contentful-paint", buffered: true });
+	});
+	await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
+	await tab.waitForFunction(() => window.__atlasTour && document.querySelector("[data-tour-widget]"), null, { timeout: 20000 }).catch(() => {});
+	const read = () =>
+		tab.evaluate(() => ({
+			index: window.__atlasTour?.index ?? -1,
+			slug: window.__atlasTour?.slug ?? null,
+			playing: window.__atlasTour?.playing ?? null,
+			length: window.__atlasTour?.length ?? 0,
+			name: document.querySelector('[data-tour-field="name"]')?.textContent ?? null,
+			counter: document.querySelector("[data-tour-counter]")?.textContent ?? null,
+			widgetSlug: document.querySelector("[data-tour-widget]")?.dataset.tourSlug ?? null,
+		}));
+	const first = await read();
+	await tab.waitForTimeout(9000);
+	const second = await read();
+	const advanced = second.index !== first.index && second.name !== first.name;
+	const box = await tab.locator("[data-map]").boundingBox();
+	if (box) {
+		await tab.mouse.move(box.x + box.width / 2, box.y + box.height * 0.35);
+		await tab.mouse.down();
+		await tab.mouse.move(box.x + box.width / 2 + 60, box.y + box.height * 0.4, { steps: 6 });
+		await tab.mouse.up();
+	}
+	await tab.waitForTimeout(2000);
+	const paused = await read();
+	const pausedOk = paused.index === second.index && paused.playing === false;
+	await tab.waitForTimeout(17000);
+	const resumed = await read();
+	const resumedOk = resumed.playing === true;
+	const cls = await tab.evaluate(() => Math.round((window.__cls ?? 0) * 10000) / 10000);
+	const lcp = await tab.evaluate(() => window.__lcp);
+	const lcpOk = Boolean(lcp?.inWidget);
+	const widgetMatches = second.widgetSlug === second.slug;
+	report.tour = { first, second, paused, resumed, advanced, pausedOk, resumedOk, widgetMatches, cls, lcp, lcpOk, errors };
+	console.log(
+		`tour: advance ${advanced ? "ok" : "FAIL"}, pause ${pausedOk ? "ok" : "FAIL"}, resume ${resumedOk ? "ok" : "FAIL"}, widget ${widgetMatches ? "ok" : "FAIL"}, lcp ${lcpOk ? "ok" : "FAIL"} (${lcp?.element ?? "none"} ${lcp?.time ?? "?"} ms), cls ${cls}`,
+	);
+	await context.close();
+}
+
+// Three tour stops, desktop and phone, as screenshots.
+{
+	const shots = [];
+	for (const [name, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]]) {
+		const context = await browser.newContext({ viewport: { width, height } });
+		const tab = await context.newPage();
+		await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForFunction(() => window.__atlasTour && document.querySelector("[data-tour-widget]"), null, { timeout: 20000 }).catch(() => {});
+		await tab.waitForTimeout(1600);
+		for (let stop = 1; stop <= 3; stop += 1) {
+			const file = `${out}/home-tour-${stop}-en-${name}.jpg`;
+			await tab.screenshot({ path: file, type: "jpeg", quality: 82, timeout: 90000 });
+			shots.push(file);
+			if (stop < 3) {
+				await tab.click("[data-tour-next]");
+				await tab.waitForTimeout(1700);
+			}
+		}
+		await context.close();
+	}
+	report.tourShots = shots;
+	console.log(`tour screenshots: ${shots.length}`);
+}
+
+// Reduced motion: the map must be a static frame (no drift, no scan, no birds).
+{
+	const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+	const tab = await context.newPage();
+	const errors = [];
+	tab.on("pageerror", (error) => errors.push(error.message));
+	await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
+	await tab.waitForTimeout(800);
+	await tab.evaluate(() => document.querySelector("[data-map]")?.scrollIntoView({ block: "center" }));
+	await tab.waitForFunction(() => document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 15000 }).catch(() => {});
+	const first = await tab.evaluate(() => window.__atlasMap?.camera());
+	await tab.waitForTimeout(11000);
+	const after = await tab.evaluate(() => {
+		const scan = document.querySelector(".ca-map__scan");
+		return {
+			camera: window.__atlasMap?.camera(),
+			scanAnimation: scan ? getComputedStyle(scan, "::after").animationName : null,
+			birds: Boolean(document.querySelector(".ca-map__birds")),
+		};
+	});
+	const staticFrame = Boolean(
+		first &&
+			after.camera &&
+			Math.abs(first.center.lng - after.camera.center.lng) < 0.00001 &&
+			Math.abs(first.center.lat - after.camera.center.lat) < 0.00001 &&
+			after.scanAnimation === "none" &&
+			!after.birds &&
+			!errors.length,
+	);
+	report.reducedMotion = { staticFrame, first, after, errors };
+	console.log(`reduced motion static frame: ${staticFrame ? "ok" : "FAIL"} (scan ${after.scanAnimation}, birds ${after.birds})`);
+	await context.close();
+}
+
 await browser.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
-const failures = report.runs.filter((run) => run.status !== run.expectedStatus || run.h1Count !== 1 || run.overflowX || run.forbidden.length || run.errors.length || (run.map && !run.map.live));
-console.log(`\n${report.runs.length} runs, ${failures.length} with failures`);
+const failures = report.runs.filter(
+	(run) =>
+		run.status !== run.expectedStatus ||
+		run.h1Count !== 1 ||
+		run.overflowX ||
+		run.forbidden.length ||
+		run.errors.length ||
+		(run.map && !run.map.live) ||
+		!run.liveOk ||
+		!run.currencyOk ||
+		!run.stateTextOk ||
+		!run.langOk ||
+		!run.brandOk ||
+		!run.gutterOk ||
+		!run.heroOk ||
+		!run.listingOk ||
+		!run.heightsOk ||
+		!run.mapOk ||
+		!run.townOk ||
+		!run.mixOk ||
+		!run.histOk,
+);
+const reducedOk = report.reducedMotion?.staticFrame !== false;
+const tourOk = Boolean(
+	report.tour?.advanced &&
+		report.tour?.pausedOk &&
+		report.tour?.resumedOk &&
+		report.tour?.widgetMatches &&
+		report.tour?.lcpOk &&
+		report.tour?.cls === 0 &&
+		!report.tour?.errors.length,
+);
+console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}`);
 for (const failure of failures) console.log("FAIL", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
+process.exit(failures.length || !reducedOk || !tourOk ? 1 : 0);

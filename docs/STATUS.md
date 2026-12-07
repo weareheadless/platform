@@ -283,10 +283,23 @@ not a special case.
   (`src/pages/[...path].astro`) that asks the active design's routes first and then the
   `pages` collection; `Base` accepts `lang`, `alternates` and a `head` slot. A design without
   routes behaves exactly as before.
+- The home page is the map: no photo banner. A tour flies development to development (fresh /
+  stale first, recent pulse first, towns alternating, ~7 s a stop) with that stop's widget
+  (price and state, per ft² vs the town median, beds, delivery, change since the price list,
+  nearest beach and cenote from the POI layer, latest pulse, Open). Pause/play, prev/next, a
+  counter, "Open the index"; drag/scroll pauses and it resumes after 15 s idle; space and
+  arrows; reduced motion / Save-Data do not fly. The headline and tagline are a thin HUD line
+  with live figures. The first paint is the data-drawn poster plus the first widget; the
+  widget's price is the LCP, never MapLibre.
 - The signature map: a no-library canvas point map at first paint, then self-hosted MapLibre +
-  Protomaps (sand land, hairline roads, translucent `heights.pmtiles` buildings) with a
-  screen-space beam per price (coral for the top tenth, hollow when the status is unknown),
-  a dot-matrix horizon, a scan sweep and birds (off under reduced motion / Save-Data).
+  Protomaps drawn as a **dot matrix** (land/sea/jungle/sand by dot density, hairline coast and
+  roads, no filled basemap polygons), masked and fogged into the page so the tile extract has
+  no edge. Buildings are a translucent `heights.pmtiles` wireframe (flat footprints on
+  phones); listings are screen-space light filaments (gradient, additive glow, base ring,
+  coral for the top tenth of the view, hollow when unknown) with name + price in the HUD. The
+  camera is per page: home drifts through the top four towns at pitch 60, listings frames the
+  filtered set (clusters when zoomed out), town and listing sit where buildings read. Scan
+  sweep, coast inset, birds; static frame under reduced motion.
 - Data rules live in `lib/model.ts` and are checked by `scripts/check-model.mjs`: price states
   (fresh / stale + date / expired → status unknown + last seen), the 48-hour FX window (an
   older rate shows source currency only and removes the beams), m² canonical with ft² a

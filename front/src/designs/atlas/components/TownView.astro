@@ -3,7 +3,7 @@ import Base from "../../../layouts/Base.astro";
 import { placeOf, poiOf } from "../lib/data";
 import { alternatesFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, mapPoints, median, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
+import { buyAreaNote, convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, mapPoints, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Row from "../components/Row.astro";
@@ -22,20 +22,22 @@ const place = placeOf(data, slug);
 const listings = data.listings.filter((listing) => listing.townSlug === slug);
 const poi = poiOf(data, slug);
 const facts = place?.facts ?? null;
-const medianUsd = facts?.price_from_usd?.median ?? null;
-const medianShown = displayUsd(medianUsd, units, fx);
+const fxStale = !fx?.fresh;
 const perSqmUsd = perSqm(place);
-const perSqmShown = displayUsd(perSqmUsd, units, fx);
-const hundred = hundredKBuys(place);
-const { bins, max: binMax, total: binTotal } = priceBins(listings, fx, 14);
-const prices = listings
-	.filter((listing) => listing.freshness === "fresh" || listing.freshness === "stale")
-	.map((listing) => convert(listing.priceFrom, listing.currency, "USD", fx))
-	.filter((value): value is number => value !== null);
-const townMedian = median(prices);
+const perArea = fxStale ? null : perAreaValue(perSqmUsd, units, fx);
+const perAreaCur = perAreaCurrency(perSqmUsd, units, fx);
+const hundred = fxStale ? null : hundredKBuys(place);
+const { bins, under, over, p5, p95, max: binMax, total: binTotal } = priceBins(listings, fx, 12);
+// One source for the median, the count and the histogram: the town's own fresh + stale rows.
+const pricedListings = listings.filter((listing) => listing.priceFrom !== null && (listing.freshness === "fresh" || listing.freshness === "stale"));
+const priced = pricedListings.length;
+const missing = listings.length - priced;
+const prices = fx?.fresh
+	? pricedListings.map((listing) => convert(listing.priceFrom, listing.currency, "USD", fx)).filter((value): value is number => value !== null)
+	: [];
+const townMedian = prices.length ? median(prices) : null;
+const medianShown = displayUsd(townMedian, units, fx);
 const medianBin = townMedian !== null && bins.length ? bins.findIndex((bin) => townMedian >= bin.from && townMedian <= bin.to) : -1;
-const priced = listings.filter((listing) => listing.priceFrom !== null && listing.freshness !== "expired").length;
-const missing = facts?.price_from_usd?.missing ?? Math.max(0, listings.length - priced);
 const freshness = facts?.freshness ?? {};
 const delivery = facts?.delivery_mix ?? {};
 const typologies = Object.entries(facts?.price_per_sqm_usd?.by_typology ?? {})
@@ -69,7 +71,7 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 			<a href={localeHref("/towns", locale)}>{t.common.towns}</a>
 			{facts?.as_of ? ` · ${t.common.dataAsOf} ${new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(facts.as_of))}` : ""}
 		</p>
-		<div class="ca-town-head__top">
+		<div class="ca-town-head__top" data-town-median={townMedian ?? ""} data-town-priced={priced} data-town-missing={missing} data-units={units}>
 			<div>
 				<h1 class="ca-h1">{place?.title ?? slug}</h1>
 				<p class="ca-lead" style="margin-top:14px">{listings.length} {t.common.listings} · {priced} {t.towns.priced} · {missing} {t.towns.withheld}</p>
@@ -77,7 +79,7 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 			<div class="ca-town-median">
 				<p class="ca-mono">{t.towns.median}</p>
 				<p class="ca-town-median__value ca-num">{medianShown.value !== null ? formatMoney(medianShown.value, medianShown.currency, locale) : t.home.notMeasured}</p>
-				<p class="ca-mono">{facts?.price_from_usd?.n ?? 0} {locale === "es" ? "precios vigentes y desactualizados" : "fresh and stale prices"}</p>
+				<p class="ca-mono">{priced} {locale === "es" ? "precios vigentes y desactualizados" : "fresh and stale prices"}</p>
 			</div>
 		</div>
 	</header>
@@ -92,36 +94,47 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 				<p class="ca-mono">{t.towns.distributionNote}</p>
 			</div>
 			{bins.length > 0 ? (
-				<>
+				<div data-hist-total={binTotal} data-hist-bins={bins.reduce((sum, bin) => sum + bin.n, 0)} data-hist-median={townMedian ?? ""} data-hist-p5={p5 ?? ""} data-hist-p95={p95 ?? ""} data-hist-under={under} data-hist-over={over}>
 					<div class="ca-histogram" role="img" aria-label={t.towns.distributionNote}>
+						{under > 0 && (
+							<div class="ca-histogram__bar is-tail" style={`height:${Math.max(2, Math.round((under / binMax) * 100))}%`}>
+								<span>{under}</span>
+							</div>
+						)}
 						{bins.map((bin, index) => (
 							<div class:list={["ca-histogram__bar", { "is-median": index === medianBin }]} style={`height:${Math.max(2, Math.round((bin.n / binMax) * 100))}%`}>
 								<span>{bin.n}</span>
 							</div>
 						))}
+						{over > 0 && (
+							<div class="ca-histogram__bar is-tail" style={`height:${Math.max(2, Math.round((over / binMax) * 100))}%`}>
+								<span>{over}</span>
+							</div>
+						)}
 					</div>
 					<div class="ca-histogram__axis">
-						<span class="ca-mono">{formatMoney(displayUsd(bins[0]!.from, units, fx).value ?? bins[0]!.from, displayUsd(bins[0]!.from, units, fx).currency, locale)}</span>
+						<span class="ca-mono">{p5 !== null ? `< ${formatMoney(displayUsd(p5, units, fx).value ?? p5, displayUsd(p5, units, fx).currency, locale)}` : ""}</span>
 						<span class="ca-mono">{medianLabel} {townMedian !== null ? formatMoney(displayUsd(townMedian, units, fx).value ?? townMedian, displayUsd(townMedian, units, fx).currency, locale) : "—"}</span>
-						<span class="ca-mono">{formatMoney(displayUsd(bins[bins.length - 1]!.to, units, fx).value ?? bins[bins.length - 1]!.to, displayUsd(bins[bins.length - 1]!.to, units, fx).currency, locale)}</span>
+						<span class="ca-mono">{p95 !== null ? `> ${formatMoney(displayUsd(p95, units, fx).value ?? p95, displayUsd(p95, units, fx).currency, locale)}` : ""}</span>
 					</div>
-				</>
+					<p class="ca-mono ca-histogram__note">{t.towns.distributionNote}</p>
+				</div>
 			) : (
-				<p class="ca-empty">{t.common.noData}</p>
+				<p class="ca-empty">{fxStale ? t.towns.noRate : t.common.noData}</p>
 			)}
 		</div>
 
 		<div class="ca-town-side">
 			<div class="ca-facts ca-facts--tight">
 				<div class="ca-fact">
-					<p class="ca-mono">{t.common.perSqm}</p>
-					<p class="ca-fact__value ca-num">{perSqmShown.value !== null ? formatMoney(perSqmShown.value, perSqmShown.currency, locale) : "—"}</p>
-					<p class="ca-fact__note">{facts?.price_per_sqm_usd?.indicative ? t.common.indicative : ""} · n {facts?.price_per_sqm_usd?.n ?? 0}</p>
+					<p class="ca-mono">{perAreaLabel(units, locale)}</p>
+					<p class="ca-fact__value ca-num">{perArea !== null ? formatMoney(perArea, perAreaCur, locale) : "—"}</p>
+					<p class="ca-fact__note">{fxStale ? t.home.noRate : `${facts?.price_per_sqm_usd?.indicative ? t.common.indicative : ""} · n ${facts?.price_per_sqm_usd?.n ?? 0}`}</p>
 				</div>
 				<div class="ca-fact">
 					<p class="ca-mono">{t.home.buyTitle}</p>
 					<p class="ca-fact__value ca-num">{hundred !== null ? formatArea(hundred, units, locale) : "—"}</p>
-					<p class="ca-fact__note">{t.home.buyNote}</p>
+					<p class="ca-fact__note">{fxStale ? t.home.noRate : buyAreaNote(units, locale)}</p>
 				</div>
 				<div class="ca-fact">
 					<p class="ca-mono">{t.towns.newThisWeek}</p>
@@ -136,9 +149,9 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 				<div class="ca-mix__head"><span class="ca-mono">{t.common.freshness}</span><span class="ca-mono">{listings.length}</span></div>
 				{(["fresh", "stale", "expired"] as const).map((state) => (
 					<div class="ca-mix__row">
-						<span class="ca-mono">{{ fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired }[state]}</span>
+						<span class="ca-mono ca-mix__label">{{ fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired }[state]}</span>
 						<span class="ca-mix__bar"><i class:list={[`is-${state}`]} style={`--w:${listings.length ? Math.round(((freshness[state] ?? 0) / listings.length) * 100) : 0}%`}></i></span>
-						<span class="ca-mono ca-num">{formatNumber(freshness[state] ?? 0, locale)}</span>
+						<span class="ca-mono ca-num ca-mix__n">{formatNumber(freshness[state] ?? 0, locale)}</span>
 					</div>
 				))}
 			</div>
@@ -146,27 +159,27 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 				<div class="ca-mix__head"><span class="ca-mono">{t.common.delivery}</span></div>
 				{(["ready", "under_construction", "presale"] as const).map((state) => (
 					<div class="ca-mix__row">
-						<span class="ca-mono">{{ ready: locale === "es" ? "Terminado" : "Ready", under_construction: locale === "es" ? "En construcción" : "Under construction", presale: locale === "es" ? "Preventa" : "Presale" }[state]}</span>
+						<span class="ca-mono ca-mix__label">{{ ready: locale === "es" ? "Terminado" : "Ready", under_construction: locale === "es" ? "En construcción" : "Under construction", presale: locale === "es" ? "Preventa" : "Presale" }[state]}</span>
 						<span class="ca-mix__bar"><i style={`--w:${listings.length ? Math.round(((delivery[state] ?? 0) / listings.length) * 100) : 0}%`}></i></span>
-						<span class="ca-mono ca-num">{formatNumber(delivery[state] ?? 0, locale)}</span>
+						<span class="ca-mono ca-num ca-mix__n">{formatNumber(delivery[state] ?? 0, locale)}</span>
 					</div>
 				))}
 			</div>
 		</div>
 	</section>
 
-	{typologies.length > 0 && (
+	{typologies.length > 0 && !fxStale && (
 		<section class="ca-wrap ca-town-typologies">
 			<p class="ca-eyebrow ca-mono ca-mono--ink">{t.towns.byTypology}</p>
 			<table class="ca-table">
-				<thead><tr><th>{t.common.type}</th><th class="ca-num">{t.common.perSqm}</th><th class="ca-num">n</th></tr></thead>
+				<thead><tr><th>{t.common.type}</th><th class="ca-num">{perAreaLabel(units, locale)}</th><th class="ca-num">n</th></tr></thead>
 				<tbody>
 					{typologies.map(([name, value]) => {
-						const shown = displayUsd(value.median ?? null, units, fx);
+						const shown = perAreaValue(value.median ?? null, units, fx);
 						return (
 							<tr>
 								<td>{name}</td>
-								<td class="ca-num">{shown.value !== null ? formatMoney(shown.value, shown.currency, locale) : "—"}</td>
+								<td class="ca-num">{shown !== null ? formatMoney(shown, perAreaCurrency(value.median ?? null, units, fx), locale) : "—"}</td>
 								<td class="ca-num">{value.n ?? 0}</td>
 							</tr>
 						);

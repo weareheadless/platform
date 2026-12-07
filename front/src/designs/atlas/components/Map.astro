@@ -1,31 +1,72 @@
 ---
 /**
- * The signature map: a data-drawn point map at first paint (plain canvas, no library), then
- * MapLibre with the self-hosted Protomaps basemap, the building-height layer and one light
- * beam per listing. Beams are solid for a priced listing and hollow when its status is
- * unknown; the top tenth by price is coral. Nothing loads until the map is near the viewport.
+ * The signature map. First paint is a data-drawn canvas (no library); then MapLibre with the
+ * self-hosted Protomaps basemap drawn as a dot matrix, the building-height wireframe, and a
+ * screen-space light filament per listing. The ground fades into the page, so the tile
+ * extract never shows an edge.
+ *
+ * On the home page the map is the page: it fills the first viewport under a transparent
+ * header, and a tour flies from development to development with that stop's data beside it.
  */
 import type { Locale, MapPoint, PoiLayer } from "../lib/model";
+import type { TourStop } from "../lib/tour";
 import { copy as copyFor } from "../lib/copy";
 
 interface Props {
 	id: string;
 	points: MapPoint[];
 	locale: Locale;
-	mode?: "home" | "listings" | "town";
+	mode?: "home" | "listings" | "town" | "listing";
 	poiUrl?: string | null;
 	poi?: PoiLayer | null;
 	caption?: string | null;
 	fxFresh?: boolean;
 	center?: [number, number] | null;
 	zoom?: number | null;
+	// Home tour
+	tour?: TourStop[];
+	title?: string;
+	tagline?: string;
+	figures?: { listings: number; towns: number; fx: string | null };
+	indexHref?: string;
 }
 
-const { id, points, locale, mode = "home", poiUrl = null, poi = null, caption = null, fxFresh = true, center = null, zoom = null } = Astro.props;
+const {
+	id,
+	points,
+	locale,
+	mode = "home",
+	poiUrl = null,
+	poi = null,
+	caption = null,
+	fxFresh = true,
+	center = null,
+	zoom = null,
+	tour = [],
+	title = "",
+	tagline = "",
+	figures = null,
+	indexHref = locale === "es" ? "/es/listings" : "/listings",
+} = Astro.props;
 const t = copyFor(locale);
 const priced = points.filter((point) => point.price !== null).length;
 const unknown = points.length - priced;
-const towns = [...new Set(points.map((point) => point.town))].slice(0, 12);
+const first = tour[0] ?? null;
+
+// Town clusters: a centroid and a count, for the fly-over, the zoomed-out aggregation and
+// the coast inset.
+const groups = new Map<string, { name: string; lng: number; lat: number; n: number }>();
+for (const point of points) {
+	const current = groups.get(point.town) ?? { name: point.town, lng: 0, lat: 0, n: 0 };
+	current.lng += point.lng;
+	current.lat += point.lat;
+	current.n += 1;
+	groups.set(point.town, current);
+}
+const towns = [...groups.values()]
+	.map((town) => ({ name: town.name, lng: town.lng / town.n, lat: town.lat / town.n, n: town.n }))
+	.sort((a, b) => b.n - a.n);
+
 const payload = {
 	id,
 	locale,
@@ -34,38 +75,131 @@ const payload = {
 	zoom,
 	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0]),
 	towns,
+	homeTown: towns[0] ?? null,
 	fxFresh,
 	poiUrl,
 	attribution: poi?.attribution ?? t.map.attribution,
+	tour: tour.map((stop) => ({
+		slug: stop.slug,
+		href: stop.href,
+		name: stop.name,
+		town: stop.town,
+		price: stop.price,
+		state: stop.state,
+		stateLabel: stop.stateLabel,
+		stateNote: stop.stateNote,
+		source: stop.source,
+		perArea: stop.perArea,
+		beds: stop.beds,
+		delivery: stop.delivery,
+		effect: stop.effect,
+		beach: stop.beach,
+		cenote: stop.cenote,
+		signal: stop.signal,
+		lng: stop.lng,
+		lat: stop.lat,
+	})),
 };
+const counter = String(tour.length).padStart(2, "0");
 ---
 
-<figure class="ca-map ca-map--{mode}" data-map data-map-mode={mode} data-map-id={id} data-poi-url={poiUrl ?? undefined}>
+<figure class:list={["ca-map", `ca-map--${mode}`, { "ca-map--tour": mode === "home" && tour.length > 0 }]} data-map data-map-mode={mode} data-map-id={id} data-poi-url={poiUrl ?? undefined}>
 	<canvas class="ca-map__canvas" aria-hidden="true" data-map-canvas></canvas>
 	<div class="ca-map__mount" data-map-mount aria-hidden="true"></div>
+	<div class="ca-map__beams-layer" aria-hidden="true"></div>
+	<div class="ca-map__fog" aria-hidden="true"></div>
 	<div class="ca-map__dots" aria-hidden="true"></div>
-	<div class="ca-map__sweep" aria-hidden="true"></div>
+	<div class="ca-map__scan" aria-hidden="true"></div>
 
-	<div class="ca-map__hud ca-map__hud--tl">
-		<span class="ca-map__pill ca-mono ca-mono--ink">
-			{mode === "town" ? (poi ? poi.town : t.map.map) : t.map.map} · {points.length} {t.common.listings}
-		</span>
-	</div>
-	<div class="ca-map__hud ca-map__hud--tr">
-		<span class="ca-map__pill ca-mono" data-map-readout>20.21°N · 87.46°W</span>
-	</div>
-	<div class="ca-map__hud ca-map__hud--bl">
-		<div class="ca-map__legend">
-			<span class="ca-map__key ca-mono"><i class="is-solid"></i>{t.map.legendBeam}</span>
-			<span class="ca-map__key ca-mono"><i class="is-coral"></i>{t.map.legendCoral}</span>
-			<span class="ca-map__key ca-mono"><i class="is-hollow"></i>{t.map.legendHollow}</span>
-			{!fxFresh && <span class="ca-map__key ca-mono ca-mono--coral">{t.map.noFx}</span>}
+	{mode === "home" && tour.length === 0 && (
+		<div class="ca-map__hud ca-map__hud--home">
+			<h1 class="ca-home__title"><span class="ca-home__name">{title}</span>{tagline && <span class="ca-home__tag"> — {tagline}</span>}</h1>
 		</div>
-	</div>
+	)}
+	{mode === "home" && tour.length > 0 ? (
+		<>
+			<div class="ca-map__hud ca-map__hud--home">
+				<h1 class="ca-home__title">
+					<span class="ca-home__name">{title}</span>
+					{tagline && <span class="ca-home__tag"> — {tagline}</span>}
+				</h1>
+				{figures && (
+					<p class="ca-mono ca-home__figures">
+						{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
+					</p>
+				)}
+				<div class="ca-map__legend ca-home__legend">
+					<span class="ca-map__key ca-mono"><i class="is-solid"></i>{t.map.legendBeam}</span>
+					<span class="ca-map__key ca-mono"><i class="is-coral"></i>{t.map.legendCoral}</span>
+					<span class="ca-map__key ca-mono"><i class="is-hollow"></i>{t.map.legendHollow}</span>
+					{!fxFresh && <span class="ca-map__key ca-mono ca-mono--coral">{t.map.noFx}</span>}
+				</div>
+			</div>
+
+			<div class="ca-map__hud ca-map__hud--tour" data-tour-controls>
+				<button class="ca-tour__btn" type="button" data-tour-prev aria-label={t.tour.previous}>←</button>
+				<button class="ca-tour__btn" type="button" data-tour-play data-play-label={t.tour.play} data-pause-label={t.tour.pause} aria-label={t.tour.pause}>{t.tour.pause}</button>
+				<button class="ca-tour__btn" type="button" data-tour-next aria-label={t.tour.next}>→</button>
+				<span class="ca-mono ca-tour__counter" data-tour-counter>01 / {counter}</span>
+				<a class="ca-tour__index" href={indexHref}>{t.tour.index}</a>
+			</div>
+
+			{first && (
+				<aside class="ca-tour" data-tour-widget data-tour-index="0" data-tour-slug={first.slug} aria-live="polite">
+					<p class="ca-mono ca-tour__eyebrow"><span data-tour-field="town">{first.town}</span></p>
+					<h2 class="ca-tour__name" data-tour-field="name">{first.name}</h2>
+					<p class="ca-tour__price" data-tour-field="price">{first.price ?? t.common.statusUnknown}</p>
+					<p class="ca-mono ca-tour__stateline" data-tour-field="stateLabel">{first.stateLabel}</p>
+					<p class:list={["ca-mono", "ca-tour__note", { "is-empty": !first.stateNote }]} data-tour-field="stateNote">{first.stateNote}</p>
+					<p class:list={["ca-mono", "ca-tour__source", { "is-empty": !first.source }]} data-tour-field="source">{first.source}</p>
+					<p class:list={["ca-mono", "ca-tour__wide", { "is-empty": !first.perArea }]} data-tour-row="perArea" data-tour-field="perArea">{first.perArea}</p>
+					<div class="ca-tour__rows">
+						<p class:list={["ca-tour__row", { "is-empty": !first.beds }]} data-tour-row="beds"><span class="ca-mono">{t.common.beds}</span><span data-tour-field="beds">{first.beds}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.delivery }]} data-tour-row="delivery"><span class="ca-mono">{t.common.delivery}</span><span data-tour-field="delivery">{first.delivery}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.effect }]} data-tour-row="effect"><span class="ca-mono">{t.tour.effect}</span><span data-tour-field="effect">{first.effect}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.beach }]} data-tour-row="beach"><span class="ca-mono">{t.tour.beach}</span><span data-tour-field="beach">{first.beach}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.cenote }]} data-tour-row="cenote"><span class="ca-mono">{t.tour.cenote}</span><span data-tour-field="cenote">{first.cenote}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.signal }]} data-tour-row="signal"><span class="ca-mono">{t.tour.signal}</span><span data-tour-field="signal">{first.signal}</span></p>
+					</div>
+					<a class="ca-tour__open" data-tour-open href={first.href}>{t.tour.open} →</a>
+				</aside>
+			)}
+		</>
+	) : (
+		<>
+			<div class="ca-map__hud ca-map__hud--tl">
+				<span class="ca-map__pill ca-mono ca-mono--ink">
+					{mode === "town" ? (poi ? poi.town : t.map.map) : t.map.map} · {points.length} {t.common.listings}
+				</span>
+			</div>
+			<div class="ca-map__hud ca-map__hud--tr">
+				<span class="ca-map__pill ca-mono" data-map-readout>20.21°N · 87.46°W</span>
+			</div>
+			<div class="ca-map__hud ca-map__hud--info">
+				<a class="ca-map__info" data-map-info hidden>
+					<span class="ca-mono" data-map-info-town></span>
+					<strong data-map-info-name></strong>
+					<span class="ca-mono" data-map-info-price></span>
+				</a>
+			</div>
+			<div class="ca-map__hud ca-map__hud--bl">
+				<div class="ca-map__legend">
+					<span class="ca-map__key ca-mono"><i class="is-solid"></i>{t.map.legendBeam}</span>
+					<span class="ca-map__key ca-mono"><i class="is-coral"></i>{t.map.legendCoral}</span>
+					<span class="ca-map__key ca-mono"><i class="is-hollow"></i>{t.map.legendHollow}</span>
+					{!fxFresh && <span class="ca-map__key ca-mono ca-mono--coral">{t.map.noFx}</span>}
+				</div>
+			</div>
+		</>
+	)}
+
 	<div class="ca-map__hud ca-map__hud--br">
+		<div class="ca-map__inset-wrap">
+			<span class="ca-mono">{t.map.coast}</span>
+			<canvas class="ca-map__inset" width="132" height="84" data-map-inset aria-hidden="true"></canvas>
+		</div>
 		<span class="ca-map__pill ca-mono">{payload.attribution}</span>
 	</div>
-	<div class="ca-map__tip" data-map-tip aria-hidden="true"></div>
 
 	<script type="application/json" data-map-data set:html={JSON.stringify(payload)}></script>
 	<script is:inline>
@@ -129,15 +263,15 @@ const payload = {
 					var price = q[2];
 					if (price) {
 						var height = 18 + Math.pow(price / maxPrice, 0.55) * beamBase;
-						ctx.strokeStyle = q[9] ? coral : ink;
-						ctx.lineWidth = q[9] ? 1.4 : 0.8;
+						ctx.strokeStyle = q[7] ? coral : ink;
+						ctx.lineWidth = q[7] ? 1.4 : 0.8;
 						ctx.beginPath();
 						ctx.moveTo(px, py);
 						ctx.lineTo(px, py - height);
 						ctx.stroke();
-						ctx.fillStyle = q[9] ? coral : ink;
+						ctx.fillStyle = q[7] ? coral : ink;
 						ctx.beginPath();
-						ctx.arc(px, py - height, q[9] ? 2 : 1.2, 0, 6.283);
+						ctx.arc(px, py - height, q[7] ? 2 : 1.2, 0, 6.283);
 						ctx.fill();
 					} else {
 						ctx.strokeStyle = "rgba(20,20,19,0.55)";
@@ -146,7 +280,7 @@ const payload = {
 						ctx.arc(px, py, 3, 0, 6.283);
 						ctx.stroke();
 					}
-					var town = q[6];
+					var town = q[5];
 					if (town && !seen[town]) {
 						seen[town] = 1;
 						ctx.fillStyle = "rgba(20,20,19,0.55)";

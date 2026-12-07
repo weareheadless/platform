@@ -14,7 +14,7 @@
 const ENGINE = Symbol.for("weareheadless:engine");
 
 /** `poiLayers` is read by the dev plugin and passed in, so this module runs anywhere. */
-export function createShim({ site, token, pack, poiLayers = [] }) {
+export function createShim({ site, token, pack, poiLayers = [], title, tagline }) {
 	const base = site.replace(/\/+$/, "");
 	const headers = {
 		authorization: `Bearer ${token}`,
@@ -133,8 +133,8 @@ export function createShim({ site, token, pack, poiLayers = [] }) {
 	function siteAnswer(locale) {
 		return {
 			settings: {
-				title: process.env.WH_DEV_TITLE ?? pack.title ?? "Atlas",
-				tagline: process.env.WH_DEV_TAGLINE ?? pack.tagline ?? "",
+				title: title ?? process.env.WH_DEV_TITLE ?? pack.title ?? "Atlas",
+				tagline: tagline ?? process.env.WH_DEV_TAGLINE ?? pack.tagline ?? "",
 				seo: { titleSeparator: "—" },
 			},
 			menus: Object.fromEntries((pack.menus ?? []).map((menu) => [menu.name, menu])),

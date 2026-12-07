@@ -54,7 +54,8 @@ const server = createServer(async (req, res) => {
 		{ hostname: app.hostname, port: app.port, path: req.url, method: req.method, headers: { ...req.headers, host: app.host } },
 		(upstreamResponse) => {
 			const type = String(upstreamResponse.headers["content-type"] ?? "");
-			const compress = /text\/html|text\/css|javascript|application\/json/.test(type) && /gzip/.test(req.headers["accept-encoding"] ?? "");
+			const alreadyEncoded = Boolean(upstreamResponse.headers["content-encoding"]);
+			const compress = !alreadyEncoded && /text\/html|text\/css|javascript|application\/json/.test(type) && /gzip/.test(req.headers["accept-encoding"] ?? "");
 			if (!compress) {
 				res.writeHead(upstreamResponse.statusCode ?? 502, upstreamResponse.headers);
 				upstreamResponse.pipe(res);
@@ -93,7 +94,7 @@ async function proxyImage(req, res, url) {
 	target.host = new URL(site).host;
 	const upstream = new URL(`${site}/_image`);
 	for (const [key, value] of url.searchParams) upstream.searchParams.set(key, key === "href" ? target.href : value);
-	const response = await fetch(upstream, { headers: { accept: req.headers.accept ?? "image/*" } });
+	const response = await fetch(upstream, { headers: { accept: req.headers.accept ?? "image/*", "user-agent": "Mozilla/5.0 atlas-preview" } });
 	res.statusCode = response.status;
 	for (const header of ["content-type", "cache-control", "etag", "content-length"]) {
 		const value = response.headers.get(header);
@@ -104,7 +105,7 @@ async function proxyImage(req, res, url) {
 }
 
 async function proxyMedia(req, res, url) {
-	const response = await fetch(`${site}${url.pathname}`, { headers: { accept: req.headers.accept ?? "*/*" } });
+	const response = await fetch(`${site}${url.pathname}`, { headers: { accept: req.headers.accept ?? "*/*", "user-agent": "Mozilla/5.0 atlas-preview" } });
 	res.statusCode = response.status;
 	for (const header of ["content-type", "cache-control", "etag", "content-length"]) {
 		const value = response.headers.get(header);

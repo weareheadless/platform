@@ -3,7 +3,23 @@ import Base from "../../../layouts/Base.astro";
 import type { Bundle } from "../lib/data";
 import { alternatesFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { amenityLabel, convert, deliveryLabel, formatArea, formatDate, formatMoney, mapPoints, priceView, propertyTypeLabel, sourceArea } from "../lib/model";
+import {
+	amenityLabel,
+	convert,
+	deliveryLabel,
+	formatArea,
+	formatDate,
+	formatMoney,
+	galleryImages,
+	heroImage,
+	mapPoints,
+	perAreaCurrency,
+	perAreaLabel,
+	perAreaValue,
+	priceView,
+	propertyTypeLabel,
+	sourceArea,
+} from "../lib/model";
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Photo from "../components/Photo.astro";
@@ -23,7 +39,9 @@ const { item, fallbackLocale, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
 const view = priceView(item, { units, fx, locale });
 const expired = item.freshness === "expired" || item.freshness === "unknown";
-const gallery = item.gallery.slice(0, 6);
+const hero = heroImage(item);
+const heroAspect = hero?.width && hero?.height ? Math.round((hero.width / hero.height) * 100) / 100 : null;
+const gallery = galleryImages(item, 6);
 const construction = item.construction.slice(0, 4);
 const sizeMin = formatArea(item.sizeMin, units, locale);
 const sizeMax = item.sizeMax !== null && item.sizeMax !== item.sizeMin ? formatArea(item.sizeMax, units, locale) : null;
@@ -33,6 +51,10 @@ const perSqm = item.pricePerSqm;
 const perSqmKey = Object.keys(perSqm?.values ?? {})[0];
 const perSqmValue = perSqmKey ? perSqm?.values[perSqmKey] : undefined;
 const perSqmCurrency = perSqm?.currency ?? item.currency;
+const usdPerM2 = perSqmValue !== undefined ? convert(perSqmValue, perSqmCurrency, "USD", fx) : null;
+const areaValue = usdPerM2 !== null ? perAreaValue(usdPerM2, units, fx) : (perSqmValue ?? null);
+const areaCurrency = usdPerM2 !== null ? perAreaCurrency(usdPerM2, units, fx) : perSqmCurrency;
+const areaLabel = usdPerM2 !== null ? perAreaLabel(units, locale) : (locale === "es" ? "Precio por m²" : "Price per m²");
 const sourcePrice = item.priceFrom !== null && item.currency ? `${formatMoney(item.priceFrom, item.currency, locale)} ${item.currency}` : null;
 const memoBlocks = Array.isArray(item.memo) ? item.memo : null;
 const canShowProse = !expired;
@@ -49,7 +71,7 @@ const jsonLd: Record<string, unknown> = {
 	inLanguage: locale,
 	address: { "@type": "PostalAddress", addressLocality: item.town, addressCountry: "MX" },
 };
-if (item.cover?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${item.cover.meta.storageKey}`];
+if (hero?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${hero.meta.storageKey}`];
 if (view.amount !== null && item.currency) {
 	jsonLd.offers = {
 		"@type": "Offer",
@@ -71,49 +93,41 @@ if (view.amount !== null && item.currency) {
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<header class="ca-wrap ca-detail-head">
+	<header class="ca-wrap ca-detail-head" data-detail-head>
 		<p class="ca-mono ca-mono--ink">
 			<a href={localeHref(`/towns/${item.townSlug}`, locale)}>{item.town}</a>
 			{item.neighbourhood ? ` · ${item.neighbourhood}` : ""}
 			{item.types.length ? ` · ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}` : ""}
 		</p>
 		<div class="ca-detail-head__grid">
-			<div>
+			<div class="ca-detail-head__main">
 				<h1 class="ca-detail-title">{item.title}</h1>
 				{item.developer && <p class="ca-mono" style="margin-top:10px">{t.common.developer} · {item.developer}</p>}
+				{fallbackLocale && <p class="ca-notice ca-mono" style="margin-top:14px">{t.listing.notTranslated}</p>}
 			</div>
-			<div>
+			<div class="ca-detail-head__price" data-detail-price>
 				<Price listing={item} units={units} fx={fx} locale={locale} size="lg" />
-				{sourcePrice && view.converted && (
-					<p class="ca-mono" style="margin-top:8px">{t.common.source} {sourcePrice} · FX {formatDate(fx?.asOf, locale)}</p>
+				{sourcePrice && (
+					<p class="ca-detail-source ca-mono">
+						{t.common.source} {sourcePrice}{view.converted && fx ? ` · FX ${formatDate(fx.asOf, locale)}` : ` · ${t.common.sourceCurrency}`}
+					</p>
 				)}
+				{view.secondary && <p class="ca-detail-state ca-mono">{view.secondary}</p>}
 			</div>
 		</div>
 	</header>
 
-	<div class="ca-wrap">
-		<figure class="ca-detail-hero ca-scan">
-			<Photo image={item.cover ?? gallery[0] ?? null} alt={item.title} width={1920} height={960} sizes="100vw" priority />
+	<div class="ca-wrap ca-detail-media">
+		<figure class="ca-detail-hero ca-scan" data-hero data-hero-aspect={heroAspect ?? ""}>
+			<Photo image={hero} alt={item.title} width={1600} height={900} sizes="100vw" priority />
 		</figure>
 	</div>
 
 	<section class="ca-wrap ca-detail-body">
 		<div>
-			{fallbackLocale && (
-				<p class="ca-notice ca-mono">{t.listing.notTranslated}</p>
-			)}
 			{expired && <p class="ca-notice ca-mono">{t.listing.expiredNote}</p>}
 			{canShowProse && memoBlocks && (
 				<div class="ca-prose"><PortableText value={memoBlocks} /></div>
-			)}
-
-			{item.amenities.length > 0 && (
-				<div class="ca-block">
-					<h2 class="ca-h3">{t.listing.amenities}</h2>
-					<div class="ca-chips" style="margin-top:12px">
-						{item.amenities.map((amenity) => <span class="ca-chip">{amenityLabel(amenity, locale)}</span>)}
-					</div>
-				</div>
 			)}
 
 			{gallery.length > 0 && (
@@ -143,12 +157,21 @@ if (view.amount !== null && item.currency) {
 				</div>
 			)}
 
+			{item.amenities.length > 0 && (
+				<div class="ca-block">
+					<h2 class="ca-h3">{t.listing.amenities}</h2>
+					<div class="ca-chips" style="margin-top:12px">
+						{item.amenities.map((amenity) => <span class="ca-chip">{amenityLabel(amenity, locale)}</span>)}
+					</div>
+				</div>
+			)}
+
 			{point.length > 0 && (
 				<div class="ca-block">
 					<h2 class="ca-h3">{t.listing.location}</h2>
 					<p class="ca-mono" style="margin:8px 0 14px">{item.lat!.toFixed(4)}°N · {item.lng!.toFixed(4)}°W · <a href={localeHref(`/towns/${item.townSlug}`, locale)}>{t.listing.seeTown}</a></p>
 					<div class="ca-detail-map">
-						<AtlasMap id={`listing-${item.slug}`} points={point} locale={locale} mode="town" center={[item.lng!, item.lat!]} zoom={14.2} fxFresh={Boolean(fx?.fresh)} caption={item.title} />
+						<AtlasMap id={`listing-${item.slug}`} points={point} locale={locale} mode="listing" center={[item.lng!, item.lat!]} zoom={14.6} fxFresh={Boolean(fx?.fresh)} caption={item.title} />
 					</div>
 				</div>
 			)}
@@ -187,11 +210,11 @@ if (view.amount !== null && item.currency) {
 						<p class="ca-fact__value">{item.developer}</p>
 					</div>
 				)}
-				{perSqmValue !== undefined && perSqmCurrency && (
+				{areaValue !== null && areaCurrency && (
 					<div class="ca-fact">
-						<p class="ca-mono">{t.common.perSqm}</p>
-						<p class="ca-fact__value ca-num">{formatMoney(convert(perSqmValue, perSqmCurrency, units === "mxn" ? "MXN" : "USD", fx) ?? perSqmValue, units === "mxn" ? "MXN" : "USD", locale)}</p>
-						<p class="ca-fact__note">{perSqm?.indicative ? t.common.indicative : ""} · {perSqmCurrency}</p>
+						<p class="ca-mono">{areaLabel}</p>
+						<p class="ca-fact__value ca-num">{formatMoney(areaValue, areaCurrency, locale)}</p>
+						<p class="ca-fact__note">{perSqm?.indicative ? t.common.indicative : ""} · {areaCurrency}</p>
 					</div>
 				)}
 				<div class="ca-fact">
@@ -223,12 +246,21 @@ if (view.amount !== null && item.currency) {
 </Base>
 
 <style>
+	.ca-detail-head__grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr); gap: clamp(20px, 4vw, 64px); align-items: end; }
+	.ca-detail-head__main { min-width: 0; }
+	.ca-detail-head__price { min-width: 0; }
+	.ca-detail-source { margin-top: 8px; line-height: 1.45; overflow-wrap: anywhere; }
+	.ca-detail-state { margin-top: 6px; }
+	.ca-detail-media { margin-top: clamp(16px, 2.4vw, 28px); }
 	.ca-notice { border-left: 2px solid var(--ca-coral); padding: 8px 12px; margin-bottom: 18px; background: var(--ca-paper); }
 	.ca-block { margin-top: clamp(28px, 4vw, 48px); padding-top: clamp(20px, 3vw, 32px); border-top: 1px solid var(--ca-line); }
 	.ca-construction { display: grid; gap: 0; margin-top: 12px; }
 	.ca-construction__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: baseline; padding-block: 9px; border-bottom: 1px solid var(--ca-line); }
 	.ca-detail-map { height: 340px; }
 	.ca-detail-map :global(.ca-map) { height: 340px; }
+	@media (max-width: 1000px) {
+		.ca-detail-head__grid { grid-template-columns: 1fr; }
+	}
 	@media (max-width: 760px) {
 		.ca-construction__row { grid-template-columns: 1fr; gap: 4px; }
 	}

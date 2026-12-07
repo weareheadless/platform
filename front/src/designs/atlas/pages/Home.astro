@@ -3,22 +3,30 @@ import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { beamPrice, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perSqm, fxOf, currencySplit, mapPoints } from "../lib/model";
+import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit, mapPoints } from "../lib/model";
+import { buildTour } from "../lib/tour";
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Row from "../components/Row.astro";
 import SignalRow from "../components/SignalRow.astro";
-import Photo from "../components/Photo.astro";
-import { resolveMedia } from "../../../kit/media";
+import { getSiteSettings } from "emdash";
+import { resolveSiteIdentity } from "../../../utils/site";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
 const fx = fxOf(data.datasets.get("fx"));
-const target = units === "mxn" ? "MXN" : "USD";
 const points = mapPoints(data.listings, { units, fx, locale });
 const towns = townsWithListings(data);
+const settings = await getSiteSettings();
+const { siteTitle, siteTagline } = resolveSiteIdentity(settings);
+const tour = buildTour(data, { fx, units, locale });
+const figures = {
+	listings: data.listings.length,
+	towns: towns.length,
+	fx: fx ? `USD/MXN ${formatNumber(fx.rates.MXN ?? 0, locale, 4)} · ${formatDate(fx.asOf, locale)}` : null,
+};
 
 const priced = data.listings.filter((listing) => listing.priceFrom !== null && listing.freshness !== "expired");
 const fresh = data.listings.filter((listing) => listing.freshness === "fresh");
@@ -27,15 +35,9 @@ const converted = priced
 	.filter((value): value is number => value !== null);
 const pooledMedian = converted.length ? median(converted) : null;
 const leadTown = towns[0];
-const townMedian = leadTown?.place?.facts?.price_from_usd?.median ?? null;
-const medianValue = pooledMedian ?? townMedian;
-const medianNote = pooledMedian ? t.home.median : leadTown ? `${t.home.median} · ${leadTown.name}` : t.home.median;
-
-const byPrice = [...data.listings]
-	.filter((listing) => listing.cover && listing.freshness === "fresh" && beamPrice(listing, fx) !== null)
-	.sort((a, b) => (beamPrice(b, fx) ?? 0) - (beamPrice(a, fx) ?? 0));
-const hero = byPrice[0] ?? data.listings.find((listing) => listing.cover) ?? null;
-const heroMedia = resolveMedia(hero?.cover as never, 1600, 900, 78, Astro.url.origin);
+const fxStale = !fx?.fresh;
+const medianValue = pooledMedian;
+const medianNote = fxStale ? t.home.noRate : t.home.median;
 
 const latest = [...data.listings]
 	.filter((listing) => listing.cover)
@@ -75,44 +77,26 @@ const jsonLd = {
 	description={t.home.lead}
 	lang={locale}
 	alternates={alternatesFor(Astro, locale)}
-	image={heroMedia?.src ? `${Astro.url.origin}${heroMedia.src}` : undefined}
 >
 	<Fragment slot="head">
-		{heroMedia?.src && (
-			<link rel="preload" as="image" href={heroMedia.src} imagesrcset={heroMedia.srcset} imagesizes="100vw" fetchpriority="high" />
-		)}
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<section class="ca-hero">
-		<div class="ca-hero__media ca-scan">
-			{hero && <Photo image={hero.cover} alt={hero.title} width={1600} height={900} sizes="100vw" priority />}
-		</div>
-		<div class="ca-hero__hud">
-			<div class="ca-wrap">
-				<span class="ca-mono ca-mono--ink">{t.home.eyebrow}</span>
-				<span class="ca-mono">{data.listings.length} {t.common.listings} · {towns.length} {t.common.towns}</span>
-			</div>
-		</div>
-		<div class="ca-wrap ca-hero__copy">
-			<h1 class="ca-h1 ca-hero__title">{t.home.title}</h1>
-			<div class="ca-hero__foot">
-				<div>
-					<p class="ca-lead">{t.home.lead}</p>
-					<div class="ca-hero__actions">
-						<a class="ca-btn ca-btn--solid" href={localeHref("/listings", locale)}>{t.home.explore}</a>
-						<a class="ca-btn ca-btn--ghost" href={localeHref("/pulse", locale)}>{t.home.pulseAll}</a>
-					</div>
-				</div>
-				<div class="ca-hero__coords">
-					<p class="ca-mono ca-mono--ink">20.63°N · 87.07°W</p>
-					<p class="ca-mono">{fx ? `FX ${formatDate(fx.asOf, locale)} · ${fx.fresh ? (locale === "es" ? "vigente" : "current") : (locale === "es" ? "moneda de origen" : "source currency")}` : t.common.noData}</p>
-				</div>
-			</div>
-		</div>
-	</section>
+	<AtlasMap
+		id="home"
+		points={points}
+		locale={locale}
+		mode="home"
+		tour={tour}
+		title={siteTitle}
+		tagline={siteTagline}
+		figures={figures}
+		indexHref={localeHref("/listings", locale)}
+		fxFresh={Boolean(fx?.fresh)}
+		caption={t.home.mapNote}
+	/>
 
-	<section class="ca-wrap">
+	<section class="ca-wrap ca-home__below">
 		<div class="ca-stats">
 			<div class="ca-stat">
 				<p class="ca-mono">{t.home.listings}</p>
@@ -137,22 +121,6 @@ const jsonLd = {
 		</div>
 	</section>
 
-	<section class="ca-section ca-section--flush">
-		<div class="ca-wrap">
-			<div class="ca-head-row">
-				<div>
-					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.mapTitle}</p>
-					<h2 class="ca-h2">{formatNumber(points.length, locale)} {t.common.listings}</h2>
-				</div>
-				<div class="ca-head-row__side">
-					<p class="ca-mono">{t.home.mapNote}</p>
-					<a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.common.view}</a>
-				</div>
-			</div>
-		</div>
-		<AtlasMap id="home" points={points} locale={locale} mode="home" fxFresh={Boolean(fx?.fresh)} caption={t.home.mapNote} />
-	</section>
-
 	<section class="ca-section ca-section--sand">
 		<div class="ca-wrap">
 			<div class="ca-head-row">
@@ -166,19 +134,19 @@ const jsonLd = {
 				<div class="ca-market__col">
 					<table class="ca-table">
 						<thead>
-							<tr><th>{t.common.town}</th><th class="ca-num">{t.common.perSqm}</th><th class="ca-num">{t.home.buyTitle}</th></tr>
+							<tr><th>{t.common.town}</th><th class="ca-num">{perAreaLabel(units, locale)}</th><th class="ca-num">{t.home.buyTitle}</th></tr>
 						</thead>
 						<tbody>
 							{marketTowns.map((town) => (
 								<tr>
 									<td><a href={localeHref(`/towns/${town.slug}`, locale)}>{town.name}</a></td>
-									<td class="ca-num">{perSqm(town.place) !== null ? formatMoney(displayUsd(perSqm(town.place), units, fx).value!, displayUsd(perSqm(town.place), units, fx).currency, locale) : "—"}</td>
-									<td class="ca-num">{hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</td>
+									<td class="ca-num">{!fxStale && perAreaValue(perSqm(town.place), units, fx) !== null ? formatMoney(perAreaValue(perSqm(town.place), units, fx)!, perAreaCurrency(perSqm(town.place), units, fx), locale) : "—"}</td>
+									<td class="ca-num">{!fxStale && hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</td>
 								</tr>
 							))}
 						</tbody>
 					</table>
-					<p class="ca-note">{t.home.medianNote}</p>
+					<p class="ca-note">{fxStale ? t.home.noRate : buyAreaNote(units, locale)}</p>
 				</div>
 				<div class="ca-market__col">
 					<div class="ca-mix">
@@ -188,16 +156,16 @@ const jsonLd = {
 						</div>
 						{freshnessRows.map((row) => (
 							<div class="ca-mix__row">
-								<span class="ca-mono">{row.label}</span>
+								<span class="ca-mono ca-mix__label">{row.label}</span>
 								<span class="ca-mix__bar"><i style={`--w:${data.listings.length ? Math.round((row.n / data.listings.length) * 100) : 0}%`} class:list={[`is-${row.state}`]}></i></span>
-								<span class="ca-mono ca-num">{formatNumber(row.n, locale)}</span>
+								<span class="ca-mono ca-num ca-mix__n">{formatNumber(row.n, locale)}</span>
 							</div>
 						))}
 						{unknownPrice > 0 && (
 							<div class="ca-mix__row">
-								<span class="ca-mono">{t.common.statusUnknown}</span>
+								<span class="ca-mono ca-mix__label">{t.common.statusUnknown}</span>
 								<span class="ca-mix__bar"><i style={`--w:${Math.round((unknownPrice / data.listings.length) * 100)}%`} class="is-unknown"></i></span>
-								<span class="ca-mono ca-num">{formatNumber(unknownPrice, locale)}</span>
+								<span class="ca-mono ca-num ca-mix__n">{formatNumber(unknownPrice, locale)}</span>
 							</div>
 						)}
 					</div>
@@ -207,9 +175,9 @@ const jsonLd = {
 						</div>
 						{deliveryRows.map((row) => (
 							<div class="ca-mix__row">
-								<span class="ca-mono">{row.label}</span>
+								<span class="ca-mono ca-mix__label">{row.label}</span>
 								<span class="ca-mix__bar"><i style={`--w:${data.listings.length ? Math.round((row.n / data.listings.length) * 100) : 0}%`}></i></span>
-								<span class="ca-mono ca-num">{formatNumber(row.n, locale)}</span>
+								<span class="ca-mono ca-num ca-mix__n">{formatNumber(row.n, locale)}</span>
 							</div>
 						))}
 					</div>
@@ -218,7 +186,7 @@ const jsonLd = {
 					<div class="ca-readout">
 						<p class="ca-mono">{t.home.fxTitle}</p>
 						<p class="ca-readout__value ca-num">{fx ? formatNumber(fx.rates.MXN ?? 0, locale, 4) : "—"}</p>
-						<p class="ca-mono">{fx ? `${t.common.asOf} ${formatDate(fx.asOf, locale)}` : t.common.noData}</p>
+						<p class="ca-mono">{fx ? `${t.common.asOf} ${formatDate(fx.asOf, locale)}${fxStale ? ` · ${t.common.sourceCurrency}` : ""}` : t.common.noData}</p>
 						<p class="ca-mono ca-mono--coral">{change ? `${change.key} ${change.value! > 0 ? "+" : ""}${formatNumber(change.value!, locale, 2)}%` : (locale === "es" ? "Sin serie" : "No series")}</p>
 					</div>
 					<div class="ca-readout">
@@ -234,7 +202,7 @@ const jsonLd = {
 								<p class="ca-mono">{t.home.splitReason}</p>
 							</>
 						)}
-						{split.total !== null && <p class="ca-mono">{t.home.changeNote} {formatNumber(split.total, locale, 1)}% USD</p>}
+						{!fxStale && split.total !== null && <p class="ca-mono">{t.home.changeNote} {formatNumber(split.total, locale, 1)}% USD</p>}
 					</div>
 				</div>
 			</div>
@@ -269,7 +237,7 @@ const jsonLd = {
 			</div>
 			<div class="ca-grid ca-grid--4">
 				{marketTowns.slice(0, 8).map((town) => {
-					const townMedianValue = town.place?.facts?.price_from_usd?.median ?? null;
+					const townMedianValue = fxStale ? null : (town.place?.facts?.price_from_usd?.median ?? null);
 					const shown = displayUsd(townMedianValue, units, fx);
 					return (
 						<a class="ca-tile" href={localeHref(`/towns/${town.slug}`, locale)}>
@@ -283,7 +251,7 @@ const jsonLd = {
 							</div>
 							<div class="ca-tile__row">
 								<span class="ca-mono">{t.home.buyTitle}</span>
-								<span class="ca-mono ca-num">{hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</span>
+								<span class="ca-mono ca-num">{!fxStale && hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</span>
 							</div>
 						</a>
 					);
@@ -309,18 +277,15 @@ const jsonLd = {
 </Base>
 
 <style>
-	.ca-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+	.ca-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+	.ca-hero__copy { padding-block: clamp(26px, 4vw, 52px) clamp(10px, 2vw, 22px); }
+	.ca-hero__title { max-width: 16ch; }
+	.ca-hero__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: clamp(20px, 4vw, 64px); margin-top: clamp(18px, 2.4vw, 30px); }
+	.ca-hero__meta { display: grid; gap: 6px; text-align: right; }
+	.ca-hero__caption { position: absolute; right: var(--ca-pad); bottom: 14px; z-index: 2; color: var(--ca-ivory); text-shadow: 0 1px 10px rgba(0,0,0,.45); }
 	.ca-note { margin-top: 12px; }
 	.ca-market { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(240px, 0.8fr); gap: clamp(20px, 3vw, 48px); }
 	.ca-market__col { min-width: 0; }
-	.ca-mix { border-top: 1px solid var(--ca-line); padding-top: 12px; }
-	.ca-mix--tight { margin-top: 28px; }
-	.ca-mix__head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-	.ca-mix__row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding-block: 5px; }
-	.ca-mix__bar { height: 4px; background: var(--ca-line-soft); display: block; }
-	.ca-mix__bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--ca-ink); }
-	.ca-mix__bar i.is-stale { background: var(--ca-coral); }
-	.ca-mix__bar i.is-expired, .ca-mix__bar i.is-unknown { background: transparent; border: 1px solid var(--ca-ink); }
 	.ca-readout { border-top: 1px solid var(--ca-line); padding-top: 12px; margin-bottom: 26px; display: grid; gap: 4px; }
 	.ca-readout__value { font-size: clamp(30px, 3vw, 46px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; margin-block: 4px; }
 	.ca-readout__value--small { font-size: clamp(18px, 1.6vw, 22px); color: var(--ca-ink-soft); letter-spacing: -0.02em; }
