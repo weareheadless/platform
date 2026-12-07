@@ -57,7 +57,7 @@ const area = priced ? listingPerArea(item, townMedian, fx) : null;
 const areaFresh = Boolean(area && fx?.fresh);
 const areaValue = area && areaFresh ? perAreaValue(area.usdPerM2, units, fx) : null;
 const areaCurrency = area && areaFresh ? perAreaCurrency(area.usdPerM2, units, fx) : null;
-const areaLabel = areaFresh ? perAreaLabel(units, locale) : locale === "es" ? "Precio por m²" : "Price per m²";
+const areaLabel = areaFresh ? perAreaLabel(units, locale) : t.common.perSqm;
 const areaShown = area
 	? areaFresh && areaValue !== null && areaCurrency
 		? formatMoney(areaValue, areaCurrency, locale)

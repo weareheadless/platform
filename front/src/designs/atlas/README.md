@@ -59,7 +59,10 @@ placeholder is ever shown.
   the result is within a factor of three of the town median. Never the first typology alone,
   never the minimum price over the maximum size, never a terrace-sized minimum. The figure and
   its comparison are suppressed for an expired or never-priced listing, and the comparison
-  needs a rate younger than 48 h. The listing page says which basis it used on hover.
+  needs a rate younger than 48 h. The listing page says which basis it used on hover. The
+  label follows the unit actually shown: `Price per m²` when a stale rate leaves the source
+  per-m², `Price per ft²` when it is converted — in the tour widget, the listing panel and the
+  town page alike.
 - **Source lines carry the code first**: `Source MXN 3,071,326 · FX 7 Dec 2026`, never
   `$3,071,326 MXN`. A figure left in its source currency does the same (`MXN 3,071,326`).
 - **The listing page.** On desktop the first viewport is a split: an ink panel (title, price
@@ -167,10 +170,13 @@ transparent header, and a tour flies from development to development.
 The map follows the real hour. `lib/sun.ts` computes the sun's azimuth and altitude for the
 camera's centre and the visitor's current time (America/Cancun, UTC-5; no library, no
 network). The sun drives MapLibre's light position, colour and intensity, so the building
-faces shade as they would at that hour, and it picks one of five ground palettes: **dawn**
-(warm pink-gold), **day**, **midday** (neutral bright), **golden hour** (amber) and **night**
-(deep blue-ink ground, ivory building edges, brighter filaments). A tiny HUD line reads
-`Playa del Carmen 17:30 · golden hour`. At night the home header turns ivory over the map;
+faces shade as they would at that hour. **Day** and **midday** are neutral bright. **Dawn**
+and **golden hour** are a 12–14% warm grade over the same fields, a low warm light on the
+walls and a thin haze in the fog — never a recolour: the sea stays turquoise, the jungle
+green, the coast crisp and the building faces light. **Night** is a deep blue-ink ground with
+ivory building edges and brighter filaments. A tiny HUD line reads
+`Playa del Carmen 17:30 · golden hour`. At night the home header turns ivory over the map and
+the tour controls (←, pause, →, the counter, the index) invert to ivory fill with ink text;
 all HUD text stays on its ivory pill or the ink tour card, so every text pair keeps AA.
 
 The sea is the pipeline's `datasets/marine` row: `{version, as_of, stale,
@@ -182,8 +188,10 @@ height; it is one small pattern pass, off under reduced motion and Save-Data and
 phones. The pipeline's `stale` flag or an `as_of` older than six hours (or a missing
 dataset/town) falls back to a calm default and says so in the attribution. A HUD line reads
 `Waves 1.54 m · 8.5 s · from ESE (113°) · sea 28.7 °C` (`Oleaje … del ESE (113°) … mar
-28.7 °C`); the wave and sea-temperature times are on hover. The `attribution` string is in
-the map's attribution box, with the `licence` on hover.
+28.7 °C`) on one line on desktop; the wave and sea-temperature times and the direction in
+degrees are also on hover, and the box balances to two lines rather than orphaning the
+degrees on a phone. The `attribution` string is in the map's attribution box, with the
+`licence` on hover.
 
 A town whose `point.note` says it is a lagoon (Bacalar: the point is the nearest open
 Caribbean water, about 40 km east) keeps the lagoon calm and omits the wave line: the HUD

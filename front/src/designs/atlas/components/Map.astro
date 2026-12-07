@@ -13,7 +13,7 @@ import { formatDate } from "../lib/model";
 import type { TourStop } from "../lib/tour";
 import { copy as copyFor } from "../lib/copy";
 import { sunFor, skyFor, parseTimeParam } from "../lib/sun";
-import { seaFor, seaText, type Marine } from "../lib/sea";
+import { compass, seaFor, seaText, type Marine } from "../lib/sea";
 
 interface Props {
 	id: string;
@@ -99,7 +99,13 @@ const seaAttributionTitle = sea.licence ? `${seaAttribution} — ${sea.licence}`
 const seaLine = seaText(sea, locale);
 const seaTitle = sea.lagoon
 	? [sea.note, sea.sstAt ? `${t.sea.sstAt} ${formatDate(sea.sstAt, locale)}` : null].filter(Boolean).join(" · ")
-	: [sea.at ? `${t.sea.wavesAt} ${formatDate(sea.at, locale)}` : null, sea.sstAt ? `${t.sea.sstAt} ${formatDate(sea.sstAt, locale)}` : null].filter(Boolean).join(" · ");
+	: [
+			`${t.sea.from} ${compass(sea.direction, locale)} (${Math.round(sea.direction)}°)`,
+			sea.at ? `${t.sea.wavesAt} ${formatDate(sea.at, locale)}` : null,
+			sea.sstAt ? `${t.sea.sstAt} ${formatDate(sea.sstAt, locale)}` : null,
+		]
+			.filter(Boolean)
+			.join(" · ");
 const sunPlace =
 	mode === "home"
 		? (tour[0]?.town ?? homeTown?.name ?? "")

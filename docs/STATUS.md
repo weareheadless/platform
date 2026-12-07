@@ -317,9 +317,14 @@ not a special case.
   absent. `scripts/check-towns.mjs` reports every listing whose stated town disagrees with the
   nearest published town centroid (a data report; the front never guesses a town).
 - The map follows the real sun (`lib/sun.ts`, a low-precision solar position, no library): its
-  azimuth/altitude drive MapLibre's light and one of five ground palettes (dawn, day, midday,
-  golden hour, night). Night is a deep blue-ink ground with ivory building edges and brighter
-  filaments; the home header turns ivory over it, and every text pair keeps AA. The sea reads
+  azimuth/altitude drive MapLibre's light. Day and midday are neutral bright; dawn and golden
+  hour are a 12–14% warm grade over the same fields, a low warm light on the walls and a thin
+  haze in the fog — never a recolour, so the sea stays turquoise, the jungle green, the coast
+  crisp and the building faces light. Night is a deep blue-ink ground with ivory building
+  edges and brighter filaments; the home header and the tour controls invert to ivory, and
+  every text pair keeps AA. The price-per-area label follows the unit actually shown (m² when
+  a stale rate leaves the source per-m²), in the tour widget, the listing panel and the town
+  page. The sea reads
   the pipeline's `datasets/marine` row (the `stale` flag or an `as_of` older than 6 h, or a
   missing/town-less row → a calm default) and drifts the sea dot field by wave direction,
   period and height — one small pattern pass, off under reduced motion and Save-Data, slower

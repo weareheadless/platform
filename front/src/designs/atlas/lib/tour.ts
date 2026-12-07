@@ -8,6 +8,7 @@
  */
 import type { Bundle } from "./data";
 import { poiOf } from "./data";
+import { copy as copyFor } from "./copy";
 import {
 	categoryLabel,
 	convert,
@@ -125,6 +126,7 @@ function order(priced: Listing[], signals: Map<string, Signal>): Listing[] {
 }
 
 export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null; units: Units; locale: Locale }): TourStop[] {
+	const t = copyFor(locale);
 	const priced = bundle.listings.filter(
 		(listing) => listing.priceFrom !== null && (listing.freshness === "fresh" || listing.freshness === "stale") && listing.lat !== null && listing.lng !== null,
 	);
@@ -165,7 +167,8 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 					perArea = `${perAreaLabel(units, locale)} ${formatMoney(shown, currency, locale)}${relation}`;
 				}
 			} else {
-				perArea = `${perAreaLabel(units, locale)} ${area.sourceCurrency} ${formatNumber(area.sourcePerM2, locale)}/m²`;
+				// A stale rate leaves the source per-m² in m²: the label must say m², not ft².
+				perArea = `${t.common.perSqm} ${area.sourceCurrency} ${formatNumber(area.sourcePerM2, locale)}/m²`;
 			}
 		}
 

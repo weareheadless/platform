@@ -28,6 +28,8 @@ const fxStale = !fx?.fresh;
 const perSqmUsd = perSqm(place);
 const perArea = fxStale ? null : perAreaValue(perSqmUsd, units, fx);
 const perAreaCur = perAreaCurrency(perSqmUsd, units, fx);
+// With a stale rate the figure is withheld, and the source unit is m²; the label follows it.
+const areaLabel = fxStale ? t.common.perSqm : perAreaLabel(units, locale);
 const hundred = fxStale ? null : hundredKBuys(place);
 const { bins, under, over, p5, p95, max: binMax, total: binTotal } = priceBins(listings, fx, 12);
 // One source for the median, the count and the histogram: the town's own fresh + stale rows.
@@ -128,8 +130,8 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 
 		<div class="ca-town-side">
 			<div class="ca-facts ca-facts--tight">
-				<div class="ca-fact">
-					<p class="ca-mono">{perAreaLabel(units, locale)}</p>
+				<div class="ca-fact" data-town-per-area data-town-per-area-label={areaLabel} data-town-per-area-value={perArea !== null ? formatMoney(perArea, perAreaCur, locale) : "—"} data-town-per-area-stale={fxStale ? "1" : "0"}>
+					<p class="ca-mono">{areaLabel}</p>
 					<p class="ca-fact__value ca-num">{perArea !== null ? formatMoney(perArea, perAreaCur, locale) : "—"}</p>
 					<p class="ca-fact__note">{fxStale ? t.home.noRate : `${facts?.price_per_sqm_usd?.indicative ? t.common.indicative : ""} · n ${facts?.price_per_sqm_usd?.n ?? 0}`}</p>
 				</div>

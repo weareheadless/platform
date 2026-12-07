@@ -310,9 +310,10 @@ html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group { border-radius:
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group button { width: 30px; height: 30px; }
 html[data-design="atlas"] .ca-map__mount .maplibregl-canvas { outline: none; }
 html[data-design="atlas"] .ca-map__hud--tl { display: grid; gap: 6px; justify-items: start; }
-html[data-design="atlas"] .ca-map__sky { display: grid; gap: 2px; }
+html[data-design="atlas"] .ca-map__sky { display: grid; gap: 2px; max-width: calc(100vw - 32px); }
 html[data-design="atlas"] .ca-map__sun { white-space: nowrap; }
-html[data-design="atlas"] .ca-map__sea { max-width: 46ch; line-height: 1.4; }
+html[data-design="atlas"] .ca-map__sea { max-width: min(70ch, 100%); line-height: 1.4; text-wrap: balance; }
+html[data-design="atlas"] .ca-home__panel { max-width: 100%; }
 html[data-design="atlas"] .ca-home__sky { display: grid; gap: 2px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--ca-line-soft); }
 html[data-design="atlas"] .ca-map__attrib { max-width: 100%; font-size: 9px; letter-spacing: 0.02em; line-height: 1.4; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-design="atlas"] .ca-map--night .ca-map__noscript { color: var(--ca-ivory); }
@@ -366,6 +367,15 @@ html[data-design="atlas"] .ca-tour__row > span:first-child { color: rgba(246, 24
 html[data-design="atlas"] .ca-tour__row > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 html[data-design="atlas"] .ca-tour .is-empty { visibility: hidden; }
 html[data-design="atlas"] .ca-tour__open { margin-top: 8px; font-family: var(--ca-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #e9a184; border-bottom: 1px solid #e9a184; justify-self: start; padding-bottom: 2px; }
+/* Night: the controls are over an ink map, so they invert to ivory fill and ink text. */
+html[data-design="atlas"] body:has(.ca-map--night) .ca-tour__btn,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-tour__counter,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-tour__index {
+	background: var(--ca-ivory);
+	border-color: var(--ca-ivory);
+	color: var(--ca-ink);
+}
+html[data-design="atlas"] body:has(.ca-map--night) .ca-tour__btn:hover { background: var(--ca-coral); border-color: var(--ca-coral); color: var(--ca-ink); }
 
 @media (max-width: 860px) {
 	html[data-design="atlas"] .ca-map--home { min-height: 520px; }

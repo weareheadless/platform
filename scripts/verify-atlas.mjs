@@ -13,6 +13,8 @@ import { createRequire } from "node:module";
 // Playwright lives in the operator's /home/admin/shot install, not in this repo.
 const require = createRequire("/home/admin/shot/");
 const { chromium } = require("playwright");
+// The image checks read the screenshots this script just wrote.
+const sharp = createRequire("/home/admin/headless-platform/")("sharp");
 
 const base = process.argv[2] ?? "http://127.0.0.1:4335";
 const out = "/home/admin/hp-atlas/shots";
@@ -49,11 +51,43 @@ const FORBIDDEN = [
 const SKY_FIELDS = {
 	day: { water: "#b9ded9", vegetation: "#cfe0c2" },
 	midday: { water: "#c3e5df", vegetation: "#d4e3c8" },
-	dawn: { water: "#c9dcd8", vegetation: "#d9dcc2" },
-	golden: { water: "#c6d4cc", vegetation: "#d8d2ab" },
+	dawn: { water: "#b9ded9", vegetation: "#cfe0c2" },
+	golden: { water: "#b9ded9", vegetation: "#cfe0c2" },
 	night: { water: "#0d1a24", vegetation: "#16232a" },
 };
-const SKY_LIGHT = { day: "#fff1dd", midday: "#fff8ee", dawn: "#ffd2b4", golden: "#ffb070", night: "#8fa6c8" };
+const SKY_LIGHT = { day: "#fff1dd", midday: "#fff8ee", dawn: "#ffe0c8", golden: "#ffd2a6", night: "#8fa6c8" };
+
+const srgb = (value) => { const x = value / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+const luminance = (color) => 0.2126 * srgb(color.r) + 0.7152 * srgb(color.g) + 0.0722 * srgb(color.b);
+const contrast = (a, b) => { const l1 = luminance(a); const l2 = luminance(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+const parseColor = (value) => {
+	const match = /rgba?\(([^)]+)\)/.exec(value || "");
+	if (!match) return null;
+	const parts = match[1].split(",").map((part) => Number(part.trim()));
+	return { r: parts[0] ?? 0, g: parts[1] ?? 0, b: parts[2] ?? 0, a: parts.length > 3 ? parts[3] : 1 };
+};
+const meanCrop = async (file, crop) => {
+	const { data, info } = await sharp(file).extract(crop).raw().toBuffer({ resolveWithObject: true });
+	let r = 0, g = 0, b = 0, n = 0;
+	for (let i = 0; i < data.length; i += info.channels) {
+		r += data[i];
+		g += data[i + 1];
+		b += data[i + 2];
+		n += 1;
+	}
+	return { r: r / n, g: g / n, b: b / n };
+};
+const hueOf = (color) => {
+	const max = Math.max(color.r, color.g, color.b);
+	const min = Math.min(color.r, color.g, color.b);
+	const delta = max - min;
+	if (!delta) return 0;
+	let hue;
+	if (max === color.r) hue = ((color.g - color.b) / delta) % 6;
+	else if (max === color.g) hue = (color.b - color.r) / delta + 2;
+	else hue = (color.r - color.g) / delta + 4;
+	return (hue * 60 + 360) % 360;
+};
 
 const browser = await chromium.launch({ args: ["--disable-gpu", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
 const report = { base, at: new Date().toISOString(), runs: [] };
@@ -155,12 +189,24 @@ for (const page of pages) {
 					area: area
 						? {
 								text: area.innerText.replace(/\s+/g, " ").trim(),
+								label: area.querySelector(".ca-kf__label")?.textContent.trim() ?? null,
 								value: area.querySelector(".ca-kf__value")?.textContent.trim() ?? null,
 								basis: area.getAttribute("data-per-area-basis"),
 								pct: area.getAttribute("data-per-area-pct"),
 								note: area.querySelector(".ca-kf__note")?.textContent.trim() ?? null,
 							}
 						: null,
+					tourPerArea: document.querySelector('[data-tour-field="perArea"]')?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+					townArea: (() => {
+						const element = document.querySelector("[data-town-per-area]");
+						return element
+							? {
+									label: element.getAttribute("data-town-per-area-label"),
+									value: element.getAttribute("data-town-per-area-value"),
+									stale: element.getAttribute("data-town-per-area-stale"),
+								}
+							: null;
+					})(),
 					gallery: strip
 						? {
 								items: items.length,
@@ -562,6 +608,25 @@ for (const page of pages) {
 							return Math.abs(lat - center.lat) <= 0.02 && Math.abs(lng - center.lng) <= 0.02;
 						})(),
 				);
+			const tourAreaOk =
+				page.name !== "home" ||
+				!firstView.tourPerArea ||
+				(() => {
+					const text = firstView.tourPerArea;
+					const label = /^(Price per|Precio por) (ft²|m²)/.exec(text)?.[0] ?? "";
+					return !/\/m²/.test(text) || label.includes("m²");
+				})();
+			const listingAreaOk =
+				!listingPage ||
+				!firstView.area ||
+				(() => {
+					const area = firstView.area;
+					const source = area.note === "Source currency" || area.note === "Moneda de origen" || /^(MXN|USD|EUR|CAD) /.test(area.value ?? "");
+					return source ? /m²/.test(area.label ?? "") : locale === "en" ? /ft²/.test(area.label ?? "") : /m²/.test(area.label ?? "");
+				})();
+			const townAreaOk =
+				!firstView.townArea ||
+				(firstView.townArea.stale === "1" ? /m²/.test(firstView.townArea.label ?? "") : locale === "en" ? /ft²/.test(firstView.townArea.label ?? "") : /m²/.test(firstView.townArea.label ?? ""));
 			const sunHudOk = !page.map || Boolean(firstView.sun && /^\S.* \d{2}:\d{2} · \S/.test(firstView.sun));
 			const seaHudOk =
 				!page.map ||
@@ -698,6 +763,9 @@ for (const page of pages) {
 				sizeNoteOk,
 				bedsNoteOk,
 				readoutOk,
+				tourAreaOk,
+				listingAreaOk,
+				townAreaOk,
 				sunHudOk,
 				seaHudOk,
 				seaAttributionOk,
@@ -741,7 +809,7 @@ for (const page of pages) {
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} sun:${flag(sunHudOk)} sea:${flag(seaHudOk && seaAttributionOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  units:${flag(tourAreaOk && listingAreaOk && townAreaOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} sun:${flag(sunHudOk)} sea:${flag(seaHudOk && seaAttributionOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}
@@ -930,15 +998,94 @@ for (const page of pages) {
 					});
 				});
 				const nightContrastOk = headerContrast.length > 0 && headerContrast.every((row) => row.ratio !== null && row.ratio >= 4.5);
-				const nightOk = Boolean(state.sun?.state === "night" && state.cls <= 0.001 && state.sea?.animated === true && nightContrastOk && !errors.length);
-				report.night = { state, headerContrast, nightContrastOk, nightOk };
-				console.log(`night: ${state.sun?.state ?? "none"} cls ${state.cls} sea ${state.sea?.animated ? "animated" : "static"} contrast ${nightContrastOk ? "ok" : "FAIL"} ${nightOk ? "ok" : "FAIL"}`);
+				const controls = await tab.evaluate(() => {
+					const bar = document.querySelector("[data-tour-controls]")?.getBoundingClientRect();
+					const rows = [...document.querySelectorAll("[data-tour-controls] .ca-tour__btn, [data-tour-controls] .ca-tour__counter, [data-tour-controls] .ca-tour__index")].map((element) => {
+						const style = getComputedStyle(element);
+						return { text: element.textContent.trim().slice(0, 24), bg: style.backgroundColor, color: style.color, border: style.borderColor };
+					});
+					return { rows, bar: bar ? { x: bar.x, y: bar.y, width: bar.width, height: bar.height } : null };
+				});
+				const mapCrop = controls.bar
+					? {
+							left: Math.max(0, Math.round(controls.bar.x)),
+							top: Math.max(0, Math.round(controls.bar.y + controls.bar.height + 8)),
+							width: Math.max(40, Math.round(Math.min(controls.bar.width, 1440 - controls.bar.x - 8))),
+							height: Math.max(24, Math.min(36, 900 - Math.round(controls.bar.y + controls.bar.height + 8) - 8)),
+						}
+					: null;
+				const mapMean = mapCrop ? await meanCrop(file, mapCrop) : null;
+				const nightControls = controls.rows.map((row) => {
+					const bg = parseColor(row.bg);
+					const fg = parseColor(row.color);
+					return { ...row, textRatio: bg && fg ? Math.round(contrast(fg, bg) * 100) / 100 : null, mapRatio: bg && mapMean ? Math.round(contrast(bg, mapMean) * 100) / 100 : null };
+				});
+				const nightControlsOk = nightControls.length >= 4 && nightControls.every((row) => row.textRatio !== null && row.textRatio >= 4.5 && row.mapRatio !== null && row.mapRatio >= 3);
+				const nightOk = Boolean(state.sun?.state === "night" && state.cls <= 0.001 && state.sea?.animated === true && nightContrastOk && nightControlsOk && !errors.length);
+				report.night = { state, headerContrast, nightContrastOk, controls: nightControls, mapMean, nightControlsOk, nightOk };
+				console.log(`night: ${state.sun?.state ?? "none"} cls ${state.cls} sea ${state.sea?.animated ? "animated" : "static"} contrast ${nightContrastOk ? "ok" : "FAIL"} controls ${nightControlsOk ? "ok" : "FAIL"} ${nightOk ? "ok" : "FAIL"}`);
 			}
 			await context.close();
 		}
 	}
 	report.skyShots = skyShots;
 	console.log(`sky screenshots: ${skyShots.length}`);
+
+	// The grade: the fields keep their hue and the buildings stay light. The crops are from the
+	// fixed town map (Playa) so the sea, the jungle and the buildings sit in the same place at
+	// every hour.
+	const gradeStates = [];
+	for (const [state, time] of [["dawn", "06:30"], ["noon", "12:30"], ["golden", "17:30"], ["night", "21:00"]]) {
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		// The town map (Playa) holds the sea and the jungle at the same screen positions.
+		await tab.goto(`${base}/towns/playa-del-carmen?t=2026-12-07T${time}`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForTimeout(1200);
+		await tab.evaluate(() => document.querySelector("[data-map]")?.scrollIntoView({ block: "center" })).catch(() => {});
+		await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+		await tab.waitForTimeout(900);
+		const townBox = await tab.evaluate(() => {
+			const element = document.querySelector("[data-map]");
+			if (!element) return null;
+			const rect = element.getBoundingClientRect();
+			return { width: Math.round(rect.width), height: Math.round(rect.height) };
+		});
+		const townFile = `${out}/hue-${state}-desktop.jpg`;
+		await tab.locator("[data-map]").screenshot({ path: townFile, type: "jpeg", quality: 82, timeout: 90000 });
+		const tw = townBox?.width ?? 1440;
+		const th = townBox?.height ?? 594;
+		const seaMean = await meanCrop(townFile, { left: Math.round(tw * 0.7), top: Math.round(th * 0.45), width: Math.round(tw * 0.15), height: Math.round(th * 0.15) });
+		const jungleMean = await meanCrop(townFile, { left: Math.round(tw * 0.68), top: Math.round(th * 0.07), width: Math.round(tw * 0.05), height: Math.round(th * 0.07) });
+
+		// The listing map frames one building; its centre is the building face to measure.
+		await tab.goto(`${base}/listings/kolmena?t=2026-12-07T${time}`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForTimeout(1200);
+		await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+		await tab.waitForTimeout(900);
+		const buildBox = await tab.evaluate(() => {
+			const element = document.querySelector("[data-map]");
+			if (!element) return null;
+			const rect = element.getBoundingClientRect();
+			return { width: Math.round(rect.width), height: Math.round(rect.height) };
+		});
+		const buildFile = `${out}/hue-building-${state}.jpg`;
+		await tab.locator("[data-map]").screenshot({ path: buildFile, type: "jpeg", quality: 82, timeout: 90000 });
+		const bw = buildBox?.width ?? 677;
+		const bh = buildBox?.height ?? 833;
+		const buildingMean = await meanCrop(buildFile, { left: Math.round(bw * 0.44), top: Math.round(bh * 0.44), width: Math.round(bw * 0.12), height: Math.round(bh * 0.14) });
+
+		const seaHue = Math.round(hueOf(seaMean) * 10) / 10;
+		const jungleHue = Math.round(hueOf(jungleMean) * 10) / 10;
+		const buildingLum = Math.round(luminance(buildingMean) * 100) / 100;
+		const seaOk = seaHue >= 155 && seaHue <= 215;
+		const jungleOk = state === "night" ? jungleHue >= 150 && jungleHue <= 225 : jungleHue >= 55 && jungleHue <= 140;
+		const buildingOk = state === "night" || buildingLum >= 0.6;
+		gradeStates.push({ state, seaHue, jungleHue, buildingLum, seaOk, jungleOk, buildingOk, files: [townFile, buildFile] });
+		await context.close();
+	}
+	const gradeOk = gradeStates.length === 4 && gradeStates.every((row) => row.seaOk && row.jungleOk && row.buildingOk);
+	report.grade = { states: gradeStates, gradeOk };
+	console.log(`grade: ${gradeStates.map((row) => `${row.state} sea ${row.seaHue}° jungle ${row.jungleHue}° wall ${row.buildingLum}`).join(" · ")} ${gradeOk ? "ok" : "FAIL"}`);
 
 	const seaShots = [];
 	for (const mode of ["calm", "rough"]) {
@@ -1106,6 +1253,9 @@ const failures = report.runs.filter(
 		!run.sizeNoteOk ||
 		!run.bedsNoteOk ||
 		!run.readoutOk ||
+		!run.tourAreaOk ||
+		!run.listingAreaOk ||
+		!run.townAreaOk ||
 		!run.sunHudOk ||
 		!run.seaHudOk ||
 		!run.seaAttributionOk ||
@@ -1140,6 +1290,7 @@ const tourOk = Boolean(
 const sunOk = report.sun?.sunOk === true;
 const seaOk = report.sea?.seaOk === true;
 const nightOk = report.night?.nightOk === true;
-console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}`);
+const gradeOk = report.grade?.gradeOk === true;
+console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}${gradeOk ? "" : ", grade FAIL"}`);
 for (const failure of failures) console.log("FAIL", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
-process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk ? 1 : 0);
+process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk || !gradeOk ? 1 : 0);
