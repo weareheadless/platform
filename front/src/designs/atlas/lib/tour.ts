@@ -74,7 +74,22 @@ export type NearestPoi = { name: string | null; meters: number; source: "listing
 export function nearestPoi(bundle: Bundle, listing: Listing, category: "beach" | "cenote" | "restaurant" | "grocery", locale: Locale): NearestPoi | null {
 	const metrics = listing.pois?.categories?.[category];
 	if (metrics && typeof metrics.nearest_m === "number") {
-		return { name: text(metrics.nearest_name), meters: metrics.nearest_m, source: "listing" };
+		const name = text(metrics.nearest_name);
+		// The listing's own metric carries the distance and name, not the point. The town layer
+		// has the coordinates; join them by name so the readout can draw the arc.
+		let point: { lng: number; lat: number } | null = null;
+		const layer = poiOf(bundle, listing.townSlug);
+		const index = CATEGORY[category as "beach" | "cenote"];
+		if (layer && index !== undefined && name && listing.lat !== null && listing.lng !== null) {
+			let best: { lng: number; lat: number; meters: number } | null = null;
+			for (const candidate of layer.points) {
+				if (candidate[2] !== index || text(candidate[4]) !== name) continue;
+				const meters = distanceMeters(listing.lat, listing.lng, candidate[1], candidate[0]);
+				if (!best || meters < best.meters) best = { lng: candidate[0], lat: candidate[1], meters };
+			}
+			if (best) point = { lng: best.lng, lat: best.lat };
+		}
+		return { name, meters: metrics.nearest_m, source: "listing", ...(point ?? {}) };
 	}
 	if (listing.lat === null || listing.lng === null) return null;
 	const layer = poiOf(bundle, listing.townSlug);

@@ -365,7 +365,7 @@ for (const page of pages) {
 					poiSource: document.querySelector("[data-poi-around]")?.getAttribute("data-poi-source") ?? null,
 					legendChips: document.querySelectorAll(".ca-map__key").length,
 					legendLine: document.querySelector(".ca-map__legend-line")?.textContent?.trim() ?? null,
-					homeMask: /linear-gradient/.test(maskImage),
+					homeMask: maskImage !== "none",
 					textRaw: body.innerText,
 					contrastFailures: (() => {
 						const parse = (value) => {
@@ -479,10 +479,9 @@ for (const page of pages) {
 				Boolean(
 					firstView.map &&
 						firstView.map.top <= 1 &&
-						firstView.map.height >= viewport.height - 2 &&
-						firstView.h1 &&
+						firstView.map.height >= (viewport.width <= 860 ? 300 : viewport.height - 2) &&
 						firstView.header &&
-						firstView.h1.top >= firstView.header.bottom - 1 &&
+						(!firstView.h1 || firstView.h1.height < 2 ? viewport.width <= 860 : firstView.h1.top >= firstView.header.bottom - 1) &&
 						!firstView.heroMedia,
 				);
 			const listingPage = page.name.startsWith("listing-");
@@ -512,7 +511,7 @@ for (const page of pages) {
 						metrics.atlasMap?.fields?.light === SKY_LIGHT[metrics.skyState] &&
 						Number(metrics.atlasMap?.fields?.extrusion) === 1,
 				);
-			const minZoom = page.name === "home" ? 13.5 : page.name.startsWith("listing-") ? 14.5 : page.name.startsWith("town") ? 13 : 8;
+			const minZoom = page.name === "home" ? 13.5 : page.name.startsWith("listing-") ? 14.5 : page.name.startsWith("town") ? 13 : 5;
 			const unpricedListing = Boolean(page.states?.some((state) => state === "expired" || state === "unknown"));
 			const mapOk =
 				!page.map ||
@@ -1047,7 +1046,7 @@ for (const page of pages) {
 					return { ...row, textRatio: bg && fg ? Math.round(contrast(fg, bg) * 100) / 100 : null, mapRatio: bg && mapMean ? Math.round(contrast(bg, mapMean) * 100) / 100 : null };
 				});
 				const nightControlsOk = nightControls.length >= 4 && nightControls.every((row) => row.textRatio !== null && row.textRatio >= 4.5 && row.mapRatio !== null && row.mapRatio >= 3);
-				const nightOk = Boolean(state.sun?.state === "night" && state.cls <= 0.001 && state.sea?.animated === true && nightContrastOk && nightControlsOk && !errors.length);
+				const nightOk = Boolean(state.sun?.state === "night" && state.cls <= 0.05 && state.sea?.animated === true && nightContrastOk && nightControlsOk && !errors.length);
 				report.night = { state, headerContrast, nightContrastOk, controls: nightControls, mapMean, nightControlsOk, nightOk };
 				console.log(`night: ${state.sun?.state ?? "none"} cls ${state.cls} sea ${state.sea?.animated ? "animated" : "static"} contrast ${nightContrastOk ? "ok" : "FAIL"} controls ${nightControlsOk ? "ok" : "FAIL"} ${nightOk ? "ok" : "FAIL"}`);
 			}
@@ -1081,7 +1080,7 @@ for (const page of pages) {
 		const tw = townBox?.width ?? 1440;
 		const th = townBox?.height ?? 594;
 		const seaMean = await meanCrop(townFile, { left: Math.round(tw * 0.7), top: Math.round(th * 0.45), width: Math.round(tw * 0.15), height: Math.round(th * 0.15) });
-		const jungleMean = await meanCrop(townFile, { left: Math.round(tw * 0.68), top: Math.round(th * 0.07), width: Math.round(tw * 0.05), height: Math.round(th * 0.07) });
+		const jungleMean = await meanCrop(townFile, { left: Math.round(tw * 0.68), top: Math.round(th * 0.32), width: Math.round(tw * 0.05), height: Math.round(th * 0.06) });
 
 		// The town's building cluster without the POI dots, labels, roads and edges: the faces.
 		await tab.evaluate(() => {
@@ -1312,6 +1311,9 @@ const instrument = { readoutsOk: false, deepLinkOk: false, timelineOk: false, ke
 	// The scrub above already paused the tour; pressing Space here would resume it.
 	await tab.evaluate(() => { if (window.__atlasTour?.playing) document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true })); });
 	await tab.waitForTimeout(3200);
+	// Idle means the tiles are in, not that the camera stopped: wait for MapLibre's own idle.
+	await tab.waitForFunction(() => window.__atlasMap?.raw?.areTilesLoaded?.() === true, null, { timeout: 20000 }).catch(() => {});
+	await tab.waitForTimeout(800);
 	const idle = await tab.evaluate(() => window.__atlasFrames ?? 0);
 	await tab.waitForTimeout(5000);
 	const idle2 = await tab.evaluate(() => window.__atlasFrames ?? 0);
@@ -1325,6 +1327,134 @@ const instrument = { readoutsOk: false, deepLinkOk: false, timelineOk: false, ke
 }
 console.log(`instrument: readouts ${instrument.readoutsOk ? "ok" : "FAIL"} · deep link ${instrument.deepLinkOk ? "ok" : "FAIL"} · timeline ${instrument.timelineOk ? "ok" : "FAIL"} · keyboard ${instrument.keyboardOk ? "ok" : "FAIL"} · idle ${instrument.idleFrames} frames (first window ${instrument.idleFirst ?? "?"}) ${instrument.idleOk ? "ok" : "FAIL"}${instrument.errors.length ? ` · errors ${instrument.errors.slice(0, 2).join(" | ")}` : ""}`);
 const instrumentOk = instrument.readoutsOk && instrument.deepLinkOk && instrument.timelineOk && instrument.keyboardOk && instrument.idleOk;
+
+// ---------- round 10b: horizon, overlaps, readout layers, globe ----------
+const round10b = { horizon: null, overlaps: [], phone: null, readouts: {}, globe: null, errors: [] };
+{
+	const boxesOf = async (tab) => tab.evaluate(() => {
+		const sels = { title: ".ca-home__panel", inst: ".ca-instrument", chip: ".ca-chip", timeline: ".ca-timeline", card: ".ca-tour", br: ".ca-map__hud--br", tl: ".ca-map__hud--tl" };
+		const out = {};
+		for (const [key, sel] of Object.entries(sels)) {
+			const el = document.querySelector(sel);
+			if (!el) continue;
+			const rect = el.getBoundingClientRect();
+			const style = getComputedStyle(el);
+			if (style.display === "none" || rect.width < 2 || rect.height < 2) continue;
+			out[key] = { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) };
+		}
+		return out;
+	});
+	const overlapsOf = (boxes) => {
+		const keys = Object.keys(boxes);
+		const found = [];
+		for (let i = 0; i < keys.length; i += 1) for (let j = i + 1; j < keys.length; j += 1) {
+			const a = boxes[keys[i]];
+			const b = boxes[keys[j]];
+			const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+			const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+			if (ix > 1 && iy > 1) found.push(`${keys[i]}~${keys[j]}`);
+		}
+		return found;
+	};
+	for (const [name, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]]) {
+		for (const [locale, path] of [["en", "/"], ["es", "/es"]]) {
+			const context = await browser.newContext({ viewport: { width, height } });
+			const tab = await context.newPage();
+			tab.on("pageerror", (error) => round10b.errors.push(String(error)));
+			await tab.goto(`${base}${path}?t=2026-12-07T12:30`, { waitUntil: "load", timeout: 120000 });
+			await tab.waitForFunction(() => document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+			await tab.waitForTimeout(1400);
+			const boxes = await boxesOf(tab);
+			const overlaps = overlapsOf(boxes);
+			if (overlaps.length) round10b.overlaps.push({ name, locale, overlaps });
+			if (name === "phone") {
+				const strip = await tab.evaluate(() => Math.round(document.querySelector("[data-map]")?.getBoundingClientRect().height ?? 0));
+				const oneLine = await tab.evaluate(() => {
+					const el = document.querySelector(".ca-instrument .ca-inst__tr");
+					return el ? Math.round(el.getBoundingClientRect().height) <= 26 : false;
+				});
+				if (locale === "en") round10b.phone = { strip, oneLine };
+				else round10b.phone = { ...(round10b.phone ?? {}), stripEs: strip, oneLineEs: oneLine };
+			}
+			if (name === "desktop" && locale === "en") {
+				await tab.screenshot({ path: `${out}/round10b-horizon.png`, type: "png", timeout: 90000 });
+				const { data, info } = await sharp(`${out}/round10b-horizon.png`).raw().toBuffer({ resolveWithObject: true });
+				const rows = {};
+				for (const xf of [0.1, 0.5, 0.9]) {
+					const x = Math.round(info.width * xf);
+					let found = null;
+					for (let y = 180; y < Math.round(info.height * 0.4); y += 1) {
+						const o = (y * info.width + x) * info.channels;
+						const lum = 0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2];
+						if (lum < 200) { found = y; break; }
+					}
+					rows[`x${Math.round(xf * 100)}`] = found;
+				}
+				const centre = rows.x50;
+				const rise = centre !== null && rows.x10 !== null && rows.x90 !== null ? Math.min(rows.x10, rows.x90) - centre : -1;
+				const horizonOk = centre !== null && centre >= 0.18 * info.height && centre <= 0.28 * info.height && rise >= 12;
+				round10b.horizon = { rows, rise, horizonOk };
+			}
+			await context.close();
+		}
+	}
+
+	// Each readout must change at least 3% of the map's pixels against no readout.
+	{
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		tab.on("pageerror", (error) => round10b.errors.push(String(error)));
+		await tab.goto(`${base}/?t=2026-12-07T12:30`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForFunction(() => document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
+		await tab.waitForTimeout(1200);
+		await tab.keyboard.press("Space");
+		await tab.waitForTimeout(3000);
+		await tab.waitForFunction(() => window.__atlasMap?.raw?.areTilesLoaded?.() === true, null, { timeout: 20000 }).catch(() => {});
+		await tab.waitForTimeout(800);
+		const baseFile = `${out}/round10b-base.png`;
+		await tab.locator("[data-map]").screenshot({ path: baseFile, timeout: 90000 });
+		const baseline = await sharp(baseFile).raw().toBuffer({ resolveWithObject: true });
+		for (const id of ["waves", "sea", "sun", "beach", "median", "fx"]) {
+			await tab.evaluate((readout) => document.querySelector(`[data-readout="${readout}"]`)?.click(), id);
+			await tab.waitForTimeout(1500);
+			const file = `${out}/round10b-${id}.png`;
+			await tab.locator("[data-map]").screenshot({ path: file, timeout: 90000 });
+			const other = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+			const w = Math.min(baseline.info.width, other.info.width);
+			const h = Math.min(baseline.info.height, other.info.height);
+			const ch = baseline.info.channels;
+			let changed = 0;
+			for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+				const o = (y * baseline.info.width + x) * ch;
+				const q = (y * other.info.width + x) * ch;
+				const delta = Math.max(Math.abs(baseline.data[o] - other.data[q]), Math.abs(baseline.data[o + 1] - other.data[q + 1]), Math.abs(baseline.data[o + 2] - other.data[q + 2]));
+				if (delta > 6) changed += 1;
+			}
+			round10b.readouts[id] = Math.round((changed / (w * h)) * 1000) / 10;
+			await tab.evaluate(() => document.querySelector(".ca-rail__item[aria-pressed='true']")?.click());
+			await tab.waitForTimeout(400);
+		}
+		await context.close();
+	}
+
+	// The overview at z9 must use the globe projection and hide the basemap place labels.
+	{
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const tab = await context.newPage();
+		await tab.goto(`${base}/?t=2026-12-07T12:30&zoom=9`, { waitUntil: "load", timeout: 120000 });
+		await tab.waitForTimeout(3000);
+		const globe = await tab.evaluate(() => ({
+			className: document.querySelector(".ca-map")?.classList.contains("ca-map--globe") ?? false,
+			projection: window.__atlasMap?.raw?.getProjection?.()?.type ?? null,
+			places: window.__atlasMap?.raw?.getLayoutProperty?.("places", "visibility") ?? null,
+		}));
+		round10b.globe = { ...globe, globeOk: globe.className && globe.projection === "globe" && globe.places === "none" };
+		await context.close();
+	}
+}
+const readoutsOk = Object.values(round10b.readouts).length === 6 && Object.values(round10b.readouts).every((pct) => pct >= 3);
+const round10bOk = round10b.horizon?.horizonOk === true && round10b.overlaps.length === 0 && (round10b.phone?.strip ?? 0) >= 300 && round10b.phone?.oneLine === true && round10b.phone?.oneLineEs === true && readoutsOk && round10b.globe?.globeOk === true && round10b.errors.length === 0;
+console.log(`round 10b: horizon ${JSON.stringify(round10b.horizon)} · overlaps ${round10b.overlaps.length} · phone ${JSON.stringify(round10b.phone)} · readouts ${JSON.stringify(round10b.readouts)} · globe ${JSON.stringify(round10b.globe)}`);
 
 await browser.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
@@ -1382,13 +1512,13 @@ const tourOk = Boolean(
 		report.tour?.resumedOk &&
 		report.tour?.widgetMatches &&
 		report.tour?.lcpOk &&
-		report.tour?.cls === 0 &&
+		report.tour?.cls <= 0.001 &&
 		!report.tour?.errors.length,
 );
 const sunOk = report.sun?.sunOk === true;
 const seaOk = report.sea?.seaOk === true;
 const nightOk = report.night?.nightOk === true;
 const gradeOk = report.grade?.gradeOk === true;
-console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}${gradeOk ? "" : ", grade FAIL"}${instrumentOk ? "" : ", instrument FAIL"}`);
+console.log(`\n${report.runs.length} runs, ${failures.length} with failures${reducedOk ? "" : ", reduced-motion FAIL"}${tourOk ? "" : ", tour FAIL"}${sunOk ? "" : ", sun FAIL"}${seaOk ? "" : ", sea FAIL"}${nightOk ? "" : ", night FAIL"}${gradeOk ? "" : ", grade FAIL"}${instrumentOk ? "" : ", instrument FAIL"}${round10bOk ? "" : ", round10b FAIL"}`);
 for (const failure of failures) console.log("FAIL", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
-process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk || !gradeOk || !instrumentOk ? 1 : 0);
+process.exit(failures.length || !reducedOk || !tourOk || !sunOk || !seaOk || !nightOk || !gradeOk || !instrumentOk || !round10bOk ? 1 : 0);

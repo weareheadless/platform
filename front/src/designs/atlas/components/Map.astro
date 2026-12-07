@@ -124,7 +124,16 @@ const sunStateLabel = sun ? skyLabels[sun.state] : "";
 const readoutText = skyCenter
 	? `${Math.abs(skyCenter[1]).toFixed(2)}°${skyCenter[1] >= 0 ? "N" : "S"} · ${Math.abs(skyCenter[0]).toFixed(2)}°${skyCenter[0] >= 0 ? "E" : "W"}`
 	: "—";
-const skyStyle = `--ca-sky-ground:${sky?.ground.bg ?? "#f6f1e7"};--ca-sky-fog:${sky?.ground.fog ?? "#f6f1e7"};--ca-sky-fog-soft:${sky?.ground.fogSoft ?? "rgba(246,241,231,0.5)"};--ca-sky-dots:${sky?.ground.dots ?? "rgba(20,20,19,0.24)"}`;
+const skyTop = ({ night: "#101b2e", dawn: "#e8cdb8", day: "#e9e2d6", midday: "#ece6da", golden: "#e9c39a" } as Record<string, string>)[sky?.state ?? "day"] ?? "#e9e2d6";
+const skyStyle = `--ca-sky-top:${skyTop};--ca-sky-ground:${sky?.ground.bg ?? "#f6f1e7"};--ca-sky-fog:${sky?.ground.fog ?? "#f6f1e7"};--ca-sky-fog-soft:${sky?.ground.fogSoft ?? "rgba(246,241,231,0.5)"};--ca-sky-dots:${sky?.ground.dots ?? "rgba(20,20,19,0.24)"}`;
+
+const perAreaShort = (value: string | null | undefined) => {
+	if (!value) return "—";
+	const money = /\$[\d,.]+/.exec(value)?.[0] ?? "";
+	const unit = /per ft²/i.test(value) ? "/ft²" : /per m²/i.test(value) ? "/m²" : "";
+	const pct = /([\d.]+)%\s*(below|above|level)/i.exec(value);
+	return money ? `${money}${unit}${pct ? ` · ${pct[1]}% ${pct[2].toLowerCase()}` : ""}` : value;
+};
 
 const payload = {
 	id,
@@ -159,6 +168,7 @@ const payload = {
 		stateNote: stop.stateNote,
 		source: stop.source,
 		perArea: stop.perArea,
+		perAreaShort: perAreaShort(stop.perArea),
 		perAreaTitle: stop.perAreaTitle,
 		beds: stop.beds,
 		delivery: stop.delivery,
@@ -180,19 +190,19 @@ const wavesShort = sea.lagoon ? `${t.sea.lagoon} · ${t.sea.calm}` : `${sea.wave
 const seaShort = sea.sst !== null ? `${sea.sst.toFixed(1)} °C` : "—";
 const sunShort = sun ? `${Math.round(sun.azimuth)}° · ${sun.localTime}` : "—";
 const beachShort = first?.beach ?? "—";
-const medianShort = first?.perArea ?? "—";
+const medianShort = perAreaShort(first?.perArea);
 const rail = [
 	{ id: "waves", key: "01", label: t.rail.waves, value: wavesShort },
 	{ id: "sea", key: "02", label: t.rail.sea, value: seaShort },
 	{ id: "sun", key: "03", label: t.rail.sun, value: sunShort },
-	{ id: "beach", key: "04", label: t.rail.beach, value: beachShort },
-	{ id: "median", key: "05", label: t.rail.median, value: medianShort },
+	{ id: "beach", key: "04", label: t.rail.beach, value: beachShort, full: first?.beach ?? null },
+	{ id: "median", key: "05", label: t.rail.median, value: medianShort, full: first?.perArea ?? null },
 	{ id: "fx", key: "06", label: t.rail.fx, value: unitsLabel },
 ];
 ---
 
 <figure
-	class:list={["ca-map", `ca-map--${mode}`, sky ? `ca-map--${sky.state}` : "", { "ca-map--tour": mode === "home" && tour.length > 0 }]}
+	class:list={["ca-map", `ca-map--${mode}`, sky ? `ca-map--${sky.state}` : "", { "ca-map--tour": mode === "home" && tour.length > 0, "ca-map--globe": Boolean((debugZoom ?? zoom) !== null && (debugZoom ?? zoom)! <= 10) }]}
 	style={skyStyle}
 	data-map
 	data-map-mode={mode}
@@ -203,32 +213,29 @@ const rail = [
 	<div class="ca-map__mount" data-map-mount aria-hidden="true"></div>
 	<div class="ca-map__beams-layer" aria-hidden="true"></div>
 	<div class="ca-map__fog" aria-hidden="true"></div>
+	<div class="ca-veil" data-readout-veil aria-hidden="true"></div>
 	<div class="ca-map__dots" aria-hidden="true"></div>
 	<div class="ca-map__scan" aria-hidden="true"></div>
+	<div class="ca-sky" aria-hidden="true">
+		<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+			<defs>
+				<linearGradient id={`ca-sky-${id}`} x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" style="stop-color:var(--ca-sky-top)" />
+					<stop offset="0.68" style="stop-color:var(--ca-sky-fog)" />
+					<stop offset="1" style="stop-color:var(--ca-sky-fog)" />
+				</linearGradient>
+			</defs>
+			<path class="ca-sky__fill" fill={`url(#ca-sky-${id})`} d="M0,100 C28,78 72,78 100,100 L100,0 L0,0 Z" />
+			<path class="ca-sky__line" d="M0,100 C28,78 72,78 100,100" />
+		</svg>
+	</div>
 	<div class="ca-inst" aria-hidden="true">
 		<span class="ca-inst__corner ca-inst__corner--tl"></span>
 		<span class="ca-inst__corner ca-inst__corner--tr"></span>
 		<span class="ca-inst__corner ca-inst__corner--bl"></span>
 		<span class="ca-inst__corner ca-inst__corner--br"></span>
 	</div>
-	<div class="ca-inst__tr">
-		<span class="ca-mono" data-map-readout>{readoutText}</span>
-		<span class="ca-mono" data-sun-clock><span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></span>
-		<span class="ca-mono" data-sun-azimuth>{sun ? `${Math.round(sun.azimuth)}°` : "—"}</span>
-		<span class="ca-mono ca-inst__units">{unitsLabel}</span>
-	</div>
 
-	{mode === "home" && tour.length === 0 && (
-		<div class="ca-map__hud ca-map__hud--home">
-			<div class="ca-home__panel">
-				<h1 class="ca-home__title"><span class="ca-home__name">{title}</span>{tagline && <span class="ca-home__tag"> — {tagline}</span>}</h1>
-				<div class="ca-home__sky">
-					<p class="ca-mono ca-map__sun" data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></p>
-					<p class="ca-mono ca-map__sea" data-sea title={seaTitle || undefined}>{seaLine}</p>
-				</div>
-			</div>
-		</div>
-	)}
 	{mode === "home" && tour.length > 0 ? (
 		<>
 			<div class="ca-map__hud ca-map__hud--home">
@@ -242,13 +249,39 @@ const rail = [
 							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
 						</p>
 					)}
-					<div class="ca-home__sky">
-						<p class="ca-mono ca-map__sun" data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></p>
-						<p class="ca-mono ca-map__sea" data-sea title={seaTitle || undefined}>{seaLine}</p>
-					</div>
+					<p class="ca-mono ca-map__legend-line ca-home__legend-line">{t.map.legendLine}</p>
 				</div>
-				<p class="ca-mono ca-map__legend-line ca-home__legend">{t.map.legendLine}</p>
 			</div>
+
+			<div class="ca-instrument">
+				<div class="ca-inst__tr">
+					<span class="ca-mono" data-map-readout>{readoutText}</span>
+					<span class="ca-mono" data-sun-clock data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></span>
+					<span class="ca-mono" data-sun-azimuth>{sun ? `${Math.round(sun.azimuth)}°` : "—"}</span>
+					<span class="ca-mono ca-inst__units">{unitsLabel}</span>
+				</div>
+				<aside class="ca-rail" data-rail aria-label={t.rail.title}>
+					<p class="ca-mono ca-rail__title"><span>{t.rail.title}</span><span class="ca-rail__hint">{t.rail.hint}</span></p>
+					{rail.map((item) => (
+						<button class="ca-rail__item" type="button" data-readout={item.id} aria-pressed="false" aria-label={`${item.label}: ${item.full ?? item.value}`} title={item.full ?? item.value}>
+							<span class="ca-mono ca-rail__key">{item.key}</span>
+							<span class="ca-rail__label">{item.label}</span>
+							<span class="ca-rail__value ca-num" data-readout-value={item.id}>{item.value}</span>
+						</button>
+					))}
+					<label class="ca-rail__scrub-wrap" data-sun-scrub-wrap hidden>
+						<span class="ca-mono">{t.rail.sun} · 00–24</span>
+						<input class="ca-rail__scrub" type="range" min="0" max="1439" step="15" value="720" data-sun-scrub />
+					</label>
+				<p class="ca-readout-note ca-mono" data-readout-note hidden></p>
+				<span class="ca-sr" data-sea title={seaTitle || undefined}>{seaLine}</span>
+				</aside>
+			</div>
+
+			<button class="ca-chip" type="button" data-readout-chip aria-label={t.rail.hint}>
+				<span class="ca-mono" data-chip-label>{t.rail.waves}</span>
+				<span class="ca-num" data-chip-value>{wavesShort}</span>
+			</button>
 
 			<div class="ca-timeline" data-timeline>
 				<div class="ca-timeline__track" data-timeline-track aria-hidden="true">
@@ -284,23 +317,17 @@ const rail = [
 					<a class="ca-tour__open" data-tour-open href={first.href}>{t.tour.open} →</a>
 				</aside>
 			)}
-			<aside class="ca-rail" data-rail aria-label={t.rail.title}>
-				<p class="ca-mono ca-rail__title"><span>{t.rail.title}</span><span class="ca-rail__hint">{t.rail.hint}</span></p>
-				{rail.map((item) => (
-					<button class="ca-rail__item" type="button" data-readout={item.id} aria-pressed="false">
-						<span class="ca-mono ca-rail__key">{item.key}</span>
-						<span class="ca-rail__label">{item.label}</span>
-						<span class="ca-rail__value ca-num" data-readout-value={item.id}>{item.value}</span>
-					</button>
-				))}
-				<label class="ca-rail__scrub-wrap" data-sun-scrub-wrap hidden>
-					<span class="ca-mono">{t.rail.sun} · 00–24</span>
-					<input class="ca-rail__scrub" type="range" min="0" max="1439" step="15" value="720" data-sun-scrub />
-				</label>
-			</aside>
 		</>
 	) : (
 		<>
+			<div class="ca-instrument">
+				<div class="ca-inst__tr">
+					<span class="ca-mono" data-map-readout>{readoutText}</span>
+					<span class="ca-mono" data-sun-clock data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></span>
+					<span class="ca-mono" data-sun-azimuth>{sun ? `${Math.round(sun.azimuth)}°` : "—"}</span>
+					<span class="ca-mono ca-inst__units">{unitsLabel}</span>
+				</div>
+			</div>
 			<div class="ca-map__hud ca-map__hud--tl">
 				<span class="ca-map__pill ca-mono ca-mono--ink">
 					{mode === "listing"
@@ -330,8 +357,9 @@ const rail = [
 			<span class="ca-mono">{t.map.coast}</span>
 			<canvas class="ca-map__inset" width="132" height="84" data-map-inset aria-hidden="true"></canvas>
 		</div>
-		<span class="ca-map__pill ca-mono">{payload.attribution}</span>
-		{seaAttribution && <span class="ca-map__pill ca-mono ca-map__attrib" data-sea-attribution title={seaAttributionTitle}>{seaAttribution}</span>}
+		<span class="ca-map__pill ca-mono ca-attrib" data-sea-attribution title={`${payload.attribution}${seaAttribution ? ` — ${seaAttributionTitle}` : ""}`}>
+			{payload.attribution}{seaAttribution ? ` · ${seaAttribution}` : ""}
+		</span>
 	</div>
 
 	<script type="application/json" data-map-data set:html={JSON.stringify(payload)}></script>

@@ -10,7 +10,7 @@
 import { parseTimeParam, skyFor, sunFor, type Sky, type SkyState } from "./sun";
 import type { SeaState } from "./sea";
 import { MAP_BASE } from "./map-assets";
-import { formatHash, formatLike, parseHash, READOUTS, seaBand, tickValue, type Readout } from "./instrument";
+import { formatHash, formatLike, nextReadout, parseHash, READOUTS, seaBand, tickValue, type Readout } from "./instrument";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 type MapPayload = {
@@ -24,7 +24,7 @@ type MapPayload = {
 	homeTown: Town | null;
 	tour: {
 		slug: string; href: string; name: string; town: string; price: string | null; priceCurrency: string | null;
-		state: string; stateLabel: string; stateNote: string | null; source: string | null; perArea: string | null; perAreaTitle: string | null;
+		state: string; stateLabel: string; stateNote: string | null; source: string | null; perArea: string | null; perAreaShort: string | null; perAreaTitle: string | null;
 		beds: string | null; delivery: string | null; effect: string | null;
 		beach: string | null; beachSource: string | null; cenote: string | null; cenoteSource: string | null; signal: string | null; lng: number; lat: number;
 		beachPoint: { lng: number; lat: number; label: string } | null;
@@ -360,7 +360,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		dragRotate: false,
 		touchPitch: false,
 		maxZoom: 17,
-		minZoom: 8,
+		minZoom: 2,
 		maxPitch: 85,
 		antialias: !phone,
 		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) } : {}),
@@ -386,6 +386,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	let projected: { x: number; y: number; point: MapPayload["points"][number]; height: number }[] = [];
 	let beamCount = 0;
 	let coralCount = 0;
+	let placesHidden = false;
 	let activeSlug: string | null = null;
 	let activeStop: MapPayload["tour"][number] | null = null;
 	let readout: Readout | null = null;
@@ -412,6 +413,12 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 
 		// Zoomed out: one tick per town cluster, not 300 filaments piling up.
 		if (map.getZoom() < 10.5) {
+			// The cluster labels replace the basemap's place labels at the overview. Only
+			// change the layer when it changes: setting the same value still repaints.
+			if (map.getLayer("places") && !placesHidden) {
+				map.setLayoutProperty("places", "visibility", "none");
+				placesHidden = true;
+			}
 			for (const town of payload.towns) {
 				const screen = map.project([town.lng, town.lat]);
 				if (screen.x < -60 || screen.x > width + 60 || screen.y < -40 || screen.y > height + 40) continue;
@@ -433,6 +440,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			return;
 		}
 
+		if (map.getLayer("places") && placesHidden) {
+			map.setLayoutProperty("places", "visibility", "visible");
+			placesHidden = false;
+		}
 		// The top tenth of what is actually in view, so each town shows its own crest.
 		const inView: { x: number; y: number; point: MapPayload["points"][number] }[] = [];
 		for (const point of payload.points) {
@@ -535,7 +546,16 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const from = map.project([stop.lng, stop.lat]);
 		ctx.save();
 		if (readout === "sun") {
+			// A broad warm wash from the sun's side, then the needle: the ground reads as lit.
 			const bearing = map.getBearing();
+			const washAngle = ((sky.azimuth - bearing) * Math.PI) / 180;
+			const wx = from.x + Math.sin(washAngle) * width;
+			const wy = from.y - Math.cos(washAngle) * height;
+			const wash = ctx.createLinearGradient(from.x, from.y, wx, wy);
+			wash.addColorStop(0, "rgba(255, 236, 200, 0.30)");
+			wash.addColorStop(1, "rgba(255, 236, 200, 0)");
+			ctx.fillStyle = wash;
+			ctx.fillRect(0, 0, width, height);
 			const angle = ((sky.azimuth - bearing) * Math.PI) / 180;
 			const length = Math.min(width, height) * 0.16;
 			const x = from.x + Math.sin(angle) * length;
@@ -603,6 +623,15 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				ctx.fillText(target.label, to.x + 6, to.y + 3);
 			}
 		}
+		if (readout === "fx") {
+			ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+			ctx.fillStyle = rgba(sky.beams.ink, 0.85);
+			for (const item of projected) {
+				if (item.point[2] === null) continue;
+				if (item.x < 40 || item.x > width - 40 || item.y < 60) continue;
+				ctx.fillText(item.point[6], item.x + 5, item.y - item.height - 4);
+			}
+		}
 		ctx.restore();
 	};
 
@@ -654,7 +683,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		lastBeams = now;
 		drawBeams();
 	};
-	map.on("render", drawBeamsThrottled);
+	map.on("render", () => { (window as any).__atlasRenders = ((window as any).__atlasRenders ?? 0) + 1; drawBeamsThrottled(); });
 	map.on("resize", drawBeams);
 	map.on("movestart", () => {
 		moving = true;
@@ -686,11 +715,12 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const maxLat = Math.max(...lats) + 0.12;
 		const x = (lng: number) => 8 + ((lng - minLng) / (maxLng - minLng || 1)) * (width - 16);
 		const y = (lat: number) => height - 8 - ((lat - minLat) / (maxLat - minLat || 1)) * (height - 16);
+		const ink = sky.state === "night" ? PALETTE.ivory : PALETTE.ink;
 		ctx.clearRect(0, 0, width, height);
-		ctx.fillStyle = rgba(PALETTE.ink, 0.14);
+		ctx.fillStyle = rgba(ink, 0.14);
 		for (let gx = 6; gx < width; gx += 7) for (let gy = 6; gy < height; gy += 7) ctx.fillRect(gx, gy, 1, 1);
-		ctx.strokeStyle = rgba(PALETTE.ink, 0.7);
-		ctx.fillStyle = rgba(PALETTE.ink, 0.8);
+		ctx.strokeStyle = rgba(ink, 0.7);
+		ctx.fillStyle = rgba(ink, 0.8);
 		for (const town of payload.towns) {
 			const tx = x(town.lng);
 			const ty = y(town.lat);
@@ -774,6 +804,13 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			const element = root.querySelector<HTMLElement>(`[data-readout-value="${id}"]`);
 			if (element) element.textContent = value ?? "—";
 		};
+		const setChip = () => {
+			const label = root.querySelector<HTMLElement>("[data-chip-label]");
+			const value = root.querySelector<HTMLElement>("[data-chip-value]");
+			const active = readout ?? "waves";
+			if (label) label.textContent = payload.skyLabels ? (root.querySelector<HTMLElement>(`[data-readout="${active}"] .ca-rail__label`)?.textContent ?? active) : active;
+			if (value) value.textContent = root.querySelector<HTMLElement>(`[data-readout-value="${active}"]`)?.textContent ?? "—";
+		};
 
 		const update = (stop: MapPayload["tour"][number]) => {
 			if (widget) {
@@ -808,8 +845,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			if (open) open.href = stop.href;
 			if (counter) counter.textContent = `${pad(index + 1)} / ${pad(tour.length)}`;
 			setRail("beach", stop.beach);
-			setRail("median", stop.perArea);
+			setRail("median", stop.perAreaShort);
 			setRail("sun", sky ? `${Math.round(sky.azimuth)}° · ${sky.localTime}` : "—");
+			setChip();
 			(window as any).__atlasTour = { index, slug: stop.slug, playing, length: tour.length };
 		};
 
@@ -888,9 +926,16 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				button.setAttribute("aria-pressed", String(button.dataset.readout === next));
 			}
 			if (scrubWrap) scrubWrap.hidden = next !== "sun";
+			root.classList.toggle("has-readout", next !== null);
 			setSeaActive(next === "waves");
-			if (next === "sea") flashSea();
-			if (next === "fx") pulseBeams();
+			setSeaTint(next === "sea");
+			const note = root.querySelector<HTMLElement>("[data-readout-note]");
+			if (note) {
+				const missing = next === "beach" && activeStop && !activeStop.beachPoint && !activeStop.cenotePoint;
+				note.textContent = missing ? (payload.locale === "es" ? `Sin coordenadas para ${activeStop?.beach ?? activeStop?.cenote ?? ""}` : `No coordinates for ${activeStop?.beach ?? activeStop?.cenote ?? ""}`) : "";
+				note.hidden = !missing;
+			}
+			setChip();
 			(window as any).__atlasReadout = { active: next, order: [...READOUTS] };
 			drawBeams();
 			if (write) writeHash();
@@ -926,6 +971,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		for (const button of root.querySelectorAll<HTMLElement>("[data-readout]")) {
 			button.addEventListener("click", () => setReadout(readout === button.dataset.readout ? null : (button.dataset.readout as Readout)));
 		}
+		root.querySelector("[data-readout-chip]")?.addEventListener("click", () => {
+			const next = nextReadout(readout, 1);
+			setReadout(next);
+		});
 
 		// The bottom timeline is the scrubber: drag to jump to a stop.
 		const scrubTo = (clientX: number) => {
@@ -1041,6 +1090,8 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	const applySky = (next: Sky) => {
 		sky = next;
 		applyHorizon(next);
+		const skyTop: Record<string, string> = { night: "#101b2e", dawn: "#e8cdb8", day: "#e9e2d6", midday: "#ece6da", golden: "#e9c39a" };
+		root.style.setProperty("--ca-sky-top", skyTop[next.state] ?? "#e9e2d6");
 		root.style.setProperty("--ca-sky-ground", next.ground.bg);
 		root.style.setProperty("--ca-sky-fog", next.ground.fog);
 		root.style.setProperty("--ca-sky-fog-soft", next.ground.fogSoft);
@@ -1133,31 +1184,14 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			}
 		});
 	};
-	/** The sea-temperature readout tints the sea for a moment, then restores the field. */
-	const flashSea = () => {
+	/** The sea-temperature readout holds its band while it is the active readout. */
+	const setSeaTint = (on: boolean) => {
 		const tint = seaBand(sea.sst);
 		if (!tint) return;
-		map.updateImage("dots-sea", dotPattern(tint, sky.ground.waterDot, 8, seaRadius()));
-		window.setTimeout(() => {
-			if (!(window as any).__atlasSea?.active) map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, 8, seaRadius()));
-		}, 1800);
+		if (on) map.updateImage("dots-sea", dotPattern(tint, sky.ground.waterDot, 8, seaRadius()));
+		else if (!(window as any).__atlasSea?.active) map.updateImage("dots-sea", dotPattern(sky.ground.water, sky.ground.waterDot, 8, seaRadius()));
 	};
-	/** The currency readout rescales the beams for a moment: the same prices, re-read. */
-	const pulseBeams = () => {
-		if (reduced) return;
-		const began = performance.now();
-		const step = (now: number) => {
-			const progress = Math.min(1, (now - began) / 320);
-			beamScale = 1 + 0.12 * (1 - progress);
-			drawBeams();
-			if (progress < 1) requestAnimationFrame(step);
-			else {
-				beamScale = 1;
-				drawBeams();
-			}
-		};
-		requestAnimationFrame(step);
-	};
+
 	// ---------- load: patterns, framing, drift ----------
 	map.on("load", () => {
 		map.addImage("dots-land", dotPattern(sky.ground.earth, sky.ground.earthDot, 12, 0.9));
@@ -1221,6 +1255,8 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			dropped: lowEnd ? "beam overlay redraw during flight" : null,
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
 			raw: map,
+			renders: () => (window as any).__atlasRenders ?? 0,
+			moving: () => map.isMoving(),
 			setLayer: (id: string, visible: boolean) => map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"),
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
