@@ -5,10 +5,10 @@ import { placeOf } from "../lib/data";
 import { alternatesFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import {
+	M2_TO_FT2,
 	amenityLabel,
 	deliveryText,
 	distanceMeters,
-	formatArea,
 	formatDate,
 	formatDistance,
 	formatMoney,
@@ -24,7 +24,6 @@ import {
 	poiCategorySingular,
 	priceView,
 	propertyTypeLabel,
-	sourceArea,
 } from "../lib/model";
 import { nearestPoi } from "../lib/tour";
 import { localeHref } from "../../router";
@@ -35,14 +34,13 @@ import SignalRow from "../components/SignalRow.astro";
 
 interface Props {
 	item: import("../lib/model").Listing;
-	fallbackLocale: string | null;
 	data: Bundle;
 	fx: import("../lib/model").Fx | null;
 	units: import("../lib/model").Units;
 	locale: import("../lib/model").Locale;
 }
 
-const { item, fallbackLocale, data, fx, units, locale } = Astro.props;
+const { item, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
 const place = placeOf(data, item.townSlug);
 const townMedian = perSqm(place);
@@ -80,8 +78,13 @@ const areaRelation =
 
 const photos = listingPhotos(item, 8);
 const construction = item.construction.slice(0, 4);
-const sizeMin = formatArea(item.sizeMin, units, locale);
-const sizeMax = item.sizeMax !== null && item.sizeMax !== item.sizeMin ? formatArea(item.sizeMax, units, locale) : null;
+const sizeNumber = (m2: number) => formatNumber(units === "usd" ? m2 * M2_TO_FT2 : m2, locale, units === "usd" ? 0 : 1);
+const sizeRange = item.sizeMin !== null
+	? `${sizeNumber(item.sizeMin)}${item.sizeMax !== null && item.sizeMax !== item.sizeMin ? ` – ${sizeNumber(item.sizeMax)}` : ""} ${units === "usd" ? "ft²" : "m²"}`
+	: null;
+const sourceSize = item.sizeMin !== null
+	? `${formatNumber(item.sizeMin, locale, 1)}${item.sizeMax !== null && item.sizeMax !== item.sizeMin ? ` – ${formatNumber(item.sizeMax, locale, 1)}` : ""} m²`
+	: null;
 const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.bedsMax !== item.bedsMin ? `–${item.bedsMax}` : ""}` : null;
 const delivery = deliveryText(item.delivery, item.deliveryDate, locale);
 const description = showProse && item.summary && !/appreciat|\bbest\b/i.test(item.summary) ? item.summary : null;
@@ -94,15 +97,15 @@ const priceDeltas = signals.flatMap((signal) =>
 
 type Figure = { key: string; label: string; value: string; note: string | null; title?: string; coral?: boolean; basis?: string; pct?: number | null };
 const figures: Figure[] = [];
-if (sizeMin) {
+if (sizeRange) {
 	figures.push({
 		key: "size",
 		label: t.common.size,
-		value: `${sizeMin}${sizeMax ? ` – ${sizeMax}` : ""}`,
-		note: units === "usd" ? sourceArea(item.sizeMin, locale) : null,
+		value: sizeRange,
+		note: units === "usd" ? sourceSize : null,
 	});
 }
-if (beds) figures.push({ key: "beds", label: t.common.beds, value: beds, note: locale === "es" ? "recámaras" : "bedrooms" });
+if (beds) figures.push({ key: "beds", label: t.common.beds, value: beds, note: null });
 if (delivery) figures.push({ key: "delivery", label: t.common.delivery, value: delivery, note: null });
 if (areaShown) {
 	figures.push({
@@ -202,7 +205,6 @@ if (view.amount !== null && item.currency) {
 				</div>
 				{view.source && view.state !== "expired" && <p class="ca-mono ca-listing-source" data-source-line>{view.source}</p>}
 				{view.state === "expired" && <p class="ca-mono ca-listing-source">{t.listing.expiredNote}</p>}
-				{fallbackLocale && <p class="ca-mono ca-listing-notice">{t.listing.notTranslated}</p>}
 				{figures.length > 0 && (
 					<div class="ca-kf-grid" data-key-figures data-key-figure-count={figures.length}>
 						{figures.map((figure) => (
@@ -363,8 +365,8 @@ if (view.amount !== null && item.currency) {
 	.ca-listing-hero__grid { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr); align-items: stretch; min-height: calc(100svh - var(--ca-head-h)); }
 	.ca-listing-hero__copy {
 		background: #141413; color: var(--ca-ivory);
-		padding: clamp(28px, 3.6vw, 56px) clamp(20px, 3.4vw, 56px);
-		display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 1.2vw, 16px);
+		padding: clamp(36px, 8vh, 96px) clamp(20px, 3.4vw, 56px) clamp(28px, 3.6vw, 56px);
+		display: flex; flex-direction: column; justify-content: flex-start; gap: clamp(10px, 1.2vw, 16px);
 		min-width: 0;
 	}
 	.ca-listing-eyebrow::before { content: ""; display: inline-block; width: 22px; height: 1px; background: var(--ca-coral); vertical-align: middle; margin-right: 8px; }
@@ -382,7 +384,6 @@ if (view.amount !== null && item.currency) {
 	.ca-listing-state.ca-state--stale i { background: var(--ca-coral); }
 	.ca-listing-state.ca-state--expired i, .ca-listing-state.ca-state--unknown i { background: transparent; border: 1px solid var(--ca-ivory); }
 	.ca-listing-source { line-height: 1.5; overflow-wrap: anywhere; }
-	.ca-listing-notice { border-left: 2px solid var(--ca-coral); padding: 6px 10px; background: rgba(246, 241, 231, 0.06); }
 	.ca-kf-grid {
 		display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
 		border-top: 1px solid rgba(246, 241, 231, 0.18);
@@ -432,9 +433,10 @@ if (view.amount !== null && item.currency) {
 	}
 	@media (max-width: 900px) {
 		.ca-listing-hero__grid { grid-template-columns: 1fr; min-height: 0; }
-		.ca-listing-hero__copy { min-height: calc(100svh - var(--ca-head-h)); padding-block: clamp(26px, 6vw, 44px); }
+		.ca-listing-hero__copy { min-height: 0; padding-block: clamp(20px, 4vh, 32px) clamp(24px, 5vw, 40px); }
 		.ca-listing-title { font-size: clamp(38px, 9vw, 58px); }
-		.ca-listing-map { min-height: 0; height: 52vh; }
+		/* The map leads on a phone: a 38vh strip, then the panel with no empty lead. */
+		.ca-listing-map { order: -1; min-height: 0; height: 38vh; }
 		.ca-listing-gallery__item { flex-basis: 84vw; }
 	}
 	@media (max-width: 560px) {

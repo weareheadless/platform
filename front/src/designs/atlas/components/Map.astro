@@ -105,6 +105,13 @@ const payload = {
 	})),
 };
 const counter = String(tour.length).padStart(2, "0");
+// The readout is the camera's own centre from the first paint, not a coast-wide default:
+// a listing page must not name a different town until the map is dragged.
+const readoutCenter: [number, number] | null =
+	center ?? (tour[0] ? [tour[0].lng, tour[0].lat] : null) ?? (payload.homeTown ? [payload.homeTown.lng, payload.homeTown.lat] : null);
+const readoutText = readoutCenter
+	? `${Math.abs(readoutCenter[1]).toFixed(2)}°${readoutCenter[1] >= 0 ? "N" : "S"} · ${Math.abs(readoutCenter[0]).toFixed(2)}°${readoutCenter[0] >= 0 ? "E" : "W"}`
+	: "—";
 ---
 
 <figure class:list={["ca-map", `ca-map--${mode}`, { "ca-map--tour": mode === "home" && tour.length > 0 }]} data-map data-map-mode={mode} data-map-id={id} data-poi-url={poiUrl ?? undefined}>
@@ -176,7 +183,7 @@ const counter = String(tour.length).padStart(2, "0");
 				</span>
 			</div>
 			<div class="ca-map__hud ca-map__hud--tr">
-				<span class="ca-map__pill ca-mono" data-map-readout>20.21°N · 87.46°W</span>
+				<span class="ca-map__pill ca-mono" data-map-readout>{readoutText}</span>
 			</div>
 			<div class="ca-map__hud ca-map__hud--info">
 				<a class="ca-map__info" data-map-info hidden>

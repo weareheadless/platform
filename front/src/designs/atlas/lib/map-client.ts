@@ -834,13 +834,17 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		};
 	});
 
-	if (readout) {
-		map.on("move", () => {
-			const center = map.getCenter();
-			readout.textContent = `${Math.abs(center.lat).toFixed(2)}°${center.lat >= 0 ? "N" : "S"} · ${Math.abs(center.lng).toFixed(2)}°${center.lng >= 0 ? "E" : "W"}`;
-			drawInset();
-		});
-	}
+	const updateReadout = () => {
+		if (!readout) return;
+		const center = map.getCenter();
+		readout.textContent = `${Math.abs(center.lat).toFixed(2)}°${center.lat >= 0 ? "N" : "S"} · ${Math.abs(center.lng).toFixed(2)}°${center.lng >= 0 ? "E" : "W"}`;
+	};
+	// The server renders the camera's centre; this keeps it true after a fit or a drag.
+	updateReadout();
+	map.on("move", () => {
+		updateReadout();
+		drawInset();
+	});
 
 	// ---------- POI layer, fetched only when the map is live ----------
 	if (payload.poiUrl) {

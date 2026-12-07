@@ -303,15 +303,19 @@ not a special case.
   tours one development at a time at pitch 60, listings frames the filtered set (clusters when
   zoomed out), town and listing sit where buildings read. Scan sweep, coast inset, birds;
   static frame under reduced motion.
-- The listing page is the same quality as the home: the first viewport is an ink panel
-  (`#141413`, ivory text, coral accents) with the title, the price and its state, and four
-  figures (size range, bedrooms, delivery, price per area against the town median), beside
-  the 3D map framed on the building with its beam lit, the nearest published neighbours and
-  the coast. Then a large horizontal photo strip (scanline, panoramas excluded, the cover
-  kept once), the description when present, what is around from the listing's own POI
-  metrics (nearest place per category, straight-line, attribution), price state/history, that
-  listing's pulse, and an email-only brochure form. The map loads after paint; the LCP is the
-  title or the price; CLS 0; the skip link is clipped until focused.
+- The listing page is the same quality as the home: on desktop the first viewport is an ink
+  panel (`#141413`, ivory text, coral accents) with the title, the price and its state, and
+  four figures (size range, bedrooms, delivery, price per area against the town median),
+  beside the 3D map framed on the building with its beam lit, the nearest published
+  neighbours and the coast; the panel is top-aligned under a capped lead. On a phone the map
+  leads as a 38vh strip, then the panel with no empty lead. Then a large horizontal photo
+  strip (scanline, panoramas excluded, the cover kept once), the description when present,
+  what is around from the listing's own POI metrics (nearest place per category, straight-line,
+  attribution), price state/history, that listing's pulse, and an email-only brochure form.
+  The map loads after paint; the LCP is the title or the price; CLS 0; the skip link is clipped
+  until focused. No visitor-facing "not translated" notice or badge is shown: missing prose is
+  absent. `scripts/check-towns.mjs` reports every listing whose stated town disagrees with the
+  nearest published town centroid (a data report; the front never guesses a town).
 - Data rules live in `lib/model.ts` and are checked by `scripts/check-model.mjs`: price states
   (fresh / stale + date / expired → status unknown + last seen), the 48-hour FX window (an
   older rate shows source currency only and removes the beams), m² canonical with ft² a

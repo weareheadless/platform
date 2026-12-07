@@ -539,11 +539,6 @@ export function formatArea(m2: number | null, units: Units, locale: Locale): str
 	return `${formatNumber(m2, locale, 1)} m²`;
 }
 
-export function sourceArea(m2: number | null, locale: Locale): string | null {
-	if (m2 === null) return null;
-	return `${formatNumber(m2, locale, 1)} m²`;
-}
-
 export type PriceState = "fresh" | "stale" | "expired" | "unknown";
 
 export type PriceView = {

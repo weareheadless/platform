@@ -34,7 +34,6 @@ const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.co
 			{beds && <span class="ca-mono">{beds} {t.common.beds}</span>}
 			{size && <span class="ca-mono">{size}</span>}
 			{delivery && <span class="ca-mono">{delivery}</span>}
-			{!listing.translated && <span class="ca-mono ca-mono--coral" title={t.common.notTranslated}>EN</span>}
 		</span>
 	</span>
 	<span class="ca-row__price"><Price listing={listing} units={units} fx={fx} locale={locale} /></span>

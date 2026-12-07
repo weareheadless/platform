@@ -30,8 +30,9 @@ A missing listing or town renders the design's `NotFound.astro` with a 404.
 
 Everything comes through `emdash/content-v2` (`lib/data.ts`), read once per request and shared
 by the page's components. Lists are read in both locales and merged: the Spanish row wins where
-it exists, the English row is the fallback, and the UI marks a row that is still English. Facts
-are never translated.
+it exists, the English row is the fallback for facts. Facts are never translated, and an
+untranslated row's prose is simply absent: no visitor-facing "not translated" notice, badge or
+placeholder is ever shown.
 
 - **Price states.** `fresh` shows the amount. `stale` shows it with the price list's date and a
   stale mark. `expired` shows **status unknown** and the last amount seen as secondary text.
@@ -61,14 +62,25 @@ are never translated.
   needs a rate younger than 48 h. The listing page says which basis it used on hover.
 - **Source lines carry the code first**: `Source MXN 3,071,326 · FX 7 Dec 2026`, never
   `$3,071,326 MXN`. A figure left in its source currency does the same (`MXN 3,071,326`).
-- **The listing page.** The first viewport is a split: an ink panel (title, price with its
-  state, size, bedrooms, delivery and price per area against the town median) beside the 3D
-  map framed on the building, its beam lit, with the nearest published neighbours and the
-  coast. Then a horizontal photo strip (panoramas excluded, the cover kept once), the
-  description when there is one, what is around (the listing's own POI metrics, nearest place
-  per category, straight-line, with attribution), the price state/history, that listing's
-  pulse, and a brochure form that asks only for an email. The map loads after paint; the LCP
-  is the title or the price; the page is complete without JavaScript.
+- **The listing page.** On desktop the first viewport is a split: an ink panel (title, price
+  with its state, size, bedrooms, delivery and price per area against the town median) beside
+  the 3D map framed on the building, its beam lit, with the nearest published neighbours and
+  the coast. The panel is top-aligned under a capped lead, so the four figures sit in the
+  first viewport. On a phone the map leads as a 38vh strip, then the panel with no empty lead.
+  Then a horizontal photo strip (panoramas excluded, the cover kept once), the description
+  when there is one, what is around (the listing's own POI metrics, nearest place per
+  category, straight-line, with attribution), the price state/history, that listing's pulse,
+  and a brochure form that asks only for an email. The size cell carries the range in the
+  other unit (`48.6 – 289.4 m²` under a ft² range); a withheld field is absent, never a
+  placeholder. The map loads after paint; the LCP is the title or the price; the page is
+  complete without JavaScript.
+- **The map readout is the camera's own centre**, server-rendered from the page's centre and
+  updated on every move. A listing page must never show the coast-wide default coordinates
+  while naming a different town.
+- **Town/coordinate agreement** is a data check, not a front rule: `scripts/check-towns.mjs`
+  compares each listing's stated `town_slug` with the nearest published town centroid and
+  lists every disagreement (slug, stated town, coordinate town, distances). The front never
+  guesses a town from coordinates.
 - **Indicators.** "Since the price list" is the town's `price_change.median_change_pct_usd`.
   The developer/currency split is only shown when the `fx` dataset has a series covering the
   same window; otherwise it says *not measured* and names the reason. "What $100k buys" is

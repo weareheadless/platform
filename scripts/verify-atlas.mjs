@@ -86,7 +86,7 @@ for (const page of pages) {
 				new PerformanceObserver((list) => {
 					const entries = list.getEntries();
 					const last = entries[entries.length - 1];
-					if (last) window.__lcp = { time: Math.round(last.startTime), size: last.size, url: last.url, element: last.element ? last.element.tagName + (last.element.currentSrc ? ` ${last.element.currentSrc.slice(0, 120)}` : "") : null, inWidget: Boolean(last.element?.closest?.("[data-tour-widget]")), text: last.element?.textContent?.slice(0, 90) ?? null };
+					if (last) window.__lcp = { time: Math.round(last.startTime), size: last.size, url: last.url, element: last.element ? last.element.tagName + (last.element.currentSrc ? ` ${last.element.currentSrc.slice(0, 120)}` : "") : null, inWidget: Boolean(last.element?.closest?.("[data-tour-widget]")), inFirstPhoto: Boolean(last.element?.closest?.(".ca-listing-gallery__item") && last.element.closest(".ca-listing-gallery__item") === document.querySelector(".ca-listing-gallery__item")), text: last.element?.textContent?.slice(0, 90) ?? null };
 				}).observe({ type: "largest-contentful-paint", buffered: true });
 			});
 
@@ -130,6 +130,15 @@ for (const page of pages) {
 					dev: dev ? { text: dev.textContent.trim(), scrollWidth: dev.scrollWidth, clientWidth: dev.clientWidth, rect: rect(dev) } : null,
 					kfCount: kfGrid ? Number(kfGrid.dataset.keyFigureCount) : 0,
 					kfRects: kfGrid ? [...kfGrid.children].map((element) => rect(element)) : [],
+					kf: kfGrid
+						? [...kfGrid.children].map((element) => ({
+								key: element.getAttribute("data-kf"),
+								label: element.querySelector(".ca-kf__label")?.textContent.trim() ?? null,
+								value: element.querySelector(".ca-kf__value")?.textContent.trim() ?? null,
+								note: element.querySelector(".ca-kf__note")?.textContent.trim() ?? null,
+							}))
+						: [],
+					readout: document.querySelector("[data-map-readout]")?.textContent?.trim() ?? null,
 					area: area
 						? {
 								text: area.innerText.replace(/\s+/g, " ").trim(),
@@ -350,6 +359,8 @@ for (const page of pages) {
 						loading: image.loading,
 					})),
 					sourceLines: [...document.querySelectorAll("[data-source-line]")].map((element) => element.textContent.trim()),
+					readout: document.querySelector("[data-map-readout]")?.textContent?.trim() ?? null,
+					internalNotices: [...document.querySelectorAll("[title*='translat' i], [title*='traduc' i]")].length,
 					skip: (() => {
 						const element = document.querySelector("[data-skip]");
 						if (!element) return null;
@@ -496,14 +507,43 @@ for (const page of pages) {
 								firstView.mapFrame.right >= firstView.innerWidth - 1 &&
 								firstView.copy.left === 0 &&
 								Math.abs(firstView.copy.top - firstView.header.bottom) <= 1 &&
-								firstView.mapFrame.height >= viewport.height - firstView.header.bottom - 2
-							: firstView.mapFrame.top >= firstView.copy.bottom - 1 && firstView.mapFrame.width === firstView.innerWidth),
+								firstView.mapFrame.height >= viewport.height - firstView.header.bottom - 2 &&
+								Boolean(firstView.h1) &&
+								firstView.h1.top - firstView.header.bottom <= 160 &&
+								(firstView.kfRects.length === 0 || Math.max(...firstView.kfRects.map((box) => box.bottom)) < viewport.height)
+							: firstView.mapFrame.top <= firstView.copy.top + 1 &&
+								Math.abs(firstView.mapFrame.top - firstView.header.bottom) <= 1 &&
+								firstView.mapFrame.height >= Math.round(viewport.height * 0.3) &&
+								firstView.copy.top <= firstView.mapFrame.bottom + 1 &&
+								firstView.copy.top < viewport.height &&
+								Boolean(firstView.h1) &&
+								firstView.h1.top < viewport.height &&
+								Boolean(firstView.price) &&
+								firstView.price.top < viewport.height),
 				);
 			const keyFiguresOk =
 				!listingPage ||
 				(firstView.kfCount >= 1 &&
 					(page.states?.some((state) => state === "fresh" || state === "stale") ? firstView.kfCount === 4 : true) &&
 					firstView.kfRects.every((box) => box && box.width > 0));
+			const sizeFigure = firstView.kf?.find((figure) => figure.key === "size") ?? null;
+			const bedsFigure = firstView.kf?.find((figure) => figure.key === "beds") ?? null;
+			const sizeNoteOk = !listingPage || !sizeFigure || !sizeFigure.note || /^\d[\d.,]*(\s*–\s*\d[\d.,]*)?\s*m²$/.test(sizeFigure.note);
+			const bedsNoteOk = !listingPage || !bedsFigure || !bedsFigure.note;
+			const readoutMatch = /^([\d.]+)°([NS]) · ([\d.]+)°([EW])$/.exec(metrics.readout ?? "");
+			const readoutOk =
+				!listingPage ||
+				!firstView.mapFrame ||
+				Boolean(
+					readoutMatch &&
+						metrics.atlasMap &&
+						(() => {
+							const lat = Number(readoutMatch[1]) * (readoutMatch[2] === "S" ? -1 : 1);
+							const lng = Number(readoutMatch[3]) * (readoutMatch[4] === "W" ? -1 : 1);
+							const center = metrics.atlasMap.camera.center;
+							return Math.abs(lat - center.lat) <= 0.02 && Math.abs(lng - center.lng) <= 0.02;
+						})(),
+				);
 			const galleryDupes = metrics.images.map((image) => image.src).filter((src, index, list) => src && list.indexOf(src) !== index);
 			const galleryOk =
 				!listingPage ||
@@ -516,6 +556,9 @@ for (const page of pages) {
 					galleryDupes.length === 0);
 			const descriptionOk = !listingPage || firstView.description || firstView.firstBlockBorder === "0px";
 			const unitsNoteOk = !/Areas are stored|Las superficies se guardan/i.test(metrics.textRaw);
+			const internalNoticeOk =
+				metrics.internalNotices === 0 &&
+				!/not translated|sin traducir|no untranslated text|no se muestra texto/i.test(metrics.textRaw);
 			const sourceFormatOk =
 				metrics.sourceLines.every((line) => /^(Source|Fuente) (MXN|USD|EUR|CAD) [\d.,]+( · FX .+)?$/.test(line)) &&
 				!/\$[\d,.]+\s*(MXN|USD|EUR|CAD)\b/.test(metrics.textRaw);
@@ -532,8 +575,7 @@ for (const page of pages) {
 				!listingPage ||
 				Boolean(
 					metrics.lcp &&
-						!/^IMG/.test(metrics.lcp.element ?? "") &&
-						!/ca-map/.test(metrics.lcp.element ?? "") &&
+						(metrics.lcp.inFirstPhoto || (!/^IMG/.test(metrics.lcp.element ?? "") && !/ca-map/.test(metrics.lcp.element ?? ""))) &&
 						(!metrics.atlasMap?.liveAt || metrics.lcp.time < metrics.atlasMap.liveAt),
 				);
 			const clsOk = !listingPage || metrics.cls <= 0.001;
@@ -626,9 +668,13 @@ for (const page of pages) {
 				developerOk,
 				splitOk,
 				keyFiguresOk,
+				sizeNoteOk,
+				bedsNoteOk,
+				readoutOk,
 				galleryOk,
 				descriptionOk,
 				unitsNoteOk,
+				internalNoticeOk,
 				sourceFormatOk,
 				aroundOk,
 				brochureOk,
@@ -665,7 +711,7 @@ for (const page of pages) {
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}
@@ -816,9 +862,13 @@ const failures = report.runs.filter(
 		!run.developerOk ||
 		!run.splitOk ||
 		!run.keyFiguresOk ||
+		!run.sizeNoteOk ||
+		!run.bedsNoteOk ||
+		!run.readoutOk ||
 		!run.galleryOk ||
 		!run.descriptionOk ||
 		!run.unitsNoteOk ||
+		!run.internalNoticeOk ||
 		!run.sourceFormatOk ||
 		!run.aroundOk ||
 		!run.brochureOk ||
