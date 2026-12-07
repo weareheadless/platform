@@ -63,10 +63,10 @@ const rgba = (hex: string, alpha: number) => {
 	return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
 };
 
-function styleFor(payload: MapPayload) {
+function styleFor(payload: MapPayload, phone: boolean) {
 	const ink = PALETTE.ink;
 	const mono = ["costa-mono"];
-	return {
+	const style: any = {
 		version: 8 as const,
 		name: "Atlas light",
 		glyphs: "/atlas-map/glyphs/{fontstack}/{range}.pbf",
@@ -200,6 +200,10 @@ function styleFor(payload: MapPayload) {
 			},
 		],
 	};
+	// A phone gets the same map without the building-height layer: it is the heaviest part
+	// of the scene and the beams, roads and water carry the read on a small screen.
+	if (phone) style.layers = style.layers.filter((layer: any) => layer.id !== "heights-line" && layer.id !== "heights-3d");
+	return style;
 }
 
 function drawBirds(root: HTMLElement) {
@@ -306,13 +310,14 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 
 	const options: any = {
 		container: mount,
-		style: styleFor(payload),
+		style: styleFor(payload, phone),
 		attributionControl: false,
 		dragRotate: false,
 		touchPitch: false,
 		maxZoom: 16.5,
 		minZoom: 6.5,
 		antialias: !phone,
+		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 2) } : {}),
 		pitch: payload.mode === "town" ? 52 : 56,
 		bearing: phone ? -34 : -10,
 		center: payload.center ?? [-87.35, 20.24],
