@@ -37,7 +37,7 @@ const TYPES = {
 	".svg": "image/svg+xml",
 	".woff2": "font/woff2",
 };
-const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".json", ".svg"]);
+const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".json", ".svg", ".pbf"]);
 
 const server = createServer(async (req, res) => {
 	const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);

@@ -25,7 +25,7 @@ const TYPES = {
 	".jpg": "image/jpeg",
 	".webp": "image/webp",
 };
-const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".json", ".svg"]);
+const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".json", ".svg", ".pbf"]);
 
 export function atlasDev({ site, tokenFile, assetsDir, packFile, poiDir }) {
 	const token = readFileSync(tokenFile, "utf8").trim();
