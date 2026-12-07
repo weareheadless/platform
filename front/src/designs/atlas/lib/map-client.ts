@@ -294,7 +294,7 @@ function cameraFor(payload: MapPayload, phone: boolean) {
 	if (payload.explorer) {
 		if (payload.explorer.dev) return { center: payload.explorer.dev, zoom: phone ? 14.4 : 15, pitch: phone ? 64 : 70, bearing: -12 };
 		if (payload.explorer.city?.center) return { center: payload.explorer.city.center, zoom: phone ? 12.6 : 13, pitch: phone ? 60 : 66, bearing: -12 };
-		return { center: (home ? [home.lng - 0.06, home.lat - 0.08] : [-87.35, 20.24]) as [number, number], zoom: 9.4, pitch: phone ? 66 : 67, bearing: -18 };
+		return { center: (home ? [home.lng - 0.06, home.lat - 0.08] : [-87.35, 20.24]) as [number, number], zoom: 9.4, pitch: phone ? 60 : 57, bearing: -18 };
 	}
 	// The opening overview: the whole Riviera, where the globe projection is visible.
 	if (payload.zoom !== null && payload.zoom <= 10) {
