@@ -1,37 +1,42 @@
 ---
 import Base from "../../../layouts/Base.astro";
 import type { Bundle } from "../lib/data";
+import { placeOf } from "../lib/data";
 import { alternatesFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import {
 	amenityLabel,
-	convert,
 	deliveryText,
+	distanceMeters,
 	formatArea,
 	formatDate,
+	formatDistance,
 	formatMoney,
-	formatMoneyHonest,
-	galleryImages,
-	heroImage,
+	formatNumber,
+	listingPerArea,
+	listingPhotos,
 	mapPoints,
 	perAreaCurrency,
 	perAreaLabel,
 	perAreaValue,
+	perSqm,
+	poiCategoryLabel,
+	poiCategorySingular,
 	priceView,
 	propertyTypeLabel,
 	sourceArea,
 } from "../lib/model";
-import { nearestPoi, poiValue } from "../lib/tour";
+import { nearestPoi } from "../lib/tour";
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Photo from "../components/Photo.astro";
 import Price from "../components/Price.astro";
-import { PortableText } from "emdash/ui";
+import SignalRow from "../components/SignalRow.astro";
 
 interface Props {
 	item: import("../lib/model").Listing;
 	fallbackLocale: string | null;
-	data: import("../lib/data").Bundle;
+	data: Bundle;
 	fx: import("../lib/model").Fx | null;
 	units: import("../lib/model").Units;
 	locale: import("../lib/model").Locale;
@@ -39,37 +44,113 @@ interface Props {
 
 const { item, fallbackLocale, data, fx, units, locale } = Astro.props;
 const t = copyFor(locale);
+const place = placeOf(data, item.townSlug);
+const townMedian = perSqm(place);
 const view = priceView(item, { units, fx, locale });
-const expired = item.freshness === "expired" || item.freshness === "unknown";
-const hero = heroImage(item);
-const heroAspect = hero?.width && hero?.height ? Math.round((hero.width / hero.height) * 100) / 100 : null;
-const gallery = galleryImages(item, 6);
+const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown }[view.state];
+const stateChip = view.state === "unknown" ? t.common.noPrice : stateLabel;
+const showProse = locale === "en" || item.translated;
+
+// A price per area is a claim about a current asking price: no price, no figure.
+const priced = view.state === "fresh" || view.state === "stale";
+const area = priced ? listingPerArea(item, townMedian, fx) : null;
+const areaFresh = Boolean(area && fx?.fresh);
+const areaValue = area && areaFresh ? perAreaValue(area.usdPerM2, units, fx) : null;
+const areaCurrency = area && areaFresh ? perAreaCurrency(area.usdPerM2, units, fx) : null;
+const areaLabel = areaFresh ? perAreaLabel(units, locale) : locale === "es" ? "Precio por m²" : "Price per m²";
+const areaShown = area
+	? areaFresh && areaValue !== null && areaCurrency
+		? formatMoney(areaValue, areaCurrency, locale)
+		: `${area.sourceCurrency} ${formatNumber(area.sourcePerM2, locale)}`
+	: null;
+const areaBasis = area?.basis === "typology" ? t.listing.basisTypology : t.listing.basisEntry;
+const areaTitle = area ? `${areaBasis}: ${area.sourceCurrency} ${formatNumber(area.sourcePerM2, locale)}/m²` : null;
+const areaRelation =
+	area && areaFresh && area.comparisonPct !== null
+		? Math.abs(area.comparisonPct) < 0.05
+			? locale === "es" ? "igual a la mediana del destino" : "level with the town median"
+			: area.comparisonPct > 0
+				? locale === "es"
+					? `${formatNumber(area.comparisonPct, locale, 1)}% sobre la mediana del destino`
+					: `${formatNumber(area.comparisonPct, locale, 1)}% above the town median`
+				: locale === "es"
+					? `${formatNumber(-area.comparisonPct, locale, 1)}% bajo la mediana del destino`
+					: `${formatNumber(-area.comparisonPct, locale, 1)}% below the town median`
+		: null;
+
+const photos = listingPhotos(item, 8);
 const construction = item.construction.slice(0, 4);
 const sizeMin = formatArea(item.sizeMin, units, locale);
 const sizeMax = item.sizeMax !== null && item.sizeMax !== item.sizeMin ? formatArea(item.sizeMax, units, locale) : null;
 const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.bedsMax !== item.bedsMin ? `–${item.bedsMax}` : ""}` : null;
 const delivery = deliveryText(item.delivery, item.deliveryDate, locale);
-const around = [
-	{ category: "beach", label: t.tour.beach, value: poiValue(nearestPoi(data, item, "beach", locale), "beach", locale) },
-	{ category: "cenote", label: t.tour.cenote, value: poiValue(nearestPoi(data, item, "cenote", locale), "cenote", locale) },
-	{ category: "restaurant", label: locale === "es" ? "Restaurante más cercano" : "Nearest restaurant", value: poiValue(nearestPoi(data, item, "restaurant", locale), "restaurant", locale) },
-	{ category: "grocery", label: locale === "es" ? "Supermercado más cercano" : "Nearest grocery", value: poiValue(nearestPoi(data, item, "grocery", locale), "grocery", locale) },
-].filter((row) => row.value);
-const poiAttribution = item.pois?.attribution ?? (around.length ? "© OpenStreetMap contributors · Overture Maps Foundation · Foursquare" : null);
-const perSqm = item.pricePerSqm;
-const perSqmKey = Object.keys(perSqm?.values ?? {})[0];
-const perSqmValue = perSqmKey ? perSqm?.values[perSqmKey] : undefined;
-const perSqmCurrency = perSqm?.currency ?? item.currency;
-const usdPerM2 = perSqmValue !== undefined ? convert(perSqmValue, perSqmCurrency, "USD", fx) : null;
-const areaValue = usdPerM2 !== null ? perAreaValue(usdPerM2, units, fx) : (perSqmValue ?? null);
-const areaCurrency = usdPerM2 !== null ? perAreaCurrency(usdPerM2, units, fx) : perSqmCurrency;
-const areaLabel = usdPerM2 !== null ? perAreaLabel(units, locale) : (locale === "es" ? "Precio por m²" : "Price per m²");
-const sourcePrice = item.priceFrom !== null && item.currency ? `${formatMoney(item.priceFrom, item.currency, locale)} ${item.currency}` : null;
-const memoBlocks = Array.isArray(item.memo) ? item.memo : null;
-const canShowProse = !expired;
-// Spanish pages never show English prose: an untranslated listing keeps its facts, not its text.
-const showProse = locale === "en" || item.translated;
-const point = item.lat !== null && item.lng !== null ? mapPoints([item], { units, fx, locale }) : [];
+const description = showProse && item.summary && !/appreciat|\bbest\b/i.test(item.summary) ? item.summary : null;
+const signals = data.signals.filter((signal) => signal.listingSourceId === item.sourceId).slice(0, 3);
+const priceDeltas = signals.flatMap((signal) =>
+	signal.deltas
+		.filter((delta) => /price|precio/i.test(`${delta.field ?? ""} ${delta.label_en ?? ""} ${delta.label_es ?? ""}`))
+		.map((delta) => ({ signal, delta })),
+);
+
+type Figure = { key: string; label: string; value: string; note: string | null; title?: string; coral?: boolean; basis?: string; pct?: number | null };
+const figures: Figure[] = [];
+if (sizeMin) {
+	figures.push({
+		key: "size",
+		label: t.common.size,
+		value: `${sizeMin}${sizeMax ? ` – ${sizeMax}` : ""}`,
+		note: units === "usd" ? sourceArea(item.sizeMin, locale) : null,
+	});
+}
+if (beds) figures.push({ key: "beds", label: t.common.beds, value: beds, note: locale === "es" ? "recámaras" : "bedrooms" });
+if (delivery) figures.push({ key: "delivery", label: t.common.delivery, value: delivery, note: null });
+if (areaShown) {
+	figures.push({
+		key: "area",
+		label: areaLabel,
+		value: areaShown,
+		note: areaRelation ?? (areaFresh ? null : t.common.sourceCurrency),
+		title: areaTitle ?? undefined,
+		coral: Boolean(areaRelation),
+		basis: area?.basis,
+		pct: areaFresh ? area?.comparisonPct ?? null : null,
+	});
+}
+
+// The map frames the building: it first, then the nearest published neighbours, so the
+// beam reads against a real block and the coast.
+const hasCoords = item.lat !== null && item.lng !== null;
+const neighbours = hasCoords
+	? data.listings
+			.filter((other) => other.slug !== item.slug && other.townSlug === item.townSlug && other.lat !== null && other.lng !== null)
+			.map((other) => ({ other, meters: distanceMeters(item.lat!, item.lng!, other.lat!, other.lng!) }))
+			.filter((row) => row.meters <= 3000)
+			.sort((a, b) => a.meters - b.meters)
+			.slice(0, 12)
+			.map((row) => row.other)
+	: [];
+const mapListings = hasCoords ? [item, ...neighbours] : [];
+const points = mapListings.length ? mapPoints(mapListings, { units, fx, locale, highlight: item.slug }) : [];
+
+// What is around: one nearest place per category, closest category first, straight-line.
+const poiRows = item.pois?.categories
+	? Object.entries(item.pois.categories)
+			.filter(([, metrics]) => metrics && typeof metrics.nearest_m === "number")
+			.map(([category, metrics]) => ({ category, meters: metrics!.nearest_m as number, name: metrics!.nearest_name ?? null }))
+			.sort((a, b) => a.meters - b.meters)
+			.slice(0, 8)
+	: [];
+const fallbackRows = poiRows.length
+	? poiRows
+	: [
+			{ category: "beach", ...nearestPoi(data, item, "beach", locale) },
+			{ category: "cenote", ...nearestPoi(data, item, "cenote", locale) },
+		]
+			.filter((row) => row.meters !== undefined)
+			.map((row) => ({ category: row.category, meters: row.meters!, name: row.name ?? null }));
+const aroundRows = poiRows.length ? poiRows : fallbackRows;
+const poiAttribution = item.pois?.attribution ?? (aroundRows.length ? t.towns.attribution : null);
+
 const listingHref = localeHref(`/listings/${item.slug}`, locale);
 const alternates = alternatesFor(Astro, locale);
 const jsonLd: Record<string, unknown> = {
@@ -80,7 +161,8 @@ const jsonLd: Record<string, unknown> = {
 	inLanguage: locale,
 	address: { "@type": "PostalAddress", addressLocality: item.town, addressCountry: "MX" },
 };
-if (hero?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${hero.meta.storageKey}`];
+if (item.cover?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${item.cover.meta.storageKey}`];
+if (description) jsonLd.description = description;
 if (view.amount !== null && item.currency) {
 	jsonLd.offers = {
 		"@type": "Offer",
@@ -94,7 +176,7 @@ if (view.amount !== null && item.currency) {
 <Base
 	title={item.title}
 	pageTitle={item.title}
-	description={`${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
+	description={description ?? `${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
 	lang={locale}
 	alternates={alternates}
 >
@@ -102,58 +184,98 @@ if (view.amount !== null && item.currency) {
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<header class="ca-wrap ca-detail-head" data-detail-head>
-		<p class="ca-mono ca-mono--ink">
-			<a href={localeHref(`/towns/${item.townSlug}`, locale)}>{item.town}</a>
-			{item.neighbourhood ? ` · ${item.neighbourhood}` : ""}
-			{item.types.length ? ` · ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}` : ""}
-		</p>
-		<div class="ca-detail-head__grid">
-			<div class="ca-detail-head__main">
-				<h1 class="ca-detail-title">{item.title}</h1>
-				{item.developer && <p class="ca-mono" style="margin-top:10px">{t.common.developer} · {item.developer}</p>}
-				{fallbackLocale && <p class="ca-notice ca-mono" style="margin-top:14px">{t.listing.notTranslated}</p>}
-			</div>
-			<div class="ca-detail-head__price" data-detail-price>
-				<Price listing={item} units={units} fx={fx} locale={locale} size="lg" />
-				{sourcePrice && (
-					<p class="ca-detail-source ca-mono">
-						{t.common.source} {sourcePrice}{view.converted && fx ? ` · FX ${formatDate(fx.asOf, locale)}` : ` · ${t.common.sourceCurrency}`}
-					</p>
-				)}
-				{view.secondary && <p class="ca-detail-state ca-mono">{view.secondary}</p>}
-			</div>
-		</div>
-	</header>
-
-	<div class="ca-wrap ca-detail-media">
-		<figure class="ca-detail-hero ca-scan" data-hero data-hero-aspect={heroAspect ?? ""}>
-			<Photo image={hero} alt={item.title} width={1600} height={900} sizes="100vw" priority />
-		</figure>
-	</div>
-
-	<section class="ca-wrap ca-detail-body">
-		<div>
-			{expired && <p class="ca-notice ca-mono">{t.listing.expiredNote}</p>}
-			{canShowProse && memoBlocks && (
-				<div class="ca-prose"><PortableText value={memoBlocks} /></div>
-			)}
-
-			{gallery.length > 0 && (
-				<div class="ca-block">
-					<h2 class="ca-h3">{t.listing.gallery}</h2>
-					<div class="ca-gallery" style="margin-top:14px">
-						{gallery.map((image, index) => (
-							<figure class="ca-gallery__item ca-scan">
-								<Photo image={image} alt={`${item.title} · ${index + 1}`} width={640} height={640} sizes="(min-width: 900px) 300px, 45vw" />
-							</figure>
+	<section class="ca-listing-hero" data-listing-hero data-listing-map={points.length ? "1" : "0"}>
+		<div class="ca-listing-hero__grid">
+			<div class="ca-listing-hero__copy" data-listing-copy>
+				<p class="ca-mono ca-listing-eyebrow">
+					<a href={localeHref(`/towns/${item.townSlug}`, locale)}>{item.town}</a>
+					{item.neighbourhood ? ` · ${item.neighbourhood}` : ""}
+					{item.types.length ? ` · ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}` : ""}
+				</p>
+				<h1 class="ca-listing-title">{item.title}</h1>
+				{item.developer && <p class="ca-mono ca-listing-dev" data-listing-developer>{item.developer}</p>}
+				<div class="ca-listing-price" data-listing-price>
+					<Price listing={item} units={units} fx={fx} locale={locale} size="lg" showState={false} />
+					<span class:list={["ca-listing-state", `ca-state--${view.state}`]} data-listing-state={view.state}>
+						<i aria-hidden="true"></i>{stateChip}
+					</span>
+				</div>
+				{view.source && view.state !== "expired" && <p class="ca-mono ca-listing-source" data-source-line>{view.source}</p>}
+				{view.state === "expired" && <p class="ca-mono ca-listing-source">{t.listing.expiredNote}</p>}
+				{fallbackLocale && <p class="ca-mono ca-listing-notice">{t.listing.notTranslated}</p>}
+				{figures.length > 0 && (
+					<div class="ca-kf-grid" data-key-figures data-key-figure-count={figures.length}>
+						{figures.map((figure) => (
+							<div class="ca-kf" data-kf={figure.key} data-per-area={figure.key === "area" ? "" : undefined} data-per-area-basis={figure.basis} data-per-area-pct={figure.pct ?? undefined}>
+								<span class="ca-kf__label ca-mono">{figure.label}</span>
+								<span class="ca-kf__value ca-num" title={figure.title}>{figure.value}</span>
+								{figure.note && <span class:list={["ca-kf__note", "ca-mono", { "ca-kf__note--coral": figure.coral }]}>{figure.note}</span>}
+							</div>
 						))}
 					</div>
+				)}
+			</div>
+			{points.length > 0 && (
+				<div class="ca-listing-map" data-listing-map-frame>
+					<AtlasMap
+						id={`listing-${item.slug}`}
+						points={points}
+						locale={locale}
+						mode="listing"
+						center={hasCoords ? [item.lng!, item.lat!] : null}
+						zoom={14.6}
+						fxFresh={Boolean(fx?.fresh)}
+						caption={item.title}
+					/>
 				</div>
 			)}
+		</div>
+	</section>
 
+	{photos.length > 0 && (
+		<section class="ca-listing-gallery" data-gallery aria-label={t.listing.gallery}>
+			<div class="ca-wrap ca-listing-gallery__head">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.listing.gallery}</p>
+					<h2 class="ca-h3">{photos.length} {locale === "es" ? "fotos" : "photos"}</h2>
+				</div>
+				<p class="ca-mono">{t.listing.scroll} →</p>
+			</div>
+			<div class="ca-listing-gallery__strip" data-gallery-strip>
+				{photos.map((image, index) => (
+					<figure class="ca-listing-gallery__item ca-scan">
+						<Photo image={image} alt={image.alt ?? image.caption ?? `${item.title} · ${index + 1}`} width={1200} height={750} sizes="(min-width: 900px) 38vw, 84vw" />
+					</figure>
+				))}
+			</div>
+		</section>
+	)}
+
+	<section class="ca-wrap ca-listing-body">
+		<div class="ca-listing-body__main">
+			{description && (
+				<article class="ca-listing-block" data-description>
+					<h2 class="ca-h3">{t.listing.overview}</h2>
+					<p class="ca-prose">{description}</p>
+				</article>
+			)}
+			{aroundRows.length > 0 && (
+				<article class="ca-listing-block" data-poi-around data-poi-source={item.pois ? "listing" : "layer"} data-poi-count={aroundRows.length}>
+					<h2 class="ca-h3">{t.towns.around}</h2>
+					<div class="ca-around" data-around-list>
+						{aroundRows.map((row) => (
+							<p class="ca-around__row" data-poi={row.category}>
+								<span class="ca-mono">{poiCategoryLabel(row.category, locale)}</span>
+								<span class="ca-around__dist ca-num">{formatDistance(row.meters, locale)}</span>
+								<span class="ca-around__name">{row.name ?? poiCategorySingular(row.category, locale)}</span>
+							</p>
+						))}
+					</div>
+					{poiAttribution && <p class="ca-mono ca-around__note">{poiAttribution} · {locale === "es" ? "distancia en línea recta" : "straight-line distance"}</p>}
+				</article>
+			)}
 			{construction.length > 0 && (
-				<div class="ca-block">
+				<article class="ca-listing-block" data-construction>
 					<h2 class="ca-h3">{t.listing.construction}</h2>
 					<div class="ca-construction">
 						{construction.map((entry) => (
@@ -163,98 +285,58 @@ if (view.amount !== null && item.currency) {
 							</div>
 						))}
 					</div>
-				</div>
+				</article>
 			)}
-
 			{item.amenities.length > 0 && (
-				<div class="ca-block">
+				<article class="ca-listing-block" data-amenities>
 					<h2 class="ca-h3">{t.listing.amenities}</h2>
-					<div class="ca-chips" style="margin-top:12px">
+					<div class="ca-chips">
 						{item.amenities.map((amenity) => <span class="ca-chip">{amenityLabel(amenity, locale)}</span>)}
 					</div>
-				</div>
+				</article>
 			)}
-
-			{around.length > 0 && (
-				<div class="ca-block" data-poi-around data-poi-source={item.pois ? "listing" : "layer"}>
-					<h2 class="ca-h3">{locale === "es" ? "Qué hay alrededor" : "What is around"}</h2>
-					<div class="ca-around">
-						{around.map((row) => (
-							<p class="ca-around__row" data-poi={row.category}>
-								<span class="ca-mono">{row.label}</span>
-								<span>{row.value}</span>
-							</p>
+			{signals.length > 0 && (
+				<article class="ca-listing-block" data-pulse>
+					<h2 class="ca-h3">{t.pulse.title}</h2>
+					<div class="ca-wire">
+						{signals.map((signal) => (
+							<SignalRow signal={signal} fx={fx} locale={locale} units={units} listingSlug={item.slug} />
 						))}
 					</div>
-					{poiAttribution && <p class="ca-mono ca-around__note">{poiAttribution} · {locale === "es" ? "distancia en línea recta" : "straight-line distance"}</p>}
-				</div>
-			)}
-
-			{point.length > 0 && (
-				<div class="ca-block">
-					<h2 class="ca-h3">{t.listing.location}</h2>
-					<p class="ca-mono" style="margin:8px 0 14px">{item.lat!.toFixed(4)}°N · {item.lng!.toFixed(4)}°W · <a href={localeHref(`/towns/${item.townSlug}`, locale)}>{t.listing.seeTown}</a></p>
-					<div class="ca-detail-map">
-						<AtlasMap id={`listing-${item.slug}`} points={point} locale={locale} mode="listing" center={[item.lng!, item.lat!]} zoom={14.6} fxFresh={Boolean(fx?.fresh)} caption={item.title} />
-					</div>
-				</div>
+				</article>
 			)}
 		</div>
 
-		<aside class="ca-detail-aside">
-			<div class="ca-facts">
-				<div class="ca-fact">
-					<p class="ca-mono">{t.common.price}</p>
-					<p class="ca-fact__value ca-num">{view.display ?? t.common.statusUnknown}</p>
-					{sourcePrice && <p class="ca-fact__note">{sourcePrice}{view.converted && fx ? ` · FX ${formatDate(fx.asOf, locale)}` : ""}</p>}
-				</div>
-				{sizeMin && (
-					<div class="ca-fact">
-						<p class="ca-mono">{t.common.size}</p>
-						<p class="ca-fact__value ca-num">{sizeMin}{sizeMax ? ` – ${sizeMax}` : ""}</p>
-						<p class="ca-fact__note">{sourceArea(item.sizeMin, locale)} · {t.listing.unitsNote}</p>
-					</div>
-				)}
-				{beds && (
-					<div class="ca-fact">
-						<p class="ca-mono">{t.common.beds}</p>
-						<p class="ca-fact__value ca-num">{beds}</p>
-					</div>
-				)}
-				{delivery && (
-					<div class="ca-fact">
-						<p class="ca-mono">{t.common.delivery}</p>
-						<p class="ca-fact__value">{delivery}</p>
-					</div>
-				)}
-				{item.developer && (
-					<div class="ca-fact">
-						<p class="ca-mono">{t.common.developer}</p>
-						<p class="ca-fact__value">{item.developer}</p>
-					</div>
-				)}
-				{areaValue !== null && areaCurrency && (
-					<div class="ca-fact">
-						<p class="ca-mono">{areaLabel}</p>
-						<p class="ca-fact__value ca-num">{formatMoneyHonest(areaValue, areaCurrency, units === "mxn" ? "MXN" : "USD", locale)}</p>
-						<p class="ca-fact__note">{perSqm?.indicative ? t.common.indicative : ""} · {areaCurrency}</p>
-					</div>
-				)}
-				<div class="ca-fact">
-					<p class="ca-mono">{t.common.freshness}</p>
-					<p class="ca-fact__value">{view.state === "fresh" ? t.common.fresh : view.state === "stale" ? t.common.stale : view.state === "expired" ? t.common.expired : t.common.unknown}</p>
-					{item.priceSheetDate && <p class="ca-fact__note">{t.common.priceList} · {formatDate(item.priceSheetDate, locale)}</p>}
-				</div>
-				{item.updatedAt && (
-					<div class="ca-fact">
-						<p class="ca-mono">{t.common.updated}</p>
-						<p class="ca-fact__value">{formatDate(item.updatedAt, locale)}</p>
-					</div>
-				)}
-			</div>
+		<aside class="ca-listing-aside">
+			<article class="ca-listing-block ca-price-state" data-price-panel>
+				<h2 class="ca-h3">{t.common.price}</h2>
+				<dl class="ca-state-rows">
+					<div><dt class="ca-mono">{t.common.freshness}</dt><dd data-state-value={view.state}>{stateLabel}</dd></div>
+					{item.priceSheetDate && <div><dt class="ca-mono">{t.common.priceList}</dt><dd>{formatDate(item.priceSheetDate, locale)}</dd></div>}
+					{view.state === "expired" && item.priceFrom !== null && item.currency && (
+						<div><dt class="ca-mono">{t.listing.lastSeen}</dt><dd>{item.currency} {formatNumber(item.priceFrom, locale)}</dd></div>
+					)}
+					{item.updatedAt && <div><dt class="ca-mono">{t.common.updated}</dt><dd>{formatDate(item.updatedAt, locale)}</dd></div>}
+					{priceDeltas.length > 0 && (
+						<div>
+							<dt class="ca-mono">{t.listing.priceHistory}</dt>
+							<dd class="ca-price-deltas">
+								{priceDeltas.map(({ signal, delta }) => (
+									<span>
+										{locale === "es" ? (delta.label_es ?? delta.label_en ?? delta.field) : (delta.label_en ?? delta.label_es ?? delta.field)}
+										{typeof delta.change_pct === "number" ? ` ${delta.change_pct > 0 ? "+" : ""}${formatNumber(delta.change_pct, locale, 1)}%` : ""}
+										{signal.at ? ` · ${formatDate(signal.at, locale)}` : ""}
+									</span>
+								))}
+							</dd>
+						</div>
+					)}
+				</dl>
+			</article>
 
 			<div class="ca-brochure" data-brochure>
-				<p class="ca-mono ca-mono--ink">{t.listing.brochure}</p>
+				<p class="ca-eyebrow ca-mono ca-mono--ink">{t.listing.brochure}</p>
+				<p class="ca-brochure__note">{t.listing.brochureNote}</p>
 				<form onsubmit="return false">
 					<label class="ca-field">
 						<span class="ca-mono">{t.listing.email}</span>
@@ -262,33 +344,105 @@ if (view.amount !== null && item.currency) {
 					</label>
 					<button class="ca-btn ca-btn--solid" type="submit">{t.listing.send}</button>
 				</form>
-				<p class="ca-mono" style="margin-top:10px">{t.listing.brochureNote}</p>
 			</div>
 		</aside>
 	</section>
 </Base>
 
 <style>
-	.ca-detail-head__grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr); gap: clamp(20px, 4vw, 64px); align-items: end; }
-	.ca-detail-head__main { min-width: 0; }
-	.ca-detail-head__price { min-width: 0; }
-	.ca-detail-source { margin-top: 8px; line-height: 1.45; overflow-wrap: anywhere; }
-	.ca-detail-state { margin-top: 6px; }
-	.ca-detail-media { margin-top: clamp(16px, 2.4vw, 28px); }
-	.ca-notice { border-left: 2px solid var(--ca-coral); padding: 8px 12px; margin-bottom: 18px; background: var(--ca-paper); }
-	.ca-block { margin-top: clamp(28px, 4vw, 48px); padding-top: clamp(20px, 3vw, 32px); border-top: 1px solid var(--ca-line); }
-	.ca-construction { display: grid; gap: 0; margin-top: 12px; }
-	.ca-around { display: grid; gap: 6px; margin-top: 12px; }
-	.ca-around__row { display: grid; grid-template-columns: minmax(150px, 0.5fr) minmax(0, 1fr); gap: 14px; align-items: baseline; font-size: 14px; border-bottom: 1px solid var(--ca-line-soft); padding-block: 6px; }
-	.ca-around__row > span:first-child { color: var(--ca-ink-soft); }
-	.ca-around__note { margin-top: 10px; }
-	.ca-construction__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: baseline; padding-block: 9px; border-bottom: 1px solid var(--ca-line); }
-	.ca-detail-map { height: 340px; }
-	.ca-detail-map :global(.ca-map) { height: 340px; }
-	@media (max-width: 1000px) {
-		.ca-detail-head__grid { grid-template-columns: 1fr; }
+	/* The ink panel's text: the design's global mono colour is for ivory pages, so the
+	   panel sets its own, at a contrast the ink ground can carry. */
+	:global(html[data-design="atlas"] .ca-listing-hero__copy .ca-mono) { color: rgba(246, 241, 231, 0.66); }
+	:global(html[data-design="atlas"] .ca-listing-hero__copy .ca-kf__note--coral) { color: #e9a184; }
+	:global(html[data-design="atlas"] .ca-listing-hero__copy .ca-price__value) { color: var(--ca-ivory); }
+	:global(html[data-design="atlas"] .ca-listing-hero__copy .ca-price__value--unknown) { color: rgba(246, 241, 231, 0.86); }
+	:global(html[data-design="atlas"] .ca-listing-hero__copy .ca-price__secondary),
+	:global(html[data-design="atlas"] .ca-listing-hero__copy .ca-price__from) { color: rgba(246, 241, 231, 0.66); }
+
+	.ca-listing-hero { border-bottom: 1px solid var(--ca-line); }
+	.ca-listing-hero__grid { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr); align-items: stretch; min-height: calc(100svh - var(--ca-head-h)); }
+	.ca-listing-hero__copy {
+		background: #141413; color: var(--ca-ivory);
+		padding: clamp(28px, 3.6vw, 56px) clamp(20px, 3.4vw, 56px);
+		display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 1.2vw, 16px);
+		min-width: 0;
 	}
-	@media (max-width: 760px) {
+	.ca-listing-eyebrow::before { content: ""; display: inline-block; width: 22px; height: 1px; background: var(--ca-coral); vertical-align: middle; margin-right: 8px; }
+	.ca-listing-eyebrow a { color: var(--ca-ivory); border-bottom: 1px solid rgba(246, 241, 231, 0.32); }
+	.ca-listing-eyebrow a:hover { border-color: var(--ca-coral); }
+	.ca-listing-title { font-size: clamp(42px, 4.9vw, 86px); font-weight: 500; line-height: 0.92; letter-spacing: -0.045em; color: var(--ca-ivory); overflow-wrap: anywhere; }
+	.ca-listing-dev { overflow-wrap: anywhere; max-width: 100%; }
+	.ca-listing-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin-top: 4px; }
+	.ca-listing-state {
+		display: inline-flex; align-items: center; gap: 7px;
+		font-family: var(--ca-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+		border: 1px solid rgba(246, 241, 231, 0.28); padding: 5px 9px; color: var(--ca-ivory);
+	}
+	.ca-listing-state i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: var(--ca-ivory); }
+	.ca-listing-state.ca-state--stale i { background: var(--ca-coral); }
+	.ca-listing-state.ca-state--expired i, .ca-listing-state.ca-state--unknown i { background: transparent; border: 1px solid var(--ca-ivory); }
+	.ca-listing-source { line-height: 1.5; overflow-wrap: anywhere; }
+	.ca-listing-notice { border-left: 2px solid var(--ca-coral); padding: 6px 10px; background: rgba(246, 241, 231, 0.06); }
+	.ca-kf-grid {
+		display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+		border-top: 1px solid rgba(246, 241, 231, 0.18);
+		margin-top: clamp(10px, 1.6vw, 20px);
+	}
+	.ca-kf { display: grid; gap: 4px; min-width: 0; padding: 12px 14px 12px 0; border-bottom: 1px solid rgba(246, 241, 231, 0.12); }
+	.ca-kf:nth-child(2n) { border-left: 1px solid rgba(246, 241, 231, 0.12); padding-left: 16px; }
+	.ca-kf__value { color: var(--ca-ivory); font-size: clamp(17px, 1.5vw, 22px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+	.ca-kf__note { line-height: 1.45; overflow-wrap: anywhere; }
+	.ca-listing-map { position: relative; min-height: 560px; background: var(--ca-ivory); }
+	.ca-listing-map :global(.ca-map) { position: absolute; inset: 0; height: auto; min-height: 0; }
+
+	.ca-listing-gallery { border-bottom: 1px solid var(--ca-line); padding-block: clamp(24px, 3vw, 40px) clamp(14px, 2vw, 22px); }
+	.ca-listing-gallery__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+	.ca-listing-gallery__head .ca-h3 { margin-top: 6px; }
+	.ca-listing-gallery__strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 var(--ca-pad) 8px; scrollbar-width: thin; }
+	.ca-listing-gallery__item { flex: 0 0 clamp(300px, 38vw, 620px); aspect-ratio: 16 / 10; margin: 0; overflow: hidden; background: var(--ca-sand-deep); scroll-snap-align: start; }
+	.ca-listing-gallery__item img { width: 100%; height: 100%; object-fit: cover; }
+
+	.ca-listing-body { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.55fr); gap: clamp(28px, 4vw, 64px); padding-block: clamp(30px, 4vw, 56px); }
+	.ca-listing-body__main { min-width: 0; }
+	.ca-listing-block { padding-block: clamp(20px, 2.6vw, 32px); border-top: 1px solid var(--ca-line); }
+	.ca-listing-block:first-child { border-top: 0; padding-top: 0; }
+	.ca-listing-aside { display: grid; gap: 24px; align-content: start; min-width: 0; position: sticky; top: calc(var(--ca-head-h) + 16px); }
+	.ca-listing-aside .ca-listing-block { border-top: 0; padding-top: 0; }
+	.ca-prose { max-width: 68ch; font-size: 16px; line-height: 1.62; margin-top: 12px; }
+	.ca-around { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin-top: 12px; }
+	.ca-around__row { display: grid; grid-template-columns: minmax(84px, 0.62fr) 58px minmax(0, 1fr); gap: 10px; align-items: baseline; padding-block: 7px; border-bottom: 1px solid var(--ca-line-soft); font-size: 14px; }
+	.ca-around__row > .ca-mono { color: var(--ca-ink-soft); }
+	.ca-around__dist { text-align: right; color: var(--ca-ink); }
+	.ca-around__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.ca-around__note { margin-top: 10px; line-height: 1.5; }
+	.ca-construction { display: grid; gap: 0; margin-top: 12px; }
+	.ca-construction__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: baseline; padding-block: 9px; border-bottom: 1px solid var(--ca-line); }
+	.ca-listing-block .ca-chips { margin-top: 12px; }
+	.ca-state-rows { display: grid; gap: 0; margin-top: 10px; }
+	.ca-state-rows > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding-block: 7px; border-bottom: 1px solid var(--ca-line-soft); font-size: 14px; }
+	.ca-state-rows dt { color: var(--ca-ink-soft); }
+	.ca-price-deltas { display: grid; gap: 4px; }
+	.ca-brochure { border: 1px solid var(--ca-line); padding: 18px; background: var(--ca-paper); }
+	.ca-brochure__note { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--ca-ink-soft); }
+	.ca-brochure form { display: grid; gap: 10px; margin-top: 14px; }
+
+	@media (max-width: 1080px) {
+		.ca-listing-body { grid-template-columns: 1fr; }
+		.ca-listing-aside { position: static; }
+	}
+	@media (max-width: 900px) {
+		.ca-listing-hero__grid { grid-template-columns: 1fr; min-height: 0; }
+		.ca-listing-hero__copy { min-height: calc(100svh - var(--ca-head-h)); padding-block: clamp(26px, 6vw, 44px); }
+		.ca-listing-title { font-size: clamp(38px, 9vw, 58px); }
+		.ca-listing-map { min-height: 0; height: 52vh; }
+		.ca-listing-gallery__item { flex-basis: 84vw; }
+	}
+	@media (max-width: 560px) {
+		.ca-around { grid-template-columns: 1fr; }
+		.ca-around__row { grid-template-columns: minmax(76px, 0.7fr) 52px minmax(0, 1fr); }
+		.ca-kf { padding-right: 10px; }
+		.ca-kf:nth-child(2n) { padding-left: 12px; }
 		.ca-construction__row { grid-template-columns: 1fr; gap: 4px; }
+		.ca-state-rows > div { grid-template-columns: 96px minmax(0, 1fr); }
 	}
 </style>

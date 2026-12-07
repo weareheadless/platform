@@ -303,10 +303,23 @@ not a special case.
   tours one development at a time at pitch 60, listings frames the filtered set (clusters when
   zoomed out), town and listing sit where buildings read. Scan sweep, coast inset, birds;
   static frame under reduced motion.
+- The listing page is the same quality as the home: the first viewport is an ink panel
+  (`#141413`, ivory text, coral accents) with the title, the price and its state, and four
+  figures (size range, bedrooms, delivery, price per area against the town median), beside
+  the 3D map framed on the building with its beam lit, the nearest published neighbours and
+  the coast. Then a large horizontal photo strip (scanline, panoramas excluded, the cover
+  kept once), the description when present, what is around from the listing's own POI
+  metrics (nearest place per category, straight-line, attribution), price state/history, that
+  listing's pulse, and an email-only brochure form. The map loads after paint; the LCP is the
+  title or the price; CLS 0; the skip link is clipped until focused.
 - Data rules live in `lib/model.ts` and are checked by `scripts/check-model.mjs`: price states
   (fresh / stale + date / expired → status unknown + last seen), the 48-hour FX window (an
   older rate shows source currency only and removes the beams), m² canonical with ft² a
-  conversion, JSON-LD in source currency, no "appreciation"/"best"/document links.
+  conversion, price per area from one unit (median of published typologies, or entry price ÷
+  entry size ≥ 20 m² within 3× the town median; never the first typology, never min ÷ max;
+  suppressed when the pair is not one unit or the price is expired), source lines with the
+  currency code first (`Source MXN 3,071,326 · FX 7 Dec 2026`), JSON-LD in source currency,
+  no "appreciation"/"best"/document links.
 - Spanish pages never show English prose: where an `es` row is missing, the page renders the
   English row's facts (labels, types, amenities and categories from code) and omits the prose.
 - Preview: `front/scripts/atlas-dev/` (dev-only engine shim over the site's REST API, a Vite

@@ -19,7 +19,7 @@ type MapPayload = {
 	homeTown: Town | null;
 	tour: {
 		slug: string; href: string; name: string; town: string; price: string | null; priceCurrency: string | null;
-		state: string; stateLabel: string; stateNote: string | null; source: string | null; perArea: string | null;
+		state: string; stateLabel: string; stateNote: string | null; source: string | null; perArea: string | null; perAreaTitle: string | null;
 		beds: string | null; delivery: string | null; effect: string | null;
 		beach: string | null; beachSource: string | null; cenote: string | null; cenoteSource: string | null; signal: string | null; lng: number; lat: number;
 	}[];
@@ -645,6 +645,8 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			setField("stateNote", stop.stateNote);
 			setField("source", stop.source);
 			setField("perArea", stop.perArea);
+			const perAreaEl = root.querySelector<HTMLElement>('[data-tour-field="perArea"]');
+			if (perAreaEl) perAreaEl.title = stop.perAreaTitle ?? "";
 			setField("beds", stop.beds);
 			setField("delivery", stop.delivery);
 			setField("effect", stop.effect);
@@ -799,6 +801,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		}
 		// home, town and listing are already framed by cameraFor.
 
+		if (payload.mode === "listing" && payload.points.length) activeSlug = payload.points[0]![3];
 		root.classList.add("is-live");
 		if (!phone && !reduced) drawBirds(root);
 		drawBeams();
@@ -824,6 +827,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				light: map.getStyle().light?.color ?? null,
 			},
 			masked: getComputedStyle(mount).maskImage !== "none",
+			liveAt: Math.round(performance.now()),
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
 			setLayer: (id: string, visible: boolean) => map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"),
 			counts: { points: payload.points.length, towns: payload.towns.length },

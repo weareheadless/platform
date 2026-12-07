@@ -62,6 +62,101 @@ check("stale rate: source currency shown, not relabelled", staleSource.currency 
 // Areas
 check("area: m² is canonical, ft² is a conversion", model.formatArea(100, "usd", "en") === "1,076 ft²" && model.formatArea(100, "mxn", "es") === "100 m²");
 
+// Price per area: one unit's price over that unit's size, never the first typology alone,
+// never the minimum price over the maximum size, never a terrace-sized entry pair.
+const marketFx = { ...freshFx, rates: { MXN: 19.7661 } };
+const town = (usdPerM2) => usdPerM2;
+const perArea = (patch, townUsd, slug = "per-area") => model.listingPerArea(listing(patch), townUsd, marketFx);
+
+const maia = perArea(
+	{
+		price_from: 1_766_000,
+		size_m2_min: 20,
+		size_m2_max: 148.04,
+		price_per_sqm: { indicative: true, currency: "MXN", values: { penthouse: 30_000, price_1_bed: 75_000, price_2_bed: 100_000, studio: 70_000 } },
+	},
+	town(3851.08),
+);
+const maiaPerFt2 = model.formatMoney(model.perAreaValue(maia.usdPerM2, "usd", marketFx), "USD", "en");
+check(
+	"per area (Maia): median of the published typologies, not the first key",
+	maia.basis === "typology" && Math.abs(maia.sourcePerM2 - 72_500) < 0.01 && maiaPerFt2 === "$341" && Math.abs(maia.comparisonPct + 4.76) < 0.05,
+	`${maia.basis} MXN ${maia.sourcePerM2}/m² = ${maiaPerFt2} (${maia.comparisonPct.toFixed(1)}%)`,
+);
+check("per area (Maia): the old first-key $141 is not the figure", Math.abs(model.perAreaValue(maia.usdPerM2, "usd", marketFx) - 140.9) > 50, `$${model.perAreaValue(maia.usdPerM2, "usd", marketFx).toFixed(1)}/ft²`);
+
+const kolmena = perArea(
+	{
+		price_from: 3_071_326.47,
+		size_m2_min: 48.62,
+		size_m2_max: 289.44,
+		price_per_sqm: { indicative: true, currency: "MXN", values: { price_1_bed: 48, price_2_bed: 44, price_3_bed: 37 } },
+	},
+	town(3851.08),
+);
+check(
+	"per area (Kolmena): thousands are put in full units before the median",
+	kolmena.basis === "typology" && kolmena.sourcePerM2 === 44_000 && model.formatMoney(model.perAreaValue(kolmena.usdPerM2, "usd", marketFx), "USD", "en") === "$207",
+	`MXN ${kolmena.sourcePerM2}/m² = $${model.perAreaValue(kolmena.usdPerM2, "usd", marketFx).toFixed(0)}/ft²`,
+);
+
+const soulam = perArea(
+	{
+		price_from: 9_107_903,
+		size_m2_min: 32.32,
+		size_m2_max: 73.85,
+		price_per_sqm: { indicative: true, currency: "unknown", values: { price_2_bed: 92_400, studio: 98_531.99 } },
+	},
+	town(3876.07),
+);
+check(
+	"per area (Soulam): an unknown field currency inherits the listing's",
+	soulam.basis === "typology" && soulam.sourceCurrency === "MXN" && Math.abs(soulam.sourcePerM2 - 95_465.995) < 0.01 && Math.abs(soulam.comparisonPct - 24.6) < 0.2,
+	`MXN ${soulam.sourcePerM2}/m² = ${soulam.comparisonPct.toFixed(1)}%`,
+);
+
+const terrace = perArea({ price_from: 2_000_000, size_m2_min: 2.44, size_m2_max: 188.35, price_per_sqm: null }, town(3851.08));
+check("per area: a terrace-sized minimum (< 20 m²) is not an entry pair", terrace === null);
+
+const entry = perArea({ price_from: 1_000_000, size_m2_min: 40, size_m2_max: 400, price_per_sqm: null }, town(2663.11));
+check(
+	"per area: the entry pair divides by the entry size, never the maximum",
+	entry?.basis === "entry" && entry.sourcePerM2 === 25_000,
+	`${entry?.sourcePerM2}/m²`,
+);
+
+const mismatched = perArea({ price_from: 9_107_903, size_m2_min: 32.32, size_m2_max: 73.85, price_per_sqm: null }, town(3876.07));
+check("per area: a pair far from the town median is suppressed", mismatched === null);
+
+// Source lines carry the code first, never "$3,071,326 MXN".
+const kolmenaView = model.priceView(listing({ price_from: 3_071_326.47 }), { units: "usd", fx: marketFx, locale: "en" });
+check(
+	"source: code first, with the FX date",
+	kolmenaView.source === `Source MXN 3,071,326 · FX ${model.formatDate(marketFx.asOf, "en")}` && !/\$[\d,.]+\s*MXN/.test(kolmenaView.source),
+	kolmenaView.source,
+);
+const staleView = model.priceView(listing({ price_from: 3_071_326.47 }), { units: "usd", fx: staleFx, locale: "en" });
+check("source: a stale rate keeps the source amount in its code", staleView.display === "MXN 3,071,326" && staleView.source?.includes("source currency"), `${staleView.display} · ${staleView.source}`);
+
+// Photos: the cover is kept once even when the pipeline repeats it, panoramas are out.
+const photos = model.listingPhotos(
+	model.normalizeListing(
+		{
+			...raw({}),
+			cover: { id: "cover", src: "/cover.jpg", width: 1600, height: 900, alt: "Cover" },
+			gallery: [
+				{ image: { id: "cover", src: "/cover.jpg", width: 1600, height: 900, alt: "Cover" } },
+				{ image: { id: "pano", src: "/pano.jpg", width: 1600, height: 800, alt: "Panoramic view" } },
+				{ image: { id: "room", src: "/room.jpg", width: 1600, height: 1066, alt: "Living room" } },
+			],
+		},
+		"photos",
+		true,
+	),
+	8,
+);
+check("photos: the cover is not repeated and panoramas are excluded", photos.length === 2 && photos[0].id === "cover" && photos[1].id === "room", photos.map((media) => media.id).join(","));
+
 // Map encoding
 const fixtures = [
 	["a", { price_from: 5_000_000 }],

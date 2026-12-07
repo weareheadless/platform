@@ -18,7 +18,7 @@ under `/es`.
 | --- | --- | --- |
 | `/` | `Home` | the map as the page: a development tour with its data widget, headline/tagline as a HUD line; market numbers, pulse, towns and listings below |
 | `/listings` | `Listings` | filters (town, type, price state, bedrooms), map, 24 rows a page |
-| `/listings/[slug]` | `Listing` | facts, price state, gallery, construction record, amenities, location, brochure form |
+| `/listings/[slug]` | `Listing` | an ink split (title, price and state, four figures) over the 3D map, a photo strip, description, what is around, price state/history, pulse, brochure form |
 | `/towns` | `Towns` | every town with a published listing |
 | `/towns/[slug]` | `Town` | median, price-position histogram, POI map + category filter, facts, listings |
 | `/pulse` | `Pulse` | the signal wire: extracted updates only, no documents |
@@ -52,6 +52,23 @@ are never translated.
   histogram all come from the town's own fresh + stale rows, converted at the same rate; the
   pipeline's per-m² sample stays a separate, labelled figure. The histogram covers p5–p95 and
   gives the tails their own labelled bars (`< $x`, `> $y`), so one outlier cannot empty it.
+- **Price per area is one unit's price over that unit's size.** First the median of the
+  published per-typology per-m² figures (values written in thousands are put in full units);
+  otherwise the entry price over the entry size, and only when that unit is at least 20 m² and
+  the result is within a factor of three of the town median. Never the first typology alone,
+  never the minimum price over the maximum size, never a terrace-sized minimum. The figure and
+  its comparison are suppressed for an expired or never-priced listing, and the comparison
+  needs a rate younger than 48 h. The listing page says which basis it used on hover.
+- **Source lines carry the code first**: `Source MXN 3,071,326 · FX 7 Dec 2026`, never
+  `$3,071,326 MXN`. A figure left in its source currency does the same (`MXN 3,071,326`).
+- **The listing page.** The first viewport is a split: an ink panel (title, price with its
+  state, size, bedrooms, delivery and price per area against the town median) beside the 3D
+  map framed on the building, its beam lit, with the nearest published neighbours and the
+  coast. Then a horizontal photo strip (panoramas excluded, the cover kept once), the
+  description when there is one, what is around (the listing's own POI metrics, nearest place
+  per category, straight-line, with attribution), the price state/history, that listing's
+  pulse, and a brochure form that asks only for an email. The map loads after paint; the LCP
+  is the title or the price; the page is complete without JavaScript.
 - **Indicators.** "Since the price list" is the town's `price_change.median_change_pct_usd`.
   The developer/currency split is only shown when the `fx` dataset has a series covering the
   same window; otherwise it says *not measured* and names the reason. "What $100k buys" is
@@ -88,7 +105,7 @@ Default framing is per page, never a coast plane:
 | home | the tour (below): one development at a time, z15.2 / pitch 60, flying from stop to stop |
 | listings | the filtered set's own bounds; zoomed out, one tick and a count per town instead of 300 filaments |
 | town | that town's centre, z13.7 (13.2 on a phone), where the buildings read |
-| listing | that building and its neighbours, z15.2 |
+| listing | that building, its nearest published neighbours and the coast, z14.6 |
 
 Map assets are **one shared set, not per tenant**: the pack reads them from `/atlas-map/` and
 a deployment may point that path at a shared bucket or asset host. The set is:

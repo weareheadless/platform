@@ -102,17 +102,68 @@ for (const page of pages) {
 					const box = element.getBoundingClientRect();
 					return { top: Math.round(box.top), bottom: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right), height: Math.round(box.height), width: Math.round(box.width) };
 				};
-				const source = document.querySelector(".ca-detail-source");
+				const source = document.querySelector("[data-source-line]");
 				const header = document.querySelector(".ca-head");
+				const copy = document.querySelector("[data-listing-copy]");
+				const mapFrame = document.querySelector("[data-listing-map-frame]");
+				const dev = document.querySelector("[data-listing-developer]");
+				const kfGrid = document.querySelector("[data-key-figures]");
+				const area = document.querySelector("[data-per-area]");
+				const strip = document.querySelector("[data-gallery-strip]");
+				const items = [...document.querySelectorAll(".ca-listing-gallery__item")];
+				const around = document.querySelector("[data-around-list]");
+				const firstBlock = document.querySelector(".ca-listing-body__main > .ca-listing-block");
+				const skip = document.querySelector("[data-skip]");
+				const galleryAlts = items.map((item) => item.querySelector("img")?.alt ?? "");
 				return {
 					h1: rect(document.querySelector("h1")),
-					price: rect(document.querySelector("[data-detail-price]")),
-					media: rect(document.querySelector(".ca-hero__media")),
+					price: rect(document.querySelector("[data-listing-price]")),
+					copy: rect(copy),
+					copyBg: copy ? getComputedStyle(copy).backgroundColor : null,
+					h1Color: document.querySelector("h1") ? getComputedStyle(document.querySelector("h1")).color : null,
+					mapFrame: rect(mapFrame),
 					header: rect(header),
-					eyebrow: rect(document.querySelector(".ca-hero__copy .ca-eyebrow") ?? document.querySelector(".ca-page-head .ca-eyebrow") ?? document.querySelector(".ca-eyebrow")),
-					source: source ? { scrollWidth: source.scrollWidth, clientWidth: source.clientWidth } : null,
-					heroAspect: document.querySelector("[data-hero]")?.dataset.heroAspect ?? null,
+					headerBg: header ? getComputedStyle(header).backgroundColor : null,
+					headerOver: header ? header.classList.contains("ca-head--over") : null,
+					eyebrow: rect(document.querySelector(".ca-listing-eyebrow") ?? document.querySelector(".ca-hero__copy .ca-eyebrow") ?? document.querySelector(".ca-eyebrow")),
+					source: source ? { text: source.textContent.trim(), scrollWidth: source.scrollWidth, clientWidth: source.clientWidth } : null,
+					dev: dev ? { text: dev.textContent.trim(), scrollWidth: dev.scrollWidth, clientWidth: dev.clientWidth, rect: rect(dev) } : null,
+					kfCount: kfGrid ? Number(kfGrid.dataset.keyFigureCount) : 0,
+					kfRects: kfGrid ? [...kfGrid.children].map((element) => rect(element)) : [],
+					area: area
+						? {
+								text: area.innerText.replace(/\s+/g, " ").trim(),
+								value: area.querySelector(".ca-kf__value")?.textContent.trim() ?? null,
+								basis: area.getAttribute("data-per-area-basis"),
+								pct: area.getAttribute("data-per-area-pct"),
+								note: area.querySelector(".ca-kf__note")?.textContent.trim() ?? null,
+							}
+						: null,
+					gallery: strip
+						? {
+								items: items.length,
+								scrollWidth: strip.scrollWidth,
+								clientWidth: strip.clientWidth,
+								widths: items.map((item) => Math.round(item.getBoundingClientRect().width)),
+								alts: galleryAlts,
+								scan: items.every((item) => item.classList.contains("ca-scan")),
+							}
+						: null,
+					around: around
+						? {
+								rows: around.children.length,
+								distances: [...around.querySelectorAll(".ca-around__dist")].map((element) => element.textContent.trim()),
+								attribution: document.querySelector(".ca-around__note")?.textContent.trim() ?? null,
+							}
+						: null,
+					description: Boolean(document.querySelector("[data-description]")),
+					firstBlockBorder: firstBlock ? getComputedStyle(firstBlock).borderTopWidth : null,
+					brochure: Boolean(document.querySelector("[data-brochure] form input[type='email']")),
+					documentLink: Boolean(document.querySelector("a[href$='.pdf'], a[href*='drive.google']")),
+					skip: skip ? { rect: rect(skip), clip: getComputedStyle(skip).clipPath } : null,
+					listingMap: document.querySelector("[data-listing-hero]")?.getAttribute("data-listing-map") ?? null,
 					map: rect(document.querySelector("[data-map]")),
+					media: rect(document.querySelector(".ca-hero__media")),
 					heroMedia: rect(document.querySelector(".ca-hero__media")),
 					hudTitle: rect(document.querySelector(".ca-home__title")),
 					title: document.title,
@@ -164,6 +215,7 @@ for (const page of pages) {
 							fields: window.__atlasMap.fields,
 							masked: window.__atlasMap.masked,
 							layers: window.__atlasMap.layers,
+							liveAt: window.__atlasMap.liveAt ?? null,
 							camera: window.__atlasMap.camera(),
 						}
 					: null;
@@ -235,7 +287,7 @@ for (const page of pages) {
 						};
 						const ratio = (a, b) => { const l1 = lum(a); const l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
 						const failures = [];
-						const elements = document.querySelectorAll("[data-map] h1, [data-map] p, [data-map] span, [data-map] a, [data-map] button, [data-map] strong, .ca-head--over a, .ca-head--over span, .ca-head--over summary");
+						const elements = document.querySelectorAll("[data-map] h1, [data-map] p, [data-map] span, [data-map] a, [data-map] button, [data-map] strong, [data-listing-hero] h1, [data-listing-hero] p, [data-listing-hero] span, [data-listing-hero] a, .ca-head--over a, .ca-head--over span, .ca-head--over summary");
 						for (const element of elements) {
 							const direct = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
 							if (!direct) continue;
@@ -289,6 +341,22 @@ for (const page of pages) {
 						.filter((gap) => gap !== null),
 					perAreaLabels,
 					brokenImages,
+					images: [...document.images].map((image) => ({
+						src: image.currentSrc || image.getAttribute("src") || "",
+						alt: image.alt,
+						width: image.naturalWidth,
+						height: image.naturalHeight,
+						complete: image.complete,
+						loading: image.loading,
+					})),
+					sourceLines: [...document.querySelectorAll("[data-source-line]")].map((element) => element.textContent.trim()),
+					skip: (() => {
+						const element = document.querySelector("[data-skip]");
+						if (!element) return null;
+						const box = element.getBoundingClientRect();
+						return { width: Math.round(box.width), height: Math.round(box.height), clip: getComputedStyle(element).clipPath };
+					})(),
+					headerBg: header ? getComputedStyle(header).backgroundColor : null,
 					text,
 					cls: Math.round((window.__cls ?? 0) * 10000) / 10000,
 					shifts: window.__shifts ?? [],
@@ -318,16 +386,16 @@ for (const page of pages) {
 						firstView.h1.top >= firstView.header.bottom - 1 &&
 						!firstView.heroMedia,
 				);
+			const listingPage = page.name.startsWith("listing-");
 			const listingOk =
-				!page.name.startsWith("listing-") ||
+				!listingPage ||
 				Boolean(
 					firstView.h1 &&
 						firstView.h1.top >= 0 &&
 						firstView.h1.top < viewport.height &&
 						firstView.price &&
 						firstView.price.top < viewport.height &&
-						(!firstView.source || firstView.source.scrollWidth <= firstView.source.clientWidth + 1) &&
-						(!firstView.heroAspect || Number(firstView.heroAspect) < 1.9),
+						(!firstView.source || firstView.source.scrollWidth <= firstView.source.clientWidth + 1),
 				);
 			const heightsOk =
 				!page.map ||
@@ -403,6 +471,73 @@ for (const page of pages) {
 			const maskOk = page.name !== "home" || metrics.homeMask;
 			const poiOk = page.name.startsWith("listing-") ? metrics.poiSource === "listing" : page.name === "home" ? metrics.tourBeachSource === "listing" : true;
 			const rowOk = !metrics.tourRowOverlap;
+
+			// --- round 4: the listing page and its data ---
+			const areaNumber = firstView.area?.value ? Number(firstView.area.value.replace(/[^\d.]/g, "")) : null;
+			const areaSuppressedOk = !listingPage || !unpricedListing || !firstView.area;
+			const priceAreaOk =
+				!listingPage ||
+				(firstView.area
+					? Number.isFinite(areaNumber) &&
+						areaNumber > 0 &&
+						["typology", "entry"].includes(firstView.area.basis) &&
+						(firstView.area.pct === null || /median|mediana/i.test(firstView.area.note ?? ""))
+					: areaSuppressedOk);
+			const developerOk = !firstView.dev || (firstView.dev.scrollWidth <= firstView.dev.clientWidth + 1 && (!firstView.copy || firstView.dev.rect.right <= firstView.copy.right + 1));
+			const splitOk =
+				!listingPage ||
+				!firstView.mapFrame ||
+				Boolean(
+					firstView.copy &&
+						firstView.copyBg === "rgb(20, 20, 19)" &&
+						firstView.h1Color === "rgb(246, 241, 231)" &&
+						(viewport.name === "desktop"
+							? firstView.copy.right <= firstView.mapFrame.left + 1 &&
+								firstView.mapFrame.right >= firstView.innerWidth - 1 &&
+								firstView.copy.left === 0 &&
+								Math.abs(firstView.copy.top - firstView.header.bottom) <= 1 &&
+								firstView.mapFrame.height >= viewport.height - firstView.header.bottom - 2
+							: firstView.mapFrame.top >= firstView.copy.bottom - 1 && firstView.mapFrame.width === firstView.innerWidth),
+				);
+			const keyFiguresOk =
+				!listingPage ||
+				(firstView.kfCount >= 1 &&
+					(page.states?.some((state) => state === "fresh" || state === "stale") ? firstView.kfCount === 4 : true) &&
+					firstView.kfRects.every((box) => box && box.width > 0));
+			const galleryDupes = metrics.images.map((image) => image.src).filter((src, index, list) => src && list.indexOf(src) !== index);
+			const galleryOk =
+				!listingPage ||
+				!firstView.gallery ||
+				(firstView.gallery.items >= 3 &&
+					firstView.gallery.scrollWidth > firstView.gallery.clientWidth &&
+					firstView.gallery.widths.every((width) => width >= 280) &&
+					firstView.gallery.scan &&
+					!firstView.gallery.alts.some((alt) => /panoram|360|equirect/i.test(alt)) &&
+					galleryDupes.length === 0);
+			const descriptionOk = !listingPage || firstView.description || firstView.firstBlockBorder === "0px";
+			const unitsNoteOk = !/Areas are stored|Las superficies se guardan/i.test(metrics.textRaw);
+			const sourceFormatOk =
+				metrics.sourceLines.every((line) => /^(Source|Fuente) (MXN|USD|EUR|CAD) [\d.,]+( · FX .+)?$/.test(line)) &&
+				!/\$[\d,.]+\s*(MXN|USD|EUR|CAD)\b/.test(metrics.textRaw);
+			const aroundOk =
+				!listingPage ||
+				!firstView.around ||
+				(firstView.around.rows >= 5 &&
+					firstView.around.distances.length === firstView.around.rows &&
+					firstView.around.distances.every((distance) => /\d/.test(distance)) &&
+					Boolean(firstView.around.attribution));
+			const brochureOk = !listingPage || (firstView.brochure && !firstView.documentLink);
+			const skipRestOk = !metrics.skip || (metrics.skip.width <= 1 && /inset/.test(metrics.skip.clip));
+			const lcpOk =
+				!listingPage ||
+				Boolean(
+					metrics.lcp &&
+						!/^IMG/.test(metrics.lcp.element ?? "") &&
+						!/ca-map/.test(metrics.lcp.element ?? "") &&
+						(!metrics.atlasMap?.liveAt || metrics.lcp.time < metrics.atlasMap.liveAt),
+				);
+			const clsOk = !listingPage || metrics.cls <= 0.001;
+
 			const stateText = {
 				expired: locale === "en" ? ["status unknown", "last seen"] : ["estado desconocido", "visto por última vez"],
 				stale: locale === "en" ? ["price list"] : ["precio de lista"],
@@ -418,8 +553,40 @@ for (const page of pages) {
 			const statesOk = !page.states || page.states.every((state) => (metrics.priceStates[state] ?? 0) > 0);
 			const liveOk = !page.map || Boolean(metrics.map?.live);
 			const slug = `${page.name}-${locale}-${viewport.name}`;
+
+			// A capture starts at the top, with nothing focused and the drawer shut, so the
+			// full-page image shows the header in its normal state.
+			await tab.evaluate(() => {
+				window.scrollTo(0, 0);
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+				document.querySelectorAll("details[open]").forEach((details) => details.removeAttribute("open"));
+			});
+			// Lenis eases a programmatic scroll back; the capture starts when it has settled.
+			await tab.waitForFunction(() => window.scrollY === 0, null, { timeout: 4000 }).catch(() => {});
+			await tab.waitForTimeout(150);
+			const capture = await tab.evaluate(() => {
+				const header = document.querySelector(".ca-head");
+				const box = header.getBoundingClientRect();
+				const background = getComputedStyle(header).backgroundColor;
+				const alpha = Number((/\/\s*([\d.]+)\)/.exec(background) ?? [])[1] ?? 1);
+				return { scrollY: Math.round(window.scrollY), headerTop: Math.round(box.top), headerBg: background, over: header.classList.contains("ca-head--over"), alpha };
+			});
+			const captureOk = capture.scrollY === 0 && capture.headerTop === 0 && (page.name === "home" ? capture.over : !capture.over && capture.alpha >= 0.8);
+
 			await tab.screenshot({ path: `${out}/${slug}-fold.jpg`, type: "jpeg", quality: 82, timeout: 90000 });
 			await tab.screenshot({ path: `${out}/${slug}.jpg`, type: "jpeg", quality: 76, fullPage: true, timeout: 90000 });
+
+			// The skip link is hidden until the keyboard reaches it.
+			await tab.evaluate(() => {
+				window.scrollTo(0, 0);
+				document.querySelector("[data-skip]")?.focus();
+			});
+			const skipFocus = await tab.evaluate(() => {
+				const skip = document.querySelector("[data-skip]");
+				const box = skip.getBoundingClientRect();
+				return { focused: document.activeElement === skip, width: Math.round(box.width), height: Math.round(box.height), clip: getComputedStyle(skip).clipPath };
+			});
+			const skipFocusOk = Boolean(skipFocus.focused && skipFocus.width > 50 && skipFocus.clip === "none");
 
 			const result = {
 				page: page.name,
@@ -455,6 +622,21 @@ for (const page of pages) {
 				gutterOk,
 				heroOk,
 				listingOk,
+				priceAreaOk,
+				developerOk,
+				splitOk,
+				keyFiguresOk,
+				galleryOk,
+				descriptionOk,
+				unitsNoteOk,
+				sourceFormatOk,
+				aroundOk,
+				brochureOk,
+				skipRestOk,
+				skipFocusOk,
+				captureOk,
+				lcpOk,
+				clsOk,
 				heightsOk,
 				fieldsOk,
 				liveOk,
@@ -468,6 +650,9 @@ for (const page of pages) {
 				town: metrics.town,
 				hist: metrics.hist,
 				firstView,
+				capture,
+				skipFocus,
+				sourceLines: metrics.sourceLines,
 				brokenImages: metrics.brokenImages,
 				cls: metrics.cls,
 				shifts: metrics.shifts,
@@ -480,7 +665,7 @@ for (const page of pages) {
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}
@@ -522,7 +707,12 @@ for (const page of pages) {
 	await tab.waitForTimeout(9000);
 	const second = await read();
 	const advanced = second.index !== first.index && second.name !== first.name;
-	const box = await tab.locator("[data-map]").boundingBox();
+	const box = await tab.evaluate(() => {
+		const element = document.querySelector("[data-map]");
+		if (!element) return null;
+		const rect = element.getBoundingClientRect();
+		return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+	});
 	if (box) {
 		await tab.mouse.move(box.x + box.width / 2, box.y + box.height * 0.35);
 		await tab.mouse.down();
@@ -622,6 +812,21 @@ const failures = report.runs.filter(
 		!run.gutterOk ||
 		!run.heroOk ||
 		!run.listingOk ||
+		!run.priceAreaOk ||
+		!run.developerOk ||
+		!run.splitOk ||
+		!run.keyFiguresOk ||
+		!run.galleryOk ||
+		!run.descriptionOk ||
+		!run.unitsNoteOk ||
+		!run.sourceFormatOk ||
+		!run.aroundOk ||
+		!run.brochureOk ||
+		!run.skipRestOk ||
+		!run.skipFocusOk ||
+		!run.captureOk ||
+		!run.lcpOk ||
+		!run.clsOk ||
 		!run.heightsOk ||
 		!run.mapOk ||
 		!run.townOk ||

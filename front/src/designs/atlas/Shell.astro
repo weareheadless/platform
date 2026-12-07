@@ -33,7 +33,7 @@ const unitsHref = (value: "usd" | "mxn") => {
 };
 ---
 
-<a href="#main" class="ca-skip">Skip to content</a>
+<a href="#main" class="ca-skip" data-skip>{t.nav.skip}</a>
 <header class:list={["ca-head", { "ca-head--over": isHome }]} data-ca-head>
 	<div class="ca-head__bar">
 		<a class="ca-wordmark" href={home} aria-label={`${siteTitle}, ${t.nav.listings}`}>

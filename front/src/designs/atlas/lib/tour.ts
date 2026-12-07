@@ -17,6 +17,7 @@ import {
 	formatDistance,
 	formatMoney,
 	formatNumber,
+	listingPerArea,
 	perAreaCurrency,
 	perAreaLabel,
 	perAreaValue,
@@ -44,6 +45,7 @@ export type TourStop = {
 	stateNote: string | null;
 	source: string | null;
 	perArea: string | null;
+	perAreaTitle: string | null;
 	beds: string | null;
 	delivery: string | null;
 	effect: string | null;
@@ -138,22 +140,31 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 		const view = priceView(listing, { units, fx, locale });
 		const signal = signals.get(listing.sourceId) ?? null;
 		const townMedian = perSqm(place);
+		const area = listingPerArea(listing, townMedian, fx);
 		let perArea: string | null = null;
-		if (fx?.fresh && townMedian !== null) {
-			const key = Object.keys(listing.pricePerSqm?.values ?? {})[0];
-			const native = key ? listing.pricePerSqm?.values[key] : undefined;
-			const usdPerM2 = native !== undefined ? convert(native, listing.pricePerSqm?.currency ?? listing.currency, "USD", fx) : null;
-			if (usdPerM2 !== null) {
-				const shown = perAreaValue(usdPerM2, units, fx);
-				const currency = perAreaCurrency(usdPerM2, units, fx);
-				const delta = Math.round(((usdPerM2 - townMedian) / townMedian) * 1000) / 10;
-				const relation =
-					delta === 0
-						? locale === "es" ? "igual a la mediana del destino" : "level with the town median"
-						: delta > 0
-							? locale === "es" ? `${formatNumber(delta, locale, 1)}% sobre la mediana del destino` : `${formatNumber(delta, locale, 1)}% above the town median`
-							: locale === "es" ? `${formatNumber(-delta, locale, 1)}% bajo la mediana del destino` : `${formatNumber(-delta, locale, 1)}% below the town median`;
-				if (shown !== null) perArea = `${perAreaLabel(units, locale)} ${formatMoney(shown, currency, locale)} · ${relation}`;
+		let perAreaTitle: string | null = null;
+		if (area) {
+			const basisLabel =
+				area.basis === "typology"
+					? locale === "es" ? "Mediana de tipologías publicadas" : "Median of published typologies"
+					: locale === "es" ? "Precio de entrada por m²" : "Entry price per m²";
+			perAreaTitle = `${basisLabel}: ${area.sourceCurrency} ${formatNumber(area.sourcePerM2, locale)}/m²`;
+			if (fx?.fresh) {
+				const shown = perAreaValue(area.usdPerM2, units, fx);
+				const currency = perAreaCurrency(area.usdPerM2, units, fx);
+				if (shown !== null) {
+					const relation =
+						area.comparisonPct === null
+							? ""
+							: Math.abs(area.comparisonPct) < 0.05
+								? locale === "es" ? " · igual a la mediana del destino" : " · level with the town median"
+								: area.comparisonPct > 0
+									? locale === "es" ? ` · ${formatNumber(area.comparisonPct, locale, 1)}% sobre la mediana del destino` : ` · ${formatNumber(area.comparisonPct, locale, 1)}% above the town median`
+									: locale === "es" ? ` · ${formatNumber(-area.comparisonPct, locale, 1)}% bajo la mediana del destino` : ` · ${formatNumber(-area.comparisonPct, locale, 1)}% below the town median`;
+					perArea = `${perAreaLabel(units, locale)} ${formatMoney(shown, currency, locale)}${relation}`;
+				}
+			} else {
+				perArea = `${perAreaLabel(units, locale)} ${area.sourceCurrency} ${formatNumber(area.sourcePerM2, locale)}/m²`;
 			}
 		}
 
@@ -191,6 +202,7 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 			stateNote: view.secondary ?? null,
 			source: view.source,
 			perArea,
+			perAreaTitle,
 			beds,
 			delivery,
 			effect,

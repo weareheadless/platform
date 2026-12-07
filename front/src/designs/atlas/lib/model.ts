@@ -405,23 +405,132 @@ export function buyAreaNote(units: Units, locale: Locale): string {
 	return locale === "es" ? "Metros cuadrados al precio medio por m² del destino." : "Square metres at the town's median price per m².";
 }
 
-/** A 2:1 equirectangular render (or a file that says so) is not a hero photo. */
+/**
+ * A gallery panorama: a render the source calls panoramic or 360, or an equirectangular
+ * strip. A wide 16:9/2:1 render is a normal photo and stays in the strip.
+ */
 export function isPanorama(media: Media | null | undefined): boolean {
 	if (!media) return false;
-	const ratio = media.width && media.height ? media.width / media.height : 0;
-	if (ratio >= 1.9) return true;
 	const label = `${media.alt ?? ""} ${media.caption ?? ""} ${media.filename ?? ""}`.toLowerCase();
-	return /\b360\b|equirect|panorama|\bpano\b/.test(label);
+	if (/\b360\b|equirect|panoram/.test(label)) return true;
+	const ratio = media.width && media.height ? media.width / media.height : 0;
+	return ratio >= 2.4;
 }
 
-/** The first non-panoramic photo, cover first; the cover is the fallback. */
-export function heroImage(listing: Listing): Media | null {
-	const candidates = [listing.cover, ...listing.gallery].filter((media): media is Media => Boolean(media));
-	return candidates.find((media) => !isPanorama(media)) ?? listing.cover;
+/**
+ * The cover and the gallery as one strip: panoramas removed, and a photo that appears twice
+ * (the pipeline often writes the cover again as the first gallery row) kept once, cover first.
+ */
+export function listingPhotos(listing: Listing, limit = 8): Media[] {
+	const seen = new Set<string>();
+	const photos: Media[] = [];
+	for (const media of [listing.cover, ...listing.gallery]) {
+		if (!usableImage(media) || isPanorama(media)) continue;
+		const keys = mediaKeys(media);
+		if (keys.some((key) => seen.has(key))) continue;
+		for (const key of keys) seen.add(key);
+		photos.push(media);
+		if (photos.length >= limit) break;
+	}
+	return photos;
 }
 
-export function galleryImages(listing: Listing, limit = 6): Media[] {
-	return listing.gallery.filter((media) => !isPanorama(media)).slice(0, limit);
+/** Every identity a media row can be recognised by (id, storage key, file, url). */
+function mediaKeys(media: Media): string[] {
+	const keys = [media.id, media.meta?.storageKey, media.filename, media.src]
+		.filter((value): value is string => typeof value === "string" && value.trim() !== "")
+		.map((value) => value.trim());
+	return [...new Set(keys)];
+}
+
+export type PerArea = {
+	/** USD per m², for the town comparison. */
+	usdPerM2: number;
+	/** The source figure and its currency. */
+	sourcePerM2: number;
+	sourceCurrency: string;
+	/** Where the per-m² came from: a median of the published typologies, or the entry pair. */
+	basis: "typology" | "entry";
+	comparisonPct: number | null;
+};
+
+/**
+ * The band a published per-m² figure can plausibly sit in, per currency. A value outside it
+ * is either a unit mistake or a terrace-sized pair, and is not used.
+ */
+const PER_M2_BAND: Record<string, [number, number]> = {
+	USD: [200, 20_000],
+	MXN: [5_000, 500_000],
+	EUR: [200, 20_000],
+	CAD: [200, 20_000],
+};
+
+/** A unit a listing must be at least this large to be priced per area from its entry pair. */
+const MIN_PAIR_M2 = 20;
+
+/**
+ * Some sources write a per-m² figure in thousands (48 for MXN 48,000). Put the whole table
+ * in full units or reject it: one value we cannot place makes the table unusable, because a
+ * mixed table would median two different units.
+ */
+function fullUnits(values: number[], currency: string): number[] | null {
+	const band = PER_M2_BAND[currency];
+	if (!band) return null;
+	const [low, high] = band;
+	const out: number[] = [];
+	for (const value of values) {
+		if (value >= low && value <= high) out.push(value);
+		else if (value * 1000 >= low && value * 1000 <= high) out.push(value * 1000);
+		else return null;
+	}
+	return out.length ? out : null;
+}
+
+/**
+ * A listing's price per m², always from one unit's price and that unit's size.
+ *
+ * First choice: the median of the published typology figures (each is that typology's price
+ * per m²), in full units and in a currency we can name — the field's own, or the listing's
+ * when the field says "unknown". Second: the entry price over the entry size, only when the
+ * entry size is a real unit (>= 20 m², so a terrace is not read as an apartment) and the
+ * result is within a factor of three of the town median (a whole-unit price paired with a
+ * small size is otherwise suppressed). Never the first typology alone, never the minimum
+ * price over the maximum size.
+ */
+export function listingPerArea(listing: Listing, townMedianUsd: number | null, fx: Fx | null): PerArea | null {
+	const values = Object.values(listing.pricePerSqm?.values ?? {}).filter((value): value is number => typeof value === "number" && value > 0);
+	const fieldCurrency = (listing.pricePerSqm?.currency ?? "").toUpperCase();
+	const listingCurrency = (listing.currency ?? "").toUpperCase();
+	// A named field currency is the source's statement; "unknown" may inherit the listing's.
+	const tableCurrency = PER_M2_BAND[fieldCurrency] ? fieldCurrency : PER_M2_BAND[listingCurrency] ? listingCurrency : null;
+	const table = tableCurrency ? fullUnits(values, tableCurrency) : null;
+
+	let sourcePerM2: number | null = null;
+	let sourceCurrency: string | null = null;
+	let basis: "typology" | "entry" | null = null;
+
+	if (table && tableCurrency) {
+		sourcePerM2 = median(table);
+		sourceCurrency = tableCurrency;
+		basis = "typology";
+	} else if (listing.priceFrom !== null && listing.sizeMin !== null && listing.sizeMin >= MIN_PAIR_M2 && PER_M2_BAND[listingCurrency]) {
+		const entry = listing.priceFrom / listing.sizeMin;
+		const rate = listingCurrency === "USD" ? 1 : (fx?.rates[listingCurrency] ?? NaN);
+		const townSource = townMedianUsd !== null && Number.isFinite(rate) ? townMedianUsd * rate : null;
+		const ratio = townSource ? entry / townSource : null;
+		if (ratio === null || (ratio >= 0.33 && ratio <= 3)) {
+			sourcePerM2 = entry;
+			sourceCurrency = listingCurrency;
+			basis = "entry";
+		}
+	}
+	if (sourcePerM2 === null || sourceCurrency === null || basis === null) return null;
+	// The USD figure is internal (for the town comparison); a quote still obeys the 48-hour rule.
+	const rate = sourceCurrency === "USD" ? 1 : (fx?.rates[sourceCurrency] ?? NaN);
+	if (!Number.isFinite(rate) || rate <= 0) return null;
+	const usdPerM2 = sourcePerM2 / rate;
+	const comparisonPct = townMedianUsd && townMedianUsd > 0 ? (usdPerM2 / townMedianUsd - 1) * 100 : null;
+	return { usdPerM2, sourcePerM2, sourceCurrency, basis, comparisonPct };
 }
 
 export function formatArea(m2: number | null, units: Units, locale: Locale): string | null {
@@ -457,7 +566,8 @@ export function priceView(listing: Listing, { units, fx, locale }: { units: Unit
 	const target = currencyFor(units);
 	const source = listing.currency;
 	const amount = listing.priceFrom;
-	const canonical = amount !== null && source ? `${formatMoney(amount, source, locale)} ${source}` : null;
+	// Source amounts carry their code: "MXN 3,071,326", never a bare "$3,071,326 MXN".
+	const canonical = amount !== null && source ? `${source} ${formatNumber(amount, locale)}` : null;
 	if (amount === null) {
 		return {
 			state: "unknown",
@@ -533,13 +643,18 @@ export type MapPoint = {
 	coral: boolean;
 };
 
-export function mapPoints(listings: Listing[], { units, fx, locale }: { units: Units; fx: Fx | null; locale: Locale }): MapPoint[] {
+export function mapPoints(
+	listings: Listing[],
+	{ units, fx, locale, highlight = null }: { units: Units; fx: Fx | null; locale: Locale; highlight?: string | null },
+): MapPoint[] {
 	const priced = listings
 		.map((listing) => ({ listing, usd: beamPrice(listing, fx) }))
 		.filter((row): row is { listing: Listing; usd: number } => row.usd !== null)
 		.sort((a, b) => b.usd - a.usd);
 	const top = priced.slice(0, Math.max(1, Math.round(priced.length * 0.1)));
 	const coral = new Set(top.map((row) => row.listing.slug));
+	// The page's own listing is coral whatever its rank: it is the subject, not a decile.
+	if (highlight) coral.add(highlight);
 	return listings
 		.filter((listing) => listing.lat !== null && listing.lng !== null)
 		.map((listing) => {

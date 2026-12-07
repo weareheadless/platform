@@ -21,6 +21,7 @@ export function copy(locale: Locale) {
 			pulse: t("Pulse", "Pulso"),
 			method: t("Method", "Método"),
 			menu: t("Menu", "Menú"),
+			skip: t("Skip to content", "Saltar al contenido"),
 		},
 		home: {
 			eyebrow: t("Riviera Maya · measured", "Riviera Maya · medido"),
@@ -136,7 +137,10 @@ export function copy(locale: Locale) {
 			notTranslated: t("This listing is not translated yet. Facts are shared; no untranslated text is shown.", "Este listado aún no está traducido. Los datos son los mismos; no se muestra texto sin traducir."),
 			expiredNote: t("The price is no longer published. The last amount we saw is shown for reference only.", "El precio ya no se publica. El último monto visto se muestra solo como referencia."),
 			seeTown: t("See the town", "Ver el destino"),
-			unitsNote: t("Areas are stored in m². ft² is a conversion.", "Las superficies se guardan en m². ft² es una conversión."),
+			lastSeen: t("Last seen", "Visto por última vez"),
+			basisTypology: t("Median of published typologies", "Mediana de tipologías publicadas"),
+			basisEntry: t("Entry price per m²", "Precio de entrada por m²"),
+			scroll: t("Scroll", "Desliza"),
 		},
 		towns: {
 			title: t("Towns", "Destinos"),
@@ -241,6 +245,7 @@ export function copy(locale: Locale) {
 			attribution: t("© OpenStreetMap contributors · Overture Maps Foundation · Foursquare", "© OpenStreetMap contributors · Overture Maps Foundation · Foursquare"),
 			coast: t("Coast", "Costa"),
 			map: t("Map", "Mapa"),
+			nearby: t("nearby", "cercanos"),
 			open: t("Open listing", "Abrir listado"),
 		},
 		footer: {
