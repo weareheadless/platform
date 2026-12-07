@@ -5,16 +5,31 @@
  * every plate.json once and writes the compact lookup the server imports. The page never reads
  * the filesystem at request time: the index is bundled with the SSR entry.
  *
- *   node scripts/build-plate-index.mjs
+ * The plate set itself is never committed: it is served from the deployed asset root (R2), and
+ * front/public/atlas-plates/ is gitignored so a render cannot land in the front dist again.
+ * Point the script at the deployed set's source of truth when it lives outside this checkout:
+ *
+ *   node scripts/build-plate-index.mjs --root /home/admin/hp-plates/front/public/atlas-plates
+ *   node scripts/build-plate-index.mjs --root <dir> --set <hash>
  */
-import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../front/public/atlas-plates/", import.meta.url).pathname;
-const out = new URL("../front/src/designs/atlas/lib/plate-index.json", import.meta.url).pathname;
+const args = process.argv.slice(2);
+const flag = (name) => {
+	const index = args.indexOf(name);
+	return index >= 0 ? args[index + 1] : null;
+};
 
-const set = readdirSync(root).find((name) => statSync(join(root, name)).isDirectory());
-if (!set) throw new Error("no plate set under front/public/atlas-plates/");
+const root = resolve(flag("--root") ?? fileURLToPath(new URL("../front/public/atlas-plates/", import.meta.url)));
+const out = fileURLToPath(new URL("../front/src/designs/atlas/lib/plate-index.json", import.meta.url));
+
+const sets = readdirSync(root).filter((name) => statSync(join(root, name)).isDirectory());
+const wanted = flag("--set");
+const set = wanted ?? (sets.length === 1 ? sets[0] : null);
+if (!set) throw new Error(`expected one plate set under ${root}, found: ${sets.join(", ") || "none"} (pass --set)`);
+if (!existsSync(join(root, set, "manifest.json"))) throw new Error(`no manifest.json under ${join(root, set)}`);
 
 const index = { set, base: `/atlas-plates/${set}/`, plates: {} };
 const kinds = ["coast", "town", "listing"];
@@ -58,4 +73,5 @@ for (const kind of kinds) {
 
 writeFileSync(out, `${JSON.stringify(index)}\n`);
 const count = Object.keys(index.plates).length;
-console.log(`${count} plates indexed from set ${set} → ${out} (${Math.round(statSync(out).size / 1024)} KB)`);
+const withPixels = Object.values(index.plates).filter((plate) => plate.h9).length;
+console.log(`${count} plates indexed (${withPixels} with pixels) from set ${set} → ${out} (${Math.round(statSync(out).size / 1024)} KB)`);

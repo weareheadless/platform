@@ -1,8 +1,0 @@
-{
-	"slug": "listing/one-laguna",
-	"class": "listing",
-	"fallback": "town/cancun",
-	"reason": "no coordinates",
-	"town": "cancun",
-	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare"
-}

@@ -16,3 +16,7 @@ coverage
 # Atlas design proof (local only): the self-hosted map assets and the screenshots.
 .map-assets
 shots
+
+# Pre-rendered plate sets are served from the deployed asset root (R2), never committed:
+# a set under front/public would otherwise be copied into the front dist.
+front/public/atlas-plates/

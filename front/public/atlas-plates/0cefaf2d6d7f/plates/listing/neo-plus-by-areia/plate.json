@@ -1,8 +1,0 @@
-{
-	"slug": "listing/neo-plus-by-areia",
-	"class": "listing",
-	"fallback": "town/tulum",
-	"reason": "no coordinates",
-	"town": "tulum",
-	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare"
-}
