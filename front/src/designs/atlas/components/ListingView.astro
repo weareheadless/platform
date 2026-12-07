@@ -6,10 +6,11 @@ import { copy as copyFor } from "../lib/copy";
 import {
 	amenityLabel,
 	convert,
-	deliveryLabel,
+	deliveryText,
 	formatArea,
 	formatDate,
 	formatMoney,
+	formatMoneyHonest,
 	galleryImages,
 	heroImage,
 	mapPoints,
@@ -20,6 +21,7 @@ import {
 	propertyTypeLabel,
 	sourceArea,
 } from "../lib/model";
+import { nearestPoi, poiValue } from "../lib/tour";
 import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Photo from "../components/Photo.astro";
@@ -46,7 +48,14 @@ const construction = item.construction.slice(0, 4);
 const sizeMin = formatArea(item.sizeMin, units, locale);
 const sizeMax = item.sizeMax !== null && item.sizeMax !== item.sizeMin ? formatArea(item.sizeMax, units, locale) : null;
 const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.bedsMax !== item.bedsMin ? `–${item.bedsMax}` : ""}` : null;
-const delivery = deliveryLabel(item.delivery, locale);
+const delivery = deliveryText(item.delivery, item.deliveryDate, locale);
+const around = [
+	{ category: "beach", label: t.tour.beach, value: poiValue(nearestPoi(data, item, "beach", locale), "beach", locale) },
+	{ category: "cenote", label: t.tour.cenote, value: poiValue(nearestPoi(data, item, "cenote", locale), "cenote", locale) },
+	{ category: "restaurant", label: locale === "es" ? "Restaurante más cercano" : "Nearest restaurant", value: poiValue(nearestPoi(data, item, "restaurant", locale), "restaurant", locale) },
+	{ category: "grocery", label: locale === "es" ? "Supermercado más cercano" : "Nearest grocery", value: poiValue(nearestPoi(data, item, "grocery", locale), "grocery", locale) },
+].filter((row) => row.value);
+const poiAttribution = item.pois?.attribution ?? (around.length ? "© OpenStreetMap contributors · Overture Maps Foundation · Foursquare" : null);
 const perSqm = item.pricePerSqm;
 const perSqmKey = Object.keys(perSqm?.values ?? {})[0];
 const perSqmValue = perSqmKey ? perSqm?.values[perSqmKey] : undefined;
@@ -166,6 +175,21 @@ if (view.amount !== null && item.currency) {
 				</div>
 			)}
 
+			{around.length > 0 && (
+				<div class="ca-block" data-poi-around data-poi-source={item.pois ? "listing" : "layer"}>
+					<h2 class="ca-h3">{locale === "es" ? "Qué hay alrededor" : "What is around"}</h2>
+					<div class="ca-around">
+						{around.map((row) => (
+							<p class="ca-around__row" data-poi={row.category}>
+								<span class="ca-mono">{row.label}</span>
+								<span>{row.value}</span>
+							</p>
+						))}
+					</div>
+					{poiAttribution && <p class="ca-mono ca-around__note">{poiAttribution} · {locale === "es" ? "distancia en línea recta" : "straight-line distance"}</p>}
+				</div>
+			)}
+
 			{point.length > 0 && (
 				<div class="ca-block">
 					<h2 class="ca-h3">{t.listing.location}</h2>
@@ -201,7 +225,6 @@ if (view.amount !== null && item.currency) {
 					<div class="ca-fact">
 						<p class="ca-mono">{t.common.delivery}</p>
 						<p class="ca-fact__value">{delivery}</p>
-						{item.deliveryDate && <p class="ca-fact__note">{item.deliveryDate}</p>}
 					</div>
 				)}
 				{item.developer && (
@@ -213,7 +236,7 @@ if (view.amount !== null && item.currency) {
 				{areaValue !== null && areaCurrency && (
 					<div class="ca-fact">
 						<p class="ca-mono">{areaLabel}</p>
-						<p class="ca-fact__value ca-num">{formatMoney(areaValue, areaCurrency, locale)}</p>
+						<p class="ca-fact__value ca-num">{formatMoneyHonest(areaValue, areaCurrency, units === "mxn" ? "MXN" : "USD", locale)}</p>
 						<p class="ca-fact__note">{perSqm?.indicative ? t.common.indicative : ""} · {areaCurrency}</p>
 					</div>
 				)}
@@ -255,6 +278,10 @@ if (view.amount !== null && item.currency) {
 	.ca-notice { border-left: 2px solid var(--ca-coral); padding: 8px 12px; margin-bottom: 18px; background: var(--ca-paper); }
 	.ca-block { margin-top: clamp(28px, 4vw, 48px); padding-top: clamp(20px, 3vw, 32px); border-top: 1px solid var(--ca-line); }
 	.ca-construction { display: grid; gap: 0; margin-top: 12px; }
+	.ca-around { display: grid; gap: 6px; margin-top: 12px; }
+	.ca-around__row { display: grid; grid-template-columns: minmax(150px, 0.5fr) minmax(0, 1fr); gap: 14px; align-items: baseline; font-size: 14px; border-bottom: 1px solid var(--ca-line-soft); padding-block: 6px; }
+	.ca-around__row > span:first-child { color: var(--ca-ink-soft); }
+	.ca-around__note { margin-top: 10px; }
 	.ca-construction__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: baseline; padding-block: 9px; border-bottom: 1px solid var(--ca-line); }
 	.ca-detail-map { height: 340px; }
 	.ca-detail-map :global(.ca-map) { height: 340px; }

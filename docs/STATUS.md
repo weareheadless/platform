@@ -292,14 +292,17 @@ not a special case.
   with live figures. The first paint is the data-drawn poster plus the first widget; the
   widget's price is the LCP, never MapLibre.
 - The signature map: a no-library canvas point map at first paint, then self-hosted MapLibre +
-  Protomaps drawn as a **dot matrix** (land/sea/jungle/sand by dot density, hairline coast and
-  roads, no filled basemap polygons), masked and fogged into the page so the tile extract has
-  no edge. Buildings are a translucent `heights.pmtiles` wireframe (flat footprints on
-  phones); listings are screen-space light filaments (gradient, additive glow, base ring,
-  coral for the top tenth of the view, hollow when unknown) with name + price in the HUD. The
-  camera is per page: home drifts through the top four towns at pitch 60, listings frames the
-  filtered set (clusters when zoomed out), town and listing sit where buildings read. Scan
-  sweep, coast inset, birds; static frame under reduced motion.
+  Protomaps drawn as colour fields with a dot texture: turquoise sea with a pale shallow band,
+  green jungle, a warm sand band at the waterline, ivory land, a crisp ink coast over a white
+  surf glow, masked and fogged into the page so the tile extract has no edge. Buildings are
+  solid ivory `heights.pmtiles` extrusions lit by a warm south-west sun (thin ink footprint
+  edges; phones keep the volumes at a z13 cap); listings are screen-space light filaments
+  (gradient, additive glow, ivory halo, base ring, coral for the top tenth of the view, hollow
+  when unknown) with name + price in the HUD. The active tour stop is taller and brighter with
+  a base pulse and a leader to the ink widget; the others dim. The camera is per page: home
+  tours one development at a time at pitch 60, listings frames the filtered set (clusters when
+  zoomed out), town and listing sit where buildings read. Scan sweep, coast inset, birds;
+  static frame under reduced motion.
 - Data rules live in `lib/model.ts` and are checked by `scripts/check-model.mjs`: price states
   (fresh / stale + date / expired → status unknown + last seen), the 48-hour FX window (an
   older rate shows source currency only and removes the beams), m² canonical with ft² a

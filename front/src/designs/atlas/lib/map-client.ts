@@ -18,10 +18,10 @@ type MapPayload = {
 	towns: Town[];
 	homeTown: Town | null;
 	tour: {
-		slug: string; href: string; name: string; town: string; price: string | null;
+		slug: string; href: string; name: string; town: string; price: string | null; priceCurrency: string | null;
 		state: string; stateLabel: string; stateNote: string | null; source: string | null; perArea: string | null;
 		beds: string | null; delivery: string | null; effect: string | null;
-		beach: string | null; cenote: string | null; signal: string | null; lng: number; lat: number;
+		beach: string | null; beachSource: string | null; cenote: string | null; cenoteSource: string | null; signal: string | null; lng: number; lat: number;
 	}[];
 	fxFresh: boolean;
 	poiUrl: string | null;
@@ -61,17 +61,28 @@ function loadMapLibre(): Promise<any> {
 	return maplibrePromise;
 }
 
+const colorCache = new Map<string, string>();
 const rgba = (hex: string, alpha: number) => {
+	const key = `${hex}${alpha}`;
+	const cached = colorCache.get(key);
+	if (cached) return cached;
 	const value = parseInt(hex.slice(1), 16);
-	return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+	const string = `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+	colorCache.set(key, string);
+	return string;
 };
 
-/** A transparent tile of dots: the ground is a density, not a fill. */
-function dotPattern(dot: string, size: number, radius: number): ImageData {
+/**
+ * A tile of the field's own colour with a darker dot: the dots are texture on the sea,
+ * jungle and land, never a grey veil over a transparent fill.
+ */
+function dotPattern(background: string, dot: string, size: number, radius: number): ImageData {
 	const canvas = document.createElement("canvas");
 	canvas.width = size;
 	canvas.height = size;
 	const context = canvas.getContext("2d")!;
+	context.fillStyle = background;
+	context.fillRect(0, 0, size, size);
 	context.fillStyle = dot;
 	context.beginPath();
 	context.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
@@ -86,6 +97,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		version: 8,
 		name: "Atlas light",
 		glyphs: "/atlas-map/glyphs/{fontstack}/{range}.pbf",
+		// A warm sun from the south-west, fixed to the viewport, so the walls of every
+		// extrusion shade differently and the roofs read as lit.
+		light: { anchor: "viewport", color: "#fff1dd", intensity: 0.62, position: [1.15, 210, 30] },
 		sources: {
 			basemap: { type: "vector", url: "pmtiles:///atlas-map/basemap.pmtiles", attribution: "© OpenStreetMap · Protomaps" },
 			heights: { type: "vector", url: "pmtiles:///atlas-map/heights.pmtiles" },
@@ -93,32 +107,65 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		},
 		layers: [
 			{ id: "bg", type: "background", paint: { "background-color": PALETTE.ivory } },
-			// The ground: dot fields, applied as patterns once the images exist.
-			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": PALETTE.ivory, "fill-opacity": 1 } },
+			// The ground: real fields first, then their dot textures on top.
+			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": "#f4ecdd", "fill-opacity": 1 } },
 			{
 				id: "vegetation",
 				type: "fill",
 				source: "basemap",
 				"source-layer": "landuse",
 				filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "park", "garden", "recreation_ground", "grassland", "grass", "golf_course", "wetland", "marsh", "swamp"]]],
-				paint: { "fill-color": "#e7ecdd", "fill-opacity": 1 },
+				paint: { "fill-color": "#cfe0c2", "fill-opacity": 1 },
 			},
-			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": "#f1e6cf", "fill-opacity": 1 } },
+			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": "#ecd9b8", "fill-opacity": 1 } },
 			{
 				id: "water",
 				type: "fill",
 				source: "basemap",
 				"source-layer": "water",
 				filter: ["in", ["get", "kind"], ["literal", ["water", "ocean", "lake", "river", "stream", "strait", "bay", "lagoon"]]],
-				paint: { "fill-color": PALETTE.water, "fill-opacity": 1 },
+				paint: { "fill-color": "#b9ded9", "fill-opacity": 1 },
 			},
 			{
+				// A pale shallow band along the coast: two tones of sea, no bathymetry needed.
+				id: "shallow",
+				type: "line",
+				source: "basemap",
+				"source-layer": "water",
+				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
+				paint: {
+					"line-color": "#d8efea",
+					"line-width": ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 16, 15, 36],
+					"line-blur": ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 24],
+					"line-opacity": 0.7,
+				},
+			},
+			{
+				// The warm sand band where land meets sea.
+				id: "sand-band",
+				type: "line",
+				source: "basemap",
+				"source-layer": "water",
+				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
+				paint: { "line-color": "#ecd9b8", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8], "line-opacity": 0.9 },
+			},
+			{
+				// A soft white surf glow on the sea side of the coast.
+				id: "surf",
+				type: "line",
+				source: "basemap",
+				"source-layer": "water",
+				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
+				paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5, 15, 5], "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 15, 3], "line-opacity": 0.8 },
+			},
+			{
+				// The coastline: a crisp ink hairline on top of the surf.
 				id: "coast",
 				type: "line",
 				source: "basemap",
 				"source-layer": "water",
 				filter: ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]],
-				paint: { "line-color": rgba(ink, 0.3), "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 12, 0.7, 16, 1.1] },
+				paint: { "line-color": rgba(ink, 0.55), "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
 			},
 			{
 				id: "roads-path",
@@ -146,13 +193,13 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				paint: { "line-color": rgba(ink, 0.2), "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
 			},
 			{
-				// The building layer as a fine wireframe: footprints in plan, a whisper of volume.
+				// A thin ink edge on the footprints; the volume itself is the extrusion below.
 				id: "heights-line",
 				type: "line",
 				source: "heights",
 				"source-layer": "buildings",
-				minzoom: 13.2,
-				paint: { "line-color": rgba(ink, 0.4), "line-width": ["interpolate", ["linear"], ["zoom"], 13.2, 0.35, 16, 0.85], "line-opacity": 0.9 },
+				minzoom: 13.6,
+				paint: { "line-color": rgba(ink, 0.3), "line-width": ["interpolate", ["linear"], ["zoom"], 13.6, 0.4, 16, 0.75] },
 			},
 			{
 				id: "heights-3d",
@@ -161,9 +208,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				"source-layer": "buildings",
 				minzoom: 13.2,
 				paint: {
-					"fill-extrusion-color": "#e2dac8",
+					// Ivory walls, a touch warmer with height; the light shades the faces.
+					"fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fbf6ec", 40, "#f4e7d3", 120, "#ecd8ba"],
 					"fill-extrusion-height": ["coalesce", ["get", "height"], 6],
-					"fill-extrusion-opacity": 0.22,
+					"fill-extrusion-opacity": 1,
 					"fill-extrusion-vertical-gradient": true,
 				},
 			},
@@ -183,7 +231,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"text-max-width": 8,
 					"text-padding": 6,
 				},
-				paint: { "text-color": rgba(ink, 0.5), "text-halo-color": PALETTE.ivory, "text-halo-width": 1.2 },
+				paint: { "text-color": rgba(ink, 0.6), "text-halo-color": PALETTE.ivory, "text-halo-width": 1.4 },
 			},
 			{
 				id: "pois",
@@ -200,13 +248,8 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		],
 	};
 	if (phone) {
-		// A phone gets flat footprints instead of the extrusion: the same plan, less GPU.
-		style.layers = style.layers.filter((layer: any) => layer.id !== "heights-3d");
-		style.layers.splice(
-			style.layers.findIndex((layer: any) => layer.id === "places"),
-			0,
-			{ id: "heights-flat", type: "fill", source: "heights", "source-layer": "buildings", minzoom: 13.2, paint: { "fill-color": "#e2dac8", "fill-opacity": 0.18 } },
-		);
+		// The phone keeps the solid volumes; the ink edge line is the part dropped for FPS.
+		style.layers = style.layers.filter((layer: any) => layer.id !== "heights-line");
 	}
 	return style;
 }
@@ -215,7 +258,7 @@ function cameraFor(payload: MapPayload, phone: boolean) {
 	const home = payload.homeTown ?? payload.towns[0] ?? null;
 	if (payload.mode === "home" && payload.tour.length) {
 		const stop = payload.tour[0]!;
-		return { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.6 : 13.9, pitch: 60, bearing: -12 };
+		return { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: 60, bearing: -12 };
 	}
 	if (payload.mode === "home" && home) {
 		return { center: [home.lng, home.lat] as [number, number], zoom: phone ? 13.7 : 14.2, pitch: 60, bearing: -18 };
@@ -274,7 +317,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		maxZoom: 17,
 		minZoom: 8,
 		antialias: !phone,
-		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 2) } : {}),
+		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) } : {}),
 		center: camera.center,
 		zoom: camera.zoom,
 		pitch: camera.pitch,
@@ -298,6 +341,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	let beamCount = 0;
 	let coralCount = 0;
 	let activeSlug: string | null = null;
+	let moving = false;
+	let flying = false;
+	let lastBeams = 0;
 
 	const drawBeams = () => {
 		if (!context) return;
@@ -350,6 +396,11 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			.sort((a, b) => b - a);
 		const viewCoralFrom = visiblePrices.length ? visiblePrices[Math.max(0, Math.floor(visiblePrices.length * 0.1) - 1)]! : Infinity;
 		const tallest = height * 0.4;
+		const now = performance.now();
+		const pulse = activeSlug && !reduced ? (Math.sin(now / 620) + 1) / 2 : 0;
+		const widget = root.querySelector<HTMLElement>("[data-tour-widget]");
+		const rootRect = root.getBoundingClientRect();
+		const widgetRect = widget ? widget.getBoundingClientRect() : null;
 
 		for (const item of inView) {
 			const { x: px, y: py, point } = item;
@@ -371,29 +422,52 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				continue;
 			}
 			const norm = (Math.log10(Math.max(point[2], 10)) - minLog) / (maxLog - minLog || 1);
-			const beam = 18 + norm * tallest;
 			const active = activeSlug !== null && point[3] === activeSlug;
+			const beam = (18 + norm * tallest) * (active ? 1.3 : 1);
 			const coral = point[2] >= viewCoralFrom;
 			const color = active ? PALETTE.coral : coral ? PALETTE.coral : PALETTE.ink;
+			const dim = activeSlug !== null && !active;
 			beamCount += 1;
 			if (coral || active) coralCount += 1;
 
-			// base ring; the active stop gets a white halo
-			context.strokeStyle = active ? "rgba(255,255,255,0.95)" : rgba(color, 0.55);
+			// a thin leader from the active beam to the widget edge
+			if (active && widgetRect) {
+				const tx = Math.max(widgetRect.left - rootRect.left, Math.min(px, widgetRect.right - rootRect.left));
+				const ty = Math.max(widgetRect.top - rootRect.top, Math.min(py, widgetRect.bottom - rootRect.top));
+				context.save();
+				context.strokeStyle = rgba(PALETTE.ink, 0.32);
+				context.lineWidth = 0.7;
+				context.setLineDash([2, 4]);
+				context.beginPath();
+				context.moveTo(px, py);
+				context.lineTo(tx, ty);
+				context.stroke();
+				context.restore();
+			}
+
+			// base ring; the active stop gets a white halo and a soft pulse
+			context.strokeStyle = active ? "rgba(255,255,255,0.95)" : rgba(color, dim ? 0.3 : 0.55);
 			context.lineWidth = active ? 2 : 1;
 			context.beginPath();
 			context.arc(px, py, active ? 7 : coral ? 4.5 : 3.6, 0, Math.PI * 2);
 			context.stroke();
+			if (active) {
+				context.strokeStyle = rgba(PALETTE.coral, 0.55 * (1 - pulse));
+				context.lineWidth = 1.2;
+				context.beginPath();
+				context.arc(px, py, 9 + pulse * 12, 0, Math.PI * 2);
+				context.stroke();
+			}
 
 			// soft additive glow
 			context.save();
 			context.globalCompositeOperation = "lighter";
-			context.globalAlpha = activeSlug && !active ? 0.35 : 1;
+			context.globalAlpha = dim ? 0.25 : 1;
 			const glow = context.createLinearGradient(px, py, px, py - beam);
-			glow.addColorStop(0, rgba(color, active ? 0.5 : coral ? 0.3 : 0.16));
+			glow.addColorStop(0, rgba(color, active ? 0.55 : coral ? 0.3 : 0.16));
 			glow.addColorStop(1, rgba(color, 0));
 			context.strokeStyle = glow;
-			context.lineWidth = coral ? 6 : 4;
+			context.lineWidth = active ? 8 : coral ? 6 : 4;
 			context.beginPath();
 			context.moveTo(px, py);
 			context.lineTo(px, py - beam);
@@ -402,21 +476,29 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 
 			// the filament: a hairline that fades upward
 			const filament = context.createLinearGradient(px, py, px, py - beam);
-			filament.addColorStop(0, rgba(color, coral ? 0.98 : 0.8));
+			filament.addColorStop(0, rgba(color, active ? 1 : coral ? (dim ? 0.45 : 0.95) : dim ? 0.4 : 0.8));
 			filament.addColorStop(1, rgba(color, 0));
 			context.strokeStyle = filament;
-			context.lineWidth = active ? 2 : coral ? 1.5 : 1;
+			context.lineWidth = active ? 2.4 : coral ? 1.5 : 1;
 			context.beginPath();
 			context.moveTo(px, py);
 			context.lineTo(px, py - beam);
 			context.stroke();
-			context.fillStyle = rgba(color, coral ? 0.95 : 0.75);
+			if (active) {
+				context.strokeStyle = "rgba(255,255,255,0.7)";
+				context.lineWidth = 0.8;
+				context.beginPath();
+				context.moveTo(px, py);
+				context.lineTo(px, py - beam);
+				context.stroke();
+			}
+			context.fillStyle = rgba(color, active ? 1 : coral ? 0.95 : dim ? 0.35 : 0.75);
 			context.beginPath();
 			context.arc(px, py - beam, coral ? 2 : 1.4, 0, Math.PI * 2);
 			context.fill();
 			projected.push({ x: px, y: py, point, height: beam });
 		}
-		(window as any).__atlasBeams = { count: beamCount, coral: coralCount, hollow: payload.points.filter((point) => point[2] === null).length, aggregated: false };
+		(window as any).__atlasBeams = { count: beamCount, coral: coralCount, hollow: payload.points.filter((point) => point[2] === null).length, aggregated: false, active: activeSlug };
 	};
 
 	const nearest = (x: number, y: number) => {
@@ -458,8 +540,29 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const hit = nearest(event.point.x, event.point.y);
 		if (hit) showInfo(hit);
 	});
-	map.on("render", drawBeams);
+	// Beams at 25 fps rather than every map frame: the camera can move faster than the
+	// overlay needs to, and on a phone the canvas redraw is the expensive part.
+	const drawBeamsThrottled = () => {
+		const now = performance.now();
+		if (now - lastBeams < 40) return;
+		lastBeams = now;
+		drawBeams();
+	};
+	map.on("render", drawBeamsThrottled);
 	map.on("resize", drawBeams);
+	map.on("movestart", () => {
+		moving = true;
+		if (flying) {
+			map.setLayoutProperty("heights-3d", "visibility", "none");
+			if (map.getLayer("heights-line")) map.setLayoutProperty("heights-line", "visibility", "none");
+		}
+	});
+	map.on("moveend", () => {
+		moving = false;
+		flying = false;
+		map.setLayoutProperty("heights-3d", "visibility", "visible");
+		if (map.getLayer("heights-line")) map.setLayoutProperty("heights-line", "visibility", "visible");
+	});
 
 	// ---------- the coast inset ----------
 	const drawInset = () => {
@@ -536,6 +639,8 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			setField("town", stop.town);
 			setField("name", stop.name);
 			setField("price", stop.price);
+			const priceEl = root.querySelector<HTMLElement>('[data-tour-field="price"]');
+			if (priceEl) priceEl.dataset.tourPriceCurrency = stop.priceCurrency ?? "";
 			setField("stateLabel", stop.stateLabel);
 			setField("stateNote", stop.stateNote);
 			setField("source", stop.source);
@@ -548,7 +653,11 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			setField("signal", stop.signal);
 			for (const key of ["beds", "delivery", "effect", "beach", "cenote", "signal"]) {
 				const row = root.querySelector<HTMLElement>(`[data-tour-row="${key}"]`);
-				if (row) row.classList.toggle("is-empty", !(stop as any)[key]);
+				if (row) {
+					row.classList.toggle("is-empty", !(stop as any)[key]);
+					if (key === "beach") row.dataset.poiSource = stop.beachSource ?? "";
+					if (key === "cenote") row.dataset.poiSource = stop.cenoteSource ?? "";
+				}
 			}
 			if (open) open.href = stop.href;
 			if (counter) counter.textContent = `${pad(index + 1)} / ${pad(tour.length)}`;
@@ -582,9 +691,11 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			activeSlug = stop.slug;
 			update(stop);
 			drawBeams();
-			const camera = { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.6 : 13.9, pitch: 60, bearing: -12 + (index % 5) * 3, ...(phone ? { offset: [0, -130] as [number, number] } : {}) };
-			if (fly && !reduced && !saveData) map.flyTo({ ...camera, duration: 2000, essential: true });
-			else map.jumpTo(camera);
+			const camera = { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: 60, bearing: -12 + (index % 5) * 3, ...(phone ? { offset: [0, -130] as [number, number] } : {}) };
+			if (fly && !reduced && !saveData) {
+				flying = true;
+				map.flyTo({ ...camera, duration: 2000, essential: true });
+			} else map.jumpTo(camera);
 			clearTimeout(orbit);
 			if (fly && playing && !reduced) {
 				orbit = window.setTimeout(() => {
@@ -647,14 +758,27 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		update(tour[0]!);
 		activeSlug = tour[0]!.slug;
 		if (playing) schedule();
+
+		// The active stop breathes: a soft base pulse, 30 fps, off under reduced motion.
+		if (!reduced) {
+			let last = 0;
+			const tick = (time: number) => {
+				if (!moving && time - last > 40) {
+					drawBeams();
+					last = time;
+				}
+				requestAnimationFrame(tick);
+			};
+			requestAnimationFrame(tick);
+		}
 	};
 
 	// ---------- load: patterns, framing, drift ----------
 	map.on("load", () => {
-		map.addImage("dots-land", dotPattern(rgba(PALETTE.ink, 0.34), 12, 1));
-		map.addImage("dots-sea", dotPattern(rgba("#4f8f8a", 0.62), 8, 1.15));
-		map.addImage("dots-jungle", dotPattern(rgba("#5e784a", 0.45), 10, 1.05));
-		map.addImage("dots-beach", dotPattern(rgba("#b49664", 0.6), 6, 0.95));
+		map.addImage("dots-land", dotPattern("#f4ecdd", "#c9bda6", 12, 0.9));
+		map.addImage("dots-sea", dotPattern("#b9ded9", "#6fb3ac", 8, 1.1));
+		map.addImage("dots-jungle", dotPattern("#cfe0c2", "#8aa874", 9, 1.0));
+		map.addImage("dots-beach", dotPattern("#ecd9b8", "#c9a86f", 6, 0.9));
 		map.setPaintProperty("earth", "fill-pattern", "dots-land");
 		map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
 		map.setPaintProperty("water", "fill-pattern", "dots-sea");
@@ -691,8 +815,17 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				water: map.getPaintProperty("water", "fill-pattern") ?? null,
 				vegetation: map.getPaintProperty("vegetation", "fill-pattern") ?? null,
 			},
+			fields: {
+				earth: map.getPaintProperty("earth", "fill-color") ?? null,
+				water: map.getPaintProperty("water", "fill-color") ?? null,
+				vegetation: map.getPaintProperty("vegetation", "fill-color") ?? null,
+				beach: map.getPaintProperty("beach", "fill-color") ?? null,
+				extrusion: map.getPaintProperty("heights-3d", "fill-extrusion-opacity") ?? null,
+				light: map.getStyle().light?.color ?? null,
+			},
 			masked: getComputedStyle(mount).maskImage !== "none",
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
+			setLayer: (id: string, visible: boolean) => map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"),
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
 	});
@@ -828,9 +961,15 @@ function initFallbackTour(root: HTMLElement, payload: MapPayload) {
 			widget.dataset.tourSlug = stop.slug;
 		}
 		for (const key of ["town", "name", "price", "stateLabel", "stateNote", "source", "perArea", "beds", "delivery", "effect", "beach", "cenote", "signal"]) setField(key, (stop as any)[key]);
+		const priceEl = root.querySelector<HTMLElement>('[data-tour-field="price"]');
+		if (priceEl) priceEl.dataset.tourPriceCurrency = stop.priceCurrency ?? "";
 		for (const key of ["beds", "delivery", "effect", "beach", "cenote", "signal"]) {
 			const row = root.querySelector<HTMLElement>(`[data-tour-row="${key}"]`);
-			if (row) row.classList.toggle("is-empty", !(stop as any)[key]);
+			if (row) {
+				row.classList.toggle("is-empty", !(stop as any)[key]);
+				if (key === "beach") row.dataset.poiSource = stop.beachSource ?? "";
+				if (key === "cenote") row.dataset.poiSource = stop.cenoteSource ?? "";
+			}
 		}
 		if (open) open.href = stop.href;
 		if (counter) counter.textContent = `${pad(index + 1)} / ${pad(tour.length)}`;

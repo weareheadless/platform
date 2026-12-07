@@ -223,7 +223,7 @@ export function copy(locale: Locale) {
 			index: t("Open the index", "Abrir el índice"),
 			open: t("Open", "Abrir"),
 			perArea: t("Price per area", "Precio por superficie"),
-			effect: t("Since the price list", "Desde la lista de precios"),
+			effect: t("Since price list", "Desde la lista"),
 			beach: t("Nearest beach", "Playa más cercana"),
 			cenote: t("Nearest cenote", "Cenote más cercano"),
 			signal: t("Latest pulse", "Último pulso"),
@@ -231,6 +231,10 @@ export function copy(locale: Locale) {
 		map: {
 			loading: t("Drawing the map", "Dibujando el mapa"),
 			legendBeam: t("Beam height: asking price", "Altura del haz: precio de venta"),
+			legendLine: t(
+				"beam = asking price · coral = top 10% · ring = status unknown",
+				"haz = precio de venta · coral = 10% más caro · anillo = estado desconocido",
+			),
 			legendCoral: t("Coral: top 10% by price", "Coral: 10% más caro"),
 			legendHollow: t("Hollow: status unknown", "Hueco: estado desconocido"),
 			noFx: t("Price beams need a rate younger than 48 h. Showing points only.", "Los haces necesitan un tipo de cambio de menos de 48 h. Solo se muestran puntos."),

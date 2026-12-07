@@ -161,6 +161,7 @@ for (const page of pages) {
 							fxFresh: window.__atlasMap.fxFresh,
 							patterns: window.__atlasMap.patterns,
 							fillPatterns: window.__atlasMap.fillPatterns,
+							fields: window.__atlasMap.fields,
 							masked: window.__atlasMap.masked,
 							layers: window.__atlasMap.layers,
 							camera: window.__atlasMap.camera(),
@@ -169,6 +170,8 @@ for (const page of pages) {
 				const atlasBeams = window.__atlasBeams ?? null;
 				const atlasTour = window.__atlasTour ?? null;
 				const tourWidgetEl = document.querySelector("[data-tour-widget]");
+				const mapMount = document.querySelector("[data-map-mount]");
+				const maskImage = mapMount ? getComputedStyle(mapMount).maskImage : "none";
 				const townEl = document.querySelector("[data-town-median]");
 				const histEl = document.querySelector("[data-hist-total]");
 				const perAreaLabels = [...document.querySelectorAll(".ca-fact .ca-mono, .ca-table th")].map((element) => element.textContent.trim()).filter((text) => /Price per|Precio por/.test(text));
@@ -209,6 +212,68 @@ for (const page of pages) {
 					atlasBeams,
 					atlasTour,
 					tourWidgetSlug: tourWidgetEl?.dataset.tourSlug ?? null,
+					tourPriceCurrency: document.querySelector("[data-tour-price-currency]")?.getAttribute("data-tour-price-currency") ?? null,
+					tourPriceText: document.querySelector('[data-tour-field="price"]')?.textContent?.trim() ?? null,
+					tourBeachSource: document.querySelector('[data-tour-row="beach"]')?.getAttribute("data-poi-source") ?? null,
+					tourCenoteSource: document.querySelector('[data-tour-row="cenote"]')?.getAttribute("data-poi-source") ?? null,
+					poiSource: document.querySelector("[data-poi-around]")?.getAttribute("data-poi-source") ?? null,
+					legendChips: document.querySelectorAll(".ca-map__key").length,
+					legendLine: document.querySelector(".ca-map__legend-line")?.textContent?.trim() ?? null,
+					homeMask: /linear-gradient/.test(maskImage),
+					textRaw: body.innerText,
+					contrastFailures: (() => {
+						const parse = (value) => {
+							const match = /rgba?\(([^)]+)\)/.exec(value || "");
+							if (!match) return null;
+							const parts = match[1].split(",").map((part) => Number(part.trim()));
+							return { r: parts[0] ?? 0, g: parts[1] ?? 0, b: parts[2] ?? 0, a: parts.length > 3 ? parts[3] : 1 };
+						};
+						const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+						const lum = (c) => {
+							const f = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+							return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+						};
+						const ratio = (a, b) => { const l1 = lum(a); const l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+						const failures = [];
+						const elements = document.querySelectorAll("[data-map] h1, [data-map] p, [data-map] span, [data-map] a, [data-map] button, [data-map] strong, .ca-head--over a, .ca-head--over span, .ca-head--over summary");
+						for (const element of elements) {
+							const direct = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+							if (!direct) continue;
+							const box = element.getBoundingClientRect();
+							if (box.width < 2 || box.height < 2) continue;
+							const style = getComputedStyle(element);
+							if (style.visibility === "hidden" || style.display === "none" || Number(style.opacity) === 0) continue;
+							const fg = parse(style.color);
+							if (!fg) continue;
+							let node = element;
+							let bg = null;
+							while (node) {
+								const candidate = parse(getComputedStyle(node).backgroundColor);
+								if (candidate && candidate.a >= 0.99) { bg = candidate; break; }
+								node = node.parentElement;
+							}
+							if (!bg) {
+								if (element.closest(".ca-head--over")) bg = { r: 246, g: 241, b: 231, a: 1 };
+								else { failures.push({ text: element.textContent.trim().slice(0, 28), reason: "no solid background" }); continue; }
+							}
+							const value = ratio(over(fg, bg), bg);
+							const size = parseFloat(style.fontSize);
+							const bold = Number(style.fontWeight) >= 700;
+							const min = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+							if (value < min) failures.push({ text: element.textContent.trim().slice(0, 28), ratio: Math.round(value * 100) / 100, min, color: style.color });
+						}
+						return failures;
+					})(),
+					sourcePrices: [...document.querySelectorAll("[data-price-currency]")].map((element) => ({
+						currency: element.getAttribute("data-price-currency"),
+						converted: element.getAttribute("data-price-converted"),
+						text: element.textContent.trim(),
+					})),
+					tourRowOverlap: [...document.querySelectorAll(".ca-tour__row:not(.is-empty)")].some((row) => {
+						const label = row.children[0];
+						const value = row.children[1];
+						return Boolean(label && value && label.getBoundingClientRect().right > value.getBoundingClientRect().left + 1);
+					}),
 					town: townEl
 						? { median: townEl.dataset.townMedian, priced: townEl.dataset.townPriced, missing: townEl.dataset.townMissing, units: townEl.dataset.units }
 						: null,
@@ -266,7 +331,19 @@ for (const page of pages) {
 				);
 			const heightsOk =
 				!page.map ||
-				Boolean(metrics.atlasMap && (viewport.name === "phone" ? !metrics.atlasMap.layers.includes("heights-3d") : metrics.atlasMap.layers.includes("heights-line")));
+				Boolean(
+					metrics.atlasMap &&
+						metrics.atlasMap.layers.includes("heights-3d") &&
+						(viewport.name === "phone" || metrics.atlasMap.layers.includes("heights-line")),
+				);
+			const fieldsOk =
+				!page.map ||
+				Boolean(
+					metrics.atlasMap?.fields?.water === "#b9ded9" &&
+						metrics.atlasMap?.fields?.vegetation === "#cfe0c2" &&
+						Number(metrics.atlasMap?.fields?.extrusion) === 1 &&
+						Boolean(metrics.atlasMap?.fields?.light),
+				);
 			const minZoom = page.name === "home" ? 13.5 : page.name.startsWith("listing-") ? 14.5 : page.name.startsWith("town") ? 13 : 8;
 			const unpricedListing = Boolean(page.states?.some((state) => state === "expired" || state === "unknown"));
 			const mapOk =
@@ -280,16 +357,12 @@ for (const page of pages) {
 						metrics.atlasMap.camera.pitch >= 50 &&
 						metrics.atlasMap.camera.zoom >= minZoom &&
 						metrics.atlasBeams &&
-						(metrics.atlasMap.fxFresh === false
-							? page.name === "listings"
-								? metrics.atlasBeams.aggregated
-								: metrics.atlasBeams.count === 0
-							: page.name === "listings"
-								? metrics.atlasBeams.aggregated
-								: unpricedListing
-									? metrics.atlasBeams.hollow > 0
-									: metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0) &&
-						(page.name !== "home" || (metrics.atlasTour?.length > 0 && metrics.atlasTour.slug === metrics.tourWidgetSlug)),
+						(page.name === "listings"
+							? metrics.atlasBeams.aggregated
+							: unpricedListing
+								? metrics.atlasBeams.hollow > 0
+								: metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0) &&
+						(page.name !== "home" || (metrics.atlasTour?.length > 0 && metrics.atlasTour.slug === metrics.tourWidgetSlug && metrics.atlasBeams.active === metrics.atlasTour.slug)),
 				);
 			const mixOk = !metrics.mixGaps.length || Math.min(...metrics.mixGaps) >= 8;
 			const noHist = !metrics.hist || Number(metrics.hist.total) === 0;
@@ -317,6 +390,19 @@ for (const page of pages) {
 			// A converted price must be in the locale's currency: en USD, es MXN.
 			const langOk = metrics.lang === locale && metrics.design === "atlas" && (status === 404 || metrics.alternates === 2);
 			const currencyOk = metrics.currencies.converted === 0 || (locale === "en" ? metrics.currencies.USD > 0 && metrics.currencies.MXN === 0 && metrics.currencies.other === 0 : metrics.currencies.MXN > 0 && metrics.currencies.USD === 0 && metrics.currencies.other === 0);
+			const targetCurrency = locale === "en" ? "USD" : "MXN";
+			const sourceCurrencyOk =
+				metrics.sourcePrices.every((price) => !price.currency || price.converted === "1" || price.currency === targetCurrency || price.text.startsWith(`${price.currency} `)) &&
+				(metrics.tourPriceCurrency === null || metrics.tourPriceCurrency === targetCurrency || (metrics.tourPriceText ?? "").startsWith(`${metrics.tourPriceCurrency} `));
+			const spanishMonth = /\b(ene|feb|abr|jun|jul|ago|sep|set|oct|nov|dic)[\s./-]*\d{4}\b/;
+			const englishMonth = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[\s./-]*\d{4}\b/;
+			const spanishDelivery = /\b(Terminado|En construcción|Preventa|Entrega inmediata|Inmediata|Estado desconocido)\b/;
+			const englishDelivery = /\b(Ready|Under construction|Presale|Ready now|Immediate|Status unknown)\b/;
+			const localeDataOk = locale === "en" ? !spanishMonth.test(metrics.textRaw) && !spanishDelivery.test(metrics.textRaw) : !englishMonth.test(metrics.textRaw) && !englishDelivery.test(metrics.textRaw);
+			const legendOk = !page.map || (metrics.legendChips === 0 && Boolean(metrics.legendLine));
+			const maskOk = page.name !== "home" || metrics.homeMask;
+			const poiOk = page.name.startsWith("listing-") ? metrics.poiSource === "listing" : page.name === "home" ? metrics.tourBeachSource === "listing" : true;
+			const rowOk = !metrics.tourRowOverlap;
 			const stateText = {
 				expired: locale === "en" ? ["status unknown", "last seen"] : ["estado desconocido", "visto por última vez"],
 				stale: locale === "en" ? ["price list"] : ["precio de lista"],
@@ -355,6 +441,14 @@ for (const page of pages) {
 				priceStates: metrics.priceStates,
 				currencies: metrics.currencies,
 				currencyOk,
+				sourceCurrencyOk,
+				localeDataOk,
+				legendOk,
+				maskOk,
+				poiOk,
+				rowOk,
+				contrastOk: metrics.contrastFailures.length === 0,
+				contrastFailures: metrics.contrastFailures,
 				langOk,
 				stateTextOk,
 				brandOk,
@@ -362,6 +456,7 @@ for (const page of pages) {
 				heroOk,
 				listingOk,
 				heightsOk,
+				fieldsOk,
 				liveOk,
 				mapOk,
 				mixOk,
@@ -385,7 +480,7 @@ for (const page of pages) {
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}

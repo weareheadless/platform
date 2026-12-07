@@ -18,9 +18,14 @@ beautiful. "Riviera Maya, measured." is the reference tone: big picture, big typ
   `#DCE6D5` and pale turquoise `#D7E9E6` on the map.
 - Space Grotesk for everything that speaks; JetBrains Mono for HUD labels, dates, units and
   the numbers that need to line up. Labels are 9–11 px, uppercase, letterspaced.
-- Hairlines, not cards. No shadows, no gradients except the map's ground fade.
+- Hairlines, not cards, on the page. Over the map the HUD is solid: an ink card with ivory
+  text and coral accents for the tour, ivory panels with ink text for the title and legend.
+  Nothing pale grey on pale, and every text over the map has a solid background (WCAG AA).
 - Photos are full-bleed or in a strict grid, with a fine scanline. Never a stock-photo hero
   of "a happy couple"; the hero is a real cover from the catalogue.
+- The map is the art piece: real sea/jungle/sand fields with their own dot texture, solid
+  ivory buildings under a warm sun, coral/ink beams with an ivory halo. Do not flatten it
+  back to a grey wireframe.
 
 ## Slots
 

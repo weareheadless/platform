@@ -85,6 +85,7 @@ const payload = {
 		name: stop.name,
 		town: stop.town,
 		price: stop.price,
+		priceCurrency: stop.priceCurrency,
 		state: stop.state,
 		stateLabel: stop.stateLabel,
 		stateNote: stop.stateNote,
@@ -94,7 +95,9 @@ const payload = {
 		delivery: stop.delivery,
 		effect: stop.effect,
 		beach: stop.beach,
+		beachSource: stop.beachSource,
 		cenote: stop.cenote,
+		cenoteSource: stop.cenoteSource,
 		signal: stop.signal,
 		lng: stop.lng,
 		lat: stop.lat,
@@ -119,21 +122,18 @@ const counter = String(tour.length).padStart(2, "0");
 	{mode === "home" && tour.length > 0 ? (
 		<>
 			<div class="ca-map__hud ca-map__hud--home">
-				<h1 class="ca-home__title">
-					<span class="ca-home__name">{title}</span>
-					{tagline && <span class="ca-home__tag"> — {tagline}</span>}
-				</h1>
-				{figures && (
-					<p class="ca-mono ca-home__figures">
-						{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
-					</p>
-				)}
-				<div class="ca-map__legend ca-home__legend">
-					<span class="ca-map__key ca-mono"><i class="is-solid"></i>{t.map.legendBeam}</span>
-					<span class="ca-map__key ca-mono"><i class="is-coral"></i>{t.map.legendCoral}</span>
-					<span class="ca-map__key ca-mono"><i class="is-hollow"></i>{t.map.legendHollow}</span>
-					{!fxFresh && <span class="ca-map__key ca-mono ca-mono--coral">{t.map.noFx}</span>}
+				<div class="ca-home__panel">
+					<h1 class="ca-home__title">
+						<span class="ca-home__name">{title}</span>
+						{tagline && <span class="ca-home__tag"> — {tagline}</span>}
+					</h1>
+					{figures && (
+						<p class="ca-mono ca-home__figures">
+							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
+						</p>
+					)}
 				</div>
+				<p class="ca-mono ca-map__legend-line ca-home__legend">{t.map.legendLine}</p>
 			</div>
 
 			<div class="ca-map__hud ca-map__hud--tour" data-tour-controls>
@@ -148,7 +148,7 @@ const counter = String(tour.length).padStart(2, "0");
 				<aside class="ca-tour" data-tour-widget data-tour-index="0" data-tour-slug={first.slug} aria-live="polite">
 					<p class="ca-mono ca-tour__eyebrow"><span data-tour-field="town">{first.town}</span></p>
 					<h2 class="ca-tour__name" data-tour-field="name">{first.name}</h2>
-					<p class="ca-tour__price" data-tour-field="price">{first.price ?? t.common.statusUnknown}</p>
+					<p class="ca-tour__price" data-tour-field="price" data-tour-price-currency={first.priceCurrency ?? ""}>{first.price ?? t.common.statusUnknown}</p>
 					<p class="ca-mono ca-tour__stateline" data-tour-field="stateLabel">{first.stateLabel}</p>
 					<p class:list={["ca-mono", "ca-tour__note", { "is-empty": !first.stateNote }]} data-tour-field="stateNote">{first.stateNote}</p>
 					<p class:list={["ca-mono", "ca-tour__source", { "is-empty": !first.source }]} data-tour-field="source">{first.source}</p>
@@ -157,8 +157,8 @@ const counter = String(tour.length).padStart(2, "0");
 						<p class:list={["ca-tour__row", { "is-empty": !first.beds }]} data-tour-row="beds"><span class="ca-mono">{t.common.beds}</span><span data-tour-field="beds">{first.beds}</span></p>
 						<p class:list={["ca-tour__row", { "is-empty": !first.delivery }]} data-tour-row="delivery"><span class="ca-mono">{t.common.delivery}</span><span data-tour-field="delivery">{first.delivery}</span></p>
 						<p class:list={["ca-tour__row", { "is-empty": !first.effect }]} data-tour-row="effect"><span class="ca-mono">{t.tour.effect}</span><span data-tour-field="effect">{first.effect}</span></p>
-						<p class:list={["ca-tour__row", { "is-empty": !first.beach }]} data-tour-row="beach"><span class="ca-mono">{t.tour.beach}</span><span data-tour-field="beach">{first.beach}</span></p>
-						<p class:list={["ca-tour__row", { "is-empty": !first.cenote }]} data-tour-row="cenote"><span class="ca-mono">{t.tour.cenote}</span><span data-tour-field="cenote">{first.cenote}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.beach }]} data-tour-row="beach" data-poi-source={first.beachSource ?? ""}><span class="ca-mono">{t.tour.beach}</span><span data-tour-field="beach">{first.beach}</span></p>
+						<p class:list={["ca-tour__row", { "is-empty": !first.cenote }]} data-tour-row="cenote" data-poi-source={first.cenoteSource ?? ""}><span class="ca-mono">{t.tour.cenote}</span><span data-tour-field="cenote">{first.cenote}</span></p>
 						<p class:list={["ca-tour__row", { "is-empty": !first.signal }]} data-tour-row="signal"><span class="ca-mono">{t.tour.signal}</span><span data-tour-field="signal">{first.signal}</span></p>
 					</div>
 					<a class="ca-tour__open" data-tour-open href={first.href}>{t.tour.open} →</a>
@@ -183,12 +183,7 @@ const counter = String(tour.length).padStart(2, "0");
 				</a>
 			</div>
 			<div class="ca-map__hud ca-map__hud--bl">
-				<div class="ca-map__legend">
-					<span class="ca-map__key ca-mono"><i class="is-solid"></i>{t.map.legendBeam}</span>
-					<span class="ca-map__key ca-mono"><i class="is-coral"></i>{t.map.legendCoral}</span>
-					<span class="ca-map__key ca-mono"><i class="is-hollow"></i>{t.map.legendHollow}</span>
-					{!fxFresh && <span class="ca-map__key ca-mono ca-mono--coral">{t.map.noFx}</span>}
-				</div>
+				<p class="ca-mono ca-map__legend-line">{t.map.legendLine}</p>
 			</div>
 		</>
 	)}

@@ -11,6 +11,7 @@ import { poiOf } from "./data";
 import {
 	categoryLabel,
 	convert,
+	deliveryText,
 	distanceMeters,
 	formatDate,
 	formatDistance,
@@ -20,8 +21,10 @@ import {
 	perAreaLabel,
 	perAreaValue,
 	perSqm,
+	poiCategorySingular,
 	priceView,
 	propertyTypeLabel,
+	text,
 	type Fx,
 	type Listing,
 	type Locale,
@@ -35,6 +38,7 @@ export type TourStop = {
 	name: string;
 	town: string;
 	price: string | null;
+	priceCurrency: string | null;
 	state: "fresh" | "stale" | "expired" | "unknown";
 	stateLabel: string;
 	stateNote: string | null;
@@ -44,7 +48,9 @@ export type TourStop = {
 	delivery: string | null;
 	effect: string | null;
 	beach: string | null;
+	beachSource: "listing" | "layer" | null;
 	cenote: string | null;
+	cenoteSource: "listing" | "layer" | null;
 	signal: string | null;
 	lng: number;
 	lat: number;
@@ -52,20 +58,36 @@ export type TourStop = {
 
 const CATEGORY = { beach: 3, cenote: 4 };
 
-function nearest(bundle: Bundle, listing: Listing, category: "beach" | "cenote", locale: Locale): string | null {
+export type NearestPoi = { name: string | null; meters: number; source: "listing" | "layer" };
+
+/**
+ * The nearest place of a category: the listing's own POI metrics first (the pipeline writes
+ * nearest_m / nearest_name per category), the town layer as the fallback. Straight-line.
+ */
+export function nearestPoi(bundle: Bundle, listing: Listing, category: "beach" | "cenote" | "restaurant" | "grocery", locale: Locale): NearestPoi | null {
+	const metrics = listing.pois?.categories?.[category];
+	if (metrics && typeof metrics.nearest_m === "number") {
+		return { name: text(metrics.nearest_name), meters: metrics.nearest_m, source: "listing" };
+	}
 	if (listing.lat === null || listing.lng === null) return null;
 	const layer = poiOf(bundle, listing.townSlug);
 	if (!layer) return null;
-	const index = CATEGORY[category];
-	let best: { name: string; meters: number } | null = null;
+	const index = CATEGORY[category as "beach" | "cenote"];
+	if (index === undefined) return null;
+	let best: { name: string | null; meters: number } | null = null;
 	for (const point of layer.points) {
 		if (point[2] !== index) continue;
 		const meters = distanceMeters(listing.lat, listing.lng, point[1], point[0]);
-		if (!best || meters < best.meters) best = { name: point[4], meters };
+		if (!best || meters < best.meters) best = { name: text(point[4]), meters };
 	}
-	if (!best) return null;
-	const distance = formatDistance(best.meters, locale);
-	return best.name ? `${distance} · ${best.name}` : distance;
+	return best ? { name: best.name, meters: best.meters, source: "layer" } : null;
+}
+
+/** The distance first, then the name; an unnamed place says its category ("Beach · 720 m"). */
+export function poiValue(nearest: NearestPoi | null, category: string, locale: Locale): string | null {
+	if (!nearest) return null;
+	const distance = formatDistance(nearest.meters, locale);
+	return nearest.name ? `${distance} · ${nearest.name}` : `${poiCategorySingular(category, locale)} · ${distance}`;
 }
 
 function order(priced: Listing[], signals: Map<string, Signal>): Listing[] {
@@ -146,16 +168,17 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 		}
 
 		const beds = listing.bedsMin !== null ? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""} ${locale === "es" ? "recámaras" : "bedrooms"}` : null;
-		const delivery = listing.delivery
-			? `${listing.delivery === "ready" ? (locale === "es" ? "Terminado" : "Ready") : listing.delivery === "under_construction" ? (locale === "es" ? "En construcción" : "Under construction") : listing.delivery === "presale" ? (locale === "es" ? "Preventa" : "Presale") : (locale === "es" ? "Estado desconocido" : "Status unknown")}${listing.deliveryDate ? ` · ${listing.deliveryDate}` : ""}`
-			: null;
+		const delivery = deliveryText(listing.delivery, listing.deliveryDate, locale);
 
+		const beachPoi = nearestPoi(bundle, listing, "beach", locale);
+		const cenotePoi = nearestPoi(bundle, listing, "cenote", locale);
 		stops.push({
 			slug: listing.slug,
 			href: `${locale === "es" ? "/es" : ""}/listings/${listing.slug}`,
 			name: listing.title,
 			town: listing.town,
 			price: view.display,
+			priceCurrency: view.currency,
 			state: view.state,
 			stateLabel:
 				view.state === "fresh"
@@ -171,8 +194,10 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 			beds,
 			delivery,
 			effect,
-			beach: nearest(bundle, listing, "beach", locale),
-			cenote: nearest(bundle, listing, "cenote", locale),
+			beach: poiValue(beachPoi, "beach", locale),
+			beachSource: beachPoi?.source ?? null,
+			cenote: poiValue(cenotePoi, "cenote", locale),
+			cenoteSource: cenotePoi?.source ?? null,
 			signal: signal ? `${signal.headline} · ${formatDate(signal.at, locale)}` : null,
 			lng: listing.lng!,
 			lat: listing.lat!,

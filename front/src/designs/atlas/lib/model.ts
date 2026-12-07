@@ -25,6 +25,26 @@ export type Media = {
 
 export type Freshness = "fresh" | "stale" | "expired" | "unknown";
 
+export type PoiCategoryMetrics = {
+	count_400?: number;
+	count_800?: number;
+	count_1200?: number;
+	nearest_m?: number | null;
+	nearest_name?: string | null;
+	nearest_well_established_m?: number | null;
+	nearest_well_established_name?: string | null;
+	curated_1200?: number;
+};
+
+export type ListingPois = {
+	version?: string;
+	as_of?: string;
+	attribution?: string;
+	distance?: string;
+	radii_m?: number[];
+	categories?: Record<string, PoiCategoryMetrics>;
+};
+
 export type Listing = {
 	slug: string;
 	sourceId: string;
@@ -58,6 +78,8 @@ export type Listing = {
 	verdict: string | null;
 	rating: string | null;
 	updatedAt: string | null;
+	/** The per-listing POI metrics, when the pipeline has written them. */
+	pois: ListingPois | null;
 	/** Whether this row is the requested locale's own translation. */
 	translated: boolean;
 };
@@ -240,6 +262,7 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		verdict: text(raw.verdict),
 		rating: text(raw.rating),
 		updatedAt: text(raw.updated_from_source_at),
+		pois: (raw.pois as ListingPois | null | undefined) ?? null,
 		translated,
 	};
 }
@@ -328,6 +351,15 @@ export function displayUsd(value: number | null, units: Units, fx: Fx | null): {
 
 export function defaultUnits(locale: Locale): Units {
 	return locale === "es" ? "mxn" : "usd";
+}
+
+/**
+ * A figure in the reader's currency can carry its symbol; a figure left in its source currency
+ * must carry its code, or a bare "$1,766,000" reads as dollars under a USD toggle.
+ */
+export function formatMoneyHonest(amount: number, currency: string, target: string, locale: Locale): string {
+	if (currency !== target) return `${currency} ${formatNumber(amount, locale)}`;
+	return formatMoney(amount, currency, locale);
 }
 
 export function formatMoney(amount: number, currency: string, locale: Locale): string {
@@ -467,7 +499,7 @@ export function priceView(listing: Listing, { units, fx, locale }: { units: Unit
 		state: listing.freshness,
 		amount: shown,
 		currency: shownCurrency,
-		display: formatMoney(shown, shownCurrency, locale),
+		display: formatMoneyHonest(shown, shownCurrency, target, locale),
 		converted: needsConversion && convertedAmount !== null,
 		from: listing.priceTo !== null && listing.priceTo !== amount,
 		secondary: staleOn ? `${locale === "es" ? "Precio de lista" : "Price list"} ${staleOn}` : null,
@@ -475,11 +507,17 @@ export function priceView(listing: Listing, { units, fx, locale }: { units: Unit
 	};
 }
 
-/** The beam height: a USD asking price, only while the rate is fresh. */
+/**
+ * The beam height: a relative visual, so it uses the latest rate whatever its age. A quoted
+ * converted figure still obeys the 48-hour rule (priceView/convert); the beam is not a quote.
+ */
 export function beamPrice(listing: Listing, fx: Fx | null): number | null {
-	if (!fx?.fresh) return null;
+	if (listing.priceFrom === null) return null;
 	if (listing.freshness === "expired" || listing.freshness === "unknown") return null;
-	return convert(listing.priceFrom, listing.currency, "USD", fx);
+	const currency = (listing.currency ?? "USD").toUpperCase();
+	if (currency === "USD") return listing.priceFrom;
+	const rate = fx?.rates?.[currency];
+	return rate ? listing.priceFrom / rate : null;
 }
 
 export type MapPoint = {
@@ -700,6 +738,77 @@ const POI_CATEGORIES: Record<string, [string, string]> = {
 export function poiCategoryLabel(category: string, locale: Locale): string {
 	const row = POI_CATEGORIES[category];
 	return row ? row[locale === "es" ? 1 : 0] : category;
+}
+
+const POI_SINGULAR: Record<string, [string, string]> = {
+	restaurant: ["Restaurant", "Restaurante"],
+	cafe: ["Café", "Café"],
+	nightlife: ["Nightlife", "Vida nocturna"],
+	beach: ["Beach", "Playa"],
+	cenote: ["Cenote", "Cenote"],
+	grocery: ["Grocery", "Supermercado"],
+	pharmacy: ["Pharmacy", "Farmacia"],
+	health: ["Health", "Salud"],
+	school: ["School", "Escuela"],
+	gym: ["Gym", "Gimnasio"],
+	coworking: ["Coworking", "Coworking"],
+	bank: ["Bank", "Banco"],
+};
+
+export function poiCategorySingular(category: string, locale: Locale): string {
+	const row = POI_SINGULAR[category];
+	return row ? row[locale === "es" ? 1 : 0] : category;
+}
+
+const MONTHS: Record<string, number> = {
+	jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+	ene: 0, abr: 3, ago: 7, set: 8, dic: 11,
+};
+const MONTH_NAMES = {
+	en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+	es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+};
+
+/**
+ * A delivery date from the source's free text, formatted per locale. The raw strings are
+ * Spanish ("dic-2025", "Inmediata"); an English page must not print them. Unparseable text is
+ * omitted rather than shown raw.
+ */
+export function deliveryDateText(raw: string | null | undefined, locale: Locale): string | null {
+	const value = raw?.trim().toLowerCase();
+	if (!value) return null;
+	if (/^(inmediata|inmediato|immediate|ready now|entrega inmediata|now)$/.test(value)) {
+		return locale === "es" ? "Entrega inmediata" : "Ready now";
+	}
+	const quarter = /^(?:q|t)([1-4])[\s./-]*(\d{4})$/.exec(value);
+	if (quarter) return `${locale === "es" ? "T" : "Q"}${quarter[1]} ${quarter[2]}`;
+	const monthYear = /^([a-záéíóú]{3,4})[\s./-]+(\d{4})$/.exec(value);
+	if (monthYear) {
+		const index = MONTHS[monthYear[1]!];
+		if (index !== undefined) return `${MONTH_NAMES[locale][index]} ${monthYear[2]}`;
+	}
+	const yearMonth = /^(\d{4})[\s./-](\d{1,2})$/.exec(value);
+	if (yearMonth) {
+		const index = Number(yearMonth[2]) - 1;
+		if (index >= 0 && index < 12) return `${MONTH_NAMES[locale][index]} ${yearMonth[1]}`;
+	}
+	const monthYearNumber = /^(\d{1,2})[\s./-](\d{4})$/.exec(value);
+	if (monthYearNumber) {
+		const index = Number(monthYearNumber[1]) - 1;
+		if (index >= 0 && index < 12) return `${MONTH_NAMES[locale][index]} ${monthYearNumber[2]}`;
+	}
+	if (/^\d{4}$/.test(value)) return value;
+	return null;
+}
+
+/** Delivery as the page should read it: "Ready · Oct 2026", "Ready now", "Terminado · oct 2026". */
+export function deliveryText(status: string | null, rawDate: string | null, locale: Locale): string | null {
+	const date = deliveryDateText(rawDate, locale);
+	const immediate = locale === "es" ? "Entrega inmediata" : "Ready now";
+	if (date === immediate) return immediate;
+	const label = status ? deliveryLabel(status, locale) : null;
+	if (label && date) return `${label} · ${date}`;
+	return label ?? date;
 }
 
 export function deliveryLabel(status: string | null, locale: Locale): string | null {
