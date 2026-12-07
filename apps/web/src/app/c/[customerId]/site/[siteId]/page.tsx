@@ -1,174 +1,72 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 
-import { Icon } from "@/components/icon";
-import { Workspace } from "@/components/workspace";
-import { readSiteSubscription, recordCheckout } from "@/lib/billing";
-import { recordDomainCheckout, searchDomainOptions } from "@/lib/domain-purchase";
+import { FeedView } from "@/components/feed";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CrawlSeoNotConfigured, listOpportunities, type OpportunityList } from "@/lib/crawlseo";
-import { pagePath } from "@/lib/plain";
-import { readSiteForCustomer } from "@/lib/sites";
-import { readPublishes } from "@/lib/site-publish";
-import { readSnapshots } from "@/lib/snapshots";
-import { readMessages } from "@/lib/webmaster";
-import { readBindings } from "@/lib/views";
+import { feedCounts, feedFacts, isFeedFilter, viewFeed, weeklyStory } from "@/lib/feed";
+import { loadFeed } from "@/lib/feed-load";
+import { mattersPanel } from "@/lib/ratings";
+import { readDesigns, readSiteForCustomer } from "@/lib/sites";
 
-const TABS = [
-  { id: "todo", label: "Ideas to do", status: "detected" },
-  { id: "done", label: "Done", status: "delivered" },
-];
-
-function Shell({ children, site }: { children: React.ReactNode; site?: React.ReactNode }) {
-  return (
-    <>
-      <section className="hero hero-small">
-        <h1 className="display-sm">Your website</h1>
-        <p className="lede">Changes that help people find you on Google. Each idea says which page, what to change, and how we'll know it worked.</p>
-      </section>
-      {site}
-      {children}
-    </>
-  );
-}
+/** Query keys that belong to the site workspace (billing, domain, tabs); old links keep working. */
+const WORKSPACE_KEYS = ["tab", "cursor", "billing", "cs", "domain", "domain_error", "domain_search", "domain_bought", "delete"] as const;
 
 /**
- * One site's workspace, at /c/<account>/site/<site>. The account id is still the access check
- * (requireAccess), and the site must belong to that account, or the page is a 404.
+ * One site's feed: the owner's home. A site still being made shows the creation screen instead;
+ * a link that meant the workspace (a billing return, a domain search) is sent there.
  */
-export default async function SitePage({
+export default async function SiteFeedPage({
   params,
   searchParams,
 }: {
   params: Promise<{ customerId: string; siteId: string }>;
-  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string; domain?: string; domain_error?: string; domain_search?: string; domain_bought?: string; delete?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { customerId, siteId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
-
   const database = await db();
-  let site = await readSiteForCustomer(database, customerId, siteId);
+  const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) notFound();
 
-  const [bindings, customer] = await Promise.all([
-    readBindings(database, customerId),
-    database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>(),
-  ]);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
-  // Back from Stripe Checkout: record the subscription now rather than wait for the webhook.
-  if (query.billing === "done" && query.cs) await recordCheckout(database, customerId, query.cs).catch((error) => console.error("[billing] checkout return", error));
-  if (query.domain_bought === "done" && query.cs) {
-    await recordDomainCheckout(database, customerId, query.cs).catch((error) => console.error("[domain] checkout return", error));
-    site = (await readSiteForCustomer(database, customerId, siteId)) ?? site; // the fulfilment may have connected the domain
-  }
-  const [messages, publishes, snapshots, subscription] =
-    site.status === "ready"
-      ? await Promise.all([readMessages(database, site.id), readPublishes(database, site.id), readSnapshots(database, site.id), readSiteSubscription(database, site.id)])
-      : [null, [], [], null];
-  const notice = query.billing === "done" || query.billing === "cancelled" ? query.billing : undefined;
-  // A domain search runs when the popover's search box was submitted; results render there.
-  const domainSearch = query.domain_search?.slice(0, 120) ?? null;
-  const domainResults = domainSearch && site.status === "ready" ? await searchDomainOptions(domainSearch).catch(() => null) : null;
-  const deleteNotice = query.delete === "plan" || query.delete === "name" ? query.delete : undefined;
-
-  // A ready site is one screen: the chat and the live site side by side.
-  if (site.status === "ready" && messages && !projectId) {
-    return (
-      <Workspace
-        customerId={customerId}
-        site={site}
-        messages={messages}
-        publishes={publishes}
-        snapshots={snapshots}
-        subscription={subscription}
-        notice={notice}
-        domainOpen={query.domain === "open" || Boolean(query.domain_error) || query.domain_bought === "done"}
-        domainError={query.domain_error?.slice(0, 200)}
-        domainSearch={domainSearch}
-        domainResults={domainResults}
-        deleteNotice={deleteNotice}
-      />
-    );
-  }
-  const siteView =
-    site.status === "ready" && messages ? (
-      <Workspace
-        customerId={customerId}
-        site={site}
-        messages={messages}
-        publishes={publishes}
-        snapshots={snapshots}
-        subscription={subscription}
-        notice={notice}
-        deleteNotice={deleteNotice}
-      />
-    ) : (
-      <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={site} />
-    );
-  const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={siteView}>{children}</Shell>;
-  if (!projectId) {
-    return <Shell_>{null}</Shell_>;
+  const forwarded = WORKSPACE_KEYS.filter((key) => query[key]);
+  if (forwarded.length) {
+    const kept = new URLSearchParams();
+    for (const key of forwarded) kept.set(key, query[key]!);
+    redirect(`/c/${customerId}/site/${siteId}/edit?${kept.toString()}`);
   }
 
-  const tab = TABS.find((entry) => entry.id === query.tab) ?? TABS[0]!;
-  let list: OpportunityList;
-  try {
-    list = await listOpportunities(projectId, { cursor: query.cursor, status: tab.status, limit: 40 });
-  } catch (error) {
-    return (
-      <Shell_>
-        <p className="heads-up">
-          We couldn't load your website data just now. Try again in a minute.{" "}
-          <span className="muted">({error instanceof CrawlSeoNotConfigured ? "not configured" : String(error)})</span>
-        </p>
-      </Shell_>
-    );
+  if (site.status !== "ready") {
+    const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>();
+    return <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={site} designs={await readDesigns().catch(() => ({}))} />;
   }
-  const rows = tab.id === "todo" ? list.items.filter((item) => item.decisionReady) : list.items;
+
+  const filter = isFeedFilter(query.filter) ? query.filter : "all";
+  const advanced = (await cookies()).get("wh_advanced")?.value === "1";
+
+  const loaded = await loadFeed(database, customerId, site);
+  const counts = feedCounts(loaded.entries);
+  const { pinned, stream } = viewFeed(loaded.entries, filter);
+  const story = await weeklyStory(database, site.id, feedFacts(loaded.entries));
+  const matters = mattersPanel(loaded.ratings, loaded.research);
 
   return (
-    <Shell_>
-      <nav className="tabs" aria-label="Show">
-        {TABS.map((entry) => (
-          <Link key={entry.id} href={`/c/${customerId}/site/${site.id}?tab=${entry.id}`} aria-current={entry.id === tab.id ? "page" : undefined}>
-            {entry.label}
-          </Link>
-        ))}
-      </nav>
-
-      {rows.length === 0 ? (
-        <p className="empty big">{tab.id === "todo" ? "No new ideas right now. We'll add them as we find them." : "Nothing is finished yet."}</p>
-      ) : (
-        <ol className="ideas">
-          {rows.map((item) => (
-            <li key={item.id}>
-              <Link href={`/c/${customerId}/opportunities/${item.id}`} className="idea">
-                <span className="idea-icon" data-done={tab.id === "done" ? "true" : undefined}>
-                  <Icon name={tab.id === "done" ? "check" : "website"} size={20} />
-                </span>
-                <span className="idea-text">
-                  <span className="idea-title">{item.title}</span>
-                  {item.action ? <span className="idea-what">{item.action}</span> : null}
-                  <span className="idea-page">{item.newPage ? "A new page" : pagePath(item.pageUrl) || "Whole site"}</span>
-                </span>
-                <span className="idea-go" aria-hidden="true">
-                  <Icon name="arrow" size={16} />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {list.nextCursor ? (
-        <p className="pager">
-          <span />
-          <Link href={`/c/${customerId}/site/${site.id}?tab=${tab.id}&cursor=${encodeURIComponent(list.nextCursor)}`}>More →</Link>
-        </p>
-      ) : null}
-    </Shell_>
+    <FeedView
+      customerId={customerId}
+      siteId={site.id}
+      basePath={`/c/${customerId}/site/${site.id}`}
+      filter={filter}
+      pinned={pinned}
+      stream={stream}
+      needsCount={counts.needs}
+      story={story}
+      matters={matters}
+      advanced={advanced}
+      researchNotConfigured={loaded.researchNotConfigured}
+      crawlseoError={loaded.crawlseoError}
+      briefsSkipped={loaded.briefsSkipped}
+    />
   );
 }

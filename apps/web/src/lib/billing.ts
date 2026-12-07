@@ -87,7 +87,7 @@ export async function stripeCustomerFor(database: D1Database, customerId: string
 
 /** A Stripe Checkout page for one site's plan; it comes back to that site's workspace. */
 export async function checkoutUrl(database: D1Database, customerId: string, siteId: string, origin: string): Promise<string> {
-  const back = `${origin}/c/${customerId}/site/${siteId}`;
+  const back = `${origin}/c/${customerId}/site/${siteId}/edit`;
   const session = await stripe<{ url: string }>("POST", "/checkout/sessions", {
     mode: "subscription",
     customer: await stripeCustomerFor(database, customerId, siteId),
@@ -111,7 +111,7 @@ export async function portalUrl(database: D1Database, customerId: string, siteId
   if (!subscription) return null;
   const session = await stripe<{ url: string }>("POST", "/billing_portal/sessions", {
     customer: subscription.stripe_customer_id,
-    return_url: `${origin}/c/${customerId}/site/${siteId}`,
+    return_url: `${origin}/c/${customerId}/site/${siteId}/edit`,
   });
   return session.url;
 }

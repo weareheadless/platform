@@ -94,7 +94,7 @@ export async function domainCheckoutUrl(
   termsAcceptedAt: string,
   origin: string,
 ): Promise<string> {
-  const back = `${origin}/c/${customerId}/site/${siteId}`;
+  const back = `${origin}/c/${customerId}/site/${siteId}/edit`;
   const session = await stripe<{ id: string; url: string }>("POST", "/checkout/sessions", {
     mode: "subscription",
     customer: await stripeCustomerFor(database, customerId, siteId),

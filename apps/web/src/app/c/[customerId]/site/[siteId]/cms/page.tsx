@@ -26,8 +26,8 @@ export default async function SiteContentPage({ params }: { params: Promise<{ cu
     <section className="cms">
       <div className="toolbar">
         <div className="toolbar-text">
-          <strong>Your content</strong>
-          <span className="muted">Products and services, blog posts, testimonials, questions and photos. Your site shows them; for design and layout, ask your AI webmaster in Website.</span>
+          <strong>Your pages &amp; photos</strong>
+          <span className="muted">The words and pictures on your site: products and services, blog posts, testimonials, questions and photos. Your site shows them; for design and layout, ask your AI webmaster in Website.</span>
         </div>
         <a className="chip" href={`/c/${customerId}/site/${site.id}/editor`} target="_blank" rel="noreferrer">
           New tab <Icon name="external" size={14} />
@@ -35,7 +35,7 @@ export default async function SiteContentPage({ params }: { params: Promise<{ cu
       </div>
       <div className="bezel bezel-fill">
         <div className="bezel-core">
-          <iframe src={`/c/${customerId}/site/${site.id}/editor`} title="Your content" className="cms-frame" />
+          <iframe src={`/c/${customerId}/site/${site.id}/editor`} title="Your pages and photos" className="cms-frame" />
         </div>
       </div>
     </section>

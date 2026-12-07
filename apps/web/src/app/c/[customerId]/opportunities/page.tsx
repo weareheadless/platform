@@ -60,7 +60,7 @@ export default async function WebsitePage({
     const kept = new URLSearchParams();
     for (const key of FORWARDED) if (query[key]) kept.set(key, query[key]!);
     const search = kept.toString();
-    redirect(`/c/${customerId}/site/${hosted.id}${search ? `?${search}` : ""}`);
+    redirect(`/c/${customerId}/site/${hosted.id}/edit${search ? `?${search}` : ""}`);
   }
 
   const [bindings, customer] = await Promise.all([

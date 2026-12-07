@@ -120,8 +120,8 @@ export async function clerkSessionArriving(): Promise<boolean> {
  * viewer somewhere that sends them back: the destination accepts exactly the state that chose it.
  */
 export function homeFor(session: Session): string {
-  if (session.role === "operator") return "/c/all/overview";
-  return session.customerId ? `/c/${session.customerId}/opportunities` : "/start";
+  if (session.role === "operator") return "/c/all/feed";
+  return session.customerId ? `/c/${session.customerId}/feed` : "/start";
 }
 
 /** A page calls this, not a wrapper around every query. */

@@ -36,6 +36,7 @@ export async function POST(request: Request): Promise<Response> {
       await answerIfUnanswered(database, site.id, "I couldn't finish building your pages. Your site is up with the sample pages; tell me about your business here and I'll pick it up.");
     }
     revalidatePath(`/c/${customerId}/site/${siteId}`);
+    revalidatePath(`/c/${customerId}/site/${siteId}/edit`);
     return Response.json({ built: true });
   }
   return Response.json({ built: false });

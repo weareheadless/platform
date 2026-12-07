@@ -20,7 +20,7 @@ import { answerIfUnanswered, webmasterTurn } from "@/lib/webmaster";
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
 
 /** The workspace of one site. Every action redirects back here, never to another site. */
-const sitePath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}`;
+const sitePath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}/edit`;
 
 /**
  * The site named in the URL, only when it belongs to this account. Every action that acts on a

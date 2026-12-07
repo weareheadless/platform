@@ -1,0 +1,87 @@
+import { listOpportunities, readBrief, type OpportunityRow } from "./crawlseo";
+import { readItems } from "./content";
+import type { D1Database } from "./d1";
+import { assembleFeed, type FeedEntry, type OpportunityBrief } from "./feed";
+import { readRatings, type RatingRow } from "./ratings";
+import { listResearchFindings, type ResearchFinding } from "./research";
+import { readPublishes } from "./site-publish";
+import { readFeedMessages } from "./submissions";
+import type { SiteRow } from "./sites";
+import { readBindings } from "./views";
+
+/**
+ * Reading the feed's sources for one site. Everything here is a read the screens already make;
+ * this only gathers them, so the page stays a page and `lib/feed.ts` stays pure.
+ */
+
+/** How many decisions get their brief read (a brief is one HTTP call each). The rest still show. */
+export const MAX_BRIEFS = 15;
+
+export type LoadedFeed = {
+  entries: FeedEntry[];
+  research: ResearchFinding[];
+  ratings: RatingRow[];
+  projectId: string | null;
+  researchSiteId: string | null;
+  /** Decisions whose brief was not read (over MAX_BRIEFS); their measured queries are absent. */
+  briefsSkipped: number;
+  researchNotConfigured: boolean;
+  crawlseoError: string | null;
+};
+
+export async function loadFeed(database: D1Database, customerId: string, site: SiteRow): Promise<LoadedFeed> {
+  const bindings = await readBindings(database, customerId);
+  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value ?? null;
+  const researchSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value ?? null;
+
+  const [items, researchList, ratings, messages, publishes] = await Promise.all([
+    readItems(database, { customerId, limit: 60 }),
+    researchSiteId ? listResearchFindings(researchSiteId, { limit: 30 }) : Promise.resolve({ total: 0, items: [], nextCursor: null, notConfigured: true }),
+    readRatings(database, site.id),
+    readFeedMessages(database, site),
+    readPublishes(database, site.id),
+  ]);
+
+  let opportunities: OpportunityRow[] = [];
+  let crawlseoError: string | null = null;
+  if (projectId) {
+    try {
+      const list = await listOpportunities(projectId, { limit: 40, status: "detected" });
+      opportunities = list.items.filter((row) => row.decisionReady);
+    } catch (error) {
+      crawlseoError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  // The brief is the only place the measured queries live; reading it enriches a decision's
+  // "why" and builds the Numbers entries. It is one call per decision, so only the first
+  // MAX_BRIEFS are read; every decision still appears, just without its numbers.
+  const withBrief = opportunities.slice(0, MAX_BRIEFS);
+  const settled = await Promise.allSettled(withBrief.map(async (opportunity): Promise<OpportunityBrief> => ({ opportunity, brief: await readBrief(projectId!, opportunity.id) })));
+  const briefs = settled
+    .filter((result): result is PromiseFulfilledResult<OpportunityBrief> => result.status === "fulfilled")
+    .map((result) => result.value);
+
+  const entries = assembleFeed({
+    customerId,
+    siteId: site.id,
+    items,
+    opportunities,
+    briefs,
+    research: researchList.items,
+    ratings,
+    messages,
+    publishes,
+  });
+
+  return {
+    entries,
+    research: researchList.items,
+    ratings,
+    projectId,
+    researchSiteId,
+    briefsSkipped: Math.max(0, opportunities.length - withBrief.length),
+    researchNotConfigured: researchList.notConfigured,
+    crawlseoError,
+  };
+}
