@@ -68,14 +68,14 @@ const areaTitle = area ? `${areaBasis}: ${area.sourceCurrency} ${formatNumber(ar
 const areaRelation =
 	area && areaFresh && area.comparisonPct !== null
 		? Math.abs(area.comparisonPct) < 0.05
-			? locale === "es" ? "igual a la mediana del destino" : "level with the town median"
+			? locale === "es" ? `igual a la mediana de ${item.town}` : `level with the ${item.town} median`
 			: area.comparisonPct > 0
 				? locale === "es"
-					? `${formatNumber(area.comparisonPct, locale, 1)}% sobre la mediana del destino`
-					: `${formatNumber(area.comparisonPct, locale, 1)}% above the town median`
+					? `${formatNumber(area.comparisonPct, locale, 1)}% sobre la mediana de ${item.town}`
+					: `${formatNumber(area.comparisonPct, locale, 1)}% above the ${item.town} median`
 				: locale === "es"
-					? `${formatNumber(-area.comparisonPct, locale, 1)}% bajo la mediana del destino`
-					: `${formatNumber(-area.comparisonPct, locale, 1)}% below the town median`
+					? `${formatNumber(-area.comparisonPct, locale, 1)}% bajo la mediana de ${item.town}`
+					: `${formatNumber(-area.comparisonPct, locale, 1)}% below the ${item.town} median`
 		: null;
 
 const photos = listingPhotos(item, 8);
@@ -89,7 +89,8 @@ const sourceSize = item.sizeMin !== null
 	: null;
 const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.bedsMax !== item.bedsMin ? `–${item.bedsMax}` : ""}` : null;
 const delivery = deliveryText(item.delivery, item.deliveryDate, locale);
-const description = showProse && item.summary && !/appreciat|\bbest\b/i.test(item.summary) ? item.summary : null;
+const imageCopy = new Set([item.cover, ...item.gallery].map((media) => (media?.alt ?? media?.caption ?? '').trim().toLowerCase()).filter(Boolean));
+const description = showProse && item.summary && !imageCopy.has(item.summary.trim().toLowerCase()) && !/appreciat|\bbest\b/i.test(item.summary) ? item.summary : null;
 const signals = data.signals.filter((signal) => signal.listingSourceId === item.sourceId).slice(0, 3);
 const priceDeltas = signals.flatMap((signal) =>
 	signal.deltas
@@ -288,17 +289,16 @@ if (view.amount !== null && item.currency) {
 						{construction.map((entry) => (
 							<div class="ca-construction__row">
 								<span class="ca-mono">{formatDate(entry.date, locale)}</span>
-								{showProse && <span class="ca-mono">{entry.caption}</span>}
 							</div>
 						))}
 					</div>
 				</article>
 			)}
-			{item.amenities.length > 0 && (
+			{item.amenities.filter(Boolean).length > 0 && (
 				<article class="ca-listing-block" data-amenities>
 					<h2 class="ca-h3">{t.listing.amenities}</h2>
 					<div class="ca-chips">
-						{item.amenities.map((amenity) => <span class="ca-chip">{amenityLabel(amenity, locale)}</span>)}
+						{item.amenities.filter(Boolean).map((amenity) => <span class="ca-chip">{amenityLabel(amenity, locale)}</span>)}
 					</div>
 				</article>
 			)}

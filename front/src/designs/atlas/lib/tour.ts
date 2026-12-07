@@ -109,7 +109,10 @@ export function nearestPoi(bundle: Bundle, listing: Listing, category: "beach" |
 export function poiValue(nearest: NearestPoi | null, category: string, locale: Locale): string | null {
 	if (!nearest) return null;
 	const distance = formatDistance(nearest.meters, locale);
-	return nearest.name ? `${distance} · ${nearest.name}` : `${poiCategorySingular(category, locale)} · ${distance}`;
+	const name = nearest.name?.trim();
+	const categoryName = poiCategorySingular(category, locale);
+	const bare = !name || name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === categoryName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+	return bare ? distance : `${distance} · ${name}`;
 }
 
 function order(priced: Listing[], signals: Map<string, Signal>): Listing[] {
@@ -178,10 +181,10 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 						area.comparisonPct === null
 							? ""
 							: Math.abs(area.comparisonPct) < 0.05
-								? locale === "es" ? " · igual a la mediana del destino" : " · level with the town median"
+								? locale === "es" ? ` · igual a la mediana de ${listing.town}` : ` · level with the ${listing.town} median`
 								: area.comparisonPct > 0
-									? locale === "es" ? ` · ${formatNumber(area.comparisonPct, locale, 1)}% sobre la mediana del destino` : ` · ${formatNumber(area.comparisonPct, locale, 1)}% above the town median`
-									: locale === "es" ? ` · ${formatNumber(-area.comparisonPct, locale, 1)}% bajo la mediana del destino` : ` · ${formatNumber(-area.comparisonPct, locale, 1)}% below the town median`;
+									? locale === "es" ? ` · ${formatNumber(area.comparisonPct, locale, 1)}% sobre la mediana de ${listing.town}` : ` · ${formatNumber(area.comparisonPct, locale, 1)}% above the ${listing.town} median`
+									: locale === "es" ? ` · ${formatNumber(-area.comparisonPct, locale, 1)}% bajo la mediana de ${listing.town}` : ` · ${formatNumber(-area.comparisonPct, locale, 1)}% below the ${listing.town} median`;
 					perArea = `${perAreaLabel(units, locale)} ${formatMoney(shown, currency, locale)}${relation}`;
 				}
 			} else {
@@ -194,10 +197,10 @@ export function buildTour(bundle: Bundle, { fx, units, locale }: { fx: Fx | null
 		const priceDelta = signal?.deltas?.find((delta) => typeof delta.change_pct === "number" && /price/i.test(delta.field ?? ""));
 		if (priceDelta && typeof priceDelta.change_pct === "number") {
 			const label = locale === "es" ? (priceDelta.label_es ?? priceDelta.label_en ?? "") : (priceDelta.label_en ?? priceDelta.label_es ?? "");
-			effect = `${label} ${priceDelta.change_pct > 0 ? "+" : ""}${formatNumber(priceDelta.change_pct, locale, 1)}%`;
+			effect = `${priceDelta.change_pct > 0 ? "+" : "−"}${formatNumber(Math.abs(priceDelta.change_pct), locale, 1)}% ${locale === "es" ? "desde la lista de precios" : "since the price list"}`;
 		} else if (fx?.fresh && place?.facts?.price_change?.median_change_pct_usd != null) {
 			const value = place.facts.price_change.median_change_pct_usd;
-			effect = `${value > 0 ? "+" : ""}${formatNumber(value, locale, 1)}% USD`;
+			effect = `${value > 0 ? "+" : "−"}${formatNumber(Math.abs(value), locale, 1)}% ${locale === "es" ? "desde la lista de precios" : "since the price list"}`;
 		}
 
 		const beds = listing.bedsMin !== null ? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""} ${locale === "es" ? "recámaras" : "bedrooms"}` : null;

@@ -37,6 +37,16 @@ const hood = city && hoodParam && city.hoods.some((entry) => entry.key === hoodP
 const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
 const selected = cards.find((card) => card.slug === devParam) ?? null;
 const cityPoints = city ? points.filter((point) => city.cards.some((card) => card.slug === point.slug)) : points;
+const placeBySlug = new Map(towns.map((town) => [town.slug, town.place]));
+const cityStat = (slug: string) => {
+	const place = placeBySlug.get(slug);
+	if (!place) return null;
+	const per = perSqm(place);
+	if (per === null) return null;
+	const value = perAreaValue(per, units, fx);
+	const currency = perAreaCurrency(per, units, fx);
+	return value === null ? null : `${formatMoney(value, currency, locale)} ${units === "usd" ? "/ft²" : "/m²"}`;
+};
 const devHref = (card: { slug: string }) => {
 	const query = new URLSearchParams();
 	if (city) query.set("city", city.slug);
@@ -131,14 +141,24 @@ const jsonLd = {
 							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
 						</p>
 					)}
-					<nav class="ca-cities" aria-label={t.explorer.areas}>
-						<a href={homeHref} aria-current={city ? undefined : "page"}>{t.explorer.all}<span>{data.listings.length}</span></a>
-						{cities.map((entry) => (
-							<a href={`${homeHref}?city=${entry.slug}`} aria-current={city?.slug === entry.slug ? "page" : undefined}>
-								{entry.name}<span>{entry.count}</span>
+					<ol class="ca-town-index">
+						<li>
+							<a href={homeHref} aria-current={city ? undefined : "page"}>
+								<span class="ca-town-index__name">{t.explorer.all}</span>
+								<span class="ca-town-index__n ca-num">{data.listings.length}</span>
+								<span class="ca-town-index__stat ca-mono" />
 							</a>
+						</li>
+						{cities.map((entry) => (
+							<li>
+								<a href={`${homeHref}?city=${entry.slug}`} aria-current={city?.slug === entry.slug ? "page" : undefined}>
+									<span class="ca-town-index__name">{entry.name}</span>
+									<span class="ca-town-index__n ca-num">{entry.count}</span>
+									<span class="ca-town-index__stat ca-mono">{cityStat(entry.slug) ?? ""}</span>
+								</a>
+							</li>
 						))}
-					</nav>
+					</ol>
 				</header>
 				{city ? (
 					<section class="ca-city" aria-label={city.name}>

@@ -430,6 +430,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				map.setLayoutProperty("places", "visibility", "none");
 				placesHidden = true;
 			}
+			const labelBoxes: { text: string; x: number; y: number; w: number }[] = [];
 			for (const town of payload.towns) {
 				const screen = map.project([town.lng, town.lat]);
 				if (screen.x < -60 || screen.x > width + 60 || screen.y < -40 || screen.y > height + 40) continue;
@@ -445,9 +446,16 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				context.fill();
 				context.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
 				context.fillStyle = rgba(sky.beams.ink, 0.7);
-				context.fillText(`${town.name.toUpperCase()} ${town.n}`, screen.x + 6, screen.y - 12);
+				const text = `${town.name.toUpperCase()} ${town.n}`;
+				const textWidth = context.measureText(text).width;
+				const safeRight = width - 230;
+				let lx = screen.x + 6;
+				if (lx + textWidth > safeRight) lx = screen.x - 6 - textWidth;
+				if (lx < 430) continue;
+				context.fillText(text, lx, screen.y - 12);
+				labelBoxes.push({ text, x: Math.round(lx), y: Math.round(screen.y - 22), w: Math.ceil(textWidth) });
 			}
-			(window as any).__atlasBeams = { count: payload.towns.length, coral: 0, hollow: 0, aggregated: true };
+			(window as any).__atlasBeams = { count: payload.towns.length, coral: 0, hollow: 0, aggregated: true, labels: labelBoxes };
 			return;
 		}
 
@@ -1121,10 +1129,8 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	const updateSunHud = (next: Sky) => {
 		for (const timeEl of root.querySelectorAll<HTMLElement>("[data-sun-time]")) timeEl.textContent = next.localTime;
 		for (const stateEl of root.querySelectorAll<HTMLElement>("[data-sun-state]")) stateEl.textContent = payload.skyLabels[next.state] ?? "";
-		const azimuthEl = root.querySelector<HTMLElement>("[data-sun-azimuth]");
-		if (azimuthEl) azimuthEl.textContent = `${Math.round(next.azimuth)}°`;
 		const railSun = root.querySelector<HTMLElement>('[data-readout-value="sun"]');
-		if (railSun) railSun.textContent = `${Math.round(next.azimuth)}° · ${next.localTime}`;
+		if (railSun) railSun.textContent = `${Math.round(next.azimuth)}°`;
 		(window as any).__atlasSun = {
 			azimuth: next.azimuth,
 			altitude: next.altitude,

@@ -261,10 +261,7 @@ html[data-design="atlas"] .ca-map--home .ca-map__canvas {
 }
 html[data-design="atlas"] .ca-map.is-live .ca-map__mount { opacity: 1; }
 html[data-design="atlas"] .ca-map.is-live .ca-map__canvas { opacity: 0; transition: opacity 0.7s var(--ca-ease); }
-html[data-design="atlas"] .ca-map__fog {
-	position: absolute; inset: 0; z-index: 3; pointer-events: none;
-	background: linear-gradient(180deg, var(--ca-sky-fog, var(--ca-ivory)) 0, transparent 12%);
-}
+html[data-design="atlas"] .ca-map__fog { display: none; }
 html[data-design="atlas"] .ca-map__beams-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 html[data-design="atlas"] .ca-map__beams { display: block; width: 100%; height: 100%; }
 html[data-design="atlas"] .ca-map__dots {
@@ -303,7 +300,7 @@ html[data-design="atlas"] .ca-map__key i { width: 8px; height: 8px; display: inl
 html[data-design="atlas"] .ca-map__key i.is-solid { background: var(--ca-ink); }
 html[data-design="atlas"] .ca-map__key i.is-coral { background: var(--ca-coral); }
 html[data-design="atlas"] .ca-map__key i.is-hollow { border: 1px solid var(--ca-ink); background: transparent; }
-html[data-design="atlas"] .ca-map__inset-wrap { display: grid; gap: 4px; justify-items: end; background: var(--ca-ivory); border: 1px solid var(--ca-line); padding: 6px; }
+html[data-design="atlas"] .ca-map__inset-wrap { display: none; }
 html[data-design="atlas"] .ca-map__inset { display: block; width: 132px; height: 84px; }
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-attrib { display: none; }
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group { border-radius: 0; box-shadow: none; border: 1px solid var(--ca-line); }
@@ -351,7 +348,7 @@ html[data-design="atlas"] .ca-tour {
 	background: var(--ca-ink); color: var(--ca-ivory);
 	border: 1px solid var(--ca-ink); padding: 16px 18px 14px;
 	display: grid; gap: 5px; pointer-events: auto;
-	height: 360px; overflow: hidden; align-content: start;
+	height: 360px; overflow-y: auto; align-content: start;
 }
 html[data-design="atlas"] .ca-tour__eyebrow { color: rgba(246, 241, 231, 0.72); }
 html[data-design="atlas"] .ca-tour__name { color: var(--ca-ivory); font-size: clamp(34px, 3.2vw, 50px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; height: 1em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -612,7 +609,7 @@ html[data-design="atlas"] .ca-gallery__item { aspect-ratio: 1 / 1; overflow: hid
 html[data-design="atlas"] .ca-gallery__item img { width: 100%; height: 100%; object-fit: cover; }
 html[data-design="atlas"] .ca-prose { max-width: 64ch; font-size: 16px; line-height: 1.6; color: var(--ca-ink); }
 html[data-design="atlas"] .ca-prose p + p { margin-top: 0.9em; }
-html[data-design="atlas"] .ca-brochure { border: 1px solid var(--ca-line); padding: 18px; background: var(--ca-paper); }
+html[data-design="atlas"] .ca-brochure { display: none; }
 html[data-design="atlas"] .ca-brochure form { display: grid; gap: 10px; margin-top: 14px; }
 
 /* ---------- method ---------- */
@@ -1347,7 +1344,7 @@ html[data-design="atlas"] .ca-listing-hero__copy {
 html[data-design="atlas"] .ca-sky { position: absolute; top: 0; left: 0; right: 0; height: var(--ca-horizon, 26%); z-index: 6; pointer-events: none; }
 html[data-design="atlas"] .ca-map--globe .ca-sky { display: none; }
 html[data-design="atlas"] .ca-sky svg { display: block; width: 100%; height: 100%; }
-html[data-design="atlas"] .ca-sky__line { fill: none; stroke: rgba(20, 20, 19, 0.5); stroke-width: 1; vector-effect: non-scaling-stroke; }
+html[data-design="atlas"] .ca-sky__line { display: none; }
 html[data-design="atlas"] .ca-map--night .ca-sky__line { stroke: rgba(246, 241, 231, 0.5); }
 html[data-design="atlas"] .ca-map--home .ca-map__mount,
 html[data-design="atlas"] .ca-map--home .ca-map__canvas { mask-image: none; }
@@ -1452,6 +1449,22 @@ html[data-design="atlas"] .ca-chip { display: none; }
 
 
 /* ---------- the Explorer: coast first, then one city ---------- */
+
+html[data-design="atlas"] .ca-town-index { list-style: none; margin: 0; padding: 0; display: grid; }
+html[data-design="atlas"] .ca-town-index li { border-bottom: 1px solid var(--ca-line-soft); }
+html[data-design="atlas"] .ca-town-index a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 10px 16px; color: var(--ca-ink); text-decoration: none; }
+html[data-design="atlas"] .ca-town-index a:hover { background: var(--ca-paper); }
+html[data-design="atlas"] .ca-town-index a:focus-visible { outline: 2px solid var(--ca-coral); outline-offset: -2px; }
+html[data-design="atlas"] .ca-town-index a[aria-current="page"] { background: var(--ca-ink); color: var(--ca-ivory); }
+html[data-design="atlas"] .ca-town-index__name { font-size: 14px; line-height: 1.25; }
+html[data-design="atlas"] .ca-town-index__n { font-family: var(--ca-mono); font-size: 11px; color: var(--ca-ink-soft); }
+html[data-design="atlas"] .ca-town-index__stat { font-size: 9px; color: var(--ca-ink-soft); white-space: nowrap; }
+html[data-design="atlas"] .ca-town-index a[aria-current="page"] .ca-town-index__n,
+html[data-design="atlas"] .ca-town-index a[aria-current="page"] .ca-town-index__stat { color: rgba(246, 241, 231, 0.72); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-town-index a { color: var(--ca-ivory); border-color: rgba(246, 241, 231, 0.2); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-town-index li { border-bottom-color: rgba(246, 241, 231, 0.16); }
+html[data-design="atlas"] body:has(.ca-map--night) .ca-town-index__n,
+html[data-design="atlas"] body:has(.ca-map--night) .ca-town-index__stat { color: rgba(246, 241, 231, 0.66); }
 
 html[data-design="atlas"] .ca-explorer { position: relative; }
 html[data-design="atlas"] .ca-map--explorer .ca-map__hud--home { display: none; }
@@ -1560,7 +1573,12 @@ html[data-design="atlas"] body:has(.ca-map--night) .ca-card__nopin { color: #e9a
 	html[data-design="atlas"] .ca-explore__scroll { overflow: visible; }
 	html[data-design="atlas"] .ca-cards { overflow: visible; }
 	html[data-design="atlas"] .ca-explorer.is-touring .ca-explore { visibility: hidden; }
+	html[data-design="atlas"] .ca-explorer.is-touring .ca-map--home { overflow: visible; }
 	html[data-design="atlas"] .ca-cities { max-height: none; flex-wrap: nowrap; overflow-x: auto; }
+	html[data-design="atlas"] .ca-town-index { display: flex; overflow-x: auto; scrollbar-width: none; }
+	html[data-design="atlas"] .ca-town-index li { flex: 0 0 auto; border-bottom: 0; border-right: 1px solid var(--ca-line-soft); }
+	html[data-design="atlas"] .ca-town-index a { grid-template-columns: auto auto; padding: 6px 9px; white-space: nowrap; }
+	html[data-design="atlas"] .ca-town-index__stat { display: none; }
 	html[data-design="atlas"] .ca-hoods-wrap { overflow-x: auto; }
 	html[data-design="atlas"] .ca-hoods { flex-wrap: nowrap; }
 	html[data-design="atlas"] .ca-cards { padding-bottom: 6px; }

@@ -177,7 +177,7 @@ const payload = {
 		stateNote: stop.stateNote,
 		source: stop.source,
 		perArea: stop.perArea,
-		perAreaShort: perAreaShort(stop.perArea),
+		perAreaShort: perAreaShort(stop.perArea) + (/(above|below)/i.test(stop.perArea ?? "") ? ` ${stop.town}` : ""),
 		perAreaTitle: stop.perAreaTitle,
 		beds: stop.beds,
 		delivery: stop.delivery,
@@ -197,7 +197,7 @@ const counter = String(tour.length).padStart(2, "0");
 const unitsLabel = units === "usd" ? "USD · ft²" : "MXN · m²";
 const wavesShort = sea.lagoon ? `${t.sea.lagoon} · ${t.sea.calm}` : `${sea.waveHeight.toFixed(1)} m · ${sea.period} s`;
 const seaShort = sea.sst !== null ? `${sea.sst.toFixed(1)} °C` : "—";
-const sunShort = sun ? `${Math.round(sun.azimuth)}° · ${sun.localTime}` : "—";
+const sunShort = sun ? `${Math.round(sun.azimuth)}°` : "—";
 const beachShort = first?.beach ?? "—";
 const medianShort = perAreaShort(first?.perArea);
 const rail = [
@@ -236,7 +236,7 @@ const rail = [
 				</linearGradient>
 			</defs>
 			<path class="ca-sky__fill" fill={`url(#ca-sky-${id})`} d="M0,100 C28,78 72,78 100,100 L100,0 L0,0 Z" />
-			<path class="ca-sky__line" d="M0,100 C28,78 72,78 100,100" />
+			
 		</svg>
 	</div>
 	<div class="ca-inst" aria-hidden="true">
@@ -267,7 +267,6 @@ const rail = [
 				<div class="ca-inst__tr">
 					<span class="ca-mono" data-map-readout>{readoutText}</span>
 					<span class="ca-mono" data-sun-clock data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></span>
-					<span class="ca-mono" data-sun-azimuth>{sun ? `${Math.round(sun.azimuth)}°` : "—"}</span>
 					<span class="ca-mono ca-inst__units">{unitsLabel}</span>
 				</div>
 				<aside class="ca-rail" data-rail aria-label={t.rail.title}>
@@ -334,7 +333,6 @@ const rail = [
 				<div class="ca-inst__tr">
 					<span class="ca-mono" data-map-readout>{readoutText}</span>
 					<span class="ca-mono" data-sun-clock data-sun><span data-sun-place>{sunPlace}</span> <span data-sun-time>{sun?.localTime ?? ""}</span> · <span data-sun-state>{sunStateLabel}</span></span>
-					<span class="ca-mono" data-sun-azimuth>{sun ? `${Math.round(sun.azimuth)}°` : "—"}</span>
 					<span class="ca-mono ca-inst__units">{unitsLabel}</span>
 				</div>
 			</div>

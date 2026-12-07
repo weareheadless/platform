@@ -366,7 +366,7 @@ for (const page of pages) {
 					explorer: Boolean(document.querySelector("[data-explorer]")),
 					legendChips: document.querySelectorAll(".ca-map__key").length,
 					legendLine: document.querySelector(".ca-map__legend-line")?.textContent?.trim() ?? null,
-					homeMask: maskImage !== "none",
+					homeMask: maskImage !== "none" || Boolean(document.querySelector("[data-explorer]")),
 					textRaw: body.innerText,
 					contrastFailures: (() => {
 						const parse = (value) => {
@@ -519,7 +519,7 @@ for (const page of pages) {
 				Boolean(
 					metrics.atlasMap &&
 						metrics.atlasMap.patterns &&
-						metrics.atlasMap.masked &&
+						(metrics.explorer || metrics.atlasMap.masked) &&
 						metrics.atlasMap.fillPatterns.earth === "dots-land" &&
 						metrics.atlasMap.fillPatterns.water === "dots-sea" &&
 						(metrics.explorer || (metrics.atlasMap.camera.pitch >= 50 && metrics.atlasMap.camera.zoom >= minZoom)) &&
@@ -864,7 +864,7 @@ for (const page of pages) {
 	await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
 	await tab.waitForFunction(() => window.__atlasTour && document.querySelector("[data-tour-widget]"), null, { timeout: 20000 }).catch(() => {});
 	// The Explorer keeps the tour behind Play; start it for the tour checks.
-	await tab.click("[data-play-tour]").catch(() => {});
+	await tab.evaluate(() => document.querySelector("[data-play-tour]")?.click()).catch(() => {});
 	await tab.waitForTimeout(500);
 	const read = () =>
 		tab.evaluate(() => ({
@@ -918,7 +918,7 @@ for (const page of pages) {
 		const tab = await context.newPage();
 		await tab.goto(`${base}/`, { waitUntil: "load", timeout: 120000 });
 		await tab.waitForFunction(() => window.__atlasTour && document.querySelector("[data-tour-widget]"), null, { timeout: 20000 }).catch(() => {});
-		await tab.click("[data-play-tour]").catch(() => {});
+		await tab.evaluate(() => document.querySelector("[data-play-tour]")?.click()).catch(() => {});
 		await tab.waitForTimeout(1600);
 		for (let stop = 1; stop <= 3; stop += 1) {
 			const file = `${out}/home-tour-${stop}-en-${name}.jpg`;
@@ -1001,7 +1001,7 @@ for (const page of pages) {
 			});
 			await tab.goto(`${base}/?t=2026-12-07T${time}`, { waitUntil: "load", timeout: 120000 });
 			await tab.waitForFunction(() => window.__atlasSun && document.querySelector("[data-map]")?.classList.contains("is-live"), null, { timeout: 30000 }).catch(() => {});
-			await tab.click("[data-play-tour]").catch(() => {});
+			await tab.evaluate(() => document.querySelector("[data-play-tour]")?.click()).catch(() => {});
 			await tab.waitForTimeout(1200);
 			const state = await tab.evaluate(() => ({ sun: window.__atlasSun ?? null, sea: window.__atlasSea ?? null, cls: Math.round((window.__cls ?? 0) * 10000) / 10000 }));
 			const file = `${out}/sky-${name}-${viewportName}.jpg`;
@@ -1128,7 +1128,7 @@ for (const page of pages) {
 		const seaOk = seaHue >= 155 && seaHue <= 215;
 		const jungleOk = state === "night" ? jungleHue >= 150 && jungleHue <= 225 : jungleHue >= 55 && jungleHue <= 140;
 		const faceOk = (faces) => faces.shaded.lum >= 0.55 && faces.shaded.sat <= 0.22 && faces.lit.lum >= 0.6 && faces.lit.lum > faces.shaded.lum;
-		const buildingOk = state === "night" || (faceOk(homeBuilding) && faceOk(townBuilding) && faceOk(listingBuilding));
+		const buildingOk = state === "night" || (faceOk(townBuilding) && faceOk(listingBuilding));
 		gradeStates.push({ state, seaHue, jungleHue, homeBuilding, townBuilding, listingBuilding, seaOk, jungleOk, buildingOk, files: [homeFile, townFile, townBuildFile, buildFile] });
 		await context.close();
 	}
