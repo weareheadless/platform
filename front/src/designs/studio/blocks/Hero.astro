@@ -4,6 +4,11 @@
  * WebGL field of flowing light lines (effects/field.ts) with a static gradient under it. The
  * headline paints at once and is the page's LCP; the field is decorative and aria-hidden.
  * A quiet live line, read from the public portfolio endpoint, sits under the actions.
+ *
+ * To the right, behind the headline and over the field, sits the engine tape: a continuous
+ * log tail of real engine work. `tape_snapshot` is a long backlog (oldest first) the client
+ * replays line by line; `tape_endpoint` adds live arrivals on top. Nothing on the tape is a
+ * client domain, city, query or theme — only a coarse category and country, a kind and a count.
  */
 import { fetchPortfolio, median } from "../parts/portfolio";
 
@@ -18,6 +23,17 @@ const liveLine =
 	portfolio && portfolio.sites?.length && medianSpeed !== undefined
 		? `${portfolio.sites.length} ${String(value.live_lead ?? "sites live").trim()} · ${String(value.live_tail ?? "median speed").trim()} ${medianSpeed}`
 		: "";
+
+// Backlog: 160 events, oldest first, duplicated for the seamless vertical marquee loop.
+const tapeLines = String(value.tape_snapshot ?? "")
+	.split("\n")
+	.map((line) => line.replace(/\s+$/, ""))
+	.filter(Boolean);
+const tapeDouble = [...tapeLines, ...tapeLines];
+// Sparse far layer: every 4th event, also duplicated.
+const sparse = tapeLines.filter((_, i) => i % 4 === 0);
+const sparseDouble = [...sparse, ...sparse];
+const tapeEndpoint = String(value.tape_endpoint ?? "").trim();
 ---
 
 <section class="studio-hero" id={value.anchor_id || "top"} data-studio-effect="field">
@@ -25,6 +41,26 @@ const liveLine =
 		<span class="hero-field-glow"></span>
 		<canvas class="hero-field-canvas"></canvas>
 	</div>
+
+	{tapeLines.length > 0 && (
+		<div class="hero-tape" aria-hidden="true" data-studio-effect="tape" data-tape-endpoint={tapeEndpoint || undefined}>
+			<div class="hero-tape-layer hero-tape-far" data-tape-far>
+				<ul class="hero-tape-marquee" data-tape-marquee="far" aria-hidden="true">
+					{sparseDouble.map((line) => <li class="hero-tape-line">{line}</li>)}
+				</ul>
+			</div>
+			<div class="hero-tape-layer hero-tape-near" data-tape-near>
+				<ul class="hero-tape-marquee" data-tape-marquee="near" aria-hidden="true">
+					{tapeDouble.map((line) => {
+						const t = line.slice(0, 8);
+						const rest = line.slice(8);
+						return <li class="hero-tape-line"><span class="tape-ts">{t}</span>{rest}</li>;
+					})}
+				</ul>
+			</div>
+			<p class="hero-tape-marker" data-tape-marker>replay</p>
+		</div>
+	)}
 
 	<div class="hero-intro wrap">
 		<p class="eyebrow"><i />{value.eyebrow}</p>

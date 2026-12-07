@@ -2702,7 +2702,7 @@ html[data-design="studio"] .studio .hero-field-canvas{
   transition: opacity 1.2s ease;
 }
 html[data-design="studio"] .studio .studio-hero.is-live .hero-field-canvas{ opacity: 1; }
-html[data-design="studio"] .studio .hero-intro{ position: relative; z-index: 1; }
+html[data-design="studio"] .studio .hero-intro{ position: relative; z-index: 3; }
 html[data-design="studio"] .studio .hero-title{
   font-size: clamp(44px, 10vw, 168px);
   line-height: 0.98;
@@ -2715,6 +2715,7 @@ html[data-design="studio"] .studio .hero-intro .lede{
   line-height: 1.7;
   max-width: 580px;
 }
+html[data-design="studio"] .studio .hero-intro .actions{ max-width: 580px; }
 html[data-design="studio"] .studio .hero-live{
   display: inline-flex;
   align-items: center;
@@ -2732,6 +2733,127 @@ html[data-design="studio"] .studio .hero-live i{
   border-radius: 50%;
   background: #22e6f0;
   box-shadow: 0 0 9px #22e6f0cc;
+}
+
+/* --- the engine tape: full-height dual-layer perspective log tail, right column --- */
+html[data-design="studio"] .studio .hero-tape{
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  width: min(50vw, 820px);
+  pointer-events: none;
+  overflow: hidden;
+  font-family: var(--font-studio-mono), monospace;
+  white-space: pre;
+  text-align: left;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 90%, transparent 100%);
+}
+html[data-design="studio"] .studio .hero-tape-layer{
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 12%, rgba(0,0,0,.55) 38%, #000 62%);
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 12%, rgba(0,0,0,.55) 38%, #000 62%);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  will-change: transform;
+  overflow: hidden;
+}
+/* --- far layer (sparse whisper, every 4th event only) --- */
+html[data-design="studio"] .studio .hero-tape-far{
+  z-index: 1;
+  color: rgba(232, 236, 244, 0.09);
+  font-size: 10px;
+  line-height: 22px;
+  transform-origin: right center;
+  transform: perspective(1400px) rotateY(-9deg) translateZ(-40px);
+  right: -40px; /* shifted right, clips into the mask */
+}
+html[data-design="studio"] .studio .hero-tape-far .hero-tape-marquee{
+  animation: tape-scroll-far 300s linear infinite;
+  will-change: transform;
+}
+/* --- near layer (primary readable layer) --- */
+html[data-design="studio"] .studio .hero-tape-near{
+  z-index: 2;
+  color: rgba(232, 236, 244, 0.34);
+  font-size: 12px;
+  line-height: 24px !important;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  transform-origin: right center;
+  transform: perspective(1400px) rotateY(-5deg);
+}
+html[data-design="studio"] .studio .hero-tape-near .hero-tape-line:first-child{ color: rgba(232, 236, 244, 0.6); }
+html[data-design="studio"] .studio .hero-tape-near .hero-tape-marquee{
+  animation: tape-scroll-near 180s linear infinite;
+  will-change: transform;
+}
+@keyframes tape-scroll-far{
+  from{ transform: translate3d(0, 0, 0); }
+  to{ transform: translate3d(0, -50%, 0); }
+}
+@keyframes tape-scroll-near{
+  from{ transform: translate3d(0, 0, 0); }
+  to{ transform: translate3d(0, -50%, 0); }
+}
+html[data-design="studio"] .studio .hero-tape-marquee{
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 100%;
+}
+html[data-design="studio"] .studio .hero-tape-line{
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 4vw 0 0;
+}
+html[data-design="studio"] .studio .hero-tape-near .hero-tape-line{ line-height: 24px !important; }
+html[data-design="studio"] .studio .hero-tape-far .hero-tape-line{ line-height: 22px !important; }
+html[data-design="studio"] .studio .hero-tape-line.is-live{ color: #22e6f0; }
+html[data-design="studio"] .studio .hero-tape-near .tape-ts{ opacity: 0.7; }
+html[data-design="studio"] .studio [data-tape-new]{
+  color: #22e6f0;
+  font-size: 9px;
+  margin-left: 5px;
+}
+/* Paused state: static */
+html[data-design="studio"] .studio .hero-tape.is-paused .hero-tape-marquee,
+html[data-design="studio"] .studio .hero-tape.is-paused .hero-tape-far{
+  animation: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+/* Reduced motion: static, no blur, no perspective */
+@media (prefers-reduced-motion: reduce){
+  html[data-design="studio"] .studio .hero-tape .hero-tape-marquee{ animation: none !important; }
+  html[data-design="studio"] .studio .hero-tape .hero-tape-far{ filter: none !important; transform: none !important; }
+  html[data-design="studio"] .studio .hero-tape .hero-tape-near{ transform: none !important; }
+}
+/* --- honesty marker, bottom-right of hero --- */
+html[data-design="studio"] .studio .hero-tape-marker{
+  position: absolute;
+  z-index: 3;
+  bottom: 24px;
+  right: calc(4vw + 4px);
+  margin: 0;
+  font-family: var(--font-studio-mono), monospace;
+  font-size: 9px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: rgba(232, 236, 244, 0.3);
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 899px){
+  html[data-design="studio"] .studio .hero-tape{ display: none; }
 }
 
 /* --- roomier sections and the display headline --- */
@@ -3506,3 +3628,4 @@ html[data-design="studio"] .studio .close-inner small{
     border-color: #22e6f0;
   }
 }
+

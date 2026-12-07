@@ -11,6 +11,7 @@ const mounted = new WeakSet<Element>();
 
 const loaders: Record<string, () => Promise<{ default: (host: HTMLElement) => unknown }>> = {
 	field: () => import("./effects/field"),
+	tape: () => import("./effects/tape"),
 	work: () => import("./effects/work"),
 	plans: () => import("./effects/plans"),
 	method: () => import("./effects/method"),

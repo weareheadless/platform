@@ -70,6 +70,21 @@
 						"type": "string"
 					},
 					{
+						"slug": "tape_snapshot",
+						"label": "Engine tape: one event per line, newest first (rendered without JavaScript)",
+						"type": "text"
+					},
+					{
+						"slug": "tape_header",
+						"label": "Engine tape: header line (e.g. ENGINE TAPE · LAST 24H · UPDATED 10:42:17)",
+						"type": "string"
+					},
+					{
+						"slug": "tape_endpoint",
+						"label": "Engine tape: JSON endpoint the client polls (leave empty to show only the snapshot)",
+						"type": "url"
+					},
+					{
 						"slug": "anchor_id",
 						"label": "Section ID (lowercase, for links like /#top)",
 						"type": "string",
