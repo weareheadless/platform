@@ -294,7 +294,7 @@ function cameraFor(payload: MapPayload, phone: boolean) {
 	if (payload.explorer) {
 		if (payload.explorer.dev) return { center: payload.explorer.dev, zoom: phone ? 14.4 : 15, pitch: phone ? 64 : 70, bearing: -12 };
 		if (payload.explorer.city?.center) return { center: payload.explorer.city.center, zoom: phone ? 12.6 : 13, pitch: phone ? 60 : 66, bearing: -12 };
-		return { center: (home ? [home.lng, home.lat] : [-87.35, 20.24]) as [number, number], zoom: 6.4, pitch: phone ? 64 : 68, bearing: 0 };
+		return { center: (home ? [home.lng - 0.06, home.lat - 0.08] : [-87.35, 20.24]) as [number, number], zoom: 9.4, pitch: phone ? 66 : 67, bearing: -18 };
 	}
 	// The opening overview: the whole Riviera, where the globe projection is visible.
 	if (payload.zoom !== null && payload.zoom <= 10) {
@@ -930,7 +930,11 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			markTimeline();
 			writeHash();
 			const camera = { center: [stop.lng, stop.lat] as [number, number], zoom: phone ? 13.8 : 14.2, pitch: phone ? 66 : 70, bearing: -12 + (index % 5) * 3, ...(phone ? { offset: [0, -130] as [number, number] } : {}) };
-			if (fly && !reduced && !saveData) {
+			const zoomDelta = Math.abs(camera.zoom - map.getZoom());
+			if (fly && !reduced && !saveData && zoomDelta > 5) {
+				map.jumpTo(camera);
+				scan();
+			} else if (fly && !reduced && !saveData) {
 				flying = true;
 				map.flyTo({ ...camera, duration: 2200, curve: 1.55, speed: 0.75, essential: true });
 				window.setTimeout(scan, 2300);
@@ -1037,7 +1041,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		(window as any).__atlasTourStart = () => {
 			userPaused = false;
 			setPlaying(true);
-			goTo(index, true);
+			// From the coast, Play is a cut: the zoom delta is large and the flight would load
+			// the whole tile pyramid. One scan line on arrival is the transition.
+			const fromCoast = !document.querySelector("[data-explorer]")?.getAttribute("data-city");
+			goTo(index, !fromCoast);
 		};
 		document.addEventListener("atlas:tour", () => (window as any).__atlasTourStart?.());
 		document.addEventListener("keydown", (event) => {
@@ -1286,7 +1293,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		applySky(sky);
 		root.classList.add("is-live");
 		requestAnimationFrame(() => map.resize());
-		if (camera.zoom <= 10) {
+		if (camera.zoom <= 8) {
 			root.classList.add("ca-map--globe");
 			if (typeof (map as any).setProjection === "function") (map as any).setProjection({ type: "globe" });
 		}

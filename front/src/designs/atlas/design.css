@@ -263,7 +263,7 @@ html[data-design="atlas"] .ca-map.is-live .ca-map__mount { opacity: 1; }
 html[data-design="atlas"] .ca-map.is-live .ca-map__canvas { opacity: 0; transition: opacity 0.7s var(--ca-ease); }
 html[data-design="atlas"] .ca-map__fog {
 	position: absolute; inset: 0; z-index: 3; pointer-events: none;
-	background: radial-gradient(125% 112% at 50% 46%, transparent 52%, var(--ca-sky-fog-soft, rgba(246, 241, 231, 0.5)) 80%, var(--ca-sky-fog, var(--ca-ivory)) 100%);
+	background: linear-gradient(180deg, var(--ca-sky-fog, var(--ca-ivory)) 0, transparent 12%);
 }
 html[data-design="atlas"] .ca-map__beams-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 html[data-design="atlas"] .ca-map__beams { display: block; width: 100%; height: 100%; }
@@ -1350,7 +1350,7 @@ html[data-design="atlas"] .ca-sky svg { display: block; width: 100%; height: 100
 html[data-design="atlas"] .ca-sky__line { fill: none; stroke: rgba(20, 20, 19, 0.5); stroke-width: 1; vector-effect: non-scaling-stroke; }
 html[data-design="atlas"] .ca-map--night .ca-sky__line { stroke: rgba(246, 241, 231, 0.5); }
 html[data-design="atlas"] .ca-map--home .ca-map__mount,
-html[data-design="atlas"] .ca-map--home .ca-map__canvas { mask-image: radial-gradient(125% 112% at 50% 46%, #000 46%, transparent 92%); mask-composite: intersect; -webkit-mask-composite: source-in; }
+html[data-design="atlas"] .ca-map--home .ca-map__canvas { mask-image: none; }
 
 /* The top-right block and the rail are one framed unit. */
 html[data-design="atlas"] .ca-instrument {
@@ -1419,7 +1419,7 @@ html[data-design="atlas"] .ca-chip { display: none; }
 		margin-bottom: 468px; overflow: visible;
 	}
 	html[data-design="atlas"] .ca-map--home .ca-map__mount,
-	html[data-design="atlas"] .ca-map--home .ca-map__canvas { mask-image: radial-gradient(125% 112% at 50% 46%, #000 46%, transparent 92%); }
+	html[data-design="atlas"] .ca-map--home .ca-map__canvas { mask-image: none; }
 	html[data-design="atlas"] .ca-map--home .ca-sky { height: 24%; }
 	html[data-design="atlas"] .ca-map__hud--home { display: none; }
 	html[data-design="atlas"] .ca-instrument {
