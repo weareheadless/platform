@@ -1,0 +1,333 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { beamPrice, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perSqm, fxOf, currencySplit, mapPoints } from "../lib/model";
+import { localeHref } from "../../router";
+import AtlasMap from "../components/Map.astro";
+import Row from "../components/Row.astro";
+import SignalRow from "../components/SignalRow.astro";
+import Photo from "../components/Photo.astro";
+import { resolveMedia } from "../../../kit/media";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+const target = units === "mxn" ? "MXN" : "USD";
+const points = mapPoints(data.listings, { units, fx, locale });
+const towns = townsWithListings(data);
+
+const priced = data.listings.filter((listing) => listing.priceFrom !== null && listing.freshness !== "expired");
+const fresh = data.listings.filter((listing) => listing.freshness === "fresh");
+const converted = priced
+	.map((listing) => convert(listing.priceFrom, listing.currency, "USD", fx))
+	.filter((value): value is number => value !== null);
+const pooledMedian = converted.length ? median(converted) : null;
+const leadTown = towns[0];
+const townMedian = leadTown?.place?.facts?.price_from_usd?.median ?? null;
+const medianValue = pooledMedian ?? townMedian;
+const medianNote = pooledMedian ? t.home.median : leadTown ? `${t.home.median} · ${leadTown.name}` : t.home.median;
+
+const byPrice = [...data.listings]
+	.filter((listing) => listing.cover && listing.freshness === "fresh" && beamPrice(listing, fx) !== null)
+	.sort((a, b) => (beamPrice(b, fx) ?? 0) - (beamPrice(a, fx) ?? 0));
+const hero = byPrice[0] ?? data.listings.find((listing) => listing.cover) ?? null;
+const heroMedia = resolveMedia(hero?.cover as never, 1600, 900, 78, Astro.url.origin);
+
+const latest = [...data.listings]
+	.filter((listing) => listing.cover)
+	.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
+	.slice(0, 6);
+const signals = data.signals.slice(0, 6);
+const slugBySource = new Map(data.listings.map((listing) => [listing.sourceId, listing.slug]));
+const freshPct = data.listings.length ? Math.round((fresh.length / data.listings.length) * 100) : 0;
+const marketTowns = towns.filter((town) => hundredKBuys(town.place) !== null).slice(0, 7);
+const split = currencySplit(leadTown?.place ?? null, fx);
+const mxnChange = fx?.change?.MXN ?? {};
+const change = (["d30", "d7", "d1"] as const).map((key) => ({ key, value: mxnChange[key] })).find((row) => typeof row.value === "number") ?? null;
+
+const freshnessRows = (["fresh", "stale", "expired"] as const).map((state) => ({
+	state,
+	label: { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired }[state],
+	n: data.listings.filter((listing) => listing.freshness === state).length,
+}));
+const unknownPrice = data.listings.filter((listing) => listing.freshness === "unknown").length;
+const deliveryRows = (["ready", "under_construction", "presale"] as const).map((state) => ({
+	state,
+	label: { ready: locale === "es" ? "Terminado" : "Ready", under_construction: locale === "es" ? "En construcción" : "Under construction", presale: locale === "es" ? "Preventa" : "Presale" }[state],
+	n: data.listings.filter((listing) => listing.delivery === state).length,
+}));
+
+const homeHref = localeHref("/", locale);
+const jsonLd = {
+	"@context": "https://schema.org",
+	"@type": "WebSite",
+	url: `${Astro.url.origin}${homeHref}`,
+	inLanguage: locale,
+};
+---
+
+<Base
+	title={undefined}
+	description={t.home.lead}
+	lang={locale}
+	alternates={alternatesFor(Astro, locale)}
+	image={heroMedia?.src ? `${Astro.url.origin}${heroMedia.src}` : undefined}
+>
+	<Fragment slot="head">
+		{heroMedia?.src && (
+			<link rel="preload" as="image" href={heroMedia.src} imagesrcset={heroMedia.srcset} imagesizes="100vw" fetchpriority="high" />
+		)}
+		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+	</Fragment>
+
+	<section class="ca-hero">
+		<div class="ca-hero__media ca-scan">
+			{hero && <Photo image={hero.cover} alt={hero.title} width={1600} height={900} sizes="100vw" priority />}
+		</div>
+		<div class="ca-hero__hud">
+			<div class="ca-wrap">
+				<span class="ca-mono ca-mono--ink">{t.home.eyebrow}</span>
+				<span class="ca-mono">{data.listings.length} {t.common.listings} · {towns.length} {t.common.towns}</span>
+			</div>
+		</div>
+		<div class="ca-wrap ca-hero__copy">
+			<h1 class="ca-h1 ca-hero__title">{t.home.title}</h1>
+			<div class="ca-hero__foot">
+				<div>
+					<p class="ca-lead">{t.home.lead}</p>
+					<div class="ca-hero__actions">
+						<a class="ca-btn ca-btn--solid" href={localeHref("/listings", locale)}>{t.home.explore}</a>
+						<a class="ca-btn ca-btn--ghost" href={localeHref("/pulse", locale)}>{t.home.pulseAll}</a>
+					</div>
+				</div>
+				<div class="ca-hero__coords">
+					<p class="ca-mono ca-mono--ink">20.63°N · 87.07°W</p>
+					<p class="ca-mono">{fx ? `FX ${formatDate(fx.asOf, locale)} · ${fx.fresh ? (locale === "es" ? "vigente" : "current") : (locale === "es" ? "moneda de origen" : "source currency")}` : t.common.noData}</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="ca-wrap">
+		<div class="ca-stats">
+			<div class="ca-stat">
+				<p class="ca-mono">{t.home.listings}</p>
+				<p class="ca-stat__value ca-num">{formatNumber(data.listings.length, locale)}</p>
+				<p class="ca-stat__note">{formatNumber(priced.length, locale)} {locale === "es" ? "con precio" : "priced"} · {formatNumber(fresh.length, locale)} {t.common.fresh.toLowerCase()}</p>
+			</div>
+			<div class="ca-stat">
+				<p class="ca-mono">{t.home.towns}</p>
+				<p class="ca-stat__value ca-num">{formatNumber(towns.length, locale)}</p>
+				<p class="ca-stat__note">{locale === "es" ? "Con listados publicados" : "With published listings"}</p>
+			</div>
+			<div class="ca-stat">
+				<p class="ca-mono">{medianNote}</p>
+				<p class="ca-stat__value ca-num">{medianValue !== null ? formatMoney(displayUsd(medianValue, units, fx).value!, displayUsd(medianValue, units, fx).currency, locale) : t.home.notMeasured}</p>
+				<p class="ca-stat__note">{pooledMedian ? (locale === "es" ? "Vigentes y desactualizados, en USD" : "Fresh and stale, in USD") : leadTown ? `${formatNumber(leadTown.listings.length, locale)} ${t.common.listings} · ${leadTown.name}` : ""}</p>
+			</div>
+			<div class="ca-stat">
+				<p class="ca-mono">{t.home.fresh}</p>
+				<p class="ca-stat__value ca-num">{freshPct}<span class="ca-stat__unit">%</span></p>
+				<p class="ca-stat__note">{formatNumber(fresh.length, locale)} {locale === "es" ? "de" : "of"} {formatNumber(data.listings.length, locale)} · {formatNumber(unknownPrice, locale)} {locale === "es" ? "sin precio" : "never priced"}</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="ca-section ca-section--flush">
+		<div class="ca-wrap">
+			<div class="ca-head-row">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.mapTitle}</p>
+					<h2 class="ca-h2">{formatNumber(points.length, locale)} {t.common.listings}</h2>
+				</div>
+				<div class="ca-head-row__side">
+					<p class="ca-mono">{t.home.mapNote}</p>
+					<a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.common.view}</a>
+				</div>
+			</div>
+		</div>
+		<AtlasMap id="home" points={points} locale={locale} mode="home" fxFresh={Boolean(fx?.fresh)} caption={t.home.mapNote} />
+	</section>
+
+	<section class="ca-section ca-section--sand">
+		<div class="ca-wrap">
+			<div class="ca-head-row">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.marketTitle}</p>
+					<h2 class="ca-h2">{t.home.buyTitle}</h2>
+				</div>
+				<p class="ca-mono">{t.home.buyNote}</p>
+			</div>
+			<div class="ca-market">
+				<div class="ca-market__col">
+					<table class="ca-table">
+						<thead>
+							<tr><th>{t.common.town}</th><th class="ca-num">{t.common.perSqm}</th><th class="ca-num">{t.home.buyTitle}</th></tr>
+						</thead>
+						<tbody>
+							{marketTowns.map((town) => (
+								<tr>
+									<td><a href={localeHref(`/towns/${town.slug}`, locale)}>{town.name}</a></td>
+									<td class="ca-num">{perSqm(town.place) !== null ? formatMoney(displayUsd(perSqm(town.place), units, fx).value!, displayUsd(perSqm(town.place), units, fx).currency, locale) : "—"}</td>
+									<td class="ca-num">{hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+					<p class="ca-note">{t.home.medianNote}</p>
+				</div>
+				<div class="ca-market__col">
+					<div class="ca-mix">
+						<div class="ca-mix__head">
+							<span class="ca-mono">{t.common.freshness}</span>
+							<span class="ca-mono">{formatNumber(data.listings.length, locale)}</span>
+						</div>
+						{freshnessRows.map((row) => (
+							<div class="ca-mix__row">
+								<span class="ca-mono">{row.label}</span>
+								<span class="ca-mix__bar"><i style={`--w:${data.listings.length ? Math.round((row.n / data.listings.length) * 100) : 0}%`} class:list={[`is-${row.state}`]}></i></span>
+								<span class="ca-mono ca-num">{formatNumber(row.n, locale)}</span>
+							</div>
+						))}
+						{unknownPrice > 0 && (
+							<div class="ca-mix__row">
+								<span class="ca-mono">{t.common.statusUnknown}</span>
+								<span class="ca-mix__bar"><i style={`--w:${Math.round((unknownPrice / data.listings.length) * 100)}%`} class="is-unknown"></i></span>
+								<span class="ca-mono ca-num">{formatNumber(unknownPrice, locale)}</span>
+							</div>
+						)}
+					</div>
+					<div class="ca-mix ca-mix--tight">
+						<div class="ca-mix__head">
+							<span class="ca-mono">{t.common.delivery}</span>
+						</div>
+						{deliveryRows.map((row) => (
+							<div class="ca-mix__row">
+								<span class="ca-mono">{row.label}</span>
+								<span class="ca-mix__bar"><i style={`--w:${data.listings.length ? Math.round((row.n / data.listings.length) * 100) : 0}%`}></i></span>
+								<span class="ca-mono ca-num">{formatNumber(row.n, locale)}</span>
+							</div>
+						))}
+					</div>
+				</div>
+				<div class="ca-market__col">
+					<div class="ca-readout">
+						<p class="ca-mono">{t.home.fxTitle}</p>
+						<p class="ca-readout__value ca-num">{fx ? formatNumber(fx.rates.MXN ?? 0, locale, 4) : "—"}</p>
+						<p class="ca-mono">{fx ? `${t.common.asOf} ${formatDate(fx.asOf, locale)}` : t.common.noData}</p>
+						<p class="ca-mono ca-mono--coral">{change ? `${change.key} ${change.value! > 0 ? "+" : ""}${formatNumber(change.value!, locale, 2)}%` : (locale === "es" ? "Sin serie" : "No series")}</p>
+					</div>
+					<div class="ca-readout">
+						<p class="ca-mono">{t.home.splitTitle}</p>
+						{split.measured ? (
+							<>
+								<p class="ca-readout__value ca-num">{formatNumber(split.developer ?? 0, locale, 1)}<span class="ca-stat__unit">%</span></p>
+								<p class="ca-mono">{locale === "es" ? "desarrollador" : "developer"} · {formatNumber(split.currency ?? 0, locale, 1)}% {locale === "es" ? "moneda" : "currency"}</p>
+							</>
+						) : (
+							<>
+								<p class="ca-readout__value ca-readout__value--small">{t.home.notMeasured}</p>
+								<p class="ca-mono">{t.home.splitReason}</p>
+							</>
+						)}
+						{split.total !== null && <p class="ca-mono">{t.home.changeNote} {formatNumber(split.total, locale, 1)}% USD</p>}
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="ca-section">
+		<div class="ca-wrap">
+			<div class="ca-head-row">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.pulseTitle}</p>
+					<h2 class="ca-h2">{data.signals.length} {t.pulse.updates}</h2>
+				</div>
+				<a class="ca-btn ca-btn--ghost" href={localeHref("/pulse", locale)}>{t.home.pulseAll}</a>
+			</div>
+			<div class="ca-wire">
+				{signals.map((signal) => (
+					<SignalRow signal={signal} fx={fx} locale={locale} units={units} listingSlug={signal.listingSourceId ? (slugBySource.get(signal.listingSourceId) ?? null) : null} />
+				))}
+			</div>
+		</div>
+	</section>
+
+	<section class="ca-section ca-section--paper">
+		<div class="ca-wrap">
+			<div class="ca-head-row">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.townsTitle}</p>
+					<h2 class="ca-h2">{towns.length} {t.common.towns}</h2>
+				</div>
+				<a class="ca-btn ca-btn--ghost" href={localeHref("/towns", locale)}>{t.common.view}</a>
+			</div>
+			<div class="ca-grid ca-grid--4">
+				{marketTowns.slice(0, 8).map((town) => {
+					const townMedianValue = town.place?.facts?.price_from_usd?.median ?? null;
+					const shown = displayUsd(townMedianValue, units, fx);
+					return (
+						<a class="ca-tile" href={localeHref(`/towns/${town.slug}`, locale)}>
+							<div class="ca-tile__row">
+								<span class="ca-tile__title">{town.name}</span>
+								<span class="ca-mono">{formatNumber(town.listings.length, locale)}</span>
+							</div>
+							<div class="ca-tile__row">
+								<span class="ca-mono">{t.common.median}</span>
+								<span class="ca-num">{shown.value !== null ? formatMoney(shown.value, shown.currency, locale) : "—"}</span>
+							</div>
+							<div class="ca-tile__row">
+								<span class="ca-mono">{t.home.buyTitle}</span>
+								<span class="ca-mono ca-num">{hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</span>
+							</div>
+						</a>
+					);
+				})}
+			</div>
+		</div>
+	</section>
+
+	<section class="ca-section">
+		<div class="ca-wrap">
+			<div class="ca-head-row">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.listings.title}</p>
+					<h2 class="ca-h2">{t.home.latest}</h2>
+				</div>
+				<a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.home.explore}</a>
+			</div>
+			<div class="ca-list">
+				{latest.map((listing) => <Row listing={listing} units={units} fx={fx} locale={locale} />)}
+			</div>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.ca-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+	.ca-note { margin-top: 12px; }
+	.ca-market { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(240px, 0.8fr); gap: clamp(20px, 3vw, 48px); }
+	.ca-market__col { min-width: 0; }
+	.ca-mix { border-top: 1px solid var(--ca-line); padding-top: 12px; }
+	.ca-mix--tight { margin-top: 28px; }
+	.ca-mix__head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+	.ca-mix__row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding-block: 5px; }
+	.ca-mix__bar { height: 4px; background: var(--ca-line-soft); display: block; }
+	.ca-mix__bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--ca-ink); }
+	.ca-mix__bar i.is-stale { background: var(--ca-coral); }
+	.ca-mix__bar i.is-expired, .ca-mix__bar i.is-unknown { background: transparent; border: 1px solid var(--ca-ink); }
+	.ca-readout { border-top: 1px solid var(--ca-line); padding-top: 12px; margin-bottom: 26px; display: grid; gap: 4px; }
+	.ca-readout__value { font-size: clamp(30px, 3vw, 46px); font-weight: 500; line-height: 1; letter-spacing: -0.04em; margin-block: 4px; }
+	.ca-readout__value--small { font-size: clamp(18px, 1.6vw, 22px); color: var(--ca-ink-soft); letter-spacing: -0.02em; }
+	@media (max-width: 1080px) {
+		.ca-market { grid-template-columns: 1fr 1fr; }
+	}
+	@media (max-width: 720px) {
+		.ca-market { grid-template-columns: 1fr; }
+	}
+</style>

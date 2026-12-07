@@ -1,0 +1,106 @@
+---
+/**
+ * Atlas' frame: a thin instrument bar (wordmark, index, language, units), a full-bleed
+ * page, and a footer that repeats the sources. The bar is drawn from the site's menus; the
+ * language and unit switches read the URL and the cookie, so they work without JavaScript.
+ */
+import type { ShellProps } from "../index";
+import { linkableColumns, linkableItems } from "../../kit/menu";
+import { copy as copyFor } from "./lib/copy";
+import { localeHref, otherLocale } from "../router";
+
+type Props = ShellProps;
+const props = Astro.props;
+const nav = linkableItems(props.nav);
+const buttons = linkableItems(props.buttons);
+const footerColumns = linkableColumns(props.footerColumns);
+const { siteTitle, siteTagline, siteLogo, year, path, locale } = props;
+const t = copyFor(locale === "es" ? "es" : "en");
+const home = localeHref("/", locale);
+const other = otherLocale(locale);
+const otherHref = locale === "en" ? (path === "/" ? "/es" : `/es${path}`) : path === "/es" ? "/" : path.replace(/^\/es/, "") || "/";
+const cookieUnits = Astro.cookies.get("atlas_units")?.value;
+const units = cookieUnits === "usd" || cookieUnits === "mxn" ? cookieUnits : locale === "es" ? "mxn" : "usd";
+const active = (url: string) => {
+	const target = localeHref(url, locale);
+	return target === "/" || target === "/es" ? path === target : path === target || path.startsWith(`${target}/`);
+};
+const unitsHref = (value: "usd" | "mxn") => {
+	const url = new URL(Astro.url);
+	url.searchParams.set("units", value);
+	return `${url.pathname}${url.search}`;
+};
+---
+
+<a href="#main" class="ca-skip">Skip to content</a>
+<header class="ca-head" data-ca-head>
+	<div class="ca-head__bar">
+		<a class="ca-wordmark" href={home} aria-label={`${siteTitle}, ${t.nav.listings}`}>
+			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} class="ca-wordmark__logo" /> : <span class="ca-wordmark__text">{siteTitle}</span>}
+			<span class="ca-wordmark__dot" aria-hidden="true"></span>
+		</a>
+		<nav class="ca-nav" aria-label="Index">
+			<ul role="list">
+				{nav.map((item) => (
+					<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>
+				))}
+			</ul>
+		</nav>
+		<div class="ca-tools">
+			<div class="ca-units" role="group" aria-label={t.common.currency}>
+				<a href={unitsHref("usd")} aria-current={units === "usd" ? "true" : undefined}>USD<span class="ca-units__sep">·</span>ft²</a>
+				<a href={unitsHref("mxn")} aria-current={units === "mxn" ? "true" : undefined}>MXN<span class="ca-units__sep">·</span>m²</a>
+			</div>
+			<a class="ca-lang" href={otherHref} hreflang={other} lang={other}>{t.other}</a>
+			<details class="ca-drawer">
+				<summary class="ca-drawer__toggle"><span>{t.nav.menu}</span><span class="ca-drawer__lines" aria-hidden="true"></span></summary>
+				<div class="ca-drawer__panel">
+					<ul role="list">
+						{nav.map((item) => <li><a href={item.url} aria-current={active(item.url) ? "page" : undefined}>{item.label}</a></li>)}
+						{buttons.map((item) => <li><a href={item.url}>{item.label}</a></li>)}
+					</ul>
+					<div class="ca-drawer__tools">
+						<a href={unitsHref("usd")} aria-current={units === "usd" ? "true" : undefined}>USD · ft²</a>
+						<a href={unitsHref("mxn")} aria-current={units === "mxn" ? "true" : undefined}>MXN · m²</a>
+						<a href={otherHref} hreflang={other} lang={other}>{t.otherName}</a>
+					</div>
+				</div>
+			</details>
+		</div>
+	</div>
+</header>
+
+<main id="main" tabindex="-1" class="ca-main">
+	<slot />
+</main>
+
+<footer class="ca-foot">
+	<div class="ca-foot__top">
+		<div class="ca-foot__brand">
+			<a href={home} class="ca-foot__mark">{siteTitle}</a>
+			{siteTagline && <p class="ca-foot__tag">{siteTagline}</p>}
+			<p class="ca-foot__note">{t.footer.rights}</p>
+		</div>
+		{footerColumns.length > 0 && (
+			<div class="ca-foot__cols">
+				{footerColumns.map((column) => (
+					<div class="ca-foot__col">
+						{column.heading && <h2 class="ca-foot__head">{column.heading}</h2>}
+						<ul role="list">
+							{column.items.map((item) => <li><a href={item.url} target={item.target ?? undefined}>{item.label}</a></li>)}
+						</ul>
+					</div>
+				))}
+			</div>
+		)}
+	</div>
+	<div class="ca-foot__base">
+		<p>{t.footer.attribution}</p>
+		<p>© {year} {siteTitle}</p>
+	</div>
+</footer>
+
+<style is:inline>
+	html[data-design="atlas"] .ca-skip { position: fixed; top: -100px; left: 16px; z-index: 60; background: var(--ca-ink); color: var(--ca-ivory); padding: 10px 16px; }
+	html[data-design="atlas"] .ca-skip:focus { top: 12px; }
+</style>

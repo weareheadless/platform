@@ -1,0 +1,271 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { placeOf, poiOf } from "../lib/data";
+import { alternatesFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, mapPoints, median, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
+import { localeHref } from "../../router";
+import AtlasMap from "../components/Map.astro";
+import Row from "../components/Row.astro";
+
+interface Props {
+	slug: string;
+	data: import("../lib/data").Bundle;
+	fx: import("../lib/model").Fx | null;
+	units: import("../lib/model").Units;
+	locale: import("../lib/model").Locale;
+}
+
+const { slug, data, fx, units, locale } = Astro.props;
+const t = copyFor(locale);
+const place = placeOf(data, slug);
+const listings = data.listings.filter((listing) => listing.townSlug === slug);
+const poi = poiOf(data, slug);
+const facts = place?.facts ?? null;
+const medianUsd = facts?.price_from_usd?.median ?? null;
+const medianShown = displayUsd(medianUsd, units, fx);
+const perSqmUsd = perSqm(place);
+const perSqmShown = displayUsd(perSqmUsd, units, fx);
+const hundred = hundredKBuys(place);
+const { bins, max: binMax, total: binTotal } = priceBins(listings, fx, 14);
+const prices = listings
+	.filter((listing) => listing.freshness === "fresh" || listing.freshness === "stale")
+	.map((listing) => convert(listing.priceFrom, listing.currency, "USD", fx))
+	.filter((value): value is number => value !== null);
+const townMedian = median(prices);
+const medianBin = townMedian !== null && bins.length ? bins.findIndex((bin) => townMedian >= bin.from && townMedian <= bin.to) : -1;
+const priced = listings.filter((listing) => listing.priceFrom !== null && listing.freshness !== "expired").length;
+const missing = facts?.price_from_usd?.missing ?? Math.max(0, listings.length - priced);
+const freshness = facts?.freshness ?? {};
+const delivery = facts?.delivery_mix ?? {};
+const typologies = Object.entries(facts?.price_per_sqm_usd?.by_typology ?? {})
+	.filter(([, value]) => typeof value.median === "number")
+	.slice(0, 6);
+const newThisWeek = facts?.new_this_week ?? [];
+const changedThisWeek = facts?.changed_this_week ?? [];
+const points = mapPoints(listings, { units, fx, locale });
+const poiUrl = poi ? `/atlas-map/poi/${slug}.json` : null;
+const categoryCounts = poi
+	? poi.categories.map((category, index) => ({ category, n: poi.points.filter((point) => point[2] === index).length })).filter((row) => row.n > 0)
+	: [];
+const established = poi
+	? [...new Map(poi.points.filter((point) => point[3] === 1).map((point) => [point[4], { name: point[4], category: poi.categories[point[2]] }])).values()].slice(0, 10)
+	: [];
+const sorted = [...listings].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+const shownListings = sorted.slice(0, 12);
+const bounds = facts?.bounds ?? null;
+const medianLabel = locale === "es" ? "mediana" : "median";
+---
+
+<Base
+	title={place?.title ?? slug}
+	pageTitle={place?.title ?? slug}
+	description={place?.summary || `${listings.length} listings in ${place?.title ?? slug}`}
+	lang={locale}
+	alternates={alternatesFor(Astro, locale)}
+>
+	<header class="ca-wrap ca-town-head">
+		<p class="ca-mono ca-mono--ink">
+			<a href={localeHref("/towns", locale)}>{t.common.towns}</a>
+			{facts?.as_of ? ` · ${t.common.dataAsOf} ${new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(facts.as_of))}` : ""}
+		</p>
+		<div class="ca-town-head__top">
+			<div>
+				<h1 class="ca-h1">{place?.title ?? slug}</h1>
+				<p class="ca-lead" style="margin-top:14px">{listings.length} {t.common.listings} · {priced} {t.towns.priced} · {missing} {t.towns.withheld}</p>
+			</div>
+			<div class="ca-town-median">
+				<p class="ca-mono">{t.towns.median}</p>
+				<p class="ca-town-median__value ca-num">{medianShown.value !== null ? formatMoney(medianShown.value, medianShown.currency, locale) : t.home.notMeasured}</p>
+				<p class="ca-mono">{facts?.price_from_usd?.n ?? 0} {locale === "es" ? "precios vigentes y desactualizados" : "fresh and stale prices"}</p>
+			</div>
+		</div>
+	</header>
+
+	<section class="ca-wrap ca-town-grid">
+		<div>
+			<div class="ca-head-row ca-head-row--tight">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.towns.distribution}</p>
+					<h2 class="ca-h2">{binTotal} {t.common.listings}</h2>
+				</div>
+				<p class="ca-mono">{t.towns.distributionNote}</p>
+			</div>
+			{bins.length > 0 ? (
+				<>
+					<div class="ca-histogram" role="img" aria-label={t.towns.distributionNote}>
+						{bins.map((bin, index) => (
+							<div class:list={["ca-histogram__bar", { "is-median": index === medianBin }]} style={`height:${Math.max(2, Math.round((bin.n / binMax) * 100))}%`}>
+								<span>{bin.n}</span>
+							</div>
+						))}
+					</div>
+					<div class="ca-histogram__axis">
+						<span class="ca-mono">{formatMoney(displayUsd(bins[0]!.from, units, fx).value ?? bins[0]!.from, displayUsd(bins[0]!.from, units, fx).currency, locale)}</span>
+						<span class="ca-mono">{medianLabel} {townMedian !== null ? formatMoney(displayUsd(townMedian, units, fx).value ?? townMedian, displayUsd(townMedian, units, fx).currency, locale) : "—"}</span>
+						<span class="ca-mono">{formatMoney(displayUsd(bins[bins.length - 1]!.to, units, fx).value ?? bins[bins.length - 1]!.to, displayUsd(bins[bins.length - 1]!.to, units, fx).currency, locale)}</span>
+					</div>
+				</>
+			) : (
+				<p class="ca-empty">{t.common.noData}</p>
+			)}
+		</div>
+
+		<div class="ca-town-side">
+			<div class="ca-facts ca-facts--tight">
+				<div class="ca-fact">
+					<p class="ca-mono">{t.common.perSqm}</p>
+					<p class="ca-fact__value ca-num">{perSqmShown.value !== null ? formatMoney(perSqmShown.value, perSqmShown.currency, locale) : "—"}</p>
+					<p class="ca-fact__note">{facts?.price_per_sqm_usd?.indicative ? t.common.indicative : ""} · n {facts?.price_per_sqm_usd?.n ?? 0}</p>
+				</div>
+				<div class="ca-fact">
+					<p class="ca-mono">{t.home.buyTitle}</p>
+					<p class="ca-fact__value ca-num">{hundred !== null ? formatArea(hundred, units, locale) : "—"}</p>
+					<p class="ca-fact__note">{t.home.buyNote}</p>
+				</div>
+				<div class="ca-fact">
+					<p class="ca-mono">{t.towns.newThisWeek}</p>
+					<p class="ca-fact__value ca-num">{formatNumber(newThisWeek.length, locale)}</p>
+				</div>
+				<div class="ca-fact">
+					<p class="ca-mono">{t.towns.changedThisWeek}</p>
+					<p class="ca-fact__value ca-num">{formatNumber(changedThisWeek.length, locale)}</p>
+				</div>
+			</div>
+			<div class="ca-mix ca-mix--tight">
+				<div class="ca-mix__head"><span class="ca-mono">{t.common.freshness}</span><span class="ca-mono">{listings.length}</span></div>
+				{(["fresh", "stale", "expired"] as const).map((state) => (
+					<div class="ca-mix__row">
+						<span class="ca-mono">{{ fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired }[state]}</span>
+						<span class="ca-mix__bar"><i class:list={[`is-${state}`]} style={`--w:${listings.length ? Math.round(((freshness[state] ?? 0) / listings.length) * 100) : 0}%`}></i></span>
+						<span class="ca-mono ca-num">{formatNumber(freshness[state] ?? 0, locale)}</span>
+					</div>
+				))}
+			</div>
+			<div class="ca-mix ca-mix--tight">
+				<div class="ca-mix__head"><span class="ca-mono">{t.common.delivery}</span></div>
+				{(["ready", "under_construction", "presale"] as const).map((state) => (
+					<div class="ca-mix__row">
+						<span class="ca-mono">{{ ready: locale === "es" ? "Terminado" : "Ready", under_construction: locale === "es" ? "En construcción" : "Under construction", presale: locale === "es" ? "Preventa" : "Presale" }[state]}</span>
+						<span class="ca-mix__bar"><i style={`--w:${listings.length ? Math.round(((delivery[state] ?? 0) / listings.length) * 100) : 0}%`}></i></span>
+						<span class="ca-mono ca-num">{formatNumber(delivery[state] ?? 0, locale)}</span>
+					</div>
+				))}
+			</div>
+		</div>
+	</section>
+
+	{typologies.length > 0 && (
+		<section class="ca-wrap ca-town-typologies">
+			<p class="ca-eyebrow ca-mono ca-mono--ink">{t.towns.byTypology}</p>
+			<table class="ca-table">
+				<thead><tr><th>{t.common.type}</th><th class="ca-num">{t.common.perSqm}</th><th class="ca-num">n</th></tr></thead>
+				<tbody>
+					{typologies.map(([name, value]) => {
+						const shown = displayUsd(value.median ?? null, units, fx);
+						return (
+							<tr>
+								<td>{name}</td>
+								<td class="ca-num">{shown.value !== null ? formatMoney(shown.value, shown.currency, locale) : "—"}</td>
+								<td class="ca-num">{value.n ?? 0}</td>
+							</tr>
+						);
+					})}
+				</tbody>
+			</table>
+		</section>
+	)}
+
+	<section class="ca-section ca-section--flush">
+		<div class="ca-wrap">
+			<div class="ca-head-row ca-head-row--tight">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.towns.around}</p>
+					<h2 class="ca-h2">{poi ? `${formatNumber(poi.points.length, locale)} ${locale === "es" ? "puntos" : "points"}` : `${formatNumber(listings.length, locale)} ${t.common.listings}`}</h2>
+				</div>
+				<p class="ca-mono">{t.towns.aroundNote}</p>
+			</div>
+		</div>
+		<AtlasMap id={`town-${slug}`} points={points} locale={locale} mode="town" poi={poi} poiUrl={poiUrl} fxFresh={Boolean(fx?.fresh)} caption={poi?.attribution} />
+		<div class="ca-wrap">
+			{poi ? (
+				<>
+					<div class="ca-poi-filter" data-poi-filter>
+						<button class="ca-chip" type="button" aria-pressed="true" data-poi-category="">{t.towns.filterAll}<span class="ca-chip__n">{formatNumber(poi.points.length, locale)}</span></button>
+						{categoryCounts.map((row) => (
+							<button class="ca-chip" type="button" aria-pressed="false" data-poi-category={row.category}>
+								{poiCategoryLabel(row.category, locale)}<span class="ca-chip__n">{formatNumber(row.n, locale)}</span>
+							</button>
+						))}
+					</div>
+					<div class="ca-poi-legend">
+						<span class="ca-mono">{poi.attribution}</span>
+						<span class="ca-mono">{t.common.dataAsOf} {new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(poi.as_of))}</span>
+					</div>
+					{established.length > 0 && (
+						<div class="ca-established">
+							<p class="ca-mono">{t.towns.wellEstablished}</p>
+							<ul role="list">
+								{established.map((place_) => (
+									<li><span>{place_.name}</span><span class="ca-mono">{poiCategoryLabel(place_.category, locale)}</span></li>
+								))}
+							</ul>
+						</div>
+					)}
+				</>
+			) : (
+				<p class="ca-mono">{t.towns.noPoi}</p>
+			)}
+		</div>
+	</section>
+
+	<section class="ca-section">
+		<div class="ca-wrap">
+			<div class="ca-head-row">
+				<div>
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.common.listings}</p>
+					<h2 class="ca-h2">{formatNumber(listings.length, locale)} {t.common.listings}</h2>
+				</div>
+				<a class="ca-btn ca-btn--ghost" href={`${localeHref("/listings", locale)}?town=${slug}`}>{t.common.view}</a>
+			</div>
+			<div class="ca-list">
+				{shownListings.map((listing) => <Row listing={listing} units={units} fx={fx} locale={locale} />)}
+			</div>
+		</div>
+	</section>
+</Base>
+
+<script>
+	const filter = document.querySelector("[data-poi-filter]");
+	const map = document.querySelector("[data-map-mode='town']");
+	if (filter && map) {
+		filter.addEventListener("click", (event) => {
+			const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-poi-category]");
+			if (!button) return;
+			for (const other of filter.querySelectorAll<HTMLButtonElement>("[data-poi-category]")) other.setAttribute("aria-pressed", String(other === button));
+			map.dispatchEvent(new CustomEvent("atlas:filter", { detail: { category: button.dataset.poiCategory || null } }));
+		});
+	}
+</script>
+
+<style>
+	.ca-town-head { padding-block: clamp(28px, 4vw, 56px) clamp(18px, 2.4vw, 32px); }
+	.ca-town-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr); gap: clamp(24px, 4vw, 64px); padding-bottom: clamp(24px, 4vw, 48px); }
+	.ca-head-row--tight { margin-bottom: 18px; }
+	.ca-town-side { display: grid; gap: 8px; align-content: start; }
+	.ca-facts--tight { grid-template-columns: 1fr 1fr; }
+	.ca-town-typologies { padding-block: clamp(20px, 3vw, 40px); border-top: 1px solid var(--ca-line); }
+	.ca-town-typologies table { margin-top: 12px; }
+	.ca-poi-filter { margin-top: 14px; }
+	.ca-poi-legend { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+	.ca-established { margin-top: 26px; border-top: 1px solid var(--ca-line); padding-top: 14px; }
+	.ca-established ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin-top: 10px; }
+	.ca-established li { display: flex; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--ca-line-soft); font-size: 14px; }
+	.ca-empty { color: var(--ca-ink-soft); }
+	@media (max-width: 1000px) {
+		.ca-town-grid { grid-template-columns: 1fr; }
+	}
+	@media (max-width: 640px) {
+		.ca-established ul { grid-template-columns: 1fr; }
+	}
+</style>

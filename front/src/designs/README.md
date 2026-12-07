@@ -26,13 +26,33 @@ every photo for their business, following the design's `recipe.md`. So a design 
 | `design.json` | `name`, `tagline`, `bestFor` (kinds of business), `ecommerce`, `fontVars` `{body, display}`, `fonts` (Google Fonts: `name`, `cssVariable`, `weights`, `styles`, `fallbacks`), `pages` |
 | `blocks.json` | Its section types. Each `slug` is `<id>_<name>`; each has `label`, `description` (the AI reads it), `versions[0].fields`. Every section has an `anchor_id` string field. |
 | `blocks/<Name>.astro` | One component per section type: `blocks/Hero.astro` renders `<id>_hero`, `blocks/ProductRail.astro` renders `<id>_product_rail`. Props: `{ value }` (the section's fields). |
-| `Shell.astro` | Header, menu, `<main id="main">` with a `<slot />`, footer. Props: `ShellProps` (see `index.ts`): site title, tagline, logo, `nav`, `buttons` (menu items with class "button"), `footerColumns`, `year`, `path`. Menu items and footer columns arrive already filtered: a link whose URL is a contact scheme without its value (`tel:` with no number, `mailto:` with no address, `wa.me` with no number) or empty/`#` is dropped, and a column left with none is gone, heading included. The filter is `linkableItems`/`linkableColumns` in `src/kit/menu.ts`; never re-decide it from a label. |
+| `Shell.astro` | Header, menu, `<main id="main">` with a `<slot />`, footer. Props: `ShellProps` (see `index.ts`): site title, tagline, logo, `nav`, `buttons` (menu items with class "button"), `footerColumns`, `year`, `path`, `locale`. Menu items and footer columns arrive already filtered: a link whose URL is a contact scheme without its value (`tel:` with no number, `mailto:` with no address, `wa.me` with no number) or empty/`#` is dropped, and a column left with none is gone, heading included. The filter is `linkableItems`/`linkableColumns` in `src/kit/menu.ts`; never re-decide it from a label. |
 | `Product.astro` | (e-commerce designs) the product page. Props `{ entry }`. |
 | `Post.astro` | (optional) the blog post page. Props `{ entry }`. |
 | `design.css` | All its CSS. Injected inline only on sites using this design. |
 | `motion.ts` | `export default async function () {}`: its effects, loaded after first paint, only on sites using it. |
 | `pack.json` | Its starter, written by `make-pack.py` (keep the script in the folder). |
 | `recipe.md` | The creative brief the AI follows: voice, palettes, slot by slot, never. |
+| `routes.json` | (optional) Routes the design owns: `[{ "path": "/listings/[slug]", "page": "Listing" }]`. |
+| `pages/<Page>.astro` | (optional) One component per route; props `{ locale, params, path }`. |
+
+### Design-owned routes (optional)
+
+A design whose pages are data, not `pages` entries, ships `routes.json` and its page
+components in `pages/`. The front's catch-all route asks the active design first
+(`src/designs/router.ts`) and only then falls back to the `pages` collection, so:
+
+- a design without `routes.json` behaves exactly as before (one path segment → a `pages`
+  entry);
+- a design with routes owns those paths in both locales: `es` is the same path under `/es`,
+  and a page gets `locale` (`en`/`es`), the route's `params` and the unprefixed `path`;
+- `pages/NotFound.astro` (optional) is the design's 404, rendered with status 404;
+- `design.json`'s `pages` stays the list the app shows in the picker.
+
+`Shell.astro` receives `locale` in its `ShellProps`, and `Base` accepts `lang`, `alternates`
+and a named `head` slot, so a design can emit hreflang and its own JSON-LD. `atelier` is still
+the reference for the marketing-section design; `atlas` is the reference for a data-led one
+(town pages, a map, price states, currency).
 
 ### Field types (blocks.json)
 

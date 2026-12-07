@@ -1,0 +1,73 @@
+---
+/**
+ * Everything the static routes do not claim: a design's own pages first, then the site's
+ * `pages` collection (one path segment, as before). A design that ships no routes therefore
+ * behaves exactly like the old `[slug].astro`.
+ */
+import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import Base from "../layouts/Base.astro";
+import PageView from "../components/PageView.astro";
+import { heroSeoDefaults } from "../utils/page";
+import { resolveTheme } from "../utils/theme";
+import { designPageFor, notFoundPageOf } from "../designs/router";
+
+const theme = await resolveTheme();
+const design = theme.design?.id ?? null;
+const match = designPageFor(design, Astro.url.pathname);
+const DesignPage = match?.Component ?? null;
+const DesignNotFound = notFoundPageOf(design);
+
+const rest = (Astro.params.path ?? "").replace(/\/+$/, "");
+let page = null;
+let seo = null;
+if (!DesignPage) {
+	const slug = rest && !rest.includes("/") ? decodeSlug(rest) : undefined;
+	if (slug) {
+		const result = await getEmDashEntry("pages", slug);
+		if (result.error) throw result.error;
+		if (result.entry) {
+			page = result.entry;
+			seo = getSeoMeta(page, {
+				siteUrl: Astro.url.origin,
+				path: `/${page.id}`,
+				...heroSeoDefaults(page.data.content, Astro.url.origin),
+			});
+		}
+	}
+}
+
+if (!DesignPage && !page) Astro.response.status = 404;
+---
+
+{
+	DesignPage && match ? (
+		<DesignPage locale={match.locale} params={match.params} path={match.path} />
+	) : page && seo ? (
+		<Base
+			title={seo.title}
+			pageTitle={page.data.title}
+			description={seo.description}
+			image={seo.ogImage}
+			canonical={seo.canonical}
+			robots={seo.robots}
+			content={{ collection: "pages", id: page.data.id, slug: page.id }}
+		>
+			<PageView page={page} />
+		</Base>
+	) : DesignNotFound ? (
+		<DesignNotFound locale={match?.locale ?? (Astro.url.pathname.startsWith("/es") ? "es" : "en")} params={{}} path={Astro.url.pathname} />
+	) : (
+		<Base title="Page not found" robots="noindex">
+			<section class="container empty-state">
+				<p class="display not-found__code">404</p>
+				<h1 class="display empty-state__title">Page not found</h1>
+				<p class="lead">
+					This room is empty. The page you’re looking for doesn’t exist or has moved.
+				</p>
+				<div class="actions">
+					<a href="/" class="btn btn-lg">Go home</a>
+				</div>
+			</section>
+		</Base>
+	)
+}

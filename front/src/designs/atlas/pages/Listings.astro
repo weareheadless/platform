@@ -1,0 +1,175 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { beamPrice, fxOf, mapPoints, type Listing } from "../lib/model";
+import { localeHref } from "../../router";
+import AtlasMap from "../components/Map.astro";
+import Row from "../components/Row.astro";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+
+const query = Astro.url.searchParams;
+const townList = townsWithListings(data);
+const types = [...new Set(data.listings.flatMap((listing) => listing.types))].sort((a, b) => a.localeCompare(b));
+const states = ["fresh", "stale", "expired", "unknown"] as const;
+
+const town = townList.some((row) => row.slug === query.get("town")) ? query.get("town") : null;
+const type = types.includes(query.get("type") ?? "") ? query.get("type") : null;
+const state = states.includes((query.get("state") ?? "") as (typeof states)[number]) ? query.get("state") : null;
+const bedsParam = Number(query.get("beds"));
+const beds = Number.isFinite(bedsParam) && bedsParam >= 1 ? bedsParam : null;
+const sort = ["newest", "low", "high", "name"].includes(query.get("sort") ?? "") ? (query.get("sort") as string) : "newest";
+
+const filtered = data.listings.filter((listing) => {
+	if (town && listing.townSlug !== town) return false;
+	if (type && !listing.types.includes(type)) return false;
+	if (state && listing.freshness !== state) return false;
+	if (beds && (listing.bedsMax ?? listing.bedsMin ?? 0) < beds) return false;
+	return true;
+});
+
+const sorted = [...filtered].sort((a, b) => {
+	if (sort === "low" || sort === "high") {
+		const left = beamPrice(a, fx);
+		const right = beamPrice(b, fx);
+		if (left === null && right === null) return a.title.localeCompare(b.title);
+		if (left === null) return 1;
+		if (right === null) return -1;
+		return sort === "low" ? left - right : right - left;
+	}
+	if (sort === "name") return a.title.localeCompare(b.title);
+	return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+});
+
+const pageSize = 24;
+const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
+const pageParam = Number(query.get("page"));
+const page = Number.isFinite(pageParam) ? Math.min(pages, Math.max(1, Math.trunc(pageParam))) : 1;
+const shown = sorted.slice((page - 1) * pageSize, page * pageSize);
+
+const points = mapPoints(filtered, { units, fx, locale });
+const hrefFor = (patch: Record<string, string | null>) => {
+	const url = new URL(Astro.url);
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === null) url.searchParams.delete(key);
+		else url.searchParams.set(key, value);
+	}
+	if (!("page" in patch)) url.searchParams.delete("page");
+	return `${url.pathname}${url.search}`;
+};
+const activeFilters = [town, type, state, beds ? String(beds) : null].filter(Boolean).length;
+const stateLabel = (value: string) =>
+	({ fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown })[value] ?? value;
+---
+
+<Base
+	title={t.listings.title}
+	pageTitle={t.listings.title}
+	description={t.listings.lead}
+	lang={locale}
+	alternates={alternatesFor(Astro, locale)}
+>
+	<header class="ca-wrap ca-page-head">
+		<p class="ca-eyebrow ca-mono ca-mono--ink">{t.common.results} · {sorted.length}</p>
+		<h1 class="ca-h1 ca-page-head__title">{t.listings.title}</h1>
+		<p class="ca-lead">{t.listings.lead}</p>
+	</header>
+
+	<form class="ca-wrap ca-filters" method="get" action={localeHref("/listings", locale)} data-filters>
+		<div class="ca-filters__grid">
+			<label class="ca-field">
+				<span class="ca-mono">{t.listings.town}</span>
+				<select class="ca-input" name="town">
+					<option value="">{t.common.all}</option>
+					{townList.map((row) => <option value={row.slug} selected={row.slug === town}>{row.name}</option>)}
+				</select>
+			</label>
+			<label class="ca-field">
+				<span class="ca-mono">{t.listings.type}</span>
+				<select class="ca-input" name="type">
+					<option value="">{t.common.all}</option>
+					{types.map((value) => <option value={value} selected={value === type}>{value}</option>)}
+				</select>
+			</label>
+			<label class="ca-field">
+				<span class="ca-mono">{t.listings.state}</span>
+				<select class="ca-input" name="state">
+					<option value="">{t.common.all}</option>
+					{states.map((value) => <option value={value} selected={value === state}>{stateLabel(value)}</option>)}
+				</select>
+			</label>
+			<label class="ca-field">
+				<span class="ca-mono">{t.listings.beds}</span>
+				<select class="ca-input" name="beds">
+					<option value="">{t.common.any}</option>
+					{[1, 2, 3, 4].map((value) => <option value={value} selected={value === beds}>{value}+</option>)}
+				</select>
+			</label>
+			<label class="ca-field">
+				<span class="ca-mono">{t.listings.sort}</span>
+				<select class="ca-input" name="sort">
+					<option value="newest" selected={sort === "newest"}>{t.listings.sortNewest}</option>
+					<option value="low" selected={sort === "low"}>{t.listings.sortLow}</option>
+					<option value="high" selected={sort === "high"}>{t.listings.sortHigh}</option>
+					<option value="name" selected={sort === "name"}>{t.listings.sortName}</option>
+				</select>
+			</label>
+			<div class="ca-filters__actions">
+				<button class="ca-btn ca-btn--solid" type="submit">{t.common.apply}</button>
+				{activeFilters > 0 && <a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.common.clear}</a>}
+			</div>
+		</div>
+	</form>
+
+	<AtlasMap id="listings" points={points} locale={locale} mode="listings" fxFresh={Boolean(fx?.fresh)} caption={t.listings.mapNote} />
+
+	<section class="ca-wrap ca-results">
+		<div class="ca-results__head">
+			<p class="ca-mono">
+				{t.listings.showing} {shown.length} {t.common.of} {sorted.length} {t.listings.count}
+				{activeFilters > 0 ? ` · ${activeFilters} ${t.listings.filters.toLowerCase()}` : ""}
+			</p>
+			<p class="ca-mono">{t.listings.mapNote}</p>
+		</div>
+		{shown.length > 0 ? (
+			<div class="ca-list">
+				{shown.map((listing) => <Row listing={listing} units={units} fx={fx} locale={locale} />)}
+			</div>
+		) : (
+			<p class="ca-empty">{t.listings.empty}</p>
+		)}
+
+		{pages > 1 && (
+			<nav class="ca-pager" aria-label="Pagination">
+				{page > 1 ? <a class="ca-btn ca-btn--ghost" href={hrefFor({ page: String(page - 1) })}>{t.common.previous}</a> : <span></span>}
+				<span class="ca-mono">{t.common.page} {page} {t.common.of} {pages}</span>
+				{page < pages ? <a class="ca-btn ca-btn--ghost" href={hrefFor({ page: String(page + 1) })}>{t.common.next}</a> : <span></span>}
+			</nav>
+		)}
+	</section>
+</Base>
+
+<style>
+	.ca-page-head { padding-block: clamp(36px, 5vw, 72px) clamp(20px, 2.4vw, 32px); display: grid; gap: 14px; }
+	.ca-page-head__title { font-size: clamp(48px, 8vw, 132px); }
+	.ca-filters { border-block: 1px solid var(--ca-line); padding-block: 16px; }
+	.ca-filters__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
+	.ca-filters__actions { display: flex; gap: 8px; }
+	.ca-results { padding-block: clamp(20px, 3vw, 40px) 0; }
+	.ca-results__head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+	.ca-empty { padding-block: 40px; color: var(--ca-ink-soft); }
+	.ca-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 24px; }
+	@media (max-width: 1080px) {
+		.ca-filters__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	}
+	@media (max-width: 640px) {
+		.ca-filters__grid { grid-template-columns: 1fr 1fr; }
+		.ca-filters__actions { grid-column: 1 / -1; }
+	}
+</style>

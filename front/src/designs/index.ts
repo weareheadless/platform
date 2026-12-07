@@ -34,6 +34,8 @@ export type ShellProps = {
 	footerColumns: { heading?: string | null; items: { label: string; url: string }[] }[];
 	year: number;
 	path: string;
+	/** The page's language: `en` (unprefixed) or `es` (under `/es`). */
+	locale: string;
 };
 
 const infos = import.meta.glob<DesignInfo>("./*/design.json", { eager: true, import: "default" });

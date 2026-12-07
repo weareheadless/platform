@@ -1,0 +1,627 @@
+/**
+ * Atlas' data model: the shapes the design renders and the rules it renders them by.
+ *
+ * Facts are canonical: a price keeps its source currency and its own date, an area stays in
+ * m². Conversion happens at render only, from the `fx` dataset, and only while that rate is
+ * younger than 48 hours — an older rate is not a conversion, it is a guess. Everything else
+ * here is presentation.
+ */
+
+export type Locale = "en" | "es";
+export type Units = "usd" | "mxn";
+
+export type Media = {
+	id?: string;
+	src?: string;
+	provider?: string;
+	previewUrl?: string;
+	alt?: string;
+	caption?: string;
+	width?: number;
+	height?: number;
+	filename?: string;
+	meta?: { storageKey?: string; dominantColor?: string; raw?: string } | null;
+};
+
+export type Freshness = "fresh" | "stale" | "expired" | "unknown";
+
+export type Listing = {
+	slug: string;
+	sourceId: string;
+	title: string;
+	summary: string | null;
+	town: string;
+	townSlug: string;
+	neighbourhood: string | null;
+	lat: number | null;
+	lng: number | null;
+	priceFrom: number | null;
+	priceTo: number | null;
+	currency: string | null;
+	priceSheetDate: string | null;
+	sizeMin: number | null;
+	sizeMax: number | null;
+	bedsMin: number | null;
+	bedsMax: number | null;
+	types: string[];
+	delivery: string | null;
+	deliveryDate: string | null;
+	developer: string | null;
+	freshness: Freshness;
+	freshnessAsOf: string | null;
+	pricePerSqm: { indicative: boolean; currency: string | null; values: Record<string, number> } | null;
+	amenities: string[];
+	gallery: Media[];
+	construction: { date: string; caption: string; image: Media }[];
+	cover: Media | null;
+	memo: unknown;
+	verdict: string | null;
+	rating: string | null;
+	updatedAt: string | null;
+	/** Whether this row is the requested locale's own translation. */
+	translated: boolean;
+};
+
+export type PlaceFacts = {
+	town: string;
+	town_slug: string;
+	listings: number;
+	priced: number;
+	price_from_usd?: {
+		min?: number;
+		median?: number;
+		p25?: number;
+		p75?: number;
+		n?: number;
+		missing?: number;
+		missing_reasons?: Record<string, number>;
+		fx_as_of?: string;
+		source_currency_mix?: Record<string, number>;
+	} | null;
+	price_per_sqm_usd?: {
+		indicative?: boolean;
+		median?: number | null;
+		n?: number;
+		by_typology?: Record<string, { median?: number | null; n?: number }>;
+		source_freshness?: Record<string, number>;
+		fx_as_of?: string;
+	} | null;
+	delivery_mix?: Record<string, number> | null;
+	freshness?: Record<string, number> | null;
+	price_change?: {
+		median_change_pct_usd?: number | null;
+		up?: number;
+		down?: number;
+		n?: number;
+		with_history?: number;
+		missing?: number;
+	} | null;
+	new_this_week?: string[];
+	changed_this_week?: string[];
+	bounds?: { lat_min: number; lat_max: number; lng_min: number; lng_max: number; n?: number } | null;
+	centroid?: { lat: number; lng: number } | null;
+	as_of?: string;
+	version?: string;
+};
+
+export type Place = {
+	slug: string;
+	title: string;
+	summary: string | null;
+	townSlug: string;
+	facts: PlaceFacts | null;
+	cover: Media | null;
+	translated: boolean;
+};
+
+export type SignalDelta = {
+	field?: string;
+	label_en?: string;
+	label_es?: string;
+	before?: number | null;
+	after?: number | null;
+	unit?: string | null;
+	change_pct?: number | null;
+};
+
+export type Signal = {
+	slug: string;
+	sourceId: string;
+	headline: string;
+	category: string;
+	townSlug: string | null;
+	listingSourceId: string | null;
+	at: string | null;
+	deltas: SignalDelta[];
+	translated: boolean;
+};
+
+export type Fx = {
+	base: string;
+	rates: Record<string, number>;
+	asOf: string;
+	/** The rate is younger than 48 hours and not flagged stale by the pipeline. */
+	fresh: boolean;
+	source: string | null;
+	series: Record<string, [string, number][]>;
+	change: Record<string, Record<string, number | null>>;
+};
+
+export type PoiLayer = {
+	version: string;
+	town: string;
+	town_slug: string;
+	as_of: string;
+	attribution: string;
+	categories: string[];
+	bbox: { south: number; north: number; west: number; east: number };
+	points: [number, number, number, number, string][];
+};
+
+export type Dataset = { slug: string; title: string; asOf: string | null; data: Record<string, unknown> };
+
+export const FX_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+export const M2_TO_FT2 = 10.7639;
+
+/** A timestamp as the pipeline writes it (some without a zone) read as UTC. */
+export function instant(value: string | null | undefined): number | null {
+	if (!value) return null;
+	const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value);
+	const parsed = Date.parse(hasZone ? value : `${value}Z`);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function number(value: unknown): number | null {
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function text(value: unknown): string | null {
+	return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function list(value: unknown): string[] {
+	return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "") : [];
+}
+
+/**
+ * A media object the front can address: a direct src, a storage key, or the media row's id
+ * (the engine resolves the row). The design passes width/height, so a media value that
+ * carries only {id, provider, alt, caption} still renders.
+ */
+export function usableImage(media: Media | null | undefined): media is Media {
+	return Boolean(media && (media.src || media.meta?.storageKey || media.id));
+}
+
+export function freshnessOf(value: unknown): Freshness {
+	return value === "fresh" || value === "stale" || value === "expired" ? value : "unknown";
+}
+
+export function normalizeListing(raw: Record<string, unknown>, slug: string, translated: boolean): Listing {
+	const price = number(raw.price_from);
+	const state: Freshness = price === null ? "unknown" : freshnessOf(raw.freshness);
+	const perSqm = raw.price_per_sqm as { indicative?: boolean; currency?: string; values?: Record<string, number> } | null | undefined;
+	return {
+		slug,
+		sourceId: text(raw.source_id) ?? slug,
+		title: text(raw.title) ?? slug,
+		summary: text(raw.summary),
+		town: text(raw.town) ?? "",
+		townSlug: text(raw.town_slug) ?? "",
+		neighbourhood: text(raw.neighbourhood),
+		lat: number(raw.lat),
+		lng: number(raw.lng),
+		priceFrom: price,
+		priceTo: number(raw.price_to),
+		currency: text(raw.currency),
+		priceSheetDate: text(raw.price_sheet_date),
+		sizeMin: number(raw.size_m2_min),
+		sizeMax: number(raw.size_m2_max),
+		bedsMin: number(raw.bedrooms_min),
+		bedsMax: number(raw.bedrooms_max),
+		types: list(raw.property_types),
+		delivery: text(raw.delivery_status),
+		deliveryDate: text(raw.delivery_date),
+		developer: text(raw.developer),
+		freshness: state,
+		freshnessAsOf: text(raw.freshness_as_of),
+		pricePerSqm: perSqm ? { indicative: perSqm.indicative !== false, currency: text(perSqm.currency), values: perSqm.values ?? {} } : null,
+		amenities: list(raw.amenities),
+		gallery: Array.isArray(raw.gallery)
+			? (raw.gallery as { image?: Media }[]).map((item) => item.image).filter((image): image is Media => usableImage(image))
+			: [],
+		construction: Array.isArray(raw.construction)
+			? (raw.construction as { date?: string; caption?: string; image?: Media }[])
+					.filter((item) => text(item.caption) || text(item.date))
+					.slice(0, 24)
+					.map((item) => ({ date: text(item.date) ?? "", caption: text(item.caption) ?? "", image: (item.image ?? {}) as Media }))
+			: [],
+		cover: usableImage(raw.cover as Media | null | undefined) ? (raw.cover as Media) : null,
+		memo: raw.memo ?? null,
+		verdict: text(raw.verdict),
+		rating: text(raw.rating),
+		updatedAt: text(raw.updated_from_source_at),
+		translated,
+	};
+}
+
+export function normalizePlace(raw: Record<string, unknown>, slug: string, translated: boolean): Place {
+	return {
+		slug,
+		title: text(raw.title) ?? slug,
+		summary: text(raw.summary),
+		townSlug: text(raw.town_slug) ?? slug,
+		facts: (raw.facts as PlaceFacts | null | undefined) ?? null,
+		cover: (raw.cover as Media | null | undefined) ?? null,
+		translated,
+	};
+}
+
+export function normalizeSignal(raw: Record<string, unknown>, slug: string, translated: boolean): Signal {
+	return {
+		slug,
+		sourceId: text(raw.source_id) ?? slug,
+		headline: text(raw.headline) ?? "",
+		category: text(raw.category) ?? "update",
+		townSlug: text(raw.town_slug),
+		listingSourceId: text(raw.listing_source_id),
+		at: text(raw.at),
+		deltas: Array.isArray(raw.deltas) ? (raw.deltas as SignalDelta[]) : [],
+		translated,
+	};
+}
+
+export function fxOf(dataset: Dataset | null | undefined, now = Date.now()): Fx | null {
+	if (!dataset) return null;
+	const data = dataset.data as {
+		base?: string;
+		rates?: Record<string, number>;
+		as_of?: string;
+		source?: string | null;
+		stale?: boolean;
+		series?: Record<string, [string, number][]>;
+		change?: Record<string, Record<string, number | null>>;
+	};
+	const asOf = text(data.as_of) ?? dataset.asOf;
+	if (!asOf || !data.rates || !Object.keys(data.rates).length) return null;
+	const stamp = instant(asOf);
+	const fresh = data.stale !== true && stamp !== null && now - stamp <= FX_MAX_AGE_MS;
+	return {
+		base: text(data.base) ?? "USD",
+		rates: data.rates,
+		asOf,
+		fresh,
+		source: text(data.source),
+		series: data.series ?? {},
+		change: data.change ?? {},
+	};
+}
+
+/** A rate is only used while it is fresh; an old one answers null and the caller shows source. */
+export function convert(amount: number | null, from: string | null, to: string, fx: Fx | null): number | null {
+	if (amount === null) return null;
+	const source = (from ?? fx?.base ?? "USD").toUpperCase();
+	const target = to.toUpperCase();
+	// Reading an amount in its own currency is not a conversion and needs no rate.
+	if (source === target) return amount;
+	if (!fx || !fx.fresh) return null;
+	const sourceRate = source === fx.base ? 1 : fx.rates[source];
+	const targetRate = target === fx.base ? 1 : fx.rates[target];
+	if (!sourceRate || !targetRate) return null;
+	return (amount / sourceRate) * targetRate;
+}
+
+/** The currency a locale shows by default, and the one the cookie may switch to. */
+export function currencyFor(units: Units): string {
+	return units === "mxn" ? "MXN" : "USD";
+}
+
+/**
+ * A USD figure from the pipeline (town medians, price per m²) in the reader's currency.
+ * With no fresh rate it stays USD rather than being relabelled.
+ */
+export function displayUsd(value: number | null, units: Units, fx: Fx | null): { value: number | null; currency: string } {
+	if (value === null) return { value: null, currency: currencyFor(units) };
+	const target = currencyFor(units);
+	const converted = convert(value, "USD", target, fx);
+	return converted !== null ? { value: converted, currency: target } : { value, currency: "USD" };
+}
+
+export function defaultUnits(locale: Locale): Units {
+	return locale === "es" ? "mxn" : "usd";
+}
+
+export function formatMoney(amount: number, currency: string, locale: Locale): string {
+	return new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US", {
+		style: "currency",
+		currency,
+		currencyDisplay: "narrowSymbol",
+		maximumFractionDigits: 0,
+	}).format(amount);
+}
+
+export function formatNumber(amount: number, locale: Locale, digits = 0): string {
+	return new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(amount);
+}
+
+export function formatDate(value: string | null | undefined, locale: Locale): string {
+	const stamp = instant(value);
+	if (stamp === null) return "";
+	return new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(stamp));
+}
+
+export function formatArea(m2: number | null, units: Units, locale: Locale): string | null {
+	if (m2 === null) return null;
+	if (units === "usd") return `${formatNumber(m2 * M2_TO_FT2, locale)} ft²`;
+	return `${formatNumber(m2, locale, 1)} m²`;
+}
+
+export function sourceArea(m2: number | null, locale: Locale): string | null {
+	if (m2 === null) return null;
+	return `${formatNumber(m2, locale, 1)} m²`;
+}
+
+export type PriceState = "fresh" | "stale" | "expired" | "unknown";
+
+export type PriceView = {
+	state: PriceState;
+	/** The converted display amount, or null when the state shows no price. */
+	amount: number | null;
+	currency: string | null;
+	/** Formatted display amount (converted, or the source amount when no fresh rate). */
+	display: string | null;
+	converted: boolean;
+	/** "from" for a range's lower bound. */
+	from: boolean;
+	/** Stale date, "status unknown", or the last-seen line. */
+	secondary: string | null;
+	/** Hover text: the canonical amount and the rate's date. */
+	source: string | null;
+};
+
+export function priceView(listing: Listing, { units, fx, locale }: { units: Units; fx: Fx | null; locale: Locale }): PriceView {
+	const target = currencyFor(units);
+	const source = listing.currency;
+	const amount = listing.priceFrom;
+	const canonical = amount !== null && source ? `${formatMoney(amount, source, locale)} ${source}` : null;
+	if (amount === null) {
+		return {
+			state: "unknown",
+			amount: null,
+			currency: null,
+			display: null,
+			converted: false,
+			from: false,
+			secondary: null,
+			source: null,
+		};
+	}
+	if (listing.freshness === "expired") {
+		const seen = formatDate(listing.priceSheetDate ?? listing.freshnessAsOf, locale);
+		return {
+			state: "expired",
+			amount: null,
+			currency: null,
+			display: null,
+			converted: false,
+			from: false,
+			secondary: seen ? `${locale === "es" ? "Visto por última vez" : "Last seen"} ${canonical} · ${seen}` : canonical,
+			source: canonical,
+		};
+	}
+	const needsConversion = Boolean(source && source !== target);
+	const convertedAmount = needsConversion ? convert(amount, source, target, fx) : amount;
+	const shown = convertedAmount ?? amount;
+	const shownCurrency = convertedAmount !== null ? target : (source ?? target);
+	const sourceLine = canonical
+		? convertedAmount !== null && needsConversion && fx
+			? `${locale === "es" ? "Fuente" : "Source"} ${canonical} · FX ${formatDate(fx.asOf, locale)}`
+			: needsConversion
+				? `${locale === "es" ? "Fuente" : "Source"} ${canonical} · ${locale === "es" ? "moneda de origen" : "source currency"}`
+				: `${locale === "es" ? "Fuente" : "Source"} ${canonical}`
+		: null;
+	const staleOn = listing.freshness === "stale" ? formatDate(listing.priceSheetDate ?? listing.freshnessAsOf, locale) : null;
+	return {
+		state: listing.freshness,
+		amount: shown,
+		currency: shownCurrency,
+		display: formatMoney(shown, shownCurrency, locale),
+		converted: needsConversion && convertedAmount !== null,
+		from: listing.priceTo !== null && listing.priceTo !== amount,
+		secondary: staleOn ? `${locale === "es" ? "Precio de lista" : "Price list"} ${staleOn}` : null,
+		source: sourceLine,
+	};
+}
+
+/** The beam height: a USD asking price, only while the rate is fresh. */
+export function beamPrice(listing: Listing, fx: Fx | null): number | null {
+	if (listing.freshness === "expired" || listing.freshness === "unknown") return null;
+	return convert(listing.priceFrom, listing.currency, "USD", fx);
+}
+
+export type MapPoint = {
+	lng: number;
+	lat: number;
+	price: number | null;
+	state: PriceState;
+	slug: string;
+	title: string;
+	town: string;
+	priceLabel: string;
+	sourceLabel: string | null;
+	coral: boolean;
+};
+
+export function mapPoints(listings: Listing[], { units, fx, locale }: { units: Units; fx: Fx | null; locale: Locale }): MapPoint[] {
+	const priced = listings
+		.map((listing) => ({ listing, usd: beamPrice(listing, fx) }))
+		.filter((row): row is { listing: Listing; usd: number } => row.usd !== null)
+		.sort((a, b) => b.usd - a.usd);
+	const top = priced.slice(0, Math.max(1, Math.round(priced.length * 0.1)));
+	const coral = new Set(top.map((row) => row.listing.slug));
+	return listings
+		.filter((listing) => listing.lat !== null && listing.lng !== null)
+		.map((listing) => {
+			const view = priceView(listing, { units, fx, locale });
+			return {
+				lng: listing.lng!,
+				lat: listing.lat!,
+				price: beamPrice(listing, fx),
+				state: listing.freshness,
+				slug: listing.slug,
+				title: listing.title,
+				town: listing.town,
+				priceLabel: view.display ?? (locale === "es" ? "Estado desconocido" : "Status unknown"),
+				sourceLabel: view.source,
+				coral: coral.has(listing.slug),
+			};
+		});
+}
+
+/** Ask-price distribution for one town, fresh and stale only, in USD at the fresh rate. */
+export function priceBins(listings: Listing[], fx: Fx | null, count = 12): { bins: { from: number; to: number; n: number }[]; max: number; total: number } {
+	const values = listings
+		.filter((listing) => listing.freshness === "fresh" || listing.freshness === "stale")
+		.map((listing) => convert(listing.priceFrom, listing.currency, "USD", fx))
+		.filter((value): value is number => value !== null && value > 0)
+		.sort((a, b) => a - b);
+	if (!values.length) return { bins: [], max: 0, total: 0 };
+	const low = values[0]!;
+	const high = values[values.length - 1]!;
+	const step = (high - low) / count || high || 1;
+	const bins = Array.from({ length: count }, (_, index) => ({ from: low + index * step, to: low + (index + 1) * step, n: 0 }));
+	for (const value of values) {
+		const index = Math.min(count - 1, Math.max(0, Math.floor((value - low) / step)));
+		bins[index]!.n += 1;
+	}
+	return { bins, max: Math.max(...bins.map((bin) => bin.n)), total: values.length };
+}
+
+export function median(values: number[]): number | null {
+	const clean = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+	if (!clean.length) return null;
+	const middle = Math.floor(clean.length / 2);
+	return clean.length % 2 ? clean[middle]! : (clean[middle - 1]! + clean[middle]!) / 2;
+}
+
+/** USD per m² of a town, from the pipeline's own figure. */
+export function perSqm(place: Place | null): number | null {
+	return place?.facts?.price_per_sqm_usd?.median ?? null;
+}
+
+/** How many m² $100,000 buys at the town's median price per m². */
+export function hundredKBuys(place: Place | null): number | null {
+	const price = perSqm(place);
+	return price && price > 0 ? 100_000 / price : null;
+}
+
+export type Split = { measured: boolean; developer: number | null; currency: number | null; total: number | null; reason?: string };
+
+/**
+ * Developer vs currency since the price list.
+ *
+ * Needs two things the pipeline does not always publish: a native-currency change per town
+ * and an FX series covering the same window. Without both, the split is *not measured* —
+ * the total USD change the place facts carry is shown on its own, never split by guesswork.
+ */
+export function currencySplit(place: Place | null, fx: Fx | null): Split {
+	const total = place?.facts?.price_change?.median_change_pct_usd ?? null;
+	const series = fx?.series?.MXN ?? [];
+	if (total === null) return { measured: false, developer: null, currency: null, total: null, reason: "no price change" };
+	if (series.length < 2) return { measured: false, developer: null, currency: null, total, reason: "no FX series" };
+	const [first, last] = [series[0]!, series[series.length - 1]!];
+	const currency = ((last[1] - first[1]) / first[1]) * 100;
+	const developer = ((1 + total / 100) / (1 + currency / 100) - 1) * 100;
+	return { measured: true, developer, currency, total };
+}
+
+export function categoryLabel(category: string, locale: Locale): string {
+	const labels: Record<string, [string, string]> = {
+		price: ["Price", "Precio"],
+		inventory: ["Inventory", "Inventario"],
+		promo: ["Offer", "Oferta"],
+		construction: ["Construction", "Construcción"],
+		financing: ["Financing", "Financiamiento"],
+		delivery: ["Delivery", "Entrega"],
+		media: ["Media", "Medios"],
+		update: ["Update", "Cambio"],
+	};
+	return labels[category]?.[locale === "es" ? 1 : 0] ?? category;
+}
+
+/** Source values that are words, in the reader's language. Unknown values stay as written. */
+const PROPERTY_TYPES: Record<string, [string, string]> = {
+	condo: ["Condo", "Condominio"],
+	apartment: ["Apartment", "Departamento"],
+	studio: ["Studio", "Estudio"],
+	villa: ["Villa", "Villa"],
+	house: ["House", "Casa"],
+	penthouse: ["Penthouse", "Penthouse"],
+	lot: ["Lot", "Terreno"],
+	townhouse: ["Townhouse", "Casa adosada"],
+	loft: ["Loft", "Loft"],
+};
+
+export function propertyTypeLabel(type: string, locale: Locale): string {
+	const row = PROPERTY_TYPES[type.trim().toLowerCase()];
+	return row ? row[locale === "es" ? 1 : 0] : type;
+}
+
+const AMENITIES: Record<string, [string, string]> = {
+	pool: ["Pool", "Alberca"],
+	gym: ["Gym", "Gimnasio"],
+	spa: ["Spa", "Spa"],
+	parking: ["Parking", "Estacionamiento"],
+	security: ["Security", "Seguridad"],
+	"24/7 security": ["24/7 security", "Seguridad 24/7"],
+	rooftop: ["Rooftop", "Rooftop"],
+	"roof garden": ["Roof garden", "Jardín en azotea"],
+	"beach club": ["Beach club", "Club de playa"],
+	beach: ["Beach access", "Acceso a playa"],
+	concierge: ["Concierge", "Concierge"],
+	elevator: ["Elevator", "Elevador"],
+	garden: ["Garden", "Jardín"],
+	"co-working": ["Coworking", "Coworking"],
+	coworking: ["Coworking", "Coworking"],
+	"pet friendly": ["Pet friendly", "Apto para mascotas"],
+	"kids club": ["Kids club", "Club infantil"],
+	"tennis court": ["Tennis court", "Cancha de tenis"],
+	"paddle court": ["Paddle court", "Cancha de pádel"],
+	"business center": ["Business center", "Centro de negocios"],
+	"movie theater": ["Movie theater", "Sala de cine"],
+	"yoga studio": ["Yoga studio", "Estudio de yoga"],
+};
+
+export function amenityLabel(amenity: string, locale: Locale): string {
+	const row = AMENITIES[amenity.trim().toLowerCase()];
+	return row ? row[locale === "es" ? 1 : 0] : amenity;
+}
+
+const POI_CATEGORIES: Record<string, [string, string]> = {
+	restaurant: ["Restaurants", "Restaurantes"],
+	cafe: ["Cafés", "Cafés"],
+	nightlife: ["Nightlife", "Vida nocturna"],
+	beach: ["Beaches", "Playas"],
+	cenote: ["Cenotes", "Cenotes"],
+	grocery: ["Groceries", "Supermercados"],
+	pharmacy: ["Pharmacies", "Farmacias"],
+	health: ["Health", "Salud"],
+	school: ["Schools", "Escuelas"],
+	gym: ["Gyms", "Gimnasios"],
+	coworking: ["Coworking", "Coworking"],
+	bank: ["Banks & ATMs", "Bancos y cajeros"],
+};
+
+export function poiCategoryLabel(category: string, locale: Locale): string {
+	const row = POI_CATEGORIES[category];
+	return row ? row[locale === "es" ? 1 : 0] : category;
+}
+
+export function deliveryLabel(status: string | null, locale: Locale): string | null {
+	const labels: Record<string, [string, string]> = {
+		ready: ["Ready", "Terminado"],
+		under_construction: ["Under construction", "En construcción"],
+		presale: ["Presale", "Preventa"],
+		unknown: ["Status unknown", "Estado desconocido"],
+	};
+	return status ? (labels[status]?.[locale === "es" ? 1 : 0] ?? status) : null;
+}

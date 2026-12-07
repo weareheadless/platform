@@ -1,0 +1,91 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { categoryLabel, formatDate, formatNumber, fxOf } from "../lib/model";
+import { localeHref } from "../../router";
+import SignalRow from "../components/SignalRow.astro";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+const query = Astro.url.searchParams;
+const categories = [...new Set(data.signals.map((signal) => signal.category))].sort();
+const towns = townsWithListings(data);
+const category = categories.includes(query.get("category") ?? "") ? query.get("category") : null;
+const town = towns.some((row) => row.slug === query.get("town")) ? query.get("town") : null;
+const filtered = data.signals.filter((signal) => (!category || signal.category === category) && (!town || signal.townSlug === town));
+const pageSize = 40;
+const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+const pageParam = Number(query.get("page"));
+const page = Number.isFinite(pageParam) ? Math.min(pages, Math.max(1, Math.trunc(pageParam))) : 1;
+const shown = filtered.slice((page - 1) * pageSize, page * pageSize);
+const slugBySource = new Map(data.listings.map((listing) => [listing.sourceId, listing.slug]));
+const newest = data.signals[0]?.at ?? null;
+const hrefFor = (patch: Record<string, string | null>) => {
+	const url = new URL(Astro.url);
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === null) url.searchParams.delete(key);
+		else url.searchParams.set(key, value);
+	}
+	if (!("page" in patch)) url.searchParams.delete("page");
+	return `${url.pathname}${url.search}`;
+};
+---
+
+<Base title={t.pulse.title} pageTitle={t.pulse.title} description={t.pulse.lead} lang={locale} alternates={alternatesFor(Astro, locale)}>
+	<header class="ca-wrap ca-page-head">
+		<p class="ca-eyebrow ca-mono ca-mono--ink">{formatNumber(filtered.length, locale)} {t.pulse.updates}{newest ? ` · ${formatDate(newest, locale)}` : ""}</p>
+		<h1 class="ca-h1 ca-page-head__title">{t.pulse.title}</h1>
+		<p class="ca-lead">{t.pulse.lead}</p>
+	</header>
+
+	<div class="ca-wrap ca-pulse-filters">
+		<div class="ca-chips">
+			<a class="ca-chip" href={hrefFor({ category: null })} aria-current={!category ? "true" : undefined}>{t.pulse.all}</a>
+			{categories.map((value) => (
+				<a class="ca-chip" href={hrefFor({ category: value })} aria-current={category === value ? "true" : undefined}>
+					{categoryLabel(value, locale)}
+					<span class="ca-chip__n">{formatNumber(data.signals.filter((signal) => signal.category === value).length, locale)}</span>
+				</a>
+			))}
+		</div>
+		<div class="ca-chips">
+			<a class="ca-chip" href={hrefFor({ town: null })} aria-current={!town ? "true" : undefined}>{t.common.towns}</a>
+			{towns.map((row) => (
+				<a class="ca-chip" href={hrefFor({ town: row.slug })} aria-current={town === row.slug ? "true" : undefined}>{row.name}</a>
+			))}
+		</div>
+	</div>
+
+	<section class="ca-wrap ca-pulse">
+		{shown.length > 0 ? (
+			<div class="ca-wire">
+				{shown.map((signal) => (
+					<SignalRow signal={signal} fx={fx} locale={locale} units={units} listingSlug={signal.listingSourceId ? (slugBySource.get(signal.listingSourceId) ?? null) : null} />
+				))}
+			</div>
+		) : (
+			<p class="ca-empty">{t.pulse.empty}</p>
+		)}
+		{pages > 1 && (
+			<nav class="ca-pager" aria-label="Pagination">
+				{page > 1 ? <a class="ca-btn ca-btn--ghost" href={hrefFor({ page: String(page - 1) })}>{t.common.previous}</a> : <span></span>}
+				<span class="ca-mono">{t.common.page} {page} {t.common.of} {pages}</span>
+				{page < pages ? <a class="ca-btn ca-btn--ghost" href={hrefFor({ page: String(page + 1) })}>{t.common.next}</a> : <span></span>}
+			</nav>
+		)}
+	</section>
+</Base>
+
+<style>
+	.ca-page-head { padding-block: clamp(36px, 5vw, 72px) clamp(20px, 2.4vw, 32px); display: grid; gap: 14px; }
+	.ca-page-head__title { font-size: clamp(48px, 8vw, 132px); }
+	.ca-pulse-filters { display: grid; gap: 10px; padding-block: 12px; border-block: 1px solid var(--ca-line); }
+	.ca-pulse { padding-top: clamp(16px, 2vw, 24px); }
+	.ca-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 24px; }
+	.ca-empty { color: var(--ca-ink-soft); padding-block: 40px; }
+</style>

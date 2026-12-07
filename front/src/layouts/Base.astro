@@ -19,10 +19,15 @@ interface Props {
 	image?: string | null;
 	canonical?: string | null;
 	robots?: string | null;
+	/** The page's language; bilingual sites render `/es` under `es`. */
+	lang?: string;
+	/** The same page in its other locales, emitted as hreflang alternates. */
+	alternates?: { locale: string; href: string }[];
 	content?: { collection: string; id: string; slug?: string | null };
 }
 
-const { title, pageTitle, description, image, canonical, robots, content } = Astro.props;
+const { title, pageTitle, description, image, canonical, robots, lang = "en", alternates = [], content } = Astro.props;
+const pageLocale = Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en";
 const [settingsResult, menuResult, footerProductResult, footerCompanyResult, footerSupportResult] =
 	await Promise.all([
 		getSiteSettingsWithCacheHint(),
@@ -100,19 +105,22 @@ const shellProps = {
 	footerColumns: footerColumns.map((column) => ({ heading: column.heading, items: column.items.map((item) => ({ label: item.label, url: item.url })) })),
 	year,
 	path: Astro.url.pathname,
+	locale: pageLocale,
 };
 ---
 
 <!doctype html>
-<html lang="en" data-motion={theme.motion} data-design={design?.id}>
+<html lang={lang} data-motion={theme.motion} data-design={design?.id}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{fullTitle}</title>
 		<link rel="preconnect" href="https://images.unsplash.com" />
 		<EmDashHead page={pageCtx} />
+		{alternates.map((alternate) => <link rel="alternate" hreflang={alternate.locale} href={alternate.href} />)}
+		<slot name="head" />
 		<Font cssVariable={theme.fonts.body} preload />
-		<Font cssVariable={theme.fonts.display} preload={[{ style: "normal" }]} />
+		{theme.fonts.display !== theme.fonts.body && <Font cssVariable={theme.fonts.display} preload={[{ style: "normal" }]} />}
 		{designCss && <style is:inline set:html={designCss} />}
 		<style is:inline set:html={theme.css} />
 		{siteCode.css && <style is:inline set:html={siteCode.css} />}

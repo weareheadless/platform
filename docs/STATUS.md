@@ -270,6 +270,34 @@ screenshots for before/after pixel comparisons).
 - The user's own site (Fresh Start Cleaning, don't delete):
   https://weareheadless-38cc74.weareheadless.site
 
+## Atlas: a data-led design pack (2026-12-06, `design/atlas`)
+
+The first design pack for **data-led real-estate sites**: pages drawn from the structured
+collections (`listings`, `places`, `signals`, `datasets`), bilingual, with the map as the
+signature. It is generic — Costa Atlas ("Riviera Maya, measured.") is the first site using it,
+not a special case.
+
+- `front/src/designs/atlas/` — `routes.json` + `pages/*.astro` (home, listings, listing, towns,
+  town, pulse, method, 404), `Shell.astro`, `design.css`, `motion.ts`, `pack.json`,
+  `make-pack.py`, `recipe.md`, `README.md`. The front now has one catch-all route
+  (`src/pages/[...path].astro`) that asks the active design's routes first and then the
+  `pages` collection; `Base` accepts `lang`, `alternates` and a `head` slot. A design without
+  routes behaves exactly as before.
+- The signature map: a no-library canvas point map at first paint, then self-hosted MapLibre +
+  Protomaps (sand land, hairline roads, translucent `heights.pmtiles` buildings) with a
+  screen-space beam per price (coral for the top tenth, hollow when the status is unknown),
+  a dot-matrix horizon, a scan sweep and birds (off under reduced motion / Save-Data).
+- Data rules live in `lib/model.ts` and are checked by `scripts/check-model.mjs`: price states
+  (fresh / stale + date / expired → status unknown + last seen), the 48-hour FX window (an
+  older rate shows source currency only and removes the beams), m² canonical with ft² a
+  conversion, JSON-LD in source currency, no "appreciation"/"best"/document links.
+- Spanish pages never show English prose: where an `es` row is missing, the page renders the
+  English row's facts (labels, types, amenities and categories from code) and omits the prose.
+- Preview: `front/scripts/atlas-dev/` (dev-only engine shim over the site's REST API, a Vite
+  plugin, a built-preview proxy). Acceptance: `scripts/verify-atlas.mjs` (48 runs: 12 pages ×
+  en/es × 1440/390; screenshots, CLS, overflow, one h1, console errors, forbidden strings,
+  price states, locale currency, hreflang).
+
 ## Design packs (live)
 
 A design is one folder `front/src/designs/<id>/` (contract in its `README.md`): `design.json`

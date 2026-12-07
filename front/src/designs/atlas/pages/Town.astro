@@ -1,0 +1,25 @@
+---
+import { bundle, placeOf } from "../lib/data";
+import { localeFor, unitsFor } from "../lib/request";
+import { fxOf } from "../lib/model";
+import TownView from "../components/TownView.astro";
+import NotFound from "./NotFound.astro";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const slug = Astro.props.params?.slug ?? "";
+const data = await bundle(locale);
+const place = placeOf(data, slug);
+const listings = data.listings.filter((listing) => listing.townSlug === slug);
+const exists = Boolean(place) || listings.length > 0;
+if (!exists) Astro.response.status = 404;
+const fx = fxOf(data.datasets.get("fx"));
+---
+
+{
+	exists ? (
+		<TownView slug={slug} data={data} fx={fx} units={units} locale={locale} />
+	) : (
+		<NotFound locale={locale} params={{}} path={Astro.props.path} />
+	)
+}

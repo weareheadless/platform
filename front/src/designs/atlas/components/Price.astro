@@ -1,0 +1,36 @@
+---
+/**
+ * A price as the data states it. Fresh shows the amount; stale adds the price list's date
+ * and says so; expired shows "status unknown" with the last amount seen as secondary text;
+ * never priced shows "status unknown". The canonical amount and the FX date are on hover.
+ */
+import { priceView, type Fx, type Listing, type Locale, type Units } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+
+interface Props {
+	listing: Listing;
+	units: Units;
+	fx: Fx | null;
+	locale: Locale;
+	size?: "sm" | "md" | "lg";
+	showState?: boolean;
+}
+
+const { listing, units, fx, locale, size = "sm", showState = true } = Astro.props;
+const t = copyFor(locale);
+const view = priceView(listing, { units, fx, locale });
+const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown }[view.state];
+---
+
+<span class:list={["ca-price", `ca-price--${size}`, `ca-state--${view.state}`]} data-price-state={view.state} data-price-currency={view.currency ?? ""} data-price-converted={view.converted ? "1" : "0"}>
+	{view.display ? (
+		<span class="ca-price__value ca-num" title={view.source ?? undefined}>{view.display}</span>
+	) : (
+		<span class="ca-price__value ca-price__value--unknown" title={view.source ?? undefined}>{t.common.statusUnknown}</span>
+	)}
+	{view.from && view.display && <span class="ca-price__from">{t.common.from}</span>}
+	{showState && view.state === "stale" && (
+		<span class="ca-price__state ca-mono ca-mono--coral"><span class="ca-state ca-state--stale"><i></i>{stateLabel}</span></span>
+	)}
+	{view.secondary && <span class="ca-price__secondary ca-mono">{view.secondary}</span>}
+</span>

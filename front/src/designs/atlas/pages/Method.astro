@@ -1,0 +1,77 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { formatDate, formatNumber, fxOf } from "../lib/model";
+import { localeHref } from "../../router";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+const towns = townsWithListings(data);
+const poiDate = [...data.datasets.entries()].filter(([slug]) => slug.startsWith("poi-")).map(([, dataset]) => dataset.asOf).filter(Boolean).sort().at(-1) ?? null;
+const newest = data.signals[0]?.at ?? null;
+
+const sections = [
+	{ id: "what", label: t.method.whatTitle, body: [t.method.what] },
+	{ id: "freshness", label: t.method.freshTitle, body: [t.method.fresh] },
+	{ id: "currency", label: t.method.currencyTitle, body: [t.method.currency] },
+	{ id: "around", label: t.method.poiTitle, body: [t.method.poi] },
+	{ id: "sources", label: t.method.sourcesTitle, body: [t.method.sources] },
+	{ id: "not", label: t.method.notTitle, body: [t.method.not] },
+];
+---
+
+<Base title={t.method.title} pageTitle={t.method.title} description={t.method.lead} lang={locale} alternates={alternatesFor(Astro, locale)}>
+	<header class="ca-wrap ca-page-head">
+		<p class="ca-eyebrow ca-mono ca-mono--ink">{t.method.title}</p>
+		<h1 class="ca-h1 ca-page-head__title">{t.method.title}</h1>
+		<p class="ca-lead">{t.method.lead}</p>
+	</header>
+
+	<section class="ca-wrap ca-method">
+		<nav class="ca-method__index" aria-label={t.method.title}>
+			<ul role="list">
+				{sections.map((section, index) => (
+					<li><a class="ca-mono" href={`#${section.id}`}><span>{String(index + 1).padStart(2, "0")}</span>{section.label}</a></li>
+				))}
+			</ul>
+			<div class="ca-method__snapshot">
+				<p class="ca-mono">{locale === "es" ? "Ahora mismo" : "Right now"}</p>
+				<p class="ca-mono">{formatNumber(data.listings.length, locale)} {t.common.listings} · {formatNumber(towns.length, locale)} {t.common.towns}</p>
+				<p class="ca-mono">{formatNumber(data.signals.length, locale)} {t.pulse.updates}{newest ? ` · ${formatDate(newest, locale)}` : ""}</p>
+				<p class="ca-mono">{fx ? `FX ${formatDate(fx.asOf, locale)} · ${fx.fresh ? (locale === "es" ? "vigente" : "current") : (locale === "es" ? "moneda de origen" : "source currency")}` : t.common.noData}</p>
+				{poiDate && <p class="ca-mono">POI {formatDate(poiDate, locale)}</p>}
+				<p class="ca-mono">{t.method.asOf}</p>
+			</div>
+		</nav>
+
+		<div class="ca-method__body">
+			{sections.map((section) => (
+				<article class="ca-method__block" id={section.id}>
+					<h2 class="ca-h3">{section.label}</h2>
+					{section.body.map((paragraph) => <p>{paragraph}</p>)}
+				</article>
+			))}
+			<p class="ca-mono"><a href={localeHref("/listings", locale)}>{t.home.explore} →</a></p>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.ca-page-head { padding-block: clamp(36px, 5vw, 72px) clamp(20px, 2.4vw, 32px); display: grid; gap: 14px; }
+	.ca-page-head__title { font-size: clamp(48px, 8vw, 132px); }
+	.ca-method__index { position: sticky; top: 90px; align-self: start; display: grid; gap: 24px; }
+	.ca-method__index ul { display: grid; gap: 2px; }
+	.ca-method__index a { display: flex; gap: 10px; padding-block: 6px; border-bottom: 1px solid var(--ca-line-soft); }
+	.ca-method__index a:hover { color: var(--ca-coral-ink); }
+	.ca-method__index a span { color: var(--ca-coral-ink); }
+	.ca-method__snapshot { display: grid; gap: 4px; border-top: 1px solid var(--ca-line); padding-top: 12px; }
+	.ca-method__body p + p { margin-top: 0.8em; }
+	@media (max-width: 1080px) {
+		.ca-method__index { position: static; }
+	}
+</style>

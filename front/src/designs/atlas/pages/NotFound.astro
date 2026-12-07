@@ -1,0 +1,32 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { copy as copyFor } from "../lib/copy";
+import { localeHref } from "../../router";
+import type { Locale } from "../lib/model";
+
+interface Props {
+	locale?: Locale;
+	params?: Record<string, string>;
+	path?: string;
+}
+
+const locale: Locale = Astro.props.locale === "es" ? "es" : "en";
+Astro.response.status = 404;
+const t = copyFor(locale);
+---
+
+<Base title={t.notFound.title} pageTitle={t.notFound.title} description={t.notFound.lead} lang={locale} robots="noindex">
+	<section class="ca-wrap ca-404">
+		<p class="ca-404__code ca-num" aria-hidden="true">404</p>
+		<p class="ca-eyebrow ca-mono ca-mono--ink">{t.notFound.title}</p>
+		<h1 class="ca-h2">{t.notFound.lead}</h1>
+		<div class="ca-404__actions">
+			<a class="ca-btn ca-btn--solid" href={localeHref("/", locale)}>{t.notFound.home}</a>
+			<a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.nav.listings}</a>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.ca-404__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+</style>

@@ -1,0 +1,175 @@
+/**
+ * Dev-only Vite plugin for previewing the Atlas design locally (`astro dev --config
+ * scripts/atlas-dev/atlas.dev.config.mjs`).
+ *
+ * Three jobs, none of them part of a build:
+ *  1. put the engine shim in process, so the front's content contract calls answer;
+ *  2. proxy the engine's own routes the front references (/_image, media files) to the
+ *     deployed site the shim reads;
+ *  3. serve the map assets (self-hosted MapLibre, Protomaps basemap, heights, glyphs,
+ *     sprites) from a local directory at /atlas-map/, with Range support for PMTiles.
+ */
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { createGzip } from "node:zlib";
+
+const TYPES = {
+	".js": "text/javascript; charset=utf-8",
+	".mjs": "text/javascript; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".json": "application/json; charset=utf-8",
+	".pmtiles": "application/octet-stream",
+	".pbf": "application/x-protobuf",
+	".png": "image/png",
+	".svg": "image/svg+xml",
+	".jpg": "image/jpeg",
+	".webp": "image/webp",
+};
+const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".json", ".svg"]);
+
+export function atlasDev({ site, tokenFile, assetsDir, packFile, poiDir }) {
+	const token = readFileSync(tokenFile, "utf8").trim();
+	const pack = JSON.parse(readFileSync(packFile, "utf8"));
+	const poiLayers = [];
+	if (poiDir && existsSync(poiDir)) {
+		for (const file of readdirSync(poiDir)) {
+			if (!file.endsWith(".json")) continue;
+			try {
+				poiLayers.push(JSON.parse(readFileSync(join(poiDir, file), "utf8")));
+			} catch {
+				// a layer being written while the build reads it is skipped
+			}
+		}
+	}
+	const shimFile = new URL("./engine-shim.mjs", import.meta.url).pathname;
+	const virtual = "\0virtual:atlas-dev-engine";
+	const shimSource = `import { createShim, installShim } from ${JSON.stringify(shimFile)};
+const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers })});
+installShim(shim);
+export default shim;`;
+
+	return {
+		name: "atlas-dev",
+		resolveId(id) {
+			return id === "virtual:atlas-dev-engine" ? virtual : null;
+		},
+		load(id) {
+			return id === virtual ? shimSource : null;
+		},
+		transform(code, id) {
+			// The shim has to live in the same module runner the pages run in, not in the
+			// Vite server process: import it from the two modules that read the engine handle.
+			if (/\/src\/kit\/(engine|content-v2)\.ts$/.test(id)) {
+				return { code: `import "virtual:atlas-dev-engine";\n${code}`, map: null };
+			}
+			return null;
+		},
+		configureServer(server) {
+			server.config.logger.info(`[atlas-dev] content from ${site}, map assets from ${assetsDir}`);
+
+			server.middlewares.use(async (req, res, next) => {
+				const url = new URL(req.url ?? "/", "http://localhost");
+				try {
+					if (url.pathname === "/_image") return await proxyImage(req, res, url, site);
+					if (url.pathname.startsWith("/_emdash/api/media/file/")) return await proxyMedia(req, res, url, site);
+					if (url.pathname.startsWith("/atlas-map/")) return await serveAsset(req, res, url, assetsDir);
+				} catch (error) {
+					res.statusCode = 502;
+					res.end(`dev proxy: ${error?.message ?? error}`);
+					return;
+				}
+				next();
+			});
+		},
+	};
+}
+
+async function proxyImage(req, res, url, site) {
+	const href = url.searchParams.get("href");
+	if (!href) {
+		res.statusCode = 400;
+		res.end("href required");
+		return;
+	}
+	const target = new URL(href, `${site}/`);
+	// The front builds href from its own origin; the pixels live on the deployed site.
+	target.protocol = "https:";
+	target.host = new URL(site).host;
+	const upstream = new URL(`${site}/_image`);
+	for (const [key, value] of url.searchParams) {
+		upstream.searchParams.set(key, key === "href" ? target.href : value);
+	}
+	const response = await fetch(upstream, { headers: { accept: req.headers.accept ?? "image/*" } });
+	res.statusCode = response.status;
+	for (const header of ["content-type", "cache-control", "etag", "content-length"]) {
+		const value = response.headers.get(header);
+		if (value) res.setHeader(header, value);
+	}
+	res.setHeader("access-control-allow-origin", "*");
+	res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+async function proxyMedia(req, res, url, site) {
+	const response = await fetch(`${site}${url.pathname}`, { headers: { accept: req.headers.accept ?? "*/*" } });
+	res.statusCode = response.status;
+	for (const header of ["content-type", "cache-control", "etag", "content-length", "content-disposition"]) {
+		const value = response.headers.get(header);
+		if (value) res.setHeader(header, value);
+	}
+	res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+async function serveAsset(req, res, url, assetsDir) {
+	let relative = decodeURIComponent(url.pathname.slice("/atlas-map/".length));
+	// Glyphs arrive as glyphs/<fontstack>/<range>.pbf; one directory holds every stack.
+	if (relative.startsWith("glyphs/")) relative = `glyphs/${relative.split("/").pop()}`;
+	const file = normalize(join(assetsDir, relative));
+	if (!file.startsWith(normalize(assetsDir)) || !existsSync(file) || !statSync(file).isFile()) {
+		res.statusCode = 404;
+		res.end("not found");
+		return;
+	}
+	const type = TYPES[extname(file)] ?? "application/octet-stream";
+	const size = statSync(file).size;
+	const range = req.headers.range;
+	const wantsGzip = COMPRESSIBLE.has(extname(file)) && /gzip/.test(req.headers["accept-encoding"] ?? "");
+
+	res.setHeader("content-type", type);
+	res.setHeader("cache-control", "no-cache");
+	res.setHeader("access-control-allow-origin", "*");
+	res.setHeader("accept-ranges", "bytes");
+
+	if (range) {
+		const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+		if (!match) {
+			res.statusCode = 416;
+			res.end();
+			return;
+		}
+		const start = match[1] ? Number(match[1]) : 0;
+		const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+		if (start > end) {
+			res.statusCode = 416;
+			res.setHeader("content-range", `bytes */${size}`);
+			res.end();
+			return;
+		}
+		res.statusCode = 206;
+		res.setHeader("content-range", `bytes ${start}-${end}/${size}`);
+		res.setHeader("content-length", String(end - start + 1));
+		if (req.method === "HEAD") return res.end();
+		createReadStream(file, { start, end }).pipe(res);
+		return;
+	}
+
+	if (wantsGzip) {
+		res.setHeader("content-encoding", "gzip");
+		res.setHeader("vary", "accept-encoding");
+		if (req.method === "HEAD") return res.end();
+		createReadStream(file).pipe(createGzip({ level: 6 })).pipe(res);
+		return;
+	}
+	res.setHeader("content-length", String(size));
+	if (req.method === "HEAD") return res.end();
+	createReadStream(file).pipe(res);
+}

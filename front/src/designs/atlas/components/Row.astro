@@ -1,0 +1,44 @@
+---
+/** One listing in an index: photo, name, facts, price and its state. */
+import type { Fx, Listing, Locale, Units } from "../lib/model";
+import { deliveryLabel, formatArea, propertyTypeLabel } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+import { localeHref } from "../../router";
+import Price from "./Price.astro";
+import Photo from "./Photo.astro";
+
+interface Props {
+	listing: Listing;
+	units: Units;
+	fx: Fx | null;
+	locale: Locale;
+}
+
+const { listing, units, fx, locale } = Astro.props;
+const t = copyFor(locale);
+const href = localeHref(`/listings/${listing.slug}`, locale);
+const size = listing.sizeMin !== null ? formatArea(listing.sizeMin, units, locale) : null;
+const beds = listing.bedsMin !== null ? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""}` : null;
+const delivery = deliveryLabel(listing.delivery, locale);
+const type = listing.types.map((value) => propertyTypeLabel(value, locale)).join(", ");
+const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown }[listing.freshness];
+---
+
+<a class="ca-row" href={href} data-listing-slug={listing.slug} data-listing-town={listing.townSlug} data-listing-type={listing.types.join("|")} data-listing-state={listing.freshness} data-listing-beds={listing.bedsMin ?? ""}>
+	<span class="ca-row__thumb ca-scan"><Photo image={listing.cover ?? listing.gallery[0] ?? null} alt={listing.title} width={184} height={124} sizes="92px" /></span>
+	<span>
+		<span class="ca-row__title">{listing.title}</span>
+		<span class="ca-row__meta">
+			<span class="ca-mono">{listing.town}</span>
+			{type && <span class="ca-mono">{type}</span>}
+			{beds && <span class="ca-mono">{beds} {t.common.beds}</span>}
+			{size && <span class="ca-mono">{size}</span>}
+			{delivery && <span class="ca-mono">{delivery}</span>}
+			{!listing.translated && <span class="ca-mono ca-mono--coral" title={t.common.notTranslated}>EN</span>}
+		</span>
+	</span>
+	<span class="ca-row__price"><Price listing={listing} units={units} fx={fx} locale={locale} /></span>
+	<span class="ca-row__state">
+		<span class:list={["ca-state", `ca-state--${listing.freshness}`]}><i></i><span class="ca-mono">{stateLabel}</span></span>
+	</span>
+</a>

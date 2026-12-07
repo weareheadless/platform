@@ -1,0 +1,68 @@
+---
+/** One extracted update. Headline, category, place, and the measured deltas. No document link. */
+import { categoryLabel, convert, formatDate, formatNumber, type Fx, type Locale, type Signal, type Units } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+import { localeHref } from "../../router";
+
+interface Props {
+	signal: Signal;
+	fx: Fx | null;
+	locale: Locale;
+	units: Units;
+	listingSlug?: string | null;
+}
+
+const { signal, fx, locale, units, listingSlug = null } = Astro.props;
+const t = copyFor(locale);
+const target = units === "mxn" ? "MXN" : "USD";
+const date = formatDate(signal.at, locale);
+const time = signal.at ? new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(signal.at)) : "";
+const townHref = signal.townSlug ? localeHref(`/towns/${signal.townSlug}`, locale) : null;
+const prose = locale === "en" || signal.translated;
+
+function deltaValue(value: number | null | undefined, unit: string | null | undefined): string {
+	if (value === null || value === undefined) return "—";
+	const match = /^(USD|MXN|CAD|EUR)\s*\/\s*(m²|m2)$/.exec(unit ?? "");
+	if (match) {
+		const converted = convert(value, match[1]!, target, fx);
+		const shown = converted ?? value;
+		return `${formatNumber(shown, locale)} ${converted !== null ? target : match[1]}/${match[2]}`;
+	}
+	return formatNumber(value, locale, 2);
+}
+---
+
+<article class="ca-signal" data-signal-category={signal.category}>
+	<div class="ca-signal__time">
+		<div>{date}</div>
+		<div>{time} UTC</div>
+	</div>
+	<div>
+		<h3 class="ca-signal__head">{prose ? signal.headline : `${t.pulse.untranslated} · ${categoryLabel(signal.category, locale)}`}</h3>
+		<div class="ca-signal__meta">
+			<span class="ca-chip">{categoryLabel(signal.category, locale)}</span>
+			{signal.townSlug && <a class="ca-mono" href={townHref ?? "#"}>{signal.townSlug.replace(/-/g, " ")}</a>}
+			{listingSlug ? (
+				<a class="ca-mono ca-mono--coral" href={localeHref(`/listings/${listingSlug}`, locale)}>{signal.listingSourceId}</a>
+			) : (
+				signal.listingSourceId && <span class="ca-mono">{signal.listingSourceId}</span>
+			)}
+		</div>
+		{signal.deltas.length > 0 && (
+			<div class="ca-signal__deltas">
+				{signal.deltas.map((delta) => (
+					<div class="ca-delta">
+						{prose && <span>{locale === "es" ? (delta.label_es ?? delta.label_en ?? delta.field) : (delta.label_en ?? delta.label_es ?? delta.field)}</span>}
+						<b>{deltaValue(delta.before, delta.unit)} → {deltaValue(delta.after, delta.unit)}</b>
+						{typeof delta.change_pct === "number" && (
+							<span class="ca-delta__pct">{delta.change_pct > 0 ? "+" : ""}{formatNumber(delta.change_pct, locale, 1)}%</span>
+						)}
+					</div>
+				))}
+			</div>
+		)}
+	</div>
+	<div class="ca-signal__tag">
+		<span class="ca-mono">{t.pulse.extracted}</span>
+	</div>
+</article>

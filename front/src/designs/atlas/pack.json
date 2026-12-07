@@ -1,0 +1,100 @@
+{
+	"theme": {
+		"design": "atlas",
+		"motion": "calm"
+	},
+	"tagline": "Every listing, measured.",
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Index",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Listings",
+					"url": "/listings"
+				},
+				{
+					"type": "custom",
+					"label": "Towns",
+					"url": "/towns"
+				},
+				{
+					"type": "custom",
+					"label": "Pulse",
+					"url": "/pulse"
+				},
+				{
+					"type": "custom",
+					"label": "Method",
+					"url": "/method"
+				}
+			]
+		},
+		{
+			"name": "footer_product",
+			"label": "Index",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Listings",
+					"url": "/listings"
+				},
+				{
+					"type": "custom",
+					"label": "Towns",
+					"url": "/towns"
+				},
+				{
+					"type": "custom",
+					"label": "Pulse",
+					"url": "/pulse"
+				}
+			]
+		},
+		{
+			"name": "footer_company",
+			"label": "Data",
+			"items": [
+				{
+					"type": "custom",
+					"label": "What is measured",
+					"url": "/method#what"
+				},
+				{
+					"type": "custom",
+					"label": "Freshness",
+					"url": "/method#freshness"
+				},
+				{
+					"type": "custom",
+					"label": "Currency",
+					"url": "/method#currency"
+				},
+				{
+					"type": "custom",
+					"label": "Sources",
+					"url": "/method#sources"
+				}
+			]
+		},
+		{
+			"name": "footer_support",
+			"label": "Method",
+			"items": [
+				{
+					"type": "custom",
+					"label": "How this works",
+					"url": "/method"
+				},
+				{
+					"type": "custom",
+					"label": "What is around",
+					"url": "/method#around"
+				}
+			]
+		}
+	],
+	"pages": [],
+	"collections": {}
+}

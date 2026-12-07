@@ -1,0 +1,173 @@
+---
+/**
+ * The signature map: a data-drawn point map at first paint (plain canvas, no library), then
+ * MapLibre with the self-hosted Protomaps basemap, the building-height layer and one light
+ * beam per listing. Beams are solid for a priced listing and hollow when its status is
+ * unknown; the top tenth by price is coral. Nothing loads until the map is near the viewport.
+ */
+import type { Locale, MapPoint, PoiLayer } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+
+interface Props {
+	id: string;
+	points: MapPoint[];
+	locale: Locale;
+	mode?: "home" | "listings" | "town";
+	poiUrl?: string | null;
+	poi?: PoiLayer | null;
+	caption?: string | null;
+	fxFresh?: boolean;
+	center?: [number, number] | null;
+	zoom?: number | null;
+}
+
+const { id, points, locale, mode = "home", poiUrl = null, poi = null, caption = null, fxFresh = true, center = null, zoom = null } = Astro.props;
+const t = copyFor(locale);
+const priced = points.filter((point) => point.price !== null).length;
+const unknown = points.length - priced;
+const towns = [...new Set(points.map((point) => point.town))].slice(0, 12);
+const payload = {
+	id,
+	locale,
+	mode,
+	center,
+	zoom,
+	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0]),
+	towns,
+	fxFresh,
+	poiUrl,
+	attribution: poi?.attribution ?? t.map.attribution,
+};
+---
+
+<figure class="ca-map ca-map--{mode}" data-map data-map-mode={mode} data-map-id={id} data-poi-url={poiUrl ?? undefined}>
+	<canvas class="ca-map__canvas" aria-hidden="true" data-map-canvas></canvas>
+	<div class="ca-map__mount" data-map-mount aria-hidden="true"></div>
+	<div class="ca-map__dots" aria-hidden="true"></div>
+	<div class="ca-map__sweep" aria-hidden="true"></div>
+
+	<div class="ca-map__hud ca-map__hud--tl">
+		<span class="ca-map__pill ca-mono ca-mono--ink">
+			{mode === "town" ? (poi ? poi.town : t.map.map) : t.map.map} · {points.length} {t.common.listings}
+		</span>
+	</div>
+	<div class="ca-map__hud ca-map__hud--tr">
+		<span class="ca-map__pill ca-mono" data-map-readout>20.21°N · 87.46°W</span>
+	</div>
+	<div class="ca-map__hud ca-map__hud--bl">
+		<div class="ca-map__legend">
+			<span class="ca-map__key ca-mono"><i class="is-solid"></i>{t.map.legendBeam}</span>
+			<span class="ca-map__key ca-mono"><i class="is-coral"></i>{t.map.legendCoral}</span>
+			<span class="ca-map__key ca-mono"><i class="is-hollow"></i>{t.map.legendHollow}</span>
+			{!fxFresh && <span class="ca-map__key ca-mono ca-mono--coral">{t.map.noFx}</span>}
+		</div>
+	</div>
+	<div class="ca-map__hud ca-map__hud--br">
+		<span class="ca-map__pill ca-mono">{payload.attribution}</span>
+	</div>
+	<div class="ca-map__tip" data-map-tip aria-hidden="true"></div>
+
+	<script type="application/json" data-map-data set:html={JSON.stringify(payload)}></script>
+	<script is:inline>
+		// The first paint: the same data as a 2D point map, drawn without a library.
+		(function () {
+			var root = document.currentScript.parentElement;
+			var canvas = root.querySelector("[data-map-canvas]");
+			var data = JSON.parse(root.querySelector("[data-map-data]").textContent);
+			var points = data.points;
+			if (!canvas || !points.length) return;
+			var ink = "rgba(20,20,19,0.5)";
+			var coral = "rgba(217,119,87,0.95)";
+			var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+			function draw() {
+				var w = root.clientWidth, h = root.clientHeight;
+				if (!w || !h) return;
+				canvas.width = Math.round(w * dpr);
+				canvas.height = Math.round(h * dpr);
+				canvas.style.width = w + "px";
+				canvas.style.height = h + "px";
+				var ctx = canvas.getContext("2d");
+				if (!ctx) return;
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				ctx.clearRect(0, 0, w, h);
+
+				var minLng = 180, maxLng = -180, minLat = 90, maxLat = -90;
+				for (var i = 0; i < points.length; i += 1) {
+					var p = points[i];
+					if (p[0] < minLng) minLng = p[0];
+					if (p[0] > maxLng) maxLng = p[0];
+					if (p[1] < minLat) minLat = p[1];
+					if (p[1] > maxLat) maxLat = p[1];
+				}
+				var padX = w * 0.08, padY = h * 0.16;
+				var spanX = maxLng - minLng || 0.01, spanY = maxLat - minLat || 0.01;
+				var scale = Math.min((w - padX * 2) / spanX, (h - padY * 2) / spanY);
+				var offX = (w - spanX * scale) / 2, offY = (h - spanY * scale) / 2;
+				function x(lng) { return offX + (lng - minLng) * scale; }
+				function y(lat) { return h - offY - (lat - minLat) * scale; }
+
+				// The ground: a dot matrix that fades toward the horizon.
+				ctx.fillStyle = "rgba(20,20,19,0.11)";
+				for (var gx = 0; gx < w; gx += 18) {
+					for (var gy = 0; gy < h; gy += 18) {
+						var fade = 1 - gy / h;
+						if (fade < 0.12) continue;
+						ctx.globalAlpha = 0.35 * fade;
+						ctx.fillRect(gx, gy, 1.1, 1.1);
+					}
+				}
+				ctx.globalAlpha = 1;
+
+				var maxPrice = 1;
+				for (var j = 0; j < points.length; j += 1) if (points[j][2] && points[j][2] > maxPrice) maxPrice = points[j][2];
+				var beamBase = Math.min(h * 0.34, 220);
+				var seen = {};
+				for (var k = 0; k < points.length; k += 1) {
+					var q = points[k];
+					var px = x(q[0]), py = y(q[1]);
+					var price = q[2];
+					if (price) {
+						var height = 18 + Math.pow(price / maxPrice, 0.55) * beamBase;
+						ctx.strokeStyle = q[9] ? coral : ink;
+						ctx.lineWidth = q[9] ? 1.4 : 0.8;
+						ctx.beginPath();
+						ctx.moveTo(px, py);
+						ctx.lineTo(px, py - height);
+						ctx.stroke();
+						ctx.fillStyle = q[9] ? coral : ink;
+						ctx.beginPath();
+						ctx.arc(px, py - height, q[9] ? 2 : 1.2, 0, 6.283);
+						ctx.fill();
+					} else {
+						ctx.strokeStyle = "rgba(20,20,19,0.55)";
+						ctx.lineWidth = 1;
+						ctx.beginPath();
+						ctx.arc(px, py, 3, 0, 6.283);
+						ctx.stroke();
+					}
+					var town = q[6];
+					if (town && !seen[town]) {
+						seen[town] = 1;
+						ctx.fillStyle = "rgba(20,20,19,0.55)";
+						ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+						ctx.fillText(town.toUpperCase(), px + 6, py + 3);
+					}
+				}
+				ctx.fillStyle = "rgba(20,20,19,0.18)";
+				ctx.fillRect(0, h - 1, w, 1);
+			}
+
+			draw();
+			var timer;
+			window.addEventListener("resize", function () {
+				clearTimeout(timer);
+				timer = setTimeout(draw, 120);
+			});
+			root.__caFallback = draw;
+		})();
+	</script>
+	<noscript>
+		<figcaption class="ca-map__noscript ca-mono">{caption ?? `${points.length} ${t.common.listings}`}</figcaption>
+	</noscript>
+</figure>

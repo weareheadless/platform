@@ -1,0 +1,12 @@
+{
+	"name": "Atlas",
+	"tagline": "A data-led property index: a measured map, prices with their dates, and the sources behind them.",
+	"bestFor": ["real estate", "property developer", "brokerage", "relocation", "destination guide", "property data"],
+	"ecommerce": false,
+	"fontVars": { "body": "--font-space-grotesk", "display": "--font-space-grotesk" },
+	"fonts": [
+		{ "name": "Space Grotesk", "cssVariable": "--font-space-grotesk", "weights": [400, 500, 600, 700], "fallbacks": ["sans-serif"] },
+		{ "name": "JetBrains Mono", "cssVariable": "--font-jetbrains-mono", "weights": [400, 500], "fallbacks": ["monospace"] }
+	],
+	"pages": ["home", "listings", "listing", "towns", "town", "pulse", "method"]
+}

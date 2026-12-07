@@ -1,0 +1,63 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { displayUsd, formatArea, formatMoney, formatNumber, fxOf, hundredKBuys, perSqm } from "../lib/model";
+import { localeHref } from "../../router";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+const towns = townsWithListings(data);
+const withFacts = towns.filter((town) => town.place?.facts);
+---
+
+<Base title={t.towns.title} pageTitle={t.towns.title} description={t.towns.lead} lang={locale} alternates={alternatesFor(Astro, locale)}>
+	<header class="ca-wrap ca-page-head">
+		<p class="ca-eyebrow ca-mono ca-mono--ink">{towns.length} {t.common.towns}</p>
+		<h1 class="ca-h1 ca-page-head__title">{t.towns.title}</h1>
+		<p class="ca-lead">{t.towns.lead}</p>
+	</header>
+
+	<section class="ca-wrap ca-towns">
+		<div class="ca-towns__head">
+			<span class="ca-mono">{t.common.town}</span>
+			<span class="ca-mono ca-num">{t.common.listings}</span>
+			<span class="ca-mono ca-num">{t.towns.median}</span>
+			<span class="ca-mono ca-num">{t.common.perSqm}</span>
+			<span class="ca-mono ca-num">{t.home.buyTitle}</span>
+		</div>
+		{withFacts.map((town) => {
+			const median = displayUsd(town.place?.facts?.price_from_usd?.median ?? null, units, fx);
+			const sqm = displayUsd(perSqm(town.place), units, fx);
+			return (
+				<a class="ca-town-row" href={localeHref(`/towns/${town.slug}`, locale)}>
+					<span class="ca-town-row__name">{town.name}</span>
+					<span class="ca-num">{formatNumber(town.listings.length, locale)}</span>
+					<span class="ca-num">{median.value !== null ? formatMoney(median.value, median.currency, locale) : "—"}</span>
+					<span class="ca-num">{sqm.value !== null ? formatMoney(sqm.value, sqm.currency, locale) : "—"}</span>
+					<span class="ca-num">{hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</span>
+				</a>
+			);
+		})}
+	</section>
+</Base>
+
+<style>
+	.ca-page-head { padding-block: clamp(36px, 5vw, 72px) clamp(24px, 3vw, 40px); display: grid; gap: 14px; }
+	.ca-page-head__title { font-size: clamp(48px, 8vw, 132px); }
+	.ca-towns { border-top: 1px solid var(--ca-ink); }
+	.ca-towns__head, .ca-town-row { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(90px, 0.6fr)); gap: 16px; align-items: baseline; }
+	.ca-towns__head { padding-block: 10px; border-bottom: 1px solid var(--ca-ink); }
+	.ca-town-row { padding-block: 14px; border-bottom: 1px solid var(--ca-line); transition: background 0.2s; }
+	.ca-town-row:hover { background: var(--ca-paper); }
+	.ca-town-row__name { font-size: clamp(18px, 1.7vw, 24px); font-weight: 500; letter-spacing: -0.02em; }
+	@media (max-width: 760px) {
+		.ca-towns__head { display: none; }
+		.ca-town-row { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+		.ca-town-row__name { grid-column: 1 / -1; }
+	}
+</style>

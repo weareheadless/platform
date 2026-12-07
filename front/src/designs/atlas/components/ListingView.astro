@@ -1,0 +1,235 @@
+---
+import Base from "../../../layouts/Base.astro";
+import type { Bundle } from "../lib/data";
+import { alternatesFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { amenityLabel, convert, deliveryLabel, formatArea, formatDate, formatMoney, mapPoints, priceView, propertyTypeLabel, sourceArea } from "../lib/model";
+import { localeHref } from "../../router";
+import AtlasMap from "../components/Map.astro";
+import Photo from "../components/Photo.astro";
+import Price from "../components/Price.astro";
+import { PortableText } from "emdash/ui";
+
+interface Props {
+	item: import("../lib/model").Listing;
+	fallbackLocale: string | null;
+	data: import("../lib/data").Bundle;
+	fx: import("../lib/model").Fx | null;
+	units: import("../lib/model").Units;
+	locale: import("../lib/model").Locale;
+}
+
+const { item, fallbackLocale, data, fx, units, locale } = Astro.props;
+const t = copyFor(locale);
+const view = priceView(item, { units, fx, locale });
+const expired = item.freshness === "expired" || item.freshness === "unknown";
+const gallery = item.gallery.slice(0, 6);
+const construction = item.construction.slice(0, 4);
+const sizeMin = formatArea(item.sizeMin, units, locale);
+const sizeMax = item.sizeMax !== null && item.sizeMax !== item.sizeMin ? formatArea(item.sizeMax, units, locale) : null;
+const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.bedsMax !== item.bedsMin ? `–${item.bedsMax}` : ""}` : null;
+const delivery = deliveryLabel(item.delivery, locale);
+const perSqm = item.pricePerSqm;
+const perSqmKey = Object.keys(perSqm?.values ?? {})[0];
+const perSqmValue = perSqmKey ? perSqm?.values[perSqmKey] : undefined;
+const perSqmCurrency = perSqm?.currency ?? item.currency;
+const sourcePrice = item.priceFrom !== null && item.currency ? `${formatMoney(item.priceFrom, item.currency, locale)} ${item.currency}` : null;
+const memoBlocks = Array.isArray(item.memo) ? item.memo : null;
+const canShowProse = !expired;
+// Spanish pages never show English prose: an untranslated listing keeps its facts, not its text.
+const showProse = locale === "en" || item.translated;
+const point = item.lat !== null && item.lng !== null ? mapPoints([item], { units, fx, locale }) : [];
+const listingHref = localeHref(`/listings/${item.slug}`, locale);
+const alternates = alternatesFor(Astro, locale);
+const jsonLd: Record<string, unknown> = {
+	"@context": "https://schema.org",
+	"@type": "Product",
+	name: item.title,
+	url: `${Astro.url.origin}${listingHref}`,
+	inLanguage: locale,
+	address: { "@type": "PostalAddress", addressLocality: item.town, addressCountry: "MX" },
+};
+if (item.cover?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${item.cover.meta.storageKey}`];
+if (view.amount !== null && item.currency) {
+	jsonLd.offers = {
+		"@type": "Offer",
+		price: item.priceFrom,
+		priceCurrency: item.currency,
+		availability: item.freshness === "fresh" ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
+	};
+}
+---
+
+<Base
+	title={item.title}
+	pageTitle={item.title}
+	description={`${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
+	lang={locale}
+	alternates={alternates}
+>
+	<Fragment slot="head">
+		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+	</Fragment>
+
+	<header class="ca-wrap ca-detail-head">
+		<p class="ca-mono ca-mono--ink">
+			<a href={localeHref(`/towns/${item.townSlug}`, locale)}>{item.town}</a>
+			{item.neighbourhood ? ` · ${item.neighbourhood}` : ""}
+			{item.types.length ? ` · ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}` : ""}
+		</p>
+		<div class="ca-detail-head__grid">
+			<div>
+				<h1 class="ca-detail-title">{item.title}</h1>
+				{item.developer && <p class="ca-mono" style="margin-top:10px">{t.common.developer} · {item.developer}</p>}
+			</div>
+			<div>
+				<Price listing={item} units={units} fx={fx} locale={locale} size="lg" />
+				{sourcePrice && view.converted && (
+					<p class="ca-mono" style="margin-top:8px">{t.common.source} {sourcePrice} · FX {formatDate(fx?.asOf, locale)}</p>
+				)}
+			</div>
+		</div>
+	</header>
+
+	<div class="ca-wrap">
+		<figure class="ca-detail-hero ca-scan">
+			<Photo image={item.cover ?? gallery[0] ?? null} alt={item.title} width={1920} height={960} sizes="100vw" priority />
+		</figure>
+	</div>
+
+	<section class="ca-wrap ca-detail-body">
+		<div>
+			{fallbackLocale && (
+				<p class="ca-notice ca-mono">{t.listing.notTranslated}</p>
+			)}
+			{expired && <p class="ca-notice ca-mono">{t.listing.expiredNote}</p>}
+			{canShowProse && memoBlocks && (
+				<div class="ca-prose"><PortableText value={memoBlocks} /></div>
+			)}
+
+			{item.amenities.length > 0 && (
+				<div class="ca-block">
+					<h2 class="ca-h3">{t.listing.amenities}</h2>
+					<div class="ca-chips" style="margin-top:12px">
+						{item.amenities.map((amenity) => <span class="ca-chip">{amenityLabel(amenity, locale)}</span>)}
+					</div>
+				</div>
+			)}
+
+			{gallery.length > 0 && (
+				<div class="ca-block">
+					<h2 class="ca-h3">{t.listing.gallery}</h2>
+					<div class="ca-gallery" style="margin-top:14px">
+						{gallery.map((image, index) => (
+							<figure class="ca-gallery__item ca-scan">
+								<Photo image={image} alt={`${item.title} · ${index + 1}`} width={640} height={640} sizes="(min-width: 900px) 300px, 45vw" />
+							</figure>
+						))}
+					</div>
+				</div>
+			)}
+
+			{construction.length > 0 && (
+				<div class="ca-block">
+					<h2 class="ca-h3">{t.listing.construction}</h2>
+					<div class="ca-construction">
+						{construction.map((entry) => (
+							<div class="ca-construction__row">
+								<span class="ca-mono">{formatDate(entry.date, locale)}</span>
+								{showProse && <span class="ca-mono">{entry.caption}</span>}
+							</div>
+						))}
+					</div>
+				</div>
+			)}
+
+			{point.length > 0 && (
+				<div class="ca-block">
+					<h2 class="ca-h3">{t.listing.location}</h2>
+					<p class="ca-mono" style="margin:8px 0 14px">{item.lat!.toFixed(4)}°N · {item.lng!.toFixed(4)}°W · <a href={localeHref(`/towns/${item.townSlug}`, locale)}>{t.listing.seeTown}</a></p>
+					<div class="ca-detail-map">
+						<AtlasMap id={`listing-${item.slug}`} points={point} locale={locale} mode="town" center={[item.lng!, item.lat!]} zoom={14.2} fxFresh={Boolean(fx?.fresh)} caption={item.title} />
+					</div>
+				</div>
+			)}
+		</div>
+
+		<aside class="ca-detail-aside">
+			<div class="ca-facts">
+				<div class="ca-fact">
+					<p class="ca-mono">{t.common.price}</p>
+					<p class="ca-fact__value ca-num">{view.display ?? t.common.statusUnknown}</p>
+					{sourcePrice && <p class="ca-fact__note">{sourcePrice}{view.converted && fx ? ` · FX ${formatDate(fx.asOf, locale)}` : ""}</p>}
+				</div>
+				{sizeMin && (
+					<div class="ca-fact">
+						<p class="ca-mono">{t.common.size}</p>
+						<p class="ca-fact__value ca-num">{sizeMin}{sizeMax ? ` – ${sizeMax}` : ""}</p>
+						<p class="ca-fact__note">{sourceArea(item.sizeMin, locale)} · {t.listing.unitsNote}</p>
+					</div>
+				)}
+				{beds && (
+					<div class="ca-fact">
+						<p class="ca-mono">{t.common.beds}</p>
+						<p class="ca-fact__value ca-num">{beds}</p>
+					</div>
+				)}
+				{delivery && (
+					<div class="ca-fact">
+						<p class="ca-mono">{t.common.delivery}</p>
+						<p class="ca-fact__value">{delivery}</p>
+						{item.deliveryDate && <p class="ca-fact__note">{item.deliveryDate}</p>}
+					</div>
+				)}
+				{item.developer && (
+					<div class="ca-fact">
+						<p class="ca-mono">{t.common.developer}</p>
+						<p class="ca-fact__value">{item.developer}</p>
+					</div>
+				)}
+				{perSqmValue !== undefined && perSqmCurrency && (
+					<div class="ca-fact">
+						<p class="ca-mono">{t.common.perSqm}</p>
+						<p class="ca-fact__value ca-num">{formatMoney(convert(perSqmValue, perSqmCurrency, units === "mxn" ? "MXN" : "USD", fx) ?? perSqmValue, units === "mxn" ? "MXN" : "USD", locale)}</p>
+						<p class="ca-fact__note">{perSqm?.indicative ? t.common.indicative : ""} · {perSqmCurrency}</p>
+					</div>
+				)}
+				<div class="ca-fact">
+					<p class="ca-mono">{t.common.freshness}</p>
+					<p class="ca-fact__value">{view.state === "fresh" ? t.common.fresh : view.state === "stale" ? t.common.stale : view.state === "expired" ? t.common.expired : t.common.unknown}</p>
+					{item.priceSheetDate && <p class="ca-fact__note">{t.common.priceList} · {formatDate(item.priceSheetDate, locale)}</p>}
+				</div>
+				{item.updatedAt && (
+					<div class="ca-fact">
+						<p class="ca-mono">{t.common.updated}</p>
+						<p class="ca-fact__value">{formatDate(item.updatedAt, locale)}</p>
+					</div>
+				)}
+			</div>
+
+			<div class="ca-brochure" data-brochure>
+				<p class="ca-mono ca-mono--ink">{t.listing.brochure}</p>
+				<form onsubmit="return false">
+					<label class="ca-field">
+						<span class="ca-mono">{t.listing.email}</span>
+						<input class="ca-input" type="email" name="email" placeholder="you@example.com" autocomplete="email" />
+					</label>
+					<button class="ca-btn ca-btn--solid" type="submit">{t.listing.send}</button>
+				</form>
+				<p class="ca-mono" style="margin-top:10px">{t.listing.brochureNote}</p>
+			</div>
+		</aside>
+	</section>
+</Base>
+
+<style>
+	.ca-notice { border-left: 2px solid var(--ca-coral); padding: 8px 12px; margin-bottom: 18px; background: var(--ca-paper); }
+	.ca-block { margin-top: clamp(28px, 4vw, 48px); padding-top: clamp(20px, 3vw, 32px); border-top: 1px solid var(--ca-line); }
+	.ca-construction { display: grid; gap: 0; margin-top: 12px; }
+	.ca-construction__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: baseline; padding-block: 9px; border-bottom: 1px solid var(--ca-line); }
+	.ca-detail-map { height: 340px; }
+	.ca-detail-map :global(.ca-map) { height: 340px; }
+	@media (max-width: 760px) {
+		.ca-construction__row { grid-template-columns: 1fr; gap: 4px; }
+	}
+</style>

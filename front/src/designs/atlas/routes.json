@@ -1,0 +1,30 @@
+[
+ {
+  "path": "/",
+  "page": "Home"
+ },
+ {
+  "path": "/listings",
+  "page": "Listings"
+ },
+ {
+  "path": "/listings/[slug]",
+  "page": "Listing"
+ },
+ {
+  "path": "/towns",
+  "page": "Towns"
+ },
+ {
+  "path": "/towns/[slug]",
+  "page": "Town"
+ },
+ {
+  "path": "/pulse",
+  "page": "Pulse"
+ },
+ {
+  "path": "/method",
+  "page": "Method"
+ }
+]

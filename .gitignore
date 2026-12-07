@@ -12,3 +12,7 @@ coverage
 .dev.vars
 .dump*
 *.sqlite
+
+# Atlas design proof (local only): the self-hosted map assets and the screenshots.
+.map-assets
+shots

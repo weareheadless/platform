@@ -1,0 +1,36 @@
+---
+/** A content image through the front's own media rules (the engine resizes site photos). */
+import { resolveMedia } from "../../../kit/media";
+import type { Media } from "../lib/model";
+
+interface Props {
+	image: Media | null;
+	alt?: string;
+	width: number;
+	height: number;
+	sizes?: string;
+	priority?: boolean;
+	class?: string;
+}
+
+const { image, alt, width, height, sizes, priority = false, class: className } = Astro.props;
+const resolved = resolveMedia(image as never, width, height, undefined, Astro.url.origin);
+---
+
+{
+	resolved?.src && (
+		<img
+			src={resolved.src}
+			srcset={resolved.srcset}
+			sizes={resolved.srcset ? (sizes ?? resolved.sizes) : undefined}
+			width={resolved.width}
+			height={resolved.height}
+			alt={alt ?? resolved.alt ?? ""}
+			loading={priority ? "eager" : "lazy"}
+			fetchpriority={priority ? "high" : undefined}
+			decoding="async"
+			style={resolved.style}
+			class:list={["ca-img", className]}
+		/>
+	)
+}

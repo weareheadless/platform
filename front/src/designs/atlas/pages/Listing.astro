@@ -1,0 +1,23 @@
+---
+import { bundle, listing as loadListing } from "../lib/data";
+import { localeFor, unitsFor } from "../lib/request";
+import { fxOf } from "../lib/model";
+import ListingView from "../components/ListingView.astro";
+import NotFound from "./NotFound.astro";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const slug = Astro.props.params?.slug ?? "";
+const answer = slug ? await loadListing(slug, locale) : null;
+if (!answer) Astro.response.status = 404;
+const data = answer ? await bundle(locale) : null;
+const fx = data ? fxOf(data.datasets.get("fx")) : null;
+---
+
+{
+	answer && data ? (
+		<ListingView item={answer.listing} fallbackLocale={answer.fallbackLocale} data={data} fx={fx} units={units} locale={locale} />
+	) : (
+		<NotFound locale={locale} params={{}} path={Astro.props.path} />
+	)
+}
