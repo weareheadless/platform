@@ -58,10 +58,19 @@ const TYPES = {
 
 function walk(dir) {
 	const out = [];
+	// Follow symlinks: a font stack is usually linked in, and a glyph directory only counts
+	// when its own name is in the key (`glyphs/costa-mono/0-255.pbf`, which is what a style
+	// asks for). Classify with stat, not the dirent, or a linked directory disappears.
 	for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
 		const path = join(dir, entry.name);
-		if (entry.isDirectory()) out.push(...walk(path));
-		else if (entry.isFile()) out.push(path);
+		let stat;
+		try {
+			stat = statSync(path);
+		} catch {
+			continue;
+		}
+		if (stat.isDirectory()) out.push(...walk(path));
+		else if (stat.isFile()) out.push(path);
 	}
 	return out;
 }
