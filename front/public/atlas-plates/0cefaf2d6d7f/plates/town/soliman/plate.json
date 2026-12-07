@@ -1,0 +1,118 @@
+{
+	"slug": "town/soliman",
+	"class": "town",
+	"camera": {
+		"center": [
+			-87.376327,
+			20.286169
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.791338,
+				4882.328301,
+				1506404.28537,
+				1715.269928,
+				-7335.527306,
+				299183.733583
+			],
+			"validRadiusDeg": 0.0025,
+			"samples": 121,
+			"maxResidualPx": 1.5,
+			"rmsResidualPx": 0.6
+		},
+		"homography": {
+			"matrix": [
+				16100.255979689,
+				14562.595250254,
+				1112161.976732019,
+				300.14775211,
+				-1283.58653475,
+				52764.853841937,
+				-2.830185702,
+				12.101392816,
+				-491.782132575
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.26,
+			"altitude": 46.97,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "5f86e5376b9114040a5461abe434cab8d27a5b7eb26cbf799e58dd11b8e799ff",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4416,
+			"webp": 6232
+		},
+		"1000": {
+			"avif": 11435,
+			"webp": 18226
+		},
+		"1600": {
+			"avif": 42791,
+			"webp": 51374
+		}
+	},
+	"totalBytes": 134474,
+	"town": "soliman",
+	"townName": "Soliman",
+	"listings": 1,
+	"listingsWithCoords": 1
+}

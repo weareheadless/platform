@@ -1,0 +1,118 @@
+{
+	"slug": "listing/dk-52",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.063781,
+			20.639092
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.961686,
+				1498711.137642,
+				1715.258386,
+				-7351.503593,
+				301565.23666
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253139898,
+				14596.090922026,
+				1101298.871222464,
+				300.148211246,
+				-1286.544660779,
+				53185.143309197,
+				-2.830184265,
+				12.129224351,
+				-495.742715637
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.71,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "68fc2a3617db7e12514fe212c439100a6c5d3bab9c234d6bf98b9f06f940f5f2",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7938,
+			"webp": 10812
+		},
+		"1000": {
+			"avif": 19249,
+			"webp": 28556
+		},
+		"1600": {
+			"avif": 62810,
+			"webp": 78444
+		}
+	},
+	"totalBytes": 207809,
+	"town": "playa-del-carmen",
+	"title": "DK 52",
+	"freshness": "expired",
+	"priceFrom": 650000
+}

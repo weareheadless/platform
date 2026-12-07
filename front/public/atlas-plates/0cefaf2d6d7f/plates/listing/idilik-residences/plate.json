@@ -1,0 +1,118 @@
+{
+	"slug": "listing/idilik-residences",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.070361,
+			20.633102
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667764,
+				4892.769069,
+				1498865.239329,
+				1715.258386,
+				-7351.214192,
+				301526.521376
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253188026,
+				14595.516591505,
+				1101504.06825537,
+				300.148203457,
+				-1286.493940434,
+				53178.36557562,
+				-2.830184289,
+				12.128747139,
+				-495.678848335
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "3a8fb3bed325e08163efb34df90f3b4af3cbc7b34298c620849fd958cb9dd353",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7586,
+			"webp": 10878
+		},
+		"1000": {
+			"avif": 19615,
+			"webp": 28980
+		},
+		"1600": {
+			"avif": 64274,
+			"webp": 79128
+		}
+	},
+	"totalBytes": 210461,
+	"town": "playa-del-carmen",
+	"title": "Idilik Residences",
+	"freshness": "fresh",
+	"priceFrom": 4450000
+}

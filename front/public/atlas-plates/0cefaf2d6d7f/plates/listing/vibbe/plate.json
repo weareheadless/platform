@@ -1,0 +1,118 @@
+{
+	"slug": "listing/vibbe",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.073353,
+			20.62678
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.565805,
+				1498955.313225,
+				1715.258386,
+				-7350.908797,
+				301478.876804
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253238841,
+				14594.910520942,
+				1101657.024614109,
+				300.148195244,
+				-1286.440417029,
+				53170.025161474,
+				-2.830184315,
+				12.128243555,
+				-495.600248374
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.69,
+			"altitude": 46.65,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "eff37b521a49db28bfac9cb4f440b503e9559dbeade6b8a781bf61fbad7b08db",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6700,
+			"webp": 9912
+		},
+		"1000": {
+			"avif": 16678,
+			"webp": 25816
+		},
+		"1600": {
+			"avif": 56454,
+			"webp": 71738
+		}
+	},
+	"totalBytes": 187298,
+	"town": "playa-del-carmen",
+	"title": "Vibbe",
+	"freshness": "fresh",
+	"priceFrom": null
+}

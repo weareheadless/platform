@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kaatal-oox",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.477273,
+			20.208923
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.300693,
+				1508685.644475,
+				1715.258386,
+				-7330.97843,
+				298697.306335
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256602111,
+				14555.357989016,
+				1115058.437735542,
+				300.147651476,
+				-1282.947371245,
+				52683.075187206,
+				-2.830186017,
+				12.095379387,
+				-491.011548238
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.04,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "69582497925eac9a3d4dcc0c88af1e2e24bf2644f460f5b317bef1bc568955fb",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4981,
+			"webp": 6550
+		},
+		"1000": {
+			"avif": 13504,
+			"webp": 18306
+		},
+		"1600": {
+			"avif": 42768,
+			"webp": 58620
+		}
+	},
+	"totalBytes": 144729,
+	"town": "tulum",
+	"title": "Kaatal Oox",
+	"freshness": "expired",
+	"priceFrom": 3000000
+}

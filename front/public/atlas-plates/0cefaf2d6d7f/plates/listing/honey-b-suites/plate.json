@@ -1,0 +1,118 @@
+{
+	"slug": "listing/honey-b-suites",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.062322,
+			20.640647
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4893.011708,
+				1498675.686052,
+				1715.258386,
+				-7351.57875,
+				301575.715429
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253127388,
+				14596.240073724,
+				1101249.589865275,
+				300.148213263,
+				-1286.557832676,
+				53186.97775124,
+				-2.830184259,
+				12.129348281,
+				-495.760002244
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.71,
+			"altitude": 46.63,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "6e3185e4308843296eafa3714bc1bbee0030ca4384fb8f754eb38c5c3b570ab0",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7276,
+			"webp": 10652
+		},
+		"1000": {
+			"avif": 19263,
+			"webp": 28696
+		},
+		"1600": {
+			"avif": 63616,
+			"webp": 78156
+		}
+	},
+	"totalBytes": 207659,
+	"town": "playa-del-carmen",
+	"title": "Honey B Suites",
+	"freshness": "fresh",
+	"priceFrom": 151900
+}

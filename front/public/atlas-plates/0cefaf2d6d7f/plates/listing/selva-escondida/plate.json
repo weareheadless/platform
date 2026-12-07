@@ -1,0 +1,118 @@
+{
+	"slug": "listing/selva-escondida",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-86.903497,
+			20.873548
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4900.556202,
+				1494461.86129,
+				1715.258386,
+				-7362.914088,
+				303252.094796
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.251256974,
+				14618.735620501,
+				1094823.266553251,
+				300.148515677,
+				-1288.54443776,
+				53480.442149928,
+				-2.830183312,
+				12.14803985,
+				-498.52552344
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.94,
+			"altitude": 46.41,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "eca68c1821307daf584e518b5bb91e253521da2081cc4872eec3fe1b0f65c1d2",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3021,
+			"webp": 4812
+		},
+		"1000": {
+			"avif": 8757,
+			"webp": 13116
+		},
+		"1600": {
+			"avif": 31310,
+			"webp": 40118
+		}
+	},
+	"totalBytes": 101134,
+	"town": "puerto-morelos",
+	"title": "Selva Escondida",
+	"freshness": "fresh",
+	"priceFrom": 2940000
+}

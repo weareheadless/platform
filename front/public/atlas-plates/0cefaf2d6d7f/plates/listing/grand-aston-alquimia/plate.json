@@ -1,0 +1,118 @@
+{
+	"slug": "listing/grand-aston-alquimia",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.451748,
+			20.209245
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.310765,
+				1508215.116923,
+				1715.258386,
+				-7330.993564,
+				298656.185818
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256599507,
+				14555.388022354,
+				1114642.196480619,
+				300.147651888,
+				-1282.950023668,
+				52675.879798751,
+				-2.830186016,
+				12.095404342,
+				-490.943698469
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.16,
+			"altitude": 47.04,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "984e293644fa7713ab9244e8ebc114a67d15604171829d705e575348c325e117",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4885,
+			"webp": 7098
+		},
+		"1000": {
+			"avif": 12827,
+			"webp": 19218
+		},
+		"1600": {
+			"avif": 42290,
+			"webp": 55034
+		}
+	},
+	"totalBytes": 141352,
+	"town": "tulum",
+	"title": "Grand Aston Alquimia",
+	"freshness": "fresh",
+	"priceFrom": null
+}

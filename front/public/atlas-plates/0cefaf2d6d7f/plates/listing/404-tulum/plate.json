@@ -1,0 +1,118 @@
+{
+	"slug": "listing/404-tulum",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.4631,
+			20.2119
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.394022,
+				1508408.949169,
+				1715.258386,
+				-7331.118653,
+				298697.652855
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256578115,
+				14555.636265939,
+				1114781.292195777,
+				300.147655352,
+				-1282.971947552,
+				52683.13731404,
+				-2.830186005,
+				12.095610607,
+				-491.012113583
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.04,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "eb772faa535d431001fd0b08b545fe6529d6dec9f58f813a3ef28f7e06cb1d69",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 5628,
+			"webp": 7566
+		},
+		"1000": {
+			"avif": 14480,
+			"webp": 20368
+		},
+		"1600": {
+			"avif": 45955,
+			"webp": 61512
+		}
+	},
+	"totalBytes": 155509,
+	"town": "tulum",
+	"title": "404 Tulum",
+	"freshness": "stale",
+	"priceFrom": 429000
+}

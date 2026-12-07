@@ -1,0 +1,118 @@
+{
+	"slug": "listing/casa-de-piedra",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.090439,
+			20.61661
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.238992,
+				1499325.592717,
+				1715.258386,
+				-7350.41777,
+				301423.299052
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253320595,
+				14593.936056368,
+				1102100.650111892,
+				300.148182031,
+				-1286.354359877,
+				53160.294586221,
+				-2.830184356,
+				12.127433872,
+				-495.508567069
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.67,
+			"altitude": 46.66,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "aec295aa288047775957e0a7fbe5718092137b6674b73896906f3b99b76d9d4b",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6926,
+			"webp": 9626
+		},
+		"1000": {
+			"avif": 16851,
+			"webp": 25218
+		},
+		"1600": {
+			"avif": 54305,
+			"webp": 67270
+		}
+	},
+	"totalBytes": 180196,
+	"town": "playa-del-carmen",
+	"title": "Casa de Piedra",
+	"freshness": "fresh",
+	"priceFrom": 15965720
+}

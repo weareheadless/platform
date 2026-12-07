@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kiin-tulum",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.472786,
+			20.200562
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.038626,
+				1508649.33352,
+				1715.258386,
+				-7330.584683,
+				298620.356454
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256669497,
+				14554.576588528,
+				1115123.692431825,
+				300.147640577,
+				-1282.878361031,
+				52669.605778308,
+				-2.830186051,
+				12.094730123,
+				-490.884598458
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "0dbb05bf6450f3d7b6d86710bad277c341a5e7d11b0ea17d32f6602e838e23b0",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3995,
+			"webp": 5528
+		},
+		"1000": {
+			"avif": 11109,
+			"webp": 15820
+		},
+		"1600": {
+			"avif": 37351,
+			"webp": 48324
+		}
+	},
+	"totalBytes": 122127,
+	"town": "tulum",
+	"title": "Kiin Tulum",
+	"freshness": "expired",
+	"priceFrom": 2679000
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "listing/ikuku",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.070829,
+			20.631301
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.71114,
+				1498883.858717,
+				1715.258386,
+				-7351.127156,
+				301512.285877
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253202512,
+				14595.343865371,
+				1101541.476162389,
+				300.148201124,
+				-1286.478686623,
+				53175.873629164,
+				-2.830184297,
+				12.128603621,
+				-495.655363644
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.7,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "eba758f86d71a7e76552b437f55728cda42200820bf9fd1f0acc6530cdaa82f6",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7632,
+			"webp": 10448
+		},
+		"1000": {
+			"avif": 19469,
+			"webp": 29192
+		},
+		"1600": {
+			"avif": 62765,
+			"webp": 78254
+		}
+	},
+	"totalBytes": 207760,
+	"town": "playa-del-carmen",
+	"title": "Ikuku",
+	"freshness": "fresh",
+	"priceFrom": 210600
+}

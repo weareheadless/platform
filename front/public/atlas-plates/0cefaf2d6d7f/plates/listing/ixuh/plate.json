@@ -1,0 +1,118 @@
+{
+	"slug": "listing/ixuh",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.060125,
+			20.643384
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667764,
+				4893.099778,
+				1498620.137637,
+				1715.258386,
+				-7351.711072,
+				301594.8038
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253105393,
+				14596.502671792,
+				1101168.848694926,
+				300.148216822,
+				-1286.581023254,
+				53190.319370014,
+				-2.830184247,
+				12.129566474,
+				-495.791492174
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.71,
+			"altitude": 46.63,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "3e55f7b23813c8ee7dc2947d02f74efe971d086d8dee3e93d9a38c44d9a74302",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7494,
+			"webp": 10762
+		},
+		"1000": {
+			"avif": 19013,
+			"webp": 27868
+		},
+		"1600": {
+			"avif": 63796,
+			"webp": 77242
+		}
+	},
+	"totalBytes": 206175,
+	"town": "playa-del-carmen",
+	"title": "Ixuh",
+	"freshness": "fresh",
+	"priceFrom": 4300000
+}

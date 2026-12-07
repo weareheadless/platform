@@ -1,0 +1,8 @@
+{
+	"slug": "listing/petrus",
+	"class": "listing",
+	"fallback": "town/puerto-morelos",
+	"reason": "no coordinates",
+	"town": "puerto-morelos",
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare"
+}

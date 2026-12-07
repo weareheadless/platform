@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kusam",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.464649,
+			20.21991
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.645225,
+				1508393.230574,
+				1715.258386,
+				-7331.496078,
+				298766.661009
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256513565,
+				14556.385275891,
+				1114674.491436083,
+				300.147665796,
+				-1283.038097082,
+				52695.216851175,
+				-2.830185972,
+				12.096232958,
+				-491.125960211
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.03,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "13c61c6b2f79358eb305a41728f93369e10dc2a1218795a180d362b1875e2525",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6270,
+			"webp": 8142
+		},
+		"1000": {
+			"avif": 16413,
+			"webp": 22018
+		},
+		"1600": {
+			"avif": 49163,
+			"webp": 66618
+		}
+	},
+	"totalBytes": 168624,
+	"town": "tulum",
+	"title": "Kusam",
+	"freshness": "expired",
+	"priceFrom": 1890000
+}

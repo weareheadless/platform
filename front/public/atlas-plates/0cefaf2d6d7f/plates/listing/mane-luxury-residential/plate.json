@@ -1,0 +1,118 @@
+{
+	"slug": "listing/mane-luxury-residential",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.481354,
+			20.195203
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.870749,
+				1508836.220844,
+				1715.258386,
+				-7330.332455,
+				298590.677679
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256712698,
+				14554.076034706,
+				1115349.747368969,
+				300.1476336,
+				-1282.83415406,
+				52664.409694221,
+				-2.830186073,
+				12.094314214,
+				-490.835639777
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "b914e0ab1f80dafa8268db4d961242f80f7ba778a93b86467635771d3ddc1bfa",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3514,
+			"webp": 4678
+		},
+		"1000": {
+			"avif": 9864,
+			"webp": 14290
+		},
+		"1600": {
+			"avif": 34698,
+			"webp": 46220
+		}
+	},
+	"totalBytes": 113264,
+	"town": "tulum",
+	"title": "Mane Luxury Residential",
+	"freshness": "expired",
+	"priceFrom": 4858000
+}

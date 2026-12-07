@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kateen",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.469631,
+			20.180844
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667766,
+				4878.421185,
+				1508700.0582,
+				1715.258386,
+				-7329.657,
+				298451.685123
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256828438,
+				14552.735576427,
+				1115397.041915387,
+				300.147614885,
+				-1282.715769858,
+				52640.080636206,
+				-2.830186131,
+				12.09320043,
+				-490.606332103
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.07,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "ce1b0809bdd91ae48b391c74017e9f1f4ab3281a775e1e29ec219b9f6aac80be",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4200,
+			"webp": 5746
+		},
+		"1000": {
+			"avif": 11148,
+			"webp": 15922
+		},
+		"1600": {
+			"avif": 35881,
+			"webp": 47324
+		}
+	},
+	"totalBytes": 120221,
+	"town": "tulum",
+	"title": "Kateen",
+	"freshness": "expired",
+	"priceFrom": 2175000
+}

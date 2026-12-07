@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kan-tulum",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.465675,
+			20.193874
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.829135,
+				1508555.605452,
+				1715.258386,
+				-7330.269931,
+				298552.782605
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256723401,
+				14553.951953464,
+				1115119.156216232,
+				300.147631865,
+				-1282.823195681,
+				52657.777892597,
+				-2.830186078,
+				12.094211115,
+				-490.773115576
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.06,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "a6cc5dfa71a1e99c9f64d61f78b9ba314e35f52aeaad4cda9038c7e0c8b48c22",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4125,
+			"webp": 5824
+		},
+		"1000": {
+			"avif": 11276,
+			"webp": 16410
+		},
+		"1600": {
+			"avif": 38034,
+			"webp": 48604
+		}
+	},
+	"totalBytes": 124273,
+	"town": "tulum",
+	"title": "Kan Tulum",
+	"freshness": "expired",
+	"priceFrom": 270000
+}

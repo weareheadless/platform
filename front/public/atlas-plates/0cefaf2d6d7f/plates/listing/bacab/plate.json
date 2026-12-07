@@ -1,0 +1,118 @@
+{
+	"slug": "listing/bacab",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.474846,
+			20.205122
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.181548,
+				1508662.021528,
+				1715.258386,
+				-7330.799419,
+				298661.660914
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256632734,
+				14555.002736904,
+				1115081.863088482,
+				300.147646521,
+				-1282.915996784,
+				52676.835798997,
+				-2.830186032,
+				12.095084209,
+				-490.952741232
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "6745ee1130ef0b15ceed9061e873869349508b14e4dc2287722f9b90565f359e",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3872,
+			"webp": 5572
+		},
+		"1000": {
+			"avif": 10624,
+			"webp": 15316
+		},
+		"1600": {
+			"avif": 37602,
+			"webp": 48524
+		}
+	},
+	"totalBytes": 121510,
+	"town": "tulum",
+	"title": "Bacab",
+	"freshness": "stale",
+	"priceFrom": 3861000
+}

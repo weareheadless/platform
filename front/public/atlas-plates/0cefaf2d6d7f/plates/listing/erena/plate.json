@@ -1,0 +1,118 @@
+{
+	"slug": "listing/erena",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.475944,
+			20.202269
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.092118,
+				1508697.92869,
+				1715.258386,
+				-7330.665053,
+				298639.911791
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256655735,
+				14554.736084935,
+				1115146.475582204,
+				300.147642802,
+				-1282.892447132,
+				52673.028561441,
+				-2.830186044,
+				12.094862648,
+				-490.916861216
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.12,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "8440343e8b71e1923f1572a90ab052fd893f6dd76a6a83d5200b2f94ec4240dc",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3843,
+			"webp": 5358
+		},
+		"1000": {
+			"avif": 10540,
+			"webp": 15456
+		},
+		"1600": {
+			"avif": 36557,
+			"webp": 49006
+		}
+	},
+	"totalBytes": 120760,
+	"town": "tulum",
+	"title": "Erena",
+	"freshness": "expired",
+	"priceFrom": 131380
+}

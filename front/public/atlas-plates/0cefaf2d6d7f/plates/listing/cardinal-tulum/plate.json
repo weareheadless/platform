@@ -1,0 +1,118 @@
+{
+	"slug": "listing/cardinal-tulum",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.461164,
+			20.194182
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667764,
+				4878.838778,
+				1508471.063599,
+				1715.258386,
+				-7330.28442,
+				298547.594493
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256720923,
+				14553.980708123,
+				1115041.464292882,
+				300.147632267,
+				-1282.825735183,
+				52656.870196139,
+				-2.830186077,
+				12.094235007,
+				-490.764554504
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.14,
+			"altitude": 47.06,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "faa27c61e9fa46a1a99d89d3d0d0eed2699e51981955f48f1e06480aace2ade1",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4300,
+			"webp": 6224
+		},
+		"1000": {
+			"avif": 11779,
+			"webp": 17408
+		},
+		"1600": {
+			"avif": 40390,
+			"webp": 49852
+		}
+	},
+	"totalBytes": 129953,
+	"town": "tulum",
+	"title": "Cardinal Tulum",
+	"freshness": "fresh",
+	"priceFrom": 14430000
+}

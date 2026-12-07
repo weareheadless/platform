@@ -1,0 +1,118 @@
+{
+	"slug": "listing/kikai",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.474096,
+			20.195099
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.867498,
+				1508703.507621,
+				1715.258386,
+				-7330.32757,
+				298577.369281
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256713535,
+				14554.066340215,
+				1115234.603103294,
+				300.14763346,
+				-1282.833297878,
+				52662.080851684,
+				-2.830186073,
+				12.094306159,
+				-490.813681109
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.06,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "f0cd9f6d787c05d23d2a620bdf9c71a3fa08b9bb7103509a0139c47dfe7cdac3",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3919,
+			"webp": 5450
+		},
+		"1000": {
+			"avif": 10626,
+			"webp": 15232
+		},
+		"1600": {
+			"avif": 36264,
+			"webp": 47456
+		}
+	},
+	"totalBytes": 118947,
+	"town": "tulum",
+	"title": "Kikai",
+	"freshness": "expired",
+	"priceFrom": 1750000
+}

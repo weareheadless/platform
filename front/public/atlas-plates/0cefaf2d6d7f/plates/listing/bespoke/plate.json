@@ -1,0 +1,118 @@
+{
+	"slug": "listing/bespoke",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.396079,
+			20.261087
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4880.938548,
+				1506906.828889,
+				1715.258386,
+				-7333.43925,
+				298990.304454
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256181752,
+				14560.241555855,
+				1112892.945395768,
+				300.147719438,
+				-1283.378667246,
+				52734.372191598,
+				-2.830185804,
+				12.099437135,
+				-491.494884593
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.24,
+			"altitude": 46.99,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "5400f76b2d20dc2304a5e7659e2b597223483dcae6f73a3e2df0c72e4622139f",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4665,
+			"webp": 6218
+		},
+		"1000": {
+			"avif": 12288,
+			"webp": 18776
+		},
+		"1600": {
+			"avif": 39725,
+			"webp": 52244
+		}
+	},
+	"totalBytes": 133916,
+	"town": "tankah",
+	"title": "Bespoke",
+	"freshness": "fresh",
+	"priceFrom": 750000
+}

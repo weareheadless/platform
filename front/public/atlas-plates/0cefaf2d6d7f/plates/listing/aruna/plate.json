@@ -1,0 +1,118 @@
+{
+	"slug": "listing/aruna",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.472408,
+			20.199167
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.994937,
+				1508650.072021,
+				1715.258386,
+				-7330.519041,
+				298608.159896
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256680734,
+				14554.446320238,
+				1115140.528899841,
+				300.147638761,
+				-1282.866856243,
+				52667.470841373,
+				-2.830186057,
+				12.094621883,
+				-490.864477053
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "9451b8b002a95bb1ae78cd4e2c37df3f5c3fa88df9a3301b0d74aba99e1296de",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 3918,
+			"webp": 5662
+		},
+		"1000": {
+			"avif": 11116,
+			"webp": 15990
+		},
+		"1600": {
+			"avif": 37199,
+			"webp": 48272
+		}
+	},
+	"totalBytes": 122157,
+	"town": "tulum",
+	"title": "Aruna",
+	"freshness": "expired",
+	"priceFrom": 3150000
+}

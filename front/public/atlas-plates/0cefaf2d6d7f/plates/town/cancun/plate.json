@@ -1,0 +1,118 @@
+{
+	"slug": "town/cancun",
+	"class": "town",
+	"camera": {
+		"center": [
+			-86.824761,
+			21.142859
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.791338,
+				4910.021095,
+				1491506.738311,
+				1715.269928,
+				-7377.134758,
+				305401.618046
+			],
+			"validRadiusDeg": 0.0025,
+			"samples": 121,
+			"maxResidualPx": 1.5,
+			"rmsResidualPx": 0.6
+		},
+		"homography": {
+			"matrix": [
+				16100.249097771,
+				14645.136664793,
+				1089060.234272213,
+				300.148864776,
+				-1290.875883472,
+				53853.151500325,
+				-2.830182219,
+				12.169976531,
+				-502.037986878
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 177.06,
+			"altitude": 46.15,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "1278330caaf90620a2d239a6b3cc10b71bbec7334a993bee76eb7f238c5de56c",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6145,
+			"webp": 8686
+		},
+		"1000": {
+			"avif": 14333,
+			"webp": 22576
+		},
+		"1600": {
+			"avif": 56311,
+			"webp": 67042
+		}
+	},
+	"totalBytes": 175093,
+	"town": "cancun",
+	"townName": "Cancun",
+	"listings": 8,
+	"listingsWithCoords": 6
+}

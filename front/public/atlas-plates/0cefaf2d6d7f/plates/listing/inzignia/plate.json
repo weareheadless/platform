@@ -1,0 +1,118 @@
+{
+	"slug": "listing/inzignia",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.100162,
+			20.629236
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4892.644769,
+				1499434.009994,
+				1715.258386,
+				-7351.027436,
+				301545.36588
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.253219106,
+				14595.145966414,
+				1102047.951416475,
+				300.148198438,
+				-1286.461209734,
+				53181.661151637,
+				-2.830184305,
+				12.128439187,
+				-495.709950314
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.66,
+			"altitude": 46.64,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "1f75965d6675026e6c8340398c17ecced1e582f3f2a8af3d52180eef2a4886a4",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 8557,
+			"webp": 11552
+		},
+		"1000": {
+			"avif": 21611,
+			"webp": 29760
+		},
+		"1600": {
+			"avif": 67450,
+			"webp": 86156
+		}
+	},
+	"totalBytes": 225086,
+	"town": "playa-del-carmen",
+	"title": "Inzignia",
+	"freshness": "stale",
+	"priceFrom": 2624990
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "listing/condos-8",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.471804,
+			20.20248
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4879.098749,
+				1508620.721566,
+				1715.258386,
+				-7330.675016,
+				298634.562054
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.25665404,
+				14554.755856137,
+				1115076.331501823,
+				300.147643077,
+				-1282.894193245,
+				52672.092529937,
+				-2.830186043,
+				12.094879076,
+				-490.908033629
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.13,
+			"altitude": 47.05,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "1cb90736733bafbdebf526fc0b01ed5ec066f8f326880943e278a3650db455f3",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4074,
+			"webp": 5584
+		},
+		"1000": {
+			"avif": 11093,
+			"webp": 16128
+		},
+		"1600": {
+			"avif": 37567,
+			"webp": 49182
+		}
+	},
+	"totalBytes": 123628,
+	"town": "tulum",
+	"title": "Condos 8",
+	"freshness": "expired",
+	"priceFrom": 2500000
+}

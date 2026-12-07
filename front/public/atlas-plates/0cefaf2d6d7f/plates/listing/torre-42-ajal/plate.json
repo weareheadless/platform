@@ -1,0 +1,8 @@
+{
+	"slug": "listing/torre-42-ajal",
+	"class": "listing",
+	"fallback": "town/playa-del-carmen",
+	"reason": "no coordinates",
+	"town": "playa-del-carmen",
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare"
+}

@@ -1,0 +1,118 @@
+{
+	"slug": "listing/maia",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.055072,
+			20.649911
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4893.30983,
+				1498491.067533,
+				1715.258386,
+				-7352.026668,
+				301640.639167
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.25305293,
+				14597.128987432,
+				1100979.284965739,
+				300.1482253,
+				-1286.636334451,
+				53198.343301042,
+				-2.830184221,
+				12.130086879,
+				-495.867106453
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.72,
+			"altitude": 46.63,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "8373677b260d110d1209208e7cc8c9194dc856dcb683d9afcf77421e08070a18",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 7133,
+			"webp": 10366
+		},
+		"1000": {
+			"avif": 19144,
+			"webp": 27882
+		},
+		"1600": {
+			"avif": 61975,
+			"webp": 75354
+		}
+	},
+	"totalBytes": 201854,
+	"town": "playa-del-carmen",
+	"title": "Maia",
+	"freshness": "fresh",
+	"priceFrom": 1766000
+}

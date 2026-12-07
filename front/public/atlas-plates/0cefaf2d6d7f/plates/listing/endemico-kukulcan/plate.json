@@ -1,0 +1,118 @@
+{
+	"slug": "listing/endemico-kukulcan",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.45574,
+			20.17633
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.279918,
+				1508469.821071,
+				1715.258386,
+				-7329.44475,
+				298390.485621
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256864827,
+				14552.314361651,
+				1115247.586881863,
+				300.147608996,
+				-1282.678569722,
+				52629.369269642,
+				-2.83018615,
+				12.092850443,
+				-490.505362271
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.15,
+			"altitude": 47.08,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "952cc80d6e76b922661f43d2f46c44f872d71acbef671810983a51ee859cc8ca",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4471,
+			"webp": 6456
+		},
+		"1000": {
+			"avif": 12708,
+			"webp": 18612
+		},
+		"1600": {
+			"avif": 38990,
+			"webp": 53090
+		}
+	},
+	"totalBytes": 134327,
+	"town": "tulum",
+	"title": "Endemico Kukulcan",
+	"freshness": "fresh",
+	"priceFrom": 2999000
+}

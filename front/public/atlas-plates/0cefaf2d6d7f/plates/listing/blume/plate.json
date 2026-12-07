@@ -1,0 +1,118 @@
+{
+	"slug": "listing/blume",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-86.811117,
+			21.162031
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4910.046159,
+				1491150.779972,
+				1715.258386,
+				-7377.172417,
+				305519.446104
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.248944204,
+				14647.032139071,
+				1088519.661842519,
+				300.148889608,
+				-1291.043268275,
+				53877.349604334,
+				-2.830182142,
+				12.171551486,
+				-502.266020094
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 177.08,
+			"altitude": 46.13,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "d29a9ec639a7b8afa8276c2dc2e9b1c442ebe0b5ec5d3282871c62d89edc20ba",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 6865,
+			"webp": 9298
+		},
+		"1000": {
+			"avif": 16947,
+			"webp": 24572
+		},
+		"1600": {
+			"avif": 55069,
+			"webp": 70034
+		}
+	},
+	"totalBytes": 182785,
+	"town": "cancun",
+	"title": "Blume",
+	"freshness": "fresh",
+	"priceFrom": 19255996.31
+}

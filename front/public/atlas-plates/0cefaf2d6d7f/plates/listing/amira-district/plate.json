@@ -1,0 +1,118 @@
+{
+	"slug": "listing/amira-district",
+	"class": "listing",
+	"camera": {
+		"center": [
+			-87.446964,
+			20.186139
+		],
+		"zoom": 13.7,
+		"pitch": 68,
+		"bearing": -14
+	},
+	"pixel": {
+		"width": 1600,
+		"height": 1000,
+		"widths": [
+			1600,
+			1000,
+			640
+		],
+		"heights": [
+			1000,
+			625,
+			400
+		],
+		"formats": [
+			"avif",
+			"webp"
+		]
+	},
+	"projection": {
+		"affine": {
+			"matrix": [
+				18364.667765,
+				4878.586928,
+				1508254.60325,
+				1715.258386,
+				-7329.906023,
+				298456.642931
+			],
+			"validRadiusDeg": 0.002,
+			"samples": 121,
+			"maxResidualPx": 0.95,
+			"rmsResidualPx": 0.38
+		},
+		"homography": {
+			"matrix": [
+				16100.256785757,
+				14553.229769468,
+				1114945.054793058,
+				300.147621785,
+				-1282.759415138,
+				52640.950839577,
+				-2.83018611,
+				12.093611054,
+				-490.614501156
+			],
+			"windowRadiusDeg": 0.033814,
+			"samples": 121,
+			"maxResidualPx": 0.03,
+			"rmsResidualPx": 0.01
+		}
+	},
+	"attribution": "Map data © OpenStreetMap contributors · Overture Maps Foundation · Foursquare",
+	"source": {
+		"design": "atlas",
+		"styleCommit": "4b44a35317e201c16a883a2ccce242eb287d56e2",
+		"mapSet": "14fd2d0e0ff4",
+		"sun": {
+			"time": "2026-12-07T12:30",
+			"state": "midday",
+			"azimuth": 176.16,
+			"altitude": 47.07,
+			"localTime": "12:30"
+		},
+		"sea": {
+			"mode": "calm",
+			"waveHeight": 0.3,
+			"period": 6,
+			"direction": 90
+		},
+		"horizonPct": 28
+	},
+	"contentHash": "90f0b304849f8bb172cf551d53ed6f493a9b5f12268c557b5a6fc78d4e31b51d",
+	"files": {
+		"640": {
+			"avif": "plate-640.avif",
+			"webp": "plate-640.webp"
+		},
+		"1000": {
+			"avif": "plate-1000.avif",
+			"webp": "plate-1000.webp"
+		},
+		"1600": {
+			"avif": "plate-1600.avif",
+			"webp": "plate-1600.webp"
+		}
+	},
+	"sizes": {
+		"640": {
+			"avif": 4564,
+			"webp": 6902
+		},
+		"1000": {
+			"avif": 12789,
+			"webp": 19760
+		},
+		"1600": {
+			"avif": 43494,
+			"webp": 55730
+		}
+	},
+	"totalBytes": 143239,
+	"town": "tulum",
+	"title": "Amira District",
+	"freshness": "stale",
+	"priceFrom": 238471
+}
