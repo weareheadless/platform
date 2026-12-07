@@ -19,7 +19,7 @@ import { frontFingerprint } from "../src/release.ts";
 import { account, bucket, readAssets, readModules, withoutFiles } from "./build-store.mjs";
 
 /** The content contract this front reads (front/src/kit/engine.ts). */
-const CONTRACT = "content-v1";
+const CONTRACT = "content-v2";
 
 const dist = fileURLToPath(new URL("../../../front/dist/", import.meta.url));
 const promote = !process.argv.includes("--no-promote");

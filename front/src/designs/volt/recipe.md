@@ -40,7 +40,7 @@ Every section has a **section number** field. Number them in reading order: `00`
 5. **Product index** (`volt_index`): shows the Products collection as a typographic list. `headline` 2 to 6 words ("Every pair, one list"), `limit` 5 to 8, link to /shop.
 6. **Perks** (`volt_perks`): 3 or 4 promises, title 2 to 4 words, one short sentence each. Shipping, returns, swaps, checkout. Only what the owner told you.
 7. **Questions** (`volt_questions`): shows the Questions collection. `headline` two or three words ("Before you order", "Sizing and stock" — name only what they actually offer).
-8. **Contact** (`volt_contact`): the closing block, in the accent, with the numbers rules. `headline` an invitation in 2 to 5 words ("Never miss a drop", "Come by the store"). Fill email, phone, address and hours **only** with what the owner gave — an empty field disappears, and the rest spread out. Button: "Join the drop list" → mailto:, or "Visit us" → /#contact. `image`: a person or a detail, it becomes a small tilted card; optional.
+8. **Contact** (`volt_contact`): the closing block, in the accent, with the numbers rules. `headline` an invitation in 2 to 5 words ("Never miss a drop", "Come by the store"). Fill email, phone, address and hours **only** with what the owner gave — an empty field disappears, and the rest spread out. Button: "Join the drop list" → mailto:, or "Visit us" → /#contact. `image`: a person or a detail, it becomes a small tilted card; optional. The contact form is on: write `form_heading`, `form_button_label` and `form_success` in the owner's language, and leave `form_enabled` true.
 
 ## Shop page
 

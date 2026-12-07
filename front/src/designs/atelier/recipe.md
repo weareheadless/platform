@@ -27,7 +27,7 @@ Quiet confidence, like a good gallery label. Short sentences. Concrete materials
 6. **Promises** (`atelier_promises`): three promises with a short sentence each. Only what they told you (shipping, returns, materials, where it is made). If they gave none, use making facts only where true ("Made in small batches").
 7. **Journal** (`atelier_journal`): leave as it is; it appears when they publish blog posts.
 8. **Questions** (`atelier_questions`): shows the Questions collection. Write the headline only.
-9. **Contact** (`atelier_contact`): headline is an invitation in 3 to 6 words ("Come and see the work", "Visit the studio"), true for this business. Fill email, phone, address and hours ONLY with what the owner gave; leave a field empty otherwise (it then disappears). Button: "Write to us" → mailto: their email, or /#contact if none. Photo: a texture or detail, it sits at low opacity behind the text.
+9. **Contact** (`atelier_contact`): headline is an invitation in 3 to 6 words ("Come and see the work", "Visit the studio"), true for this business. Fill email, phone, address and hours ONLY with what the owner gave; leave a field empty otherwise (it then disappears). Button: "Write to us" → mailto: their email, or /#contact if none. Photo: a texture or detail, it sits at low opacity behind the text. The contact form is on: write `form_heading`, `form_button_label` and `form_success` in the owner's language, short and warm, and leave `form_enabled` true.
 
 ## Shop page
 

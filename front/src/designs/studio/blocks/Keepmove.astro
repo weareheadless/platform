@@ -1,0 +1,44 @@
+---
+/**
+ * For a visitor who already has a website: keep it and connect the engine, or move it onto
+ * the platform. Two lanes, a hairline between, no cards.
+ */
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const keepItems = lines(value.keep_items);
+const moveItems = lines(value.move_items);
+---
+
+<section class="wrap section-roomy" id={value.anchor_id || undefined}>
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2 class="display-title">
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="keepmove">
+		<div class="km-lane" data-reveal>
+			<p class="km-tag">{value.keep_tag}</p>
+			<h3>{value.keep_title}</h3>
+			{value.keep_body && <p class="km-body">{value.keep_body}</p>}
+			{keepItems.length > 0 && (
+				<ul class="km-items">{keepItems.map((item) => <li>{item}</li>)}</ul>
+			)}
+		</div>
+		<div class="km-lane" data-reveal>
+			<p class="km-tag">{value.move_tag}</p>
+			<h3>{value.move_title}</h3>
+			{value.move_body && <p class="km-body">{value.move_body}</p>}
+			{moveItems.length > 0 && (
+				<ul class="km-items">{moveItems.map((item) => <li>{item}</li>)}</ul>
+			)}
+		</div>
+	</div>
+
+	{value.note && <p class="km-note" data-reveal>{value.note}</p>}
+</section>

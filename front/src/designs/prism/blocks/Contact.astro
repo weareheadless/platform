@@ -1,6 +1,7 @@
 ---
 /** The closing panel: an invitation, a book-a-call button, and every way to reach the business. */
 import { isLinkableUrl } from "../../../kit/menu";
+import ContactForm from "../../../kit/ContactForm.astro";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
@@ -29,6 +30,15 @@ const arrow = `<svg width="13" height="13" viewBox="0 0 12 12" fill="none" strok
 							)}
 							{value.email && value.cta_url && !String(value.cta_url).startsWith("mailto:") && <a class="pr-btn pr-btn--glass pr-btn--lg" href={`mailto:${value.email}`}><span>Email instead</span></a>}
 						</div>
+					)}
+					{value.form_enabled && (
+						<ContactForm
+							class="pr-contact__form"
+							formName="prism_contact"
+							heading={value.form_heading}
+							buttonLabel={value.form_button_label}
+							successMessage={value.form_success}
+						/>
 					)}
 				</div>
 				{ways > 0 && (

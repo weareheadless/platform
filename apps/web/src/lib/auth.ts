@@ -2,8 +2,8 @@ import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { customerForOrganization } from "./accounts";
-import { requireSetting } from "./env";
+import { customerForOrganization, userProfile } from "./accounts";
+import { requireSetting, setting } from "./env";
 import { SESSION_COOKIE, canSee as canSeeCustomer, verifySessionValue, type Session } from "./session";
 
 export async function sessionSecret(): Promise<string> {
@@ -26,9 +26,36 @@ export type Viewer = {
 };
 
 /**
- * Who is asking: the operator (password cookie) or a customer signed in with Clerk. A Clerk
- * user works inside their active organisation, which is one customer; without one they have
- * no customer yet (they name their business at /start).
+ * Whether this Clerk user is a platform administrator: one of their *verified* email addresses
+ * is on PLATFORM_ADMIN_EMAILS (case-insensitive). An address they have not proven is never
+ * trusted, so signing up with an administrator's address is not enough. The addresses come from
+ * Clerk, cached per isolate (see userProfile), so this is not one API call per request.
+ */
+async function platformAdmin(userId: string): Promise<{ email: string; name: string } | null> {
+  const allowed = new Set(
+    ((await setting("PLATFORM_ADMIN_EMAILS")) ?? "")
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  if (!allowed.size) return null;
+  let profile: Awaited<ReturnType<typeof userProfile>>;
+  try {
+    profile = await userProfile(userId);
+  } catch (error) {
+    // Clerk unreachable: an ordinary customer for this request, never an administrator by default.
+    console.error("[auth] platform administrator lookup", error instanceof Error ? error.message : error);
+    return null;
+  }
+  const match = profile.emails.find((entry) => entry.verified && allowed.has(entry.email.toLowerCase()));
+  return match ? { email: match.email, name: profile.name } : null;
+}
+
+/**
+ * Who is asking: a platform administrator (a Clerk user with a verified admin email, or the
+ * legacy password cookie) or a customer signed in with Clerk. A Clerk user works inside their
+ * active organisation, which is one customer; without one they have no customer yet (they name
+ * their business at /start).
  */
 export async function readViewer(): Promise<Viewer> {
   const jar = await cookies();
@@ -43,6 +70,15 @@ export async function readViewer(): Promise<Viewer> {
   }
   const { userId, orgId } = await auth();
   if (!userId) return { session: null, userId: null, orgId: null };
+  // An administrator by verified email sees every customer, whatever organisation is active.
+  const admin = await platformAdmin(userId);
+  if (admin) {
+    return {
+      session: { sub: userId, role: "operator", email: admin.email, name: admin.name, exp: Math.floor(Date.now() / 1000) + 60 },
+      userId,
+      orgId: orgId ?? null,
+    };
+  }
   // A new organisation's customer row is written on first arrival. If that write (or the read of
   // it) fails, the request carries no customer instead of failing the whole page; /start then
   // waits and retries rather than sending the viewer back here.
@@ -84,8 +120,8 @@ export async function clerkSessionArriving(): Promise<boolean> {
  * viewer somewhere that sends them back: the destination accepts exactly the state that chose it.
  */
 export function homeFor(session: Session): string {
-  if (session.role === "operator") return "/c/all/overview";
-  return session.customerId ? `/c/${session.customerId}/opportunities` : "/start";
+  if (session.role === "operator") return "/c/all/feed";
+  return session.customerId ? `/c/${session.customerId}/feed` : "/start";
 }
 
 /** A page calls this, not a wrapper around every query. */

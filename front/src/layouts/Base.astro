@@ -8,6 +8,7 @@ import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
 import { resolveCode } from "../utils/code";
 import { linkableColumns, linkableItems } from "../kit/menu";
+import PhotoCreditsLine from "../kit/PhotoCreditsLine.astro";
 import { cssOf, shellOf } from "../designs";
 import baseCss from "../styles/base.css?raw";
 import tokensCss from "../styles/tokens.css?raw";
@@ -18,6 +19,8 @@ interface Props {
 	title?: string;
 	pageTitle?: string | null;
 	description?: string | null;
+	/** The entry's own SEO title, when set: it becomes og:title. */
+	ogTitle?: string | null;
 	image?: string | null;
 	canonical?: string | null;
 	robots?: string | null;
@@ -26,9 +29,11 @@ interface Props {
 	/** The same page in its other locales, emitted as hreflang alternates. */
 	alternates?: { locale: string; href: string }[];
 	content?: { collection: string; id: string; slug?: string | null };
+	/** The photographers of the photos on this page, for the footer's credit line. */
+	photoCredits?: { name: string; url?: string | null }[];
 }
 
-const { title, pageTitle, description, image, canonical, robots, lang = "en", alternates = [], content } = Astro.props;
+const { title, pageTitle, description, ogTitle, image, canonical, robots, lang = "en", alternates = [], content, photoCredits } = Astro.props;
 const pageLocale = Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en";
 const [settingsResult, menuResult, footerProductResult, footerCompanyResult, footerSupportResult] =
 	await Promise.all([
@@ -85,7 +90,7 @@ const pageCtx = createPublicPageContext({
 	canonical: canonical ?? `${Astro.url.origin}${Astro.url.pathname}`,
 	image,
 	content,
-	seo: { ogImage: image, robots },
+	seo: { ogTitle: ogTitle ?? undefined, ogImage: image, robots },
 	siteName: siteTitle,
 });
 
@@ -108,6 +113,8 @@ const shellProps = {
 	year,
 	path: Astro.url.pathname,
 	locale: pageLocale,
+	wordmark: theme.wordmark,
+	photoCredits,
 };
 ---
 
@@ -277,6 +284,9 @@ const shellProps = {
 							</div>
 						))
 					}
+				</div>
+				<div class="footer__credits">
+					<PhotoCreditsLine credits={photoCredits} />
 				</div>
 				<div class="footer__legal">
 					<p>&copy; {year} {siteTitle}. All rights reserved.</p>

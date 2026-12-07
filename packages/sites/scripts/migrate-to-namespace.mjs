@@ -86,7 +86,7 @@ for (const { siteId } of sites) {
 			}
 			throw error;
 		}
-		await syncSiteSchema(siteId, signingJwk, 90_000, names.url);
+		await syncSiteSchema(siteId, signingJwk, 90_000, names.url, release.manifest.version);
 		await cf.call("POST", `/d1/database/${APP_DB}/query`, { sql: "UPDATE sites SET url = ?1 WHERE id = ?2", params: [names.url, siteId] });
 		console.log(`  ${siteId}: ${names.url} (home ${status}, front ${front}) in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 		await sleep(4000); // stay under the API's 1200 calls / 5 minutes

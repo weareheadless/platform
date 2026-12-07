@@ -305,6 +305,10 @@
 								"photoUrl": "https://unsplash.com/photos/young-man-with-dreadlocks-and-jewelry-poses-K4L-tHqCYnA"
 							}
 						},
+						"form_enabled": true,
+						"form_heading": "Ask us anything",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will reply within a day.",
 						"anchor_id": "contact"
 					}
 				]
@@ -363,6 +367,10 @@
 						"email": "",
 						"cta_label": "Write to us",
 						"cta_url": "/#contact",
+						"form_enabled": true,
+						"form_heading": "Ask us anything",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will reply within a day.",
 						"anchor_id": "contact"
 					}
 				]

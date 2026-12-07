@@ -1,0 +1,39 @@
+---
+/** 02 What it reads: the two evidence legs, and the two callouts that state the limits. */
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const legs = (value.legs ?? []).filter((leg: any) => leg?.title);
+---
+
+<section id={value.anchor_id || "evidence"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	<div class="ep-legs">
+		{legs.map((leg: any) => (
+			<article class="ep-leg" data-reveal>
+				<span class="ep-leg-tag">{leg.tag}</span>
+				<h3>{leg.title}</h3>
+				<p>{leg.body}</p>
+				{lines(leg.items).length > 0 && (
+					<ul>{lines(leg.items).map((item) => <li>{item}</li>)}</ul>
+				)}
+			</article>
+		))}
+	</div>
+	<div class="ep-callouts">
+		{value.missing_title && (
+			<div data-reveal>
+				<h3>{value.missing_title}</h3>
+				<p>{value.missing_body}</p>
+			</div>
+		)}
+		{value.honesty_title && (
+			<div data-reveal>
+				<h3>{value.honesty_title}</h3>
+				<p>{value.honesty_body}</p>
+			</div>
+		)}
+	</div>
+</section>

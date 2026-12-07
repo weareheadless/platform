@@ -7,12 +7,19 @@ import { fileURLToPath } from "node:url";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 
-// Each design (src/designs/<id>/design.json) brings its own fonts.
+// Each design (src/designs/<id>/design.json) brings its own fonts. A font entry is a Google
+// font by default; one that names "provider": "local" ships its own files in the design
+// folder (variants[].src[].url is a path relative to front/) and Astro serves them hashed
+// from _front, so a design is never dependent on a CDN.
 const designsDir = fileURLToPath(new URL("./src/designs/", import.meta.url));
 const designFonts = readdirSync(designsDir, { withFileTypes: true })
 	.filter((d) => d.isDirectory() && existsSync(`${designsDir}${d.name}/design.json`))
 	.flatMap((d) => JSON.parse(readFileSync(`${designsDir}${d.name}/design.json`, "utf8")).fonts ?? [])
-	.map((font) => ({ provider: fontProviders.google(), fallbacks: ["sans-serif"], ...font }));
+	.map((font) => {
+		const { provider, ...rest } = font;
+		const resolved = provider === "local" ? fontProviders.local() : fontProviders.google();
+		return { provider: resolved, fallbacks: ["sans-serif"], ...rest };
+	});
 const baseFonts = [
 		{ provider: fontProviders.google(), name: "Inter", cssVariable: "--font-inter", weights: [400, 500, 600, 700], fallbacks: ["sans-serif"] },
 		{ provider: fontProviders.google(), name: "Instrument Serif", cssVariable: "--font-instrument", weights: [400], styles: ["normal", "italic"], fallbacks: ["serif"] },

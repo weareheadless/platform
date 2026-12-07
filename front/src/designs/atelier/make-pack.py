@@ -55,7 +55,9 @@ home = [
     block("questions", "questions", eyebrow="Good to know", headline="Questions, answered", text="Anything else? Write to us, we answer within a day."),
     block("contact", "contact", eyebrow="Visit or write", headline="Come and see the kiln", text="The studio shop is open on weekends. Or write to us about a piece, a commission or a wholesale order.",
         email="", address="", hours="",
-        cta_label="Write to us", cta_url="", image=photo("T24w1_pxkqg", "Clay trimmings around a bowl on the wheel"), anchor_id="contact"),
+        cta_label="Write to us", cta_url="", image=photo("T24w1_pxkqg", "Clay trimmings around a bowl on the wheel"),
+        form_enabled=True, form_heading="Send a message", form_button_label="Send", form_success="Thank you. We will reply within a day.",
+        anchor_id="contact"),
 ]
 shop = [
     block("shop", "shop", eyebrow="Shop", headline="The collection", text="Thrown, glazed and fired by hand, in small batches."),
@@ -64,7 +66,8 @@ shop = [
         {"title": "Free returns", "text": "Change your mind within 30 days."},
         {"title": "Secure checkout", "text": "Pay safely by card through Stripe."},
     ]),
-    block("contact", "contact", eyebrow="Questions about a piece?", headline="We are happy to help", email="", cta_label="Write to us", cta_url="", anchor_id="contact"),
+    block("contact", "contact", eyebrow="Questions about a piece?", headline="We are happy to help", email="", cta_label="Write to us", cta_url="",
+        form_enabled=True, form_heading="Send a message", form_button_label="Send", form_success="Thank you. We will reply within a day.", anchor_id="contact"),
 ]
 faqs = [
     ("how-long-shipping", "How long does shipping take?", "Orders leave the studio within three working days, wrapped by hand. Delivery usually takes two to five days."),

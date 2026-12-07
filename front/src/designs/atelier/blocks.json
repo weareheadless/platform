@@ -463,6 +463,26 @@
 						"type": "image"
 					},
 					{
+						"slug": "form_enabled",
+						"label": "Show the contact form",
+						"type": "boolean"
+					},
+					{
+						"slug": "form_heading",
+						"label": "Form heading",
+						"type": "string"
+					},
+					{
+						"slug": "form_button_label",
+						"label": "Form button text",
+						"type": "string"
+					},
+					{
+						"slug": "form_success",
+						"label": "Message after sending",
+						"type": "string"
+					},
+					{
 						"slug": "anchor_id",
 						"label": "Section ID (lowercase, for links like /#shop)",
 						"type": "string",

@@ -941,6 +941,11 @@
 					"required": true
 				},
 				{
+					"slug": "wordmark",
+					"label": "Wordmark (the name in the header; the part in *asterisks* is bold; empty = the site name)",
+					"type": "string"
+				},
+				{
 					"slug": "design",
 					"label": "Design (set at creation; changing it changes every page's look)",
 					"type": "select",
@@ -1230,6 +1235,7 @@
 			]
 		},
 		{
+
 			"slug": "listings",
 			"label": "Listings",
 			"labelSingular": "Listing",
@@ -1720,6 +1726,67 @@
 					"type": "datetime",
 					"indexed": true,
 					"translatable": false
+				}
+			]
+		},
+		{
+
+			"slug": "submissions",
+			"label": "Messages",
+			"labelSingular": "Message",
+			"description": "Messages sent from the site's contact forms. They arrive here first; the owner is also emailed a copy.",
+			"icon": "envelope",
+			"routable": false,
+			"titleField": "name",
+			"fields": [
+				{
+					"slug": "form",
+					"label": "Form",
+					"type": "string"
+				},
+				{
+					"slug": "page",
+					"label": "Page",
+					"type": "string"
+				},
+				{
+					"slug": "name",
+					"label": "Name",
+					"type": "string"
+				},
+				{
+					"slug": "email",
+					"label": "Email",
+					"type": "string"
+				},
+				{
+					"slug": "message",
+					"label": "Message",
+					"type": "text"
+				},
+				{
+					"slug": "fields",
+					"label": "Other fields (JSON)",
+					"type": "text"
+				},
+				{
+					"slug": "received_at",
+					"label": "Received",
+					"type": "string"
+				},
+				{
+					"slug": "state",
+					"label": "Status",
+					"type": "select",
+					"validation": {
+						"options": [
+							"new",
+							"read",
+							"archived"
+						]
+					},
+					"defaultValue": "new"
+
 				}
 			]
 		}

@@ -36,6 +36,10 @@ export type ShellProps = {
 	path: string;
 	/** The page's language: `en` (unprefixed) or `es` (under `/es`). */
 	locale: string;
+	/** The site's header name, when the theme sets one; `*asterisks*` mark the bold part. */
+	wordmark?: string | null;
+	/** The photographers of the photos on this page, for the footer's credit line. */
+	photoCredits?: { name: string; url?: string | null }[];
 };
 
 const infos = import.meta.glob<DesignInfo>("./*/design.json", { eager: true, import: "default" });

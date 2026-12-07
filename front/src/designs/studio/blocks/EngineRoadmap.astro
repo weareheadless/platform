@@ -1,0 +1,46 @@
+---
+/** 07 What the next releases add: the shipping-today line, the upside table, what we do not buy. */
+const { value } = Astro.props as { value: Record<string, any> };
+const rows = (value.rows ?? []).filter((row: any) => row?.capability);
+---
+
+<section id={value.anchor_id || "roadmap"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	{(value.lead || value.lead_body) && (
+		<div class="ep-live" data-reveal>
+			<span>{value.lead}</span>
+			<p>{value.lead_body}</p>
+		</div>
+	)}
+	{rows.length > 0 && (
+		<div class="ep-table-wrap" data-reveal>
+			<table class="ep-table ep-table-gaps">
+				<thead>
+					<tr>
+						<th scope="col">{value.column_capability}</th>
+						<th scope="col">{value.column_adds}</th>
+						<th scope="col">{value.column_from}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map((row: any) => (
+						<tr>
+							<th scope="row">{row.capability}</th>
+							<td data-label={value.column_adds}>{row.adds}</td>
+							<td class="ep-play" data-label={value.column_from}>{row.from}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	)}
+	{value.parked_title && (
+		<div class="ep-parked" data-reveal>
+			<h3>{value.parked_title}</h3>
+			<p>{value.parked_body}</p>
+		</div>
+	)}
+	{value.closing && <p class="ep-closing" data-reveal>{value.closing}</p>}
+</section>

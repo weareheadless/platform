@@ -1,0 +1,99 @@
+---
+/**
+ * The plans — where the money is. Four app plans as cards with the price in the display face
+ * (StudioMono), what is included as short lines, one action per card into the app with the
+ * plan as a query parameter, a highlighted Recommended plan, and a monthly/yearly toggle
+ * (yearly is ten months' price, shown as a per-month equivalent with the yearly total). The
+ * studio services follow as a quieter premium row. Prices are the owner's; the yearly figures
+ * are derived (ten times the monthly price).
+ *
+ * PREVIEW-ONLY AFFORDANCE, NOT A CLAIM: the card links carry `?plan=<id>`, but the app is not
+ * verified to honour that query — its billing still reads a single STRIPE_PRICE_ID — and annual
+ * checkout is not verified to work. The links go to the app's sign-up page and nothing more is
+ * asserted. Treat the plan query as a preview convenience, not a working purchase path.
+ */
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const plans = (value.plans ?? []).filter((plan: any) => plan?.name);
+const studio = (value.studio_items ?? []).filter((item: any) => item?.name);
+const num = (raw: unknown) => {
+	const match = String(raw ?? "").match(/[\d.]+/);
+	return match ? Number(match[0]) : 0;
+};
+const perMonth = (monthly: number) => Math.round((monthly * 10) / 12);
+---
+
+<section class="wrap section-roomy plans-section" id={value.anchor_id || "plans"} data-studio-effect="plans">
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2 class="display-title">
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="plans-toolbar">
+		<div class="plan-toggle" role="group" aria-label="Billing period">
+			<button type="button" data-plan-toggle="monthly" aria-pressed="true">{value.toggle_monthly || "Monthly"}</button>
+			<button type="button" data-plan-toggle="yearly" aria-pressed="false">{value.toggle_yearly || "Yearly"}</button>
+		</div>
+		{value.note && <p class="plans-note">{value.note}</p>}
+	</div>
+
+	<div class="plan-grid">
+		{plans.map((plan: any) => {
+			const monthly = num(plan.price);
+			const yearly = monthly * 10;
+			const id = String(plan.id || plan.name).toLowerCase();
+			const period = plan.period || "per month, per site";
+			return (
+				<article class:list={["plan-card", plan.badge && "is-featured"]} data-plan={id}>
+					<div class="plan-card-top">
+						<span class="plan-card-name">{plan.name}</span>
+						{plan.badge && <span class="plan-card-badge">{plan.badge}</span>}
+					</div>
+					{plan.tagline && <p class="plan-card-tagline">{plan.tagline}</p>}
+					<div class="plan-card-price">
+						<span class="plan-currency">$</span>
+						<b class="plan-amount" data-monthly={String(monthly)} data-yearly={String(perMonth(monthly))}>{monthly}</b>
+						<small class="plan-unit" data-monthly={period} data-yearly="per month, billed yearly">{period}</small>
+					</div>
+					<p class="plan-yearly">Billed ${yearly} a year — two months free.</p>
+					{lines(plan.features).length > 0 && (
+						<ul class="plan-card-features">{lines(plan.features).map((feature) => <li>{feature}</li>)}</ul>
+					)}
+					<a class="plan-card-cta" data-magnetic href={`https://app.weareheadless.com/sign-up?plan=${id}`}>
+						{plan.cta || `Start with ${plan.name}`}
+						<span>↗</span>
+					</a>
+				</article>
+			);
+		})}
+	</div>
+
+	<div class="studio-row">
+		<div class="studio-row-head">
+			<p class="studio-row-kicker">{value.studio_kicker}</p>
+			<h3>{value.studio_title}</h3>
+			{value.studio_note && <p>{value.studio_note}</p>}
+		</div>
+		<ul class="studio-row-list">
+			{studio.map((item: any) => (
+				<li>
+					<span class="studio-row-name">{item.name}</span>
+					<span class="studio-row-price">{item.price}{item.period && <small>{item.period}</small>}</span>
+					{item.body && <p>{item.body}</p>}
+				</li>
+			))}
+		</ul>
+		{value.studio_cta && (
+			<a class="studio-row-cta" data-magnetic href={value.studio_cta_url || "mailto:hello@weareheadless.com"}>
+				{value.studio_cta}
+				<span>↗</span>
+			</a>
+		)}
+	</div>
+</section>

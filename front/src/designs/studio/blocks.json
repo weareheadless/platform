@@ -1,0 +1,2471 @@
+[
+	{
+		"slug": "studio_hero",
+		"label": "Studio · Hero + reel",
+		"description": "The opening: a small status line, a three-line headline (lines 2 and 3 take the accent), one paragraph, two actions, and a quiet live line read from the public portfolio endpoint. A WebGL light field sits behind the headline; there is no screenshot.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small status line (e.g. HEADLESS DEVELOPMENT · NEXT.JS & ASTRO)",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "title_c",
+						"label": "Headline, line 3 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "cta",
+						"label": "Main button text",
+						"type": "string"
+					},
+					{
+						"slug": "cta_url",
+						"label": "Main button link (a section, e.g. #contact)",
+						"type": "string"
+					},
+					{
+						"slug": "cta2",
+						"label": "Second link text",
+						"type": "string"
+					},
+					{
+						"slug": "cta2_url",
+						"label": "Second link",
+						"type": "string"
+					},
+					{
+						"slug": "portfolio_endpoint",
+						"label": "Portfolio endpoint (JSON; the live line is read from it)",
+						"type": "url"
+					},
+					{
+						"slug": "live_lead",
+						"label": "Live line: word for the site count (e.g. sites live)",
+						"type": "string"
+					},
+					{
+						"slug": "live_tail",
+						"label": "Live line: word for the median (e.g. median speed)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (lowercase, for links like /#top)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					},
+					{
+						"slug": "reel_label",
+						"label": "Reel (no longer used): label under the window",
+						"type": "string"
+					},
+					{
+						"slug": "reel_live",
+						"label": "Reel (no longer used): status word (e.g. live)",
+						"type": "string"
+					},
+					{
+						"slug": "reel_browse",
+						"label": "Reel (no longer used): instruction inside the window",
+						"type": "string"
+					},
+					{
+						"slug": "reel_next",
+						"label": "Reel (no longer used): word before a site's name on its dot",
+						"type": "string"
+					},
+					{
+						"slug": "reel_pause",
+						"label": "Reel (no longer used): pause label",
+						"type": "string"
+					},
+					{
+						"slug": "reel_play",
+						"label": "Reel (no longer used): play label",
+						"type": "string"
+					},
+					{
+						"slug": "reel_endpoint",
+						"label": "Reel (no longer used): portfolio endpoint (JSON; the caption metric is read from it)",
+						"type": "url"
+					},
+					{
+						"slug": "reel_slides",
+						"label": "Reel (no longer used): the work shown",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"maxItems": 12,
+							"subFields": [
+								{
+									"slug": "key",
+									"label": "Example key (leave empty when you add your own media)",
+									"type": "string",
+									"required": false
+								},
+								{
+									"slug": "name",
+									"label": "Site or project name",
+									"type": "string",
+									"required": false
+								},
+								{
+									"slug": "note",
+									"label": "What it is (2 to 5 words)",
+									"type": "string",
+									"required": false
+								},
+								{
+									"slug": "domain",
+									"label": "Domain shown in the window bar",
+									"type": "string",
+									"required": false
+								},
+								{
+									"slug": "url",
+									"label": "Link (opens in a new tab)",
+									"type": "url",
+									"required": false
+								},
+								{
+									"slug": "poster",
+									"label": "Poster image (optional; overrides the example)",
+									"type": "image",
+									"required": false
+								},
+								{
+									"slug": "film",
+									"label": "Recording URL (optional; overrides the example)",
+									"type": "url",
+									"required": false
+								}
+							]
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_strip",
+		"label": "Studio · Marquee strip",
+		"description": "A thin band of disciplines that drifts sideways. One phrase per line.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "items",
+						"label": "Phrases",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 3,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "text",
+									"label": "Phrase (1 to 4 words, uppercase)",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_services",
+		"label": "Studio · Services",
+		"description": "The capabilities as cards: a number, an icon, a tag, a two-line title, a paragraph and up to four chips each.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 01)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One sentence",
+						"type": "text"
+					},
+					{
+						"slug": "items",
+						"label": "Services",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "n",
+									"label": "Number (e.g. 01)",
+									"type": "string"
+								},
+								{
+									"slug": "icon",
+									"label": "Icon",
+									"type": "select",
+									"options": [
+										"headless",
+										"search",
+										"migrate",
+										"flow",
+										"wix",
+										"layers",
+										"read",
+										"propose",
+										"approve",
+										"measure"
+									]
+								},
+								{
+									"slug": "tag",
+									"label": "Tag (uppercase, 2 to 4 words)",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title (line break allowed)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One or two sentences",
+									"type": "text"
+								},
+								{
+									"slug": "chips",
+									"label": "Chips, one per line",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_migration",
+		"label": "Studio · Migrations",
+		"description": "A band on a lighter surface: three migration lanes, a before/after comparison table and a note about price.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "lanes",
+						"label": "Lanes",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "icon",
+									"label": "Icon",
+									"type": "select",
+									"options": [
+										"headless",
+										"wix",
+										"layers",
+										"migrate",
+										"flow",
+										"search"
+									]
+								},
+								{
+									"slug": "tag",
+									"label": "Tag (uppercase, e.g. WORDPRESS → HEADLESS)",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One or two sentences",
+									"type": "text"
+								},
+								{
+									"slug": "keeps",
+									"label": "What is kept, one per line",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "compare_before",
+						"label": "Comparison: left column heading (e.g. PAGE BUILDER)",
+						"type": "string"
+					},
+					{
+						"slug": "compare_after",
+						"label": "Comparison: right column heading (e.g. HEADLESS)",
+						"type": "string"
+					},
+					{
+						"slug": "compare_rows",
+						"label": "Comparison rows",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 8,
+							"subFields": [
+								{
+									"slug": "label",
+									"label": "Row label (e.g. What loads)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "before",
+									"label": "Before",
+									"type": "string"
+								},
+								{
+									"slug": "after",
+									"label": "After",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "note",
+						"label": "Note under the comparison",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine",
+		"label": "Studio · The engine",
+		"description": "The engine teaser: four steps along a rail, the seven-step method behind them, and the approval queue (an interactive proposal card).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 03)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "steps",
+						"label": "The four visible steps",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 2,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "n",
+									"label": "Number",
+									"type": "string"
+								},
+								{
+									"slug": "icon",
+									"label": "Icon",
+									"type": "select",
+									"options": [
+										"read",
+										"propose",
+										"approve",
+										"measure",
+										"search",
+										"flow"
+									]
+								},
+								{
+									"slug": "title",
+									"label": "Title (1 to 3 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "source",
+						"label": "Line under the steps",
+						"type": "text"
+					},
+					{
+						"slug": "method_title",
+						"label": "Method: label",
+						"type": "string"
+					},
+					{
+						"slug": "method_note",
+						"label": "Method: one sentence",
+						"type": "text"
+					},
+					{
+						"slug": "method_steps",
+						"label": "Method: the steps it runs",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "n",
+									"label": "Number",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title (2 to 5 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "queue_eyebrow",
+						"label": "Queue: label",
+						"type": "string"
+					},
+					{
+						"slug": "queue_title_a",
+						"label": "Queue: headline, line 1",
+						"type": "string"
+					},
+					{
+						"slug": "queue_title_b",
+						"label": "Queue: headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "queue_body",
+						"label": "Queue: one or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "queue_note",
+						"label": "Queue: small note",
+						"type": "text"
+					},
+					{
+						"slug": "queue_kicker",
+						"label": "Proposal: kicker (e.g. PROPOSED · HIGH IMPACT)",
+						"type": "string"
+					},
+					{
+						"slug": "queue_proposal",
+						"label": "Proposal: the change",
+						"type": "string"
+					},
+					{
+						"slug": "queue_why",
+						"label": "Proposal: why it exists",
+						"type": "text"
+					},
+					{
+						"slug": "queue_evidence",
+						"label": "Proposal: evidence, one per line",
+						"type": "text"
+					},
+					{
+						"slug": "queue_approve",
+						"label": "Approve button text",
+						"type": "string"
+					},
+					{
+						"slug": "queue_decline",
+						"label": "Decline button text",
+						"type": "string"
+					},
+					{
+						"slug": "queue_approved",
+						"label": "After approving: stamp",
+						"type": "string"
+					},
+					{
+						"slug": "queue_approved_note",
+						"label": "After approving: note",
+						"type": "text"
+					},
+					{
+						"slug": "queue_declined",
+						"label": "After declining: stamp",
+						"type": "string"
+					},
+					{
+						"slug": "queue_declined_note",
+						"label": "After declining: note",
+						"type": "text"
+					},
+					{
+						"slug": "queue_pipeline",
+						"label": "Pipeline words, one per line (3)",
+						"type": "text"
+					},
+					{
+						"slug": "queue_replay",
+						"label": "Replay button text",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_live",
+		"label": "Studio · Live proof",
+		"description": "Percentage-only numbers for every site the studio runs, fetched from the public portfolio endpoint. The cards disappear when there is no data.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 04)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Note under the totals",
+						"type": "text"
+					},
+					{
+						"slug": "endpoint",
+						"label": "Portfolio endpoint (JSON)",
+						"type": "url"
+					},
+					{
+						"slug": "label_sites",
+						"label": "Label: sites reporting",
+						"type": "string"
+					},
+					{
+						"slug": "label_health",
+						"label": "Label: crawl health",
+						"type": "string"
+					},
+					{
+						"slug": "label_speed",
+						"label": "Label: PageSpeed",
+						"type": "string"
+					},
+					{
+						"slug": "label_growth",
+						"label": "Label: traffic growth",
+						"type": "string"
+					},
+					{
+						"slug": "label_fixes",
+						"label": "Label: high-impact work shipped",
+						"type": "string"
+					},
+					{
+						"slug": "label_fixes_note",
+						"label": "Label: fixes note",
+						"type": "string"
+					},
+					{
+						"slug": "label_growth_window",
+						"label": "Label: growth window",
+						"type": "string"
+					},
+					{
+						"slug": "label_since_launch",
+						"label": "Label: since launch",
+						"type": "string"
+					},
+					{
+						"slug": "label_updated",
+						"label": "Label: updated",
+						"type": "string"
+					},
+					{
+						"slug": "label_daily",
+						"label": "Label: updated daily",
+						"type": "string"
+					},
+					{
+						"slug": "label_live",
+						"label": "Label: live",
+						"type": "string"
+					},
+					{
+						"slug": "label_new_site",
+						"label": "Label: first audit pending",
+						"type": "string"
+					},
+					{
+						"slug": "label_first_window",
+						"label": "Label: first 28 days",
+						"type": "string"
+					},
+					{
+						"slug": "label_no_growth",
+						"label": "Label: website-only note",
+						"type": "string"
+					},
+					{
+						"slug": "label_see_plans",
+						"label": "Label: see the plans",
+						"type": "string"
+					},
+					{
+						"slug": "label_percent_only",
+						"label": "Label: percentages only",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_offers",
+		"label": "Studio · The offer",
+		"description": "The entry programme first, then the growth tiers, the operated card, the content add-ons and the maintenance line. Prices are written as the owner gives them.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 05)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "programme_kicker",
+						"label": "Programme: kicker",
+						"type": "string"
+					},
+					{
+						"slug": "programme_name",
+						"label": "Programme: name",
+						"type": "string"
+					},
+					{
+						"slug": "programme_price",
+						"label": "Programme: price (e.g. Free)",
+						"type": "string"
+					},
+					{
+						"slug": "programme_currency",
+						"label": "Programme: currency",
+						"type": "string"
+					},
+					{
+						"slug": "programme_period",
+						"label": "Programme: per",
+						"type": "string"
+					},
+					{
+						"slug": "programme_headline",
+						"label": "Programme: headline",
+						"type": "string"
+					},
+					{
+						"slug": "programme_body",
+						"label": "Programme: paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "programme_items",
+						"label": "Programme: what is included, one per line",
+						"type": "text"
+					},
+					{
+						"slug": "programme_slash_label",
+						"label": "Programme: comparison label",
+						"type": "string"
+					},
+					{
+						"slug": "programme_slash_value",
+						"label": "Programme: comparison value",
+						"type": "string"
+					},
+					{
+						"slug": "programme_cta",
+						"label": "Programme: button text",
+						"type": "string"
+					},
+					{
+						"slug": "programme_facts",
+						"label": "Programme: facts",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "label",
+									"label": "Fact label",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "value",
+									"label": "Fact value",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "items",
+						"label": "Growth tiers",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 5,
+							"subFields": [
+								{
+									"slug": "name",
+									"label": "Name (uppercase)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "price",
+									"label": "Price",
+									"type": "string"
+								},
+								{
+									"slug": "currency",
+									"label": "Currency",
+									"type": "string"
+								},
+								{
+									"slug": "period",
+									"label": "Per",
+									"type": "string"
+								},
+								{
+									"slug": "summary",
+									"label": "One sentence",
+									"type": "text"
+								},
+								{
+									"slug": "items",
+									"label": "What is included, one per line",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "full_badge",
+						"label": "Operated: badge",
+						"type": "string"
+					},
+					{
+						"slug": "full_name",
+						"label": "Operated: name",
+						"type": "string"
+					},
+					{
+						"slug": "full_price",
+						"label": "Operated: price",
+						"type": "string"
+					},
+					{
+						"slug": "full_currency",
+						"label": "Operated: currency",
+						"type": "string"
+					},
+					{
+						"slug": "full_period",
+						"label": "Operated: per",
+						"type": "string"
+					},
+					{
+						"slug": "full_summary",
+						"label": "Operated: one sentence",
+						"type": "text"
+					},
+					{
+						"slug": "full_items",
+						"label": "Operated: what is included, one per line",
+						"type": "text"
+					},
+					{
+						"slug": "addons_title",
+						"label": "Add-ons: label",
+						"type": "string"
+					},
+					{
+						"slug": "addons_note",
+						"label": "Add-ons: one sentence",
+						"type": "text"
+					},
+					{
+						"slug": "addon_rows",
+						"label": "Add-ons",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "name",
+									"label": "Name (uppercase)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "price",
+									"label": "Price",
+									"type": "string"
+								},
+								{
+									"slug": "currency",
+									"label": "Currency",
+									"type": "string"
+								},
+								{
+									"slug": "period",
+									"label": "Per",
+									"type": "string"
+								},
+								{
+									"slug": "summary",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "care_name",
+						"label": "Maintenance: name",
+						"type": "string"
+					},
+					{
+						"slug": "care_price",
+						"label": "Maintenance: price",
+						"type": "string"
+					},
+					{
+						"slug": "care_currency",
+						"label": "Maintenance: currency",
+						"type": "string"
+					},
+					{
+						"slug": "care_period",
+						"label": "Maintenance: per",
+						"type": "string"
+					},
+					{
+						"slug": "care_summary",
+						"label": "Maintenance: one sentence",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Note under the offer",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_process",
+		"label": "Studio · Process",
+		"description": "How it runs, in three steps, and the invoice line.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 06)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "steps",
+						"label": "Steps",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 2,
+							"maxItems": 5,
+							"subFields": [
+								{
+									"slug": "n",
+									"label": "Number",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title (2 to 4 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One or two sentences",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "invoice",
+						"label": "Invoice line",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_contact",
+		"label": "Studio · Contact",
+		"description": "The closing enquiry card: a headline, one sentence and a mailto button built from the address and the subject.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "email",
+						"label": "Email (the button shows it and links to it)",
+						"type": "string"
+					},
+					{
+						"slug": "subject",
+						"label": "Email subject line",
+						"type": "string"
+					},
+					{
+						"slug": "note",
+						"label": "Small note (place, languages)",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_hero",
+		"label": "Studio · Method title",
+		"description": "The method page's masthead and its contents rail. This is the page's <h1>, so it is always first.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "The lede paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Small note under the lede",
+						"type": "text"
+					},
+					{
+						"slug": "nav_on_this_page",
+						"label": "Rail: heading (e.g. ON THIS PAGE)",
+						"type": "string"
+					},
+					{
+						"slug": "nav_back",
+						"label": "Rail: back link text",
+						"type": "string"
+					},
+					{
+						"slug": "sections",
+						"label": "Rail: the sections of this page",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "id",
+									"label": "Anchor (must match the section's ID)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "label",
+									"label": "Label",
+									"type": "string",
+									"required": true
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_chain",
+		"label": "Studio · Method 01 · The chain",
+		"description": "The five steps every piece of work passes through, as a numbered list.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "steps",
+						"label": "Steps",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 2,
+							"maxItems": 8,
+							"subFields": [
+								{
+									"slug": "n",
+									"label": "Number",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One or two sentences",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_evidence",
+		"label": "Studio · Method 02 · What it reads",
+		"description": "The two evidence legs and the two callouts that state the limits.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "legs",
+						"label": "Evidence legs",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 4,
+							"subFields": [
+								{
+									"slug": "tag",
+									"label": "Tag (uppercase, e.g. WHY)",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One or two sentences",
+									"type": "text"
+								},
+								{
+									"slug": "items",
+									"label": "What it covers, one per line",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "missing_title",
+						"label": "Callout 1: title",
+						"type": "string"
+					},
+					{
+						"slug": "missing_body",
+						"label": "Callout 1: paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "honesty_title",
+						"label": "Callout 2: title",
+						"type": "string"
+					},
+					{
+						"slug": "honesty_body",
+						"label": "Callout 2: paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_detectors",
+		"label": "Studio · Method 03 · The detectors",
+		"description": "The fourteen detector rules as a reference table. The rows are the engine's own constants; only the headings, the lede and the footnote are editable.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "column_code",
+						"label": "Column heading: ID",
+						"type": "string"
+					},
+					{
+						"slug": "column_name",
+						"label": "Column heading: what it finds",
+						"type": "string"
+					},
+					{
+						"slug": "column_fires",
+						"label": "Column heading: fires when",
+						"type": "string"
+					},
+					{
+						"slug": "column_play",
+						"label": "Column heading: the work it proposes",
+						"type": "string"
+					},
+					{
+						"slug": "footnote",
+						"label": "Footnote (the implemented thresholds)",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_score",
+		"label": "Studio · Method 04 · How it ranks",
+		"description": "The formula, the terms that order a proposal, the deliberate ceilings, and the scoring lab (an interactive model).",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "The lede paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "formula",
+						"label": "The formula, as code",
+						"type": "string"
+					},
+					{
+						"slug": "formula_note",
+						"label": "What the formula means",
+						"type": "text"
+					},
+					{
+						"slug": "terms",
+						"label": "The terms",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "label",
+									"label": "Term",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "What it means",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "ceilings_title",
+						"label": "Ceilings: title",
+						"type": "string"
+					},
+					{
+						"slug": "ceilings_items",
+						"label": "Ceilings: one per line",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_worked",
+		"label": "Studio · Method 05 · A worked example",
+		"description": "One query, the whole arithmetic. The observed inputs, the steps and the result are the engine's constant example; the headings are editable.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "input_title",
+						"label": "Heading above the observed inputs",
+						"type": "string"
+					},
+					{
+						"slug": "step_title",
+						"label": "Heading above the steps",
+						"type": "string"
+					},
+					{
+						"slug": "result_title",
+						"label": "Heading above the result",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_honest",
+		"label": "Studio · Method 06 · What it will not claim",
+		"description": "The honest gaps, each enforced in code, as a numbered list.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "items",
+						"label": "Limits",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 8,
+							"subFields": [
+								{
+									"slug": "title",
+									"label": "Limit (a sentence fragment)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One or two sentences",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_roadmap",
+		"label": "Studio · Method 07 · What is coming next",
+		"description": "What the next releases add, the data already held, and what the system deliberately does not buy.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "lead",
+						"label": "Shipping-today: label (e.g. SHIPPING TODAY)",
+						"type": "string"
+					},
+					{
+						"slug": "lead_body",
+						"label": "Shipping-today: paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "column_capability",
+						"label": "Column heading: what it adds",
+						"type": "string"
+					},
+					{
+						"slug": "column_adds",
+						"label": "Column heading: what it will do",
+						"type": "string"
+					},
+					{
+						"slug": "column_from",
+						"label": "Column heading: the data already held",
+						"type": "string"
+					},
+					{
+						"slug": "rows",
+						"label": "Roadmap rows",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 10,
+							"subFields": [
+								{
+									"slug": "capability",
+									"label": "What the next release adds",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "adds",
+									"label": "What it will do",
+									"type": "text"
+								},
+								{
+									"slug": "from",
+									"label": "The data already held",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "parked_title",
+						"label": "What we do not buy: title",
+						"type": "string"
+					},
+					{
+						"slug": "parked_body",
+						"label": "What we do not buy: paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "closing",
+						"label": "Closing paragraph",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID (a rail link points here)",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_engine_cta",
+		"label": "Studio · Method · Closing call",
+		"description": "The closing invitation at the end of the method page.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title",
+						"label": "Headline",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "body",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "button",
+						"label": "Button text",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_plans",
+		"label": "Studio · Plans",
+		"description": "The app plans as a pricing moment: four cards with the price in the display face, what is included as short lines, one action per card into the app with the plan as a query parameter, a highlighted Recommended plan and a monthly/yearly toggle (yearly is ten months' price). The studio services follow as a quieter premium row.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 01)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "toggle_monthly",
+						"label": "Toggle: monthly label",
+						"type": "string"
+					},
+					{
+						"slug": "toggle_yearly",
+						"label": "Toggle: yearly label",
+						"type": "string"
+					},
+					{
+						"slug": "note",
+						"label": "Note beside the toggle (per site, yearly is two months free)",
+						"type": "text"
+					},
+					{
+						"slug": "plans",
+						"label": "The plans",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "id",
+									"label": "Plan id (used in the sign-up link, e.g. seo)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "name",
+									"label": "Name",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "tagline",
+									"label": "One line under the name",
+									"type": "string"
+								},
+								{
+									"slug": "price",
+									"label": "Monthly price (a number, e.g. 39)",
+									"type": "string"
+								},
+								{
+									"slug": "period",
+									"label": "Per (e.g. per month, per site)",
+									"type": "string"
+								},
+								{
+									"slug": "features",
+									"label": "What is included, one per line",
+									"type": "text"
+								},
+								{
+									"slug": "cta",
+									"label": "Action text (e.g. Start with SEO)",
+									"type": "string"
+								},
+								{
+									"slug": "badge",
+									"label": "Badge (e.g. Recommended; empty for none)",
+									"type": "string"
+								}
+							]
+						}
+					},
+					{
+						"slug": "studio_kicker",
+						"label": "Studio row: kicker",
+						"type": "string"
+					},
+					{
+						"slug": "studio_title",
+						"label": "Studio row: title",
+						"type": "string"
+					},
+					{
+						"slug": "studio_note",
+						"label": "Studio row: one sentence",
+						"type": "text"
+					},
+					{
+						"slug": "studio_cta",
+						"label": "Studio row: action text (e.g. Talk to us)",
+						"type": "string"
+					},
+					{
+						"slug": "studio_cta_url",
+						"label": "Studio row: link (a mailto: for now)",
+						"type": "string"
+					},
+					{
+						"slug": "studio_items",
+						"label": "Studio row: the services",
+						"type": "repeater",
+						"required": false,
+						"validation": {
+							"minItems": 0,
+							"maxItems": 6,
+							"subFields": [
+								{
+									"slug": "name",
+									"label": "Name",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "price",
+									"label": "Price (written as the owner writes it)",
+									"type": "string"
+								},
+								{
+									"slug": "period",
+									"label": "Per (e.g. one-off, per month)",
+									"type": "string"
+								},
+								{
+									"slug": "body",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_work",
+		"label": "Studio · Work",
+		"description": "The work as performance data: per site its name, what it is, its live numbers read from the public portfolio endpoint (PageSpeed, crawl health and the dated series drawn as a trend), and the domain as the link. No screenshots. On desktop the section becomes a pinned instrument panel.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 02)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Small note under the work",
+						"type": "text"
+					},
+					{
+						"slug": "endpoint",
+						"label": "Portfolio endpoint (JSON; the numbers are read from it)",
+						"type": "url"
+					},
+					{
+						"slug": "label_health",
+						"label": "Label: health",
+						"type": "string"
+					},
+					{
+						"slug": "label_speed",
+						"label": "Label: speed",
+						"type": "string"
+					},
+					{
+						"slug": "cases",
+						"label": "The work shown",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 12,
+							"subFields": [
+								{
+									"slug": "key",
+									"label": "Portfolio key (matches the endpoint's site key; the numbers and trend are read by it)",
+									"type": "string"
+								},
+								{
+									"slug": "name",
+									"label": "Site or project name",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "note",
+									"label": "What it is (2 to 5 words)",
+									"type": "string"
+								},
+								{
+									"slug": "domain",
+									"label": "Domain",
+									"type": "string"
+								},
+								{
+									"slug": "url",
+									"label": "Link (opens in a new tab)",
+									"type": "url"
+								}
+							]
+						}
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_method",
+		"label": "Studio · The engine teaser",
+		"description": "A short, confident teaser for the engine: three or four lines of what it does and a link to the method page. The long version lives in studio_engine.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 03)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "points",
+						"label": "The short version",
+						"type": "repeater",
+						"required": true,
+						"validation": {
+							"minItems": 1,
+							"maxItems": 5,
+							"subFields": [
+								{
+									"slug": "n",
+									"label": "Number",
+									"type": "string"
+								},
+								{
+									"slug": "title",
+									"label": "Title (1 to 3 words)",
+									"type": "string",
+									"required": true
+								},
+								{
+									"slug": "body",
+									"label": "One sentence",
+									"type": "text"
+								}
+							]
+						}
+					},
+					{
+						"slug": "link_label",
+						"label": "Link text (e.g. Read the full method)",
+						"type": "string"
+					},
+					{
+						"slug": "link_url",
+						"label": "Link (e.g. /engine)",
+						"type": "string"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_keepmove",
+		"label": "Studio · Keep it or move it",
+		"description": "For a visitor who already has a website: keep it and connect the engine, or move it onto the platform. Two lanes, no cards.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 04)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "keep_tag",
+						"label": "Keep: tag (uppercase)",
+						"type": "string"
+					},
+					{
+						"slug": "keep_title",
+						"label": "Keep: title",
+						"type": "string"
+					},
+					{
+						"slug": "keep_body",
+						"label": "Keep: one or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "keep_items",
+						"label": "Keep: facts, one per line",
+						"type": "text"
+					},
+					{
+						"slug": "move_tag",
+						"label": "Move: tag (uppercase)",
+						"type": "string"
+					},
+					{
+						"slug": "move_title",
+						"label": "Move: title",
+						"type": "string"
+					},
+					{
+						"slug": "move_body",
+						"label": "Move: one or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "move_items",
+						"label": "Move: facts, one per line",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Note under the two lanes",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_dev",
+		"label": "Studio · For developers",
+		"description": "One compact block: connect a site's SEO and marketing data to your own AI through MCP, with a short example request and answer as styled code.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "number",
+						"label": "Section number (e.g. 05)",
+						"type": "string"
+					},
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "title_a",
+						"label": "Headline, line 1",
+						"type": "string",
+						"required": true
+					},
+					{
+						"slug": "title_b",
+						"label": "Headline, line 2 (accent colour)",
+						"type": "string"
+					},
+					{
+						"slug": "lede",
+						"label": "One or two sentences",
+						"type": "text"
+					},
+					{
+						"slug": "request_label",
+						"label": "Code pane 1: label (e.g. REQUEST)",
+						"type": "string"
+					},
+					{
+						"slug": "request_code",
+						"label": "Code pane 1: the request, as code",
+						"type": "text"
+					},
+					{
+						"slug": "response_label",
+						"label": "Code pane 2: label (e.g. ANSWER)",
+						"type": "string"
+					},
+					{
+						"slug": "response_code",
+						"label": "Code pane 2: the answer, as code",
+						"type": "text"
+					},
+					{
+						"slug": "note",
+						"label": "Note under the code",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"slug": "studio_close",
+		"label": "Studio · Closing line",
+		"description": "The closing line: one sentence and two plain links, to the app and to email. No card, no form.",
+		"icon": "sparkle",
+		"versions": [
+			{
+				"version": 1,
+				"fields": [
+					{
+						"slug": "eyebrow",
+						"label": "Small label",
+						"type": "string"
+					},
+					{
+						"slug": "line",
+						"label": "The closing line",
+						"type": "text"
+					},
+					{
+						"slug": "app_label",
+						"label": "App link text (e.g. Start in the app)",
+						"type": "string"
+					},
+					{
+						"slug": "app_url",
+						"label": "App link",
+						"type": "string"
+					},
+					{
+						"slug": "email",
+						"label": "Email (the second link shows it)",
+						"type": "string"
+					},
+					{
+						"slug": "subject",
+						"label": "Email subject line",
+						"type": "string"
+					},
+					{
+						"slug": "note",
+						"label": "Small note (place, languages)",
+						"type": "text"
+					},
+					{
+						"slug": "anchor_id",
+						"label": "Section ID",
+						"type": "string",
+						"validation": {
+							"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
+						}
+					}
+				]
+			}
+		]
+	}
+]

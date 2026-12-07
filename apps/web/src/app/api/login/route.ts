@@ -60,7 +60,7 @@ async function handle(request: Request): Promise<Response> {
   if (!secret) return NextResponse.json({ error: "SESSION_SECRET is not configured" }, { status: 500 });
   const value = await createSessionValue({ sub: "operator", role: "operator" }, secret);
 
-  const response = NextResponse.redirect(new URL("/c/all/overview", request.url), { status: 303 });
+  const response = NextResponse.redirect(new URL("/c/all/feed", request.url), { status: 303 });
   response.cookies.set(SESSION_COOKIE, value, {
     httpOnly: true,
     secure: true,

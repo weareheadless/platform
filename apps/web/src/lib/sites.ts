@@ -11,8 +11,10 @@ import {
   cloudflare,
   createSite,
   deleteSite,
+  mintMcpToken,
   openRelease,
   r2BindingStore,
+  siteApi,
   siteNames,
   signInCode,
   type DesignManifest,
@@ -22,13 +24,16 @@ import {
 import { emailOf } from "./accounts";
 import { llmSession } from "./llm";
 import type { D1Database } from "./d1";
-import { db, first, nowIso } from "./db";
+import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import type { Session } from "./session";
+import { freeSitesReached, siteIdFromName } from "./site-limits";
 
 export type SiteRow = {
   id: string;
   customer_id: string;
+  /** The business name the owner typed when they made this site. */
+  name: string | null;
   url: string;
   status: "creating" | "ready" | "failed";
   step: string | null;
@@ -77,25 +82,107 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
   return designsCache.designs;
 }
 
-export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
-  const row = await first<SiteRow>(
-    database
-      .prepare("SELECT id, customer_id, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1")
-      .bind(customerId),
-  );
+const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at";
+
+/** A creation that stopped moving is shown as failed rather than left "creating" forever. */
+function stale(row: SiteRow | null): SiteRow | null {
   if (row?.status === "creating" && Date.now() - Date.parse(row.updated_at) > STALE_MS) {
     return { ...row, status: "failed", error: `Stopped after: ${STEP_WORDS[row.step ?? "start"] ?? row.step}` };
   }
   return row;
 }
 
-function siteIdFor(customerId: string): string {
-  const slug = customerId.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-  return slug.length >= 3 ? slug : `site-${slug || "x"}`;
+/** The account's most recent site. Used by the routers that send an account to its workspace. */
+export async function readSite(database: D1Database, customerId: string): Promise<SiteRow | null> {
+  return stale(
+    await first<SiteRow>(
+      database.prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1`).bind(customerId),
+    ),
+  );
+}
+
+/** One site by its id. */
+export async function readSiteById(database: D1Database, siteId: string): Promise<SiteRow | null> {
+  return stale(await first<SiteRow>(database.prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE id = ?1`).bind(siteId)));
+}
+
+/**
+ * One site, only when it belongs to this account. Every screen and action that acts on a site goes
+ * through here: a site id from the URL is never trusted on its own.
+ */
+export async function readSiteForCustomer(database: D1Database, customerId: string, siteId: string): Promise<SiteRow | null> {
+  const site = await readSiteById(database, siteId);
+  return site && site.customer_id === customerId ? site : null;
+}
+
+export type SwitcherSite = {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  name: string | null;
+  url: string;
+  status: string;
+  domain: string | null;
+};
+
+/** The sites the switcher offers: this account's, or every account's for the operator. */
+export async function listSitesForSwitcher(database: D1Database, customerId: string | null): Promise<SwitcherSite[]> {
+  return all<SwitcherSite>(
+    database
+      .prepare(
+        `SELECT s.id, s.customer_id, c.name AS customer_name, s.name, s.url, s.status, s.domain
+           FROM sites s JOIN customers c ON c.id = s.customer_id
+          WHERE c.status != 'retired' AND (?1 IS NULL OR s.customer_id = ?1)
+          ORDER BY c.name, s.created_at`,
+      )
+      .bind(customerId),
+  );
+}
+
+/**
+ * How many sites this account holds that carry no active plan. A plan is active when its
+ * subscription row for the site says active or trialing. Failed creations do not count: they are
+ * not usable sites, and a person should not be blocked by them.
+ */
+export async function freeSiteCount(database: D1Database, customerId: string): Promise<number> {
+  const row = await first<{ n: number }>(
+    database
+      .prepare(
+        `SELECT COUNT(*) AS n FROM sites s
+          WHERE s.customer_id = ?1 AND s.status != 'failed'
+            AND NOT EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.site_id = s.id AND sub.status IN ('active','trialing'))`,
+      )
+      .bind(customerId),
+  );
+  return row?.n ?? 0;
+}
+
+/** Whether this account may make another free site (the operator always may). */
+export async function mayCreateFreeSite(database: D1Database, customerId: string, operator: boolean): Promise<boolean> {
+  return !freeSitesReached(await freeSiteCount(database, customerId), operator);
+}
+
+/** A site id for a new site: the business name's slug plus four hex, retried until it is free. */
+export async function newSiteId(database: D1Database, name: string): Promise<string> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const id = siteIdFromName(name);
+    const taken = await first<{ id: string }>(database.prepare("SELECT id FROM sites WHERE id = ?1").bind(id));
+    if (!taken) return id;
+  }
+  throw new Error(`could not make a unique address for "${name}"`);
 }
 
 async function signingJwk(): Promise<SigningJwk> {
   return JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+}
+
+/**
+ * A site is indexable once its first build has finished (platform rule). New sites start in
+ * staging — noindex — so an unfinished or sample-pages site is never indexed; the first build
+ * clears it through the site's own settings API.
+ */
+export async function setIndexable(siteId: string, indexable = true): Promise<void> {
+  await siteApi(siteId, await signingJwk(), "/_emdash/api/settings", { method: "POST", body: JSON.stringify({ staging: !indexable }) });
 }
 
 export async function sitesCloudflare() {
@@ -119,14 +206,64 @@ async function seal(value: string): Promise<string> {
   return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...sealed))}`;
 }
 
+async function decryptMcpToken(sealed: string): Promise<string> {
+  const [iv, payload] = sealed.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), payload!));
+}
+
+/**
+ * The site's MCP token, decrypted. A site whose row has no token (one created outside the app,
+ * whose minted token was never stored) gets one minted and sealed on first read; the UPDATE is
+ * guarded on `mcp_token IS NULL`, so concurrent callers mint once and the losers re-read the
+ * winner's value.
+ */
 export async function siteMcpToken(database: D1Database, siteId: string): Promise<string | null> {
   const row = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
-  if (!row?.mcp_token) return null;
-  const [iv, sealed] = row.mcp_token.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), sealed!));
+  if (!row) return null;
+  if (row.mcp_token) return decryptMcpToken(row.mcp_token);
+  try {
+    const token = await mintMcpToken(siteId, await signingJwk(), siteNames(siteId).url);
+    await database.prepare("UPDATE sites SET mcp_token = ?2 WHERE id = ?1 AND mcp_token IS NULL").bind(siteId, await seal(token)).run();
+  } catch (error) {
+    console.error("[sites] mcp token mint", siteId, error);
+    return null;
+  }
+  const stored = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
+  return stored?.mcp_token ? decryptMcpToken(stored.mcp_token) : null;
 }
 
 // --- Create ----------------------------------------------------------------------------
+
+/**
+ * What a direction is for, in one line: the heading its author gave it and the first sentence
+ * of the paragraph under it ("A restaurant or café lives and dies on appetite: …"). The picker
+ * reads this, not the file name, so it can tell a trades direction from a restaurant one.
+ */
+function directionGist(text: string): string {
+  const lines = text.split("\n").map((line) => line.trim());
+  const heading = (lines.find((line) => line.startsWith("#")) ?? "").replace(/^#+\s*/, "").replace(/\s*:\s*the creative direction\s*$/i, "").trim();
+  const body = lines.filter((line) => line && !line.startsWith("#")).join(" ");
+  // A first sentence, or the first clause if the sentence is long.
+  const sentence = (body.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? body).trim();
+  const short = sentence.length > 240 ? `${sentence.slice(0, 240).replace(/[,;:]?\s*\S*$/, "")}…` : sentence;
+  return heading ? `${heading}. ${short}` : short;
+}
+
+/** The picker's own prompt: the designs, and what each of their directions is actually for. */
+export function pickDesignPrompt(designs: Record<string, DesignManifest>): { system: string; user: (brief: string) => string } | null {
+  if (!designs || !Object.keys(designs).length) return null;
+  const options = Object.entries(designs).map(([id, d]) => {
+    // A direction is a kind of business, and its name is a file name: the picker needs to know
+    // what each one is for, or a bakery direction looks as good as a trades one.
+    const directions = Object.entries(d.directions ?? {}).map(([kind, direction]) => `    - ${kind}: ${directionGist(direction.text)}`);
+    return `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}${directions.length ? `\n  Directions:\n${directions.join("\n")}` : ""}`;
+  });
+  return {
+    system:
+      'You choose the design, and the creative direction within it, that best fit a business. Answer as JSON only: {"design":"<id>","direction":"<kind or null>"}. direction must be one of the kinds listed for that design, or null. Pick the direction by what the business does, not by the name of its file.',
+    user: (brief) => `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design fits best? A business that sells products online needs a design with a shop.`,
+  };
+}
 
 /**
  * "Choose for me": the model picks the design that suits the business, from each design's own
@@ -139,19 +276,13 @@ export async function siteMcpToken(database: D1Database, siteId: string): Promis
  * recipe alone then guides the writers.
  */
 async function pickDesign(brief: string, designs: Record<string, DesignManifest>): Promise<{ design: string | null; direction: string | null }> {
-  const options = Object.entries(designs).map(([id, d]) => {
-    const kinds = Object.keys(d.directions ?? {});
-    return `- ${id}: ${d.name}. ${d.tagline} Suits: ${d.bestFor.join(", ")}.${d.ecommerce ? " Has a shop." : ""}${kinds.length ? ` Directions: ${kinds.join(", ")}.` : ""}`;
-  });
+  const prompt = pickDesignPrompt(designs);
+  if (!prompt) return { design: null, direction: null };
   const complete = await llmSession();
   const answer = await complete<{ content: string | null }>({
     messages: [
-      {
-        role: "system",
-        content:
-          'You choose the design, and the creative direction within it, that best fit a business. Answer as JSON only: {"design":"<id>","direction":"<kind or null>"}. direction must be one of the kinds listed for that design, or null.',
-      },
-      { role: "user", content: `Designs:\n${options.join("\n")}\n\nThe business, in the owner's words:\n${brief}\n\nWhich design fits best? A business that sells products online needs a design with a shop.` },
+      { role: "system", content: prompt.system },
+      { role: "user", content: prompt.user(brief) },
     ],
     max_tokens: 1200,
     thinking: "minimal",
@@ -173,42 +304,49 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
   return { design, direction };
 }
 
-export async function startSiteCreation(customerId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
-  const work = await beginSiteCreation(customerId, title, brief, design);
+export async function startSiteCreation(customerId: string, siteId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
+  const work = await beginSiteCreation({ siteId, customerId, title, brief, design });
   if (!work) return;
   const { ctx } = await getCloudflareContext({ async: true });
   ctx.waitUntil(work());
 }
 
 /**
- * Make the customer's site again from its description, through the same steps as a new one:
- * the old site is deleted (its content kept in a snapshot first by the caller), the design and
- * direction are picked from the brief, and the caller runs the first build. Awaited.
+ * Make a site again from its description, through the same steps as a new one: the old site is
+ * deleted (its content kept in a snapshot first by the caller), the design and direction are
+ * picked from the brief, and the caller runs the first build. Awaited.
  */
-export async function rebuildSite(customerId: string, title: string): Promise<SiteRow> {
+export async function rebuildSite(siteId: string, title: string): Promise<SiteRow> {
   const database = await db();
-  const existing = await readSite(database, customerId);
-  if (!existing?.brief) throw new Error("this customer has no site with a description to rebuild from");
-  await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(existing.id).run();
-  const work = await beginSiteCreation(customerId, title, existing.brief, "auto", true);
+  const existing = await readSiteById(database, siteId);
+  if (!existing?.brief) throw new Error("this site has no description to rebuild from");
+  await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(siteId).run();
+  const work = await beginSiteCreation({ siteId, customerId: existing.customer_id, title, brief: existing.brief, design: "auto", rebuild: true });
   await work!();
-  const site = await readSite(database, customerId);
+  const site = await readSiteById(database, siteId);
   if (site?.status !== "ready") throw new Error(`rebuild failed: ${site?.error ?? "unknown"}`);
+  // A rebuilt site is a finished site: indexable again (a rebuild may have re-created the row).
+  await setIndexable(siteId).catch((error) => console.error("[sites] set indexable", siteId, error));
   return site;
 }
 
-async function beginSiteCreation(customerId: string, title: string, brief: string | null, design: string | null, rebuild = false): Promise<(() => Promise<void>) | null> {
+/**
+ * The row and the work behind a creation. The id is chosen by the caller (a new site's generated
+ * id, or the failed site being retried), so nothing here falls back to "the most recent site".
+ * Returns null when the site already exists and is not failed (a reload must not start it twice).
+ */
+async function beginSiteCreation(input: { siteId: string; customerId: string; title: string; brief: string | null; design: string | null; rebuild?: boolean }): Promise<(() => Promise<void>) | null> {
+  const { siteId, customerId, title, brief, design, rebuild = false } = input;
   const database = await db();
-  const existing = await readSite(database, customerId);
+  const existing = await readSiteById(database, siteId);
   if (existing && existing.status !== "failed" && !rebuild) return null;
-  const siteId = existing?.id ?? siteIdFor(customerId);
   const { url } = siteNames(siteId);
   await database
     .prepare(
-      `INSERT INTO sites (id, customer_id, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, 'creating', 'start', NULL, ?5, NULL, ?6, ?4)
-       ON CONFLICT(id) DO UPDATE SET status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
+      `INSERT INTO sites (id, customer_id, name, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, ?4, 'creating', 'start', NULL, ?6, NULL, ?7, ?5)
+       ON CONFLICT(id) DO UPDATE SET name = COALESCE(excluded.name, sites.name), status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
     )
-    .bind(siteId, customerId, url, nowIso(), brief, design)
+    .bind(siteId, customerId, title, url, nowIso(), brief, design)
     .run();
 
   const { env } = await getCloudflareContext({ async: true });
@@ -263,9 +401,15 @@ async function beginSiteCreation(customerId: string, title: string, brief: strin
 
 // --- Open the editor -------------------------------------------------------------------
 
-/** Who the site's admin sees: the operator, or the customer's member by their email (Clerk). */
+/** Who the site's admin sees: the platform administrator as themselves, or the customer's member by their email (Clerk). */
 async function identityFor(session: Session) {
-  if (session.role === "operator") return { email: "operator@weareheadless.com", name: "weareheadless", role: 50 };
+  // An operator is the platform: every site's administrator, role 50, the same role the platform
+  // identity gets at setup. A Clerk platform administrator is shown as themselves; the legacy
+  // password operator has no Clerk identity and keeps the platform's own.
+  if (session.role === "operator") {
+    if (session.email) return { email: session.email, name: session.name ?? session.email, role: 50 };
+    return { email: "operator@weareheadless.com", name: "weareheadless", role: 50 };
+  }
   const email = (await emailOf(session.sub)) ?? `${session.sub}@users.weareheadless.com`;
   // An editor, not an administrator: the content manager then shows content only, no users,
   // plugins or settings (those are the platform's).

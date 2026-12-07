@@ -8,6 +8,7 @@
 import { Image } from "emdash/ui";
 import Arrow from "../parts/Arrow.astro";
 import Sticker from "../parts/Sticker.astro";
+import ContactForm from "../../../kit/ContactForm.astro";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const address = String(value.address ?? "").trim();
@@ -90,6 +91,14 @@ const hasWays = Boolean(address || rows.length || phone || email);
 			</div>
 		)}
 	</div>
+		{value.form_enabled && (
+			<ContactForm
+				formName="hearth_visit"
+				heading={value.form_heading}
+				buttonLabel={value.form_button_label}
+				successMessage={value.form_success}
+			/>
+		)}
 	</div>
 	{(tel || directions) && (
 		<nav class="he-bar" aria-label="Call or get directions">

@@ -22,24 +22,6 @@ import { readFileSync } from "node:fs";
 import { applyDesign, findDatabase, listSites, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { currentVersions, openRelease, r2RestStore } from "../src/release.ts";
 
-/**
- * Wait until the uploaded engine answers every time (right after an upload the previous one
- * may for ~20 s). release.mjs does the same before its gate; here it is what makes the schema
- * sync run against the seed it was just given.
- */
-async function servedBy(url, engine) {
-	const deadline = Date.now() + 180_000;
-	let streak = 0;
-	while (Date.now() < deadline) {
-		const response = await fetch(`${url}/`, { headers: { "cache-control": "no-store" } });
-		await response.arrayBuffer();
-		streak = response.headers.get("x-wh-engine") === engine ? streak + 1 : 0;
-		if (streak >= 5) return;
-		await new Promise((resolve) => setTimeout(resolve, 3000));
-	}
-	throw new Error(`engine ${engine} is not answering on ${url} after 3 minutes`);
-}
-
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
 const cf = cloudflare(account);
 // --release <version>: a release other than the current one (a preview, for a demo site).
@@ -82,12 +64,7 @@ for (const { siteId, placement } of sites) {
 		const release = await releaseFor(front);
 		if (release.manifest.contracts && !front) throw new Error("site from before the split: pass --front-for-unsplit <version|current> to give it a front");
 		await uploadSiteScript(cf, release, { siteId, databaseId, placement, url });
-		// Straight after an upload the previous engine can still answer for ~20 s. The schema
-		// sync is served by the engine, so syncing too early applies the OLD seed and silently
-		// adds nothing (a new collection then never reaches the site). Wait for the upload to
-		// be the one answering, the way release.mjs does before its gate.
-		if (release.manifest.front) await servedBy(url, release.manifest.version);
-		const sync = await syncSiteSchema(siteId, signingJwk, 90_000, url);
+		const sync = await syncSiteSchema(siteId, signingJwk, 90_000, url, release.manifest.version);
 		const added = [
 			...sync.createdCollections.map((slug) => `collection ${slug}`),
 			sync.schema.fields.created && `${sync.schema.fields.created} fields in new collections`,
@@ -98,7 +75,7 @@ for (const { siteId, placement } of sites) {
 			...sync.widened,
 		].filter(Boolean);
 		if (design) {
-			const applied = await applyDesign(siteId, signingJwk, design, 1, url);
+			const applied = await applyDesign(siteId, signingJwk, design, 1, url, release.manifest.version);
 			added.push(`design ${design} (pages ${applied.applied?.created ?? "?"}+${applied.applied?.updated ?? "?"}, starter ${applied.starter.join(", ") || "none"}, trashed ${applied.trashed.join(", ") || "none"})`);
 		}
 		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);

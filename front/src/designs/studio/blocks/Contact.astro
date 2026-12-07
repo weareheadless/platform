@@ -1,0 +1,25 @@
+---
+/** The closing enquiry card: a mailto built from the address and the subject. */
+const { value } = Astro.props as { value: Record<string, any> };
+const email = String(value.email ?? "").trim();
+const mailto = email ? `mailto:${email}?subject=${encodeURIComponent(value.subject || "")}` : "#contact";
+---
+
+<section class="wrap contact-wrap" id={value.anchor_id || undefined}>
+	<div class="contact-core" data-reveal>
+		<p class="eyebrow">{value.eyebrow}</p>
+		<h2>
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+		{email && (
+			<a class="button primary" href={mailto}>
+				{email}
+				<span>↗</span>
+			</a>
+		)}
+		{value.note && <small>{value.note}</small>}
+	</div>
+</section>

@@ -23,7 +23,7 @@ const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en
 /**
  * Where the plan stands, above the chat: free to build and preview; publishing needs the plan.
  */
-export async function PlanNote({ customerId, subscription, notice }: { customerId: string; subscription: Subscription | null; notice?: "done" | "cancelled" }) {
+export async function PlanNote({ customerId, siteId, subscription, notice }: { customerId: string; siteId: string; subscription: Subscription | null; notice?: "done" | "cancelled" }) {
   const price = await planPrice().catch(() => null);
   if (isPaying(subscription)) {
     return (
@@ -32,7 +32,7 @@ export async function PlanNote({ customerId, subscription, notice }: { customerI
         <p>
           Your plan is active{subscription!.cancel_at_period_end ? `, and ends on ${date(subscription!.current_period_end)}` : subscription!.current_period_end ? `; it renews on ${date(subscription!.current_period_end)}` : ""}.
         </p>
-        <ActionButton action={manageBillingAction.bind(null, customerId)} label="Manage billing" busy="Opening…" variant="quiet" />
+        <ActionButton action={manageBillingAction.bind(null, customerId, siteId)} label="Manage billing" busy="Opening…" variant="quiet" />
       </section>
     );
   }
@@ -42,7 +42,7 @@ export async function PlanNote({ customerId, subscription, notice }: { customerI
       <p>
         Building and previewing your site are free. To put it live, start your plan{price ? `: ${price}` : ""}, cancel any time. Publish takes you there.
       </p>
-      <ActionButton action={subscribeAction.bind(null, customerId)} label="Start my plan" busy="Opening…" />
+      <ActionButton action={subscribeAction.bind(null, customerId, siteId)} label="Start my plan" busy="Opening…" />
     </section>
   );
 }

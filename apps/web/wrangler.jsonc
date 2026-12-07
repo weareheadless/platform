@@ -20,7 +20,9 @@
     // The one plan (apps/web/scripts/stripe-setup.mjs prints it). Stripe test mode for now.
     // Clerk (shared with HelloAda, which this app replaces). Public; the secret is a Worker secret.
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW50ZWdyYWwtY3ViLTk2MjkuY2xlcmsuYWNjb3VudHMuZGV2JA",
-    "STRIPE_PRICE_ID": "price_1Ujf9iCSkp4EL8o9AenetndE"
+    "STRIPE_PRICE_ID": "price_1Ujf9iCSkp4EL8o9AenetndE",
+    // Platform administrators by verified Clerk email (comma-separated, case-insensitive).
+    "PLATFORM_ADMIN_EMAILS": "valle.benjamin@gmail.com"
   },
   // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
   "r2_buckets": [
@@ -29,6 +31,8 @@
     { "binding": "SITE_SNAPSHOTS", "bucket_name": "wh-site-snapshots" }
   ],
   "routes": [{ "pattern": "app.weareheadless.com", "custom_domain": true }],
+  // Form notifications and other platform mail (hub ability mail.deliver v1), from weareheadless.com.
+  "send_email": [{ "name": "EMAIL" }],
   "d1_databases": [
     {
       "binding": "DB",

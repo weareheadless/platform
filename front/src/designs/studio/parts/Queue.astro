@@ -1,0 +1,60 @@
+---
+/**
+ * The approval queue, made operable. Server-rendered in its open state (a complete,
+ * readable fallback); the island (`data-studio-island="queue"`) adds the approve/decline
+ * toggle. The copy for every state rides in the JSON beside it.
+ */
+import Icon from "./Icon.astro";
+import { lines } from "./text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const evidence = lines(value.queue_evidence);
+const pipeline = lines(value.queue_pipeline);
+const data = {
+	kicker: value.queue_kicker,
+	proposal: value.queue_proposal,
+	why: value.queue_why,
+	evidence,
+	approve: value.queue_approve,
+	decline: value.queue_decline,
+	approved: value.queue_approved,
+	approvedNote: value.queue_approved_note,
+	declined: value.queue_declined,
+	declinedNote: value.queue_declined_note,
+	pipeline,
+	replay: value.queue_replay,
+};
+---
+
+<div class="queue-card" data-state="open" data-studio-island="queue">
+	<div class="queue-top">
+		<span class="queue-kicker"><i />{value.queue_kicker}</span>
+		<span class="queue-source">HelloAda</span>
+	</div>
+
+	<h3>{value.queue_proposal}</h3>
+	{value.queue_why && <p class="queue-why">{value.queue_why}</p>}
+
+	{evidence.length > 0 && (
+		<ul class="queue-evidence">
+			{evidence.map((item) => <li><Icon name="check" />{item}</li>)}
+		</ul>
+	)}
+
+	<div class="queue-actions">
+		<button type="button" class="queue-approve">{value.queue_approve}<Icon name="arrow" /></button>
+		<button type="button" class="queue-decline">{value.queue_decline}</button>
+	</div>
+
+	{pipeline.length >= 3 && (
+		<div class="queue-steps" aria-hidden="true">
+			<span class="is-done">{pipeline[0]}</span>
+			<i />
+			<span>{pipeline[1]}</span>
+			<i />
+			<span>{pipeline[2]}</span>
+		</div>
+	)}
+
+	<script type="application/json" data-studio-queue set:html={JSON.stringify(data)} />
+</div>

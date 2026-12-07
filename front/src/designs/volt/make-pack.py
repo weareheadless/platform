@@ -53,6 +53,7 @@ home = [
         text="Write to us for sizing help, wholesale, or to get on the list for the next release.",
         email="", address="", hours="",
         cta_label="Join the drop list", cta_url="/#questions",
+        form_enabled=True, form_heading="Ask us anything", form_button_label="Send", form_success="Thank you. We will reply within a day.",
         image=photo("K4L-tHqCYnA", "Young man in a black tee against a red wall"), anchor_id="contact"),
 ]
 shop = [
@@ -64,7 +65,8 @@ shop = [
     ]),
     block("questions", "questions", number="02", eyebrow="Help", headline="Sizing, stock, swaps", text="The things people ask before ordering."),
     block("contact", "contact", number="03", eyebrow="Need a hand?", headline="Ask us anything", text="Sizing, stock or a pair you cannot find: write and we answer within a day.",
-        email="", cta_label="Write to us", cta_url="/#contact", anchor_id="contact"),
+        email="", cta_label="Write to us", cta_url="/#contact",
+        form_enabled=True, form_heading="Ask us anything", form_button_label="Send", form_success="Thank you. We will reply within a day.", anchor_id="contact"),
 ]
 faqs = [
     ("shipping", "How fast do you ship?", "Orders leave the store within 48 hours, tracked. Shipping is free on orders over $100."),

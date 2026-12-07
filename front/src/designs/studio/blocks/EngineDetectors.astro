@@ -1,0 +1,40 @@
+---
+/**
+ * 03 The fourteen detectors. The rows are the constant table in constants.ts (it mirrors the
+ * engine code); the column headings, the lede and the footnote are editable fields.
+ */
+import { DETECTORS } from "../constants";
+
+const { value } = Astro.props as { value: Record<string, any> };
+---
+
+<section id={value.anchor_id || "detectors"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	<div class="ep-table-wrap" data-reveal>
+		<table class="ep-table">
+			<thead>
+				<tr>
+					<th scope="col">{value.column_code}</th>
+					<th scope="col">{value.column_name}</th>
+					<th scope="col">{value.column_fires}</th>
+					<th scope="col">{value.column_play}</th>
+				</tr>
+			</thead>
+			<tbody>
+				{DETECTORS.map((row) => (
+					<tr>
+						<td class="ep-code">
+							<span><b>{row.code.slice(0, 1)}</b>{row.code.slice(1)}</span>
+						</td>
+						<th scope="row">{row.name}</th>
+						<td data-label={value.column_fires}>{row.fires}</td>
+						<td class="ep-play" data-label={value.column_play}>{row.play}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</div>
+	{value.footnote && <p class="ep-footnote">{value.footnote}</p>}
+</section>

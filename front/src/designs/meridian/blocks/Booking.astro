@@ -4,6 +4,7 @@
  * address (with a map search link) and hours as a timetable. Every detail disappears when empty.
  */
 import Mark from "../Mark.astro";
+import ContactForm from "../../../kit/ContactForm.astro";
 
 const { value } = Astro.props as { value: Record<string, any> };
 const tel = value.phone ? `tel:${String(value.phone).replace(/[^+\d]/g, "")}` : null;
@@ -76,5 +77,14 @@ const details = [value.phone, value.email, addressLines.length, hours.length].fi
 			</dl>
 		)}
 		{!value.cta_label && value.note && <p class="me-booking__note me-booking__note--end">{value.note}</p>}
+		{value.form_enabled && (
+			<ContactForm
+				class="me-booking__form"
+				formName="meridian_booking"
+				heading={value.form_heading}
+				buttonLabel={value.form_button_label}
+				successMessage={value.form_success}
+			/>
+		)}
 	</div>
 </section>

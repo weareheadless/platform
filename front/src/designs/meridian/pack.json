@@ -242,6 +242,10 @@
 						"address": "",
 						"hours": "",
 						"note": "Step-free entrance and a lift to the second floor.",
+						"form_enabled": true,
+						"form_heading": "Request an appointment",
+						"form_button_label": "Request",
+						"form_success": "Thank you. We will confirm your appointment by email.",
 						"anchor_id": "book"
 					}
 				]
@@ -292,6 +296,10 @@
 						"address": "",
 						"hours": "",
 						"note": "Step-free entrance and a lift to the second floor.",
+						"form_enabled": true,
+						"form_heading": "Request an appointment",
+						"form_button_label": "Request",
+						"form_success": "Thank you. We will confirm your appointment by email.",
 						"anchor_id": "book"
 					},
 					{

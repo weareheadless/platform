@@ -4,6 +4,7 @@ import { Image, PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import { postPageOf } from "../../designs";
 import { resolveTheme } from "../../utils/theme";
+import { collectPhotoCredits } from "../../kit/credit";
 
 const slug = decodeSlug(Astro.params.slug);
 if (!slug) return Astro.rewrite("/404");
@@ -17,7 +18,7 @@ const DesignPage = postPageOf((await resolveTheme()).design?.id);
 const photo = data.cover;
 ---
 
-<Base title={seo.title} pageTitle={data.title} description={seo.description ?? data.excerpt} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots} content={{ collection: "posts", id: data.id, slug: entry.id }}>
+<Base title={seo.title} pageTitle={data.title} description={seo.description ?? data.excerpt} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots} content={{ collection: "posts", id: data.id, slug: entry.id }} photoCredits={collectPhotoCredits(data)}>
 	{DesignPage ? <DesignPage entry={entry} /> : (
 	<article class="container section entry">
 		<p class="eyebrow"><a href="/blog">Blog</a></p>

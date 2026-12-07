@@ -34,9 +34,28 @@ async function config(): Promise<{ base: string; token: string }> {
 }
 
 async function get<T>(path: string): Promise<T> {
+  return crawlseoGet<T>(path);
+}
+
+/** One authenticated read of the platform API. Shared with the research adapter (lib/research.ts). */
+export async function crawlseoGet<T>(path: string): Promise<T> {
   const { base, token } = await config();
   const response = await fetch(`${base}${path}`, {
     headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`CrawlSEO ${path} returned ${response.status}`);
+  return (await response.json()) as T;
+}
+
+/** One authenticated write to the platform API (the owner's ratings). Same token, same host. */
+export async function crawlseoPost<T>(path: string, body: unknown): Promise<T> {
+  const { base, token } = await config();
+  const response = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   });

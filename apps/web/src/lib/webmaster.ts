@@ -6,15 +6,16 @@
  * it touched, so the owner sees the change on their site at once. Undo restores that
  * snapshot. Publishing, deleting, scheduling and schema changes are never offered to the model.
  */
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
-import { designPhotoTools, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
+import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { publishEntry } from "./site-publish";
-import { readDesigns, siteMcpToken, type SiteRow } from "./sites";
+import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -44,7 +45,12 @@ export const WEBMASTER_TOOLS = new Set([
 /** Tools whose call leaves a draft the person should see. */
 const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplicate", "content_discard_draft"]);
 
-const MAX_ROUNDS = 16;
+/**
+ * A chat turn is a request to change something, not a page to write: six rounds is room for
+ * reading what it needs and writing it. The first build's loops each set their own (3 or 4),
+ * because they write a page rather than answer a request.
+ */
+const CHAT_MAX_ROUNDS = 6;
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
@@ -305,6 +311,164 @@ function touchedEntry(name: string, args: Record<string, unknown>, resultText: s
   return typeof args.id === "string" ? { collection: args.collection, id: args.id } : null;
 }
 
+/**
+ * EmDash's `content_update` does not merge a blocks field by `_key`: it validates the array it
+ * was given and stores that array, so blocks the model left out are deleted. (Measured on a
+ * disposable site: one block sent, six of the page's seven gone.) A block is a strict schema
+ * too, so a block sent with only the field it changes is refused outright.
+ *
+ * Both are facts about the site's API, not judgements, so they are handled here: the model sends
+ * the blocks it changes, and this puts them into the page's current content by `_key`, keeping
+ * every block it did not mention exactly as it was. A block sent whole replaces its own; a block
+ * sent with a few fields keeps its other fields from the one stored.
+ */
+type Block = Record<string, unknown> & { _key?: string };
+
+export function mergeBlocks(current: unknown, incoming: unknown): { merged: Block[]; changed: string[]; added: number } | null {
+  if (!Array.isArray(current) || !Array.isArray(incoming)) return null;
+  if (!current.some((block) => typeof (block as Block)?._key === "string")) return null;
+  const written = incoming as Block[];
+  if (!written.every((block) => block && typeof block === "object")) return null;
+
+  const replaced = new Set<string>();
+  const merged = (current as Block[]).map((block) => {
+    const key = typeof block._key === "string" ? block._key : null;
+    const replacement = key ? written.find((candidate) => candidate._key === key) : undefined;
+    if (!key || !replacement) return block;
+    replaced.add(key);
+    // The stored block first, then the fields the model sent: a partial block keeps the rest.
+    return { ...block, ...replacement };
+  });
+  // A block the page does not have yet (no _key, or a key that is not there) is appended, never
+  // dropped: it is content the model wrote.
+  const appended = written.filter((block) => typeof block._key !== "string" || !replaced.has(block._key));
+  merged.push(...appended);
+
+  const changed = written.filter((block) => typeof block._key === "string" && replaced.has(block._key)).map((block) => block._key as string);
+  return { merged, changed, added: appended.length };
+}
+
+// --- Splitting one page's writing across writers ------------------------------------------
+//
+// The home page is the longest page of the first build: seven to nine sections written in one
+// content_update is most of the build's time. So its sections are split into a few contiguous
+// groups and written in parallel, then joined back into the one page and saved once. The model
+// still decides what every section says and whether one goes; the split is transport (which
+// blocks go to which writer) and the join is arithmetic (merge by `_key`).
+
+/** The blocks of a page, each carrying its `_key` (see mergeBlocks). */
+type PageBlocks = Block[];
+
+/**
+ * Split a page's blocks into at most `maxGroups` contiguous groups, balanced by block count.
+ * Position only: it says which writer owns which sections, never what a section means.
+ */
+export function partitionSections(blocks: PageBlocks, maxGroups: number): PageBlocks[] {
+  const groups = Math.max(1, Math.min(maxGroups, blocks.length));
+  if (groups <= 1) return [blocks];
+  const out: PageBlocks[] = [];
+  let index = 0;
+  for (let left = groups; left > 0; left -= 1) {
+    const size = Math.ceil((blocks.length - index) / left);
+    out.push(blocks.slice(index, index + size));
+    index += size;
+  }
+  return out;
+}
+
+/**
+ * Check one writer's reply against the group it owns. Every block of the group must come back, in
+ * the page's order, each with its `_type`, `_version` and `_key`: a writer never drops or reorders
+ * a section. A block the brief says to remove comes back as `{"_key": "…", "remove": true}` so it
+ * is still present and code, not the writer, removes it. A block from another writer's group is
+ * refused; a block the page does not have yet is new content and is kept (appended by mergeBlocks).
+ * Returns the blocks to merge and the keys to remove, or the reason the reply was refused.
+ */
+export function validateSectionGroup(
+  group: PageBlocks,
+  returned: unknown,
+  pageKeys: Set<string>,
+): { blocks: PageBlocks; removed: string[] } | { error: string } {
+  if (!Array.isArray(returned)) return { error: "your reply was not a list of sections" };
+  const order = group.map((block) => String(block._key));
+  const mine = new Set(order);
+  const seen = new Set<string>();
+  let lastIndex = -1;
+  const blocks: PageBlocks = [];
+  const removed: string[] = [];
+  for (const raw of returned) {
+    if (!raw || typeof raw !== "object") return { error: "one of your sections was not an object" };
+    const block = raw as Block;
+    const key = typeof block._key === "string" ? block._key : null;
+    if (key && mine.has(key)) {
+      if (seen.has(key)) return { error: `"${key}" appears twice` };
+      const at = order.indexOf(key);
+      if (at < lastIndex) return { error: "your sections are out of the page's order" };
+      lastIndex = at;
+      seen.add(key);
+      if ((block as { remove?: unknown }).remove === true) {
+        removed.push(key);
+        continue;
+      }
+      if (typeof block._type !== "string" || block._version === undefined) return { error: `"${key}" must keep its _type and _version` };
+      const original = group[order.indexOf(key)]!;
+      if (block._type !== original._type) return { error: `"${key}" is a ${String(original._type)} section; keep its _type` };
+      blocks.push(block);
+      continue;
+    }
+    if (key && pageKeys.has(key)) return { error: `"${key}" belongs to another writer; write only your own sections` };
+    // A section the page does not have yet (a new key, or none at all): new content, kept.
+    if (typeof block._type !== "string") return { error: "a new section needs its _type" };
+    blocks.push(block);
+  }
+  const missing = order.filter((key) => !seen.has(key));
+  if (missing.length) return { error: `these sections of your group are missing: ${missing.join(", ")}` };
+  return { blocks, removed };
+}
+
+/**
+ * Whether a write is an edit of the page (merge by `_key`) or the page's new content. The model
+ * says so with the tool's own `replaceBlocks`, which EmDash requires for a keyless array
+ * anyway: a keyless edit would be refused, so nothing is guessed from the shape of the array.
+ */
+export function isPageEdit(args: Record<string, unknown>): boolean {
+  if (args.replaceBlocks === true) return false;
+  const data = args.data as Record<string, unknown> | undefined;
+  const blocks = data?.[BLOCKS_FIELD];
+  return Array.isArray(blocks) && blocks.some((block) => typeof (block as Block)?._key === "string");
+}
+
+/** The fields a draft call changed, for the model to read instead of its saved entry. */
+function changedFields(data: Record<string, unknown>): string[] {
+  return Object.keys(data).filter((field) => field !== "_rev");
+}
+
+/**
+ * What the model reads after a write, instead of the whole saved entry. The entire entry was
+ * 5 k tokens of echo for a change of six words, and it invited a loop: rewrite the page, read
+ * the page, rewrite it. The confirmation names what changed and carries the new `_rev`, so the
+ * next call on the same entry still works without reading it again.
+ */
+export function confirmation(name: string, collection: string, saved: { item?: { id?: string; status?: string; data?: Record<string, unknown> }; _rev?: string }, args: Record<string, unknown>, blocks?: { changed: string[]; added: number; replacement?: string[] }): string {
+  const item = saved.item;
+  const title = String(item?.data?.title ?? (args.data as Record<string, unknown> | undefined)?.title ?? args.id ?? "");
+  const fields = args.data && typeof args.data === "object" ? changedFields(args.data as Record<string, unknown>) : [];
+  const parts = [`${name === "content_create" ? "Created" : "Saved"} ${collection} ${item?.id ?? args.id}${title ? ` ("${title}")` : ""}.`];
+  if (fields.length) parts.push(`Fields changed: ${fields.join(", ")}.`);
+  if (blocks?.replacement) {
+    // A replacement is the page's new content: the model needs the keys to edit it next.
+    parts.push(`The page now has these blocks, in this order: ${blocks.replacement.join(", ")}. Everything else was removed.`);
+  } else if (blocks) {
+    const said = blocks.changed.join(", ") || "none";
+    parts.push(`Blocks changed: ${said}${blocks.added ? `, ${blocks.added} new block(s) added` : ""}. Every block you did not name is unchanged.`);
+  }
+  parts.push(`Status: ${item?.status ?? "unchanged"}.${saved._rev ? ` _rev for your next call on this entry: ${saved._rev}` : ""}`);
+  return parts.join(" ");
+}
+
+/** Entries whose content is a blocks field of the page, so a write to them is a block edit. */
+const BLOCKS_FIELD = "content";
+
 // --- The tool loop -------------------------------------------------------------------------
 
 type Complete = Awaited<ReturnType<typeof llmSession>>;
@@ -344,6 +508,13 @@ type Loop = {
    * its entry (a first-build writer): nobody else edits it, so the version check guards nothing.
    */
   freshRev?: boolean;
+  /**
+   * The blocks the model sends are an edit of the page, not the page: merge them into the
+   * entry's current content by `_key`, so everything it did not name is kept. For a loop that
+   * changes part of a page (a chat turn). Never for a writer building the page, which must be
+   * able to drop a section: there the model's array is the page.
+   */
+  editBlocks?: boolean;
 };
 
 /** A photo from a direction's own set, picked by plain word overlap with its tags. */
@@ -363,8 +534,8 @@ function fillEmptyImages(value: unknown, set: NonNullable<Direction["photos"]>, 
   return record;
 }
 
-async function resolvePhotoKeywords(value: unknown, set: NonNullable<Direction["photos"]>, used: Set<string>): Promise<unknown> {
-  if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotoKeywords(item, set, used)));
+async function resolvePhotoKeywords(value: unknown, set: NonNullable<Direction["photos"]>, used: Set<string>, database: D1Database, siteId: string): Promise<unknown> {
+  if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotoKeywords(item, set, used, database, siteId)));
   if (!value || typeof value !== "object") return value;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);
@@ -380,6 +551,10 @@ async function resolvePhotoKeywords(value: unknown, set: NonNullable<Direction["
     const photo = ranked[0] ?? set.photos[0];
     if (!photo) return null;
     used.add(photo.id);
+    // Unsplash asks that choosing a photo pings its download_location; a set that ships one
+    // queues it here (sent after the turn). A set without one is left alone.
+    const location = (photo as { downloadLocation?: string }).downloadLocation;
+    if (location) await enqueuePhotoDownload(database, siteId, photo.id, location);
     const separator = photo.raw.includes("?") ? "&" : "?";
     const alt = String(record.alt ?? photo.description).slice(0, 300);
     return {
@@ -393,10 +568,16 @@ async function resolvePhotoKeywords(value: unknown, set: NonNullable<Direction["
       alt,
       caption: set.credits,
       ...(photo.dominantColor ? { dominantColor: photo.dominantColor } : {}),
-      meta: { raw: photo.raw, photographer: photo.photographer },
+      // The set's own credit links, when it carries them: the template links the photographer.
+      meta: {
+        raw: photo.raw,
+        photographer: photo.photographer,
+        ...(photo.photographerUrl ? { photographerUrl: photo.photographerUrl } : {}),
+        ...(photo.photoUrl ? { photoUrl: photo.photoUrl } : {}),
+      },
     };
   }
-  const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotoKeywords(record[key], set, used)] as const));
+  const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotoKeywords(record[key], set, used, database, siteId)] as const));
   return Object.fromEntries(entries);
 }
 
@@ -416,6 +597,30 @@ async function resolvePhotos(value: unknown, runPhoto: RunPhoto): Promise<unknow
   }
   const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotos(record[key], runPhoto)] as const));
   return Object.fromEntries(entries);
+}
+
+/**
+ * resolvePhotos for a group writer, best effort: an image the photo library refuses is left out of
+ * its block, so mergeBlocks keeps the image the page already has. A group writer has already
+ * written its whole group and cannot retry a single field the way the single writer does, so one
+ * unavailable photo must never cost its text.
+ */
+export async function resolvePhotosBestEffort(value: unknown, runPhoto: RunPhoto): Promise<unknown> {
+  if (Array.isArray(value)) return Promise.all(value.map((item) => resolvePhotosBestEffort(item, runPhoto)));
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (typeof record.photo_id === "string" && keys.every((key) => key === "photo_id" || key === "alt")) {
+    try {
+      const used = await runPhoto("photo_use", { photo_id: record.photo_id, alt: record.alt ?? "" });
+      if (used.text.startsWith("Error")) return undefined;
+      return (JSON.parse(used.text) as { image_field_value: unknown }).image_field_value;
+    } catch {
+      return undefined;
+    }
+  }
+  const entries = await Promise.all(keys.map(async (key) => [key, await resolvePhotosBestEffort(record[key], runPhoto)] as const));
+  return Object.fromEntries(entries.filter(([, item]) => item !== undefined));
 }
 
 async function recordUsage(database: D1Database, site: SiteRow, answer: { usage: { prompt_tokens: number; completion_tokens: number; cost?: number } | null; provider: string; model: string }) {
@@ -496,26 +701,62 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
               if (turn.photoSet) {
                 // An image field with nothing to describe it takes the next unused photo of the set.
                 args.data = fillEmptyImages(args.data, turn.photoSet, turn.usedPhotos, "");
-                args.data = await resolvePhotoKeywords(args.data, turn.photoSet, turn.usedPhotos);
+                args.data = await resolvePhotoKeywords(args.data, turn.photoSet, turn.usedPhotos, turn.database, turn.site.id);
               }
               args.data = await resolvePhotos(args.data, runPhoto);
             }
-            if (loop.freshRev && call.function.name === "content_update") {
-              const current = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
+            // A page's content is one array of blocks and the site replaces it whole, so the
+            // blocks the model named are merged into the entry's current array here: a block it
+            // did not mention must never be lost (see mergeBlocks). That read is the one a fresh
+            // `_rev` needs too, so it is made once and serves both.
+            let merge: { changed: string[]; added: number; replacement?: string[] } | undefined;
+            const data = args.data as Record<string, unknown> | undefined;
+            const editing = call.function.name === "content_update";
+            const editingBlocks = Boolean(loop.editBlocks) && editing && data && isPageEdit(args);
+            if (editingBlocks || (loop.freshRev && editing)) {
+              const read = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
                 content?: { text?: string }[];
               };
-              const rev = (JSON.parse((current.content ?? []).map((part) => part.text ?? "").join("")) as { _rev?: string })._rev;
-              if (rev) args._rev = rev;
+              const parsed = JSON.parse((read.content ?? []).map((part) => part.text ?? "").join("")) as { item?: { data?: Record<string, unknown> }; _rev?: string };
+              if (parsed._rev) args._rev = parsed._rev;
+              if (editingBlocks) {
+                const outcome = mergeBlocks(parsed.item?.data?.[BLOCKS_FIELD], data![BLOCKS_FIELD]);
+                if (outcome) {
+                  data![BLOCKS_FIELD] = outcome.merged;
+                  merge = { changed: outcome.changed, added: outcome.added };
+                }
+              }
             }
             const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
               content?: { type: string; text?: string }[];
               isError?: boolean;
             };
-            text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-            if (result.isError) text = `Error: ${text}`;
+            const saved = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+            // A page replaced whole (a removal): name the blocks it now has, with the keys the
+            // site gave the keyless ones, or the next edit has nothing to name.
+            if (!result.isError && editing && loop.editBlocks && data && Array.isArray(data[BLOCKS_FIELD]) && !merge) {
+              try {
+                const written = (JSON.parse(saved).item?.data?.[BLOCKS_FIELD] ?? []) as Block[];
+                merge = { changed: [], added: written.length, replacement: written.map((block) => String(block._key ?? block._type ?? "block")) };
+              } catch {
+                merge = undefined;
+              }
+            }
+            if (result.isError) text = `Error: ${saved}`;
             else {
-              const entry = touchedEntry(call.function.name, args, text);
+              const entry = touchedEntry(call.function.name, args, saved);
               if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
+              // A draft write answers with a short confirmation, never the entry it saved; a
+              // read answers with everything it read. See confirmation().
+              if (DRAFT_TOOLS.has(call.function.name)) {
+                try {
+                  text = confirmation(call.function.name, String(args.collection ?? ""), JSON.parse(saved), args, merge);
+                } catch {
+                  text = saved;
+                }
+              } else {
+                text = saved;
+              }
             }
           }
         } catch (error) {
@@ -561,6 +802,66 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
   return "";
 }
 
+/** What one group writer returned: its blocks, the keys it marked for removal, its report. */
+type GroupOutcome = { blocks: PageBlocks; removed: string[]; title: string | null; report: string };
+
+/**
+ * One writer for one group of a page's sections. It answers through the local `write_sections`
+ * tool, which code checks against the group (every block present, in order, with its keys); a
+ * refused reply is answered with the reason inside the loop, and if the loop ends without a valid
+ * reply the writer is asked once more with that reason. Null means this group was not written and
+ * is left as it is (never dropped).
+ */
+async function runSectionWriter(
+  turn: Turn,
+  options: { label: string; system: string; user: string; group: PageBlocks; pageKeys: Set<string>; tools: unknown[] },
+): Promise<GroupOutcome | null> {
+  const { label, system, user, group, pageKeys, tools } = options;
+  const messages: ChatMessage[] = [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+  const captured: { value: { blocks: PageBlocks; removed: string[]; title: string | null } | null } = { value: null };
+  let reason = "";
+  const local = {
+    write_sections: (args: Record<string, unknown>): string => {
+      const checked = validateSectionGroup(group, args.blocks, pageKeys);
+      if ("error" in checked) {
+        reason = checked.error;
+        return `Error: ${checked.error}. Call write_sections again with every section of your group, in the page's order.`;
+      }
+      captured.value = { blocks: checked.blocks, removed: checked.removed, title: typeof args.title === "string" && args.title.trim() ? args.title.trim() : null };
+      return "Saved. Your sections will be joined with the rest of the page when every writer has finished.";
+    },
+  };
+  // The loop's own rounds are the first chance to fix a refused reply; the second attempt here is
+  // the one re-ask, with the reason, for a loop that ended without ever capturing the group.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt === 1) {
+      messages.push({
+        role: "user",
+        content: `Your reply was not accepted: ${reason || "you did not return your group's sections"}. Call write_sections once with every section of your group (${group.map((block) => String(block._key)).join(", ")}), in the page's order, each with its _type, _version and _key.`,
+      });
+    }
+    let report = "";
+    try {
+      report = await runLoop(turn, {
+        label: attempt === 0 ? label : `${label} (again)`,
+        messages,
+        tools,
+        allowed: new Set(["schema_get_block_type"]),
+        maxRounds: 4,
+        thinking: "minimal",
+        local,
+      });
+    } catch (error) {
+      console.error(`[webmaster] ${turn.site.id} ${label}`, error);
+    }
+    if (captured.value) return { ...captured.value, report };
+  }
+  return null;
+}
+
 async function startTurn(database: D1Database, site: SiteRow, deadline: number) {
   const token = await withTimeout(siteMcpToken(database, site.id), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading this site's webmaster token");
   if (!token) throw new Error("This site has no webmaster token");
@@ -576,7 +877,8 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
   // A first build on a design with a creative direction uses that direction's own photo set:
   // no lookup, nothing to run out of, and photos that belong to the business.
   const directed = (await recipeOf(site).catch(() => null))?.photos;
-  const runPhoto = directed ? await designPhotoTools(directed.credits, directed) : await photoTools();
+  // The database and the site id let a chosen photo queue its Unsplash download notification.
+  const runPhoto = directed ? await designPhotoTools(directed.credits, directed, database, site.id) : await photoTools(database, site.id);
   const toolsFor = (allowed: Set<string>, extra: unknown[] = []): unknown[] => [
     ...listed.tools
       .filter((tool) => allowed.has(tool.name))
@@ -625,6 +927,22 @@ async function goLive(database: D1Database, site: SiteRow, jwk: SigningJwk, turn
   }
 }
 
+/**
+ * Run work after the response has been sent, through the Worker's waitUntil, so a slow or
+ * rate-limited photo-download flush never holds a turn open. Without a Worker context (a test, a
+ * plain call) the work is left to run on its own; either way its failure never reaches the turn.
+ */
+async function afterResponse(work: Promise<unknown>): Promise<void> {
+  const settled = work.catch((error) => console.error("[webmaster] background work", error));
+  try {
+    const { ctx } = await getCloudflareContext({ async: true });
+    ctx.waitUntil(settled);
+  } catch (error) {
+    console.error("[webmaster] could not schedule background work", error);
+    void settled;
+  }
+}
+
 async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string, author: string, snapshot: Promise<string | null>, askedId: string | null = null) {
   // The reply must be stored even if publishing or the snapshot fails: a stored user message
   // with no answer is the one thing that leaves the chat stuck. So it is saved first, without
@@ -644,6 +962,9 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
     const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
     for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
     await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
+    // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
+    // response, so a slow or rate-limited library never holds the turn open.
+    await afterResponse(flushPhotoDownloads(database));
     if (!entries.length || !messageId) return;
     const cards = await withTimeout(
       Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
@@ -752,6 +1073,18 @@ async function changedSince(database: D1Database, siteId: string, since: number)
   return row?.count ?? 0;
 }
 
+/**
+ * What a chat turn may do that a first-build writer may not: change part of a page. A writer is
+ * told to build the page (and which sections to drop), so telling it that everything it does not
+ * name is kept would contradict its brief. A chat turn only edits, so the blocks it leaves out
+ * are kept for it by lib/webmaster's mergeBlocks.
+ */
+const CHAT_EDITING = `
+
+Changing one thing on a page:
+- Send only the blocks you change, each with the "_key" content_get showed, and only the fields you change on it. Every block you do not name stays exactly as it is, so a headline change is one block, not the whole page.
+- To remove a block, send the page's remaining blocks in order, each without a "_key", and set "replaceBlocks": true: that list is then the page's new content.`;
+
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const started = Date.now();
   await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
@@ -760,14 +1093,14 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
     const [{ turn, jwk, toolsFor }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
     const messages: ChatMessage[] = [
-      { role: "system", content: SYSTEM + designSystem(design) },
+      { role: "system", content: SYSTEM + designSystem(design) + CHAT_EDITING },
       ...history.map((m) => ({
         role: m.role,
         content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
       })),
       { role: "user", content: userText },
     ];
-    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: MAX_ROUNDS });
+    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: CHAT_MAX_ROUNDS, editBlocks: true });
     return { turn, jwk, reply: reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot };
   });
 }
@@ -807,12 +1140,48 @@ const WRITER = `
 This is the first build of a brand-new site, which still shows the template's sample company ("Halden", energy software). The site has been planned; you rewrite one page, and only that page, from its brief. Other writers are rewriting the other pages at the same time, in the same voice.
 
 How to work, in as few steps as possible:
-1. In one step, search a photo for every image field of the sections you keep (one search per image field, in parallel).
-2. In the next step, call content_update once for your page with its complete new "content" list and its title. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results and alt text in the site's language; it is turned into the photo's value for you. Keep each section's "_type", "_version" and "_key"; set every text field in the site's language; follow the section types' fields below (a choice field accepts only its listed options).
+1. If you need photos, run all your photo searches together in your first step (parallel tool calls); one search per image field of the sections you keep.
+2. Call content_update by your second step, once for your page, with its complete new "content" list and its title. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results and alt text in the site's language; it is turned into the photo's value for you. Keep each section's "_type", "_version" and "_key"; set every text field in the site's language; follow the section types' fields below (a choice field accepts only its listed options).
 3. Then answer with one short sentence saying what you did, or what you couldn't do.
 What the business offers and its questions are in the "products" and "faqs" collections (another helper is filling them now): show them with a marketing_collection section (source "products" or "faqs", your own headline) rather than writing them inline.
 If photos are unavailable, keep the images that are there and write the page anyway: the text matters most.
 If an update fails, read the error, fix it and send it again.`;
+
+/**
+ * The home page's writer prompt when its sections are split across parallel writers. It is the
+ * WRITER prompt with one page's work divided: each writer owns a contiguous group of the page's
+ * sections and returns only those, so the merge can join them back without loss.
+ */
+const GROUP_WRITER = `
+
+This is the first build of a brand-new site, which still shows the template's sample company ("Halden", energy software). The site has been planned; you rewrite part of one page, and only that part, from its brief. Several writers share the page: each owns a group of its sections, and code joins their groups back into the one page when they have all finished. Other writers are rewriting the other groups and the other pages at the same time, in the same voice.
+
+How to work, in as few steps as possible:
+1. If you need photos, run all your photo searches together in your first step (parallel tool calls); one search per image field of the sections in your group.
+2. Call write_sections by your second step, once, with your group's sections: every section of your group, in the page's order, each with its "_type", "_version" and "_key" and every text field written for this business in the site's language. For each image field put {"photo_id": "…", "alt": "…"} with the photo you chose by looking at the results, or the value this page's rules tell you to use; it is turned into the photo's value for you. Follow the section types' fields below (a choice field accepts only its listed options).
+3. Then answer with one short sentence saying what you did, or what you couldn't do.
+Never drop a section of your group and never reorder the ones you keep: every section of your group must be in your reply. If the brief tells you to remove a section, still return it, as {"_key": "…", "remove": true}: code removes it. Write only your own group's sections and never another writer's.
+What the business offers and its questions are in the "products" and "faqs" collections (another helper is filling them now): show them with a marketing_collection section (source "products" or "faqs", your own headline) rather than writing them inline.
+If photos are unavailable, keep the images that are there and write the page anyway: the text matters most.
+If write_sections is refused, read the reason, fix it and call it again.`;
+
+/** The one tool a group writer answers through: its own group's blocks, checked by code. */
+const WRITE_SECTIONS_TOOL = {
+  type: "function",
+  function: {
+    name: "write_sections",
+    description:
+      "Return the rewritten sections of your group, in the page's order. Every section of your group must be present, each with its _key, _type and _version; never include a section from another group. To remove a section the brief says to remove, put {\"_key\": \"…\", \"remove\": true} in its place.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "The page's title, only if it should change" },
+        blocks: { type: "array", items: { type: "object" }, description: "Your group's sections, in the page's order" },
+      },
+      required: ["blocks"],
+    },
+  },
+};
 
 const ASSIGN_PAGES_TOOL = {
   type: "function",
@@ -871,10 +1240,12 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   const started = Date.now();
   const deadline = started + FIRST_BUILD_BUDGET_MS;
   let asked: string | null = null;
+  let built = false;
   try {
     asked = await saveMessage(database, site.id, "user", brief, [], author);
     // A build that cannot even read its site is still a turn: it answers, below.
     await withTimeout(buildFirstVersion(database, site, brief, author, started, deadline, asked), deadline - Date.now(), "the first build");
+    built = true;
   } catch (error) {
     console.error(`[webmaster] ${site.id} first build stopped`, error);
   }
@@ -886,6 +1257,12 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
       console.error(`[webmaster] ${site.id} could not store an answer`, error),
     );
   }
+  // A site whose first build finished is indexable (platform rule). A build that stopped stays
+  // in staging (noindex) until a later turn finishes the pages.
+  if (built) await setIndexable(site.id).catch((error) => console.error(`[webmaster] ${site.id} could not clear staging`, error));
+  // The build's writers (the home page's parallel groups among them) queued a download
+  // notification per photo they chose; send them after the response, whatever path the build took.
+  await afterResponse(flushPhotoDownloads(database));
 }
 
 async function buildFirstVersion(database: D1Database, site: SiteRow, brief: string, author: string, started: number, deadline: number, asked: string): Promise<void> {
@@ -1012,7 +1389,10 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const catalogue = runLoop(turn, {
     label: "catalogue",
     messages: [
-      { role: "system", content: SYSTEM + designSystem(design) + CATALOGUE },
+      // The creative direction is about how the design carries a business (voice, photos, what a
+      // page leads with); the catalogue writes products and questions, so it reads the recipe's
+      // rules for them and not the direction.
+      { role: "system", content: SYSTEM + designSystem(design ? { ...design, direction: null } : null) + CATALOGUE },
       { role: "user", content: `The owner's description:\n${brief}` },
     ],
     tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
@@ -1054,47 +1434,139 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     const mine = allTypes.filter((type) => used.has(type.type));
     return JSON.stringify(mine.length ? mine : allTypes);
   };
-  const writing = planned.then((assigned) =>
-    assigned
-      ? Promise.all(
-          assigned.pages.map(async (page) => {
-            const current = pageById.get(page.id)!;
-            const slug = String(current.item.slug ?? page.id);
-            const sitePlan = assigned.pages.map((other) => `- ${pageById.get(other.id)?.item.slug}: ${other.brief}`).join("\n");
-            let report = "";
-            try {
-              report = await runLoop(turn, {
-                label: `write ${slug}`,
-                messages: [
-                  { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER },
-                  {
-                    role: "user",
-                    content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}${design ? "" : `\n\nAll pages and their briefs:\n${sitePlan}`}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${typesFor(current.item.data?.content)}`,
-                  },
-                ],
-                tools: toolsFor(WRITER_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
-                allowed: WRITER_TOOLS,
-                maxRounds: 4,
-                thinking: "minimal",
-                freshRev: true,
-                guard: (name, args) =>
-                  name === "content_update" && (args.collection !== "pages" || (args.id !== page.id && args.id !== slug))
-                    ? `You only rewrite the page ${slug} (id ${page.id}).`
-                    : null,
-              });
-            } catch (error) {
-              console.error(`[webmaster] ${site.id} write ${slug}`, error);
-            }
-            // Each page goes live as soon as its writer is done.
-            if (turn.touched.has(`pages:${page.id}`)) {
-              await snapshot;
-              await goLive(database, site, jwk, turn, { collection: "pages", id: page.id }, author);
-            }
-            return { title: String(current.item.data?.title ?? slug), done: turn.touched.has(`pages:${page.id}`), report };
+  /**
+   * Write one page. The home page is the longest page of the build, so its sections are split
+   * into a few contiguous groups written in parallel and joined here (merge by `_key`, remove
+   * what a writer marked); every other page keeps its single writer. Each page goes live as soon
+   * as it is done.
+   */
+  const writePage = async (page: { id: string; brief: string }, assigned: Plan) => {
+    const current = pageById.get(page.id)!;
+    const slug = String(current.item.slug ?? page.id);
+    const sitePlan = assigned.pages.map((other) => `- ${pageById.get(other.id)?.item.slug}: ${other.brief}`).join("\n");
+    const writerTools = toolsFor(WRITER_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use");
+    let report = "";
+    let savedTitle = String(current.item.data?.title ?? slug);
+
+    const pageBlocks = Array.isArray(current.item.data?.[BLOCKS_FIELD]) ? (current.item.data[BLOCKS_FIELD] as PageBlocks) : null;
+    // Only the home page is split, and only when it has sections to spread: a short page is one
+    // writer already. Two to three groups, contiguous and in the page's order.
+    const groups = slug === "home" && pageBlocks && pageBlocks.length >= 3 ? partitionSections(pageBlocks, pageBlocks.length >= 5 ? 3 : 2) : null;
+
+    // The single writer, used for every page that is not split and as the fallback for a split
+    // page whose joined write the site refused: it replaces the page whole, so it can never lose a
+    // section to a schema error.
+    const writeWholePage = async (): Promise<string> => {
+      try {
+        return await runLoop(turn, {
+          label: `write ${slug}`,
+          messages: [
+            { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER },
+            {
+              role: "user",
+              content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}${design ? "" : `\n\nAll pages and their briefs:\n${sitePlan}`}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${typesFor(current.item.data?.content)}`,
+            },
+          ],
+          tools: writerTools,
+          allowed: WRITER_TOOLS,
+          maxRounds: 4,
+          thinking: "minimal",
+          freshRev: true,
+          guard: (name, args) =>
+            name === "content_update" && (args.collection !== "pages" || (args.id !== page.id && args.id !== slug))
+              ? `You only rewrite the page ${slug} (id ${page.id}).`
+              : null,
+        });
+      } catch (error) {
+        console.error(`[webmaster] ${site.id} write ${slug}`, error);
+        return "";
+      }
+    };
+
+    if (!groups) {
+      report = await writeWholePage();
+    } else {
+      const pageKeys = new Set(pageBlocks!.map((block) => String(block._key)));
+      const system = SYSTEM + designSystem(design) + adapt(GROUP_WRITER) + DESIGN_WRITER;
+      const groupTools = writerTools.filter((tool) => (tool as { function: { name: string } }).function.name !== "content_update").concat(WRITE_SECTIONS_TOOL);
+      const outcomes = await Promise.all(
+        groups.map((group, index) =>
+          runSectionWriter(turn, {
+            label: `write ${slug} ${index + 1}/${groups.length}`,
+            system,
+            group,
+            pageKeys,
+            tools: groupTools,
+            user: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nYour page: ${slug} (id ${page.id}).\nIts brief: ${page.brief}${design ? "" : `\n\nAll pages and their briefs:\n${sitePlan}`}\n\nYour group is ${index + 1} of ${groups.length}: you write these sections, in this order: ${group.map((block) => String(block._key)).join(", ")}. Every one of them must be in your reply.\n\nThe whole page, for context (write only your group's sections):\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${typesFor(group)}`,
           }),
-        )
-      : null,
-  );
+        ),
+      );
+      // Join the groups back into the one page: merge every written block by `_key`, then drop the
+      // sections a writer marked for removal. A group whose writer never finished is left as it
+      // is, never dropped.
+      const kept: PageBlocks = [];
+      const removeKeys = new Set<string>();
+      const failed: string[] = [];
+      let titleSet = false;
+      for (const [index, outcome] of outcomes.entries()) {
+        const label = `group ${index + 1} (${groups[index]!.map((block) => String(block._key)).join(", ")})`;
+        if (!outcome) {
+          failed.push(label);
+          continue;
+        }
+        let groupBlocks = outcome.blocks;
+        try {
+          if (turn.photoSet) {
+            groupBlocks = fillEmptyImages(groupBlocks, turn.photoSet, turn.usedPhotos, "") as PageBlocks;
+            groupBlocks = (await resolvePhotoKeywords(groupBlocks, turn.photoSet, turn.usedPhotos, turn.database, turn.site.id)) as PageBlocks;
+          }
+          // Best effort: a photo the library refuses is left out of its block, and mergeBlocks
+          // keeps the page's own image, so one unavailable photo never costs this writer's text.
+          groupBlocks = (await resolvePhotosBestEffort(groupBlocks, turn.runPhoto)) as PageBlocks;
+        } catch (error) {
+          console.error(`[webmaster] ${site.id} write ${slug} ${label} photos`, error);
+          groupBlocks = outcome.blocks;
+        }
+        kept.push(...groupBlocks);
+        outcome.removed.forEach((key) => removeKeys.add(key));
+        if (outcome.title && !titleSet) {
+          savedTitle = outcome.title;
+          titleSet = true;
+        }
+        if (outcome.report.trim()) report = `${report} ${outcome.report.trim()}`.trim();
+      }
+      const merged = mergeBlocks(current.item.data?.[BLOCKS_FIELD], kept);
+      if (merged && (kept.length || removeKeys.size)) {
+        const content = merged.merged.filter((block) => !(typeof block._key === "string" && removeKeys.has(block._key)));
+        try {
+          const read = (await mcp(site.url, turn.token, "tools/call", { name: "content_get", arguments: { collection: "pages", id: page.id } })) as { content?: { text?: string }[] };
+          const parsed = JSON.parse((read.content ?? []).map((part) => part.text ?? "").join("")) as { _rev?: string };
+          const result = (await mcp(site.url, turn.token, "tools/call", {
+            name: "content_update",
+            arguments: { collection: "pages", id: page.id, data: { title: savedTitle, [BLOCKS_FIELD]: content }, ...(parsed._rev ? { _rev: parsed._rev } : {}) },
+          })) as { isError?: boolean; content?: { text?: string }[] };
+          if (result.isError) throw new Error((result.content ?? []).map((part) => part.text ?? "").join(" ").slice(0, 300));
+          turn.touched.set(`pages:${page.id}`, { collection: "pages", id: page.id });
+        } catch (error) {
+          // The site refused the joined page (a block did not match its schema): write the whole
+          // page with the single writer instead, so the home page is never left half-written.
+          console.error(`[webmaster] ${site.id} write ${slug} (join)`, error);
+          failed.length = 0; // the whole page was written instead, so no group was left as it was
+          report = await writeWholePage();
+        }
+      }
+      if (failed.length) report = `${report} These sections were left as they were (their writer did not finish): ${failed.join(", ")}.`.trim();
+    }
+
+    // Each page goes live as soon as its writer is done.
+    if (turn.touched.has(`pages:${page.id}`)) {
+      await snapshot;
+      await goLive(database, site, jwk, turn, { collection: "pages", id: page.id }, author);
+    }
+    return { title: savedTitle, done: turn.touched.has(`pages:${page.id}`), report };
+  };
+
+  const writing = planned.then((assigned) => (assigned ? Promise.all(assigned.pages.map((page) => writePage(page, assigned))) : null));
 
   const [lookReply, , written, catalogueReply] = await Promise.all([look, planning, writing, catalogue]);
   const plan = await planned;

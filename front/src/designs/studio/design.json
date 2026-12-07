@@ -1,0 +1,32 @@
+{
+	"name": "Studio",
+	"tagline": "Dark, technical and precise: cyan and violet on near-black, mono labels, a scroll reel of real work and live proof.",
+	"bestFor": ["agency", "studio", "freelancer", "consultancy", "web development", "SEO", "software", "headless CMS"],
+	"ecommerce": false,
+	"fontVars": { "body": "--font-studio-sans", "display": "--font-studio-mono" },
+	"fonts": [
+		{
+			"provider": "local",
+			"name": "Studio Sans",
+			"cssVariable": "--font-studio-sans",
+			"fallbacks": ["sans-serif"],
+			"options": {
+				"variants": [
+					{ "weight": "100 900", "style": "normal", "src": [{ "url": "src/designs/studio/fonts/studio-sans.woff2" }] }
+				]
+			}
+		},
+		{
+			"provider": "local",
+			"name": "Studio Mono",
+			"cssVariable": "--font-studio-mono",
+			"fallbacks": ["monospace"],
+			"options": {
+				"variants": [
+					{ "weight": "100 900", "style": "normal", "src": [{ "url": "src/designs/studio/fonts/studio-mono.woff2" }] }
+				]
+			}
+		}
+	],
+	"pages": ["home", "engine"]
+}

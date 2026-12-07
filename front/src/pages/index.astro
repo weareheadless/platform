@@ -5,6 +5,7 @@ import { heroSeoDefaults } from "../utils/page";
 import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
 import { designPageFor } from "../designs/router";
+import { collectPhotoCredits } from "../kit/credit";
 
 // A design may own the home page (a data-led site draws it from collections, not from a
 // `pages` entry). It gets the first say; the template's page rendering is the fallback.
@@ -43,10 +44,12 @@ const PageView = !DesignHome && page ? (await import("../components/PageView.ast
 			title={seoTitle}
 			pageTitle={seoTitle}
 			description={seo?.description}
+			ogTitle={seo?.ogTitle}
 			image={seo?.ogImage}
 			canonical={seo?.canonical}
 			robots={seo?.robots}
 			content={page ? { collection: "pages", id: page.data.id, slug: page.id } : undefined}
+			photoCredits={page ? collectPhotoCredits(page.data.content) : undefined}
 		>
 			{page && PageView ? (
 				<PageView page={page} heading={siteTitle} />

@@ -42,6 +42,7 @@ booking = dict(
     cta_label="Book an appointment", cta_url="",
     phone=PHONE, email=EMAIL, address=ADDRESS, hours=HOURS,
     note="Step-free entrance and a lift to the second floor.", anchor_id="book",
+    form_enabled=True, form_heading="Request an appointment", form_button_label="Request", form_success="Thank you. We will confirm your appointment by email.",
 )
 questions = dict(eyebrow="Good to know", headline="Before your first visit", text="Something else on your mind? Call or write: we answer the same day.")
 

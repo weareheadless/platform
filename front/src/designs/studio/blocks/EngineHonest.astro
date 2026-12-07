@@ -1,0 +1,19 @@
+---
+/** 06 What it will not claim: the honest gaps, each enforced in code. */
+const { value } = Astro.props as { value: Record<string, any> };
+const items = (value.items ?? []).filter((item: any) => item?.title);
+---
+
+<section id={value.anchor_id || "honest"} class="ep-section">
+	<p class="eyebrow">{value.eyebrow}</p>
+	<h2>{value.title_a} <em>{value.title_b}</em></h2>
+	{value.lede && <p class="ep-lede">{value.lede}</p>}
+	<ol class="ep-honest">
+		{items.map((item: any) => (
+			<li data-reveal>
+				<h3>{item.title}</h3>
+				<p>{item.body}</p>
+			</li>
+		))}
+	</ol>
+</section>

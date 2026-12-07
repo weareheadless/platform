@@ -1,7 +1,6 @@
 ---
 import { sanitizeHref } from "emdash";
 import { Image, type BlockComponentProps } from "emdash/ui";
-import PhotoCredit from "../PhotoCredit.astro";
 import type { PageContentBlock } from "../../../emdash-env";
 import { toParagraphs } from "../../utils/text";
 
@@ -36,7 +35,6 @@ const secondaryCta =
 			<Image image={image} alt="" sizes="(max-width: 960px) 1000px, min(100vw, 1680px)" />
 		</div>
 	)}
-	<PhotoCredit image={image} />
 	<div class="container cta__content">
 		<h2 class="display cta__headline">{headline}</h2>
 		{paragraphs.map((paragraph) => <p class="cta__body">{paragraph}</p>)}

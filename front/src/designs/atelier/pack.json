@@ -448,6 +448,10 @@
 								"photoUrl": "https://unsplash.com/photos/brown-powder-in-white-round-container-T24w1_pxkqg"
 							}
 						},
+						"form_enabled": true,
+						"form_heading": "Send a message",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will reply within a day.",
 						"anchor_id": "contact"
 					}
 				]
@@ -494,6 +498,10 @@
 						"email": "",
 						"cta_label": "Write to us",
 						"cta_url": "",
+						"form_enabled": true,
+						"form_heading": "Send a message",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will reply within a day.",
 						"anchor_id": "contact"
 					}
 				]

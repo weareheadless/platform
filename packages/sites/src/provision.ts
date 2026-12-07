@@ -348,34 +348,65 @@ export async function mintPipelineToken(siteId: string, jwk: SigningJwk, name = 
 }
 
 /**
+ * Wait until the site's Worker answers as the expected engine. Right after an upload the
+ * previous version keeps answering for ~20 s and carries the same routes, so a request sent
+ * too early would run the old engine's work. Every engine response carries its version in
+ * x-wh-engine (compose/main.mjs), and the setup status route is on the engine and always
+ * present.
+ */
+async function waitForEngine(url: string, engine: string, deadline: number): Promise<void> {
+	for (;;) {
+		const response = await fetch(`${url}/_emdash/api/setup/status`, { headers: { "cache-control": "no-store" } }).catch(() => null);
+		if (response?.headers.get("x-wh-engine") === engine) return;
+		if (Date.now() > deadline) throw new Error(`site did not serve engine ${engine} in time`);
+		await sleep(1500);
+	}
+}
+}
+
+/**
  * After a release is uploaded, add what the new template declares and the site lacks
  * (collections, fields, section types, their starting entries). Additive only; see
  * site/src/pages/wh-schema-sync.ts. Waits until the site serves the new version: until then
  * the route is missing (404).
  */
 /** Put a design (src/designs/<id> in the template) on a site: theme, menus, pages, starter entries. */
-export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1, url = siteNames(siteId).url): Promise<unknown> {
+export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1, url = siteNames(siteId).url, expectedEngine?: string): Promise<unknown> {
 	// Straight after an upload the previous version can still answer; try again shortly.
 	if (attempt > 1) await sleep(3000);
+	// The old version carries the same route: wait for the release before asking for the design.
+	else if (expectedEngine) await waitForEngine(url, expectedEngine, Date.now() + 90_000);
 	const response = await fetch(`${url}/wh-apply-design`, {
 		method: "POST",
 		headers: { "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY), "content-type": "application/json", "cache-control": "no-store" },
 		body: JSON.stringify({ design }),
 	});
 	const text = await response.text();
-	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1, url);
+	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1, url, expectedEngine);
 	if (!response.ok) throw new Error(`apply design → ${response.status}: ${text.slice(0, 300)}`);
 	return JSON.parse(text);
 }
 
-export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000, url = siteNames(siteId).url): Promise<unknown> {
+export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000, url = siteNames(siteId).url, expectedEngine?: string): Promise<unknown> {
 	const deadline = Date.now() + timeoutMs;
+	// The previous version keeps answering for ~20 s after an upload and carries the same
+	// route; its seed would miss what the release adds. Wait for the release to answer first.
+	if (expectedEngine) await waitForEngine(url, expectedEngine, deadline);
 	for (;;) {
 		const response = await fetch(`${url}/wh-schema-sync`, {
 			method: "POST",
 			headers: { "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY), "cache-control": "no-store" },
 		});
 		const text = await response.text();
+		const engine = response.headers.get("x-wh-engine");
+		// A different edge can still serve the old version after the wait; retry until the
+		// response itself is from the expected engine.
+		if (expectedEngine && engine !== expectedEngine) {
+			if (Date.now() > deadline) throw new Error(`schema sync → engine ${engine ?? "(none)"} answered, expected ${expectedEngine}`);
+			await sleep(1500);
+			await waitForEngine(url, expectedEngine, deadline);
+			continue;
+		}
 		if (response.ok) return JSON.parse(text);
 		if (response.status !== 404 || Date.now() > deadline) throw new Error(`schema sync → ${response.status}: ${text.slice(0, 300)}`);
 		await sleep(1500);

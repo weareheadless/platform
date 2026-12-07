@@ -297,6 +297,10 @@
 						"email": "",
 						"address": "",
 						"hours": "",
+						"form_enabled": true,
+						"form_heading": "Tell us about your project",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will reply within two working days.",
 						"anchor_id": "contact"
 					}
 				]
@@ -327,6 +331,10 @@
 						"email": "",
 						"address": "",
 						"hours": "",
+						"form_enabled": true,
+						"form_heading": "Tell us about your project",
+						"form_button_label": "Send",
+						"form_success": "Thank you. We will reply within two working days.",
 						"anchor_id": "contact"
 					},
 					{

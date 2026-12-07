@@ -1,0 +1,127 @@
+---
+/**
+ * The offer: the free-migration programme first, then the three growth tiers, the operated
+ * card, the content add-ons and the maintenance line. Prices are copied from the source site.
+ */
+import { lines } from "../parts/text";
+
+const { value } = Astro.props as { value: Record<string, any> };
+const offers = (value.items ?? []).filter((offer: any) => offer?.name);
+const facts = (value.programme_facts ?? []).filter((fact: any) => fact?.label);
+const addonRows = (value.addon_rows ?? []).filter((addon: any) => addon?.name);
+const money = (amount: string) => /^[\d$]/.test(String(amount ?? ""));
+---
+
+<section class="wrap section-space" id={value.anchor_id || undefined}>
+	<div class="section-intro" data-reveal>
+		<p class="eyebrow">{value.number ? `${value.number} / ` : ""}{value.eyebrow}</p>
+		<h2>
+			{value.title_a}
+			<br />
+			<em>{value.title_b}</em>
+		</h2>
+		{value.lede && <p>{value.lede}</p>}
+	</div>
+
+	<div class="programme" data-reveal>
+		<div class="programme-lead">
+			<p class="eyebrow">{value.programme_kicker}</p>
+			<h3>{value.programme_name}</h3>
+			<span class="price-lead">
+				{value.programme_price}
+				{money(value.programme_price) && <small>{value.programme_currency}</small>}
+				<em>{value.programme_period}</em>
+			</span>
+			{facts.length > 0 && (
+				<dl class="programme-facts">
+					{facts.map((fact: any) => (
+						<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+					))}
+				</dl>
+			)}
+		</div>
+		<div class="programme-body">
+			<h4>{value.programme_headline}</h4>
+			<p>{value.programme_body}</p>
+			{lines(value.programme_items).length > 0 && (
+				<ul>{lines(value.programme_items).map((item) => <li>{item}</li>)}</ul>
+			)}
+			{value.programme_slash_value && (
+				<div class="slash"><span>{value.programme_slash_label}</span><b>{value.programme_slash_value}</b></div>
+			)}
+			{value.programme_cta && (
+				<a class="button primary" href="#contact">{value.programme_cta}<span>↗</span></a>
+			)}
+		</div>
+	</div>
+
+	<div class="offer-grid">
+		{offers.map((offer: any) => (
+			<article class="offer-card" data-reveal>
+				<div class="offer-head">
+					<span class="offer-name">{offer.name}</span>
+					<span class="price">
+						{offer.price}
+						{money(offer.price) && <small>{offer.currency}</small>}
+						<em>{offer.period}</em>
+					</span>
+				</div>
+				<p class="offer-summary">{offer.summary}</p>
+				{lines(offer.items).length > 0 && (
+					<ul>{lines(offer.items).map((item) => <li>{item}</li>)}</ul>
+				)}
+			</article>
+		))}
+	</div>
+
+	{value.full_name && (
+		<article class="full" data-reveal>
+			<div class="full-lead">
+				{value.full_badge && <span class="full-badge">{value.full_badge}</span>}
+				<h3>{value.full_name}</h3>
+				<span class="price-lead">
+					{value.full_price}
+					{money(value.full_price) && <small>{value.full_currency}</small>}
+					<em>{value.full_period}</em>
+				</span>
+			</div>
+			<div class="full-body">
+				<p>{value.full_summary}</p>
+				{lines(value.full_items).length > 0 && (
+					<ul>{lines(value.full_items).map((item) => <li>{item}</li>)}</ul>
+				)}
+				{value.programme_cta && <a class="button primary" href="#contact">{value.programme_cta}<span>↗</span></a>}
+			</div>
+		</article>
+	)}
+
+	{addonRows.length > 0 && (
+		<div class="addons" data-reveal>
+			<div class="addons-head">
+				<p class="eyebrow">{value.addons_title}</p>
+				<p>{value.addons_note}</p>
+			</div>
+			<div class="addon-grid">
+				{addonRows.map((addon: any) => (
+					<div class="addon">
+						<span class="addon-name">{addon.name}</span>
+						<span class="addon-price">{addon.price}<small>{addon.currency}</small><em>{addon.period}</em></span>
+						<p>{addon.summary}</p>
+					</div>
+				))}
+			</div>
+		</div>
+	)}
+
+	{value.care_name && (
+		<div class="care" data-reveal>
+			<div class="care-name">
+				<span>{value.care_name}</span>
+				<p>{value.care_summary}</p>
+			</div>
+			<span class="care-price">{value.care_price}<small>{value.care_currency}</small><em>{value.care_period}</em></span>
+		</div>
+	)}
+
+	{value.note && <p class="offer-note" data-reveal>{value.note}</p>}
+</section>

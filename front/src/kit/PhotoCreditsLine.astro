@@ -1,0 +1,55 @@
+---
+/**
+ * The footer line that credits the photographers of the photos on the current page:
+ * "Photos by A, B and C on Unsplash", each name linked to their Unsplash profile and Unsplash
+ * itself linked, with the app's utm parameters. Renders nothing when the page uses no Unsplash
+ * photo. One source, drawn by every design's Shell and by the default footer.
+ */
+import { UTM, type PhotoCredit, withUtm } from "./credit";
+
+interface Props {
+	credits?: PhotoCredit[] | null;
+	class?: string;
+}
+
+const { credits, class: className } = Astro.props;
+const shown = credits ?? [];
+---
+
+{
+	shown.length > 0 && (
+		<p class:list={["photo-credits", className]}>
+			<span>Photos by </span>
+			{shown.map((credit, index) => (
+				<>
+					{index > 0 && <span>{index === shown.length - 1 ? " and " : ", "}</span>}
+					{credit.url ? (
+						<a href={withUtm(credit.url)} rel="noopener" target="_blank">
+							{credit.name}
+						</a>
+					) : (
+						<span>{credit.name}</span>
+					)}
+				</>
+			))}
+			<span> on </span>
+			<a href={`https://unsplash.com/?${UTM}`} rel="noopener" target="_blank">
+				Unsplash
+			</a>
+		</p>
+	)
+}
+
+<style>
+	.photo-credits {
+		margin: 0;
+		font-size: 0.8em;
+		line-height: 1.5;
+		opacity: 0.75;
+	}
+	.photo-credits a {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+</style>

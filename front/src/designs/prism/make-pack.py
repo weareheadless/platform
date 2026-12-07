@@ -60,6 +60,7 @@ home = [
         text="A short call is the fastest way to see if we are a fit. No preparation needed: bring the idea, we bring the questions.",
         cta_label="Book a call", cta_url="",
         email="", address="", hours="",
+        form_enabled=True, form_heading="Tell us about your project", form_button_label="Send", form_success="Thank you. We will reply within two working days.",
         anchor_id="contact"),
 ]
 contact = [
@@ -69,6 +70,7 @@ contact = [
         text="Pick a time that suits you, or write to us if you prefer. Either way you talk to the people who will do the work.",
         cta_label="Book a call", cta_url="",
         email="", address="", hours="",
+        form_enabled=True, form_heading="Tell us about your project", form_button_label="Send", form_success="Thank you. We will reply within two working days.",
         anchor_id="contact"),
     block("questions", "questions", eyebrow="Before you write", headline="Questions, answered", anchor_id="questions"),
 ]

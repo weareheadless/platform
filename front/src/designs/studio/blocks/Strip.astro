@@ -1,0 +1,22 @@
+---
+/**
+ * The marquee strip: the disciplines, drifting sideways. The track is duplicated so the
+ * loop is seamless; the second copy is hidden from screen readers.
+ */
+const { value } = Astro.props as { value: Record<string, any> };
+const items: string[] = (value.items ?? []).map((item: any) => item?.text).filter(Boolean);
+---
+
+{items.length > 0 && (
+	<div class="studio-strip wrap" id={value.anchor_id || undefined}>
+		<div class="strip-track">
+			{[0, 1].map((set) => (
+				<span class="strip-set" aria-hidden={set === 1 ? "true" : undefined}>
+					{items.map((item, index) => (
+						<span class="strip-item">{index > 0 ? <i /> : null}{item}</span>
+					))}
+				</span>
+			))}
+		</div>
+	</div>
+)}
