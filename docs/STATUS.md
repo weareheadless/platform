@@ -56,6 +56,14 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 
 ### Atlas: the map, simplified (2026-12-07, `design/atlas`)
 
+Follow-up: the intended 3D is a scroll-driven background, not simply visible building
+extrusions. Home now keeps one sticky MapLibre canvas behind the hero and three
+catalogue-derived destination chapters. GSAP ScrollTrigger scrubs location, zoom, tilt and
+bearing forwards/backwards; free exploration is explicit and never captures the wheel.
+First paint remains a plate; first scroll loads the map. Reduced motion, Save-Data and no-JS
+keep the still and destination links. `scripts/verify-atlas-journey.mjs` covers both locales,
+desktop/phone, reversed scrolling, explore/resume and the three fallback modes.
+
 The Atlas map was doing too much: a seven-second tour, price filaments redrawn every frame,
 an animated sea, a live sun that repainted the whole ground, a scan line, an inset, a six-item
 readout rail and a globe that had no world behind it. The data it drew was good; the machinery

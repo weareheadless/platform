@@ -29,8 +29,11 @@ beautiful. "Riviera Maya, measured." is the reference tone: big picture, big typ
 
 ## Slots
 
-- **Home**: the coast as a still, with its town pins and the headline and tagline over it.
-  Below the fold, the market numbers, the latest pulse, the towns and the latest listings.
+- **Home**: the coast is the first-paint still, then one sticky map becomes the background.
+  Scrolling scrubs its location, zoom, tilt and bearing through three published destinations.
+  No autonomous tour and no scroll hijacking. “Explore freely” hands it over; “Resume the
+  journey” returns to the current chapter. Reduced motion and Save-Data keep the still.
+  After the journey: market numbers, latest pulse, towns and latest listings.
 - **Listings**: filters by town, type, price state and bedrooms; the still shows exactly the
   filtered set; 24 rows a page.
 - **Listing**: title, town, price and its state, the facts grid, gallery, construction record,

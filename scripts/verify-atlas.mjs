@@ -21,7 +21,7 @@ const out = "/home/admin/hp-atlas/shots";
 mkdirSync(out, { recursive: true });
 
 const pages = [
-	// A content page is a still: no map JavaScript, no tiles. Only /map carries the live map.
+	// Home loads its background on scroll; content pages stay still. /map activates on press.
 	{ name: "home", path: "/", plate: true },
 	{ name: "listings", path: "/listings", plate: true },
 	{ name: "listing-fresh", path: "/listings/kolmena", states: ["fresh"], plate: true },
@@ -215,6 +215,9 @@ for (const page of pages) {
 				const skip = document.querySelector("[data-skip]");
 				const galleryAlts = items.map((item) => item.querySelector("img")?.alt ?? "");
 				return {
+					journey: Boolean(document.querySelector("[data-map-journey]")),
+					journeyStill: Boolean(document.querySelector("[data-map-journey] .ca-map__still img")),
+					journeyInitialMapRequests: performance.getEntriesByType("resource").filter((r) => /atlas-map\//.test(r.name)).length,
 					homeHero: rect(document.querySelector(".ca-home-hero")),
 					h1: rect(document.querySelector("h1")),
 					price: rect(document.querySelector("[data-listing-price]")),
@@ -722,12 +725,13 @@ for (const page of pages) {
 			// touches the map bundle or the shared map asset set. /map is the one exception,
 			// and it may only start that work after the page has painted.
 			const mapRequests = metrics.resources.filter((r) => /maplibre|atlas-map|\/map-client/i.test(r.name));
-			const noMapOk = page.map ? true : mapRequests.length === 0;
+			const noMapOk = page.name === "home" ? firstView.journey && firstView.journeyInitialMapRequests === 0 : page.map ? true : mapRequests.length === 0;
 			const mapAfterPaintOk =
 				!page.map ||
 				(metrics.fcp > 0 && mapRequests.length > 0 && mapRequests.every((r) => r.start >= metrics.fcp) && metrics.resources.filter((r) => /maplibre/i.test(r.name)).length > 0);
 			const plateRequests = metrics.resources.filter((r) => r.name.includes("/atlas-plates/") && r.transfer > 0);
 			const plateOk =
+				page.name === "home" ? firstView.journeyStill && !metrics.brokenImages.some((src) => src.includes("/atlas-plates/")) :
 				!page.plate ||
 				(plateRequests.length > 0 &&
 					Boolean(metrics.pins.plate) &&

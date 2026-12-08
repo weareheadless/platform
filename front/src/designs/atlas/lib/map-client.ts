@@ -500,6 +500,19 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const { lng, lat } = event.detail ?? {};
 		if (typeof lng === "number" && typeof lat === "number") map.flyTo({ center: [lng, lat], zoom: 15, duration: 1200 });
 	});
+	// A homepage journey owns its camera, not the wheel. Free exploration is explicit.
+	if (root.closest("[data-map-journey]")) {
+		map.scrollZoom.disable();
+		const handlers = ["dragPan", "dragRotate", "touchZoomRotate", "doubleClickZoom", "keyboard"];
+		const setInteractive = (enabled: boolean) => {
+			for (const name of handlers) if (map[name]) map[name][enabled ? "enable" : "disable"]();
+			map.scrollZoom.disable();
+		};
+		setInteractive(false);
+		root.addEventListener("atlas:journey-camera", (event: any) => map.jumpTo(event.detail));
+		root.addEventListener("atlas:journey-interactive", (event: any) => setInteractive(Boolean(event.detail)));
+		document.addEventListener("astro:before-swap", () => map.remove(), { once: true });
+	}
 
 	// The page fades the still out only when there is a frame to replace it with.
 	await new Promise<void>((resolve) => {

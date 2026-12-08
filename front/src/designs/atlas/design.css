@@ -1400,3 +1400,40 @@ html[data-design="atlas"] .ca-pin.is-off { opacity: 0; pointer-events: none; }
 
 /* The home page below the still: the hero is a plate, not a live map. */
 html[data-design="atlas"] .ca-home__below { padding-top: clamp(44px, 6vw, 84px); }
+/* The homepage is a scroll-driven atlas: the paper moves, one map stays behind it. */
+html[data-design="atlas"] .ca-journey { position: relative; isolation: isolate; }
+html[data-design="atlas"] .ca-journey__background {
+	position: sticky; top: var(--ca-head-h); height: calc(100svh - var(--ca-head-h));
+	margin-bottom: calc(-100svh + var(--ca-head-h)); z-index: -1; pointer-events: none;
+}
+html[data-design="atlas"] .ca-journey__background .ca-map { height: 100%; min-height: 0; }
+html[data-design="atlas"] .ca-journey .ca-map__poster-actions,
+html[data-design="atlas"] .ca-journey .ca-map__hud--bl { display: none; }
+html[data-design="atlas"] .ca-journey .ca-home-hero { background: transparent; min-height: calc(100svh - var(--ca-head-h)); }
+html[data-design="atlas"] .ca-journey__chapter {
+	position: relative; min-height: 110svh; display: flex; align-items: center;
+	padding: 12vh 5vw; pointer-events: none;
+}
+html[data-design="atlas"] .ca-journey__card {
+	width: min(360px, 100%); background: var(--ca-paper, #f6f1e7); color: #141413;
+	padding: 32px; pointer-events: auto;
+}
+html[data-design="atlas"] .ca-journey__card .ca-h2 { margin: 16px 0; }
+html[data-design="atlas"] .ca-journey__card .ca-btn { margin-top: 20px; }
+html[data-design="atlas"] .ca-journey__controls {
+	position: sticky; top: calc(var(--ca-head-h) + 16px); height: 0;
+	z-index: 12; text-align: right; padding-right: 24px;
+}
+html[data-design="atlas"] .ca-journey__controls[hidden] { display: none; }
+html[data-design="atlas"] .ca-journey.is-exploring .ca-journey__background { pointer-events: auto; }
+html[data-design="atlas"] .ca-journey.is-exploring .ca-home-hero { pointer-events: none; }
+html[data-design="atlas"] .ca-journey.is-exploring .ca-home-hero__copy { pointer-events: auto; }
+@media (max-width: 720px) {
+	html[data-design="atlas"] .ca-journey__chapter { align-items: flex-end; padding: 12vh 20px; }
+	html[data-design="atlas"] .ca-journey__card { padding: 24px; }
+	html[data-design="atlas"] .ca-journey__controls { padding-right: 12px; }
+	html[data-design="atlas"] .ca-journey__controls .ca-btn { font-size: 10px; padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .ca-journey__chapter { min-height: 60svh; }
+}

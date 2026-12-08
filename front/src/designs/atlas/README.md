@@ -16,7 +16,7 @@ under `/es`.
 
 | path | page | draws |
 | --- | --- | --- |
-| `/` | `Home` | the coast as a still with its town pins, the headline and tagline over it; market numbers, pulse, towns and listings below |
+| `/` | `Home` | a scroll-driven coast-to-destinations journey behind the content; market numbers, pulse, towns and listings below |
 | `/listings` | `Listings` | filters (town, type, price state, bedrooms), a still of the filtered set, 24 rows a page |
 | `/listings/[slug]` | `Listing` | an ink split (title, price and state, four figures) over the plate of that place, a photo strip, description, what is around, price state/history, pulse, brochure form |
 | `/towns` | `Towns` | every town with a published listing |
@@ -89,6 +89,18 @@ placeholder is ever shown.
 
 ## The map
 
+The homepage is a **scroll-driven journey**, not an automatic tour. One sticky MapLibre
+canvas stays behind the hero and three destination chapters (the leading published towns
+with coordinates). GSAP ScrollTrigger scrubs longitude, latitude, zoom, pitch and bearing
+through those chapters, forwards and backwards. It does not replace native scrolling.
+The first paint is still an image; the engine loads on the first scroll. Reduced motion,
+Save-Data and no JavaScript retain the still, readable chapters and real destination links.
+“Explore freely” hands camera control to the visitor; the wheel still scrolls the page,
+and “Resume the journey” rejoins the camera at the current scroll position.
+`scripts/verify-atlas-journey.mjs` checks this homepage contract separately from the
+content-page/Explorer acceptance harness. The homepage intentionally supersedes that
+harness's former “no map requests on home after scroll” assertion.
+
 Two stages, both fed by the same server-rendered data:
 
 1. **The still, first paint, no library.** Every page with a map shows a pre-rendered plate
@@ -109,7 +121,8 @@ Two stages, both fed by the same server-rendered data:
 
 | page | still | live map (after *Explore*) |
 | --- | --- | --- |
-| home, listings, town, listing | the plate for that place | never loaded |
+| home | coast plate | loads on first scroll for the background journey |
+| listings, town, listing | the plate for that place | never loaded |
 | map | the city's plate (coast when no city), selected pin | the coast at z8.6 / pitch 40, a city's bounds, or the selected development at z14.2 / pitch 52 |
 
 The live map makes one framing move on load and then stays still until the visitor moves it.

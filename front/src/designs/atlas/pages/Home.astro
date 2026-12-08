@@ -5,7 +5,8 @@ import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit } from "../lib/model";
 import { localeHref } from "../../router";
-import Plate from "../components/Plate.astro";
+import AtlasMap from "../components/Map.astro";
+import { mapPoints } from "../lib/model";
 import { coastPlate } from "../lib/plate";
 import Photo from "../components/Photo.astro";
 import Row from "../components/Row.astro";
@@ -80,6 +81,11 @@ const deliveryRows = (["ready", "under_construction", "presale"] as const).map((
 }));
 
 const homeHref = localeHref("/", locale);
+const journeyTowns = towns.map((town) => {
+	const pins = town.listings.filter((listing) => listing.lat !== null && listing.lng !== null);
+	if (!pins.length) return null;
+	return { ...town, center: [pins.reduce((sum, p) => sum + p.lng!, 0) / pins.length, pins.reduce((sum, p) => sum + p.lat!, 0) / pins.length] };
+}).filter(Boolean).slice(0, 3);
 const jsonLd = {
 	"@context": "https://schema.org",
 	"@type": "WebSite",
@@ -98,16 +104,15 @@ const jsonLd = {
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<section class="ca-home-hero" data-home-hero data-pins-count={townPins.length} data-towns={towns.length}>
-		<Plate
-			plate={coast}
-			pins={townPins}
-			locale={locale}
-			alt={locale === "es" ? "La costa de la Riviera Maya, con los destinos publicados" : "The Riviera Maya coast, with the published towns"}
-			sizes="100vw"
-			eager
-			class="ca-home-hero__plate"
-		/>
+	<div class="ca-journey" data-map-journey>
+		<div class="ca-journey__background">
+			<AtlasMap id="home-journey" points={mapPoints(data.listings, { units, fx, locale })} locale={locale} still={coast} />
+		</div>
+		<div class="ca-journey__controls" hidden data-journey-controls>
+			<button class="ca-btn ca-btn--solid" data-journey-explore data-explore-label={locale === "es" ? "Explorar libremente" : "Explore freely"} data-resume-label={locale === "es" ? "Seguir el recorrido" : "Resume the journey"}>{locale === "es" ? "Explorar libremente" : "Explore freely"}</button>
+			<a class="ca-btn" href={localeHref("/map", locale)}>{t.home.openMap}</a>
+		</div>
+	<section class="ca-home-hero" data-home-hero data-journey-stop data-center="[-87.35,20.24]" data-zoom="8.8" data-pitch="46" data-bearing="-12" data-pins-count={townPins.length} data-towns={towns.length}>
 		<div class="ca-home-hero__copy">
 			<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.eyebrow}</p>
 			<h1 class="ca-home-hero__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
@@ -121,6 +126,22 @@ const jsonLd = {
 			)}
 		</div>
 	</section>
+	{journeyTowns.map((town, index) => town && (
+		<section class="ca-journey__chapter" data-journey-stop data-center={JSON.stringify(town.center)} data-zoom="13.9" data-pitch="58" data-bearing={index % 2 ? "12" : "-18"}>
+			<div class="ca-journey__card">
+				<p class="ca-eyebrow ca-mono">{String(index + 1).padStart(2, "0")} / {String(journeyTowns.length).padStart(2, "0")}</p>
+				<h2 class="ca-h2">{town.name}</h2>
+				<p>{formatNumber(town.listings.length, locale)} {t.common.listings}</p>
+				<p class="ca-note">{locale === "es" ? "Sigue bajando para recorrer la costa. Explora este destino cuando quieras." : "Keep scrolling to travel the coast. Explore this destination whenever you like."}</p>
+				<a class="ca-btn ca-btn--solid" href={localeHref(`/towns/${town.slug}`, locale)}>{t.common.view} · {town.name}</a>
+			</div>
+		</section>
+	))}
+	</div>
+	<script>
+		import { initMapJourney } from "../lib/map-journey";
+		initMapJourney();
+	</script>
 
 	<section class="ca-wrap ca-home__below">
 		<div class="ca-stats">
@@ -301,4 +322,3 @@ const jsonLd = {
 		</div>
 	</section>
 </Base>
-
