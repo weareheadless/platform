@@ -474,13 +474,51 @@ row is not in the project.
 
 ### 7.5 `GET /api/internal/platform/sites/:siteId/context`
 `{ siteId, domain, language, country, audience, topics, services, competitors, brandVoice, updatedAt }`
-comes from `SiteProfile`, read-only, with no knowledge revisions in phase 1. A site without a
-profile returns those fields as null.
+comes from `SiteProfile`; it is the backend projection of the business facts the platform's
+intake owns, and the knowledge revision it was published at, not a second editable copy. A site
+without a profile returns those fields as null.
 
 Tests: one route test per endpoint covering the 401 without a token, the 200 shape, and for
 §7.2 a job whose kind is unknown to the client (seed a raw row in the test DB, or mock the
 raw query). Release: `/SEO/deploy/README.md`. Verify the deployed SHA, then `curl` each
 endpoint with and without the token.
+
+### 7.6 Reading it: the platform remembers each answer for a minute
+One page view used to be several reads of CrawlSEO — the feed's board, a brief per decision,
+the SEO tab's board, the workspace's ready count — and every navigation paid for them again.
+`lib/cache.ts` stores each response body in D1 (`integration_cache`, migration 0025) under the
+request path and reuses it for the caller's TTL: 60 s for the board and a brief, 10 min for a
+site's profile. The TTL is declared by the read, never guessed by the cache, and a cache that
+cannot be read or written is a miss rather than an error. The table is a cache: deleting it
+loses nothing, and rows older than a day are pruned as it is written to.
+
+### 7.7 Writing the owner's record: the knowledge document
+The site context above is a flat projection, last write wins. The owner's declarations also have a
+revision, and it lives in CrawlSEO's `business-knowledge/1` document, written through its existing
+`POST /api/projects/knowledge` — not a new route. `lib/owner-knowledge.ts` publishes it on the same
+save as the site context:
+
+- `business_profiles.revision` (migration 0028) names the declarations, not the row. It moves only
+  when the declared words change, so "the revision this article was written from" is answerable and
+  a save that changed nothing opens no revision.
+- Each write carries `expectedRevision`, a stable `idempotencyKey` (`weareheadless:<profile>:<rev>:<hash>`)
+  and provenance `{kind: "owner_input", originSystem: "weareheadless", originRecordId: <profile>,
+  originRevision: <revision>}`. A 409 is rebased onto the revision the other end reported and
+  retried once; it is never resent with no precondition.
+- A field the owner cleared is named in `published_json.withdrawn`. The write merges submitted
+  fields and cannot remove one, so this list is the only place a removal is expressible.
+- The mapping is the account's single `crawlseo_project`/`crawlseo_site` binding. An account with
+  two is a failure, never "use the first".
+- Only exact correspondences are published: `name→businessName`, `services→services`, `market→market`,
+  `brand_voice→voice`, `goals→conversionGoals`, `language→audienceLanguages`. Nothing is renamed
+  into a field it does not mean; `audience`, `facts`, `topics` and `competitors` stay unpublished
+  until there is a field that means them.
+
+The route needs a `cseo_` service credential per project, with `document:write`. CrawlSEO stores
+only its hash, so it is recorded once, at issuance, through `POST /api/ops/project-credential`
+(operator, `OPS_TOKEN`) into `project_credentials`, which also carries the `workspace_id` the write
+names. A tenant with no row publishes nothing and says `not-credentialed` in Settings; nothing is
+guessed.
 
 ## 8. Interface
 

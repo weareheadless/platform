@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  post: vi.fn(),
+  bindings: vi.fn(),
+  prepare: vi.fn(),
+  knowledge: vi.fn(),
+}));
+
+vi.mock("@/lib/crawlseo", () => ({ crawlseoPost: mocks.post }));
+vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
+vi.mock("@/lib/owner-knowledge", () => ({ publishOwnerKnowledge: mocks.knowledge }));
+
+import { syncProfile } from "@/lib/context-sync";
+import type { BusinessProfile } from "@/lib/profile";
+
+const profile: BusinessProfile = {
+  id: "profile-1",
+  customer_id: "customer-1",
+  site_id: "site-1",
+  status: "ready",
+  name: "Fern & Fig",
+  language: "en",
+  audience: "People in Ghent who live in flats",
+  market: "Ghent",
+  brand_voice: "Warm and plain",
+  services: ["houseplants", "repotting"],
+  topics: ["plant care"],
+  goals: ["be found for plant shop Ghent"],
+  competitors: [],
+  facts: ["Open Tuesday to Saturday"],
+  brief: "A plant shop in Ghent.",
+  photos: [],
+  sync_state: null,
+  sync_detail: null,
+  synced_at: null,
+  revision: 1,
+  published_json: null,
+  knowledge_document_id: null,
+  knowledge_revision: null,
+  knowledge_state: null,
+  knowledge_detail: null,
+  knowledge_published_at: null,
+  created_at: "2026-01-01",
+  updated_at: "2026-01-01",
+};
+
+function database() {
+  const run = vi.fn().mockResolvedValue({});
+  const bind = vi.fn(() => ({ run }));
+  mocks.prepare.mockReturnValue({ bind });
+  return { prepare: mocks.prepare } as unknown as Parameters<typeof syncProfile>[0];
+}
+
+describe("syncing the owner's record to CrawlSEO", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.post.mockResolvedValue({ ok: true });
+    mocks.knowledge.mockResolvedValue({ state: "unchanged", revision: null });
+  });
+
+  it("pushes the projection and records that it landed", async () => {
+    mocks.bindings.mockResolvedValue([{ system: "crawlseo_site", value: "site-abc", note: null }]);
+    const result = await syncProfile(database(), "customer-1", profile);
+
+    expect(result.state).toBe("synced");
+    expect(mocks.post).toHaveBeenCalledWith("/api/internal/platform/sites/site-abc/context", {
+      language: "en",
+      audience: "People in Ghent who live in flats",
+      market: "Ghent",
+      brandVoice: "Warm and plain",
+      services: ["houseplants", "repotting"],
+      topics: ["plant care"],
+      goals: ["be found for plant shop Ghent"],
+    });
+    expect(mocks.prepare).toHaveBeenCalledWith(expect.stringContaining("sync_state = ?2"));
+    expect(String(mocks.prepare.mock.calls[0]?.[0] ?? "")).not.toContain("updated_at");
+  });
+
+  it("says the account is not connected instead of pretending it synced", async () => {
+    mocks.bindings.mockResolvedValue([]);
+    const result = await syncProfile(database(), "customer-1", profile);
+    expect(result.state).toBe("not-connected");
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it("keeps the refusal's own words when the push fails", async () => {
+    mocks.bindings.mockResolvedValue([{ system: "crawlseo_site", value: "site-abc", note: null }]);
+    mocks.post.mockRejectedValue(new Error("CrawlSEO /context returned 400: Invalid audience"));
+    const result = await syncProfile(database(), "customer-1", profile);
+    expect(result).toMatchObject({ state: "failed", detail: "CrawlSEO /context returned 400: Invalid audience" });
+  });
+
+  it("never throws, so a failed sync cannot stop a site being built", async () => {
+    mocks.bindings.mockRejectedValue(new Error("D1 is down"));
+    await expect(syncProfile(database(), "customer-1", profile)).resolves.toBeDefined();
+  });
+});
