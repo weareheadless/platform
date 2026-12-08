@@ -27,6 +27,9 @@ const scrollToSection = async (page, selector, offset = 40) => {
 	assert.ok(top !== null, `section ${selector} exists`);
 	await page.evaluate((y) => window.scrollTo(0, Math.max(0, y)), top - offset);
 };
+// Inside a city stage the context is the city's scope or the home being read: the stage owns
+// the camera there while the page still says which city it is.
+const CITY = (slug) => `^(?:${slug}|scope-${slug}-.*|home-${slug}-.*)$`;
 const waitForCamera = async (page) => {
 	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving(), null, { timeout: 60000 });
 	await page.waitForTimeout(250);
@@ -83,7 +86,7 @@ try {
 
 			// Selecting a city travels the camera, and only that city's dots remain.
 			await scrollToSection(page, "#place-tulum", 30);
-			await page.waitForFunction(() => document.querySelector("[data-map-background]")?.dataset.context === "tulum", null, { timeout: 20000 });
+			await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector("[data-map-background]")?.dataset.context ?? ""), CITY("tulum"), { timeout: 20000 });
 			await waitForCamera(page);
 			const tulum = await camera(page);
 			const scoped = await page.evaluate(async () => {
@@ -95,7 +98,7 @@ try {
 
 			// A different city is a different place.
 			await scrollToSection(page, "#place-playa-del-carmen", 30);
-			await page.waitForFunction(() => document.querySelector("[data-map-background]")?.dataset.context === "playa-del-carmen", null, { timeout: 20000 });
+			await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector("[data-map-background]")?.dataset.context ?? ""), CITY("playa-del-carmen"), { timeout: 20000 });
 			await waitForCamera(page);
 			const playa = await camera(page);
 			assert.notDeepEqual(playa.center, tulum.center, "the camera actually travels between cities");
@@ -103,7 +106,7 @@ try {
 
 			// Scrolling back is the same place, not a new one.
 			await scrollToSection(page, "#place-tulum", 30);
-			await page.waitForFunction(() => document.querySelector("[data-map-background]")?.dataset.context === "tulum", null, { timeout: 20000 });
+			await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector("[data-map-background]")?.dataset.context ?? ""), CITY("tulum"), { timeout: 20000 });
 			await waitForCamera(page);
 			const back = await camera(page);
 			assert.ok(Math.abs(back.center.lng - tulum.center.lng) < 0.01 && Math.abs(back.center.lat - tulum.center.lat) < 0.01, "reverse scroll restores the city");

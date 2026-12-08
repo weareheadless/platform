@@ -272,130 +272,134 @@ const ssrHref = (slug: string) =>
 					data-focus={focusOf(row.center!, index % 2 ? 11.9 : 11.7, 46, index % 2 ? 8 : -8)}
 					data-scope-town={row.town.name}
 				>
-					<div class="ca-live-place__rail">
-						<header class="ca-live-place__head">
-							<p class="ca-eyebrow ca-mono ca-mono--ink">{String(index + 1).padStart(2, "0")} · {locale === "es" ? "Destino" : "Destination"}</p>
-						<h2 class="ca-live-place__title"><a href={localeHref(`/towns/${row.town.slug}`, locale)}>{row.town.name}</a></h2>
-						{row.town.place?.summary && <p class="ca-live-place__summary">{row.town.place.summary}</p>}
-						<dl class="ca-live-place__facts">
-							<div>
-								<dt>{locale === "es" ? "Casas" : "Homes"}</dt>
-								<dd class="ca-num">{formatNumber(row.town.listings.length, locale)}</dd>
-							</div>
-							<div>
-								<dt>{locale === "es" ? "Barrios" : "Neighbourhoods"}</dt>
-								<dd class="ca-num">{formatNumber(row.neighbourhoods.length, locale)}</dd>
-							</div>
-							<div>
-								<dt>{locale === "es" ? "Terminadas" : "Ready"}</dt>
-								<dd class="ca-num">{formatNumber(row.ready, locale)}</dd>
-							</div>
-							{row.floors.map((floor) => (
-								<div>
-									<dt>{locale === "es" ? "Desde" : "From"} · {floor.currency}</dt>
-									<dd class="ca-num">{formatMoney(floor.value, floor.currency, locale)}</dd>
-								</div>
-							))}
-						</dl>
-						{row.neighbourhoods.length > 0 && (
-							<ul class="ca-live-nbhds" role="list" data-nbhds>
-								{row.neighbourhoods.map((place, placeIndex) => (
-									<li class:list={[{ "is-extra": placeIndex >= 6 }]}>
-										<a href={`${localeHref("/listings", locale)}?town=${row.town.slug}&neighbourhood=${encodeURIComponent(place.name)}`} data-hood={place.name}>
-											{place.name}<span class="ca-mono ca-num">{place.n}</span>
-										</a>
-									</li>
-								))}
-								{row.neighbourhoods.length > 6 && (
-									<li class="ca-live-nbhds__more">
-										<button type="button" data-more-hoods aria-expanded="false">
-											+{row.neighbourhoods.length - 6}
-										</button>
-									</li>
-								)}
-							</ul>
-						)}
-						<div class="ca-live-place__links">
-							<a class="ca-btn ca-btn--ghost" href={localeHref(`/towns/${row.town.slug}`, locale)}>{locale === "es" ? "Guía de" : "Guide to"} {row.town.name}</a>
-							<a class="ca-mono ca-live-link" href={`${localeHref("/listings", locale)}?town=${row.town.slug}`}>
-								{locale === "es" ? `Ver las ${row.town.listings.length} propiedades` : `See all ${row.town.listings.length} properties`} ↗
-							</a>
+					<div class="ca-stage">
+						<div class="ca-stage__band" data-stage-band aria-hidden="true">
+							<span class="ca-mono ca-stage__band-note">{t.discovery.chooseHome}</span>
 						</div>
-					</header>
-						<div class="ca-live-place__panel" data-results-panel>
-							<div class="ca-results__bar" data-results-bar hidden>
-								<p class="ca-results__scope">
-									<span data-results-scope></span>
-									<span class="ca-mono ca-results__count" data-results-count></span>
-								</p>
-								<button type="button" class="ca-btn ca-btn--ghost" data-all-hoods hidden>{t.discovery.allHoods}</button>
-							</div>
-							<p class="ca-sr" data-results-live aria-live="polite"></p>
-							<div class="ca-inspector" data-inspector id={`inspect-${row.town.slug}`} hidden></div>
+						<div class="ca-stage__feed" data-feed>
+							<header class="ca-stage__overview" data-overview>
+								<p class="ca-eyebrow ca-mono ca-mono--ink">{String(index + 1).padStart(2, "0")} · {locale === "es" ? "Destino" : "Destination"}</p>
+								<h2 class="ca-live-place__title"><a href={localeHref(`/towns/${row.town.slug}`, locale)}>{row.town.name}</a></h2>
+								{row.town.place?.summary && <p class="ca-live-place__summary">{row.town.place.summary}</p>}
+								<dl class="ca-live-place__facts">
+									<div>
+										<dt>{locale === "es" ? "Casas" : "Homes"}</dt>
+										<dd class="ca-num">{formatNumber(row.town.listings.length, locale)}</dd>
+									</div>
+									<div>
+										<dt>{locale === "es" ? "Barrios" : "Neighbourhoods"}</dt>
+										<dd class="ca-num">{formatNumber(row.neighbourhoods.length, locale)}</dd>
+									</div>
+									<div>
+										<dt>{locale === "es" ? "Terminadas" : "Ready"}</dt>
+										<dd class="ca-num">{formatNumber(row.ready, locale)}</dd>
+									</div>
+									{row.floors.map((floor) => (
+										<div>
+											<dt>{locale === "es" ? "Desde" : "From"} · {floor.currency}</dt>
+											<dd class="ca-num">{formatMoney(floor.value, floor.currency, locale)}</dd>
+										</div>
+									))}
+								</dl>
+								{row.neighbourhoods.length > 0 && (
+									<ul class="ca-live-nbhds" role="list" data-nbhds>
+										{row.neighbourhoods.map((place, placeIndex) => (
+											<li class:list={[{ "is-extra": placeIndex >= 6 }]}>
+												<a href={`${localeHref("/listings", locale)}?town=${row.town.slug}&neighbourhood=${encodeURIComponent(place.name)}`} data-hood={place.name}>
+													{place.name}<span class="ca-mono ca-num">{place.n}</span>
+												</a>
+											</li>
+										))}
+										{row.neighbourhoods.length > 6 && (
+											<li class="ca-live-nbhds__more">
+												<button type="button" data-more-hoods aria-expanded="false">
+													+{row.neighbourhoods.length - 6}
+												</button>
+											</li>
+										)}
+									</ul>
+								)}
+								<div class="ca-results__bar" data-results-bar hidden>
+									<p class="ca-results__scope">
+										<span data-results-scope></span>
+										<span class="ca-mono ca-results__count" data-results-count></span>
+									</p>
+									<div class="ca-stage__bar-actions">
+										<button type="button" class="ca-btn ca-btn--ghost" data-overview-back hidden>{t.discovery.overview}</button>
+										<button type="button" class="ca-btn ca-btn--ghost" data-all-hoods hidden>{t.discovery.allHoods}</button>
+										<button type="button" class="ca-btn ca-btn--ghost" data-show-all hidden>{t.discovery.showAll}</button>
+									</div>
+								</div>
+								<p class="ca-sr" data-results-live aria-live="polite"></p>
+								<div class="ca-live-place__links">
+									<a class="ca-btn ca-btn--ghost" href={localeHref(`/towns/${row.town.slug}`, locale)}>{locale === "es" ? "Guía de" : "Guide to"} {row.town.name}</a>
+									<a class="ca-mono ca-live-link" href={`${localeHref("/listings", locale)}?town=${row.town.slug}`}>
+										{locale === "es" ? `Ver las ${row.town.listings.length} propiedades` : `See all ${row.town.listings.length} properties`} ↗
+									</a>
+								</div>
+							</header>
 							<div class="ca-live-place__homes" data-results data-view="cards">
 								{row.cards.map((listing) => <PropertyCard listing={listing} units={units} fx={fx} locale={locale} />)}
 							</div>
 							<button type="button" class="ca-results__more" data-results-more hidden></button>
+							{selection && selection.row.town.slug === row.town.slug && ssrInventory && (
+								<noscript>
+									<div class="ca-ssr" data-ssr-selection>
+										<p class="ca-mono ca-ssr__scope">
+											{selection.hood ?? `${t.discovery.scopeAll} ${row.town.name}`} · {ssrInventory.total} {t.discovery.homes}
+										</p>
+										{ssrProperty && (
+											<article class="ca-ssr__property">
+												<p class="ca-mono ca-ssr__where">
+													{[ssrProperty.neighbourhood, ssrProperty.town].filter(Boolean).join(" · ")}
+												</p>
+												<h3 class="ca-ssr__title">{ssrProperty.title}</h3>
+												{propertyListing && <Price listing={propertyListing} units={units} fx={fx} locale={locale} size="md" />}
+												<dl class="ca-ssr__facts">
+													{ssrProperty.facts.slice(0, 6).map((fact) => (
+														<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+													))}
+												</dl>
+												{ssrProperty.nearby?.items.length ? (
+													<section class="ca-ssr__nearby">
+														<p class="ca-mono ca-ssr__label">{t.discovery.nearby}</p>
+														<ol>
+															{ssrProperty.nearby.items.map((place) => (
+																<li>
+																	<span>{place.name ?? place.categoryLabel}</span>
+																	<span class="ca-mono">{place.name ? `${place.categoryLabel} · ` : ""}{place.distance}</span>
+																</li>
+															))}
+														</ol>
+														<p class="ca-mono ca-ssr__note">
+															{t.discovery.nearbyLimit} · {ssrProperty.nearby.distance ?? t.discovery.straightLine}
+															{ssrProperty.nearby.attribution ? ` · ${ssrProperty.nearby.attribution}` : ""}
+														</p>
+													</section>
+												) : (
+													<p class="ca-mono ca-ssr__note">{t.discovery.noNearby}</p>
+												)}
+												<p class="ca-ssr__foot">
+													<a class="ca-btn ca-btn--solid" href={ssrProperty.href}>{t.discovery.fullDetails} ↗</a>
+												</p>
+											</article>
+										)}
+										<ol class="ca-ssr__rows">
+											{ssrInventory.rows.map((card) => (
+												<li>
+													<a href={ssrHref(card.slug)}>
+														<span class="ca-ssr__row-name">{card.title}</span>
+														<span class="ca-mono">{card.place ?? t.discovery.noPlace}</span>
+														<span class="ca-mono">{card.price.display ?? t.common.statusUnknown}</span>
+													</a>
+												</li>
+											))}
+										</ol>
+									</div>
+								</noscript>
+							)}
 						</div>
-						{selection && selection.row.town.slug === row.town.slug && ssrInventory && (
-							<noscript>
-								<div class="ca-ssr" data-ssr-selection>
-									<p class="ca-mono ca-ssr__scope">
-										{selection.hood ?? `${t.discovery.scopeAll} ${row.town.name}`} · {ssrInventory.total} {t.discovery.homes}
-									</p>
-									{ssrProperty && (
-										<article class="ca-ssr__property">
-											<p class="ca-mono ca-ssr__where">
-												{[ssrProperty.neighbourhood, ssrProperty.town].filter(Boolean).join(" · ")}
-											</p>
-											<h3 class="ca-ssr__title">{ssrProperty.title}</h3>
-											{propertyListing && <Price listing={propertyListing} units={units} fx={fx} locale={locale} size="md" />}
-											<dl class="ca-ssr__facts">
-												{ssrProperty.facts.slice(0, 6).map((fact) => (
-													<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
-												))}
-											</dl>
-											{ssrProperty.nearby?.items.length ? (
-												<section class="ca-ssr__nearby">
-													<p class="ca-mono ca-ssr__label">{t.discovery.nearby}</p>
-													<ol>
-														{ssrProperty.nearby.items.map((place) => (
-															<li>
-																<span>{place.name ?? place.categoryLabel}</span>
-																<span class="ca-mono">{place.name ? `${place.categoryLabel} · ` : ""}{place.distance}</span>
-															</li>
-														))}
-													</ol>
-													<p class="ca-mono ca-ssr__note">
-														{t.discovery.nearbyLimit} · {ssrProperty.nearby.distance ?? t.discovery.straightLine}
-														{ssrProperty.nearby.attribution ? ` · ${ssrProperty.nearby.attribution}` : ""}
-													</p>
-												</section>
-											) : (
-												<p class="ca-mono ca-ssr__note">{t.discovery.noNearby}</p>
-											)}
-											<p class="ca-ssr__foot">
-												<a class="ca-btn ca-btn--solid" href={ssrProperty.href}>{t.discovery.fullDetails} ↗</a>
-											</p>
-										</article>
-									)}
-									<ol class="ca-ssr__rows">
-										{ssrInventory.rows.map((card) => (
-											<li>
-												<a href={ssrHref(card.slug)}>
-													<span class="ca-ssr__row-name">{card.title}</span>
-													<span class="ca-mono">{card.place ?? t.discovery.noPlace}</span>
-													<span class="ca-mono">{card.price.display ?? t.common.statusUnknown}</span>
-												</a>
-											</li>
-										))}
-									</ol>
-								</div>
-							</noscript>
-						)}
-					</div>
-					<div class="ca-live-place__ground" data-ground aria-hidden="true">
-						<span class="ca-mono ca-ground__hint">{t.discovery.chooseHome}</span>
+						<div class="ca-stage__ground" data-ground aria-hidden="true"></div>
 					</div>
 				</article>
 			))}

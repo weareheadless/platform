@@ -2,6 +2,11 @@
 
 ## Status
 
+Superseded by `ATLAS_SCROLL_DISCOVERY_IMPLEMENTATION_BRIEF.md` (implemented): the index
+and dossier are now one scrolling sequence, so reading a home selects it instead of replacing
+the index. The neighbourhood/POI data honesty, single camera owner and fallbacks below still
+hold; the layout and dossier parts describe the earlier revision.
+
 Implemented and verified locally. The neighbourhood is a compact index beside measured map
 ground; a home opens as a dossier in the same column; its photograph, name, row and pin are the
 primary action and only the labelled full-details link navigates; nearby places are named and

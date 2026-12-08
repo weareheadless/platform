@@ -218,14 +218,33 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				paint: { "text-color": PALETTE.ivory },
 			},
 			{
+				// A single ripple when the reading moves to another home: located, not decorated.
+				// It runs once per selection, so nothing animates while the reader is still.
+				id: "listing-ripple",
+				type: "circle",
+				source: "listings",
+				filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "focused"], 1]],
+				paint: { "circle-radius": 12, "circle-color": PALETTE.coral, "circle-opacity": 0 },
+			},
+			{
 				id: "listing-halo",
 				type: "circle",
 				source: "listings",
 				filter: ["!", ["has", "point_count"]],
 				paint: {
-					"circle-radius": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 13, ["boolean", ["feature-state", "hover"], false], 9, 0],
+					"circle-radius": [
+						"interpolate",
+						["linear"],
+						["zoom"],
+						12,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 14, ["boolean", ["feature-state", "hover"], false], 9, 0],
+						16,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 22, ["boolean", ["feature-state", "hover"], false], 9, 0],
+						18,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 30, ["boolean", ["feature-state", "hover"], false], 9, 0],
+					],
 					"circle-color": PALETTE.coral,
-					"circle-opacity": 0.18,
+					"circle-opacity": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 0.22, 0.18],
 				},
 			},
 			{
@@ -234,9 +253,21 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "listings",
 				filter: ["!", ["has", "point_count"]],
 				paint: {
-					"circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 3, 12, 3.6, 16, 5],
+					"circle-radius": [
+						"interpolate",
+						["linear"],
+						["zoom"],
+						6,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 5, 3],
+						12,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 6, 3.6],
+						16,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 9, 5],
+						18,
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 11, 5.4],
+					],
 					"circle-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, PALETTE.ink],
-					"circle-stroke-width": 1.4,
+					"circle-stroke-width": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1.4],
 					"circle-stroke-color": PALETTE.ivory,
 				},
 			},
@@ -245,10 +276,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				type: "circle",
 				source: "pois",
 				paint: {
-					"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 14, 3.4, 17, 4.6],
+					"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.6, 14, 4.6, 16, 7, 18, 8],
 					"circle-color": ["get", "color"],
-					"circle-opacity": 0.85,
-					"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 1.6, ["==", ["get", "well"], 1], 1, 0],
+					"circle-opacity": 0.92,
+					"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 2.4, ["==", ["get", "well"], 1], 1.2, 0],
 					"circle-stroke-color": PALETTE.ivory,
 				},
 			},
@@ -260,9 +291,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				type: "circle",
 				source: "pois",
 				paint: {
-					"circle-radius": 7,
+					"circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 7.5, 16, 10],
 					"circle-color": PALETTE.ivory,
-					"circle-stroke-width": 1.2,
+					"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 2.4, 1.6],
 					"circle-stroke-color": ["get", "color"],
 				},
 			},
@@ -270,7 +301,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				id: "poi-index-text",
 				type: "symbol",
 				source: "pois",
-				layout: { "text-field": ["to-string", ["get", "index"]], "text-font": mono, "text-size": 8, "text-allow-overlap": true },
+				layout: { "text-field": ["to-string", ["get", "index"]], "text-font": mono, "text-size": ["interpolate", ["linear"], ["zoom"], 12, 9, 16, 10.5], "text-allow-overlap": true },
 				paint: { "text-color": PALETTE.ink },
 			},
 			{
@@ -280,10 +311,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				layout: {
 					"text-field": ["get", "text"],
 					"text-font": mono,
-					"text-size": 10,
+					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 10.5, 17, 13],
 					"text-max-width": 9,
 					"text-variable-anchor": ["top", "bottom", "left", "right"],
-					"text-radial-offset": 1.1,
+					"text-radial-offset": 1.4,
 					"text-justify": "auto",
 					"text-padding": 3,
 					"text-allow-overlap": false,
@@ -291,7 +322,56 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				paint: {
 					"text-color": ["case", ["boolean", ["feature-state", "focused"], false], PALETTE.coral, PALETTE.ink],
 					"text-halo-color": PALETTE.ivory,
-					"text-halo-width": 1.6,
+					"text-halo-width": 2.1,
+				},
+			},
+			// The homes around the one being read: a few of them state their price, so the
+			// neighbourhood reads as a place people live rather than a scatter of dots. A
+			// collision hides one rather than stack two; the selected home's name wins.
+			{
+				id: "listing-price",
+				type: "symbol",
+				source: "listings",
+				minzoom: 13.2,
+				filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "near"], 1], ["!=", ["get", "focused"], 1], ["==", ["get", "priced"], 1]],
+				layout: {
+					"text-field": ["get", "price"],
+					"text-font": mono,
+					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 9.5, 16, 10.5],
+					"text-anchor": "top",
+					"text-offset": [0, 1.05],
+					"text-max-width": 8,
+					"text-allow-overlap": false,
+					"text-padding": 2,
+				},
+				paint: {
+					"text-color": "rgba(20,20,19,0.68)",
+					"text-halo-color": PALETTE.ivory,
+					"text-halo-width": 1.7,
+					// A price cut by the map's edge reads as a broken number; it keeps its dot.
+					"text-opacity": ["case", ["boolean", ["feature-state", "edge"], false], 0, 1],
+				},
+			},
+			// The home being read says which one it is, on the map, at close range. It is added
+			// last so its name keeps its place when a nearby label would collide with it.
+			{
+				id: "listing-name",
+				type: "symbol",
+				source: "listings",
+				filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "focused"], 1]],
+				layout: {
+					"text-field": ["get", "title"],
+					"text-font": mono,
+					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 13],
+					"text-anchor": "top",
+					"text-offset": [0, 1.5],
+					"text-max-width": 10,
+					"text-allow-overlap": false,
+				},
+				paint: {
+					"text-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, "rgba(20,20,19,0)"],
+					"text-halo-color": PALETTE.ivory,
+					"text-halo-width": 1.8,
 				},
 			},
 		],
@@ -318,6 +398,7 @@ function listingsGeoJson(payload: MapPayload) {
 				neighbourhood: point[8] || null,
 				priced: point[2] !== null ? 1 : 0,
 				focused: 0,
+				near: 0,
 			},
 			geometry: { type: "Point", coordinates: [point[0], point[1]] },
 		})),
@@ -532,6 +613,28 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			});
 	}
 
+	root.addEventListener("atlas:map-point", (event: any) => {
+		const detail = event.detail ?? {};
+		if (typeof detail.x !== "number" || typeof detail.y !== "number") return;
+		const canvas = map.getCanvas().getBoundingClientRect();
+		const x = detail.x - canvas.left;
+		const y = detail.y - canvas.top;
+		// The nearest rendered pin within a finger's width. A point query on a circle layer
+		// can return features whose boxes merely cross the cursor, so compare centres instead.
+		let best: any = null;
+		let distance = 14;
+		for (const feature of map.queryRenderedFeatures({ layers: ["listing-dot"] })) {
+			const [lng, lat] = feature.geometry.coordinates;
+			const projected = map.project([lng, lat]);
+			const d = Math.hypot(projected.x - x, projected.y - y);
+			if (d <= distance) {
+				distance = d;
+				best = feature;
+			}
+		}
+		if (!best) return;
+		window.dispatchEvent(new CustomEvent("atlas:select-property", { detail: { slug: String(best.properties.slug) } }));
+	});
 	root.addEventListener("atlas:filter", (event: any) => {
 		const category = event.detail?.category ?? null;
 		if (!map.getLayer("pois")) return;
@@ -556,8 +659,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			const chosen = ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]];
 			map.setPaintProperty("listing-cluster", "circle-opacity", 0.3);
 			map.setPaintProperty("listing-cluster-count", "text-opacity", 0.72);
-			map.setPaintProperty("listing-dot", "circle-opacity", ["case", chosen, 0.95, 0.45]);
-			map.setPaintProperty("listing-dot", "circle-stroke-width", ["case", chosen, 1.8, 1]);
+			// The homes around the one being read are part of the picture, not inventory: the
+			// ones that state a price read a little stronger than the rest.
+			map.setPaintProperty("listing-dot", "circle-opacity", ["case", chosen, 0.95, ["==", ["get", "near"], 1], 0.8, 0.5]);
+			map.setPaintProperty("listing-dot", "circle-stroke-width", ["case", chosen, 1.8, ["==", ["get", "near"], 1], 1.4, 1]);
 			map.setPaintProperty("listing-halo", "circle-opacity", ["case", chosen, 0.3, 0.12]);
 		};
 		if (map.loaded()) soften();
@@ -641,10 +746,69 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			if (duration === 0) map.jumpTo(target);
 			else map.easeTo({ ...target, duration, easing });
 		});
+		// One ripple when the reading moves to another home: a two-second placement cue, not a
+		// loop. Reduced motion gets the coral pin and no movement at all.
+		let rippleFrame = 0;
+		let lastSelected: string | null = null;
+		// A price label cut by the map's edge reads as a broken number. Each one is measured
+	// against the ground the page actually shows (the band on a phone, the whole figure
+	// elsewhere); a label that would not fit keeps its dot and says nothing.
+	let nearLabels: { id: number; lng: number; lat: number }[] = [];
+	const labelEdges = new Map<number, boolean>();
+	let edgeFrame = 0;
+	const markLabelEdges = () => {
+		edgeFrame = 0;
+		const canvas = map.getCanvas().getBoundingClientRect();
+		let area = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+		if (phone) {
+			const band = document.querySelector("[data-stage-band]");
+			if (band) {
+				const rect = band.getBoundingClientRect();
+				area = { x: 0, y: rect.top - canvas.top, width: rect.width, height: rect.height };
+			}
+		}
+		const margin = 58;
+		for (const label of nearLabels) {
+			const point = map.project([label.lng, label.lat]);
+			const cut =
+				point.x < margin ||
+				point.x > area.width - margin ||
+				point.y < area.y + 8 ||
+				point.y > area.y + area.height - 26;
+			if (labelEdges.get(label.id) === cut) continue;
+			labelEdges.set(label.id, cut);
+			map.setFeatureState({ source: "listings", id: label.id }, { edge: cut });
+		}
+	};
+	const scheduleLabelEdges = () => {
+		if (edgeFrame) return;
+		edgeFrame = requestAnimationFrame(markLabelEdges);
+	};
+	map.on("move", scheduleLabelEdges);
+	map.on("resize", scheduleLabelEdges);
+
+	const ripple = () => {
+			if (reduced) return;
+			cancelAnimationFrame(rippleFrame);
+			const start = performance.now();
+			const step = (now: number) => {
+				const t = Math.min(1, (now - start) / 900);
+				const eased = 1 - Math.pow(1 - t, 2);
+				map.setPaintProperty("listing-ripple", "circle-radius", 12 + eased * 30);
+				map.setPaintProperty("listing-ripple", "circle-opacity", 0.3 * (1 - eased));
+				if (t < 1) rippleFrame = requestAnimationFrame(step);
+			};
+			rippleFrame = requestAnimationFrame(step);
+		};
+		const stopRipple = () => {
+			cancelAnimationFrame(rippleFrame);
+			if (map.getLayer("listing-ripple")) map.setPaintProperty("listing-ripple", "circle-opacity", 0);
+		};
 		root.addEventListener("atlas:background-scope", (event: any) => {
 			const allowed = event.detail?.slugs ? new Set<string>(event.detail.slugs) : null;
 			const town = event.detail?.town ?? null;
 			const neighbourhood = event.detail?.neighbourhood ?? null;
+			const selected = event.detail?.selected ?? null;
 			const data = listingsGeoJson(payload);
 			data.features = data.features.filter(
 				(feature) =>
@@ -652,8 +816,38 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 					(!town || feature.properties.town === town) &&
 					(!neighbourhood || feature.properties.neighbourhood === neighbourhood),
 			);
-			for (const feature of data.features) feature.properties.focused = feature.properties.slug === event.detail?.selected ? 1 : 0;
+			for (const feature of data.features) feature.properties.focused = feature.properties.slug === selected ? 1 : 0;
+			// The homes around the one being read: the nearest priced ones speak for the
+			// neighbourhood. Straight-line metres, the same meaning as the nearby list.
+			const focus = data.features.find((feature) => feature.properties.focused === 1);
+			if (focus) {
+				const [fx, fy] = focus.geometry.coordinates;
+				// Only a home with a published price has something to say on the map; the rest
+				// keep their dot. Six at most, so the labels stay a context, not a listing.
+				const around = data.features
+					.filter((feature) => feature.properties.focused !== 1 && feature.properties.priced === 1)
+					.map((feature) => {
+						const [x, y] = feature.geometry.coordinates;
+						const metres = Math.hypot((x - fx) * 111320 * Math.cos((fy * Math.PI) / 180), (y - fy) * 110574);
+						return { feature, metres };
+					})
+					.filter((entry) => entry.metres <= 2000)
+					.sort((a, b) => a.metres - b.metres)
+					.slice(0, 6);
+				for (const entry of around) entry.feature.properties.near = 1;
+				nearLabels = around.map((entry) => ({
+					id: Number(entry.feature.id),
+					lng: entry.feature.geometry.coordinates[0],
+					lat: entry.feature.geometry.coordinates[1],
+				}));
+			} else {
+				nearLabels = [];
+			}
 			map.getSource("listings")?.setData(data);
+			scheduleLabelEdges();
+			if (selected && selected !== lastSelected) ripple();
+			if (!selected) stopRipple();
+			lastSelected = selected;
 			hideInfo();
 		});
 		// The places around the selected property. They arrive only after a selection and are

@@ -204,6 +204,8 @@ export function initMapBackground() {
 	window.addEventListener("scroll", engage, { passive: true });
 	window.addEventListener("pointerdown", engage, { passive: true });
 	window.addEventListener("keydown", engage);
+	// A phone browses inside the stage's own feed: that scroll is engagement too.
+	window.addEventListener("atlas:engage", engage);
 	if (window.scrollY > 4) void start();
 
 	const cleanup = () => {
@@ -214,6 +216,7 @@ export function initMapBackground() {
 		window.removeEventListener("scroll", onScroll);
 		window.removeEventListener("resize", onResize);
 		window.removeEventListener("atlas:discovery", onDiscovery);
+		window.removeEventListener("atlas:engage", engage);
 		reduced.removeEventListener("change", onPreference);
 		if (frame) cancelAnimationFrame(frame);
 	};

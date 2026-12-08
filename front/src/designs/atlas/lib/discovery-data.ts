@@ -34,6 +34,7 @@ export type DiscoveryFocus = {
 	zoom?: number;
 	pitch?: number;
 	bearing?: number;
+	padding?: { top: number; right: number; bottom: number; left: number };
 };
 
 export type DiscoveryPhoto = { src: string; srcset?: string; sizes?: string; alt: string };
@@ -333,6 +334,16 @@ function boundsOf(rows: Listing[]): [[number, number], [number, number]] | null 
 	];
 }
 
+/** The midpoint of the published coordinates: where the inventory actually is, not a guess. */
+function centreOf(rows: Listing[]): [number, number] | null {
+	const pinned = rows.filter((listing) => listing.lat !== null && listing.lng !== null);
+	if (!pinned.length) return null;
+	return [
+		pinned.reduce((sum, listing) => sum + listing.lng!, 0) / pinned.length,
+		pinned.reduce((sum, listing) => sum + listing.lat!, 0) / pinned.length,
+	];
+}
+
 /**
  * The places the homepage can frame without another request: each city, and each exact
  * neighbourhood inside it, at the bounds of its own published coordinates.
@@ -340,19 +351,21 @@ function boundsOf(rows: Listing[]): [[number, number], [number, number]] | null 
 export function discoveryBootstrap(towns: { slug: string; name: string; listings: Listing[] }[]): DiscoveryTown[] {
 	return towns.map((town) => {
 		const bounds = boundsOf(town.listings);
+		const center = centreOf(town.listings);
 		const names = [...new Set(town.listings.map((listing) => listing.neighbourhood).filter((name): name is string => Boolean(name)))];
 		return {
 			slug: town.slug,
 			name: town.name,
-			focus: bounds ? { bounds, pitch: 48 } : {},
+			focus: bounds ? { bounds, center: center ?? undefined, pitch: 48 } : {},
 			neighbourhoods: names
 				.map((name) => {
 					const rows = town.listings.filter((listing) => listing.neighbourhood === name);
 					const hoodBounds = boundsOf(rows);
+					const hoodCenter = centreOf(rows);
 					return {
 						name,
 						n: rows.length,
-						focus: hoodBounds ? { bounds: hoodBounds, pitch: 50 } : {},
+						focus: hoodBounds ? { bounds: hoodBounds, center: hoodCenter ?? undefined, pitch: 50 } : {},
 					};
 				})
 				.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),

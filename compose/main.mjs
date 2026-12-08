@@ -7,6 +7,7 @@
  */
 import Engine from "./engine/entry.mjs";
 import front from "./front/entry.mjs";
+import { atlasAssets } from "./atlas.mjs";
 
 // Durable Object classes and anything else the engine exports.
 export * from "./engine/entry.mjs";
@@ -27,6 +28,10 @@ function stamp(response, env) {
 export default class SiteWorker extends Engine {
 	async fetch(request) {
 		const { pathname } = new URL(request.url);
+		// A design's shared assets belong to the site's Worker, not the platform's front door:
+		// this route ships with the engine release, so a dispatcher deploy can't drop it.
+		const shared = await atlasAssets(request, this.env);
+		if (shared) return shared;
 		// The contract is called in process only.
 		if (pathname.startsWith(CONTRACT)) return new Response("Not found", { status: 404 });
 		if (ENGINE_PATHS.some((prefix) => pathname.startsWith(prefix))) return stamp(await super.fetch(request), this.env);

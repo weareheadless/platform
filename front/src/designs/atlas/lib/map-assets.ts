@@ -3,7 +3,10 @@
  *
  * The tiles, the MapLibre bundle, the glyphs and the sprites are identical for every page and
  * every site that uses this design, so they are not part of a site's build: the pack names one
- * content-addressed path and the deployment maps `/atlas-map/` to one shared bucket. The hash
+ * content-addressed path, and the site's own Worker serves it from the bucket bound as
+ * `ATLAS_MAP` (compose/atlas.mjs, shipped with the engine release). The binding is shell
+ * configuration — one bucket, the same path, no per-site flag — and the route is the site's, so
+ * a platform deploy of the shared dispatcher cannot drop it. The hash
  * in the path comes from `map-assets.json`, which `front/scripts/atlas-map/manifest.mjs`
  * writes from the files themselves, so a changed file is a new path and a cached page can
  * never mix two versions of the set. Everything under the base is served
