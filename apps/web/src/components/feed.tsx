@@ -2,33 +2,25 @@ import Link from "next/link";
 
 import { rateFindingAction } from "@/app/c/[customerId]/site/[siteId]/feed-actions";
 import { AdvancedToggle } from "@/components/advanced-toggle";
+import { DecisionHero, decisionTarget } from "@/components/decision-hero";
+import { DecisionQueue } from "@/components/decision-queue";
 import { Icon } from "@/components/icon";
-import { FEED_FILTERS, type FeedEntry, type FeedFilter, type WeeklyStory } from "@/lib/feed";
+import { PulseBar } from "@/components/pulse-bar";
+import { type FeedEntry, type FeedFilter } from "@/lib/feed";
+import { entryIcon } from "@/lib/feed-icon";
+import type { Item } from "@/lib/content";
+import type { OpportunityCounts } from "@/lib/crawlseo";
 import type { MattersPanel } from "@/lib/ratings";
-import { dayLabel, plural } from "@/lib/plain";
+import { dayLabel, laneName } from "@/lib/plain";
 
 /**
- * The owner's home: one stream of everything happening, newest first, with the week in one
- * paragraph, the decisions pinned on top, and the filters that name what they want to see.
- * Every card is a preview, a why, what happens, and the plain buttons to act. Raw data lives
- * behind the Advanced switch.
+ * The owner's home: one decision, then what came out of the machine.
+ *
+ * It used to open with a full-width paper panel holding three complete cards — the brightest
+ * object on the screen and the hardest thing to read. The decision now has one card, one
+ * reason, one action; the two after it are rows; the numbers are a single line; and the output
+ * sits underneath as itself, with real pictures and a newsletter that reads like an email.
  */
-
-const SOURCE_ICON: Record<FeedEntry["source"], string> = {
-  item: "social",
-  research: "spark",
-  message: "inbox",
-  publish: "check",
-  numbers: "pulse",
-};
-
-function entryIcon(entry: FeedEntry): string {
-  if (entry.source === "item") {
-    const kind = entry.preview.kind;
-    return kind === "newsletter" ? "newsletter" : kind === "article" ? "articles" : kind === "page-change" ? "website" : "social";
-  }
-  return SOURCE_ICON[entry.source];
-}
 
 function EntryPreview({ entry }: { entry: FeedEntry }) {
   const preview = entry.preview;
@@ -52,7 +44,12 @@ function EntryPreview({ entry }: { entry: FeedEntry }) {
     );
   }
   if (preview.kind === "newsletter") {
-    return <p className="feed-lines">Ready to send to your subscribers from HubSpot.</p>;
+    return (
+      <div className="feed-mail">
+        <span className="feed-mail-to">To your subscribers</span>
+        <p>Written and laid out in HubSpot. Open it, read it properly, then send it.</p>
+      </div>
+    );
   }
   if (preview.kind === "page-change") {
     return (
@@ -85,15 +82,15 @@ function EntryPreview({ entry }: { entry: FeedEntry }) {
     );
   }
   if (preview.kind === "publish") {
-    return <p className="feed-lines">On your website: {preview.collection}.</p>;
+    return preview.collection ? <p className="feed-lines">On your website: {preview.collection}.</p> : null;
   }
   if (preview.kind === "numbers") {
     return (
       <p className="feed-lines">
-        Position #{preview.position != null ? Math.round(preview.position) : "—"}
-        {preview.previousPosition != null && preview.position != null ? ` (was #${Math.round(preview.previousPosition)})` : ""} · seen{" "}
-        {(preview.impressions ?? 0).toLocaleString("en-GB")} times
-        {preview.clicks ? ` · ${preview.clicks.toLocaleString("en-GB")} clicked` : ""}
+        {preview.position != null ? `Position #${Math.round(preview.position)}` : "Position unavailable"}
+        {preview.previousPosition != null && preview.position != null ? ` (was #${Math.round(preview.previousPosition)})` : ""} ·{" "}
+        {preview.impressions == null ? "Impressions not recorded" : `Seen ${preview.impressions.toLocaleString("en-GB")} times`}
+        {preview.clicks != null ? ` · ${preview.clicks.toLocaleString("en-GB")} clicked` : ""}
       </p>
     );
   }
@@ -126,7 +123,19 @@ function RatingForm({ entry, customerId, siteId }: { entry: FeedEntry; customerI
   );
 }
 
-function FeedCard({ entry, customerId, siteId, advanced }: { entry: FeedEntry; customerId: string; siteId: string | null; advanced: boolean }) {
+function FeedCard({
+  entry,
+  customerId,
+  siteId,
+  advanced,
+  showRating,
+}: {
+  entry: FeedEntry;
+  customerId: string;
+  siteId: string | null;
+  advanced: boolean;
+  showRating: boolean;
+}) {
   return (
     <li className="feed-item" data-source={entry.source} data-needs={entry.needsYou ? "true" : undefined}>
       <span className="feed-icon" data-source={entry.source}>
@@ -146,7 +155,7 @@ function FeedCard({ entry, customerId, siteId, advanced }: { entry: FeedEntry; c
         ) : null}
         {entry.what ? (
           <p className="feed-what">
-            <span className="feed-why-label">If you act</span> {entry.what}
+            <span className="feed-why-label">Next</span> {entry.what}
           </p>
         ) : null}
 
@@ -171,7 +180,9 @@ function FeedCard({ entry, customerId, siteId, advanced }: { entry: FeedEntry; c
           </div>
         ) : null}
 
-        {entry.source === "research" && siteId ? <RatingForm entry={entry} customerId={customerId} siteId={siteId} /> : null}
+        {showRating && entry.source === "research" && siteId ? (
+          <RatingForm entry={entry} customerId={customerId} siteId={siteId} />
+        ) : null}
 
         {advanced && entry.advanced.length ? (
           <details className="tech feed-advanced" open>
@@ -235,6 +246,88 @@ const EMPTY: Record<FeedFilter, string> = {
   numbers: "No search numbers yet. They appear once your pages have been seen on Google.",
 };
 
+/**
+ * The output strip. A dashboard shows what the machine made, as itself: a social post keeps
+ * its picture, a newsletter reads like an email, an article keeps its opening. Three things,
+ * not a second feed.
+ */
+function ShowcaseCard({ item, base, wide }: { item: Item; base: string; wide?: boolean }) {
+  const published = item.state === "published";
+  const href = item.kind === "newsletter" ? item.actionUrl : item.linkUrl;
+  const label = item.kind === "newsletter" ? "Open in HubSpot" : item.kind === "article" ? "Read it" : "See it";
+  const excerpt = (item.body ?? "").trim().replace(/\s+/g, " ").slice(0, 220);
+  if (item.kind === "newsletter") {
+    return (
+      <article className="showcase showcase-mail">
+        <header className="showcase-mail-head">
+          <span className="showcase-kicker">Newsletter</span>
+          <span className="showcase-date">{published ? dayLabel(item.happenedAt) : "Draft"}</span>
+        </header>
+        <h3>{item.title ?? "Untitled newsletter"}</h3>
+        <p className="showcase-mail-line">
+          Written and laid out in HubSpot. Open it, read it properly, then send it to your subscribers.
+        </p>
+        <div className="showcase-mail-foot">
+          {href ? <a className="btn btn-small" href={href} target="_blank" rel="noreferrer">{label}<span className="btn-arrow"><Icon name="arrow" size={12} /></span></a> : null}
+          <Link className="quiet-link" href={`${base}/content?view=${published ? "published" : "waiting"}&lane=newsletter`}>All newsletters ↗</Link>
+        </div>
+      </article>
+    );
+  }
+  const inner = (
+    <>
+      {item.mediaUrl ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.mediaUrl} alt="" loading="lazy" />
+          <span className="showcase-scrim" aria-hidden="true" />
+        </>
+      ) : null}
+      <span className="showcase-body">
+        <span className="showcase-kicker">{laneName(item.laneId)} · {published ? "Published" : "Ready"}</span>
+        <strong>{item.title ?? laneName(item.laneId)}</strong>
+        {!item.mediaUrl && excerpt ? <span className="showcase-excerpt">{excerpt}</span> : null}
+        <span className="showcase-open">{href ? label : "Open in Posts"} <span aria-hidden="true">↗</span></span>
+      </span>
+    </>
+  );
+  return (
+    <Link
+      className={`showcase ${item.mediaUrl ? "showcase-picture" : "showcase-type"}${wide ? " showcase-wide" : ""}`}
+      href={href ?? `${base}/content?view=${published ? "published" : "next"}`}
+      target={href ? "_blank" : undefined}
+      rel={href ? "noreferrer" : undefined}
+    >
+      {inner}
+    </Link>
+  );
+}
+
+/** One line of history: what happened, why, when, and where it leads. */
+function ActivityRow({ entry, base }: { entry: FeedEntry; base: string }) {
+  const target = decisionTarget(entry, base);
+  return (
+    <li>
+      <Link
+        className="activity-row"
+        href={target.href}
+        target={target.external ? "_blank" : undefined}
+        rel={target.external ? "noreferrer" : undefined}
+      >
+        <span className="activity-icon" aria-hidden="true">
+          <Icon name={entryIcon(entry)} size={15} />
+        </span>
+        <span className="activity-main">
+          <span className="activity-title">{entry.title}</span>
+          {entry.why ? <span className="activity-why">{entry.why}</span> : null}
+        </span>
+        <span className="activity-when">{entry.at ? dayLabel(entry.at) : ""}</span>
+        <span className="activity-chevron" aria-hidden="true">›</span>
+      </Link>
+    </li>
+  );
+}
+
 export function FeedView({
   customerId,
   siteId,
@@ -243,12 +336,15 @@ export function FeedView({
   pinned,
   stream,
   needsCount,
-  story,
   matters,
   advanced,
   researchNotConfigured,
   crawlseoError,
   briefsSkipped,
+  items,
+  publishedTotal,
+  board,
+  pulse,
 }: {
   customerId: string;
   siteId: string | null;
@@ -257,77 +353,159 @@ export function FeedView({
   pinned: FeedEntry[];
   stream: FeedEntry[];
   needsCount: number;
-  story: WeeklyStory;
   matters: MattersPanel;
   advanced: boolean;
   researchNotConfigured: boolean;
   crawlseoError: string | null;
   briefsSkipped: number;
+  items: Item[];
+  publishedTotal: number;
+  board: OpportunityCounts | null;
+  pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null;
 }) {
-  const href = (next: FeedFilter) => (next === "all" ? basePath : `${basePath}?filter=${next}`);
   const total = pinned.length + stream.length;
+  const base = `/c/${customerId}`;
+  const open = board ? (board.byStatus.detected ?? 0) + (board.byStatus.accepted ?? 0) + (board.byStatus.in_progress ?? 0) : null;
+  const ready = board?.ready ?? null;
+  // A real picture is the strongest preview, so it leads the strip; the rest keep their order.
+  const publishedItems = items
+    .filter((item) => item.state === "published")
+    .sort((a, b) => Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl)));
+  const hero = filter === "all" ? pinned[0] : undefined;
+  const queue = filter === "all" ? pinned.slice(1, 3) : [];
+  const activity = filter === "all" ? stream.slice(0, 6) : [];
 
   return (
     <>
-      <section className="hero hero-small feed-head">
-        <h1 className="display-sm">Your feed</h1>
-        <AdvancedToggle initial={advanced} />
-      </section>
+      <header className="head today-heading">
+        <h1>Today</h1>
+        <p className="meta today-status">
+          {needsCount ? `${needsCount} ${needsCount === 1 ? "thing needs" : "things need"} you` : "Nothing needs you"}
+          {total > needsCount ? ` · ${total - needsCount} ${total - needsCount === 1 ? "update" : "updates"}` : ""}
+        </p>
+      </header>
 
-      <p className="story">{story.text}</p>
-
-      <nav className="chips feed-filters" aria-label="Show">
-        {FEED_FILTERS.map((entry) => (
-          <Link key={entry.id} href={href(entry.id)} aria-current={entry.id === filter ? "page" : undefined}>
-            {entry.label}
-            {entry.id === "needs" && needsCount ? <span className="tab-count">{needsCount}</span> : null}
-          </Link>
-        ))}
-      </nav>
+      {filter !== "all" ? (
+        <p className="filter-note">
+          Showing one part of the feed. <Link href={basePath}>See everything</Link>
+        </p>
+      ) : null}
 
       {crawlseoError ? (
-        <p className="heads-up">We couldn't load your website ideas just now. Try again in a minute.</p>
+        <p className="heads-up">We couldn&apos;t load your website ideas just now. Try again in a minute.</p>
       ) : null}
       {filter === "research" && researchNotConfigured ? (
-        <p className="empty">Research isn't connected for this site yet. When it is, findings appear here.</p>
+        <p className="empty">Research isn&apos;t connected for this site yet. When it is, findings appear here.</p>
       ) : null}
 
-      {pinned.length ? (
-        <section className="block feed-pinned">
-          <header className="block-head">
-            <h2>Needs you</h2>
-            <p>{plural(pinned.length, "decision", "decisions")}, most important first.</p>
-          </header>
-          <ol className="feed">
-            {pinned.map((entry) => (
-              <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} advanced={advanced} />
-            ))}
-          </ol>
-        </section>
-      ) : null}
+      {filter === "all" ? (
+        <>
+          <PulseBar
+            base={base}
+            open={open}
+            ready={ready}
+            clicks={pulse ? pulse.clicks : null}
+            sessions={pulse ? pulse.sessions : null}
+            published={publishedTotal}
+          />
 
-      <Matters panel={matters} />
+          {hero ? (
+            <DecisionHero entry={hero} base={base} />
+          ) : (
+            <section className="today-clear">
+              <h2>Nothing waiting on you.</h2>
+              <p>The next decision appears here.</p>
+              <Link href={`${base}/seo`}>Review SEO recommendations ↗</Link>
+            </section>
+          )}
 
-      {stream.length ? (
-        <section className="block">
-          {filter === "all" && pinned.length ? (
-            <header className="block-head">
-              <h2>Everything else</h2>
-            </header>
+          <DecisionQueue entries={queue} total={pinned.length} shown={1 + queue.length} base={base} />
+
+          {publishedItems.length ? (
+            <section className="showcase-block" aria-labelledby="showcase-published">
+              <header className="block-head showcase-head">
+                <h2 id="showcase-published">Went out</h2>
+                <Link href={`${base}/content?view=published`}>All posts ↗</Link>
+              </header>
+              <div className="showcase-grid">
+                {publishedItems.slice(0, 3).map((item, index) => (
+                  <ShowcaseCard key={item.id} item={item} base={base} wide={index === 0 && Boolean(item.mediaUrl)} />
+                ))}
+              </div>
+            </section>
           ) : null}
-          <ol className="feed">
-            {stream.map((entry) => (
-              <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} advanced={advanced} />
-            ))}
-          </ol>
-        </section>
-      ) : null}
 
-      {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}
+          {activity.length ? (
+            <section className="activity-block" aria-labelledby="activity-title">
+              <header className="block-head showcase-head">
+                <h2 id="activity-title">Activity</h2>
+                <Link href={`${basePath}?filter=all`}>See all ↗</Link>
+              </header>
+              <ul className="activity-list">
+                {activity.map((entry) => (
+                  <ActivityRow key={entry.id} entry={entry} base={base} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-      {advanced && briefsSkipped ? (
-        <p className="note">Advanced: {briefsSkipped} more {briefsSkipped === 1 ? "idea was" : "ideas were"} not briefed this load; their queries are not shown.</p>
-      ) : null}
+          {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}
+
+          <Matters panel={matters} />
+
+          {advanced && briefsSkipped ? (
+            <p className="note">
+              Advanced: {briefsSkipped} more {briefsSkipped === 1 ? "idea was" : "ideas were"} not briefed this load; their queries are not shown.
+            </p>
+          ) : null}
+
+          <div className="feed-foot">
+            <AdvancedToggle initial={advanced} />
+          </div>
+        </>
+      ) : (
+        <>
+          {pinned.length ? (
+            <section className="block">
+              <header className="block-head">
+                <h2>Needs you</h2>
+                <p>
+                  {pinned.length} {pinned.length === 1 ? "decision" : "decisions"} to review
+                </p>
+              </header>
+              <ol className="feed">
+                {pinned.map((entry) => (
+                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} advanced={advanced} showRating />
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {stream.length ? (
+            <section className="block">
+              <ol className="feed">
+                {stream.map((entry) => (
+                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} advanced={advanced} showRating />
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}
+
+          <Matters panel={matters} />
+
+          {advanced && briefsSkipped ? (
+            <p className="note">
+              Advanced: {briefsSkipped} more {briefsSkipped === 1 ? "idea was" : "ideas were"} not briefed this load; their queries are not shown.
+            </p>
+          ) : null}
+
+          <div className="feed-foot">
+            <AdvancedToggle initial={advanced} />
+          </div>
+        </>
+      )}
     </>
   );
 }

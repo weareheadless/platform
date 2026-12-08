@@ -5,7 +5,7 @@ import type { OpportunityRow } from "./crawlseo";
 import type { D1Database } from "./d1";
 import { first } from "./db";
 import { llmSession } from "./llm";
-import { STATE_COPY, dayLabel, laneName, plainReason } from "./plain";
+import { STATE_COPY, dayLabel, ideaEvidence, ideaStatus, laneName, plainReason } from "./plain";
 import { RESEARCH_TYPE_LABEL, type ResearchFinding } from "./research";
 import type { Rating, RatingRow } from "./ratings";
 import type { PublishEvent } from "./site-publish";
@@ -59,6 +59,9 @@ export type FeedPreview = {
 
 export type FeedAction = { label: string; href: string; external?: boolean; variant?: "primary" | "quiet" };
 
+/** One fact a decision can show, with the source that recorded it. */
+export type FeedProof = { value: string; label: string; source?: string };
+
 export type FeedEntry = {
   id: string;
   source: "item" | "research" | "message" | "publish" | "numbers";
@@ -71,8 +74,12 @@ export type FeedEntry = {
   /** Which filters show it. "all" is on everything. */
   filters: FeedFilter[];
   title: string;
+  /** Lane · state · day, or SEO · evidence · status: the one line above the title. */
+  eyebrow?: string;
   why: string | null;
   what: string | null;
+  /** Up to three measured facts. Never a fabricated metric. */
+  proof?: FeedProof[];
   preview: FeedPreview;
   actions: FeedAction[];
   advanced: { label: string; value: string }[];
@@ -194,6 +201,9 @@ function itemEntry(item: Item, customerId: string): FeedEntry {
     impact: needsYou ? itemImpact(item) : 0,
     filters: published ? ["published", "all"] : needsYou ? ["needs", "all"] : ["all"],
     title: itemTitle(item),
+    eyebrow: [laneName(item.laneId), state.label, item.happenedAt ? dayLabel(item.happenedAt) : null]
+      .filter(Boolean)
+      .join(" · "),
     why: reason.lines.join(" ") || (published ? `Went out ${dayLabel(item.happenedAt)}.` : null),
     what: needsYou ? WHAT_HAPPENS[item.kind] ?? null : null,
     preview: itemPreview(item),
@@ -215,6 +225,23 @@ function totalImpressions(brief: WorkBrief | undefined): number {
   return (brief?.pageQueries ?? []).reduce((sum, query) => sum + query.impressions, 0);
 }
 
+function totalClicks(brief: WorkBrief | undefined): number {
+  return (brief?.pageQueries ?? []).reduce((sum, query) => sum + query.clicks, 0);
+}
+
+/** The three facts a search decision stands on, in the order the owner reads them. */
+function searchProof(brief: WorkBrief | undefined): FeedProof[] {
+  const impressions = totalImpressions(brief);
+  const clicks = totalClicks(brief);
+  const position = averagePosition(brief?.pageQueries ?? []);
+  const window = brief?.pageQueryWindowDays ? `Google · last ${brief.pageQueryWindowDays} days` : "Google Search Console";
+  return [
+    ...(impressions > 0 ? [{ value: number(impressions), label: "impressions", source: window }] : []),
+    ...(clicks > 0 ? [{ value: number(clicks), label: "clicks", source: window }] : []),
+    ...(position != null ? [{ value: `#${Math.round(position)}`, label: "position", source: window }] : []),
+  ].slice(0, 3);
+}
+
 function averagePosition(queries: PageQuery[]): number | null {
   const weighted = queries.filter((query) => query.position != null && query.impressions > 0);
   if (!weighted.length) return null;
@@ -227,8 +254,9 @@ function opportunityWhy(opportunity: OpportunityRow, brief: WorkBrief | undefine
   const impressions = totalImpressions(brief);
   const position = averagePosition(brief?.pageQueries ?? []);
   const action = brief?.action ?? opportunity.action ?? opportunity.title;
+  // With a measurement, the reason is the measurement; the action is what the CTA does.
   if (impressions > 0 && position != null) {
-    return `Seen ${number(impressions)} times in Google and you're usually #${Math.round(position)}. ${action}`;
+    return `Seen ${number(impressions)} times in Google and you're usually #${Math.round(position)}.`;
   }
   return action;
 }
@@ -244,12 +272,16 @@ function opportunityEntry(opportunity: OpportunityRow, brief: WorkBrief | undefi
     impact: 50 + Math.min(impressions / 100, 30),
     filters: ["needs", "all"],
     title: opportunity.title,
+    eyebrow: ["SEO", ideaEvidence(opportunity.evidenceClass)?.label, ideaStatus(opportunity.status).label]
+      .filter(Boolean)
+      .join(" · "),
     why: opportunityWhy(opportunity, brief),
+    proof: searchProof(brief),
     what: "We make the change and measure what happens; you can undo it.",
     preview: { kind: "page-change", title: opportunity.title, after: brief?.action ?? opportunity.action ?? "", before: null },
     actions: [
       { label: "See the idea", href: `/c/${customerId}/opportunities/${opportunity.id}`, variant: "primary" },
-      { label: "All website ideas", href: `/c/${customerId}/opportunities`, variant: "quiet" },
+      { label: "All recommendations", href: `/c/${customerId}/seo`, variant: "quiet" },
     ],
     advanced: [
       { label: "Opportunity", value: opportunity.id },
@@ -283,7 +315,13 @@ function numbersEntries(briefs: OpportunityBrief[], customerId: string): FeedEnt
         impact: 0,
         filters: ["numbers", "all"],
         title: `“${query.query}” is at #${query.position != null ? Math.round(query.position) : "—"}`,
+        eyebrow: "Search · Google",
         why: null,
+        proof: [
+          ...(query.impressions > 0 ? [{ value: number(query.impressions), label: "impressions", source: "Google" }] : []),
+          ...(query.clicks > 0 ? [{ value: number(query.clicks), label: "clicks", source: "Google" }] : []),
+          ...(query.position != null ? [{ value: `#${Math.round(query.position)}`, label: "position", source: "Google" }] : []),
+        ],
         what: null,
         preview: { kind: "numbers", query: query.query, position: query.position, previousPosition: null, impressions: query.impressions, clicks: query.clicks },
         actions: [{ label: "See the idea", href: `/c/${customerId}/opportunities/${opportunity.id}`, variant: "quiet" }],
@@ -313,6 +351,11 @@ function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined):
     impact: 0,
     filters: ["research", "all"],
     title: finding.theme,
+    eyebrow: `Research · ${typeLabel}`,
+    proof: [
+      { value: `${finding.confidence}%`, label: "confidence", source: "Research" },
+      ...(sources ? [{ value: number(sources), label: sources === 1 ? "source" : "sources", source: "Research" }] : []),
+    ],
     why: `${typeLabel} · ${finding.confidence}% confidence${sources ? ` · ${number(sources)} ${sources === 1 ? "source" : "sources"}` : ""}.`,
     what: "Tell us if it's relevant, and we'll chase it; if not, we'll stop.",
     preview: { kind: "research", title: finding.theme, lines: clamp(firstSentence(finding.summary), 260), query: finding.primaryQuery ?? undefined },
@@ -343,6 +386,7 @@ function messageEntry(message: FeedMessage): FeedEntry {
     impact: failed ? 65 : 0,
     filters: ["messages", "all"],
     title: "A message from your website",
+    eyebrow: ["Message", message.at ? dayLabel(message.at) : null].filter(Boolean).join(" · "),
     why: "A visitor wrote through your website's form.",
     what: failed ? "We couldn't deliver this one. Tell us and we'll resend it." : "It's in your inbox already — reply straight from your email.",
     preview: { kind: "message", from: message.from, lines: message.line },
@@ -371,6 +415,7 @@ function publishEntry(publish: PublishEvent, customerId: string, siteId: string 
     impact: 0,
     filters: ["published", "all"],
     title: `“${publish.title}” ${verb}`,
+    eyebrow: ["Website", publish.collection, dayLabel(publish.created_at)].filter(Boolean).join(" · "),
     why: "Visitors can see this on your site now.",
     what: "You can put the previous version back from your website's saved versions.",
     preview: { kind: "publish", title: publish.title, collection: publish.collection, action: publish.action },
@@ -506,8 +551,9 @@ export async function generateStoryWithModel(facts: FeedFacts): Promise<string |
       { role: "system", content: STORY_SYSTEM },
       { role: "user", content: `This week's facts, as JSON:\n${JSON.stringify(facts)}` },
     ],
-    max_tokens: 200,
-    thinking: "minimal",
+    // The model thinks at its own default, and the thinking comes out of this ceiling: 45 words
+    // of output can sit behind a few hundred tokens of reasoning.
+    max_tokens: 2000,
   });
   const text = (answer.message.content ?? "").trim();
   return text || null;
@@ -541,7 +587,8 @@ export async function weeklyStory(
   siteId: string,
   facts: FeedFacts,
   generate: StoryGenerator = generateStoryWithModel,
-  timeoutMs = 6_000,
+  // The story is generated while the page is being rendered, and the model now thinks first.
+  timeoutMs = 10_000,
 ): Promise<WeeklyStory> {
   const start = weekStart();
   const cached = await first<{ text: string }>(

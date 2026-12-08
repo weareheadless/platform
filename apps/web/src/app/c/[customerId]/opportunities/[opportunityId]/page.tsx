@@ -3,26 +3,40 @@ import { notFound } from "next/navigation";
 
 import { renderAgentPrompt } from "@platform/prompt";
 
+import { readAction } from "@/lib/autopilot-log";
 import { requireAccess } from "@/lib/auth";
 import { CrawlSeoNotConfigured, platformOf, readBrief } from "@/lib/crawlseo";
-import { pagePath } from "@/lib/plain";
-import { readBindings } from "@/lib/views";
 import { db } from "@/lib/db";
+import { ideaEvidence, ideaKind, ideaStatus, pagePath } from "@/lib/plain";
+import { readSiteForPage } from "@/lib/sites";
+import { readBindings } from "@/lib/views";
+import { ActionButton } from "@/components/action-button";
 
 import { CopyPrompt } from "./copy-prompt";
+import { implementIdeaAction } from "../implement-action";
+import "../../seo/evidence-workspace.css";
 
-const STATUS: Record<string, string> = {
-  detected: "Idea",
-  accepted: "Accepted",
-  in_progress: "Being done",
-  delivered: "Done",
-  closed: "Closed",
-  dismissed: "Set aside",
-};
-
-export default async function IdeaPage({ params }: { params: Promise<{ customerId: string; opportunityId: string }> }) {
+/**
+ * One recommendation, told once.
+ *
+ * The page used to open with nine sections at once — header, query table, rationale, change,
+ * success, decision panel, executions, targets, copy prompt — and repeated the same story four
+ * times. It now answers four questions in order, and everything technical is one disclosure
+ * away: what to do, why now, what the proof is, and what happens next.
+ */
+export default async function IdeaPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ customerId: string; opportunityId: string }>;
+  searchParams: Promise<{ kind?: string; evidence?: string }>;
+}) {
   const { customerId, opportunityId } = await params;
   await requireAccess(customerId);
+  // The board row carries the kind and the evidence class; the brief does not, and widening
+  // the brief's contract for a label would be the wrong trade. A link from the board hands
+  // them over; a link from anywhere else simply shows less.
+  const from = await searchParams;
   if (customerId === "all") notFound();
 
   const database = await db();
@@ -30,8 +44,8 @@ export default async function IdeaPage({ params }: { params: Promise<{ customerI
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
   if (!projectId) notFound();
   const back = (
-    <p className="back">
-      <Link href={`/c/${customerId}/opportunities`}>← Website ideas</Link>
+    <p className="rec-back">
+      <Link href={`/c/${customerId}/seo`}>← SEO recommendations</Link>
     </p>
   );
 
@@ -42,7 +56,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ customerI
     return (
       <>
         {back}
-        <h1 className="display-sm">We couldn't open this idea</h1>
+        <h1 className="display-sm">We couldn&apos;t open this idea</h1>
         <p className="heads-up">
           Try again in a minute. <span className="muted">({error instanceof CrawlSeoNotConfigured ? "not configured" : String(error)})</span>
         </p>
@@ -54,76 +68,278 @@ export default async function IdeaPage({ params }: { params: Promise<{ customerI
     name: string;
     domain: string | null;
   }>()) ?? { name: customerId, domain: null };
+  // The site the button would change, and what the autopilot decided last time this idea came up.
+  const site = await readSiteForPage(database, customerId, brief.pageUrl);
+  const run = await readAction(database, customerId, opportunityId);
   const prompt = renderAgentPrompt(brief, { domain: customer.domain ?? customer.name, platform: platformOf(bindings) });
-  const searches = [...brief.pageQueries].sort((a, b) => b.impressions - a.impressions).slice(0, 8);
+  const searches = [...brief.pageQueries].sort((a, b) => b.impressions - a.impressions);
+  const targetQueries = brief.queries ?? [];
+  const kind = from.kind ? ideaKind(from.kind) : null;
+  const evidence = ideaEvidence(from.evidence ?? null);
+  const status = ideaStatus(brief.status);
+
+  const impressions = searches.reduce((sum, query) => sum + query.impressions, 0);
+  const clicks = searches.reduce((sum, query) => sum + query.clicks, 0);
+  const weighted = searches.reduce((sum, query) => sum + (query.position ?? 0) * query.impressions, 0);
+  const positioned = searches.reduce((sum, query) => sum + (query.position != null ? query.impressions : 0), 0);
+  const position = positioned > 0 ? Math.round((weighted / positioned) * 10) / 10 : null;
+
+  const sendable = Boolean(site && site.status === "ready" && brief.action && brief.successMeasure);
+  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId) : null;
+
+  const whyNow = searches.length
+    ? `Seen ${impressions.toLocaleString("en-GB")} times in Google${position != null ? `, usually around #${Math.round(position)}` : ""}${
+        brief.pageQueryWindowDays ? ` over the last ${brief.pageQueryWindowDays} days` : ""
+      }.`
+    : "No measured search for this page yet.";
 
   return (
     <>
-      {back}
-      <section className="hero hero-small">
-        <p className="eyebrow">
-          <span className="dot" /> {STATUS[brief.status] ?? brief.status} · {brief.newPage ? "A new page" : pagePath(brief.pageUrl) || "Whole site"}
-        </p>
-        <h1 className="display-sm">{brief.title}</h1>
-        {brief.summary ? <p className="lede">{brief.summary}</p> : null}
-      </section>
-
-      <div className="explain">
-        <section className="wide">
-          <h2>What to change</h2>
-          <p>{brief.action ?? "Not written down yet."}</p>
-        </section>
-        <section>
-          <h2>How we'll know it worked</h2>
-          <p>{brief.successMeasure ?? "Not written down yet."}</p>
-        </section>
-        {brief.pageUrl ? (
-          <section>
-            <h2>The page</h2>
-            <p>
-              <a href={brief.pageUrl} target="_blank" rel="noreferrer">
-                {brief.pageUrl.replace(/^https?:\/\//, "")} ↗
+      <div className="rec-detail">
+        <div className="rec-main">
+          {back}
+          <header className="rec-header">
+            <div className="rec-chips">
+              <span className="rec-chip" data-tone={status.tone}>{status.label}</span>
+              {kind ? <span className="rec-chip">{kind.label}</span> : null}
+              {evidence ? <span className="rec-chip" title={evidence.what}>{evidence.label}</span> : null}
+            </div>
+            <h1>{brief.title}</h1>
+            {brief.pageUrl ? (
+              <a className="rec-page" href={brief.pageUrl} target="_blank" rel="noreferrer">
+                {brief.newPage ? "Proposed new page" : pagePath(brief.pageUrl) || brief.pageUrl}
+                <span aria-hidden="true"> ↗</span>
               </a>
-            </p>
-          </section>
-        ) : null}
-      </div>
-
-      {searches.length ? (
-        <section className="block">
-          <header className="block-head">
-            <h2>What people search for</h2>
-            <p>From Google{brief.pageQueryWindowDays ? `, last ${brief.pageQueryWindowDays} days` : ""}. "Seen" is how many times this page appeared in results.</p>
+            ) : (
+              <p className="rec-page">{brief.newPage ? "Proposed new page" : "Whole site"}</p>
+            )}
           </header>
-          <ul className="searches">
-            {searches.map((query) => (
-              <li key={query.query}>
-                <span className="search-q">“{query.query}”</span>
-                <span className="search-n">seen {query.impressions.toLocaleString("en-GB")} times</span>
-                {query.position != null ? <span className="search-p">usually #{Math.round(query.position)}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
 
-      <section className="block do-it">
-        <header className="block-head">
-          <h2>Do it yourself with an AI assistant</h2>
-        </header>
-        <ol className="how">
-          <li>
-            <b>Copy</b> the instructions below.
-          </li>
-          <li>
-            <b>Paste</b> them into ChatGPT, Claude, or send them to whoever edits your site.
-          </li>
-          <li>
-            <b>Come back later.</b> We measure the result on Google ourselves.
-          </li>
-        </ol>
-        <CopyPrompt text={prompt} />
-      </section>
+          <section className="rec-card rec-do" aria-labelledby="rec-do-title">
+            <span className="rec-label" id="rec-do-title">Do this</span>
+            {brief.action ? (
+              brief.action.length > 260 ? (
+                <>
+                  <p className="rec-action">{brief.action.slice(0, 260).trimEnd()}…</p>
+                  <details className="rec-more">
+                    <summary>Read the full change</summary>
+                    <p>{brief.action}</p>
+                  </details>
+                </>
+              ) : (
+                <p className="rec-action">{brief.action}</p>
+              )
+            ) : (
+              <p className="rec-action rec-missing">No change has been recorded for this recommendation yet.</p>
+            )}
+            <div className="rec-do-actions">
+              {send ? (
+                <ActionButton action={send} label="Send to site editor" busy="Checking this recommendation…" />
+              ) : null}
+              <a className="btn-quiet" href="#developer-instructions">
+                Copy instructions
+              </a>
+            </div>
+            {!site ? (
+              <p className="rec-note">This site is managed elsewhere. Copy the instructions for your editor.</p>
+            ) : site.status !== "ready" ? (
+              <p className="rec-note">This action is available when the site is online.</p>
+            ) : !brief.action || !brief.successMeasure ? (
+              <p className="rec-note">
+                This isn&apos;t ready to send: {!brief.action ? "the change" : "the success measure"} is missing.
+              </p>
+            ) : null}
+            {run?.verdict === "held" ? (
+              <div className="rec-held">
+                <b>Waiting on you.</b> {run.question || run.reason || "One thing is needed before this can be sent."}
+                {site ? (
+                  <Link href={`/c/${customerId}/site/${site.id}/edit`}>Answer in site conversation</Link>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="rec-card rec-why" aria-labelledby="rec-why-title">
+            <span className="rec-label" id="rec-why-title">Why</span>
+            <dl className="rec-why-rows">
+              <div>
+                <dt>Measured now</dt>
+                <dd>{whyNow}</dd>
+              </div>
+              <div>
+                <dt>Why it was flagged</dt>
+                <dd>
+                  {brief.rationale ? (
+                    brief.rationale.length > 280 ? (
+                      <>
+                        {brief.rationale.slice(0, 280).trimEnd()}…
+                        <details className="rec-more">
+                          <summary>Read the full rationale</summary>
+                          <p>{brief.rationale}</p>
+                        </details>
+                      </>
+                    ) : (
+                      brief.rationale
+                    )
+                  ) : (
+                    "Not recorded."
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>What we&apos;ll see</dt>
+                <dd>{brief.successMeasure ?? "Not recorded."}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="rec-card rec-proof" aria-labelledby="rec-proof-title">
+            <span className="rec-label" id="rec-proof-title">Proof</span>
+            <div className="rec-proof-stats">
+              <div>
+                <b>{searches.length ? impressions.toLocaleString("en-GB") : "—"}</b>
+                <span>impressions</span>
+              </div>
+              <div>
+                <b>{searches.length ? clicks.toLocaleString("en-GB") : "—"}</b>
+                <span>clicks</span>
+              </div>
+              <div>
+                <b>{position != null ? `#${Math.round(position)}` : "—"}</b>
+                <span>position</span>
+              </div>
+            </div>
+            <p className="rec-source">
+              Google Search Console · page total{brief.pageQueryWindowDays ? ` · last ${brief.pageQueryWindowDays} days` : ""}
+            </p>
+            {searches.length ? (
+              <details className="rec-queries">
+                <summary>See all {brief.pageQueryCount > searches.length ? brief.pageQueryCount.toLocaleString("en-GB") : searches.length} queries</summary>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Search</th>
+                        <th className="num">Impressions</th>
+                        <th className="num">Clicks</th>
+                        <th className="num">Position</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {searches.slice(0, 8).map((query) => (
+                        <tr key={query.query}>
+                          <td>“{query.query}”</td>
+                          <td className="num">{query.impressions.toLocaleString("en-GB")}</td>
+                          <td className="num">{query.clicks.toLocaleString("en-GB")}</td>
+                          <td className="num">{query.position != null ? `#${query.position.toFixed(1)}` : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {brief.pageQueryCount > 8 ? (
+                  <p className="rec-note">Showing the eight heaviest. The rest are in the brief below.</p>
+                ) : null}
+                {targetQueries.length ? (
+                  <p className="rec-targets">
+                    Named by the recommendation: {targetQueries.map((query) => `“${query}”`).join(", ")}.
+                  </p>
+                ) : null}
+              </details>
+            ) : (
+              <p className="rec-note">
+                {evidence?.what ?? "No measured search query is attached to this page yet."}
+              </p>
+            )}
+          </section>
+
+          <section className="rec-card rec-next" aria-labelledby="rec-next-title">
+            <span className="rec-label" id="rec-next-title">What happens next</span>
+            <ol className="rec-steps">
+              <li>
+                <b>Check</b>
+                <span>We check the change against your business and this page.</span>
+              </li>
+              <li>
+                <b>Send</b>
+                <span>Your site editor gets one instruction.</span>
+              </li>
+              <li>
+                <b>Verify</b>
+                <span>We check the live page after it goes out.</span>
+              </li>
+            </ol>
+            <p className="rec-note">If the check can&apos;t verify it, nothing is sent.</p>
+          </section>
+
+          {brief.executions.length ? (
+            <details className="rec-disclosure rec-history">
+              <summary>Previous attempts ({brief.executions.length})</summary>
+              <ul>
+                {brief.executions.map((execution, index) => (
+                  <li key={execution.id ?? `${execution.createdAt ?? "undated"}-${index}`}>
+                    <span className="rec-execution-when">{execution.createdAt?.slice(0, 10) ?? "Undated"}</span>
+                    <span className="rec-execution-who">{execution.executorId ?? execution.executorKind ?? "Someone"}</span>
+                    {execution.resultingStatus ? <span className="rec-execution-status">{ideaStatus(execution.resultingStatus).label}</span> : null}
+                    {execution.note ? <p>{execution.note}</p> : null}
+                    {execution.deployedUrl ? (
+                      <a href={execution.deployedUrl} target="_blank" rel="noreferrer">See the page ↗</a>
+                    ) : execution.pullRequestUrl ? (
+                      <a href={execution.pullRequestUrl} target="_blank" rel="noreferrer">See the change ↗</a>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          <details className="rec-disclosure rec-dev" id="developer-instructions">
+            <summary>Instructions for a developer</summary>
+            <p className="rec-note">Copy a detailed brief for your developer or AI assistant. This does not change your site.</p>
+            <CopyPrompt text={prompt} />
+          </details>
+        </div>
+
+        <aside className="rec-rail" aria-label="This recommendation">
+          <div className="rec-rail-status">
+            <span className="rec-label">Status</span>
+            <strong data-tone={status.tone}>{status.label}</strong>
+          </div>
+          <div className="rec-rail-check">
+            <span className="rec-label">Latest check</span>
+            <p>
+              {!run
+                ? "Not checked yet."
+                : run.verdict === "held"
+                  ? `Waiting on you · ${run.created_at.slice(0, 10)}`
+                  : run.verdict === "failed"
+                    ? `The check didn't finish · ${run.created_at.slice(0, 10)}`
+                    : run.verdict === "refused"
+                      ? `Not sent · ${run.created_at.slice(0, 10)}`
+                      : run.verdict === "adapted"
+                        ? `Sent, with wording changed · ${run.created_at.slice(0, 10)}`
+                        : `Sent to your site editor · ${run.created_at.slice(0, 10)}`}
+            </p>
+          </div>
+          {run && (run.status === "verified" || run.status === "corrected") ? (
+            <p className="rec-rail-verified">
+              Checked after it went live. {run.verification}
+              {run.status === "corrected" ? " It was wrong, so the autopilot corrected it." : ""}
+            </p>
+          ) : null}
+          {run && run.status === "unresolved" ? (
+            <p className="rec-rail-verified">
+              It went live, but the check found a problem. {run.verification || "The result is not right."}
+            </p>
+          ) : null}
+          {site ? (
+            <Link className="btn-quiet" href={`/c/${customerId}/site/${site.id}/edit`}>
+              Review site conversation
+            </Link>
+          ) : null}
+          <p className="rec-note">The check may adapt or stop the change. Nothing is sent if it can&apos;t verify the recommendation.</p>
+        </aside>
+      </div>
     </>
   );
 }

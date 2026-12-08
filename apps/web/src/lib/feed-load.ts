@@ -1,5 +1,5 @@
-import { listOpportunities, readBrief, type OpportunityRow } from "./crawlseo";
-import { readItems } from "./content";
+import { listOpportunities, readBrief, type OpportunityCounts, type OpportunityRow } from "./crawlseo";
+import { readItems, type Item } from "./content";
 import type { D1Database } from "./d1";
 import { assembleFeed, type FeedEntry, type OpportunityBrief } from "./feed";
 import { readRatings, type RatingRow } from "./ratings";
@@ -19,10 +19,13 @@ export const MAX_BRIEFS = 15;
 
 export type LoadedFeed = {
   entries: FeedEntry[];
+  items: Item[];
   research: ResearchFinding[];
   ratings: RatingRow[];
   projectId: string | null;
   researchSiteId: string | null;
+  /** The board's own totals, for the pulse; null when CrawlSEO could not be read. */
+  counts: OpportunityCounts | null;
   /** Decisions whose brief was not read (over MAX_BRIEFS); their measured queries are absent. */
   briefsSkipped: number;
   researchNotConfigured: boolean;
@@ -43,11 +46,13 @@ export async function loadFeed(database: D1Database, customerId: string, site: S
   ]);
 
   let opportunities: OpportunityRow[] = [];
+  let counts: OpportunityCounts | null = null;
   let crawlseoError: string | null = null;
   if (projectId) {
     try {
       const list = await listOpportunities(projectId, { limit: 40, status: "detected" });
       opportunities = list.items.filter((row) => row.decisionReady);
+      counts = list.counts ?? null;
     } catch (error) {
       crawlseoError = error instanceof Error ? error.message : String(error);
     }
@@ -76,10 +81,12 @@ export async function loadFeed(database: D1Database, customerId: string, site: S
 
   return {
     entries,
+    items,
     research: researchList.items,
     ratings,
     projectId,
     researchSiteId,
+    counts,
     briefsSkipped: Math.max(0, opportunities.length - withBrief.length),
     researchNotConfigured: researchList.notConfigured,
     crawlseoError,

@@ -5,7 +5,9 @@ import { FeedView } from "@/components/feed";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { feedCounts, feedFacts, isFeedFilter, viewFeed, weeklyStory } from "@/lib/feed";
+import { readAnalytics } from "@/lib/crawlseo";
+import { countItems, readItems } from "@/lib/content";
+import { feedCounts, isFeedFilter, viewFeed } from "@/lib/feed";
 import { loadFeed } from "@/lib/feed-load";
 import { mattersPanel } from "@/lib/ratings";
 import { readDesigns, readSiteForCustomer } from "@/lib/sites";
@@ -46,11 +48,36 @@ export default async function SiteFeedPage({
   const filter = isFeedFilter(query.filter) ? query.filter : "all";
   const advanced = (await cookies()).get("wh_advanced")?.value === "1";
 
-  const loaded = await loadFeed(database, customerId, site);
+  const [loaded, publishedItems, comingItems, tallies] = await Promise.all([
+    loadFeed(database, customerId, site),
+    readItems(database, { customerId, states: ["published"], limit: 8 }),
+    readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
+    countItems(database, { customerId }),
+  ]);
   const counts = feedCounts(loaded.entries);
   const { pinned, stream } = viewFeed(loaded.entries, filter);
-  const story = await weeklyStory(database, site.id, feedFacts(loaded.entries));
   const matters = mattersPanel(loaded.ratings, loaded.research);
+
+  // The pulse is the same measurement the Analytics tab reads, over the last four weeks.
+  // A failed read is null, never a zero that looks like a quiet site.
+  let pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null = null;
+  if (loaded.projectId) {
+    const end = new Date();
+    end.setUTCDate(end.getUTCDate() - 1);
+    const start = new Date(end);
+    start.setUTCDate(start.getUTCDate() - 27);
+    const iso = (date: Date) => date.toISOString().slice(0, 10);
+    try {
+      const analytics = await readAnalytics(loaded.projectId, { startDate: iso(start), endDate: iso(end) });
+      const rows = analytics.gsc.pages.length ? analytics.gsc.pages : analytics.gsc.queries;
+      const clicks = rows.reduce((total, row) => total + row.clicks, 0);
+      const impressions = rows.reduce((total, row) => total + row.impressions, 0);
+      const sessions = (analytics.ga4.history?.daily ?? []).reduce((total, day) => total + day.sessions, 0);
+      pulse = { clicks, impressions, sessions, observed: analytics.gsc.observedAt ?? analytics.ga4.observedAt };
+    } catch {
+      pulse = null;
+    }
+  }
 
   return (
     <FeedView
@@ -61,12 +88,15 @@ export default async function SiteFeedPage({
       pinned={pinned}
       stream={stream}
       needsCount={counts.needs}
-      story={story}
       matters={matters}
       advanced={advanced}
       researchNotConfigured={loaded.researchNotConfigured}
       crawlseoError={loaded.crawlseoError}
       briefsSkipped={loaded.briefsSkipped}
+      items={[...publishedItems, ...comingItems]}
+      publishedTotal={tallies.published ?? 0}
+      board={loaded.counts}
+      pulse={pulse}
     />
   );
 }
