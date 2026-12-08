@@ -83,7 +83,7 @@ const payload = {
 	center,
 	zoom,
 	pitch,
-	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0]),
+	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0, point.neighbourhood ?? ""]),
 	towns,
 	homeTown,
 	poiUrl,

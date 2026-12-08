@@ -19,7 +19,7 @@ type MapPayload = {
 	center: [number, number] | null;
 	zoom: number | null;
 	pitch: number | null;
-	points: [number, number, number | null, string, string, string, string, number][];
+	points: [number, number, number | null, string, string, string, string, number, string][];
 	towns: Town[];
 	homeTown: Town | null;
 	poiUrl: string | null;
@@ -223,7 +223,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "listings",
 				filter: ["!", ["has", "point_count"]],
 				paint: {
-					"circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 13, ["boolean", ["feature-state", "hover"], false], 9, 0],
+					"circle-radius": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 13, ["boolean", ["feature-state", "hover"], false], 9, 0],
 					"circle-color": PALETTE.coral,
 					"circle-opacity": 0.18,
 				},
@@ -235,7 +235,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				filter: ["!", ["has", "point_count"]],
 				paint: {
 					"circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 3, 12, 3.6, 16, 5],
-					"circle-color": ["case", ["boolean", ["feature-state", "selected"], false], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, PALETTE.ink],
+					"circle-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, PALETTE.ink],
 					"circle-stroke-width": 1.4,
 					"circle-stroke-color": PALETTE.ivory,
 				},
@@ -248,8 +248,50 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 14, 3.4, 17, 4.6],
 					"circle-color": ["get", "color"],
 					"circle-opacity": 0.85,
-					"circle-stroke-width": ["case", ["==", ["get", "well"], 1], 1, 0],
+					"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 1.6, ["==", ["get", "well"], 1], 1, 0],
 					"circle-stroke-color": PALETTE.ivory,
+				},
+			},
+			// The nearby places say what they are: a number that matches the dossier's list and
+			// a readable name. MapLibre's own collision handling keeps labels off each other and
+			// off the selected property; nothing is displaced to a false coordinate.
+			{
+				id: "poi-index",
+				type: "circle",
+				source: "pois",
+				paint: {
+					"circle-radius": 7,
+					"circle-color": PALETTE.ivory,
+					"circle-stroke-width": 1.2,
+					"circle-stroke-color": ["get", "color"],
+				},
+			},
+			{
+				id: "poi-index-text",
+				type: "symbol",
+				source: "pois",
+				layout: { "text-field": ["to-string", ["get", "index"]], "text-font": mono, "text-size": 8, "text-allow-overlap": true },
+				paint: { "text-color": PALETTE.ink },
+			},
+			{
+				id: "poi-label",
+				type: "symbol",
+				source: "pois",
+				layout: {
+					"text-field": ["get", "text"],
+					"text-font": mono,
+					"text-size": 10,
+					"text-max-width": 9,
+					"text-variable-anchor": ["top", "bottom", "left", "right"],
+					"text-radial-offset": 1.1,
+					"text-justify": "auto",
+					"text-padding": 3,
+					"text-allow-overlap": false,
+				},
+				paint: {
+					"text-color": ["case", ["boolean", ["feature-state", "focused"], false], PALETTE.coral, PALETTE.ink],
+					"text-halo-color": PALETTE.ivory,
+					"text-halo-width": 1.6,
 				},
 			},
 		],
@@ -273,7 +315,9 @@ function listingsGeoJson(payload: MapPayload) {
 				town: point[5],
 				price: point[6],
 				coral: point[7],
+				neighbourhood: point[8] || null,
 				priced: point[2] !== null ? 1 : 0,
+				focused: 0,
 			},
 			geometry: { type: "Point", coordinates: [point[0], point[1]] },
 		})),
@@ -383,14 +427,6 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	});
 	map.on("mouseout", hideInfo);
 	map.on("click", (event: any) => {
-		const cluster = map.queryRenderedFeatures(event.point, { layers: ["listing-cluster"] })[0];
-		if (cluster) {
-			const source = map.getSource("listings") as any;
-			source.getClusterExpansionZoom(cluster.properties.cluster_id, (error: any, zoom: number) => {
-				if (!error) map.easeTo({ center: (cluster.geometry as any).coordinates, zoom, duration: reduced ? 0 : 500 });
-			});
-			return;
-		}
 		const feature = map.queryRenderedFeatures(event.point, { layers: ["listing-dot"] })[0];
 		if (!feature) return;
 		if (payload.explorer) {
@@ -398,7 +434,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			location.href = `${base}?dev=${encodeURIComponent(String(feature.properties.slug))}`;
 			return;
 		}
-		showInfo(feature);
+		// The pin is a second way into the same selection: the homepage opens the home in place.
+		// No camera move of its own, so the one camera owner keeps the last word.
+		window.dispatchEvent(new CustomEvent("atlas:select-property", { detail: { slug: String(feature.properties.slug) } }));
 	});
 
 	const updateReadout = () => {
@@ -453,6 +491,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		frame();
 		markSelected();
 		root.classList.add("is-live");
+		// A discovery selection may have been made while the map was still a still; the page
+		// re-sends it now that there is a camera to move.
+		root.dispatchEvent(new CustomEvent("atlas:map-live"));
 		requestAnimationFrame(() => map.resize());
 
 		(window as any).__atlasMap = {
@@ -500,17 +541,230 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		const { lng, lat } = event.detail ?? {};
 		if (typeof lng === "number" && typeof lat === "number") map.flyTo({ center: [lng, lat], zoom: 15, duration: 1200 });
 	});
-	// A homepage journey owns its camera, not the wheel. Free exploration is explicit.
-	if (root.closest("[data-map-journey]")) {
+	// The living background follows the page. It never owns the wheel or a gesture, so the
+	// reader's scrolling is never intercepted by geography.
+	if (root.closest("[data-map-background]")) {
+		const shell = root.closest<HTMLElement>("[data-map-background]")!;
 		map.scrollZoom.disable();
-		const handlers = ["dragPan", "dragRotate", "touchZoomRotate", "doubleClickZoom", "keyboard"];
-		const setInteractive = (enabled: boolean) => {
-			for (const name of handlers) if (map[name]) map[name][enabled ? "enable" : "disable"]();
-			map.scrollZoom.disable();
+		for (const name of ["dragPan", "dragRotate", "touchZoomRotate", "doubleClickZoom", "keyboard", "boxZoom", "touchPitch"]) {
+			(map as any)[name]?.disable?.();
+		}
+		map.getCanvas().style.cursor = "default";
+		// Atmosphere, not inventory: the catalogue recedes so the page stays the subject. The
+		// one selected property keeps its full weight, so the connector has a clear anchor.
+		const soften = () => {
+			const chosen = ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]];
+			map.setPaintProperty("listing-cluster", "circle-opacity", 0.3);
+			map.setPaintProperty("listing-cluster-count", "text-opacity", 0.72);
+			map.setPaintProperty("listing-dot", "circle-opacity", ["case", chosen, 0.95, 0.45]);
+			map.setPaintProperty("listing-dot", "circle-stroke-width", ["case", chosen, 1.8, 1]);
+			map.setPaintProperty("listing-halo", "circle-opacity", ["case", chosen, 0.3, 0.12]);
 		};
-		setInteractive(false);
-		root.addEventListener("atlas:journey-camera", (event: any) => map.jumpTo(event.detail));
-		root.addEventListener("atlas:journey-interactive", (event: any) => setInteractive(Boolean(event.detail)));
+		if (map.loaded()) soften();
+		else map.once("load", soften);
+		const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+		// Cinematic, not a ride: one continuous ease between two honest framings. The
+		// transition's character is the small pitch/bearing difference between levels, never
+		// an overshoot or a detour around the place.
+		const glide = (t: number) => t * t * (3 - 2 * t);
+		// The content column sits left of centre on wide screens; the ground answers in the space beside it.
+		const padding = () => {
+			const width = window.innerWidth;
+			if (width < 900) return { top: 24, right: 24, bottom: 24, left: 24 };
+			return { top: 48, right: Math.round(width * 0.08), bottom: 48, left: Math.round(width * 0.34) };
+		};
+		root.addEventListener("atlas:background-focus", (event: any) => {
+			const detail = event.detail ?? {};
+			const duration = reduced ? 0 : Math.max(0, Number(detail.duration ?? 900));
+			// A padding larger than the canvas cannot be fitted. Clamp it to the space that
+			// actually exists so a selection never silently fails to frame.
+			const raw = detail.padding ?? padding();
+			const canvas = map.getCanvas();
+			const width = canvas.clientWidth || window.innerWidth;
+			const height = canvas.clientHeight || window.innerHeight;
+			const hmax = Math.round(width * 0.45);
+			const vmax = Math.round(height * 0.45);
+			const pad = {
+				top: Math.min(Math.max(0, Math.round(Number(raw.top) || 0)), vmax),
+				right: Math.min(Math.max(0, Math.round(Number(raw.right) || 0)), hmax),
+				bottom: Math.min(Math.max(0, Math.round(Number(raw.bottom) || 0)), vmax),
+				left: Math.min(Math.max(0, Math.round(Number(raw.left) || 0)), hmax),
+			};
+			const easing = detail.choreography && !reduced ? glide : ease;
+			// The camera announces its own settlement, so overlays follow the frame the reader
+			// is looking at rather than a guessed delay. A fallback keeps a still map honest.
+			let settleTimer = 0;
+			const settled = () => {
+				map.off("moveend", settled);
+				clearTimeout(settleTimer);
+				window.dispatchEvent(new CustomEvent("atlas:camera-settled"));
+			};
+			const settle = () => {
+				clearTimeout(settleTimer);
+				map.once("moveend", settled);
+				settleTimer = window.setTimeout(settled, duration + 700);
+			};
+			if (detail.bounds) {
+				const pitch = Number(detail.pitch ?? 44);
+				const bearing = Number(detail.bearing ?? 0);
+				// Pitch and bearing are part of the fit: a flat fit followed by a tilt drops the
+				// subject out of the visible band.
+				const camera = map.cameraForBounds(detail.bounds, { padding: pad, maxZoom: detail.zoom ?? 13.2, pitch, bearing });
+				if (!camera) {
+					// Still no honest fit: frame the bounds without padding rather than leave the
+					// reader looking at the coast after choosing a place.
+					settle();
+					map.fitBounds(detail.bounds, { maxZoom: detail.zoom ?? 13.2, duration, easing });
+					return;
+				}
+				const target = {
+					center: camera.center,
+					zoom: camera.zoom,
+					pitch,
+					bearing: camera.bearing ?? bearing,
+					padding: pad,
+				};
+				settle();
+				if (duration === 0) map.jumpTo(target);
+				else map.easeTo({ ...target, duration, easing });
+				return;
+			}
+			if (!Array.isArray(detail.center)) return;
+			const target = {
+				center: detail.center as [number, number],
+				zoom: Number(detail.zoom ?? 11.6),
+				pitch: Number(detail.pitch ?? 44),
+				bearing: Number(detail.bearing ?? 0),
+				padding: pad,
+			};
+			settle();
+			if (duration === 0) map.jumpTo(target);
+			else map.easeTo({ ...target, duration, easing });
+		});
+		root.addEventListener("atlas:background-scope", (event: any) => {
+			const allowed = event.detail?.slugs ? new Set<string>(event.detail.slugs) : null;
+			const town = event.detail?.town ?? null;
+			const neighbourhood = event.detail?.neighbourhood ?? null;
+			const data = listingsGeoJson(payload);
+			data.features = data.features.filter(
+				(feature) =>
+					(!allowed || allowed.has(feature.properties.slug)) &&
+					(!town || feature.properties.town === town) &&
+					(!neighbourhood || feature.properties.neighbourhood === neighbourhood),
+			);
+			for (const feature of data.features) feature.properties.focused = feature.properties.slug === event.detail?.selected ? 1 : 0;
+			map.getSource("listings")?.setData(data);
+			hideInfo();
+		});
+		// The places around the selected property. They arrive only after a selection and are
+		// cleared when it closes; the property itself stays the one coral anchor.
+		let poiIds: number[] = [];
+		const setPoiFocus = (id: number | null) => {
+			const source = map.getSource("pois") as any;
+			if (!source) return;
+			for (const known of poiIds) {
+				try {
+					map.setFeatureState({ source: "pois", id: known }, { focused: known === id });
+				} catch {
+					// the source was replaced under us; the next payload restores the states
+				}
+			}
+		};
+		root.addEventListener("atlas:nearby-pois", (event: any) => {
+			const points: any[] = Array.isArray(event.detail?.points) ? event.detail.points : [];
+			const source = map.getSource("pois") as any;
+			if (!source) return;
+			const colourOf = (category: string) => {
+				let hash = 0;
+				for (let i = 0; i < category.length; i += 1) hash = (hash * 31 + category.charCodeAt(i)) % 9973;
+				return POI_COLORS[hash % POI_COLORS.length];
+			};
+			const placed = points.filter((point) => typeof point.lng === "number" && typeof point.lat === "number");
+			poiIds = placed.map((point) => Number(point.id));
+			source.setData({
+				type: "FeatureCollection",
+				features: placed.map((point) => ({
+					type: "Feature",
+					id: Number(point.id),
+					properties: {
+						index: Number(point.id),
+						text: point.mapText ?? point.name ?? point.categoryLabel ?? "Place",
+						category: point.category ?? "other",
+						color: colourOf(String(point.category ?? "other")),
+						well: 0,
+					},
+					geometry: { type: "Point", coordinates: [point.lng, point.lat] },
+				})),
+			});
+			setPoiFocus(null);
+		});
+		// Choosing a nearby row is a local emphasis, not a camera move: the place the reader is
+		// looking at is already on screen, and moving the map would undo the comparison.
+		root.addEventListener("atlas:poi-focus", (event: any) => {
+			const id = event.detail?.id;
+			setPoiFocus(typeof id === "number" && Number.isFinite(id) ? id : null);
+		});
+		// One restrained connector, drawn from the selected content to the pin the map is
+		// actually showing. It is decoration: no pointer events, no accessibility tree.
+		let connectorSvg: SVGSVGElement | null = null;
+		let connector: { slug: string; x: number; y: number; reveal: boolean } | null = null;
+		let connectorFrame = 0;
+		const hideConnector = () => {
+			if (connectorSvg) connectorSvg.innerHTML = "";
+		};
+		const drawConnector = () => {
+			connectorFrame = 0;
+			if (!connector || !connector.reveal) {
+				hideConnector();
+				return;
+			}
+			const index = payload.points.findIndex((point) => point[3] === connector!.slug);
+			if (index < 0) {
+				hideConnector();
+				return;
+			}
+			const point = payload.points[index];
+			const projected = map.project([point[0], point[1]]);
+			const mountRect = mount.getBoundingClientRect();
+			const shellRect = shell.getBoundingClientRect();
+			const px = mountRect.left - shellRect.left + projected.x;
+			const py = mountRect.top - shellRect.top + projected.y;
+			const ax = connector.x - shellRect.left;
+			const ay = connector.y - shellRect.top;
+			const inside = projected.x >= 0 && projected.y >= 0 && projected.x <= mount.clientWidth && projected.y <= mount.clientHeight;
+			if (!inside || ax < 0 || ay < 0 || px < 0 || py < 0) {
+				hideConnector();
+				return;
+			}
+			if (!connectorSvg) {
+				connectorSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+				connectorSvg.setAttribute("class", "ca-connector");
+				connectorSvg.setAttribute("aria-hidden", "true");
+				connectorSvg.setAttribute("focusable", "false");
+				shell.append(connectorSvg);
+			}
+			connectorSvg.setAttribute("viewBox", `0 0 ${shell.clientWidth} ${shell.clientHeight}`);
+			const bend = Math.max(16, Math.min(54, Math.abs(px - ax) * 0.26));
+			const cx = ax + (px - ax) * 0.5;
+			const cy = ay + (py - ay) * 0.5 - bend * 0.45;
+			connectorSvg.innerHTML = `<path d="M ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}" /><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" />`;
+		};
+		const scheduleConnector = () => {
+			if (connectorFrame) return;
+			connectorFrame = requestAnimationFrame(drawConnector);
+		};
+		map.on("move", scheduleConnector);
+		map.on("resize", scheduleConnector);
+		root.addEventListener("atlas:connector", (event: any) => {
+			const detail = event.detail ?? {};
+			if (!detail.slug || !detail.anchor) {
+				connector = null;
+				hideConnector();
+				return;
+			}
+			connector = { slug: String(detail.slug), x: Number(detail.anchor.x), y: Number(detail.anchor.y), reveal: detail.reveal !== false };
+			scheduleConnector();
+		});
 		document.addEventListener("astro:before-swap", () => map.remove(), { once: true });
 	}
 

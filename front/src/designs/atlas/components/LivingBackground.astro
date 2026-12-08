@@ -1,0 +1,27 @@
+---
+/**
+ * The ground the page is read on: one map, one still, behind everything, never in front.
+ * It carries no controls and no labels of its own; the page says where the reader is.
+ */
+import type { Locale, MapPoint } from "../lib/model";
+import type { Plate } from "../lib/plate";
+import AtlasMap from "./Map.astro";
+
+interface Props {
+	id: string;
+	points: MapPoint[];
+	locale: Locale;
+	still?: Plate | null;
+	mode?: "home" | "listings" | "town" | "listing";
+	center?: [number, number] | null;
+	zoom?: number | null;
+	pitch?: number | null;
+}
+
+const { id, points, locale, still = null, mode = "home", center = null, zoom = null, pitch = null } = Astro.props;
+---
+
+<div class="ca-living__map" data-map-background aria-hidden="true">
+	<AtlasMap id={id} points={points} locale={locale} mode={mode} still={still} center={center} zoom={zoom} pitch={pitch} />
+	<div class="ca-living__veil"></div>
+</div>

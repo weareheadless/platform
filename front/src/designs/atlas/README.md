@@ -16,11 +16,11 @@ under `/es`.
 
 | path | page | draws |
 | --- | --- | --- |
-| `/` | `Home` | a scroll-driven coast-to-destinations journey behind the content; market numbers, pulse, towns and listings below |
-| `/listings` | `Listings` | filters (town, type, price state, bedrooms), a still of the filtered set, 24 rows a page |
+| `/` | `Home` | a content-first coast: statement, destination chooser, four city blocks of comparable homes over a living map; market numbers, pulse, towns and listings below |
+| `/listings` | `Listings` | filters (town, neighbourhood, type, price state, bedrooms), a still of the filtered set, 24 rows a page |
 | `/listings/[slug]` | `Listing` | an ink split (title, price and state, four figures) over the plate of that place, a photo strip, description, what is around, price state/history, pulse, brochure form |
 | `/towns` | `Towns` | every town with a published listing |
-| `/towns/[slug]` | `Town` | median, price-position histogram, POI map + category filter, facts, listings |
+| `/towns/[slug]` | `Town` | the city's own ground, a neighbourhood index that walks the map, median, price-position histogram, POI map + category filter, facts, listings |
 | `/pulse` | `Pulse` | the signal wire: extracted updates only, no documents |
 | `/method` | `Method` | what is measured and what the site refuses to claim |
 
@@ -89,17 +89,45 @@ placeholder is ever shown.
 
 ## The map
 
-The homepage is a **scroll-driven journey**, not an automatic tour. One sticky MapLibre
-canvas stays behind the hero and three destination chapters (the leading published towns
-with coordinates). GSAP ScrollTrigger scrubs longitude, latitude, zoom, pitch and bearing
-through those chapters, forwards and backwards. It does not replace native scrolling.
-The first paint is still an image; the engine loads on the first scroll. Reduced motion,
-Save-Data and no JavaScript retain the still, readable chapters and real destination links.
-“Explore freely” hands camera control to the visitor; the wheel still scrolls the page,
-and “Resume the journey” rejoins the camera at the current scroll position.
-`scripts/verify-atlas-journey.mjs` checks this homepage contract separately from the
-content-page/Explorer acceptance harness. The homepage intentionally supersedes that
-harness's former “no map requests on home after scroll” assertion.
+Local research preview: the homepage's destination cards read an optional
+`local-updates` dataset through `LocalUpdates.astro`. Entries have an explicit
+`townSlug`, optional `neighbourhood`, headline, publisher, publication date, language
+and HTTPS source URL. No browser fetch or extra map work is involved. A neighbourhood
+request never falls back to town-level headlines; no match means no news panel.
+The local dev harness supplies `seed/atlas-local-updates.json`: three archived
+research headlines, visibly labelled as a sample. That fixture is not imported by
+the production design. A future research module can publish the same dataset without
+changing the map or adding credentials to the front. This does not yet implement
+neighbourhood navigation or a live news feed.
+
+The homepage is a **content-first website with a living background**, not a map
+experience. The page leads: an opening statement, a destination chooser, then one block
+per leading published town with its own counts, asking floors, neighbourhood links and
+four comparable property cards. The map is a single sticky layer behind that reading,
+with no controls of its own and no claim on the wheel.
+
+`lib/map-background.ts` owns the camera. It reads the section the reader is actually in
+(`[data-context]` with a JSON `data-focus`) and travels there once, so scrolling is never
+scrubbed pixel by pixel and never hijacked. A 24 px enter and 72 px leave margin stop a
+boundary from oscillating. Selecting a city is an ordinary anchor to that city's block:
+the content is already there, and the ground moves to it. A city block also scopes the
+GeoJSON source to its own town (`data-scope-town`), so unrelated dots and clusters leave.
+
+The first paint is still an image and the map loads on engagement, not on page load.
+Reduced motion and Save-Data keep the still; no JavaScript keeps the still, the copy and
+every link. There is no “explore freely”, “resume” or journey mode: direct map
+exploration lives on `/map`, where it belongs.
+
+A city page opens on its own ground and then lists the neighbourhoods it actually
+contains, each with its own camera target, so reading down the list walks the city.
+`/listings?neighbourhood=` filters on the catalogue's exact value, never a fuzzy match.
+
+No invented neighbourhood boundaries, merged spellings, percentages, yields or research.
+Missing neighbourhoods and map locations are labelled. Property facts keep their
+canonical currency, freshness and delivery state.
+`scripts/verify-atlas-background.mjs` checks the content-first contract: still first, no
+map requests before engagement, context travel, town scoping, neighbourhood rows,
+exact filtering, phone layout, reduced motion and no-JS.
 
 Two stages, both fed by the same server-rendered data:
 
@@ -173,6 +201,76 @@ the delivery status when the catalogue has one. The selected card expands to a l
 clear link to the listing, and the nearest verified places from the listing's own POI records
 (joined to the town layer for coordinates), drawn as quiet markers and connectors. Ordinary
 scroll, hover and focus never move the map: only choosing a card or a pin does, once.
+
+## Browsing a city in place (the homepage)
+
+The homepage is still the interface. A city block can be browsed without leaving it, and the
+map stays visible while you do:
+
+- Choosing one of a city's neighbourhoods filters that block in place. The rows are the
+  catalogue's exact `neighbourhood` value (accents and punctuation included), the count is the
+  real inventory and how many of it is mapped, and the map's GeoJSON source is filtered to that
+  city and neighbourhood, so unrelated dots and clusters disappear. "All neighbourhoods"
+  restores the city.
+- The neighbourhood reads as a **compact index**: a small photograph, name, place, price/state
+  and a short fact line per row, with the rest of the block left as open ground for the map.
+  Rows are not the large comparison cards, which stay in the unselected city sections.
+- The first page is eight rows; "Show more" appends the next page and states how many of the
+  total are shown. Nothing is silently capped. Pins for the whole scoped inventory are drawn,
+  not only the loaded page, so the map's coverage is stated separately ("21 homes · 18 mapped").
+- A home's **photograph, name, whole row and visible pin** all open it in place. Only the
+  explicitly labelled **Full property details ↗** link navigates to the property's own page.
+  Primary anchors point at `/?city=…&property=…`, so a shared link, a new tab and a no-JS
+  visitor all land on the same in-page selection rather than the full page.
+- The dossier replaces the index in the same column: back action, name, one photograph,
+  canonical price and state, supplied facts, the nearest published places, then the full-page
+  link and previous/next. Description, amenities and extra photographs sit behind one
+  disclosure. The index stays in the page (hidden) so returning restores its loaded pages,
+  selected row, focus and reading position.
+- Nearby places are named: each row states name (or its category when the source has no name),
+  category and straight-line distance, numbered 1–6, and the same numbers and names are drawn
+  as map labels. MapLibre's collision handling keeps labels apart; the list is always complete
+  even where a label cannot fit. Choosing a row emphasises its label without moving the camera.
+  The limit, distance meaning, attribution and date are stated. No record is invented, and an
+  unnamed place is not given a business name.
+- On wide screens the block reserves a rail for the index/dossier and leaves the rest as
+  measured ground (at least 55% of the block at 900px, 60% at 1280px). Framing is computed from
+  the actual canvas and ground rectangles with pitch and bearing, so the selected pin and its
+  places land inside the visible ground rather than behind content. One thin SVG connector is
+  drawn from the dossier edge to the pin after the camera settles.
+- On phones the index is followed by a 240px location window showing the selected geography,
+  and the dossier has a matching window between its summary and its nearby list. Both reuse the
+  one background map; no second map is created and no connector is drawn.
+- The camera is the same single owner (`lib/map-background.ts`). A selection is explicit and
+  wins over the scroll-derived context while the reader stays inside that city block; leaving
+  the block releases it and closes the dossier, keeping the filter. Camera changes are one
+  continuous ease between honest framings, with a small pitch/bearing difference per level;
+  reduced motion jumps instead. Overlays wait for the map's own `camera-settled` event, with a
+  fallback timer when the map is a still.
+- The URL is `/?city=<slug>&neighbourhood=<exact name>&property=<slug>`. Selections push
+  history; Back/Forward restore them; invalid values are dropped rather than guessed. Passive
+  scrolling never writes history.
+- A selection URL is also rendered server-side as a bounded `<noscript>` fallback: the selected
+  home, its nearby list, its neighbourhood's first page of rows and the full-page link. The
+  homepage HTML still ships only its visible content and one bounded selection.
+
+### The data route
+
+`GET /api/atlas.json` (`src/pages/api/atlas.json.ts`) is the homepage's own bounded read, so the
+page never ships the whole catalogue or every description in hidden markup:
+
+- `view=inventory&city=<slug>&neighbourhood=<exact>&offset=&limit=` → one page of compact card
+  rows (8 by default, 24 maximum) for that exact scope, newest first, with `total` and `mapped`
+  counts for the whole scope. Offset is clamped to the list length; past the end is an empty
+  page with the real total, not a repeated last row.
+- `view=property&slug=<slug>&city=&neighbourhood=&direction=prev|next` → one property's public
+  inspector record, its position in the scoped order, and its nearest published places as
+  separate fields (`id`, `name` or null, `category`, `categoryLabel`, coordinates, metres,
+  formatted distance). An endpoint of the list answers `409` rather than wrapping.
+
+It validates the city, the exact neighbourhood and the slug against the same content contract
+the pages use, returns only fields the design already publishes, and caches for 30 seconds
+(`stale-while-revalidate=300`). It carries no tenant configuration and no CMS credentials.
 
 ## Local preview
 

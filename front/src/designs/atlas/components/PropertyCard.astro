@@ -1,0 +1,63 @@
+---
+/**
+ * One home, comparable at a glance: the same photograph, name, place, price and three
+ * facts in the same order on every card, so two cards side by side can be read as a pair.
+ *
+ * The photograph and the name are the primary action: both open the home in place on the
+ * homepage. Only the explicitly labelled "Full property details" link leaves for the
+ * property's own page, so a visitor never lands there by accident.
+ */
+import type { Fx, Listing, Locale, Units } from "../lib/model";
+import { deliveryLabel, formatArea } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+import { localeHref } from "../../router";
+import Photo from "./Photo.astro";
+import Price from "./Price.astro";
+
+interface Props {
+	listing: Listing;
+	units: Units;
+	fx: Fx | null;
+	locale: Locale;
+	/** Show the city too, when the card sits outside its own city's block. */
+	showTown?: boolean;
+}
+
+const { listing, units, fx, locale, showTown = false } = Astro.props;
+const t = copyFor(locale);
+const href = localeHref(`/listings/${listing.slug}`, locale);
+// The primary action is the same homepage state the in-page controller understands, so a
+// shared or no-JS link still lands on this home rather than the full page.
+const selected = `${localeHref("/", locale)}?city=${encodeURIComponent(listing.townSlug)}&property=${encodeURIComponent(listing.slug)}`;
+const place = [showTown ? listing.town : null, listing.neighbourhood].filter(Boolean).join(" · ");
+const beds = listing.bedsMin !== null ? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""}` : null;
+const size = listing.sizeMin !== null ? formatArea(listing.sizeMin, units, locale) : null;
+const delivery = deliveryLabel(listing.delivery, locale);
+const photo = listing.cover ?? listing.gallery[0] ?? null;
+const pinned = listing.lng !== null && listing.lat !== null;
+---
+
+<article class="ca-card" data-property={listing.slug} data-neighbourhood={listing.neighbourhood ?? ""}>
+	<a class="ca-card__photo" href={selected} data-quick-view={listing.slug} aria-expanded="false">
+		{photo ? (
+			<Photo image={photo} alt={listing.title} width={640} height={420} sizes="(max-width: 720px) 92vw, 360px" />
+		) : (
+			<span class="ca-card__photo-empty ca-mono">{locale === "es" ? "Sin fotografía" : "No photograph"}</span>
+		)}
+	</a>
+	<div class="ca-card__body">
+		<p class="ca-card__place ca-mono">{place || t.discovery.noPlace}</p>
+		<h3 class="ca-card__name"><a href={selected} data-quick-view={listing.slug} aria-expanded="false">{listing.title}</a></h3>
+		<Price listing={listing} units={units} fx={fx} locale={locale} size="md" />
+		<dl class="ca-card__facts">
+			{beds && <div><dt>{locale === "es" ? "Hab." : "Beds"}</dt><dd>{beds}</dd></div>}
+			{size && <div><dt>{locale === "es" ? "Superficie" : "Area"}</dt><dd>{size}</dd></div>}
+			{delivery && <div><dt>{locale === "es" ? "Entrega" : "Delivery"}</dt><dd>{delivery}</dd></div>}
+		</dl>
+		{!pinned && <p class="ca-card__note ca-mono">{t.discovery.noLocation}</p>}
+		<div class="ca-card__actions">
+			<a class="ca-card__quick" href={selected} data-quick-view={listing.slug} aria-expanded="false">{t.discovery.quickView}</a>
+			<a class="ca-card__full ca-mono" href={href}>{t.discovery.details} ↗</a>
+		</div>
+	</div>
+</article>

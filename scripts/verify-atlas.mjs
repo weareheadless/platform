@@ -215,9 +215,11 @@ for (const page of pages) {
 				const skip = document.querySelector("[data-skip]");
 				const galleryAlts = items.map((item) => item.querySelector("img")?.alt ?? "");
 				return {
-					journey: Boolean(document.querySelector("[data-map-journey]")),
-					journeyStill: Boolean(document.querySelector("[data-map-journey] .ca-map__still img")),
-					journeyInitialMapRequests: performance.getEntriesByType("resource").filter((r) => /atlas-map\//.test(r.name)).length,
+					living: Boolean(document.querySelector("[data-map-background]")),
+					livingStill: Boolean(document.querySelector("[data-map-background] .ca-map__still img")),
+					livingInitialMapRequests: performance.getEntriesByType("resource").filter((r) => /atlas-map\//.test(r.name)).length,
+					livingContexts: document.querySelectorAll("[data-context]").length,
+					liveMapBeforeScroll: Boolean(document.querySelector("[data-map-background] .ca-map.is-live")),
 					homeHero: rect(document.querySelector(".ca-home-hero")),
 					h1: rect(document.querySelector("h1")),
 					price: rect(document.querySelector("[data-listing-price]")),
@@ -725,13 +727,13 @@ for (const page of pages) {
 			// touches the map bundle or the shared map asset set. /map is the one exception,
 			// and it may only start that work after the page has painted.
 			const mapRequests = metrics.resources.filter((r) => /maplibre|atlas-map|\/map-client/i.test(r.name));
-			const noMapOk = page.name === "home" ? firstView.journey && firstView.journeyInitialMapRequests === 0 : page.map ? true : mapRequests.length === 0;
+			const noMapOk = page.name === "home" ? firstView.living && firstView.livingInitialMapRequests === 0 : page.map ? true : mapRequests.length === 0;
 			const mapAfterPaintOk =
 				!page.map ||
 				(metrics.fcp > 0 && mapRequests.length > 0 && mapRequests.every((r) => r.start >= metrics.fcp) && metrics.resources.filter((r) => /maplibre/i.test(r.name)).length > 0);
 			const plateRequests = metrics.resources.filter((r) => r.name.includes("/atlas-plates/") && r.transfer > 0);
 			const plateOk =
-				page.name === "home" ? firstView.journeyStill && !metrics.brokenImages.some((src) => src.includes("/atlas-plates/")) :
+				page.name === "home" ? firstView.livingStill && !metrics.brokenImages.some((src) => src.includes("/atlas-plates/")) :
 				!page.plate ||
 				(plateRequests.length > 0 &&
 					Boolean(metrics.pins.plate) &&
@@ -931,7 +933,7 @@ console.log(`chrome: ${chrome.pages.length} Spanish pages · ${chromeOk ? "no En
 const noJs = { pages: [], failures: [] };
 {
 	const pages = [
-		{ path: "/", plate: true },
+		{ path: "/", journey: true },
 		{ path: "/listings", plate: true },
 		{ path: "/listings/kolmena", plate: true, prose: true },
 		{ path: "/towns/tulum", plate: true },
@@ -948,6 +950,9 @@ const noJs = { pages: [], failures: [] };
 			h1: document.querySelector("h1")?.textContent?.trim() ?? null,
 			text: document.body.innerText.trim().length,
 			plate: Boolean(document.querySelector("[data-plate] img")),
+			livingStill: Boolean(document.querySelector("[data-map-background] .ca-map__still img")),
+			livingProperties: document.querySelectorAll("[data-context] [data-property] a").length,
+			livingContexts: document.querySelectorAll("[data-context]").length,
 			pins: document.querySelectorAll("[data-pin]").length,
 			prose: document.querySelectorAll("[data-description] .ca-prose").length,
 			mapFigure: Boolean(document.querySelector("[data-map]")),
@@ -959,6 +964,7 @@ const noJs = { pages: [], failures: [] };
 			Boolean(state.h1) &&
 			state.text > 400 &&
 			(!page.plate || (state.plate && state.pins > 0)) &&
+			(!page.journey || (state.livingStill && state.livingProperties >= 4 && state.livingContexts >= 4 && !state.mapLive)) &&
 			(!page.prose || state.prose >= 2) &&
 			(!page.map || (state.mapFigure && !state.mapLive));
 		noJs.pages.push({ ...page, status: response?.status() ?? 0, state, ok });
@@ -1059,7 +1065,6 @@ writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));const failu
 		run.overflowX ||
 		run.forbidden.length ||
 		run.errors.length ||
-		(run.map && !run.map.live) ||
 		!run.liveOk ||
 		!run.currencyOk ||
 		!run.stateTextOk ||

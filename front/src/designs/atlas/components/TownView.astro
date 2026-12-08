@@ -6,7 +6,9 @@ import { copy as copyFor } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
 import { localeHref } from "../../router";
 import Plate from "../components/Plate.astro";
+import LivingBackground from "../components/LivingBackground.astro";
 import { plateFor } from "../lib/plate";
+import { mapPoints } from "../lib/model";
 import Row from "../components/Row.astro";
 
 interface Props {
@@ -63,6 +65,29 @@ const sorted = [...listings].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.
 const shownListings = sorted.slice(0, 12);
 const bounds = facts?.bounds ?? null;
 const medianLabel = locale === "es" ? "mediana" : "median";
+
+// Where the ground answers the page. The city is the centroid of its own published
+// coordinates; a neighbourhood is the centroid of the listings that carry its exact name.
+const centroid = (rows: typeof listings): [number, number] | null => {
+	const pinned = rows.filter((listing) => listing.lat !== null && listing.lng !== null);
+	if (!pinned.length) return null;
+	return [pinned.reduce((sum, listing) => sum + listing.lng!, 0) / pinned.length, pinned.reduce((sum, listing) => sum + listing.lat!, 0) / pinned.length];
+};
+const cityCenter = centroid(listings);
+const focusOf = (center: [number, number], zoom: number, pitch = 46) => JSON.stringify({ center, zoom, pitch, bearing: 0 });
+const neighbourhoodRows = [...new Set(listings.map((listing) => listing.neighbourhood).filter((name): name is string => Boolean(name)))]
+	.map((name) => {
+		const rows = listings.filter((listing) => listing.neighbourhood === name);
+		const floors = [...new Set(rows.map((listing) => listing.currency).filter(Boolean))]
+			.map((currency) => {
+				const prices = rows.filter((listing) => listing.currency === currency && listing.priceFrom !== null && listing.freshness !== "expired").map((listing) => listing.priceFrom!);
+				return prices.length ? { currency: currency!, value: Math.min(...prices) } : null;
+			})
+			.filter((row): row is { currency: string; value: number } => row !== null);
+		return { name, n: rows.length, center: centroid(rows), floors };
+	})
+	.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+	.slice(0, 10);
 ---
 
 <Base
@@ -72,7 +97,24 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 	lang={locale}
 	alternates={alternatesFor(Astro, locale)}
 >
-	<header class="ca-wrap ca-town-head">
+	<div class="ca-living">
+		<LivingBackground
+			id={`town-ground-${slug}`}
+			points={mapPoints(listings, { units, fx, locale })}
+			locale={locale}
+			still={plate}
+			mode="town"
+			center={cityCenter}
+			zoom={12.2}
+			pitch={46}
+		/>
+		<div class="ca-living__body">
+	<header
+		class="ca-wrap ca-town-head"
+		data-context
+		data-context-key={`city-${slug}`}
+		data-focus={cityCenter ? focusOf(cityCenter, 12.2) : undefined}
+	>
 		<p class="ca-mono ca-mono--ink">
 			<a href={localeHref("/towns", locale)}>{t.common.towns}</a>
 			{facts?.as_of ? ` · ${t.common.dataAsOf} ${new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(facts.as_of))}` : ""}
@@ -89,6 +131,45 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 			</div>
 		</div>
 	</header>
+
+	{neighbourhoodRows.length > 0 && (
+		<section class="ca-wrap ca-nbhd-index" aria-labelledby="nbhd-index-title">
+			<div class="ca-nbhd-index__head">
+				<p class="ca-eyebrow ca-mono ca-mono--ink">{locale === "es" ? "Barrios del catálogo" : "Catalogue neighbourhoods"}</p>
+				<h2 class="ca-h2" id="nbhd-index-title">
+					{locale === "es" ? `Dónde están las casas en ${place?.title ?? slug}` : `Where the homes are in ${place?.title ?? slug}`}
+				</h2>
+				<p class="ca-note">
+					{locale === "es"
+						? "Cada barrio usa el nombre exacto del catálogo. Elige uno para ver solo sus propiedades; el mapa se acerca a él."
+						: "Each neighbourhood keeps the catalogue's exact name. Choose one to see only its homes; the map moves in to it."}
+				</p>
+			</div>
+			<ul class="ca-nbhd-index__list" role="list">
+				{neighbourhoodRows.map((row) => (
+					<li
+						class="ca-nbhd-row"
+						data-context
+						data-context-key={`nbhd-${slug}-${row.name}`}
+						data-focus={row.center ? focusOf(row.center, 14.4) : undefined}
+					>
+						<a class="ca-nbhd-row__link" href={`${localeHref("/listings", locale)}?town=${slug}&neighbourhood=${encodeURIComponent(row.name)}`}>
+							<span class="ca-nbhd-row__name">{row.name}</span>
+							<span class="ca-nbhd-row__facts">
+								<span class="ca-mono ca-num">{formatNumber(row.n, locale)} {locale === "es" ? "casas" : "homes"}</span>
+								{row.floors.map((floor) => (
+									<span class="ca-mono ca-num">{locale === "es" ? "desde" : "from"} {formatMoney(floor.value, floor.currency, locale)}</span>
+								))}
+							</span>
+							<span class="ca-nbhd-row__go ca-mono" aria-hidden="true">↗</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	)}
+		</div>
+	</div>
 
 	<section class="ca-wrap ca-town-grid">
 		<div>
@@ -262,6 +343,9 @@ const medianLabel = locale === "es" ? "mediana" : "median";
 </Base>
 
 <script>
+	import { initMapBackground } from "../lib/map-background";
+	initMapBackground();
+
 	const filter = document.querySelector("[data-poi-filter]");
 	const map = document.querySelector("[data-map-mode='town']");
 	if (filter && map) {

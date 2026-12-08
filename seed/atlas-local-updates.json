@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "mock": true,
+  "as_of": "2026-12-07",
+  "provenance": "Read-only sample of existing CrawlSEO Google News research. Location assignments below are reviewed test data, not inferred from search queries. Headlines remain in their original language; no article claims have been independently verified.",
+  "items": [
+    {
+      "id": "tulum-beaches-2026-10-23",
+      "townSlug": "tulum",
+      "neighbourhood": null,
+      "title": "Playas de Tulum recuperan su color natural tras la disminución de sargazo y jornadas de limpieza",
+      "publisher": "24-horas.mx",
+      "publishedAt": "2026-10-23T07:00:00.000Z",
+      "language": "es",
+      "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxOSUp3dlE5MzM2c3E4N0xJb3RqZUQybFZBZmdVeUhsc0QxUkhsc3diSkRUd3lZb0doVFM2M1hrUEZlOEdkQjZEdFBfRkFQangwVHQ4UV9ZdFkzdUYzOGpadUd4TGpoVUxRbnJETE5ENHMzZjJUeHZzeFpGeFJ4Z0FuZmNqYjZBUVpN?oc=5"
+    },
+    {
+      "id": "playa-erosion-2026-11-26",
+      "townSlug": "playa-del-carmen",
+      "neighbourhood": null,
+      "title": "Mar se “come” Playa del Carmen: Erosión deja sin arena tramos clave y daña negocios",
+      "publisher": "Grupo Animal",
+      "publishedAt": "2026-11-26T11:15:04.000Z",
+      "language": "es",
+      "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTE1XMndnZlh6dFhxUWtVZl9vMjNlQ0JKWGVlTHlMRWR1TUhSNDFxWnBHOGRsVGRIZjZRZDVjVGdsZndvbDFYXzJvM0Q4bU0xRkxmdE10YjVmYjBqVUdGUHRLX1NFZ1g0UWFQRm05cVZrZWFJUlpHLTZPaQ?oc=5"
+    },
+    {
+      "id": "playa-sargassum-2026-11-25",
+      "townSlug": "playa-del-carmen",
+      "neighbourhood": null,
+      "title": "Playa del Carmen: regreso de sargazo preocupa al sector turismo",
+      "publisher": "REPORTUR.com",
+      "publishedAt": "2026-11-25T09:36:56.000Z",
+      "language": "es",
+      "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxOQmJ5YkYyLU1qSVBBY0dNblJTTldZTGRHaDhfd2dfSlJFc1ZneG5Tdkc4Tkl1M0V0cXV6LXhfZm8zMkdmMWRhTFVSMXQtQlBFcFVzOXBRU3VDYmFqWTZNcjVnSlRjbVI2TlY1N2lyTzYzNy1OT1hhSWxZZVktZFpMMEJJNzN1SGZLV0hPVzZtQzJWdFJESjc3ZktnTV9MWG9rNENROUJLWFZqNHRC?oc=5"
+    }
+  ]
+}

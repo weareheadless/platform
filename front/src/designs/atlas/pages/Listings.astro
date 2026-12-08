@@ -3,7 +3,7 @@ import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { beamPrice, fxOf, type Listing } from "../lib/model";
+import { beamPrice, formatNumber, fxOf, type Listing } from "../lib/model";
 import { localeHref } from "../../router";
 import Plate from "../components/Plate.astro";
 import { coastPlate } from "../lib/plate";
@@ -22,6 +22,9 @@ const types = [...new Set(data.listings.flatMap((listing) => listing.types))].so
 const states = ["fresh", "stale", "expired", "unknown"] as const;
 
 const town = townList.some((row) => row.slug === query.get("town")) ? query.get("town") : null;
+// A neighbourhood is an exact catalogue value, never a fuzzy match or a merged spelling.
+const neighbourhoodNames = [...new Set(data.listings.map((listing) => listing.neighbourhood).filter((name): name is string => Boolean(name)))];
+const neighbourhood = neighbourhoodNames.includes(query.get("neighbourhood") ?? "") ? query.get("neighbourhood") : null;
 const type = types.includes(query.get("type") ?? "") ? query.get("type") : null;
 const state = states.includes((query.get("state") ?? "") as (typeof states)[number]) ? query.get("state") : null;
 const bedsParam = Number(query.get("beds"));
@@ -30,6 +33,7 @@ const sort = ["newest", "low", "high", "name"].includes(query.get("sort") ?? "")
 
 const filtered = data.listings.filter((listing) => {
 	if (town && listing.townSlug !== town) return false;
+	if (neighbourhood && listing.neighbourhood !== neighbourhood) return false;
 	if (type && !listing.types.includes(type)) return false;
 	if (state && listing.freshness !== state) return false;
 	if (beds && (listing.bedsMax ?? listing.bedsMin ?? 0) < beds) return false;
@@ -64,7 +68,13 @@ const hrefFor = (patch: Record<string, string | null>) => {
 	if (!("page" in patch)) url.searchParams.delete("page");
 	return `${url.pathname}${url.search}`;
 };
-const activeFilters = [town, type, state, beds ? String(beds) : null].filter(Boolean).length;
+const activeFilters = [town, neighbourhood, type, state, beds ? String(beds) : null].filter(Boolean).length;
+// The neighbourhoods the current town actually publishes, so the chip row never offers
+// an empty place.
+const inScope = data.listings.filter((listing) => !town || listing.townSlug === town);
+const neighbourhoodChoices = [...new Set(inScope.map((listing) => listing.neighbourhood).filter((name): name is string => Boolean(name)))]
+	.map((name) => ({ name, n: inScope.filter((listing) => listing.neighbourhood === name).length }))
+	.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
 const stateLabel = (value: string) =>
 	({ fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown })[value] ?? value;
 ---
@@ -126,7 +136,21 @@ const stateLabel = (value: string) =>
 				{activeFilters > 0 && <a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.common.clear}</a>}
 			</div>
 		</div>
+		{neighbourhood && <input type="hidden" name="neighbourhood" value={neighbourhood} />}
 	</form>
+
+	{neighbourhoodChoices.length > 1 && (
+		<div class="ca-wrap ca-nbhds" role="group" aria-label={locale === "es" ? "Barrios" : "Neighbourhoods"}>
+			<a class="ca-chip" href={hrefFor({ neighbourhood: null })} aria-current={!neighbourhood ? "true" : undefined}>
+				{t.towns.filterAll}<span class="ca-chip__n">{formatNumber(inScope.length, locale)}</span>
+			</a>
+			{neighbourhoodChoices.map((row) => (
+				<a class="ca-chip" href={hrefFor({ neighbourhood: row.name })} aria-current={neighbourhood === row.name ? "true" : undefined}>
+					{row.name}<span class="ca-chip__n">{formatNumber(row.n, locale)}</span>
+				</a>
+			))}
+		</div>
+	)}
 
 	{coast ? (
 		<div class="ca-plate-wrap ca-plate-wrap--index">

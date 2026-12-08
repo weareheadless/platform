@@ -54,15 +54,32 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 - **Platform fixes found by the move**: redirects reach the engine (compose: front 404 → engine 3xx), sitemap home `/`, sitemap/robots on the request host, canonical-host 301 for any host, og:title from the SEO title, theme `wordmark`, MCP token minted on first use, **sites indexable once the first build completes** (every site had been noindex; Fresh Start fixed; `set-indexable.mjs`).
 - Follow-ups: studio og.jpg/favicon live in front/public (shared) — move to the site's media; translations (EN only; multilingual is platform work, ~2–4 weeks); stickman reacting to live platform events, live research hero, homepage changelog margin notes (website ideas 1, 5, 2) now build on the platform site.
 
-### Atlas: the map, simplified (2026-12-07, `design/atlas`)
+### Atlas: content first, map behind it (2026-12-08, `design/atlas`)
 
-Follow-up: the intended 3D is a scroll-driven background, not simply visible building
-extrusions. Home now keeps one sticky MapLibre canvas behind the hero and three
-catalogue-derived destination chapters. GSAP ScrollTrigger scrubs location, zoom, tilt and
-bearing forwards/backwards; free exploration is explicit and never captures the wheel.
-First paint remains a plate; first scroll loads the map. Reduced motion, Save-Data and no-JS
-keep the still and destination links. `scripts/verify-atlas-journey.mjs` covers both locales,
-desktop/phone, reversed scrolling, explore/resume and the three fallback modes.
+The map-led journey was the wrong hierarchy. The homepage is a website that happens to
+have a living background:
+
+- **The page leads.** Statement, destination chooser, then four city blocks. Each block
+  carries its own counts, asking floors, exact neighbourhood links and four comparable
+  property cards (photo, name, place, price state, beds, area, delivery).
+- **One camera owner.** `lib/map-background.ts` reads the section the reader is in
+  (`[data-context]` + JSON `data-focus`) and travels there once, with a 24 px enter and
+  72 px leave margin so a boundary cannot oscillate. It never scrubs scroll pixel by pixel
+  and never captures the wheel. There is no explore/resume mode; direct exploration stays
+  on `/map`.
+- **A city is a place.** Selecting one is an ordinary anchor to its block, so the content
+  is there before the camera moves. The block scopes the GeoJSON source to its own town
+  (`data-scope-town`), so unrelated dots and clusters leave.
+- **A city page walks its neighbourhoods.** `/towns/[slug]` opens on the city's ground and
+  lists the neighbourhoods it actually publishes; each row is its own camera target.
+  `/listings?neighbourhood=` filters on the catalogue's exact value.
+- **Still first.** First paint is the plate; the map loads on engagement (scroll, pointer
+  or key), not on page load. Reduced motion and Save-Data keep the still; no JavaScript
+  keeps the still, the copy and every link.
+- `scripts/verify-atlas-background.mjs` covers both locales at 1440/390: still-first, no
+  map bytes before engagement, city travel and reverse, town scoping, neighbourhood rows,
+  exact filtering, no scroll hijack, reduced motion and no-JS. `verify-atlas.mjs` keeps the
+  52-run page harness; its homepage assertions now read the living background.
 
 The Atlas map was doing too much: a seven-second tour, price filaments redrawn every frame,
 an animated sea, a live sun that repainted the whole ground, a scan line, an inset, a six-item

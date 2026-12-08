@@ -5,12 +5,15 @@ import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit } from "../lib/model";
 import { localeHref } from "../../router";
-import AtlasMap from "../components/Map.astro";
 import { mapPoints } from "../lib/model";
 import { coastPlate } from "../lib/plate";
+import { discoveryBootstrap, inventoryFor, positionOf, propertyFor } from "../lib/discovery-data";
 import Photo from "../components/Photo.astro";
 import Row from "../components/Row.astro";
 import SignalRow from "../components/SignalRow.astro";
+import LivingBackground from "../components/LivingBackground.astro";
+import PropertyCard from "../components/PropertyCard.astro";
+import Price from "../components/Price.astro";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
 
@@ -81,17 +84,115 @@ const deliveryRows = (["ready", "under_construction", "presale"] as const).map((
 }));
 
 const homeHref = localeHref("/", locale);
-const journeyTowns = towns.map((town) => {
-	const pins = town.listings.filter((listing) => listing.lat !== null && listing.lng !== null);
-	if (!pins.length) return null;
-	return { ...town, center: [pins.reduce((sum, p) => sum + p.lng!, 0) / pins.length, pins.reduce((sum, p) => sum + p.lat!, 0) / pins.length] };
-}).filter(Boolean).slice(0, 3);
+
+// The coast's four largest published destinations, each with a place to start reading.
+// The order is the catalogue's, never a random rotation.
+const leadTowns = [...towns]
+	.sort((a, b) => b.listings.length - a.listings.length || a.name.localeCompare(b.name))
+	.slice(0, 4)
+	.map((town) => {
+		const pinned = town.listings.filter((listing) => listing.lat !== null && listing.lng !== null);
+		const center: [number, number] | null = pinned.length
+			? [pinned.reduce((sum, listing) => sum + listing.lng!, 0) / pinned.length, pinned.reduce((sum, listing) => sum + listing.lat!, 0) / pinned.length]
+			: null;
+		// Four cards, four neighbourhoods where the catalogue has them: a city is shown by
+		// the places it contains, not by whichever four listings happen to be newest.
+		const seen = new Set<string>();
+		const cards = town.listings
+			.filter((listing) => listing.cover && listing.neighbourhood)
+			.sort((a, b) => Number(b.freshness === "fresh") - Number(a.freshness === "fresh") || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
+			.filter((listing) => {
+				if (seen.has(listing.neighbourhood!)) return false;
+				seen.add(listing.neighbourhood!);
+				return true;
+			})
+			.slice(0, 4);
+		if (cards.length < 4) {
+			for (const listing of town.listings) {
+				if (cards.length >= 4) break;
+				if (!listing.cover || cards.includes(listing)) continue;
+				cards.push(listing);
+			}
+		}
+		const neighbourhoods = [...new Set(town.listings.map((listing) => listing.neighbourhood).filter(Boolean))]
+			.map((name) => ({ name: name!, n: town.listings.filter((listing) => listing.neighbourhood === name).length }))
+			.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+		const floors = [...new Set(town.listings.map((listing) => listing.currency).filter(Boolean))].map((currency) => {
+			const prices = town.listings.filter((listing) => listing.currency === currency && listing.priceFrom !== null && listing.freshness !== "expired").map((listing) => listing.priceFrom!);
+			return prices.length ? { currency: currency!, value: Math.min(...prices) } : null;
+		}).filter((row): row is { currency: string; value: number } => row !== null);
+		return {
+			town,
+			center,
+			cards,
+			neighbourhoods,
+			floors,
+			ready: town.listings.filter((listing) => listing.delivery === "ready").length,
+		};
+	})
+	.filter((row) => row.center !== null);
+
+// The whole coast, from the catalogue's own coordinates: the midpoint of what it publishes,
+// never a hand-placed guess. A town view then travels in from here.
+const coastPins = data.listings.filter((listing) => listing.lat !== null && listing.lng !== null);
+const coastCenter: [number, number] = coastPins.length
+	? [
+			(Math.min(...coastPins.map((listing) => listing.lng!)) + Math.max(...coastPins.map((listing) => listing.lng!))) / 2,
+			(Math.min(...coastPins.map((listing) => listing.lat!)) + Math.max(...coastPins.map((listing) => listing.lat!))) / 2,
+		]
+	: [-87.35, 20.24];
+const focusOf = (center: [number, number], zoom: number, pitch: number, bearing = 0) =>
+	JSON.stringify({ center, zoom, pitch, bearing });
+const coastFocus = focusOf(coastCenter, 8.3, 44, -10);
+// What the homepage can frame without asking: each browsed city, and each exact
+// neighbourhood inside it, at its own published coordinates.
+const discovery = {
+	locale,
+	units,
+	towns: discoveryBootstrap(leadTowns.map((row) => ({ slug: row.town.slug, name: row.town.name, listings: row.town.listings }))),
+	// The city that owns each listing, so a shared property link resolves before any request.
+	propertyCity: Object.fromEntries(data.listings.map((listing) => [listing.slug, listing.townSlug])),
+	strings: { ...t.discovery, from: t.common.from, unknownPrice: t.common.statusUnknown },
+};
 const jsonLd = {
 	"@context": "https://schema.org",
 	"@type": "WebSite",
 	url: `${Astro.url.origin}${homeHref}`,
 	inLanguage: locale,
 };
+
+// A shared or no-JS selection URL lands on the home it names. The homepage renders a
+// bounded fallback for it: one property and one page of its neighbourhood's rows, never
+// the whole catalogue. With JavaScript the in-page controller takes over.
+const params = Astro.url.searchParams;
+const wantedCity = params.get("city");
+const wantedHood = params.get("neighbourhood");
+const wantedProperty = params.get("property");
+const cityRow = wantedCity ? leadTowns.find((entry) => entry.town.slug === wantedCity) ?? null : null;
+const propertyListing = wantedProperty ? data.listings.find((listing) => listing.slug === wantedProperty) ?? null : null;
+const propertyRow = propertyListing ? leadTowns.find((entry) => entry.town.slug === propertyListing.townSlug) ?? null : null;
+const selection = propertyRow
+	? {
+			row: propertyRow,
+			// The property owns its exact neighbourhood; a mismatched filter is dropped.
+			hood: propertyListing?.neighbourhood && propertyRow.neighbourhoods.some((place) => place.name === propertyListing.neighbourhood) ? propertyListing.neighbourhood : null,
+			property: propertyListing?.slug ?? null,
+		}
+	: cityRow
+		? {
+				row: cityRow,
+				hood: wantedHood && cityRow.neighbourhoods.some((place) => place.name === wantedHood) ? wantedHood : null,
+				property: null,
+			}
+		: null;
+const ssrOptions = { locale, units, fx, origin: Astro.url.origin };
+const ssrInventory = selection
+	? inventoryFor(data, { ...ssrOptions, townSlug: selection.row.town.slug, townName: selection.row.town.name, neighbourhood: selection.hood, limit: 8 })
+	: null;
+const ssrProperty = selection?.property ? propertyFor(data, { ...ssrOptions, slug: selection.property }) : null;
+if (ssrProperty && selection) ssrProperty.position = positionOf(data, { slug: selection.property!, townSlug: selection.row.town.slug, neighbourhood: selection.hood });
+const ssrHref = (slug: string) =>
+	`${homeHref}?city=${encodeURIComponent(selection?.row.town.slug ?? "")}&neighbourhood=${encodeURIComponent(selection?.hood ?? "")}&property=${encodeURIComponent(slug)}`;
 ---
 
 <Base
@@ -104,43 +205,215 @@ const jsonLd = {
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 	</Fragment>
 
-	<div class="ca-journey" data-map-journey>
-		<div class="ca-journey__background">
-			<AtlasMap id="home-journey" points={mapPoints(data.listings, { units, fx, locale })} locale={locale} still={coast} />
+	<div class="ca-living">
+		<LivingBackground
+			id="home-ground"
+			points={mapPoints(data.listings, { units, fx, locale })}
+			locale={locale}
+			still={coast}
+			mode="home"
+			center={coastCenter}
+			zoom={8.3}
+			pitch={44}
+		/>
+		<div class="ca-living__body">
+			<header class="ca-home-hero ca-live-hero" data-context data-context-key="coast" data-focus={coastFocus} data-pins-count={townPins.length} data-towns={towns.length}>
+				<div class="ca-live-hero__copy">
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.eyebrow}</p>
+					<h1 class="ca-home-hero__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
+					<p class="ca-home-hero__lead">{t.home.lead}</p>
+					<div class="ca-home-hero__actions">
+						<a class="ca-btn ca-btn--solid" href="#destinations">{locale === "es" ? "Empezar por un lugar" : "Start with a place"}</a>
+						<a class="ca-btn" href={localeHref("/listings", locale)}>{t.home.listings}</a>
+					</div>
+					{figures && (
+						<p class="ca-mono ca-home-hero__figures">{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}</p>
+					)}
+				</div>
+				<p class="ca-live-hero__aside ca-mono">
+					{locale === "es" ? "La costa sigue tu lectura" : "The coast follows your reading"}
+				</p>
+			</header>
+
+			<section class="ca-live-destinations" id="destinations" data-context data-context-key="destinations" data-focus={coastFocus}>
+				<div class="ca-live-destinations__head">
+					<p class="ca-eyebrow ca-mono ca-mono--ink">{locale === "es" ? "La costa" : "The coast"}</p>
+					<h2 class="ca-h2">{locale === "es" ? "Elige un lugar y sigue leyendo" : "Choose a place and keep reading"}</h2>
+					<p class="ca-note">
+						{locale === "es"
+							? "Cada destino muestra sus barrios, sus precios de entrada y cuatro casas reales. El mapa se mueve contigo, no al revés."
+							: "Each destination shows its neighbourhoods, its asking floor and four real homes. The map moves with you, not the other way round."}
+					</p>
+				</div>
+				<ul class="ca-live-chips" role="list">
+					{leadTowns.map((row) => (
+						<li>
+							<a class="ca-live-chip" href={`#place-${row.town.slug}`}>
+								<span class="ca-live-chip__name">{row.town.name}</span>
+								<span class="ca-mono ca-num">{formatNumber(row.town.listings.length, locale)} {t.common.listings}</span>
+							</a>
+						</li>
+					))}
+					<li>
+						<a class="ca-live-chip ca-live-chip--quiet" href={localeHref("/towns", locale)}>
+							<span class="ca-live-chip__name">{locale === "es" ? `Los ${towns.length} destinos` : `All ${towns.length} destinations`}</span>
+							<span class="ca-mono">{t.common.view} ↗</span>
+						</a>
+					</li>
+				</ul>
+			</section>
+			{leadTowns.map((row, index) => (
+				<article
+					class="ca-live-place"
+					id={`place-${row.town.slug}`}
+					data-context
+					data-context-key={row.town.slug}
+					data-place={row.town.slug}
+					data-focus={focusOf(row.center!, index % 2 ? 11.9 : 11.7, 46, index % 2 ? 8 : -8)}
+					data-scope-town={row.town.name}
+				>
+					<div class="ca-live-place__rail">
+						<header class="ca-live-place__head">
+							<p class="ca-eyebrow ca-mono ca-mono--ink">{String(index + 1).padStart(2, "0")} · {locale === "es" ? "Destino" : "Destination"}</p>
+						<h2 class="ca-live-place__title"><a href={localeHref(`/towns/${row.town.slug}`, locale)}>{row.town.name}</a></h2>
+						{row.town.place?.summary && <p class="ca-live-place__summary">{row.town.place.summary}</p>}
+						<dl class="ca-live-place__facts">
+							<div>
+								<dt>{locale === "es" ? "Casas" : "Homes"}</dt>
+								<dd class="ca-num">{formatNumber(row.town.listings.length, locale)}</dd>
+							</div>
+							<div>
+								<dt>{locale === "es" ? "Barrios" : "Neighbourhoods"}</dt>
+								<dd class="ca-num">{formatNumber(row.neighbourhoods.length, locale)}</dd>
+							</div>
+							<div>
+								<dt>{locale === "es" ? "Terminadas" : "Ready"}</dt>
+								<dd class="ca-num">{formatNumber(row.ready, locale)}</dd>
+							</div>
+							{row.floors.map((floor) => (
+								<div>
+									<dt>{locale === "es" ? "Desde" : "From"} · {floor.currency}</dt>
+									<dd class="ca-num">{formatMoney(floor.value, floor.currency, locale)}</dd>
+								</div>
+							))}
+						</dl>
+						{row.neighbourhoods.length > 0 && (
+							<ul class="ca-live-nbhds" role="list" data-nbhds>
+								{row.neighbourhoods.map((place, placeIndex) => (
+									<li class:list={[{ "is-extra": placeIndex >= 6 }]}>
+										<a href={`${localeHref("/listings", locale)}?town=${row.town.slug}&neighbourhood=${encodeURIComponent(place.name)}`} data-hood={place.name}>
+											{place.name}<span class="ca-mono ca-num">{place.n}</span>
+										</a>
+									</li>
+								))}
+								{row.neighbourhoods.length > 6 && (
+									<li class="ca-live-nbhds__more">
+										<button type="button" data-more-hoods aria-expanded="false">
+											+{row.neighbourhoods.length - 6}
+										</button>
+									</li>
+								)}
+							</ul>
+						)}
+						<div class="ca-live-place__links">
+							<a class="ca-btn ca-btn--ghost" href={localeHref(`/towns/${row.town.slug}`, locale)}>{locale === "es" ? "Guía de" : "Guide to"} {row.town.name}</a>
+							<a class="ca-mono ca-live-link" href={`${localeHref("/listings", locale)}?town=${row.town.slug}`}>
+								{locale === "es" ? `Ver las ${row.town.listings.length} propiedades` : `See all ${row.town.listings.length} properties`} ↗
+							</a>
+						</div>
+					</header>
+						<div class="ca-live-place__panel" data-results-panel>
+							<div class="ca-results__bar" data-results-bar hidden>
+								<p class="ca-results__scope">
+									<span data-results-scope></span>
+									<span class="ca-mono ca-results__count" data-results-count></span>
+								</p>
+								<button type="button" class="ca-btn ca-btn--ghost" data-all-hoods hidden>{t.discovery.allHoods}</button>
+							</div>
+							<p class="ca-sr" data-results-live aria-live="polite"></p>
+							<div class="ca-inspector" data-inspector id={`inspect-${row.town.slug}`} hidden></div>
+							<div class="ca-live-place__homes" data-results data-view="cards">
+								{row.cards.map((listing) => <PropertyCard listing={listing} units={units} fx={fx} locale={locale} />)}
+							</div>
+							<button type="button" class="ca-results__more" data-results-more hidden></button>
+						</div>
+						{selection && selection.row.town.slug === row.town.slug && ssrInventory && (
+							<noscript>
+								<div class="ca-ssr" data-ssr-selection>
+									<p class="ca-mono ca-ssr__scope">
+										{selection.hood ?? `${t.discovery.scopeAll} ${row.town.name}`} · {ssrInventory.total} {t.discovery.homes}
+									</p>
+									{ssrProperty && (
+										<article class="ca-ssr__property">
+											<p class="ca-mono ca-ssr__where">
+												{[ssrProperty.neighbourhood, ssrProperty.town].filter(Boolean).join(" · ")}
+											</p>
+											<h3 class="ca-ssr__title">{ssrProperty.title}</h3>
+											{propertyListing && <Price listing={propertyListing} units={units} fx={fx} locale={locale} size="md" />}
+											<dl class="ca-ssr__facts">
+												{ssrProperty.facts.slice(0, 6).map((fact) => (
+													<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+												))}
+											</dl>
+											{ssrProperty.nearby?.items.length ? (
+												<section class="ca-ssr__nearby">
+													<p class="ca-mono ca-ssr__label">{t.discovery.nearby}</p>
+													<ol>
+														{ssrProperty.nearby.items.map((place) => (
+															<li>
+																<span>{place.name ?? place.categoryLabel}</span>
+																<span class="ca-mono">{place.name ? `${place.categoryLabel} · ` : ""}{place.distance}</span>
+															</li>
+														))}
+													</ol>
+													<p class="ca-mono ca-ssr__note">
+														{t.discovery.nearbyLimit} · {ssrProperty.nearby.distance ?? t.discovery.straightLine}
+														{ssrProperty.nearby.attribution ? ` · ${ssrProperty.nearby.attribution}` : ""}
+													</p>
+												</section>
+											) : (
+												<p class="ca-mono ca-ssr__note">{t.discovery.noNearby}</p>
+											)}
+											<p class="ca-ssr__foot">
+												<a class="ca-btn ca-btn--solid" href={ssrProperty.href}>{t.discovery.fullDetails} ↗</a>
+											</p>
+										</article>
+									)}
+									<ol class="ca-ssr__rows">
+										{ssrInventory.rows.map((card) => (
+											<li>
+												<a href={ssrHref(card.slug)}>
+													<span class="ca-ssr__row-name">{card.title}</span>
+													<span class="ca-mono">{card.place ?? t.discovery.noPlace}</span>
+													<span class="ca-mono">{card.price.display ?? t.common.statusUnknown}</span>
+												</a>
+											</li>
+										))}
+									</ol>
+								</div>
+							</noscript>
+						)}
+					</div>
+					<div class="ca-live-place__ground" data-ground aria-hidden="true">
+						<span class="ca-mono ca-ground__hint">{t.discovery.chooseHome}</span>
+					</div>
+				</article>
+			))}
+
+			<section class="ca-live-tail">
+				<p class="ca-mono">
+					{locale === "es" ? "¿Prefieres empezar por el mapa?" : "Would you rather start from the map?"}{" "}
+					<a href={localeHref("/map", locale)}>{t.home.openMap} ↗</a>
+				</p>
+			</section>
 		</div>
-		<div class="ca-journey__controls" hidden data-journey-controls>
-			<button class="ca-btn ca-btn--solid" data-journey-explore data-explore-label={locale === "es" ? "Explorar libremente" : "Explore freely"} data-resume-label={locale === "es" ? "Seguir el recorrido" : "Resume the journey"}>{locale === "es" ? "Explorar libremente" : "Explore freely"}</button>
-			<a class="ca-btn" href={localeHref("/map", locale)}>{t.home.openMap}</a>
-		</div>
-	<section class="ca-home-hero" data-home-hero data-journey-stop data-center="[-87.35,20.24]" data-zoom="8.8" data-pitch="46" data-bearing="-12" data-pins-count={townPins.length} data-towns={towns.length}>
-		<div class="ca-home-hero__copy">
-			<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.eyebrow}</p>
-			<h1 class="ca-home-hero__title">{siteTitle}{siteTagline && <span> — {siteTagline}</span>}</h1>
-			<p class="ca-home-hero__lead">{t.home.lead}</p>
-			<div class="ca-home-hero__actions">
-				<a class="ca-btn ca-btn--solid" href={localeHref("/map", locale)}>{t.home.openMap}</a>
-				<a class="ca-btn" href={localeHref("/listings", locale)}>{t.home.listings}</a>
-			</div>
-			{figures && (
-				<p class="ca-mono ca-home-hero__figures">{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}</p>
-			)}
-		</div>
-	</section>
-	{journeyTowns.map((town, index) => town && (
-		<section class="ca-journey__chapter" data-journey-stop data-center={JSON.stringify(town.center)} data-zoom="13.9" data-pitch="58" data-bearing={index % 2 ? "12" : "-18"}>
-			<div class="ca-journey__card">
-				<p class="ca-eyebrow ca-mono">{String(index + 1).padStart(2, "0")} / {String(journeyTowns.length).padStart(2, "0")}</p>
-				<h2 class="ca-h2">{town.name}</h2>
-				<p>{formatNumber(town.listings.length, locale)} {t.common.listings}</p>
-				<p class="ca-note">{locale === "es" ? "Sigue bajando para recorrer la costa. Explora este destino cuando quieras." : "Keep scrolling to travel the coast. Explore this destination whenever you like."}</p>
-				<a class="ca-btn ca-btn--solid" href={localeHref(`/towns/${town.slug}`, locale)}>{t.common.view} · {town.name}</a>
-			</div>
-		</section>
-	))}
 	</div>
+	<script type="application/json" data-atlas-discovery set:html={JSON.stringify(discovery)} />
 	<script>
-		import { initMapJourney } from "../lib/map-journey";
-		initMapJourney();
+		import { initMapBackground } from "../lib/map-background";
+		import { initDiscovery } from "../lib/discovery";
+		initDiscovery();
+		initMapBackground();
 	</script>
 
 	<section class="ca-wrap ca-home__below">

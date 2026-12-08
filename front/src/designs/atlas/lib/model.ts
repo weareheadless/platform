@@ -633,6 +633,8 @@ export type MapPoint = {
 	slug: string;
 	title: string;
 	town: string;
+	/** The catalogue's exact neighbourhood value, for scoping the source to one place. */
+	neighbourhood: string | null;
 	priceLabel: string;
 	sourceLabel: string | null;
 	coral: boolean;
@@ -662,6 +664,7 @@ export function mapPoints(
 				slug: listing.slug,
 				title: listing.title,
 				town: listing.town,
+				neighbourhood: listing.neighbourhood,
 				priceLabel: view.display ?? (locale === "es" ? "Estado desconocido" : "Status unknown"),
 				sourceLabel: view.source,
 				coral: coral.has(listing.slug),

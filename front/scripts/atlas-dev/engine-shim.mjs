@@ -17,7 +17,7 @@ const ENGINE = Symbol.for("weareheadless:engine");
  * `poiLayers` and `marineFixture` are read by the dev plugin and passed in, so this module
  * runs in the built worker without filesystem access.
  */
-export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, title, tagline }) {
+export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, localUpdatesFixture = null, title, tagline }) {
 	const base = site.replace(/\/+$/, "");
 	const headers = {
 		authorization: `Bearer ${token}`,
@@ -116,6 +116,10 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 				data: { title: "Marine conditions", summary: marine.attribution, data: marine, as_of: marine.as_of },
 			});
 		}
+		if (localUpdatesFixture) rows.push({
+			id: "local-updates", type: "datasets", slug: "local-updates", status: "published", locale: "en",
+			data: { title: "Local research sample", data: localUpdatesFixture, as_of: localUpdatesFixture.as_of },
+		});
 		return rows;
 	}
 

@@ -1,0 +1,22 @@
+---
+import { localUpdates } from "../lib/local-updates";
+import { formatDate } from "../lib/model";
+import type { Locale } from "../lib/model";
+interface Props { data: unknown; townSlug: string; neighbourhood?: string | null; locale: Locale; }
+const { data, townSlug, neighbourhood = null, locale } = Astro.props;
+const { mock, items } = localUpdates(data, townSlug, neighbourhood);
+---
+{items.length > 0 && (
+	<aside class="ca-local-updates" data-local-updates data-town={townSlug} aria-label={locale === "es" ? "Noticias de la zona" : "Area news"}>
+		<p class="ca-eyebrow ca-mono">{locale === "es" ? "En la zona" : "In the area"}</p>
+		{mock && <p class="ca-note" data-research-sample>{locale === "es" ? "Muestra de investigación · noticias archivadas, no en directo" : "Research sample · archived stories, not live news"}</p>}
+		<ul>
+			{items.map((item) => (
+				<li>
+					<a href={item.url} target="_blank" rel="noopener noreferrer" lang={item.language} aria-label={`${item.title}${locale === "es" ? " (abre una pestaña nueva)" : " (opens a new tab)"}`}>{item.title}<span aria-hidden="true"> ↗</span></a>
+					<p class="ca-mono"><span>{item.publisher}</span> · <time datetime={item.publishedAt}>{formatDate(item.publishedAt, locale)}</time> · {item.language.toUpperCase()}</p>
+				</li>
+			))}
+		</ul>
+	</aside>
+)}

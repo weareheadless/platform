@@ -100,3 +100,14 @@ const unitsHref = (value: "usd" | "mxn") => {
 		<p>© {year} {siteTitle}</p>
 	</div>
 </footer>
+
+<script>
+	// The bar starts clear over the opening statement and takes a surface as soon as the
+	// page moves under it, so nothing reads through the wordmark.
+	const header = document.querySelector<HTMLElement>("[data-ca-head]");
+	if (header) {
+		const sync = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
+		sync();
+		window.addEventListener("scroll", sync, { passive: true });
+	}
+</script>

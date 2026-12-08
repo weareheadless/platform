@@ -24,12 +24,13 @@ const type = listing.types.map((value) => propertyTypeLabel(value, locale)).join
 const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown }[listing.freshness];
 ---
 
-<a class="ca-row" href={href} data-listing-slug={listing.slug} data-listing-town={listing.townSlug} data-listing-type={listing.types.join("|")} data-listing-state={listing.freshness} data-listing-beds={listing.bedsMin ?? ""}>
+<a class="ca-row" href={href} data-listing-slug={listing.slug} data-listing-town={listing.townSlug} data-listing-neighbourhood={listing.neighbourhood ?? ""} data-listing-type={listing.types.join("|")} data-listing-state={listing.freshness} data-listing-beds={listing.bedsMin ?? ""}>
 	<span class="ca-row__thumb ca-scan"><Photo image={listing.cover ?? listing.gallery[0] ?? null} alt={listing.title} width={184} height={124} sizes="92px" /></span>
 	<span>
 		<span class="ca-row__title">{listing.title}</span>
 		<span class="ca-row__meta">
 			<span class="ca-mono">{listing.town}</span>
+			{listing.neighbourhood && <span class="ca-mono">{listing.neighbourhood}</span>}
 			{type && <span class="ca-mono">{type}</span>}
 			{beds && <span class="ca-mono">{beds} {t.common.beds}</span>}
 			{size && <span class="ca-mono">{size}</span>}
