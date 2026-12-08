@@ -362,7 +362,6 @@ async function waitForEngine(url: string, engine: string, deadline: number): Pro
 		await sleep(1500);
 	}
 }
-}
 
 /**
  * After a release is uploaded, add what the new template declares and the site lacks
