@@ -134,12 +134,35 @@ export async function readSiteWithTools(
     });
   }
   // Out of rounds: ask for the decision with what has been read, rather than lose the turn.
-  const final = await complete<{ content: string | null }>({
+  //
+  // The ceiling has to leave room for the thinking, and this thread is the longest one in the
+  // product: the model's reasoning comes out of max_tokens, so an 8k ceiling on a thread this
+  // big returns no answer at all (measured on the real site: "still being read after 4 rounds"
+  // was an empty answer, not a model that wanted more pages). If even the larger ceiling gives
+  // nothing, the evidence alone is asked once more — the verdict needs the words the site said,
+  // not the transcript of how they were fetched.
+  const ceiling = Math.max(16_000, options.maxTokens ?? 0);
+  const forced = await complete<{ content: string | null }>({
     messages: [...thread, { role: "user", content: "Stop reading. Decide now with what you have seen, and answer as JSON only." }],
     temperature: 0,
-    max_tokens: options.maxTokens ?? 8000,
+    max_tokens: ceiling,
   });
-  count(final);
-  if (!final.message.content?.trim()) throw new Error(`the site was still being read after ${maxRounds} rounds`);
-  return { text: final.message.content, model: final.model, provider: final.provider, calls, evidence: evidence.join("\n\n"), usage };
+  count(forced);
+  if (forced.message.content?.trim()) {
+    return { text: forced.message.content, model: forced.model, provider: forced.provider, calls, evidence: evidence.join("\n\n"), usage };
+  }
+  const compact = await complete<{ content: string | null }>({
+    messages: [
+      ...messages.filter((message) => message.role === "system"),
+      {
+        role: "user",
+        content: `The site answered with this, and nothing else is available:\n\n${evidence.join("\n\n").slice(0, 60_000)}\n\nAnswer now, as JSON only, in the form the system message asks for. Use only these words.`,
+      },
+    ],
+    temperature: 0,
+    max_tokens: ceiling,
+  });
+  count(compact);
+  if (!compact.message.content?.trim()) throw new Error(`the site was still being read after ${maxRounds} rounds, and no answer came back`);
+  return { text: compact.message.content, model: compact.model, provider: compact.provider, calls, evidence: evidence.join("\n\n"), usage };
 }
