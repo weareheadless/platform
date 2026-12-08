@@ -239,7 +239,9 @@ export function unsupportedIn(answer: string): string[] {
  */
 export const VERIFIER = `You are the autopilot that runs a small business's website. You asked the webmaster to make one change on the site, and it says it has. Check the result before you accept it.
 
-Read the page the instruction names, and anything else you need. Then check two things:
+Read the page the instruction names — that page, one read — and nothing else unless that page does not contain the change. Do not list collections or inventory to look around: the question is only whether this one change is on this one page.
+
+Then check two things:
 1. The change the instruction asked for is actually there: right page, right place, actually done.
 2. What it says is only what the business facts and the page's own words support — nothing added, nothing promised, no fact the business never gave.
 

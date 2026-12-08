@@ -59,7 +59,7 @@ export type Usage = {
   /** How much of completion_tokens the model spent thinking (OpenRouter reports it). */
   completion_tokens_details?: { reasoning_tokens?: number };
 };
-export type Completion<M> = { message: M; usage: Usage | null; provider: string; model: string };
+export type Completion<M> = { message: M; usage: Usage | null; provider: string; model: string; /** Why the model stopped: "length" is a cut-off answer, not an empty one. */ finishReason?: string | null };
 
 /**
  * A chat session over the chain. It stays on the account that last answered, so a tool
@@ -97,14 +97,17 @@ export async function llmSession() {
         }
         throw new Error(`${provider.name} refused the request: ${response.status} ${text.slice(0, 300)}`);
       }
-      const parsed = JSON.parse(text) as { choices?: { message: M }[]; usage?: Usage };
+      const parsed = JSON.parse(text) as { choices?: { message: M; finish_reason?: string | null }[]; usage?: Usage };
       if (!parsed.choices?.[0]) {
         reasons.push(`${provider.name}: no answer in the response`);
         continue;
       }
       if (reasons.length) console.warn("[llm] fell through:", reasons.join(" | "));
       start = index;
-      return { message: parsed.choices[0].message, usage: parsed.usage ?? null, provider: provider.name, model: provider.model };
+      const choice = parsed.choices[0];
+      const shape = choice.message as { content?: string | null; tool_calls?: unknown[] };
+      if (!shape.content && !shape.tool_calls?.length) console.warn(`[llm] empty answer from ${provider.name}: finish=${choice.finish_reason ?? "?"}`);
+      return { message: choice.message, usage: parsed.usage ?? null, provider: provider.name, model: provider.model, finishReason: choice.finish_reason ?? null };
     }
     throw new LlmUnavailable(`Every model account refused: ${reasons.join(" | ")}`);
   };

@@ -141,13 +141,14 @@ export async function readSiteWithTools(
   // was an empty answer, not a model that wanted more pages). If even the larger ceiling gives
   // nothing, the evidence alone is asked once more — the verdict needs the words the site said,
   // not the transcript of how they were fetched.
-  const ceiling = Math.max(16_000, options.maxTokens ?? 0);
+  const ceiling = Math.max(32_000, options.maxTokens ?? 0);
   const forced = await complete<{ content: string | null }>({
     messages: [...thread, { role: "user", content: "Stop reading. Decide now with what you have seen, and answer as JSON only." }],
     temperature: 0,
     max_tokens: ceiling,
   });
   count(forced);
+  if (!forced.message.content?.trim()) console.warn(`[reader] ${site.id} forced answer empty: finish=${forced.finishReason ?? "?"} usage=${JSON.stringify(forced.usage)}`);
   if (forced.message.content?.trim()) {
     return { text: forced.message.content, model: forced.model, provider: forced.provider, calls, evidence: evidence.join("\n\n"), usage };
   }
@@ -156,7 +157,7 @@ export async function readSiteWithTools(
       ...messages.filter((message) => message.role === "system"),
       {
         role: "user",
-        content: `The site answered with this, and nothing else is available:\n\n${evidence.join("\n\n").slice(0, 60_000)}\n\nAnswer now, as JSON only, in the form the system message asks for. Use only these words.`,
+        content: `The site answered with this, and nothing else is available:\n\n${evidence.join("\n\n").slice(0, 12_000)}\n\nAnswer now, as JSON only, in the form the system message asks for. Use only these words.`,
       },
     ],
     temperature: 0,
