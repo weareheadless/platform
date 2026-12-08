@@ -135,8 +135,8 @@ async function serveAsset(req, res, url, assetsDir, manifest) {
 		res.end(first === "poi" ? "not found" : `map asset set ${manifest.hash} is current; this path is not part of it`);
 		return;
 	}
-	// Glyphs arrive as glyphs/<fontstack>/<range>.pbf; one directory holds every stack.
-	if (relative.startsWith("glyphs/")) relative = `glyphs/${relative.split("/").pop()}`;
+	// The set keys glyphs by font stack (glyphs/<fontstack>/<range>.pbf), exactly as the style
+	// asks for them; no rewrite.
 	const file = normalize(join(assetsDir, relative));
 	if (!file.startsWith(normalize(assetsDir)) || !existsSync(file) || !statSync(file).isFile()) {
 		res.statusCode = 404;

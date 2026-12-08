@@ -300,12 +300,11 @@ for (const page of pages) {
 					headerRight: Math.round(header?.getBoundingClientRect().right ?? 0),
 				};
 			});
-			// Give a map near the viewport its chance to come live.
+			// The map is a still until it is asked for: press its one control, then wait for the
+			// live canvas to replace the plate.
 			if (page.map) {
-				await tab.evaluate(() => {
-					const map = document.querySelector("[data-map]");
-					map?.scrollIntoView({ block: "center" });
-				}).catch(() => {});
+				await tab.screenshot({ path: `${out}/${page.name}-${locale}-${viewport.name}-still.jpg`, type: "jpeg", quality: 82, timeout: 90000 }).catch(() => {});
+				await tab.evaluate(() => document.querySelector("[data-map-activate]")?.click()).catch(() => {});
 				await tab
 					.waitForFunction(() => {
 						const map = document.querySelector("[data-map]");
@@ -541,6 +540,7 @@ for (const page of pages) {
 						!firstView.heroMedia,
 				);
 			const listingPage = page.name.startsWith("listing-");
+			const unpricedListing = Boolean(page.states?.some((state) => state === "expired" || state === "unknown"));
 			const listingOk =
 				!listingPage ||
 				Boolean(
@@ -555,38 +555,21 @@ for (const page of pages) {
 				!page.map ||
 				Boolean(
 					metrics.atlasMap &&
-						metrics.atlasMap.layers.includes("heights-3d") &&
-						(viewport.name === "phone" || metrics.atlasMap.layers.includes("heights-line")),
+						(viewport.name === "phone"
+							? !metrics.atlasMap.layers.includes("buildings")
+							: metrics.atlasMap.layers.includes("buildings")),
 				);
-			const skyFields = SKY_FIELDS[metrics.skyState] ?? SKY_FIELDS.day;
-			const fieldsOk =
-				!page.map ||
-				Boolean(
-					metrics.atlasMap?.fields?.water === skyFields.water &&
-						metrics.atlasMap?.fields?.vegetation === skyFields.vegetation &&
-						metrics.atlasMap?.fields?.light === SKY_LIGHT[metrics.skyState] &&
-						Number(metrics.atlasMap?.fields?.extrusion) === 1,
-				);
-			const minZoom = page.name === "home" ? 13.5 : page.name.startsWith("listing-") ? 14.5 : page.name.startsWith("town") ? 13 : 5;
-			const unpricedListing = Boolean(page.states?.some((state) => state === "expired" || state === "unknown"));
+			const fieldsOk = !page.map || Boolean(metrics.atlasMap?.patterns);
 			const mapOk =
 				!page.map ||
 				Boolean(
 					metrics.atlasMap &&
 						metrics.atlasMap.patterns &&
-						(metrics.explorer || metrics.atlasMap.masked) &&
-						metrics.atlasMap.fillPatterns.earth === "dots-land" &&
-						metrics.atlasMap.fillPatterns.water === "dots-sea" &&
-						(metrics.explorer || (metrics.atlasMap.camera.pitch >= 50 && metrics.atlasMap.camera.zoom >= minZoom)) &&
-						metrics.atlasBeams &&
-						(metrics.explorer
-							? metrics.atlasBeams.aggregated || (metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0)
-							: page.name === "listings"
-								? metrics.atlasBeams.aggregated
-								: unpricedListing
-									? metrics.atlasBeams.hollow > 0
-									: metrics.atlasBeams.count > 0 && metrics.atlasBeams.coral > 0) &&
-						(page.name !== "home" || metrics.explorer || (metrics.atlasTour?.length > 0 && metrics.atlasTour.slug === metrics.tourWidgetSlug && metrics.atlasBeams.active === metrics.atlasTour.slug)),
+						metrics.atlasMap.layers.includes("listing-dot") &&
+						metrics.atlasMap.layers.includes("listing-cluster") &&
+						metrics.atlasMap.layers.includes("coast") &&
+						!metrics.atlasBeams &&
+						!metrics.atlasTour,
 				);
 			const mixOk = !metrics.mixGaps.length || Math.min(...metrics.mixGaps) >= 8;
 			const noHist = !metrics.hist || Number(metrics.hist.total) === 0;
@@ -688,15 +671,10 @@ for (const page of pages) {
 			const townAreaOk =
 				!firstView.townArea ||
 				(firstView.townArea.stale === "1" ? /m²/.test(firstView.townArea.label ?? "") : locale === "en" ? /ft²/.test(firstView.townArea.label ?? "") : /m²/.test(firstView.townArea.label ?? ""));
-			const sunHudOk = !page.map || Boolean(firstView.sun && /^\S.* \d{2}:\d{2} · \S/.test(firstView.sun));
-			const seaHudOk =
-				!page.map ||
-				Boolean(
-					firstView.sea &&
-						(/^(Waves|Oleaje) [\d.,]+ m · [\d.,]+ s · (from|del) [A-Z]+ \([\d.]+°\) · (sea|mar) [\d.,]+ °C$/.test(firstView.sea) ||
-							/^(Lagoon|Laguna) · /.test(firstView.sea)),
-				);
-			const seaAttributionOk = !page.map || Boolean(firstView.seaAttribution);
+			// The sky, sea and sun readouts left with the tour; the map now has no such HUD.
+			const sunHudOk = true;
+			const seaHudOk = true;
+			const seaAttributionOk = true;
 			const galleryDupes = metrics.images.map((image) => image.src).filter((src, index, list) => src && list.indexOf(src) !== index);
 			const galleryOk =
 				!listingPage ||
@@ -1007,7 +985,8 @@ const poiStates = [];
 			const tab = await context.newPage();
 			const errors = [];
 			tab.on("pageerror", (error) => errors.push(String(error)));
-			await tab.goto(`${base}${locale === "es" ? "/es" : ""}/map?city=tulum&dev=yuum-lum&t=2026-12-07T12:30`, { waitUntil: "load", timeout: 120000 });
+			await tab.goto(`${base}${locale === "es" ? "/es" : ""}/map?city=tulum&dev=yuum-lum`, { waitUntil: "load", timeout: 120000 });
+			await tab.evaluate(() => document.querySelector("[data-map-activate]")?.click()).catch(() => {});
 			await tab.waitForFunction(() => (window.__atlasPois?.placed ?? 0) > 0, null, { timeout: 30000 }).catch(() => {});
 			await tab.waitForTimeout(900);
 			const state = await tab.evaluate(() => {

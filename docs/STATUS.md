@@ -54,6 +54,26 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 - **Platform fixes found by the move**: redirects reach the engine (compose: front 404 → engine 3xx), sitemap home `/`, sitemap/robots on the request host, canonical-host 301 for any host, og:title from the SEO title, theme `wordmark`, MCP token minted on first use, **sites indexable once the first build completes** (every site had been noindex; Fresh Start fixed; `set-indexable.mjs`).
 - Follow-ups: studio og.jpg/favicon live in front/public (shared) — move to the site's media; translations (EN only; multilingual is platform work, ~2–4 weeks); stickman reacting to live platform events, live research hero, homepage changelog margin notes (website ideas 1, 5, 2) now build on the platform site.
 
+### Atlas: the map, simplified (2026-12-07, `design/atlas`)
+
+The Atlas map was doing too much: a seven-second tour, price filaments redrawn every frame,
+an animated sea, a live sun that repainted the whole ground, a scan line, an inset, a six-item
+readout rail and a globe that had no world behind it. The data it drew was good; the machinery
+was not.
+
+- **Still first, everywhere.** Home, listings, town and listing pages show the pre-rendered
+  plate and its pins. `/map` shows the city's plate (the coast when no city), a coral pin on the
+  selected development, and one control: *Explore the map*. No MapLibre bundle, tile, glyph or
+  POI fetch before that press; Save-Data keeps the still.
+- **One live map, demand-driven.** The tour, beams, sea animation, sun/sky, scan, inset and
+  rail are gone. The catalogue is native MapLibre layers — clusters with counts at the coast,
+  one dot per development up close, coral for the top tenth and the selection, hollow for an
+  unknown price — plus the POI chips that were already DOM. Buildings are ivory extrusions at
+  z ≥ 13.6 on desktop only. The camera makes one framing move, then idles; the map renders only
+  when something changes.
+- `verify-atlas.mjs` follows the new contract: `/map` inert until the control is pressed, live
+  after it, clusters and dots present, buildings on desktop only, no beams/tour/sun/sea.
+
 ### Next steps, in the agreed order
 
 1. ~~**Workers for Platforms + custom domains (A3 #32).**~~ Done 2026-12-06 (see the table). Original plan kept below for reference. Moves sites off the 500-Workers cap (31

@@ -15,7 +15,7 @@ import { localeHref } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Photo from "../components/Photo.astro";
 import { cityOfDev, explorerCities } from "../lib/explorer";
-import type { Marine } from "../lib/sea";
+import { coastPlate, plateFor } from "../lib/plate";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
 
@@ -24,7 +24,6 @@ const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
 const fx = fxOf(data.datasets.get("fx"));
-const marine = (data.datasets.get("marine")?.data ?? null) as Marine | null;
 const points = mapPoints(data.listings, { units, fx, locale });
 const towns = townsWithListings(data);
 const settings = await getSiteSettings();
@@ -68,6 +67,9 @@ const figures = {
 	towns: towns.length,
 	fx: fx ? `USD/MXN ${formatNumber(fx.rates.MXN ?? 0, locale, 4)} · ${formatDate(fx.asOf, locale)}` : null,
 };
+// The still the map replaces: the city's own plate when one exists, the coast otherwise.
+const still = (city ? plateFor("town", city.slug) : null) ?? coastPlate();
+const stillPin = selected && selected.lng !== null && selected.lat !== null ? { lng: selected.lng, lat: selected.lat, name: selected.name } : null;
 ---
 
 <Base
@@ -83,14 +85,12 @@ const figures = {
 			points={cityPoints}
 			locale={locale}
 			mode="home"
-			fxFresh={Boolean(fx?.fresh)}
 			caption={t.home.mapNote}
-			marine={marine}
-			seaTown={city?.slug ?? null}
-			units={units}
+			still={still}
+			stillPin={stillPin}
 			center={at}
 			zoom={at ? (zoomParam ?? 15) : null}
-			pitch={at ? (pitchParam ?? 60) : null}
+			pitch={at ? (pitchParam ?? 52) : null}
 			explorer={at ? null : { city: city ? { slug: city.slug, center: city.center, bounds: city.bounds } : null, dev: selected && selected.lng !== null && selected.lat !== null ? [selected.lng, selected.lat] : null, devSlug: selected?.slug ?? null, pois: selected?.pois ?? [] }}
 			nearby={selected && selected.lng !== null && selected.lat !== null && selected.nearby.length > 0 ? { dev: [selected.lng, selected.lat], name: selected.name, pois: selected.nearby } : null}
 		/>
@@ -200,10 +200,39 @@ const figures = {
 	</div>
 
 	<script>
-		// The only page with a live map, and it stays off the critical path: the map client is
-		// a dynamic import after load, and MapLibre itself is fetched by that client.
-		const start = () => import("../lib/map-client").then((module) => module.initMaps()).catch((error) => console.warn("[atlas] map", error));
-		if (document.readyState === "complete") window.setTimeout(start, 0);
-		else window.addEventListener("load", start, { once: true });
+		// The still is the page. The map library and the tiles load only when the visitor asks,
+		// and the still stays underneath until the first map frame is ready.
+		(() => {
+			const root = document.querySelector<HTMLElement>("[data-map]");
+			const button = root?.querySelector<HTMLButtonElement>("[data-map-activate]");
+			const actions = root?.querySelector<HTMLElement>("[data-map-poster-actions]");
+			const hint = root?.querySelector<HTMLElement>("[data-map-hint]");
+			if (!root || !button || !actions) return;
+			const saveData = Boolean((navigator as any).connection?.saveData);
+			if (saveData) {
+				actions.hidden = true;
+				if (hint) {
+					hint.textContent = "Data saver is on: the interactive map is paused.";
+					hint.hidden = false;
+				}
+				return;
+			}
+			button.addEventListener("click", async () => {
+				button.disabled = true;
+				root.classList.add("is-loading");
+				try {
+					const module = await import("../lib/map-client");
+					await module.activateMap(root);
+					actions.hidden = true;
+					root.classList.remove("is-loading");
+					if (hint) hint.hidden = true;
+				} catch (error) {
+					console.warn("[atlas] map", error);
+					root.classList.remove("is-loading");
+					button.disabled = false;
+					button.dataset.failed = "1";
+				}
+			});
+		})();
 	</script>
 </Base>
