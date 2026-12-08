@@ -34,25 +34,31 @@ export function isExhausted(status: number, body: string): boolean {
 }
 
 /**
- * The body one gateway receives. `thinking: "minimal"` asks for as little reasoning as the
- * gateway allows; each spells it differently (measured: Command Code honours
- * reasoning_effort "low", OpenRouter honours reasoning.effort "none").
+ * The body one gateway receives.
+ *
+ * The model's own default reasoning is what every call uses: no `reasoning` or
+ * `reasoning_effort` is sent, so the gateway lets the model think as much as it normally does.
+ * Measured on OpenRouter with deepseek-v4.1-flash, the default thinks (174-362 reasoning tokens
+ * on a one-sentence judgement) in about two seconds. Asking for the maximum is deliberately not
+ * done: it spent 2,000-3,600 tokens thinking about the same sentence and, with a small
+ * max_tokens, returned no answer at all. The ceiling on each call still has to leave room for
+ * the thinking, because it comes out of max_tokens.
  */
-function requestBody(provider: Provider, body: Record<string, unknown>): Record<string, unknown> {
-  const { thinking, ...rest } = body;
-  const out: Record<string, unknown> = { ...rest, model: provider.model };
-  if (provider.name === "OPENROUTER") {
-    out.usage = { include: true };
-    if (thinking === "minimal") out.reasoning = { effort: "none" };
-  } else if (thinking === "minimal") {
-    out.reasoning_effort = "low";
-  }
+export function requestBody(provider: Provider, body: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...body, model: provider.model };
+  if (provider.name === "OPENROUTER") out.usage = { include: true };
   return out;
 }
 
 export class LlmUnavailable extends Error {}
 
-export type Usage = { prompt_tokens: number; completion_tokens: number; cost?: number };
+export type Usage = {
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost?: number;
+  /** How much of completion_tokens the model spent thinking (OpenRouter reports it). */
+  completion_tokens_details?: { reasoning_tokens?: number };
+};
 export type Completion<M> = { message: M; usage: Usage | null; provider: string; model: string };
 
 /**

@@ -73,11 +73,19 @@ export const PHOTO_TOOL_NAMES = new Set<string>(PHOTO_TOOLS.map((tool) => tool.f
 
 class PhotosUnavailable extends Error {}
 
+/**
+ * No call to the photo library may outlast this. A library that stops answering must fail the
+ * call — and be reported as unavailable — rather than hold a turn for its whole budget: a first
+ * build has twelve minutes, and one unanswered search was enough to spend them all.
+ */
+const PHOTO_CALL_MS = 15_000;
+const photoTimeout = () => AbortSignal.timeout(PHOTO_CALL_MS);
+
 const UNAVAILABLE =
   "Error: photos are unavailable right now (the photo library's hourly limit is reached). Don't search again in this turn: keep the images that are there and finish the text.";
 
 async function unsplash<T>(key: string, path: string): Promise<T> {
-  const response = await fetch(`${API}${path}`, { headers: { authorization: `Client-ID ${key}`, "accept-version": "v1" } });
+  const response = await fetch(`${API}${path}`, { headers: { authorization: `Client-ID ${key}`, "accept-version": "v1" }, signal: photoTimeout() });
   const text = response.ok ? "" : await response.text();
   if (response.status === 429 || (response.status === 403 && /rate limit/i.test(text))) throw new PhotosUnavailable(text.slice(0, 200));
   if (!response.ok) throw new Error(`Unsplash ${response.status}: ${text.slice(0, 200)}`);
@@ -517,7 +525,7 @@ export async function designPhotoTools(credits: string, set: DesignPhotos, datab
     // the caller gives the database and site, otherwise sent best-effort as before.
     const ref = refOf(photo);
     if (key && database && siteId) await recordPhotoDownload(database, key, siteId, ref);
-    else if (key) await fetch(ref.downloadLocation!, { headers: { authorization: `Client-ID ${key}` } }).catch(() => undefined);
+    else if (key) await fetch(ref.downloadLocation!, { headers: { authorization: `Client-ID ${key}` }, signal: photoTimeout() }).catch(() => undefined);
     return {
       text: JSON.stringify({
         image_field_value: imageFieldValue(ref, alt, set.credits || `Photo by ${photo.photographer} on Unsplash`),
@@ -547,7 +555,7 @@ const PREVIEW_WIDTH = 320;
 
 async function preview(photo: PhotoRef): Promise<string | null> {
   const separator = photo.raw.includes("?") ? "&" : "?";
-  const response = await fetch(`${photo.raw}${separator}w=${PREVIEW_WIDTH}&q=60&fm=jpg`).catch(() => null);
+  const response = await fetch(`${photo.raw}${separator}w=${PREVIEW_WIDTH}&q=60&fm=jpg`, { signal: photoTimeout() }).catch(() => null);
   if (!response?.ok) return null;
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
@@ -644,7 +652,7 @@ export async function photoTools(database?: D1Database, siteId?: string) {
     const alt = String(args.alt ?? photo.alt ?? "").slice(0, 300);
     // Required by Unsplash when a photo is chosen: queued and sent once per (site, photo).
     if (database && siteId) await recordPhotoDownload(database, key, siteId, photo);
-    else if (photo.downloadLocation) await fetch(photo.downloadLocation, { headers: { authorization: `Client-ID ${key}` } }).catch(() => undefined);
+    else if (photo.downloadLocation) await fetch(photo.downloadLocation, { headers: { authorization: `Client-ID ${key}` }, signal: photoTimeout() }).catch(() => undefined);
     return {
       text: JSON.stringify({
         // Shown from Unsplash by the template's "unsplash" media provider, which also credits it.

@@ -36,6 +36,8 @@ export const WEBMASTER_TOOLS = new Set([
   "search",
   "menu_list",
   "menu_get",
+  "menu_set_items",
+  "menu_update",
   "settings_get",
   "revision_list",
   "taxonomy_list",
@@ -46,11 +48,13 @@ export const WEBMASTER_TOOLS = new Set([
 const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplicate", "content_discard_draft"]);
 
 /**
- * A chat turn is a request to change something, not a page to write: six rounds is room for
- * reading what it needs and writing it. The first build's loops each set their own (3 or 4),
- * because they write a page rather than answer a request.
+ * A chat turn is a request to change something, not a page to write. The site's pages, menus and
+ * collections are read for it before the first round (readSiteNow), so the rounds are for the work:
+ * eight is room for reading the one page it changes, writing it, and linking it from where the
+ * owner will see it. The first build's loops each set their own (3 or 4), because they write a
+ * page rather than answer a request.
  */
-const CHAT_MAX_ROUNDS = 6;
+const CHAT_MAX_ROUNDS = 8;
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
@@ -110,7 +114,7 @@ const FIRST_BUILD_STOPPED =
 const SYSTEM = `You are the webmaster of a small business website. You talk with the owner, who is not technical, and you change their site for them.
 
 How the site works:
-- The site is headless. Its content lives in collections the owner edits by hand in Content: "products" (Products & services: title, summary, price written as the owner states it, image, body), "posts" (Blog: title, excerpt, cover, body), "testimonials" (title = the customer's name, quote, detail) and "faqs" (Questions: title = the question, answer). Pages are yours: they only arrange sections, and the owner never edits them by hand. To show a collection on a page, add a "marketing_collection" section with source products, posts, testimonials or faqs; never retype a collection's items inside a page. Each product and post also has its own page (/products/<slug>, /blog/<slug>) and a list page (/products, /blog); link to those. A collection section with nothing published shows nothing, so it is safe to place.
+- The site is headless. Its content lives in collections the owner edits by hand in Content: "products" (Products & services: title, summary, price written as the owner states it, image, body), "posts" (Blog: title, excerpt, cover, body), "testimonials" (title = the customer's name, quote, detail) and "faqs" (Questions: title = the question, answer). Pages are yours: they only arrange sections, and the owner never edits them by hand. To show a collection on a page, add a "marketing_collection" section with source products, posts, testimonials or faqs; never retype a collection's items inside a page. Each product and post also has its own page (/products/<slug>, /blog/<slug>) and a list page (/products, /blog); link to those. A collection section with nothing published shows nothing, so it is safe to place — but the list page itself is a 404 while its collection is empty, so put a menu or link to /products or /blog only once something is published in it.
 - Testimonials are only ever words a real customer said: never create one. Products, questions and posts hold only facts the owner gave you (no invented prices); create them with content_create in their collection.
 - Pages are entries in the "pages" collection. A page's "content" field is a list of blocks (hero, features, text and photo, pricing, FAQ, testimonials, logos, stats, call to action, contact…). Read a page with content_get before changing it, and keep every block you are not asked to change exactly as it is.
 - The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
@@ -143,7 +147,7 @@ export type StoredMessage = { id: string; role: "user" | "assistant"; body: stri
 
 // --- The site's MCP server ----------------------------------------------------------------
 
-async function mcp(siteUrl: string, token: string, method: string, params: unknown): Promise<any> {
+export async function mcp(siteUrl: string, token: string, method: string, params: unknown): Promise<any> {
   const response = await fetch(`${siteUrl}/_emdash/api/mcp`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
@@ -249,6 +253,15 @@ async function saveMessage(database: D1Database, siteId: string, role: "user" | 
  */
 export async function answerIfUnanswered(database: D1Database, siteId: string, body: string): Promise<boolean> {
   return (await answerWithIdIfUnanswered(database, siteId, body)) !== null;
+}
+
+/**
+ * The webmaster's own word to the owner, not an answer to one: something it has to ask before it
+ * can go on. Unlike answerIfUnanswered this always lands, because there may be no message of the
+ * owner's waiting — the autopilot speaks first.
+ */
+export async function askOwner(database: D1Database, siteId: string, body: string): Promise<string> {
+  return saveMessage(database, siteId, "assistant", body, [], "webmaster");
 }
 
 /**
@@ -501,8 +514,6 @@ type Loop = {
   guard?: (name: string, args: Record<string, unknown>) => string | null;
   /** Tools answered here instead of by the site. */
   local?: Record<string, (args: Record<string, unknown>) => string>;
-  /** "minimal": little reasoning, for loops that mostly write (pages). */
-  thinking?: "minimal";
   /**
    * Read the entry's current _rev right before each content_update. Only for a loop that owns
    * its entry (a first-build writer): nobody else edits it, so the version check guards nothing.
@@ -658,8 +669,9 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
       {
         messages,
         tools: loop.tools,
+        // The model reasons at its own default; this ceiling covers the thinking and the answer
+        // together, and it is the same for every loop.
         max_tokens: 16000,
-        ...(loop.thinking ? { thinking: loop.thinking } : {}),
       },
       `${loop.label} round ${round + 1}`,
     );
@@ -851,7 +863,6 @@ async function runSectionWriter(
         tools,
         allowed: new Set(["schema_get_block_type"]),
         maxRounds: 4,
-        thinking: "minimal",
         local,
       });
     } catch (error) {
@@ -1083,7 +1094,62 @@ const CHAT_EDITING = `
 
 Changing one thing on a page:
 - Send only the blocks you change, each with the "_key" content_get showed, and only the fields you change on it. Every block you do not name stays exactly as it is, so a headline change is one block, not the whole page.
-- To remove a block, send the page's remaining blocks in order, each without a "_key", and set "replaceBlocks": true: that list is then the page's new content.`;
+- To remove a block, send the page's remaining blocks in order, each without a "_key", and set "replaceBlocks": true: that list is then the page's new content.
+
+A page the owner cannot find is not done:
+- When you make a page, put it where a visitor reaches it: the menu at the top of the site (menu_list shows the menus; menu_get one, then menu_set_items with its whole list back plus one item for the new page, labelled with the page's title) or a link from a page that leads there. Send every existing item back exactly as it is, in the same order: you are adding one item, not rewriting the menu.
+- Say in your answer where you linked it.`;
+
+/**
+ * The site as it is, read in code before the model's first round.
+ *
+ * A chat turn has a handful of rounds. Spent one call at a time on content_list, menu_list and
+ * menu_get, that is most of them gone before anything is changed — which is how a plain "add a
+ * line under the plans" ended with "I ran out of steps" and no change. The first build already
+ * reads the site this way; a turn does the same, and keeps for the model only what it must read
+ * itself: the page it edits (for its block keys, which the loop also fetches fresh).
+ *
+ * Deliberately not the pages' whole content: the index is what exists, and the full page is one
+ * content_get away.
+ */
+async function readSiteNow(callTool: (name: string, args: Record<string, unknown>) => Promise<string>): Promise<string> {
+  const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await callTool(name, args)) as any;
+  const count = async (collection: string): Promise<string> => {
+    try {
+      const listed = await json("content_list", { collection, limit: 100, status: "published" });
+      const items = (listed.items ?? []) as { data?: { title?: string } }[];
+      return `${items.length} published${items.length ? ` (${items.slice(0, 8).map((item) => item.data?.title ?? "untitled").join(", ")})` : ""}`;
+    } catch {
+      return "not readable";
+    }
+  };
+  const [list, menuList, products, posts, faqs, testimonials] = await Promise.all([
+    json("content_list", { collection: "pages", limit: 100 }),
+    json("menu_list").catch(() => []),
+    count("products"),
+    count("posts"),
+    count("faqs"),
+    count("testimonials"),
+  ]);
+  // Only what a page is called and where it lives: its blocks (with the "_key" an edit needs) are
+  // one content_get away, and putting every page's whole content in the prompt costs far more
+  // than it saves.
+  const pages = ((list.items ?? []) as { id: string; slug?: string; data?: { title?: string } }[]).map((page) => ({
+    id: page.id,
+    slug: page.slug,
+    title: page.data?.title,
+  }));
+  const menus = await Promise.all(
+    ((menuList ?? []) as { name: string }[]).map((menu) => json("menu_get", { name: menu.name }).catch(() => null)),
+  );
+  return [
+    "--- The site as it is now (read for you; the pages' full content is not included) ---",
+    `Pages: ${JSON.stringify(pages)}`,
+    `Menus: ${JSON.stringify(menus.filter(Boolean))}`,
+    `Content: products ${products}; posts ${posts}; questions ${faqs}; testimonials ${testimonials}.`,
+    "Read a page with content_get before you change it. A list page (/products, /blog) is a 404 while its collection is empty, so only link to it once something is published.",
+  ].join("\n");
+}
 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const started = Date.now();
@@ -1091,9 +1157,13 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
     asked.id = await saveMessage(database, site.id, "user", userText, [], author);
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
-    const [{ turn, jwk, toolsFor }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
+    const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
+    const siteNow = await withTimeout(readSiteNow(callTool), SITE_CALL_MS, "reading the site").catch((error) => {
+      console.error(`[webmaster] ${site.id} could not read the site before the turn`, error);
+      return "";
+    });
     const messages: ChatMessage[] = [
-      { role: "system", content: SYSTEM + designSystem(design) + CHAT_EDITING },
+      { role: "system", content: SYSTEM + designSystem(design) + CHAT_EDITING + (siteNow ? `\n\n${siteNow}` : "") },
       ...history.map((m) => ({
         role: m.role,
         content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
@@ -1236,7 +1306,12 @@ function sectionTypes(listText: string): string {
   }
 }
 
-export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string): Promise<void> {
+/**
+ * `modelBrief` is what the writers read; `brief` is what the conversation shows. They differ by
+ * the things the owner does not need to read back — the exact media values of the photos they
+ * sent, for instance — and nothing else.
+ */
+export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string, modelBrief: string = brief): Promise<void> {
   const started = Date.now();
   const deadline = started + FIRST_BUILD_BUDGET_MS;
   let asked: string | null = null;
@@ -1244,7 +1319,7 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   try {
     asked = await saveMessage(database, site.id, "user", brief, [], author);
     // A build that cannot even read its site is still a turn: it answers, below.
-    await withTimeout(buildFirstVersion(database, site, brief, author, started, deadline, asked), deadline - Date.now(), "the first build");
+    await withTimeout(buildFirstVersion(database, site, modelBrief, author, started, deadline, asked), deadline - Date.now(), "the first build");
     built = true;
   } catch (error) {
     console.error(`[webmaster] ${site.id} first build stopped`, error);
@@ -1332,7 +1407,6 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     tools: noPhotos(toolsFor(LOOK_TOOLS)),
     allowed: LOOK_TOOLS,
     maxRounds: 3,
-    thinking: "minimal",
     guard: (name, args) =>
       name === "content_update" && !["theme", "code"].includes(String(args.collection)) ? "Your part is the theme and the code entry; the writers rewrite the pages." : null,
   })).then(async (reply) => {
@@ -1361,7 +1435,6 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     tools: [ASSIGN_PAGES_TOOL],
     allowed: new Set(),
     maxRounds: 3,
-    thinking: "minimal",
     local: {
       assign_pages: (args) => {
         const proposed = args as { voice?: string; pages?: { id: string; brief: string }[] };
@@ -1398,7 +1471,6 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
     allowed: CATALOGUE_TOOLS,
     maxRounds: 4,
-    thinking: "minimal",
     guard: (name, args) => (name === "content_create" && !["products", "faqs"].includes(String(args.collection)) ? "Your part is the products and faqs collections only." : null),
   })
     .then(async (reply) => {
@@ -1470,7 +1542,6 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
           tools: writerTools,
           allowed: WRITER_TOOLS,
           maxRounds: 4,
-          thinking: "minimal",
           freshRev: true,
           guard: (name, args) =>
             name === "content_update" && (args.collection !== "pages" || (args.id !== page.id && args.id !== slug))
@@ -1522,7 +1593,9 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
           }
           // Best effort: a photo the library refuses is left out of its block, and mergeBlocks
           // keeps the page's own image, so one unavailable photo never costs this writer's text.
-          groupBlocks = (await resolvePhotosBestEffort(groupBlocks, turn.runPhoto)) as PageBlocks;
+          // Bounded as a whole: each call has its own timeout, and a library that answers every
+          // call slowly must still not hold the page — the text is what the owner is waiting for.
+          groupBlocks = (await withTimeout(resolvePhotosBestEffort(groupBlocks, turn.runPhoto), 45_000, "resolving this page's photos")) as PageBlocks;
         } catch (error) {
           console.error(`[webmaster] ${site.id} write ${slug} ${label} photos`, error);
           groupBlocks = outcome.blocks;
@@ -1593,7 +1666,6 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
           { role: "user", content: `The owner's description:\n${brief}\n\nThe plan:\nVoice: ${plan.voice}\n${plan.pages.map((page) => `- ${pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}\n\nReports:\n${reports.join("\n")}` },
         ],
         max_tokens: 4000,
-        thinking: "minimal",
       },
       "the first build's summary",
     );

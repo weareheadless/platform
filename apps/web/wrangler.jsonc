@@ -1,7 +1,9 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "headless-platform",
-  "main": ".open-next/worker.js",
+  // The queue entry beside OpenNext's fetch handler (worker.mjs): making a site and its first
+  // build outlive a request, so they run as queue messages.
+  "main": "worker.mjs",
   "compatibility_date": "2025-08-15",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -30,6 +32,10 @@
     // Whole-site snapshots, one JSON file each (src/lib/snapshots.ts).
     { "binding": "SITE_SNAPSHOTS", "bucket_name": "wh-site-snapshots" }
   ],
+  "queues": {
+    "producers": [{ "binding": "SITE_JOBS", "queue": "wh-site-jobs" }],
+    "consumers": [{ "queue": "wh-site-jobs", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 2, "retry_delay": 30 }]
+  },
   "routes": [{ "pattern": "app.weareheadless.com", "custom_domain": true }],
   // Form notifications and other platform mail (hub ability mail.deliver v1), from weareheadless.com.
   "send_email": [{ "name": "EMAIL" }],

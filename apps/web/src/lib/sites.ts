@@ -1,9 +1,10 @@
 /**
  * Hosted sites from the app: create one, follow its creation, open its editor.
  *
- * Creation runs after the response (waitUntil) and records each finished step on the row,
- * so the page can show progress and a failure can be retried. Retrying deletes whatever
- * the failed attempt left and starts again under the same id.
+ * Creation is a request of its own (the Server Action the page that shows the site being made
+ * calls) and records each finished step on the row, so the page can show progress and a failure
+ * can be retried. Retrying deletes whatever the failed attempt left and starts again under the
+ * same id.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
@@ -51,11 +52,17 @@ export type SiteRow = {
   updated_at: string;
 };
 
-/** A creation that has not moved for this long was cut off (waitUntil ends 30 s after the response). */
-const STALE_MS = 90_000;
+/**
+ * A creation that has not moved for this long was cut off. The longest single step waits on the
+ * site itself (a minute for its first request); the rest are seconds, so five minutes means the
+ * request died and the owner should be offered a retry.
+ */
+const STALE_MS = 5 * 60_000;
 
 export const STEP_WORDS: Record<string, string> = {
   start: "Getting started",
+  queued: "Getting started",
+  again: "Starting again",
   database: "Made your database",
   bucket: "Made your photo storage",
   assets: "Uploaded the design",
@@ -99,6 +106,41 @@ export async function readSite(database: D1Database, customerId: string): Promis
       database.prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1`).bind(customerId),
     ),
   );
+}
+
+/**
+ * The site an idea is about.
+ *
+ * A brief names the page it wants changed. When one of the account's sites serves that page
+ * (its own domain, or the platform address it was published on), that is the site to change;
+ * otherwise the newest site, which is what every other screen here uses. The match is on the
+ * host, never on a path, so an idea about `/pricing` still finds the site that owns the domain.
+ */
+export async function readSiteForPage(database: D1Database, customerId: string, pageUrl: string | null | undefined): Promise<SiteRow | null> {
+  const newest = await readSite(database, customerId);
+  if (!pageUrl) return newest;
+  let host: string;
+  try {
+    host = new URL(pageUrl).host.toLowerCase();
+  } catch {
+    return newest;
+  }
+  const sites = await database
+    .prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC`)
+    .bind(customerId)
+    .all<SiteRow>();
+  const found = (sites.results ?? []).find((site) => {
+    for (const candidate of [site.domain, site.url]) {
+      if (!candidate) continue;
+      try {
+        if (new URL(candidate.includes("://") ? candidate : `https://${candidate}`).host.toLowerCase() === host) return true;
+      } catch {
+        /* a malformed value is not a match */
+      }
+    }
+    return false;
+  });
+  return stale(found ?? newest);
 }
 
 /** One site by its id. */
@@ -284,8 +326,9 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
       { role: "system", content: prompt.system },
       { role: "user", content: prompt.user(brief) },
     ],
-    max_tokens: 1200,
-    thinking: "minimal",
+    // Small answer, and a call made while a site is being made: the ceiling stays tight so a long
+    // think cannot hold the creation up (the pick is waited on for ten seconds at most).
+    max_tokens: 1500,
   });
   const text = (answer.message.content ?? "").trim();
   const json = text.match(/\{[\s\S]*\}/)?.[0];
@@ -305,10 +348,24 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
 }
 
 export async function startSiteCreation(customerId: string, siteId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
-  const work = await beginSiteCreation({ siteId, customerId, title, brief, design });
-  if (!work) return;
-  const { ctx } = await getCloudflareContext({ async: true });
-  ctx.waitUntil(work());
+  await queueSiteCreation({ siteId, customerId, title, brief, design });
+}
+
+/** A promise with a ceiling: the fallback wins when the work takes longer than `ms`. */
+function withFallback<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
 }
 
 /**
@@ -321,8 +378,8 @@ export async function rebuildSite(siteId: string, title: string): Promise<SiteRo
   const existing = await readSiteById(database, siteId);
   if (!existing?.brief) throw new Error("this site has no description to rebuild from");
   await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(siteId).run();
-  const work = await beginSiteCreation({ siteId, customerId: existing.customer_id, title, brief: existing.brief, design: "auto", rebuild: true });
-  await work!();
+  const queued = await queueSiteCreation({ siteId, customerId: existing.customer_id, title, brief: existing.brief, design: "auto", rebuild: true });
+  if (queued) await runSiteCreation(siteId);
   const site = await readSiteById(database, siteId);
   if (site?.status !== "ready") throw new Error(`rebuild failed: ${site?.error ?? "unknown"}`);
   // A rebuilt site is a finished site: indexable again (a rebuild may have re-created the row).
@@ -330,73 +387,115 @@ export async function rebuildSite(siteId: string, title: string): Promise<SiteRo
   return site;
 }
 
+type CreationInput = { siteId: string; customerId: string; title: string; brief: string | null; design: string | null; rebuild?: boolean };
+
 /**
- * The row and the work behind a creation. The id is chosen by the caller (a new site's generated
- * id, or the failed site being retried), so nothing here falls back to "the most recent site".
- * Returns null when the site already exists and is not failed (a reload must not start it twice).
+ * The row a creation works from. The id is chosen by the caller (a new site's generated id, or the
+ * failed site being retried), so nothing here falls back to "the most recent site".
+ *
+ * The row is written before anything is provisioned, so the page can show the site and follow the
+ * steps while the work happens. `step` says who still has to pick it up: "queued" for a first
+ * attempt, "again" for a retry or a rebuild, which clears whatever the last attempt left behind.
+ * Returns false when the site already exists and is not failed (a reload must not start it twice).
  */
-async function beginSiteCreation(input: { siteId: string; customerId: string; title: string; brief: string | null; design: string | null; rebuild?: boolean }): Promise<(() => Promise<void>) | null> {
+async function queueSiteCreation(input: CreationInput): Promise<boolean> {
   const { siteId, customerId, title, brief, design, rebuild = false } = input;
   const database = await db();
   const existing = await readSiteById(database, siteId);
-  if (existing && existing.status !== "failed" && !rebuild) return null;
+  if (existing && existing.status !== "failed" && !rebuild) return false;
+  const step = existing ? "again" : "queued";
   const { url } = siteNames(siteId);
   await database
     .prepare(
-      `INSERT INTO sites (id, customer_id, name, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, ?4, 'creating', 'start', NULL, ?6, NULL, ?7, ?5)
-       ON CONFLICT(id) DO UPDATE SET name = COALESCE(excluded.name, sites.name), status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
+      `INSERT INTO sites (id, customer_id, name, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, ?4, 'creating', ?8, NULL, ?6, NULL, ?7, ?5)
+       ON CONFLICT(id) DO UPDATE SET name = COALESCE(excluded.name, sites.name), status = 'creating', step = ?8, error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
     )
-    .bind(siteId, customerId, title, url, nowIso(), brief, design)
+    .bind(siteId, customerId, title, url, nowIso(), brief, design, step)
     .run();
+  return true;
+}
 
-  const { env } = await getCloudflareContext({ async: true });
-  const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
-  return async () => {
-      const setStep = (step: string) =>
-        database.prepare("UPDATE sites SET step = ?2, updated_at = ?3 WHERE id = ?1").bind(siteId, step, nowIso()).run();
-      try {
-        if (!releases) throw new Error("The SITE_RELEASES binding is missing");
-        const cf = cloudflare(await account());
-        if (existing) await deleteSite(cf, siteId, { keepMedia: true });
-        const release = await openRelease(r2BindingStore(releases));
-        // "auto": the model picks while the site is being made, so it costs no time.
-        const picking =
-          design === "auto" && brief && release.manifest.designs
-            ? pickDesign(brief, release.manifest.designs).catch((error) => {
-                console.error("[sites] design pick", error);
-                return { design: null, direction: null };
-              })
-            : Promise.resolve({ design: design === "auto" ? null : design, direction: null });
-        const site = await createSite(cf, release, {
-          siteId,
-          title,
-          signingJwk: await signingJwk(),
-          log: ({ step, ms }) => {
-            if (ms && STEP_WORDS[step]) void setStep(step);
-          },
-        });
-        // The chosen design goes on before the owner sees the site: it looks finished at once.
-        const picked = await picking;
-        const chosen = picked.design ?? existing?.design ?? null;
-        const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
-        if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
-        if (chosen && release.manifest.designs?.[chosen]) {
-          if (chosen !== design) await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
-          await setStep("design");
-          await applyDesign(siteId, await signingJwk(), chosen);
-        }
-        await database
-          .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
-          .bind(siteId, release.manifest.version, site.databaseId, site.mcpToken ? await seal(site.mcpToken) : null, nowIso())
-          .run();
-      } catch (error) {
-        console.error("[sites] creation failed", siteId, error);
-        await database
-          .prepare("UPDATE sites SET status = 'failed', error = ?2, updated_at = ?3 WHERE id = ?1")
-          .bind(siteId, String(error instanceof Error ? error.message : error).slice(0, 500), nowIso())
-          .run();
-      }
-  };
+/**
+ * Provision a queued site, here and now.
+ *
+ * The work is a request of its own — the Server Action the creating page calls — not something
+ * left running after the response: the platform ends that background window about 30 seconds in,
+ * and making a site (a database, a bucket, a Worker, its first request, setup, sign-in and the
+ * design) takes longer than that whenever anything is slow. A Server Action lives as long as the
+ * work does; a bare `fetch` from an effect does not (measured: cut at ~30 s, mid-creation).
+ *
+ * The claim is the row's `step`: only one request can move it out of "queued"/"again", so two tabs
+ * (or a reload) cannot provision one site at the same time. A run that dies leaves its step behind;
+ * the row then reads as failed after STALE_MS and the owner can try again.
+ */
+export async function runSiteCreation(siteId: string): Promise<boolean> {
+  const database = await db();
+  const site = await readSiteById(database, siteId);
+  if (!site || site.status !== "creating") return false;
+  const fresh = site.step === "queued";
+  const claim = await database
+    .prepare("UPDATE sites SET step = 'start', updated_at = ?2 WHERE id = ?1 AND status = 'creating' AND step IN ('queued', 'again')")
+    .bind(siteId, nowIso())
+    .run();
+  if ((claim.meta?.changes ?? 0) === 0) return false;
+  await provision(database, site, fresh);
+  return true;
+}
+
+/** The steps themselves, from the row the caller wrote. */
+async function provision(database: D1Database, site: SiteRow, fresh: boolean): Promise<void> {
+  const siteId = site.id;
+  const setStep = (step: string) =>
+    database.prepare("UPDATE sites SET step = ?2, updated_at = ?3 WHERE id = ?1").bind(siteId, step, nowIso()).run();
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
+    if (!releases) throw new Error("The SITE_RELEASES binding is missing");
+    const cf = cloudflare(await account());
+    // A retry or a rebuild makes the site again around whatever the last attempt left (its photos
+    // are kept); a first attempt has nothing to delete.
+    if (!fresh) await deleteSite(cf, siteId, { keepMedia: true });
+    const release = await openRelease(r2BindingStore(releases));
+    const design = site.design ?? "auto";
+    // "auto": the model picks while the site is being made, so it costs no time.
+    const picking =
+      design === "auto" && site.brief && release.manifest.designs
+        ? pickDesign(site.brief, release.manifest.designs).catch((error) => {
+            console.error("[sites] design pick", error);
+            return { design: null, direction: null };
+          })
+        : Promise.resolve({ design: design === "auto" ? null : design, direction: null });
+    const created = await createSite(cf, release, {
+      siteId,
+      title: site.name ?? siteId,
+      signingJwk: await signingJwk(),
+      log: ({ step, ms }) => {
+        if (ms && STEP_WORDS[step]) void setStep(step);
+      },
+    });
+    // The chosen design goes on before the owner sees the site: it looks finished at once. A slow
+    // model still must not hold the site up: ten seconds, then the default look, and the owner can
+    // pick a design later.
+    const picked = await withFallback(picking, 10_000, { design: null, direction: null });
+    const chosen = picked.design ?? (site.design === "auto" ? null : site.design);
+    const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
+    if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
+    if (chosen && release.manifest.designs?.[chosen]) {
+      if (chosen !== design) await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
+      await setStep("design");
+      await applyDesign(siteId, await signingJwk(), chosen);
+    }
+    await database
+      .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
+      .bind(siteId, release.manifest.version, created.databaseId, created.mcpToken ? await seal(created.mcpToken) : null, nowIso())
+      .run();
+  } catch (error) {
+    console.error("[sites] creation failed", siteId, error);
+    await database
+      .prepare("UPDATE sites SET status = 'failed', error = ?2, updated_at = ?3 WHERE id = ?1")
+      .bind(siteId, String(error instanceof Error ? error.message : error).slice(0, 500), nowIso())
+      .run();
+  }
 }
 
 // --- Open the editor -------------------------------------------------------------------

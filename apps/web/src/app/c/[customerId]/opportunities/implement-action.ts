@@ -1,0 +1,209 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requireAccess } from "@/lib/auth";
+import { settleChange } from "@/lib/autopilot-settle";
+import { readBrief, readSiteContext, type SiteContext } from "@/lib/crawlseo";
+import { db, first, nowIso } from "@/lib/db";
+import { IdeaCheckFailed, checkIdea, type IdeaCheck } from "@/lib/idea-implement";
+import { ownerRecord, readProfile } from "@/lib/profile";
+import { readSiteForPage } from "@/lib/sites";
+import { readBindings } from "@/lib/views";
+import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
+
+const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
+
+type RunVerdict = "accepted" | "adapted" | "held" | "refused" | "failed";
+
+async function record(input: {
+  customerId: string;
+  siteId: string;
+  opportunityId: string;
+  title: string;
+  verdict: RunVerdict;
+  reason: string | null;
+  instruction: string | null;
+  question?: string | null;
+  model: string | null;
+  messageId?: string | null;
+}): Promise<string> {
+  const id = crypto.randomUUID();
+  await (await db())
+    .prepare(
+      `INSERT INTO idea_runs (id, customer_id, site_id, opportunity_id, title, verdict, reason, instruction, question, message_id, model, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
+    )
+    .bind(
+      id,
+      input.customerId,
+      input.siteId,
+      input.opportunityId,
+      input.title,
+      input.verdict,
+      input.reason,
+      input.instruction,
+      input.question ?? null,
+      input.messageId ?? null,
+      input.model,
+      nowIso(),
+    )
+    .run();
+  return id;
+}
+
+/**
+ * Implement one CrawlSEO idea on the account's site.
+ *
+ * The autopilot checks it first (accept, adapt, hold or refuse), the check is recorded either
+ * way, and only an acceptance becomes a message in the site's conversation — the same message
+ * the owner would have typed. A refusal ends here: the site is never touched. A hold asks the
+ * owner the one thing the idea needs and waits for the answer.
+ */
+export async function implementIdeaAction(customerId: string, opportunityId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const bindings = await readBindings(database, customerId);
+  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const contextSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
+  if (!projectId) redirect(`/c/${customerId}/opportunities?notice=no-project`);
+
+  const brief = await readBrief(projectId, opportunityId).catch(() => null);
+  if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
+
+  // The site that serves the page the idea is about, not simply the newest one.
+  const site = await readSiteForPage(database, customerId, brief.pageUrl);
+  if (!site || site.status !== "ready") redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  // An idea without a change and a measure is not a decision yet; sending it to the webmaster
+  // would be sending it our own guess at what the engine meant.
+  if (!brief.action || !brief.successMeasure) redirect(`${ideaPath(customerId, opportunityId)}?notice=not-ready`);
+
+  const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
+  let context: SiteContext | null = null;
+  if (contextSiteId) context = await readSiteContext(contextSiteId).catch(() => null);
+  const owner = ownerRecord(await readProfile(database, customerId));
+
+  let check: IdeaCheck;
+  try {
+    check = await checkIdea({
+      database,
+      site,
+      businessName: customer?.name ?? site.name ?? site.id,
+      context,
+      owner,
+      brief,
+    });
+  } catch (error) {
+    await record({
+      customerId,
+      siteId: site.id,
+      opportunityId,
+      title: brief.title,
+      verdict: "failed",
+      reason: error instanceof IdeaCheckFailed ? error.message : "The check could not be made, so nothing was changed.",
+      instruction: null,
+      model: null,
+    });
+    revalidatePath(ideaPath(customerId, opportunityId));
+    redirect(`${ideaPath(customerId, opportunityId)}?notice=check-failed`);
+  }
+
+  if (check.verdict === "hold") {
+    const question = check.question ?? check.reason;
+    await record({
+      customerId,
+      siteId: site.id,
+      opportunityId,
+      title: brief.title,
+      verdict: "held",
+      reason: check.reason,
+      instruction: null,
+      question,
+      model: check.model,
+    });
+    await askOwner(
+      database,
+      site.id,
+      `One thing I need before I can do "${brief.title}": ${question}\n\nAnswer here and I'll pick it up.`,
+    );
+    revalidatePath(ideaPath(customerId, opportunityId));
+    revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
+    redirect(`${ideaPath(customerId, opportunityId)}?notice=needs-you`);
+  }
+
+  if (check.verdict === "refuse" || !check.instruction) {
+    await record({
+      customerId,
+      siteId: site.id,
+      opportunityId,
+      title: brief.title,
+      verdict: "refused",
+      reason: check.reason || "It did not make sense for your business.",
+      instruction: null,
+      model: check.model,
+    });
+    revalidatePath(ideaPath(customerId, opportunityId));
+    redirect(`${ideaPath(customerId, opportunityId)}?notice=refused`);
+  }
+
+  // Recorded before the turn: a turn that dies still leaves the decision, and the owner can
+  // see what was asked of the site.
+  const runId = await record({
+    customerId,
+    siteId: site.id,
+    opportunityId,
+    title: brief.title,
+    verdict: check.verdict === "accept" ? "accepted" : "adapted",
+    reason: check.reason,
+    instruction: check.instruction,
+    model: check.model,
+  });
+
+  const started = Date.now();
+  const startedIso = new Date(started - 1000).toISOString();
+  try {
+    await webmasterTurn(database, site, check.instruction, session.sub);
+  } catch (error) {
+    console.error("[idea] turn failed", error);
+    await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");
+  }
+
+  const asked = await first<{ id: string }>(
+    database
+      .prepare("SELECT id FROM chat_messages WHERE site_id = ?1 AND role = 'user' AND body = ?2 ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(site.id, check.instruction),
+  );
+  if (asked?.id) await database.prepare("UPDATE idea_runs SET message_id = ?1 WHERE id = ?2").bind(asked.id, runId).run();
+
+  // A turn that changed nothing saved nothing: whatever it replied, the site was not touched.
+  const reply = await first<{ body: string; snapshot_id: string | null }>(
+    database
+      .prepare("SELECT body, snapshot_id FROM chat_messages WHERE site_id = ?1 AND role = 'assistant' AND created_at >= ?2 ORDER BY rowid DESC LIMIT 1")
+      .bind(site.id, startedIso),
+  );
+  if (!reply?.snapshot_id) {
+    const said = (reply?.body ?? "it answered nothing").split("\n")[0]?.slice(0, 200) ?? "it answered nothing";
+    await database.prepare("UPDATE idea_runs SET verdict = 'failed', reason = ?1 WHERE id = ?2").bind(`nothing went live: ${said}`, runId).run();
+    revalidatePath(ideaPath(customerId, opportunityId));
+    redirect(`${ideaPath(customerId, opportunityId)}?notice=turn-failed`);
+  }
+
+  // Then the same second look the programmatic lane makes: read the site, and correct it once.
+  const settled = await settleChange({
+    database,
+    site,
+    customerId,
+    runId,
+    title: brief.title,
+    instruction: check.instruction,
+    businessName: customer?.name ?? site.name ?? site.id,
+    context,
+    owner,
+  });
+
+  revalidatePath(ideaPath(customerId, opportunityId));
+  revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
+  revalidatePath(`/c/${customerId}/autopilot`);
+  redirect(`${ideaPath(customerId, opportunityId)}?notice=${settled.state === "implemented" ? "implemented" : settled.state}`);
+}

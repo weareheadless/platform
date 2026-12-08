@@ -19,6 +19,8 @@ export const WORKERS_SUBDOMAIN = "weareheadless";
  * account Workers on workers.dev until migrate-to-namespace.mjs moves them.
  */
 export const SITES_NAMESPACE = "wh-sites";
+/** One call to a site's own API: long enough for a design's worth of writes, short enough to fail. */
+const SITE_API_MS = 60_000;
 /**
  * The platform address of a site in the namespace: https://<id>.<SITES_DOMAIN>, served by the
  * dispatch Worker (its SITES_DOMAIN var must match). null until the domain is chosen: then
@@ -302,6 +304,9 @@ export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, 
 			"x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY),
 			...(init.headers ?? {}),
 		},
+		// A site that stops answering must fail this call, not hold whatever awaited it: a chat
+		// turn or a first build waits on these, and an unanswered request there has no ceiling.
+		signal: init.signal ?? AbortSignal.timeout(SITE_API_MS),
 	});
 	const text = await response.text();
 	if (!response.ok) throw new Error(`${init.method ?? "GET"} ${path} → ${response.status}: ${text.slice(0, 300)}`);

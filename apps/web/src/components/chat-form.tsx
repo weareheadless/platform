@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 function Send({ disabled }: { disabled?: boolean }) {
@@ -15,8 +15,20 @@ function Send({ disabled }: { disabled?: boolean }) {
 }
 
 /** Enter sends, Shift+Enter makes a new line: a chat, not a form. */
-export function ChatForm({ action, disabled }: { action: (formData: FormData) => Promise<void>; disabled?: boolean }) {
+export function ChatForm({
+  action,
+  disabled,
+  placeholder = "Ask for any change…",
+}: {
+  action: (formData: FormData) => Promise<void>;
+  disabled?: boolean;
+  placeholder?: string;
+}) {
   const form = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
+  const [draft, setDraft] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
   // Ready to type on a computer; on a phone the keyboard would cover the site.
   useEffect(() => {
     if (!disabled && window.matchMedia("(min-width: 861px)").matches) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
@@ -25,9 +37,31 @@ export function ChatForm({ action, disabled }: { action: (formData: FormData) =>
     <form
       ref={form}
       className="chat-form"
+      onSubmit={(event) => {
+        if (submitting.current) {
+          event.preventDefault();
+          return;
+        }
+        submitting.current = true;
+        setPending(true);
+      }}
       action={async (formData) => {
-        form.current?.reset();
-        await action(formData);
+        if (!submitting.current) {
+          submitting.current = true;
+          setPending(true);
+        }
+        setFailure(null);
+        const sentDraft = String(formData.get("message") ?? "");
+        try {
+          await action(formData);
+          setDraft((current) => current === sentDraft ? "" : current);
+        } catch {
+          // Keep the controlled value intact so a failed turn can be retried verbatim.
+          setFailure("The request wasn’t sent. Your message is still here; try again.");
+        } finally {
+          submitting.current = false;
+          setPending(false);
+        }
       }}
     >
       <textarea
@@ -35,8 +69,15 @@ export function ChatForm({ action, disabled }: { action: (formData: FormData) =>
         className="chat-input"
         rows={2}
         required
-        disabled={disabled}
-        placeholder={disabled ? "Working on your site…" : "Ask for any change…"}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          if (failure) setFailure(null);
+        }}
+        aria-label="Message"
+        aria-describedby="chat-form-hint"
+        disabled={disabled || pending}
+        placeholder={disabled ? "Working on your site…" : placeholder}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
@@ -44,7 +85,9 @@ export function ChatForm({ action, disabled }: { action: (formData: FormData) =>
           }
         }}
       />
-      <Send disabled={disabled} />
+      <Send disabled={disabled || pending} />
+      <span id="chat-form-hint" className="chat-form-hint">Enter to send · Shift+Enter for a new line</span>
+      {failure ? <span className="chat-form-error" role="alert">{failure}</span> : null}
     </form>
   );
 }
