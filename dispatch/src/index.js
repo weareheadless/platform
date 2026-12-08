@@ -20,7 +20,13 @@
 const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
 const LOOKUP_TTL = 300;
 const PAGE_TTL = 60;
-const ENGINE = ["/_emdash", "/wh-", "/_image", "/_server-islands"];
+/**
+ * Paths the engine serves for itself and for the app: the content manager, its sign-in and API,
+ * and the built assets an engine page asks for by root-relative path. They are never
+ * canonical-redirected (an asset is not a page; a redirect also leaves the admin's own origin,
+ * which its `default-src 'self'` CSP then refuses) and never cached as visitor pages.
+ */
+const ENGINE = ["/_emdash", "/wh-", "/_image", "/_server-islands", "/_astro", "/_actions"];
 
 /** A visitor's plain page view: the only kind of request answered from the cache. */
 function cacheable(request, url) {
@@ -59,9 +65,10 @@ export default {
 
 		// One address per site: whichever host reached us (the platform address or the owner's
 		// own domain), if the site declares a canonical host and this isn't it, send the visitor
-		// there with the same path and query. Engine paths stay on the host that asked, because
-		// the app and the editor use them.
-		if (!url.pathname.startsWith("/_emdash") && !url.pathname.startsWith("/wh-")) {
+		// there with the same path and query. Engine paths and their assets stay on the host that
+		// asked, because the app and the editor use them (and the editor's assets are relative to
+		// the page it is served from).
+		if (!ENGINE.some((prefix) => url.pathname.startsWith(prefix))) {
 			const canonical = await env.HOSTS.get(`canonical:${site.id}`, { cacheTtl: LOOKUP_TTL });
 			if (canonical && canonical !== url.hostname) return Response.redirect(`https://${canonical}${url.pathname}${url.search}`, 301);
 		}
