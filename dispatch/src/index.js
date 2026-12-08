@@ -70,7 +70,14 @@ export default {
 		// the page it is served from).
 		if (!ENGINE.some((prefix) => url.pathname.startsWith(prefix))) {
 			const canonical = await env.HOSTS.get(`canonical:${site.id}`, { cacheTtl: LOOKUP_TTL });
-			if (canonical && canonical !== url.hostname) return Response.redirect(`https://${canonical}${url.pathname}${url.search}`, 301);
+			if (canonical && canonical !== url.hostname) {
+				// Never let a browser keep this redirect forever: a route that moved once (the
+				// admin's assets did) must be able to move back without a user hard-reloading.
+				return new Response(null, {
+					status: 301,
+					headers: { location: `https://${canonical}${url.pathname}${url.search}`, "cache-control": "no-store" },
+				});
+			}
 		}
 
 		let worker;
