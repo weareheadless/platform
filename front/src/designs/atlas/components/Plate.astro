@@ -8,7 +8,7 @@
  * without it.
  */
 import { copy as copyFor } from "../lib/copy";
-import { platePercent, plateSrc, srcset, type Plate } from "../lib/plate";
+import { insidePlate, platePercent, plateSrc, srcset, type Plate } from "../lib/plate";
 import { glyphMarkup } from "../lib/glyphs";
 import type { Locale } from "../lib/model";
 
@@ -40,10 +40,14 @@ interface Props {
 
 const { plate, pins = [], marker = null, locale, alt, class: className = "", sizes = "(min-width: 1100px) 46vw, 100vw", eager = false, more = null, note = null } = Astro.props;
 const t = copyFor(locale);
-const placed = pins.map((pin) => {
-	const point = platePercent(plate, pin.lng, pin.lat);
-	return { ...pin, x: point.x, y: point.y };
-});
+// The plate is a fixed window: a place whose projection lands outside its frame has no pixel
+// on the still, so it is not drawn as a pin (Bacalar, 40 km inland, is not on the coast plate).
+const placed = pins
+	.filter((pin) => insidePlate(plate, pin.lng, pin.lat, 0))
+	.map((pin) => {
+		const point = platePercent(plate, pin.lng, pin.lat);
+		return { ...pin, x: point.x, y: point.y };
+	});
 const markerPoint = marker ? platePercent(plate, marker.lng, marker.lat) : null;
 const total = more?.total ?? placed.length;
 ---

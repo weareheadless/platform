@@ -22,15 +22,15 @@ mkdirSync(out, { recursive: true });
 
 const pages = [
 	// A content page is a still: no map JavaScript, no tiles. Only /map carries the live map.
-	{ name: "home", path: "/" },
-	{ name: "listings", path: "/listings" },
-	{ name: "listing-fresh", path: "/listings/kolmena", states: ["fresh"] },
-	{ name: "listing-stale", path: "/listings/xkaa-tulum", states: ["stale"] },
-	{ name: "listing-expired", path: "/listings/yuum-lum", states: ["expired"] },
-	{ name: "listing-unknown", path: "/listings/vibbe", states: ["unknown"] },
+	{ name: "home", path: "/", plate: true },
+	{ name: "listings", path: "/listings", plate: true },
+	{ name: "listing-fresh", path: "/listings/kolmena", states: ["fresh"], plate: true },
+	{ name: "listing-stale", path: "/listings/xkaa-tulum", states: ["stale"], plate: true },
+	{ name: "listing-expired", path: "/listings/yuum-lum", states: ["expired"], plate: true },
+	{ name: "listing-unknown", path: "/listings/vibbe", states: ["unknown"], plate: true },
 	{ name: "towns", path: "/towns" },
-	{ name: "town", path: "/towns/playa-del-carmen" },
-	{ name: "town-small", path: "/towns/tulum" },
+	{ name: "town", path: "/towns/playa-del-carmen", plate: true },
+	{ name: "town-small", path: "/towns/tulum", plate: true },
 	{ name: "pulse", path: "/pulse" },
 	{ name: "method", path: "/method" },
 	{ name: "not-found", path: "/nope", status: 404 },
@@ -118,6 +118,15 @@ const buildingStats = async (file, crop) => {
 
 const browser = await chromium.launch({ args: ["--disable-gpu", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
 const report = { base, at: new Date().toISOString(), runs: [] };
+// Every assertion this run evaluated, by name, so the summary is a count and not a feeling.
+const tally = { total: 0, failed: 0, failures: [] };
+const record = (where, key, ok) => {
+	tally.total += 1;
+	if (!ok) {
+		tally.failed += 1;
+		tally.failures.push(`${where} ${key}`);
+	}
+};
 
 for (const page of pages) {
 	for (const locale of ["en", "es"]) {
@@ -172,6 +181,12 @@ for (const page of pages) {
 					if (last) window.__lcp = { time: Math.round(last.startTime), size: last.size, url: last.url, element: last.element ? last.element.tagName + (last.element.currentSrc ? ` ${last.element.currentSrc.slice(0, 120)}` : "") : null, inWidget: Boolean(last.element?.closest?.("[data-tour-widget]")), inFirstPhoto: Boolean(last.element?.closest?.(".ca-listing-gallery__item") && last.element.closest(".ca-listing-gallery__item") === document.querySelector(".ca-listing-gallery__item")),
 					inPlate: Boolean(last.element?.closest?.(".ca-plate")), text: last.element?.textContent?.slice(0, 90) ?? null };
 				}).observe({ type: "largest-contentful-paint", buffered: true });
+				// The worst main-thread task the page produced: a content page must not spend
+				// its first seconds parsing a map bundle.
+				window.__long = [];
+				new PerformanceObserver((list) => {
+					for (const entry of list.getEntries()) window.__long.push({ start: Math.round(entry.startTime), duration: Math.round(entry.duration) });
+				}).observe({ type: "longtask", buffered: true });
 			});
 
 			const response = await tab.goto(`${base}${path}`, { waitUntil: "load", timeout: 120000 });
@@ -316,8 +331,22 @@ for (const page of pages) {
 					type: entry.initiatorType,
 					transfer: entry.transferSize || 0,
 					encoded: entry.encodedBodySize || 0,
+					start: Math.round(entry.startTime),
 				}));
 				const nav = performance.getEntriesByType("navigation")[0];
+				const fcp = Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0);
+				// The still and its pins: the page's own evidence that it is a plate, not a map.
+				const pinEls = [...document.querySelectorAll("[data-pin]")];
+				const pins = {
+					count: pinEls.length,
+					plate: Boolean(document.querySelector("[data-plate]")),
+					plateSrc: document.querySelector("[data-plate] img")?.currentSrc ?? null,
+					inside: pinEls.every((element) => {
+						const x = Number(element.getAttribute("data-pin-x"));
+						const y = Number(element.getAttribute("data-pin-y"));
+						return Number.isFinite(x) && Number.isFinite(y) && x >= -1 && x <= 101 && y >= -1 && y <= 101;
+					}),
+				};
 				const atlasMap = window.__atlasMap
 					? {
 							mode: window.__atlasMap.mode,
@@ -480,6 +509,9 @@ for (const page of pages) {
 					cls: Math.round((window.__cls ?? 0) * 10000) / 10000,
 					shifts: window.__shifts ?? [],
 					lcp: window.__lcp,
+					fcp,
+					long: window.__long ?? [],
+					pins,
 					nav: nav ? { ttfb: Math.round(nav.responseStart), dom: Math.round(nav.domContentLoadedEventEnd), load: Math.round(nav.loadEventEnd) } : null,
 					htmlBytes: nav ? (nav.transferSize || nav.encodedBodySize || 0) : 0,
 					resources,
@@ -613,33 +645,6 @@ for (const page of pages) {
 						(firstView.area.pct === null || /median|mediana/i.test(firstView.area.note ?? ""))
 					: areaSuppressedOk);
 			const developerOk = !firstView.dev || (firstView.dev.scrollWidth <= firstView.dev.clientWidth + 1 && (!firstView.copy || firstView.dev.rect.right <= firstView.copy.right + 1));
-			const splitOk = true;
-			const splitOkLegacy =
-				!listingPage ||
-				!firstView.mapFrame ||
-				Boolean(
-					firstView.copy &&
-						firstView.copyBg === "rgb(20, 20, 19)" &&
-						firstView.h1Color === "rgb(246, 241, 231)" &&
-						(viewport.name === "desktop"
-							? firstView.copy.right <= firstView.mapFrame.left + 1 &&
-								firstView.mapFrame.right >= firstView.innerWidth - 1 &&
-								firstView.copy.left === 0 &&
-								Math.abs(firstView.copy.top - firstView.header.bottom) <= 1 &&
-								firstView.mapFrame.height >= viewport.height - firstView.header.bottom - 2 &&
-								Boolean(firstView.h1) &&
-								firstView.h1.top - firstView.header.bottom <= 160 &&
-								(firstView.kfRects.length === 0 || Math.max(...firstView.kfRects.map((box) => box.bottom)) < viewport.height)
-							: firstView.mapFrame.top <= firstView.copy.top + 1 &&
-								Math.abs(firstView.mapFrame.top - firstView.header.bottom) <= 1 &&
-								firstView.mapFrame.height >= Math.round(viewport.height * 0.3) &&
-								firstView.copy.top <= firstView.mapFrame.bottom + 1 &&
-								firstView.copy.top < viewport.height &&
-								Boolean(firstView.h1) &&
-								firstView.h1.top < viewport.height &&
-								Boolean(firstView.price) &&
-								firstView.price.top < viewport.height),
-				);
 			const keyFiguresOk =
 				!listingPage ||
 				(firstView.kfCount >= 1 &&
@@ -705,7 +710,7 @@ for (const page of pages) {
 			const descriptionOk =
 				!listingPage ||
 				(firstView.description
-					? firstView.descriptionParagraphs >= 1 &&
+					? firstView.descriptionParagraphs >= 2 &&
 						firstView.descriptionParagraphs === firstView.descriptionDeclared &&
 						!/<[a-z/][^>]*>/i.test(firstView.descriptionText) &&
 						!/alpha paragraph|lorem ipsum|beta bold/i.test(firstView.descriptionText)
@@ -733,7 +738,26 @@ for (const page of pages) {
 						(metrics.lcp.inFirstPhoto || metrics.lcp.inPlate || (!/^IMG/.test(metrics.lcp.element ?? "") && !/ca-map/.test(metrics.lcp.element ?? ""))) &&
 						(!metrics.atlasMap?.liveAt || metrics.lcp.time < metrics.atlasMap.liveAt),
 				);
-			const clsOk = !listingPage || metrics.cls <= 0.001;
+			const clsOk = metrics.cls <= 0.001;
+
+			// The architecture, asserted: a content page is a plate and its pins, and it never
+			// touches the map bundle or the shared map asset set. /map is the one exception,
+			// and it may only start that work after the page has painted.
+			const mapRequests = metrics.resources.filter((r) => /maplibre|atlas-map|\/map-client/i.test(r.name));
+			const noMapOk = page.map ? true : mapRequests.length === 0;
+			const mapAfterPaintOk =
+				!page.map ||
+				(metrics.fcp > 0 && mapRequests.length > 0 && mapRequests.every((r) => r.start >= metrics.fcp) && metrics.resources.filter((r) => /maplibre/i.test(r.name)).length > 0);
+			const plateRequests = metrics.resources.filter((r) => r.name.includes("/atlas-plates/") && r.transfer > 0);
+			const plateOk =
+				!page.plate ||
+				(plateRequests.length > 0 &&
+					Boolean(metrics.pins.plate) &&
+					/\/atlas-plates\/[a-f0-9]+\/plates\//.test(metrics.pins.plateSrc ?? "") &&
+					metrics.pins.count >= 1 &&
+					metrics.pins.inside &&
+					!metrics.brokenImages.some((src) => src.includes("/atlas-plates/")));
+			const worstLong = metrics.long.reduce((worst, task) => (task.duration > worst.duration ? task : worst), { start: 0, duration: 0 });
 
 			const stateText = {
 				expired: locale === "en" ? ["status unknown", "last seen"] : ["estado desconocido", "visto por última vez"],
@@ -792,6 +816,7 @@ for (const page of pages) {
 				path,
 				status,
 				expectedStatus: page.status ?? 200,
+				statusOk,
 				errors: relevantErrors,
 				forbidden,
 				overflowX: metrics.overflowX,
@@ -821,7 +846,6 @@ for (const page of pages) {
 				listingOk,
 				priceAreaOk,
 				developerOk,
-				splitOk,
 				keyFiguresOk,
 				sizeNoteOk,
 				bedsNoteOk,
@@ -844,6 +868,9 @@ for (const page of pages) {
 				captureOk,
 				lcpOk,
 				clsOk,
+				noMapOk,
+				mapAfterPaintOk,
+				plateOk,
 				heightsOk,
 				fieldsOk,
 				liveOk,
@@ -864,15 +891,28 @@ for (const page of pages) {
 				cls: metrics.cls,
 				shifts: metrics.shifts,
 				lcp: metrics.lcp,
+				fcp: metrics.fcp,
+				long: metrics.long,
+				worstLong,
+				pins: metrics.pins,
 				docHeight: metrics.docHeight,
 				bytes: { html: metrics.htmlBytes, js, css, images, map: mapBytes, requests: files },
 				shots: [`${out}/${slug}-fold.jpg`, `${out}/${slug}.jpg`],
 			};
 			report.runs.push(result);
+			// One entry per assertion: the booleans on the run, plus the four checks the run
+			// line prints that are not stored as booleans.
+			for (const [key, ok] of Object.entries(result)) {
+				if (typeof ok === "boolean" && key !== "overflowX") record(slug, key, ok);
+			}
+			record(slug, "h1", metrics.h1Count === 1);
+			record(slug, "overflow", !metrics.overflowX);
+			record(slug, "forbidden", forbidden.length === 0);
+			record(slug, "errors", relevantErrors.length === 0);
 
 			const flag = (ok) => (ok ? "ok" : "FAIL");
 			console.log(
-				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  units:${flag(tourAreaOk && listingAreaOk && townAreaOk)}${listingPage ? `  split:${flag(splitOk)} area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} sun:${flag(sunHudOk)} sea:${flag(seaHudOk && seaAttributionOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
+				`${slug.padEnd(34)} ${flag(statusOk)} ${status}  h1:${flag(metrics.h1Count === 1)}${metrics.h1Count}  overflow:${flag(!metrics.overflowX)}  forbidden:${flag(forbidden.length === 0)}${forbidden.length ? `(${forbidden.join(",")})` : ""}  cls:${metrics.cls}  live:${flag(liveOk)}  map:${flag(mapOk)}  heights:${flag(heightsOk && fieldsOk)}  states:${flag(statesOk && stateTextOk)}  fx:${flag(currencyOk && sourceCurrencyOk)}  data:${flag(localeDataOk)}  legend:${flag(legendOk)}  mask:${flag(maskOk)}  poi:${flag(poiOk)}  row:${flag(rowOk)}  contrast:${flag(metrics.contrastFailures.length === 0)}  lang:${flag(langOk)}  brand:${flag(brandOk)}  gutter:${flag(gutterOk)}  hero:${flag(heroOk)}  listing:${flag(listingOk)}  town:${flag(townOk)}  spacing:${flag(mixOk && histOk)}  units:${flag(tourAreaOk && listingAreaOk && townAreaOk)}  plate:${flag(plateOk)}${page.plate ? `(${metrics.pins.count})` : ""}  nomap:${flag(noMapOk)}${page.map ? `  mapafterpaint:${flag(mapAfterPaintOk)}` : ""}  long:${worstLong.duration}ms${listingPage ? ` area:${flag(priceAreaOk)} kf:${flag(keyFiguresOk && sizeNoteOk && bedsNoteOk)} readout:${flag(readoutOk)} sun:${flag(sunHudOk)} sea:${flag(seaHudOk && seaAttributionOk)} gallery:${flag(galleryOk)} desc:${flag(descriptionOk)} notice:${flag(internalNoticeOk)} around:${flag(aroundOk)} src:${flag(sourceFormatOk)} skip:${flag(skipRestOk && skipFocusOk)} capture:${flag(captureOk)} lcp:${flag(lcpOk)} cls0:${flag(clsOk)}` : ""}  err:${relevantErrors.length}  html:${Math.round(metrics.htmlBytes / 1024)}k js:${Math.round(js / 1024)}k css:${Math.round(css / 1024)}k img:${Math.round(images / 1024)}k map:${Math.round(mapBytes / 1024)}k`,
 			);
 			await context.close();
 		}
@@ -880,12 +920,12 @@ for (const page of pages) {
 }
 
 // --- the Spanish chrome: a known English chrome string must not survive on /es ---
-const CHROME_EN = ["Listings", "Towns", "Pulse", "Method", "Map", "Index", "Data", "What is measured", "Freshness", "Currency", "Sources", "How this works", "What is around", "Riviera Maya, measured.", "Every listing, measured."];
+const CHROME_EN = ["Listings", "Towns", "Pulse", "Method", "Map", "Index", "Data", "What is measured", "Freshness", "Currency", "Sources", "How this works", "What is around", "Riviera Maya, measured.", "Every listing, measured.", "Facts keep their source currency and date.", "Straight-line distances", "No routing, no ratings", "Nearby places"];
 const chrome = { pages: [], failures: [] };
 {
 	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 	const tab = await context.newPage();
-	for (const path of ["/es", "/es/listings", "/es/listings/kolmena", "/es/towns", "/es/towns/tulum", "/es/pulse", "/es/method"]) {
+	for (const path of ["/es", "/es/listings", "/es/listings/kolmena", "/es/towns", "/es/towns/tulum", "/es/pulse", "/es/method", "/es/map"]) {
 		await tab.goto(`${base}${path}`, { waitUntil: "load", timeout: 120000 });
 		await tab.waitForTimeout(500);
 		const found = await tab.evaluate((labels) => {
@@ -901,7 +941,52 @@ const chrome = { pages: [], failures: [] };
 	await context.close();
 }
 const chromeOk = chrome.failures.length === 0;
+for (const page of chrome.pages) record(`chrome ${page.path}`, "noEnglishChrome", page.found.length === 0);
 console.log(`chrome: ${chrome.pages.length} Spanish pages · ${chromeOk ? "no English chrome" : `FAIL ${JSON.stringify(chrome.failures)}`}`);
+
+// --- no JavaScript: the pages are server-rendered, so a crawler that runs no script still
+// gets the content, the plate and its pins (and /map gets its data, not a live canvas) ---
+const noJs = { pages: [], failures: [] };
+{
+	const pages = [
+		{ path: "/", plate: true },
+		{ path: "/listings", plate: true },
+		{ path: "/listings/kolmena", plate: true, prose: true },
+		{ path: "/towns/tulum", plate: true },
+		{ path: "/pulse" },
+		{ path: "/method" },
+		{ path: "/map", map: true },
+	];
+	const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+	const tab = await context.newPage();
+	for (const page of pages) {
+		const response = await tab.goto(`${base}${page.path}`, { waitUntil: "load", timeout: 120000 });
+		const state = await tab.evaluate(() => ({
+			h1Count: document.querySelectorAll("h1").length,
+			h1: document.querySelector("h1")?.textContent?.trim() ?? null,
+			text: document.body.innerText.trim().length,
+			plate: Boolean(document.querySelector("[data-plate] img")),
+			pins: document.querySelectorAll("[data-pin]").length,
+			prose: document.querySelectorAll("[data-description] .ca-prose").length,
+			mapFigure: Boolean(document.querySelector("[data-map]")),
+			mapLive: Boolean(document.querySelector("[data-map].is-live, .maplibregl-canvas")),
+		}));
+		const ok =
+			response?.status() === 200 &&
+			state.h1Count === 1 &&
+			Boolean(state.h1) &&
+			state.text > 400 &&
+			(!page.plate || (state.plate && state.pins > 0)) &&
+			(!page.prose || state.prose >= 2) &&
+			(!page.map || (state.mapFigure && !state.mapLive));
+		noJs.pages.push({ ...page, status: response?.status() ?? 0, state, ok });
+		record(`nojs ${page.path}`, "serverContent", ok);
+		if (!ok) noJs.failures.push({ path: page.path, status: response?.status() ?? 0, state });
+	}
+	await context.close();
+}
+const noJsOk = noJs.failures.length === 0;
+console.log(`no-js: ${noJs.pages.length} pages · ${noJsOk ? "full content" : `FAIL ${JSON.stringify(noJs.failures)}`}`);
 
 // --- the selected development's places, in the Explorer: boxes, clipping, contrast ---
 const poiStates = [];
@@ -971,6 +1056,7 @@ const poiStates = [];
 				ok: state.state?.shown === 6 && state.chips.length >= 5 && !overlaps.length && !clipped.length && !underPanel.length && !underRail.length && minContrast !== null && minContrast >= 4.5 && !errors.length,
 			};
 			poiStates.push(row);
+			record(`pois ${locale}-${viewport.name}`, "chips", row.ok);
 			console.log(`pois ${locale}-${viewport.name}: shown ${row.shown} placed ${row.placed} · overlaps ${overlaps.length} · clipped ${clipped.length} · panel ${underPanel.length} · rail ${underRail.length} · contrast ${minContrast}:1 ${row.ok ? "ok" : "FAIL"}`);
 			await context.close();
 		}
@@ -978,6 +1064,8 @@ const poiStates = [];
 }
 report.chrome = chrome;
 report.pois = poiStates;
+report.noJs = noJs;
+report.tally = tally;
 const poisOk = poiStates.length === 4 && poiStates.every((row) => row.ok);
 
 await browser.close();
@@ -999,7 +1087,6 @@ writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));const failu
 		!run.listingOk ||
 		!run.priceAreaOk ||
 		!run.developerOk ||
-		!run.splitOk ||
 		!run.keyFiguresOk ||
 		!run.sizeNoteOk ||
 		!run.bedsNoteOk ||
@@ -1022,12 +1109,16 @@ writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));const failu
 		!run.captureOk ||
 		!run.lcpOk ||
 		!run.clsOk ||
+		!run.noMapOk ||
+		!run.mapAfterPaintOk ||
+		!run.plateOk ||
 		!run.heightsOk ||
 		!run.mapOk ||
 		!run.townOk ||
 		!run.mixOk ||
 		!run.histOk,
 );
-console.log(`\n${report.runs.length} runs, ${failures.length} with failures${chromeOk ? "" : ", chrome FAIL"}${poisOk ? "" : ", pois FAIL"}`);
-for (const failure of failures) console.log("FAIL", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
-process.exit(failures.length || !chromeOk || !poisOk ? 1 : 0);
+console.log(`\n${report.runs.length} runs · ${tally.total} checks, ${tally.failed} failed${chromeOk ? "" : " · chrome FAIL"}${poisOk ? "" : " · pois FAIL"}${noJsOk ? "" : " · no-js FAIL"}`);
+for (const name of tally.failures) console.log("FAIL", name);
+for (const failure of failures) console.log("FAIL run", failure.page, failure.locale, failure.viewport, JSON.stringify({ status: failure.status, h1: failure.h1Count, overflow: failure.overflowX, forbidden: failure.forbidden, errors: failure.errors.slice(0, 2), map: failure.map }));
+process.exit(tally.failed || failures.length ? 1 : 0);

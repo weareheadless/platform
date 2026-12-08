@@ -1389,6 +1389,9 @@ html[data-design="atlas"] .ca-map--night .ca-tour__counter,
 html[data-design="atlas"] .ca-map--night .ca-tour__index,
 html[data-design="atlas"] .ca-map--night .ca-chip { background: var(--ca-ink); border-color: rgba(246, 241, 231, 0.5); color: var(--ca-ivory); }
 html[data-design="atlas"] .ca-map--night .ca-instrument .ca-inst__tr { color: rgba(246, 241, 231, 0.72); }
+/* The sun clock is its own `.ca-mono` element, so the container's night colour cannot reach
+   it: the utility class sets ink-soft directly. Give the HUD's mono text the night ink. */
+html[data-design="atlas"] .ca-map--night .ca-inst__tr .ca-mono { color: rgba(246, 241, 231, 0.72); }
 html[data-design="atlas"] .ca-map--night .ca-chip .ca-mono { color: rgba(246, 241, 231, 0.72); }
 html[data-design="atlas"] .ca-map--night .ca-tour__btn:hover { background: var(--ca-coral); border-color: var(--ca-coral); color: var(--ca-ink); }
 html[data-design="atlas"] .ca-map--night .ca-timeline__tick { background: rgba(246, 241, 231, 0.3); }
