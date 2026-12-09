@@ -16,6 +16,7 @@ import { editorLink, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesClo
 import { enqueueSiteJob } from "@/lib/site-jobs";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
+import { readUndoPoint, revertWrites } from "@/lib/site-undo";
 import { answerIfUnanswered, saveOwnerMessage } from "@/lib/webmaster";
 
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
@@ -314,16 +315,32 @@ export async function undoAction(customerId: string, siteId: string, publishId: 
   });
 }
 
-/** Undo a chat turn: put back the whole site as it was just before that turn's changes. */
+/**
+ * Undo a chat turn: put back what it changed.
+ *
+ * A site we host keeps whole-site snapshots, so that is restored. A connected site has no such
+ * snapshot; its connector recorded each write with the value it replaced, and those writes are
+ * reversed here — the same button, one mechanism per provider. The undo point is cleared so the
+ * button cannot reverse the same change twice.
+ */
 export async function undoTurnAction(customerId: string, siteId: string, messageId: string): Promise<void> {
   await siteAction(customerId, siteId, async (site, author) => {
     const database = await db();
-    const row = await first<{ snapshot_id: string | null }>(database.prepare("SELECT snapshot_id FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
-    if (!row?.snapshot_id) throw new Error("There is no saved version for that change");
-    await restoreSnapshot(database, site, row.snapshot_id, author);
+    if (site.provider === "emdash") {
+      await takeSnapshot(database, site, "Before an undo", author);
+      const row = await first<{ snapshot_id: string | null }>(database.prepare("SELECT snapshot_id FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
+      if (!row?.snapshot_id) throw new Error("There is no saved version for that change");
+      await restoreSnapshot(database, site, row.snapshot_id, author);
+    } else {
+      const ids = await readUndoPoint(database, site.id, messageId);
+      if (!ids.length) throw new Error("There is no saved version for that change");
+      const reversed = await revertWrites(database, site, ids, author);
+      if (!reversed) throw new Error("That change cannot be undone from here");
+    }
     await database
       .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
       .bind(crypto.randomUUID(), site.id, "Undone: your site is back to how it was before that change.", new Date().toISOString())
       .run();
+    await database.prepare("UPDATE chat_messages SET undo_writes = NULL WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id).run();
   });
 }

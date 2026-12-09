@@ -179,7 +179,16 @@ export type Card = {
   kind?: "content" | "proposal";
 };
 /** snapshot_id: the whole site saved just before this turn's changes went live (Undo restores it). */
-export type StoredMessage = { id: string; role: "user" | "assistant"; body: string; cards: Card[]; snapshot_id: string | null; created_at: string };
+export type StoredMessage = {
+  id: string;
+  role: "user" | "assistant";
+  body: string;
+  cards: Card[];
+  snapshot_id: string | null;
+  /** A connected site's turn: the writes Undo reverses, when there is no whole-site snapshot. */
+  undo_writes: string[];
+  created_at: string;
+};
 
 // --- The site's MCP server ----------------------------------------------------------------
 
@@ -228,11 +237,15 @@ export function siteIsWorking(
 }
 
 export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
-  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; created_at: string }>(
-    database.prepare("SELECT id, role, body, cards_json, snapshot_id, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
+  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; created_at: string }>(
+    database.prepare("SELECT id, role, body, cards_json, snapshot_id, undo_writes, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
   );
   const answered = await answerCutOffTurn(database, siteId, rows);
-  return (answered ?? rows).map((row) => ({ ...row, cards: row.cards_json ? (JSON.parse(row.cards_json) as Card[]) : [] }));
+  return (answered ?? rows).map((row) => ({
+    ...row,
+    cards: row.cards_json ? (JSON.parse(row.cards_json) as Card[]) : [],
+    undo_writes: row.undo_writes ? (JSON.parse(row.undo_writes) as string[]) : [],
+  }));
 }
 
 /**
@@ -245,7 +258,7 @@ export async function readMessages(database: D1Database, siteId: string): Promis
  * It is a write during a render, but the alternative is a conversation that lies about itself:
  * this message also becomes history for the next turn, so both sides of the chat agree.
  */
-async function answerCutOffTurn<T extends { id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; created_at: string }>(
+async function answerCutOffTurn<T extends { id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; created_at: string }>(
   database: D1Database,
   siteId: string,
   rows: T[],
@@ -565,6 +578,8 @@ type Turn = {
   connector: Connector;
   /** The proposals this turn made, by id: what the owner is offered at the end of it. */
   proposals: Set<string>;
+  /** Every write this turn made on a connected site, by id: the undo point of the turn. */
+  writes: Set<string>;
 };
 
 type Loop = {
@@ -946,8 +961,9 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
   /* The connector reports a proposal as it is made, so the turn's card is the one this turn
      offered — never a neighbour's that happened to land in the same second. */
   const proposals = new Set<string>();
+  const writes = new Set<string>();
   const connector = await withTimeout(
-    connectorFor(database, site, { onProposal: (id) => proposals.add(id) }),
+    connectorFor(database, site, { onProposal: (id) => proposals.add(id), onWrite: (id) => writes.add(id) }),
     Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())),
     "connecting to this site",
   );
@@ -973,7 +989,7 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -1081,12 +1097,15 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
         : [],
     );
     const cards = [...changed, ...proposed];
-    if (!cards.length || !messageId) return;
+    // What this turn wrote on a connected site, in order: Undo puts exactly these back. It is
+    // kept even when the turn produced no card, because a publish is a change too.
+    const undoWrites = turn.writes.size ? JSON.stringify([...turn.writes]) : null;
+    if (!messageId || (!cards.length && !undoWrites)) return;
     // The cards and the Undo point are what the owner needs to see what changed: attach them to
-    // the message just stored. Undo restores the snapshot, so it is only offered with cards.
+    // the message just stored. Undo restores the snapshot (or reverses the recorded writes).
     await database
-      .prepare("UPDATE chat_messages SET cards_json = ?2, snapshot_id = ?3 WHERE id = ?1")
-      .bind(messageId, cards.length ? JSON.stringify(cards) : null, changed.length ? snapshotId : null)
+      .prepare("UPDATE chat_messages SET cards_json = ?2, snapshot_id = ?3, undo_writes = ?4 WHERE id = ?1")
+      .bind(messageId, cards.length ? JSON.stringify(cards) : null, changed.length ? snapshotId : null, undoWrites)
       .run();
   } catch (error) {
     console.error(`[webmaster] ${site.id} finish`, error);

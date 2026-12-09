@@ -530,6 +530,21 @@ site's own host, and offers a Live/Preview switch. The document behind it is
 `/c/<customer>/preview/<proposal>/frame`, which returns the live page with the change applied —
 the site's page, not our page around it.
 
+**Undo, on the ledger that was already there (2026-12-09).** `site_writes` has recorded every
+connector write since 0029 and nothing ever read it; a connected site's message therefore had no
+undo point, while a hosted one had a whole-site snapshot. Every write now returns its id through
+`ConnectorHooks.onWrite`, the turn collects them, and `chat_messages.undo_writes` (migration 0035)
+keeps the turn's list. The same Undo button in the chat reverses either: a snapshot for EmDash, the
+recorded writes for Wix.
+
+`lib/site-undo.ts` turns the rows back into calls: newest first, only the fields the change sent,
+with the value the item had, system fields never. A publish is reversed into an unpublish. An item
+that could not be read before the change is left out of the plan rather than sent back half-right,
+and the action refuses when nothing can be put back. `content_update` now records just the fields
+it sent (the full item before was unusable as an undo: it would send the provider's own fields
+back). The reversal is itself recorded in `site_writes`, so the history is one table and an undo is
+auditable — the read side of that history is the next step, not built yet.
+
 ## Sources
 
 Wix documentation (read 2026-12-08; `.md` variants of the same URLs):

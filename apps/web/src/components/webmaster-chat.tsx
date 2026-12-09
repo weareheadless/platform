@@ -58,7 +58,7 @@ export function WebmasterChat({
 }) {
   const needsFirstBuild = Boolean(site.brief && !site.brief_used_at);
   const working = isWorking(site, messages);
-  const undoable = [...messages].reverse().find((m) => m.role === "assistant" && m.snapshot_id);
+  const undoable = [...messages].reverse().find((m) => m.role === "assistant" && (m.snapshot_id || m.undo_writes.length));
   // Changes made before changes went live by themselves: offer to put them on the site.
   const published = new Set(publishes.map((event) => event.entry_id));
   const waiting = messages.filter((m) => m.role === "assistant" && !m.snapshot_id && m.cards.some((card) => !published.has(card.id)));
@@ -84,11 +84,9 @@ export function WebmasterChat({
         {messages.map((message) => (
           <li key={message.id} className="chat-msg" data-role={message.role}>
             <p className="chat-body">{message.body}</p>
-            {message.role === "assistant" && message.cards.length ? (
-              <>
-                <ChangeReceipt cards={message.cards} />
-                {message === undoable && !working ? <ActionButton action={undoTurnAction.bind(null, customerId, site.id, message.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
-              </>
+            {message.role === "assistant" && message.cards.length ? <ChangeReceipt cards={message.cards} /> : null}
+            {message === undoable && !working ? (
+              <ActionButton action={undoTurnAction.bind(null, customerId, site.id, message.id)} label="Undo" busy="Undoing…" variant="quiet" />
             ) : null}
           </li>
         ))}

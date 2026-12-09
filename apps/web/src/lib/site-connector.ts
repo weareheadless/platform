@@ -270,11 +270,14 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
      GitHub credential. The repository is the tenant's mapping; the credential is optional, so a
      site without one keeps every other tool and is told plainly that its code cannot be read. */
   const codeTools = codeRepo ? CODE_TOOLS : [];
-  const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<void> => {
+  const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<string> => {
+    const id = crypto.randomUUID();
     await database
       .prepare("INSERT INTO site_writes (id, site_id, connector, kind, target, before_json, after_json, published, author, created_at) VALUES (?1, ?2, 'wix', ?3, ?4, ?5, ?6, ?7, 'webmaster', ?8)")
-      .bind(crypto.randomUUID(), site.id, kind, target, before === undefined ? null : JSON.stringify(before), JSON.stringify(after), published, new Date().toISOString())
+      .bind(id, site.id, kind, target, before === undefined ? null : JSON.stringify(before), JSON.stringify(after), published, new Date().toISOString())
       .run();
+    hooks.onWrite?.(id);
+    return id;
   };
   const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
     try {
@@ -303,9 +306,17 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
           return wixText({ item: created, note: "Written. It is live on the site as soon as the site next reads the collection." });
         }
         case "content_update": {
-          const before = await wixGet(credential, String(args.collection), String(args.id)).catch(() => null);
-          const updated = await wixUpdate(credential, String(args.collection), String(args.id), (args.data ?? {}) as Record<string, unknown>);
-          await write("cms-item", `${args.collection}:${updated.id}`, before?.data, updated.data);
+          const collection = String(args.collection);
+          const itemId = String(args.id);
+          const data = (args.data ?? {}) as Record<string, unknown>;
+          const before = await wixGet(credential, collection, itemId).catch(() => null);
+          const updated = await wixUpdate(credential, collection, itemId, data);
+          /* Only the fields this call sent are recorded as the undo: the provider owns the rest
+             of the item, and sending it back would be a refusal, not a reversal. */
+          const previous = before?.data
+            ? Object.fromEntries(Object.entries(data).map(([key]) => [key, (before.data as Record<string, unknown>)[key]]))
+            : undefined;
+          await write("cms-item", `${collection}:${updated.id}`, previous, data);
           return wixText({ item: updated, note: "Updated. Only the fields sent were changed." });
         }
         case "content_publish": {
@@ -433,6 +444,8 @@ function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Conne
 export type ConnectorHooks = {
   /** Called with the id of a proposal the model just made, so the turn can show it. */
   onProposal?: (id: string) => void;
+  /** Called with the id of every write the turn made: the undo point of that turn. */
+  onWrite?: (id: string) => void;
 };
 
 export async function connectorFor(database: D1Database, site: SiteRow, hooks: ConnectorHooks = {}): Promise<Connector> {
