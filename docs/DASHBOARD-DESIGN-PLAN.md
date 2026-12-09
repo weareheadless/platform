@@ -745,3 +745,7 @@ Measured on the assembled Worker, with CrawlSEO pointed at an unreachable addres
 
 Warm tabs with CrawlSEO well are 0.04–0.12s server-side; the browser-side transition is now
 immediate because the outline paints first.
+
+Deployed as Worker version `fba3c5d2-5e5b-4224-ab85-3b1661b7d333` (previous
+`60032b6a-3ae2-44a4-ad72-01eb65308822`). The iOS-and-mobile loading outline, the stale windows
+and the five-second timeout are all in that bundle; the deployed CSS carries `.tab-loading`.
