@@ -48,10 +48,12 @@ export class CmsDestination implements DestinationAdapter {
   failNextWrite = false;
   setupRequired = false;
   schemaUnsupported = false;
+  /** A destination with no unpublished surface: the decision's `draft: false` case. */
+  draftCapability = true;
   private counter = 0;
 
   capabilities(): DestinationCapabilities {
-    return { ...CAPABILITIES };
+    return { ...CAPABILITIES, draft: this.draftCapability };
   }
 
   seedEntry(collection: string, id: string, revision: string, fields: Record<string, string> = {}, live = false): FakeEntry {

@@ -20,7 +20,7 @@
  * externally issued: the authorised site reference, the collection the job names, and optionally
  * a paired drafts collection or visibility slot. Nothing here guesses one from a tenant id.
  */
-import { destinationAuthorised, revisionConflict, type ContentKind, type DestinationAdapter, type DestinationArtifact, type DestinationCapabilities, type DestinationReadResult, type DestinationResolve, type DestinationSchema, type DestinationTarget, type DestinationWriteInput, type DestinationWriteResult } from "./content-destinations";
+import { destinationAuthorised, revisionConflict, writableSlotType, type ContentKind, type DestinationAdapter, type DestinationArtifact, type DestinationCapabilities, type DestinationReadResult, type DestinationResolve, type DestinationSchema, type DestinationTarget, type DestinationWriteInput, type DestinationWriteResult } from "./content-destinations";
 import { first } from "./db";
 import type { D1Database } from "./d1";
 import { WixError, wixConnection, type WixCredential } from "./connectors/wix-headless";
@@ -51,13 +51,6 @@ export type WixContentDestinationOptions = {
 };
 
 type DraftSurface = "draft-items" | "visibility" | "legacy-publish";
-
-/** Types a text entry document can fill. Everything else must not be a required slot. */
-const WRITABLE_TYPES = new Set(["TEXT", "RICH_TEXT", "URL", "SLUG", "EMAIL", "DATE", "NUMBER", "BOOLEAN"]);
-
-function isWritableType(type: string): boolean {
-  return WRITABLE_TYPES.has(type.toUpperCase());
-}
 
 function textOrNull(value: string | null | undefined): string | null {
   const trimmed = typeof value === "string" ? value.trim() : "";
@@ -340,7 +333,7 @@ class WixContentDestination implements DestinationAdapter {
     }
 
     const schema = schemaOf(collection);
-    const unsupported = schema.slots.filter((slot) => slot.required && !isWritableType(slot.type));
+    const unsupported = schema.slots.filter((slot) => slot.required && !writableSlotType(slot.type));
     if (unsupported.length) {
       return {
         state: "schema_unsupported",
@@ -416,7 +409,7 @@ class WixContentDestination implements DestinationAdapter {
     }
 
     const schema = schemaOf(collection);
-    const unsupportedRequired = schema.slots.filter((slot) => slot.required && !isWritableType(slot.type));
+    const unsupportedRequired = schema.slots.filter((slot) => slot.required && !writableSlotType(slot.type));
     if (unsupportedRequired.length) {
       return {
         state: "unsupported",

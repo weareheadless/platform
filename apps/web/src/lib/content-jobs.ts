@@ -27,6 +27,7 @@ import {
   type DestinationAdapter,
   type DestinationArtifact,
   type DestinationCapabilities,
+  type DestinationSchema,
   type DestinationTarget,
 } from "./content-destinations";
 import {
@@ -109,6 +110,8 @@ export type ContentJobRun = {
   artifactHash: string | null;
   assessment: "verified" | "unassessed" | "held" | null;
   localeOutputsJson: string | null;
+  /** The destination's `resolve` schema, as reported; null when it reported none. */
+  destinationSchemaJson: string | null;
   approvalHash: string | null;
   approvalActor: string | null;
   deliveryOperationKey: string | null;
@@ -215,7 +218,12 @@ export interface EvidenceProviderClient {
   }): Promise<ManifestResult>;
 }
 
-export type EditorialOutput = { locale: string; title: string; body: string; hash: string };
+/**
+ * One locale's document. `fields` is the destination's own slot list, carried as structure: a
+ * collection entry is delivered by slot name, and flattening it into `body` would lose it. A
+ * non-collection document has none, and older stored rows have no `fields` key at all.
+ */
+export type EditorialOutput = { locale: string; title: string; body: string; hash: string; fields?: { slot: string; value: string }[] };
 
 export type EditorialEvidence = {
   status?: string;
@@ -256,6 +264,12 @@ export interface EditorialClient {
     locales: string[];
     manifest: EvidenceManifest;
     target: DestinationTarget;
+    /**
+     * The destination's resolved schema, when `resolve` reported one. The brief names only the
+     * slots it says are writable, so a `collection_entry` asks Editorial for the collection's
+     * own fields instead of a generic article.
+     */
+    schema?: DestinationSchema | null;
     /** The externally issued mapping resolved before any call. */
     mapping: ContentJobMapping;
     jobId: string;
@@ -302,6 +316,7 @@ const RUN_COLUMNS = `id, job_id AS jobId, definition_revision AS definitionRevis
   provider_manifest_hash AS providerManifestHash, provider_manifest_item_count AS providerManifestItemCount,
   provider_gaps_json AS providerGapsJson, editorial_post_id AS editorialPostId,
   artifact_hash AS artifactHash, assessment, locale_outputs_json AS localeOutputsJson,
+  destination_schema_json AS destinationSchemaJson,
   approval_hash AS approvalHash, approval_actor AS approvalActor,
   delivery_operation_key AS deliveryOperationKey, external_entry_id AS externalEntryId,
   external_revision AS externalRevision, delivery_receipt AS deliveryReceipt,
@@ -1016,6 +1031,7 @@ const ALLOWED_UPDATE_COLUMNS = new Set([
   "artifact_hash",
   "assessment",
   "locale_outputs_json",
+  "destination_schema_json",
   "approval_hash",
   "approval_actor",
   "delivery_operation_key",
@@ -1094,12 +1110,17 @@ function targetOf(definition: FrozenDefinition): DestinationTarget {
 function artifactOf(run: ContentJobRun, definition: FrozenDefinition): DestinationArtifact {
   const outputs = parseJson<EditorialOutput[]>(run.localeOutputsJson, []);
   const primary = outputs[0];
+  // A collection entry is delivered by the destination's own slot names. The primary locale's
+  // fields are the artifact's fields, exactly as observed: nothing is added, and a field the
+  // document did not yield stays missing so the adapter's own refusal can name it.
+  const fields = definition.contentKind === "collection_entry" ? primary?.fields ?? [] : [];
   return {
     title: primary?.title ?? definition.subject ?? definition.instruction.slice(0, 120),
     body: primary?.body ?? "",
     locale: primary?.locale ?? definition.locales[0] ?? "en",
     locales: outputs,
     hash: run.artifactHash ?? "",
+    ...(fields.length ? { fields } : {}),
     ...(run.providerManifestHash
       ? {
           evidence: {
@@ -1237,7 +1258,10 @@ export async function runContentJob(
       if (resolved.state === "schema_unsupported") {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", resolved.code, resolved.detail ?? null, nowMs, deps) };
       }
-      if (!resolved.capabilities.draft) {
+      // Draft is the conditional capability and publish is universal: only a job whose delivery
+      // authority is `draft` needs the unpublished surface. A publish job proceeds, and an
+      // impossible draft is refused by the adapter (`destination_cannot_hold_draft`).
+      if (definition.delivery === "draft" && !resolved.capabilities.draft) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_draft_unsupported", "This destination cannot hold a draft.", nowMs, deps) };
       }
       // The two externally issued mappings are resolved before any provider or Editorial call,
@@ -1246,7 +1270,16 @@ export async function runContentJob(
       if (mapping.state !== "ok") {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", mapping.code, mapping.detail, nowMs, deps) };
       }
-      run = await updateRun(database, run, input.leaseOwner, { stage: "destination_resolved" }, nowMs, deps);
+      // Keep the ready schema: the brief is built in a later invocation and names its slots.
+      // A destination that reports none stores none, never an empty invented schema.
+      run = await updateRun(
+        database,
+        run,
+        input.leaseOwner,
+        { stage: "destination_resolved", destination_schema_json: resolved.schema ? JSON.stringify(resolved.schema) : null },
+        nowMs,
+        deps,
+      );
     }
 
     // 2. Read the owner's own words. A draft or unconfirmed record is not owner-confirmed.
@@ -1329,6 +1362,7 @@ export async function runContentJob(
           locales: definition.locales,
           manifest,
           target,
+          schema: parseJson<DestinationSchema | null>(run.destinationSchemaJson, null),
           mapping: mapping.mapping,
           jobId: definition.jobId,
           runId: run.id,

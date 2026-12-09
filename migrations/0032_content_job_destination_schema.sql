@@ -1,0 +1,11 @@
+-- What the destination can hold, kept on the run that resolved it.
+--
+-- `resolve` already reads the collection's real slots before any spend, but the brief that has
+-- to name them is built in a later invocation, and delivery re-reads the collection rather than
+-- trusting a guess. Without this column the ready schema is thrown away between those stages and
+-- a `collection_entry` job has no field list to give Editorial. It is the destination's own
+-- schema, as reported: no slot name is ever derived from a kind or a tenant.
+--
+-- Nullable on purpose: rows written before this migration carry no schema, and a destination
+-- that reports none stores none rather than an invented empty one.
+ALTER TABLE content_job_runs ADD COLUMN destination_schema_json TEXT;

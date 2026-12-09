@@ -71,6 +71,25 @@ export type DestinationSchema = {
   slots: DestinationSlot[];
 };
 
+/**
+ * The value types a plain text entry can fill. Kept at the seam because two callers need the
+ * same answer: the brief names only slots Editorial can write, and an adapter refuses a field it
+ * cannot coerce. A `IMAGE`/`REFERENCE`/`MULTI_REFERENCE` slot is never one of them.
+ */
+const WRITABLE_SLOT_TYPES = new Set(["TEXT", "RICH_TEXT", "URL", "SLUG", "EMAIL", "DATE", "NUMBER", "BOOLEAN"]);
+
+export function writableSlotType(type: string): boolean {
+  return WRITABLE_SLOT_TYPES.has(type.trim().toUpperCase());
+}
+
+/**
+ * The slots of a schema a text entry may fill, in the destination's own names. Read-only and
+ * system metadata are excluded (an adapter does not report system fields at all).
+ */
+export function writableSlots(schema: DestinationSchema): DestinationSlot[] {
+  return schema.slots.filter((slot) => !slot.readOnly && writableSlotType(slot.type));
+}
+
 export type DestinationArtifact = {
   title: string;
   body: string;

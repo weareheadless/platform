@@ -289,6 +289,52 @@ describe("holds before generation", () => {
     expect(provider.composeCalls).toBe(0);
   });
 
+  it("holds only a draft-authority job when the destination has no unpublished surface", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "draft" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    cms.draftCapability = false;
+    const provider = new FakeProvider();
+    const editorial = new FakeEditorial();
+    const result = await drive(database, run.id, mappedDeps(database, cms, provider, editorial));
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_draft_unsupported");
+    expect(provider.composeCalls).toBe(0);
+    expect(editorial.submitCalls).toHaveLength(0);
+    expect(cms.writeCalls).toBe(0);
+  });
+
+  it("lets a publish-authority job proceed when the destination cannot hold a draft", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "publish" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    cms.draftCapability = false;
+    const editorial = new FakeEditorial("verified");
+    const result = await drive(database, run.id, mappedDeps(database, cms, new FakeProvider(), editorial));
+    // Publish is universal: the job is written and waits for the platform's own approval.
+    expect(result.run!.reasonCode).toBe("approval_required");
+    expect(editorial.submitCalls).toHaveLength(1);
+    expect(cms.writeCalls).toBe(0);
+  });
+
+  it("holds a resolve that is not ready before any provider or Editorial call", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    cms.setupRequired = true;
+    const provider = new FakeProvider();
+    const editorial = new FakeEditorial();
+    const result = await drive(database, run.id, mappedDeps(database, cms, provider, editorial));
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_setup_required");
+    expect(result.run!.stage).toBe("claimed");
+    expect(provider.composeCalls).toBe(0);
+    expect(editorial.submitCalls).toHaveLength(0);
+  });
+
   it("records a provider failure as a coded failure, not as an empty evidence set", async () => {
     const { database } = setup();
     const job = await makeJob(database);

@@ -25,6 +25,8 @@ import type {
   EditorialGeneration,
   EditorialOutput,
 } from "./content-jobs";
+import type { DestinationSchema } from "./content-destinations";
+import { writableSlots } from "./content-destinations";
 import type { ContentJobMapping } from "./content-job-mapping";
 import { readOwnerContentContext, type OwnerContentContext, type OwnerContextRead } from "./content-job-context";
 import type { D1Database } from "./d1";
@@ -139,6 +141,29 @@ function fieldsText(value: unknown): string {
       return [`${field.slot}: ${textOf(field.value)}`];
     })
     .join("\n");
+}
+
+/**
+ * The document's own slot list, still structured. A `collection_entry` (and a `site_copy`) carries
+ * `fields[{slot,value}]`; flattening it into body text is what made a collection entry
+ * undeliverable, so it is kept here and copied through to the artifact unchanged.
+ */
+function fieldsOf(document: unknown): { slot: string; value: string }[] {
+  if (!document || typeof document !== "object") return [];
+  const fields = (document as { fields?: unknown }).fields;
+  if (!Array.isArray(fields)) return [];
+  return fields.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const field = item as { slot?: unknown; value?: unknown };
+    if (typeof field.slot !== "string" || !field.slot.trim()) return [];
+    const value = field.value;
+    return [
+      {
+        slot: field.slot.trim(),
+        value: typeof value === "string" ? value : value === null || value === undefined ? "" : String(value),
+      },
+    ];
+  });
 }
 
 function documentText(document: unknown): { title: string; body: string } {
@@ -343,6 +368,21 @@ export class HttpEditorialClient implements EditorialClient {
 
   // -- the brief -----------------------------------------------------------------------------
 
+  /**
+   * What the brief asks for. A collection entry's field list arrives as prose in
+   * `requirements.action`, which is one of the two places the deployed `Brief` validator expects
+   * it: every writable slot is named `slot (TYPE)` and marked required or optional. Read-only,
+   * system and unfillable slots are not named, and with no schema the instruction is unchanged
+   * — a slot name is never guessed.
+   */
+  private actionFor(input: Parameters<EditorialClient["submit"]>[0]): string {
+    if (input.contentKind !== "collection_entry" || !input.schema) return input.instruction;
+    const slots = writableSlots(input.schema);
+    if (!slots.length) return input.instruction;
+    const named = slots.map((slot) => `${slot.slot} (${slot.type}) ${slot.required ? "required" : "optional"}`).join(", ");
+    return `${input.instruction}\n\nFill these fields of the destination collection ${input.schema.schemaId}, one value each, and name no other slot: ${named}.`;
+  }
+
   private buildBrief(input: Parameters<EditorialClient["submit"]>[0], context: OwnerContentContext) {
     const facts = context.facts;
     return {
@@ -368,7 +408,7 @@ export class HttpEditorialClient implements EditorialClient {
         voice_sample: "",
         voice_basis: context.brief ? "customer_context" : "none",
       },
-      requirements: { action: input.instruction, why_now: "", must_link: [] },
+      requirements: { action: this.actionFor(input), why_now: "", must_link: [] },
       evidence: { manifest_hash: input.manifest.hash },
       destination: {
         // Production only: Editorial is not the publisher for a content job, and a publish is
@@ -528,6 +568,7 @@ export class HttpEditorialClient implements EditorialClient {
       const document = hasDocument(artifact.document) ? documentText(artifact.document) : null;
       let title = document?.title ?? "";
       let body = document?.body ?? "";
+      let fields = fieldsOf(artifact.document);
       let hash = firstText(artifact.hash, artifact.content_hash);
 
       if (!title && !body) {
@@ -565,9 +606,12 @@ export class HttpEditorialClient implements EditorialClient {
             detail: refusalText(read.body) || `Editorial returned ${read.status} reading the artifact.`,
           };
         }
-        const detail = read.body as { title?: unknown; body_markdown?: unknown; content_hash?: unknown } | null;
+        const detail = read.body as { title?: unknown; body_markdown?: unknown; content_hash?: unknown; fields?: unknown } | null;
         title = firstText(detail?.title);
         body = firstText(detail?.body_markdown);
+        // The artifact read is the only route left when the envelope's document is `{}`; it
+        // carries the same `fields[]` for a collection entry.
+        fields = fieldsOf(detail);
         hash = hash || firstText(detail?.content_hash);
       }
 
@@ -579,7 +623,7 @@ export class HttpEditorialClient implements EditorialClient {
           detail: `The ${artifactLocale} artifact carries no content hash.`,
         };
       }
-      outputs.push({ locale, title, body, hash });
+      outputs.push({ locale, title, body, hash, ...(fields.length ? { fields } : {}) });
     }
 
     // The platform's own order is the requested locale order; the service sorts by locale.

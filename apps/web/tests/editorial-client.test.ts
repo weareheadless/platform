@@ -323,6 +323,46 @@ describe("submit", () => {
     const body = stub.requests[0]!.body as Record<string, { mode?: string; external_id?: string }>;
     expect(body.target).toEqual({ mode: "update", external_id: "entry-7" });
   });
+
+  it("names a collection entry's writable slots in requirements.action, never a read-only one", async () => {
+    const stub = await stubFor(() => ({ status: 202, json: envelope() }));
+    await clientFor(stub).submit(
+      submitInput({
+        contentKind: "collection_entry" as never,
+        target: { reference: "fixture-site", collection: "Guides", entryId: null, baseRevision: null },
+        schema: {
+          schemaId: "Guides",
+          schemaRevision: "2",
+          slots: [
+            { slot: "title", type: "TEXT", required: true, readOnly: false },
+            { slot: "slug", type: "SLUG", required: true, readOnly: false },
+            { slot: "summary", type: "TEXT", required: false, readOnly: false },
+            // A slot a text entry cannot fill, and one only the destination writes.
+            { slot: "hero", type: "IMAGE", required: false, readOnly: false },
+            { slot: "ownerId", type: "TEXT", required: false, readOnly: true },
+          ],
+        },
+      }),
+    );
+    const body = stub.requests[0]!.body as Record<string, unknown>;
+    expect(body.deliverable).toBe("collection_entry");
+    expect(body.format).toBe("page_update");
+    const action = (body.requirements as { action: string }).action;
+    expect(action).toContain("Write about the winter menu");
+    expect(action).toContain("title (TEXT) required");
+    expect(action).toContain("slug (SLUG) required");
+    expect(action).toContain("summary (TEXT) optional");
+    expect(action).toContain("Guides");
+    expect(action).not.toContain("hero");
+    expect(action).not.toContain("ownerId");
+  });
+
+  it("leaves the instruction alone when the destination reported no schema", async () => {
+    const stub = await stubFor(() => ({ status: 202, json: envelope() }));
+    await clientFor(stub).submit(submitInput({ contentKind: "collection_entry" as never, schema: null }));
+    const body = stub.requests[0]!.body as { requirements: { action: string } };
+    expect(body.requirements.action).toBe("Write about the winter menu");
+  });
 });
 
 describe("observe", () => {
@@ -390,6 +430,106 @@ describe("observe", () => {
       outputs: [{ locale: "en-US", title: "Typed title", body: "Typed body", hash: "sha256:artifact-en" }],
     });
     expect(stub.paths()).toEqual(["/v1/generations/post_2"]);
+  });
+
+  it("keeps a collection entry's slot fields as structure, not only flattened body text", async () => {
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({
+        requestId: "post_6",
+        state: "ready",
+        outcome: "completed",
+        artifactsAvailable: true,
+        artifacts: [
+          artifact({
+            locale: "en",
+            deliverable: "collection_entry",
+            document: {
+              schemaVersion: "deliverable/1",
+              kind: "collection_entry",
+              locale: "en",
+              fields: [
+                { slot: "title", value: "The winter menu" },
+                { slot: "slug", value: "winter-menu" },
+                { slot: "summary", value: "Soup is on." },
+              ],
+            },
+          }),
+        ],
+        evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+      }),
+    }));
+
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6", locales: ["en"] });
+    if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
+    expect(result.outputs[0]!.fields).toEqual([
+      { slot: "title", value: "The winter menu" },
+      { slot: "slug", value: "winter-menu" },
+      { slot: "summary", value: "Soup is on." },
+    ]);
+    // A populated document is not re-read for text; the fields came from the envelope.
+    expect(stub.paths()).toEqual(["/v1/generations/post_6"]);
+  });
+
+  it("keeps the fields from the per-locale artifact read when the typed document is empty", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname === "/v1/generations/post_7") {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_7",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ locale: "en", deliverable: "collection_entry" })],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      expect(request.pathname).toBe("/v1/posts/post_7/artifact/en");
+      return {
+        status: 200,
+        json: {
+          locale: "en",
+          content_hash: "sha256:artifact-en",
+          fields: [
+            { slot: "title", value: "The winter menu" },
+            { slot: "slug", value: "winter-menu" },
+          ],
+        },
+      };
+    });
+
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_7", locales: ["en"] });
+    if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
+    expect(result.outputs[0]).toMatchObject({
+      locale: "en",
+      hash: "sha256:artifact-en",
+      fields: [
+        { slot: "title", value: "The winter menu" },
+        { slot: "slug", value: "winter-menu" },
+      ],
+    });
+  });
+
+  it("yields no fields for a document that is not a field list", async () => {
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({
+        requestId: "post_8",
+        state: "ready",
+        outcome: "completed",
+        artifactsAvailable: true,
+        artifacts: [
+          artifact({ document: { schemaVersion: "deliverable/1", kind: "article", locale: "en-us", title: "Typed title", body_markdown: "Typed body" } }),
+        ],
+        evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
+      }),
+    }));
+
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_8", locales: ["en-US"] });
+    if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
+    expect(result.outputs[0]).not.toHaveProperty("fields");
   });
 
   it("returns held with the typed refusal's reason from the post read", async () => {
