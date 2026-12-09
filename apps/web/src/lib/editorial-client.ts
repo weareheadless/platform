@@ -1,0 +1,650 @@
+/**
+ * Editorial, as it is deployed, for content jobs.
+ *
+ * The platform delivers; Editorial only produces. This client therefore has exactly two
+ * capabilities — submit one brief under one stable key, and observe a post by its id. It has
+ * no `approve` and no `publish` method: a content job's approval is the platform's own record,
+ * bound to the artifact hash Editorial returned.
+ *
+ * Four things about the deployed service decide the shape of this file:
+ *
+ * - Idempotency is a body field, scoped to `(tenant, key)`. The same key with the same payload
+ *   replays with `200` and the same `requestId`; the same key with a different payload is
+ *   `409` and is a bug in brief construction, never a reason to mint a new key.
+ * - `GET /v1/generations/{postId}` is the only state read. There is no read-by-key route.
+ * - The envelope's typed `document` is `{}` on older rows. `title`/`body_markdown` are only on
+ *   `GET /v1/posts/{postId}/artifact/{locale}`, so an empty document is one GET per locale.
+ * - A typed refusal is only on `GET /v1/posts/{postId}`, never on the envelope.
+ *
+ * `assessment` is read from those fields, never from the fact that a call succeeded. See
+ * `deriveAssessment`.
+ */
+import type {
+  ContentKind,
+  EditorialClient,
+  EditorialGeneration,
+  EditorialOutput,
+} from "./content-jobs";
+import type { ContentJobMapping } from "./content-job-mapping";
+import { readOwnerContentContext, type OwnerContentContext, type OwnerContextRead } from "./content-job-context";
+import type { D1Database } from "./d1";
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+export type EditorialSettings = { baseUrl: string; token: string };
+
+type Assessment = "verified" | "unassessed" | "held";
+
+export type EnvelopeEvidence = {
+  status?: string;
+  supported?: number;
+  unassessed?: number;
+  unsupported?: number;
+};
+
+type EnvelopeArtifact = {
+  locale?: unknown;
+  deliverable?: unknown;
+  role?: unknown;
+  hash?: unknown;
+  content_hash?: unknown;
+  status?: unknown;
+  revision?: unknown;
+  document?: unknown;
+};
+
+type Envelope = {
+  schemaVersion?: unknown;
+  requestId?: unknown;
+  state?: unknown;
+  outcome?: unknown;
+  artifactsAvailable?: unknown;
+  artifacts?: unknown;
+  evidence?: unknown;
+  error?: unknown;
+};
+
+type Refusal = { decision?: unknown; reason?: unknown; rationale?: unknown };
+
+type EditorialOptions = {
+  settings: () => Promise<EditorialSettings | null>;
+  ownerContext?: (customerId: string) => Promise<OwnerContextRead>;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+};
+
+const FORMAT: Record<ContentKind, "article" | "page_update" | "social"> = {
+  article: "article",
+  collection_entry: "page_update",
+  social: "social",
+  newsletter: "article",
+};
+
+/**
+ * The decided kind mapping. `collection_entry` is sent as decided; the deployed
+ * `Brief.deliverable` literal does not include it yet, so a real call answers `422` until the
+ * Editorial branch adds the document schema. The client does not fall back to `article` or
+ * `guide`: either would produce a document the destination cannot use.
+ */
+const DELIVERABLE: Record<ContentKind, string> = {
+  article: "article",
+  collection_entry: "collection_entry",
+  social: "social_copy",
+  newsletter: "newsletter_edition",
+};
+
+function safe(value: unknown, max = 300): string {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** Lowercase is the wire form: Editorial's validator rejects uppercase region subtags. */
+export function wireLocale(locale: string): string {
+  return locale.trim().toLowerCase();
+}
+
+/** Map a service locale back to the platform's canonical spelling, when one was requested. */
+export function displayLocale(locale: string, requested: string[]): string {
+  const match = requested.find((value) => wireLocale(value) === wireLocale(locale));
+  return match ?? locale;
+}
+
+function isTimeout(error: unknown): boolean {
+  const name = error && typeof error === "object" ? (error as { name?: unknown }).name : "";
+  return name === "TimeoutError" || name === "AbortError";
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function firstText(...values: unknown[]): string {
+  for (const value of values) {
+    const text = textOf(value).trim();
+    if (text) return text;
+  }
+  return "";
+}
+
+function fieldsText(value: unknown): string {
+  if (!Array.isArray(value)) return "";
+  return value
+    .flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const field = item as { slot?: unknown; value?: unknown };
+      if (typeof field.slot !== "string" || !field.slot) return [];
+      return [`${field.slot}: ${textOf(field.value)}`];
+    })
+    .join("\n");
+}
+
+function documentText(document: unknown): { title: string; body: string } {
+  if (!document || typeof document !== "object") return { title: "", body: "" };
+  const record = document as Record<string, unknown>;
+  return {
+    title: firstText(record.title, record.headline),
+    body: firstText(record.body_markdown, record.caption, record.intro, fieldsText(record.fields), record.summary),
+  };
+}
+
+function hasDocument(document: unknown): boolean {
+  return Boolean(document) && typeof document === "object" && Object.keys(document as object).length > 0;
+}
+
+/**
+ * The service's own words for a FastAPI 422. Only the field path and the message are kept:
+ * the body's echoed input may contain the whole brief, and a reply is not the place to print
+ * it back.
+ */
+export function validationDetail(body: unknown): string {
+  const detail = body && typeof body === "object" ? (body as { detail?: unknown }).detail : null;
+  if (Array.isArray(detail)) {
+    const parts = detail.slice(0, 5).map((item) => {
+      const record = item && typeof item === "object" ? (item as { loc?: unknown; msg?: unknown }) : {};
+      const loc = Array.isArray(record.loc)
+        ? record.loc.filter((part) => part !== "body").map(String).join(".")
+        : "";
+      const message = safe(record.msg, 200);
+      return loc && message ? `${loc}: ${message}` : message || loc;
+    });
+    return parts.filter(Boolean).join("; ").slice(0, 300);
+  }
+  if (typeof detail === "string") return safe(detail, 300);
+  return "";
+}
+
+/** The service's `{error: <text>}` / `{detail: <text>}` refusal, minus anything token-shaped. */
+function refusalText(body: unknown): string {
+  if (!body || typeof body !== "object") return "";
+  const record = body as { error?: unknown; detail?: unknown };
+  return safe(typeof record.error === "string" ? record.error : record.detail, 300);
+}
+
+function evidenceOf(value: unknown): EnvelopeEvidence | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  return {
+    status: typeof record.status === "string" ? record.status : undefined,
+    supported: Number(record.supported ?? 0) || 0,
+    unassessed: Number(record.unassessed ?? 0) || 0,
+    unsupported: Number(record.unsupported ?? 0) || 0,
+  };
+}
+
+/**
+ * Decision 3, read from fields the service already returns.
+ *
+ * `verified` is never inferred from a successful call. It needs the artifact's own verified
+ * status and an evidence status that backs it: `supported`, or `partial` with no unassessed
+ * claim. A held artifact, a held outcome or a refusal is `held` (the caller checks the first
+ * two; this function reads the artifact statuses). Everything else is `unassessed`.
+ */
+export function deriveAssessment(
+  artifactStatuses: string[],
+  evidence: EnvelopeEvidence | undefined,
+  outcome: string | null,
+): Assessment {
+  if (artifactStatuses.includes("held")) return "held";
+  const status = evidence?.status ?? "none";
+  const unassessed = evidence?.unassessed ?? 0;
+  const supported = status === "supported" || (status === "partial" && unassessed === 0);
+  const allVerified = artifactStatuses.length > 0 && artifactStatuses.every((value) => value === "verified");
+  if (allVerified && supported && !(outcome === "completed_with_gaps" && unassessed > 0)) return "verified";
+  return "unassessed";
+}
+
+type Attempt =
+  | { state: "response"; status: number; body: unknown }
+  | { state: "timeout" }
+  | { state: "unreachable"; detail: string };
+
+export class HttpEditorialClient implements EditorialClient {
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(private readonly options: EditorialOptions) {
+    this.fetchImpl = options.fetch ?? fetch;
+  }
+
+  async submit(input: Parameters<EditorialClient["submit"]>[0]): Promise<EditorialGeneration> {
+    const settings = await this.options.settings();
+    if (!settings) {
+      return {
+        state: "held",
+        postId: null,
+        code: "editorial_not_configured",
+        detail: "The Editorial URL or token is not configured.",
+      };
+    }
+
+    if (!input.manifest.hash.startsWith("sha256:")) {
+      return {
+        state: "failed",
+        postId: null,
+        code: "editorial_invalid_brief",
+        detail: "The evidence manifest hash is not the sha256: digest Editorial expects.",
+      };
+    }
+
+    const context = await this.ownerContext(input.customerId);
+    if (context.state === "hold") {
+      return { state: "held", postId: null, code: context.code, detail: context.detail };
+    }
+    const brief = this.buildBrief(input, context.context);
+    const attempt = await this.call(settings, "/v1/generations", { method: "POST", body: JSON.stringify(brief) });
+    if (attempt.state !== "response") return this.submitTransportFailure(attempt);
+
+    const { status, body } = attempt;
+    if (status === 202 || status === 200) {
+      // A replay answers `200` with the stored envelope; its `requestId` *is* the post id, so a
+      // lost response is reconciled by resubmitting the same brief under the same key.
+      const requestId = (body as Envelope | null)?.requestId;
+      if (typeof requestId !== "string" || !requestId) {
+        return {
+          state: "failed",
+          postId: null,
+          code: "editorial_failed",
+          detail: "The generation answer did not carry a requestId.",
+        };
+      }
+      return { state: "running", postId: requestId };
+    }
+    return this.submitRefusal(status, body);
+  }
+
+  async observe(input: Parameters<EditorialClient["observe"]>[0]): Promise<EditorialGeneration> {
+    const settings = await this.options.settings();
+    if (!settings) {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_not_configured",
+        detail: "The Editorial URL or token is not configured.",
+      };
+    }
+    if (!input.postId) {
+      // No read-by-key route exists. The executor resubmits the same key when it has no post id;
+      // reaching here with none is a state the platform cannot resolve over HTTP.
+      return {
+        state: "failed",
+        postId: null,
+        code: "editorial_not_found",
+        detail: "There is no post id to observe, and Editorial has no read-by-key route.",
+      };
+    }
+
+    const read = await this.call(settings, `/v1/generations/${encodeURIComponent(input.postId)}`, { method: "GET" });
+    if (read.state !== "response") return this.observeTransportFailure(read, input.postId);
+
+    const { status, body } = read;
+    if (status === 401 || status === 403) {
+      return { state: "failed", postId: input.postId, code: "editorial_auth", detail: refusalText(body) || "The read was refused." };
+    }
+    if (status === 404) {
+      return { state: "failed", postId: input.postId, code: "editorial_not_found", detail: "Editorial has no such post." };
+    }
+    if (status < 200 || status > 299) {
+      // The post still exists; a bad moment is not a lost generation. Keep the post id and let
+      // the executor's bounded attempts observe again.
+      return {
+        state: "running",
+        postId: input.postId,
+        code: status === 503 ? "editorial_unavailable" : "editorial_failed",
+        detail: refusalText(body) || `Editorial returned ${status} reading the post.`,
+      };
+    }
+
+    const envelope = body as Envelope | null;
+    if (!envelope || typeof envelope !== "object" || envelope.schemaVersion !== "generation/1") {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_failed",
+        detail: "The answer was not a generation/1 envelope.",
+      };
+    }
+    return this.generationFrom(settings, envelope, input.postId, input.locales ?? []);
+  }
+
+  // -- the brief -----------------------------------------------------------------------------
+
+  private buildBrief(input: Parameters<EditorialClient["submit"]>[0], context: OwnerContentContext) {
+    const facts = context.facts;
+    return {
+      tenant: input.mapping.editorialTenant,
+      mode: "brief",
+      format: FORMAT[input.contentKind],
+      deliverable: DELIVERABLE[input.contentKind],
+      locales: input.locales.map(wireLocale),
+      topic: {
+        question: input.instruction,
+        angle: input.subject ?? "",
+        notes: facts.length ? `Facts the owner confirmed (use only these): ${facts.join("; ")}` : "",
+      },
+      business: {
+        name: context.name ?? "",
+        domain: input.mapping.domain ?? "",
+        audience: context.audience ?? "",
+        topics: context.topics,
+        services: context.services,
+        location: context.market ?? "",
+        locale: context.language ?? "",
+        identity: context.brief ?? "",
+        voice_sample: "",
+        voice_basis: context.brief ? "customer_context" : "none",
+      },
+      requirements: { action: input.instruction, why_now: "", must_link: [] },
+      evidence: { manifest_hash: input.manifest.hash },
+      destination: {
+        // Production only: Editorial is not the publisher for a content job, and a publish is
+        // never requested. `filesystem` is Editorial's own artifact store, not a platform guess.
+        adapter: "filesystem",
+        site_id: input.mapping.destinationSiteId,
+        domain: input.mapping.domain ?? "",
+      },
+      target: input.target.entryId
+        // The deployed Target.mode vocabulary is `new|update|auto`; a create is `new`, which is
+        // the same fact as the decision's word "create", spelled the way the service spells it.
+        ? { mode: "update", external_id: input.target.entryId }
+        : { mode: "new" },
+      // `approval:"platform"` is the decision's value: the platform owns approval. The deployed
+      // Policy literal is still `none|auto|owner`, so a real call answers 422 until Editorial
+      // adds it. With `publish:false` the field is inert; the client sends the decided value
+      // rather than substituting a different authority.
+      policy: { publish: false, approval: "platform", on_unverified: "hold" },
+      idempotency_key: input.generationKey,
+      metadata: {
+        platform_job_id: input.jobId,
+        platform_run_id: input.runId,
+        platform_customer_id: input.customerId,
+      },
+    };
+  }
+
+  // -- refusals ------------------------------------------------------------------------------
+
+  private submitTransportFailure(attempt: { state: "timeout" } | { state: "unreachable"; detail: string }): EditorialGeneration {
+    if (attempt.state === "timeout") {
+      // No post id was learned. `running` with a null id makes the executor resubmit the same
+      // key, which is the only recovery route the service offers.
+      return {
+        state: "running",
+        postId: null,
+        code: "editorial_timeout",
+        detail: "Editorial did not answer the submit in time; the same key will be resubmitted.",
+      };
+    }
+    return { state: "failed", postId: null, code: "editorial_unavailable", detail: attempt.detail };
+  }
+
+  private observeTransportFailure(
+    attempt: { state: "timeout" } | { state: "unreachable"; detail: string },
+    postId: string,
+  ): EditorialGeneration {
+    // The post is not lost because a read failed. The same key remains reconcilable.
+    const timeout = attempt.state === "timeout";
+    return {
+      state: "running",
+      postId: timeout ? null : postId,
+      code: timeout ? "editorial_timeout" : "editorial_unavailable",
+      detail: timeout
+        ? "Editorial did not answer the read in time; the post will be observed again."
+        : attempt.detail,
+    };
+  }
+
+  private submitRefusal(status: number, body: unknown): EditorialGeneration {
+    const detail = refusalText(body);
+    if (status === 409) {
+      return {
+        state: "failed",
+        postId: null,
+        code: "generation_key_conflict",
+        detail: detail || "The generation key was already used for a different brief.",
+      };
+    }
+    if (status === 401) {
+      return { state: "failed", postId: null, code: "editorial_auth", detail: detail || "Editorial refused the credential." };
+    }
+    if (status === 403) {
+      // A 403 about publishing is our brief asking for something the platform decides. It is a
+      // construction bug, not a transient failure and not something to retry.
+      if (/publish/i.test(detail)) {
+        return {
+          state: "failed",
+          postId: null,
+          code: "editorial_invalid_brief",
+          detail: "The brief asked Editorial to publish; a content job never publishes through Editorial.",
+        };
+      }
+      return { state: "failed", postId: null, code: "editorial_auth", detail: detail || "Editorial refused the credential." };
+    }
+    if (status === 404) {
+      return { state: "failed", postId: null, code: "editorial_not_found", detail: detail || "Editorial has no such post." };
+    }
+    if (status === 422) {
+      return {
+        state: "failed",
+        postId: null,
+        code: "editorial_invalid_brief",
+        detail: validationDetail(body) || "Editorial rejected the brief.",
+      };
+    }
+    if (status === 503) {
+      return { state: "failed", postId: null, code: "editorial_unavailable", detail: detail || "Editorial is unavailable." };
+    }
+    return { state: "failed", postId: null, code: "editorial_failed", detail: detail || `Editorial returned ${status}.` };
+  }
+
+  // -- reading a post ------------------------------------------------------------------------
+
+  private async generationFrom(
+    settings: EditorialSettings,
+    envelope: Envelope,
+    postId: string,
+    requested: string[],
+  ): Promise<EditorialGeneration> {
+    const state = String(envelope.state ?? "");
+    const error = safe(envelope.error, 300);
+    const outcome = typeof envelope.outcome === "string" ? envelope.outcome : null;
+
+    if (state === "failed" || state === "cancelled") {
+      return {
+        state: "failed",
+        postId,
+        // The service's failures are prose; an evidence-provider prefix is the one typed part.
+        code: /^evidence_[a-z_]+/.test(error) ? error.match(/^evidence_[a-z_]+/)![0] : "editorial_failed",
+        detail: error || `Editorial ended this post as ${state}.`,
+      };
+    }
+
+    if (state === "held") {
+      const refusal = await this.refusalFor(settings, postId);
+      const reason = refusal && refusal.decision === "refuse"
+        ? [safe(refusal.reason, 60), safe(refusal.rationale, 240)].filter(Boolean).join(": ")
+        : "";
+      return {
+        state: "held",
+        postId,
+        code: "editorial_held",
+        detail: reason || error || "Editorial held this post for a person.",
+      };
+    }
+
+    if (state !== "ready" && state !== "awaiting_approval" && state !== "published") {
+      return { state: "running", postId };
+    }
+
+    const artifacts = Array.isArray(envelope.artifacts) ? (envelope.artifacts as EnvelopeArtifact[]) : [];
+    if (!artifacts.length) {
+      return {
+        state: "failed",
+        postId,
+        code: "editorial_failed",
+        detail: "Editorial reported the post settled without an artifact to read.",
+      };
+    }
+
+    const outputs: EditorialOutput[] = [];
+    for (const artifact of artifacts) {
+      const artifactLocale = typeof artifact.locale === "string" ? artifact.locale : "en";
+      const locale = displayLocale(artifactLocale, requested);
+      const document = hasDocument(artifact.document) ? documentText(artifact.document) : null;
+      let title = document?.title ?? "";
+      let body = document?.body ?? "";
+      let hash = firstText(artifact.hash, artifact.content_hash);
+
+      if (!title && !body) {
+        // The only read that reliably yields text: `document` is `{}` on older rows.
+        const read = await this.call(
+          settings,
+          `/v1/posts/${encodeURIComponent(postId)}/artifact/${encodeURIComponent(wireLocale(artifactLocale))}`,
+          { method: "GET" },
+        );
+        if (read.state !== "response") {
+          const retry = this.observeTransportFailure(read, postId);
+          return retry;
+        }
+        if (read.status === 401 || read.status === 403) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_auth",
+            detail: refusalText(read.body) || "The artifact read was refused.",
+          };
+        }
+        if (read.status === 404) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_not_found",
+            detail: `Editorial has no ${artifactLocale} artifact for this post.`,
+          };
+        }
+        if (read.status < 200 || read.status > 299) {
+          return {
+            state: "running",
+            postId,
+            code: read.status === 503 ? "editorial_unavailable" : "editorial_failed",
+            detail: refusalText(read.body) || `Editorial returned ${read.status} reading the artifact.`,
+          };
+        }
+        const detail = read.body as { title?: unknown; body_markdown?: unknown; content_hash?: unknown } | null;
+        title = firstText(detail?.title);
+        body = firstText(detail?.body_markdown);
+        hash = hash || firstText(detail?.content_hash);
+      }
+
+      if (!hash) {
+        return {
+          state: "failed",
+          postId,
+          code: "editorial_failed",
+          detail: `The ${artifactLocale} artifact carries no content hash.`,
+        };
+      }
+      outputs.push({ locale, title, body, hash });
+    }
+
+    // The platform's own order is the requested locale order; the service sorts by locale.
+    const ordered = [
+      ...requested.flatMap((locale) => outputs.filter((output) => wireLocale(output.locale) === wireLocale(locale))),
+      ...outputs.filter((output) => !requested.some((locale) => wireLocale(locale) === wireLocale(output.locale))),
+    ];
+    const primary = ordered.find((output) => /^en(-|$)/i.test(output.locale)) ?? ordered[0]!;
+    const statuses = artifacts.map((artifact) => textOf(artifact.status) || "draft");
+    const evidence = evidenceOf(envelope.evidence);
+    const assessment = deriveAssessment(statuses, evidence, outcome);
+
+    return {
+      state: "settled",
+      postId,
+      artifactHash: primary.hash,
+      assessment,
+      outputs: ordered,
+      evidence,
+      ...(assessment === "held" ? { code: "editorial_held", detail: error || "An artifact was held." } : {}),
+    };
+  }
+
+  private async refusalFor(settings: EditorialSettings, postId: string): Promise<Refusal | null> {
+    // A refusal is only on the post read. It is best effort: a failed read must not turn a
+    // held post into a different state.
+    const read = await this.call(settings, `/v1/posts/${encodeURIComponent(postId)}`, { method: "GET" });
+    if (read.state !== "response" || read.status < 200 || read.status > 299) return null;
+    const refusal = (read.body as { refusal?: unknown } | null)?.refusal;
+    return refusal && typeof refusal === "object" ? (refusal as Refusal) : null;
+  }
+
+  // -- http ----------------------------------------------------------------------------------
+
+  private async call(
+    settings: EditorialSettings,
+    path: string,
+    init: { method: "GET" | "POST"; body?: string },
+  ): Promise<Attempt> {
+    const url = `${settings.baseUrl.replace(/\/$/, "")}${path}`;
+    try {
+      const response = await this.fetchImpl(url, {
+        method: init.method,
+        headers: {
+          authorization: `Bearer ${settings.token}`,
+          accept: "application/json",
+          ...(init.body ? { "content-type": "application/json" } : {}),
+        },
+        body: init.body,
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+        cache: "no-store",
+      });
+      const text = await response.text();
+      let body: unknown = null;
+      try {
+        body = text ? JSON.parse(text) : null;
+      } catch {
+        body = null;
+      }
+      return { state: "response", status: response.status, body };
+    } catch (error) {
+      if (isTimeout(error)) return { state: "timeout" };
+      return { state: "unreachable", detail: safe((error as Error)?.message, 300) || "Editorial could not be reached." };
+    }
+  }
+
+  private ownerContext(customerId: string): Promise<OwnerContextRead> {
+    if (this.options.ownerContext) return this.options.ownerContext(customerId);
+    return Promise.resolve({
+      state: "hold",
+      code: "owner_facts_missing",
+      detail: "No owner record reader was configured.",
+    });
+  }
+}
+
+/** The production wiring: one wildcard read,write credential, tenant named in the body. */
+export function productionEditorialClient(
+  database: D1Database,
+  settings: () => Promise<EditorialSettings | null>,
+): EditorialClient {
+  return new HttpEditorialClient({
+    settings,
+    ownerContext: (customerId) => readOwnerContentContext(database, customerId),
+  });
+}

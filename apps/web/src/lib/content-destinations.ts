@@ -51,6 +51,11 @@ export type DestinationArtifact = {
   locale: string;
   locales: { locale: string; title: string; body: string }[];
   hash: string;
+  /**
+   * The evidence the artifact was written from, with its gaps intact. A destination may report
+   * it; the platform does not let a gap change what was written.
+   */
+  evidence?: { manifestId: string; manifestHash: string; gaps: { field: string; why: string }[] };
 };
 
 export type DestinationResolve =

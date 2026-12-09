@@ -1,0 +1,414 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  claimManualOccurrence,
+  createContentJob,
+  readContentJobRun,
+  runContentJob,
+  type ContentJobMessage,
+  type ContentJobRun,
+  type EditorialClient,
+  type EvidenceProviderClient,
+} from "@/lib/content-jobs";
+import { destinationAuthorised } from "@/lib/content-destinations";
+import { readContentJobMapping } from "@/lib/content-job-mapping";
+import { readOwnerContentContext } from "@/lib/content-job-context";
+import { HttpEditorialClient } from "@/lib/editorial-client";
+import { HttpEvidenceProviderClient } from "@/lib/evidence-client";
+import { CmsDestination, FIXED_NOW } from "./fixtures/content-jobs-fakes";
+import { seedTenant, testDatabase } from "./fixtures/fake-d1";
+import { startStub, type Stub } from "./fixtures/http-stub";
+import type { D1Database } from "@/lib/d1";
+
+/**
+ * The executor, end to end, with the real HTTP clients and the real mapping resolver in place
+ * of the test doubles. The only in-memory part left is the destination adapter.
+ *
+ * The stub answers recorded service bodies. No live Editorial, provider or destination is
+ * contacted: the server is a local socket that the test opens and closes.
+ */
+
+const MANIFEST_HASH = "sha256:2f83cc8d";
+
+const other: Stub[] = [];
+
+afterEach(async () => {
+  await Promise.all(other.splice(0).map((stub) => stub.close()));
+});
+
+function setup(): { database: D1Database; sqlite: ReturnType<typeof testDatabase>["sqlite"] } {
+  const { database, sqlite } = testDatabase();
+  seedTenant(sqlite, "tenant-a", "fixture-site");
+  return { database, sqlite };
+}
+
+function message(run: ContentJobRun): ContentJobMessage {
+  return {
+    kind: "content-job",
+    version: 1,
+    executionId: run.id,
+    definitionRevision: run.definitionRevision,
+    leaseOwner: run.leaseOwner ?? "",
+  };
+}
+
+async function drive(database: D1Database, runId: string, deps: ReturnType<typeof realDeps>) {
+  let run = (await readContentJobRun(database, runId))!;
+  let result = await runContentJob(database, message(run), deps, FIXED_NOW);
+  for (let index = 0; index < 6 && result.state === "running"; index += 1) {
+    run = (await readContentJobRun(database, runId))!;
+    result = await runContentJob(database, message(run), deps, FIXED_NOW);
+  }
+  return result;
+}
+
+function realDeps(stub: Stub, database: D1Database, timeoutMs = 1000) {
+  const provider: EvidenceProviderClient = new HttpEvidenceProviderClient({
+    settings: async () => ({ baseUrl: stub.url, token: "provider-token" }),
+    ownerContext: (customerId) => readOwnerContentContext(database, customerId),
+    timeoutMs,
+  });
+  const editorial: EditorialClient = new HttpEditorialClient({
+    settings: async () => ({ baseUrl: stub.url, token: "editorial-token" }),
+    ownerContext: (customerId) => readOwnerContentContext(database, customerId),
+    timeoutMs,
+  });
+  return {
+    destinationFor: async (customerId: string, target: { reference: string }) =>
+      (await destinationAuthorised(database, customerId, target.reference)) ? new CmsDestination() : null,
+    mappingFor: (customerId: string, destinationRef: string) => readContentJobMapping(database, customerId, destinationRef),
+    provider,
+    editorial,
+  };
+}
+
+function manifestDocument(purpose: string) {
+  return {
+    schemaVersion: "manifest/1",
+    id: "m_7afbdf4a80e6a60f952a9014",
+    hash: MANIFEST_HASH,
+    tenantId: "tenant-a",
+    siteId: "fixture-site-crawl",
+    purpose,
+    scope: { market: null, city: null, topics: [], languages: ["en"], window: null },
+    pins: { context: {}, knowledge: null, crawl: [], research: [] },
+    business: {},
+    withdrawn: [],
+    passages: [
+      {
+        passageId: "p_1",
+        runId: null,
+        sourceId: "src_1",
+        kind: "crawl",
+        url: "https://fixture.invalid/1",
+        title: "The winter menu",
+        publisher: "Fixture",
+        publishedAt: null,
+        fetchedAt: "2026-12-01T00:00:00Z",
+        contentHash: "sha256:p1",
+        language: "en",
+        quote: "Soup is on the winter menu.",
+        internalUseOnly: false,
+      },
+      {
+        passageId: "p_2",
+        runId: null,
+        sourceId: "src_2",
+        kind: "crawl",
+        url: "https://fixture.invalid/2",
+        title: "Opening hours",
+        publisher: "Fixture",
+        publishedAt: null,
+        fetchedAt: "2026-12-01T00:00:00Z",
+        contentHash: "sha256:p2",
+        language: "en",
+        quote: "Open Tuesday to Sunday.",
+        internalUseOnly: false,
+      },
+    ],
+    conflicts: [],
+    gaps: [{ field: "research_unavailable", why: "no finished research run was supplied" }],
+    createdAt: "2026-12-08T00:00:00Z",
+    expiresAt: "2027-01-07T00:00:00Z",
+  };
+}
+
+function recordedService(overrides: { collectionEntryRejects?: boolean } = {}) {
+  return async (request: { method: string; pathname: string; body: unknown }) => {
+    if (request.method === "POST" && request.pathname === "/v1/manifests") {
+      return { status: 201, json: { id: "m_7afbdf4a80e6a60f952a9014", hash: MANIFEST_HASH } };
+    }
+    if (request.method === "GET" && request.pathname.startsWith("/v1/manifests/")) {
+      // A forward-looking provider accepts `collection_entry`; today's deployed enum does not.
+      return { status: 200, json: manifestDocument("article") };
+    }
+    if (request.method === "POST" && request.pathname === "/v1/generations") {
+      const body = request.body as { deliverable?: string };
+      if (overrides.collectionEntryRejects && body.deliverable === "collection_entry") {
+        return {
+          status: 422,
+          json: {
+            detail: [
+              {
+                loc: ["body", "deliverable"],
+                msg: "Input should be 'article', 'guide', 'translation', 'newsletter_edition', 'social_copy', 'site_copy' or ''",
+                type: "literal_error",
+                input: "collection_entry",
+              },
+            ],
+          },
+        };
+      }
+      return {
+        status: 202,
+        json: {
+          schemaVersion: "generation/1",
+          requestId: "post_1",
+          tenant: "fixture-site-editorial",
+          state: "queued",
+          outcome: null,
+          artifactsAvailable: false,
+          artifacts: [],
+          evidence: { status: "none", supported: 0, unassessed: 0, unsupported: 0 },
+          evidenceSource: null,
+          delivery: { state: "pending" },
+          error: "",
+          nextActions: ["wait", "cancel"],
+        },
+      };
+    }
+    if (request.method === "GET" && request.pathname === "/v1/generations/post_1") {
+      return {
+        status: 200,
+        json: {
+          schemaVersion: "generation/1",
+          requestId: "post_1",
+          tenant: "fixture-site-editorial",
+          state: "ready",
+          outcome: "completed",
+          artifactsAvailable: true,
+          artifacts: [
+            {
+              locale: "en",
+              deliverable: "article",
+              role: "original",
+              parentRevision: "",
+              hash: "sha256:artifact-en",
+              status: "verified",
+              revision: 1,
+              document: {},
+            },
+          ],
+          evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          evidenceSource: null,
+          delivery: { state: "not_requested" },
+          error: "",
+          nextActions: ["publish", "cancel"],
+        },
+      };
+    }
+    if (request.method === "GET" && request.pathname === "/v1/posts/post_1/artifact/en") {
+      return {
+        status: 200,
+        json: {
+          locale: "en",
+          title: "What is on the winter menu",
+          body_markdown: "Soup, and more soup.",
+          content_hash: "sha256:artifact-en",
+        },
+      };
+    }
+    return { status: 501, json: { error: "not implemented" } };
+  };
+}
+
+describe("the executor with the real clients", () => {
+  it("runs an article from compose to a projected draft", async () => {
+    const { database } = setup();
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write about the winter menu", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-1", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("succeeded");
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.providerManifestId).toBe("m_7afbdf4a80e6a60f952a9014");
+    expect(stored.providerManifestHash).toBe(MANIFEST_HASH);
+    expect(stored.providerManifestItemCount).toBe(2);
+    expect(JSON.parse(stored.providerGapsJson ?? "[]")).toEqual([
+      { field: "research_unavailable", why: "no finished research run was supplied" },
+    ]);
+    expect(stored.artifactHash).toBe("sha256:artifact-en");
+    expect(stored.assessment).toBe("verified");
+    expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([
+      { locale: "en", title: "What is on the winter menu", body: "Soup, and more soup.", hash: "sha256:artifact-en" },
+    ]);
+
+    const generation = stub.requests.find((request) => request.pathname === "/v1/generations")!.body as Record<string, unknown>;
+    expect(generation).toMatchObject({
+      tenant: "fixture-site-editorial",
+      locales: ["en"],
+      deliverable: "article",
+      evidence: { manifest_hash: MANIFEST_HASH },
+      policy: { publish: false, approval: "platform", on_unverified: "hold" },
+      metadata: { platform_job_id: job.id, platform_run_id: claimed!.run.id, platform_customer_id: "tenant-a" },
+    });
+    expect(String(generation.idempotency_key)).toBe(claimed!.run.generationKey);
+    for (const path of stub.paths()) expect(path).not.toMatch(/publish|approve/);
+  });
+
+  it("drives a collection_entry run to the service's own 422", async () => {
+    const { database } = setup();
+    const stub = await startStub(recordedService({ collectionEntryRejects: true }));
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "collection_entry",
+        instruction: "Add the winter menu as a collection entry",
+        destinationRef: "fixture-site",
+        target: { collection: "posts" },
+        locales: ["en"],
+        createdBy: "fixture-owner",
+      },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-collection", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    // The deployed Editorial has no `collection_entry` deliverable yet, so this is the honest
+    // outcome of a real call until its branch ships the document.
+    expect(result.state).toBe("failed");
+    expect(result.run!.reasonCode).toBe("editorial_invalid_brief");
+    expect(result.run!.reasonDetail).toContain("deliverable");
+
+    const purpose = (stub.requests.find((request) => request.method === "POST" && request.pathname === "/v1/manifests")!.body as { purpose?: string }).purpose;
+    expect(purpose).toBe("collection_entry");
+    const generation = stub.requests.find((request) => request.pathname === "/v1/generations")!.body as Record<string, unknown>;
+    expect(generation).toMatchObject({ format: "page_update", deliverable: "collection_entry" });
+    for (const path of stub.paths()) expect(path).not.toMatch(/publish|approve/);
+  });
+
+  it("resubmits the same key after a lost submit and reconciles the replay", async () => {
+    const { database } = setup();
+    let generationPosts = 0;
+    const queued = {
+      schemaVersion: "generation/1",
+      requestId: "post_1",
+      tenant: "fixture-site-editorial",
+      state: "queued",
+      outcome: null,
+      artifactsAvailable: false,
+      artifacts: [],
+      evidence: { status: "none", supported: 0, unassessed: 0, unsupported: 0 },
+      evidenceSource: null,
+      delivery: { state: "pending" },
+      error: "",
+      nextActions: ["wait", "cancel"],
+    };
+    const stub = await startStub((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/manifests") {
+        return { status: 201, json: { id: "m_7afbdf4a80e6a60f952a9014", hash: MANIFEST_HASH } };
+      }
+      if (request.method === "GET" && request.pathname.startsWith("/v1/manifests/")) {
+        return { status: 200, json: manifestDocument("article") };
+      }
+      if (request.method === "POST" && request.pathname === "/v1/generations") {
+        generationPosts += 1;
+        // The first submit never reaches the caller: the stub answers too late. The second is
+        // the service's idempotent replay of the same key.
+        return generationPosts === 1 ? { status: 202, json: queued, delayMs: 300 } : { status: 200, json: queued };
+      }
+      if (request.method === "GET" && request.pathname === "/v1/generations/post_1") {
+        return {
+          status: 200,
+          json: {
+            ...queued,
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [
+              { locale: "en", deliverable: "article", role: "original", parentRevision: "", hash: "sha256:artifact-en", status: "verified", revision: 1, document: {} },
+            ],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          },
+        };
+      }
+      if (request.pathname === "/v1/posts/post_1/artifact/en") {
+        return { status: 200, json: { locale: "en", title: "Reconciled", body_markdown: "Same key, one post.", content_hash: "sha256:artifact-en" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    other.push(stub);
+    const deps = realDeps(stub, database, 40);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write something resilient", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-timeout", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("succeeded");
+    const keys = stub.requests
+      .filter((request) => request.method === "POST" && request.pathname === "/v1/generations")
+      .map((request) => (request.body as { idempotency_key?: string }).idempotency_key);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.outcome).toBe("succeeded");
+    expect(stored.attempt).toBeGreaterThan(1);
+  });
+
+  it("holds a missing Editorial tenant before any request", async () => {
+    const { database, sqlite } = setup();
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-a' AND system = 'editorial_tenant'").run();
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write something", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-unmapped", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("editorial_tenant_unmapped");
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it("holds a missing site mapping before any request", async () => {
+    const { database, sqlite } = setup();
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-a' AND system = 'crawlseo_site'").run();
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write something", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-unmapped-site", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_not_mapped");
+    expect(result.run!.reasonDetail).toContain("site");
+    expect(stub.requests).toHaveLength(0);
+  });
+});

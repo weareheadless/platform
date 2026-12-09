@@ -99,9 +99,18 @@ export function seedProfile(sqlite: Database.Database, customerId: string, statu
   return id;
 }
 
-/** The fixture tenant every executor test starts from. */
+/**
+ * The fixture tenant every executor test starts from.
+ *
+ * The two CrawlSEO ids and the Editorial tenant are issued mappings, not values the platform
+ * invents: without all three a job holds before any external call, so the fixture gives a
+ * complete (but local) mapping.
+ */
 export function seedTenant(sqlite: Database.Database, id = "tenant-a", destination = "fixture-site"): void {
   seedCustomer(sqlite, id);
   seedBinding(sqlite, id, "wix_site", destination);
+  seedBinding(sqlite, id, "crawlseo_project", `${destination}-project`);
+  seedBinding(sqlite, id, "crawlseo_site", `${destination}-crawl`);
+  seedBinding(sqlite, id, "editorial_tenant", `${destination}-editorial`);
   seedProfile(sqlite, id);
 }

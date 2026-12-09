@@ -20,6 +20,7 @@ import {
   type ContentJobRun,
 } from "@/lib/content-jobs";
 import { destinationAuthorised, type DestinationAdapter } from "@/lib/content-destinations";
+import { readContentJobMapping } from "@/lib/content-job-mapping";
 import { CmsDestination, FakeEditorial, FakeProvider, UnsupportedDestination, depsFor, fixedClock, FIXED_NOW } from "./fixtures/content-jobs-fakes";
 import { seedBinding, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
 import type { D1Database } from "@/lib/d1";
@@ -66,6 +67,8 @@ function mappedDeps(
     ...deps,
     destinationFor: async (customerId: string, target: Parameters<typeof deps.destinationFor>[1]) =>
       (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
+    // The real resolver, so every executor test also exercises the mapping holds.
+    mappingFor: (customerId: string, destinationRef: string) => readContentJobMapping(database, customerId, destinationRef),
   };
 }
 
@@ -172,11 +175,11 @@ describe("resuming after a crash", () => {
       if (crashStage === "generation_submitted") {
         editorial.submitResult = { state: "running", postId: "post-running" };
         editorial.observeResult = {
-          state: "ready",
+          state: "settled",
           postId: "post-running",
           artifactHash: "sha256:artifact-1",
           assessment: "verified",
-          outputs: [{ locale: "en", title: "Fixture article", body: "Fixture body." }],
+          outputs: [{ locale: "en", title: "Fixture article", body: "Fixture body.", hash: "sha256:artifact-1" }],
         };
       }
       let crashed = false;
@@ -299,7 +302,7 @@ describe("holds before generation", () => {
 
     const second = await makeJob(database);
     const run2 = await claim(database, second.id, "request-2");
-    const empty = new FakeProvider({ state: "ok", manifest: { id: "m", hash: "h", itemCount: 0 } });
+    const empty = new FakeProvider({ state: "ok", manifest: { id: "m", hash: "h", itemCount: 0, gaps: [{ field: "passages_unavailable", why: "nothing was crawled" }], expiresAt: null } });
     const result2 = await drive(database, run2.id, mappedDeps(database, new CmsDestination(), empty, editorial));
     expect(result2.state).toBe("held");
     expect(result2.run!.reasonCode).toBe("evidence_empty");

@@ -41,8 +41,14 @@ import {
   type ScheduleKind,
 } from "./content-job-schedule";
 import { readProfile } from "./profile";
+import type { ContentJobMapping, MappingResult } from "./content-job-mapping";
+import { readContentJobMapping } from "./content-job-mapping";
+import { productionEditorialClient } from "./editorial-client";
+import { productionEvidenceProviderClient } from "./evidence-client";
+import { setting } from "./env";
 
 export { CONTENT_KINDS, type ContentKind } from "./content-destinations";
+export type { DestinationTarget } from "./content-destinations";
 
 // --- Stored shapes ---------------------------------------------------------------------------
 
@@ -93,6 +99,10 @@ export type ContentJobRun = {
   generationKey: string;
   providerManifestId: string | null;
   providerManifestHash: string | null;
+  /** Derived from the manifest document's `passages.length`; persisted so a resume can rebuild. */
+  providerManifestItemCount: number | null;
+  /** The manifest document's gaps, carried verbatim as JSON. A gap is shown, never promoted. */
+  providerGapsJson: string | null;
   editorialPostId: string | null;
   artifactHash: string | null;
   assessment: "verified" | "unassessed" | "held" | null;
@@ -131,37 +141,103 @@ export class ContentJobError extends Error {
 
 // --- The injected boundaries -----------------------------------------------------------------
 
-export type EvidenceManifest = { id: string; hash: string; itemCount: number };
+/**
+ * One gap in an evidence manifest. The provider's own `{field, why}` pair, carried verbatim:
+ * the platform does not translate, promote or drop it.
+ */
+export type EvidenceGap = { field: string; why: string };
+
+export type ManifestPassage = {
+  passageId?: string;
+  sourceId?: string;
+  quote?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * The `manifest/1` document, as `GET /v1/manifests/{hash}` returns it.
+ *
+ * Only the fields the platform reads are named; the rest is carried untouched. `passages` is
+ * the citable unit, so `itemCount` is `passages.length` — the compose answer has no count.
+ */
+export type ManifestDocument = {
+  schemaVersion: "manifest/1";
+  id: string;
+  hash: string;
+  tenantId?: string;
+  siteId?: string | null;
+  purpose?: string;
+  passages: ManifestPassage[];
+  gaps: EvidenceGap[];
+  createdAt?: string;
+  expiresAt?: string;
+  [key: string]: unknown;
+};
+
+export type EvidenceManifest = {
+  id: string;
+  hash: string;
+  /** Derived from `passages.length`, never asked for. */
+  itemCount: number;
+  /** Every gap the document reports, plus any the platform had to add (see `locale_limit`). */
+  gaps: EvidenceGap[];
+  expiresAt: string | null;
+  /** The whole document. Present on a compose result; a stored manifest names only its hash. */
+  document?: ManifestDocument;
+};
 
 export type ManifestResult =
   | { state: "ok"; manifest: EvidenceManifest }
   | { state: "gap"; code: string; detail?: string }
   | { state: "failed"; code: string; detail?: string };
 
-/** The evidence provider's short submit/read calls. No paid research is started implicitly. */
+/**
+ * The evidence provider's short submit/read calls. No paid research is started implicitly:
+ * compose reads the owner context, the crawl and already-finished research runs.
+ */
 export interface EvidenceProviderClient {
   compose(input: {
     jobId: string;
+    runId: string;
+    customerId: string;
     definitionRevision: number;
     occurrenceKey: string;
+    destinationRef: string;
     contentKind: ContentKind;
     subject: string | null;
     instruction: string;
     locales: string[];
     contextRevision: number | null;
+    /** The externally issued site/project/tenant mapping resolved before any call. */
+    mapping: ContentJobMapping;
   }): Promise<ManifestResult>;
 }
 
-export type EditorialOutput = { locale: string; title: string; body: string };
+export type EditorialOutput = { locale: string; title: string; body: string; hash: string };
+
+export type EditorialEvidence = {
+  status?: string;
+  supported?: number;
+  unassessed?: number;
+  unsupported?: number;
+};
 
 export type EditorialGeneration =
-  | { state: "running"; postId: string | null }
   | {
-      state: "ready";
+      /** `postId` is null while a submit's response is unknown; the same key is resubmitted. */
+      state: "running";
+      postId: string | null;
+      code?: string;
+      detail?: string;
+    }
+  | {
+      state: "settled";
       postId: string;
+      /** The primary (English/first requested) locale's artifact hash. */
       artifactHash: string;
       assessment: "verified" | "unassessed" | "held";
       outputs: EditorialOutput[];
+      evidence?: EditorialEvidence;
       code?: string;
       detail?: string;
     }
@@ -178,13 +254,24 @@ export interface EditorialClient {
     locales: string[];
     manifest: EvidenceManifest;
     target: DestinationTarget;
+    /** The externally issued mapping resolved before any call. */
+    mapping: ContentJobMapping;
+    jobId: string;
+    runId: string;
+    customerId: string;
   }): Promise<EditorialGeneration>;
-  observe(input: { generationKey: string; postId: string | null }): Promise<EditorialGeneration>;
+  observe(input: { generationKey: string; postId: string | null; locales?: string[] }): Promise<EditorialGeneration>;
 }
 
 export type ContentJobDeps = {
   /** Resolve a destination this customer may use. Null is a visible setup hold, never a guess. */
   destinationFor(customerId: string, target: DestinationTarget): Promise<DestinationAdapter | null>;
+  /**
+   * Resolve the externally issued mappings a job needs before any external call. A missing
+   * value is a coded hold (`editorial_tenant_unmapped`, `destination_not_mapped`), never a
+   * default and never the customer id.
+   */
+  mappingFor(customerId: string, destinationRef: string): Promise<MappingResult>;
   provider: EvidenceProviderClient;
   editorial: EditorialClient;
   /** Diagnostics only: tests inject a crash after a persisted boundary; production passes nothing. */
@@ -210,7 +297,8 @@ const RUN_COLUMNS = `id, job_id AS jobId, definition_revision AS definitionRevis
   reason_code AS reasonCode, reason_detail AS reasonDetail, lease_owner AS leaseOwner,
   lease_expires_at AS leaseExpiresAt, attempt, context_revision AS contextRevision,
   generation_key AS generationKey, provider_manifest_id AS providerManifestId,
-  provider_manifest_hash AS providerManifestHash, editorial_post_id AS editorialPostId,
+  provider_manifest_hash AS providerManifestHash, provider_manifest_item_count AS providerManifestItemCount,
+  provider_gaps_json AS providerGapsJson, editorial_post_id AS editorialPostId,
   artifact_hash AS artifactHash, assessment, locale_outputs_json AS localeOutputsJson,
   approval_hash AS approvalHash, approval_actor AS approvalActor,
   delivery_operation_key AS deliveryOperationKey, external_entry_id AS externalEntryId,
@@ -646,6 +734,11 @@ const BLOCKING_HOLDS = new Set([
   "evidence_gap",
   "evidence_empty",
   "destination_setup_required",
+  "destination_not_mapped",
+  "editorial_tenant_unmapped",
+  "editorial_auth",
+  "editorial_invalid_brief",
+  "generation_key_conflict",
   "destination_schema_unsupported",
   "destination_draft_unsupported",
   "destination_publish_unsupported",
@@ -915,6 +1008,8 @@ const ALLOWED_UPDATE_COLUMNS = new Set([
   "context_revision",
   "provider_manifest_id",
   "provider_manifest_hash",
+  "provider_manifest_item_count",
+  "provider_gaps_json",
   "editorial_post_id",
   "artifact_hash",
   "assessment",
@@ -1003,6 +1098,15 @@ function artifactOf(run: ContentJobRun, definition: FrozenDefinition): Destinati
     locale: primary?.locale ?? definition.locales[0] ?? "en",
     locales: outputs,
     hash: run.artifactHash ?? "",
+    ...(run.providerManifestHash
+      ? {
+          evidence: {
+            manifestId: run.providerManifestId ?? "",
+            manifestHash: run.providerManifestHash,
+            gaps: parseJson<EvidenceGap[]>(run.providerGapsJson, []),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1028,8 +1132,11 @@ const ITEM_LANE: Record<ContentKind, string> = {
 async function projectDraft(database: D1Database, job: ContentJob, run: ContentJobRun, nowMs: number): Promise<void> {
   const outputs = parseJson<EditorialOutput[]>(run.localeOutputsJson, []);
   const primary = outputs[0];
+  const gaps = parseJson<EvidenceGap[]>(run.providerGapsJson, []);
   const waiting = job.delivery === "publish" || run.assessment !== "verified";
   const state = run.assessment === "held" ? "needs_you" : waiting ? "needs_you" : "ready";
+  const notes = [`Job ${job.id}`, `Execution ${run.id}`, `Stage ${run.stage}`];
+  if (gaps.length) notes.push(`Evidence gaps: ${gaps.map((gap) => gap.field).join(", ")}`);
   await database
     .prepare(
       `INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, title, body, locale,
@@ -1050,7 +1157,7 @@ async function projectDraft(database: D1Database, job: ContentJob, run: ContentJ
       primary?.body ?? null,
       primary?.locale ?? job.locales[0] ?? null,
       run.reasonCode,
-      JSON.stringify([`Job ${job.id}`, `Execution ${run.id}`, `Stage ${run.stage}`]),
+      JSON.stringify(notes),
       isoInstant(nowMs),
       run.id,
     )
@@ -1131,6 +1238,12 @@ export async function runContentJob(
       if (!resolved.capabilities.draft) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_draft_unsupported", "This destination cannot hold a draft.", nowMs, deps) };
       }
+      // The two externally issued mappings are resolved before any provider or Editorial call,
+      // so an unmapped job is a visible hold with no request made.
+      const mapping = await deps.mappingFor(definition.customerId, definition.destinationRef);
+      if (mapping.state !== "ok") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", mapping.code, mapping.detail, nowMs, deps) };
+      }
       run = await updateRun(database, run, input.leaseOwner, { stage: "destination_resolved" }, nowMs, deps);
     }
 
@@ -1148,15 +1261,23 @@ export async function runContentJob(
 
     // 3. Pin the evidence manifest before Editorial is asked for anything.
     if (run.stage === "context_read" && !run.providerManifestId) {
+      const mapping = await deps.mappingFor(definition.customerId, definition.destinationRef);
+      if (mapping.state !== "ok") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", mapping.code, mapping.detail, nowMs, deps) };
+      }
       const manifest = await deps.provider.compose({
         jobId: definition.jobId,
+        runId: run.id,
+        customerId: definition.customerId,
         definitionRevision: definition.definitionRevision,
         occurrenceKey: run.occurrenceKey,
+        destinationRef: definition.destinationRef,
         contentKind: definition.contentKind,
         subject: definition.subject,
         instruction: definition.instruction,
         locales: definition.locales,
         contextRevision: run.contextRevision,
+        mapping: mapping.mapping,
       });
       if (manifest.state === "failed") {
         return { state: "failed", run: await finish(database, run, input.leaseOwner, "failed", manifest.code, manifest.detail ?? null, nowMs, deps) };
@@ -1171,7 +1292,13 @@ export async function runContentJob(
         database,
         run,
         input.leaseOwner,
-        { stage: "manifest_pinned", provider_manifest_id: manifest.manifest.id, provider_manifest_hash: manifest.manifest.hash },
+        {
+          stage: "manifest_pinned",
+          provider_manifest_id: manifest.manifest.id,
+          provider_manifest_hash: manifest.manifest.hash,
+          provider_manifest_item_count: manifest.manifest.itemCount,
+          provider_gaps_json: JSON.stringify(manifest.manifest.gaps),
+        },
         nowMs,
         deps,
       );
@@ -1179,9 +1306,19 @@ export async function runContentJob(
 
     // 4. Submit once with the stable key, then observe; never regenerate while polling.
     if (run.stage === "manifest_pinned" || run.stage === "generation_submitted") {
-      const manifest = { id: run.providerManifestId!, hash: run.providerManifestHash ?? "", itemCount: 1 };
+      const manifest: EvidenceManifest = {
+        id: run.providerManifestId!,
+        hash: run.providerManifestHash ?? "",
+        itemCount: run.providerManifestItemCount ?? 0,
+        gaps: parseJson<EvidenceGap[]>(run.providerGapsJson, []),
+        expiresAt: null,
+      };
       let generation: EditorialGeneration;
       if (!run.editorialPostId) {
+        const mapping = await deps.mappingFor(definition.customerId, definition.destinationRef);
+        if (mapping.state !== "ok") {
+          return { state: "held", run: await finish(database, run, input.leaseOwner, "held", mapping.code, mapping.detail, nowMs, deps) };
+        }
         generation = await deps.editorial.submit({
           generationKey: run.generationKey,
           contentKind: definition.contentKind,
@@ -1190,9 +1327,13 @@ export async function runContentJob(
           locales: definition.locales,
           manifest,
           target,
+          mapping: mapping.mapping,
+          jobId: definition.jobId,
+          runId: run.id,
+          customerId: definition.customerId,
         });
       } else {
-        generation = await deps.editorial.observe({ generationKey: run.generationKey, postId: run.editorialPostId });
+        generation = await deps.editorial.observe({ generationKey: run.generationKey, postId: run.editorialPostId, locales: definition.locales });
       }
       if (generation.state === "running") {
         if (run.attempt >= MAX_ATTEMPTS) {
@@ -1204,7 +1345,7 @@ export async function runContentJob(
               input.leaseOwner,
               "failed",
               "generation_incomplete",
-              "Editorial did not settle within this execution's attempts.",
+              generation.detail ?? "Editorial did not settle within this execution's attempts.",
               nowMs,
               deps,
               { editorial_post_id: generation.postId ?? run.editorialPostId },
@@ -1215,7 +1356,15 @@ export async function runContentJob(
           database,
           run,
           input.leaseOwner,
-          { stage: "generation_submitted", editorial_post_id: generation.postId ?? run.editorialPostId, attempt: run.attempt + 1 },
+          {
+            stage: "generation_submitted",
+            editorial_post_id: generation.postId ?? run.editorialPostId,
+            attempt: run.attempt + 1,
+            // A transient coded state (a timeout, a 503) stays visible while the execution
+            // keeps polling, and is cleared by a later poll that has no code.
+            reason_code: generation.code ?? null,
+            reason_detail: generation.detail ?? null,
+          },
           nowMs,
           deps,
         );
@@ -1447,7 +1596,18 @@ export async function sweepContentJobs(
   return { claimed: due.claims.length, missed: due.missed, blocked: due.blocked, dispatchFailed, recovered: recovered.length };
 }
 
-/** What this slice runs with. No real provider, Editorial or destination is wired yet. */
+/**
+ * What this slice runs with.
+ *
+ * The clients are real HTTP clients, but each reads its own settings when a call is made. With
+ * no `EVIDENCE_PROVIDER_URL`/`EVIDENCE_PROVIDER_TOKEN` or `EDITORIAL_URL`/`EDITORIAL_TOKEN`,
+ * the call returns the same coded hold this layer has always returned and no request is made:
+ * tests and local dev cannot accidentally start talking to a live service.
+ *
+ * The destination registry is still deliberately empty in this slice, so the production path
+ * still stops at `destination_setup_required`. The provider and Editorial clients above are
+ * ready for the destination adapter that replaces it.
+ */
 export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
   return {
     destinationFor: async (customerId, target) => {
@@ -1455,17 +1615,17 @@ export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
       await destinationAuthorised(database, customerId, target.reference);
       return null;
     },
-    provider: {
-      compose: async () => ({
-        state: "failed",
-        code: "evidence_provider_not_configured",
-        detail: "The evidence provider is not connected to the platform yet.",
-      }),
-    },
-    editorial: {
-      submit: async () => ({ state: "failed", postId: null, code: "editorial_not_configured" }),
-      observe: async () => ({ state: "failed", postId: null, code: "editorial_not_configured" }),
-    },
+    mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),
+    provider: productionEvidenceProviderClient(database, async () => {
+      const baseUrl = (await setting("EVIDENCE_PROVIDER_URL"))?.replace(/\/$/, "") ?? "";
+      const token = (await setting("EVIDENCE_PROVIDER_TOKEN")) ?? "";
+      return baseUrl && token ? { baseUrl, token } : null;
+    }),
+    editorial: productionEditorialClient(database, async () => {
+      const baseUrl = (await setting("EDITORIAL_URL"))?.replace(/\/$/, "") ?? "";
+      const token = (await setting("EDITORIAL_TOKEN")) ?? "";
+      return baseUrl && token ? { baseUrl, token } : null;
+    }),
   };
 }
 
@@ -1474,6 +1634,20 @@ export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
 const REASON_COPY: Record<string, string> = {
   destination_setup_required: "The destination needs setup before this job can write anything.",
   destination_not_mapped: "That destination is not connected to this account.",
+  editorial_tenant_unmapped: "This site is not mapped to an Editorial tenant yet.",
+  editorial_auth: "Editorial did not accept the platform's credential.",
+  editorial_invalid_brief: "The content request does not fit what Editorial can produce for this destination.",
+  editorial_unavailable: "Editorial is not available right now; this run will try again.",
+  editorial_timeout: "Editorial did not answer in time; the same request will be retried.",
+  editorial_not_found: "Editorial has no record of this content any more.",
+  editorial_bad_response: "Editorial answered with something the platform could not read.",
+  generation_key_conflict: "This run's request was already used for different content; it needs a person.",
+  provider_auth: "The research provider did not accept the platform's credential.",
+  provider_bad_request: "The research provider rejected the request for this destination.",
+  evidence_stale_context: "The business record changed while this evidence was being gathered.",
+  evidence_timeout: "The research provider did not answer in time.",
+  evidence_unreachable: "The research provider could not be reached.",
+  evidence_bad_response: "The research provider answered with an evidence set the platform could not read.",
   destination_schema_unsupported: "The destination does not support this content kind's fields.",
   destination_draft_unsupported: "This destination cannot hold a draft.",
   destination_publish_unsupported: "This destination cannot publish and read the result back.",

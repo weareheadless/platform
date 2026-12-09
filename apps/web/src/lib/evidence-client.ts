@@ -1,0 +1,303 @@
+/**
+ * The evidence provider, as it is deployed.
+ *
+ * Two calls, exactly as the route is frozen: `POST /v1/manifests` answers `201 {id, hash}` and
+ * nothing else, and `GET /v1/manifests/{hash}?tenantId=` returns the whole `manifest/1`
+ * document. Everything the platform needs — passage count, gaps, expiry — is derived from
+ * the document, never asked for: the compose answer does not carry a count.
+ *
+ * The provider has no idempotency key on compose. It is content-addressed: the same inputs
+ * compose the same `(id, hash)`, so a retry is safe without one.
+ *
+ * No research is started here. A job that needs a fresh evidence run gets no route in this
+ * client; the provider's own `research_unavailable` gap is what the manifest reports.
+ */
+import type {
+  ContentKind,
+  EvidenceGap,
+  EvidenceManifest,
+  EvidenceProviderClient,
+  ManifestDocument,
+  ManifestPassage,
+  ManifestResult,
+} from "./content-jobs";
+import type { ContentJobMapping } from "./content-job-mapping";
+import { readOwnerContentContext, scopeTopics, type OwnerContextRead } from "./content-job-context";
+import type { D1Database } from "./d1";
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+/** The provider's own ceiling on `scope.languages`. Above it, the remainder is a visible gap. */
+export const PROVIDER_MAX_LANGUAGES = 4;
+
+export type ProviderSettings = { baseUrl: string; token: string };
+
+type Options = {
+  settings: () => Promise<ProviderSettings | null>;
+  ownerContext?: (customerId: string) => Promise<OwnerContextRead>;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+};
+
+type Attempt =
+  | { state: "response"; status: number; body: unknown }
+  | { state: "timeout" }
+  | { state: "unreachable"; detail: string };
+
+/** The provider's own `deliverableKind` vocabulary. `collection_entry` awaits its branch. */
+const PURPOSE: Record<ContentKind, string> = {
+  article: "article",
+  collection_entry: "collection_entry",
+  social: "social_copy",
+  newsletter: "newsletter_edition",
+};
+
+function safe(value: unknown, max = 300): string {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** The provider's error body, `{schemaVersion:"error/1", error:{code,message,retryable}}`. */
+function providerError(body: unknown): { code: string | null; message: string; retryable: boolean | null } {
+  const error = body && typeof body === "object" ? (body as { error?: unknown }).error : null;
+  if (!error || typeof error !== "object") return { code: null, message: "", retryable: null };
+  const record = error as { code?: unknown; message?: unknown; retryable?: unknown };
+  return {
+    code: typeof record.code === "string" ? record.code : null,
+    message: safe(record.message, 500),
+    retryable: typeof record.retryable === "boolean" ? record.retryable : null,
+  };
+}
+
+function isTimeout(error: unknown): boolean {
+  const name = error && typeof error === "object" ? (error as { name?: unknown }).name : "";
+  return name === "TimeoutError" || name === "AbortError";
+}
+
+function gapsOf(value: unknown): EvidenceGap[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const gap = item as { field?: unknown; why?: unknown };
+    if (typeof gap.field !== "string" || !gap.field) return [];
+    return [{ field: gap.field, why: typeof gap.why === "string" ? gap.why : "" }];
+  });
+}
+
+/**
+ * Wire locales: lowercase, and no more than the provider accepts. Anything beyond the fourth
+ * is reported as a `locale_limit` gap instead of being dropped in silence.
+ */
+export function providerLanguages(locales: string[]): { languages: string[]; gap: EvidenceGap | null } {
+  const all = [...new Set(locales.map((locale) => locale.trim().toLowerCase()).filter(Boolean))];
+  const languages = all.slice(0, PROVIDER_MAX_LANGUAGES);
+  const dropped = all.slice(PROVIDER_MAX_LANGUAGES);
+  return {
+    languages: languages.length ? languages : ["en"],
+    gap: dropped.length
+      ? {
+          field: "locale_limit",
+          why: `The evidence provider accepts at most ${PROVIDER_MAX_LANGUAGES} languages; ${dropped.join(", ")} were not submitted.`,
+        }
+      : null,
+  };
+}
+
+export class HttpEvidenceProviderClient implements EvidenceProviderClient {
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(private readonly options: Options) {
+    this.fetchImpl = options.fetch ?? fetch;
+  }
+
+  async compose(input: Parameters<EvidenceProviderClient["compose"]>[0]): Promise<ManifestResult> {
+    const settings = await this.options.settings();
+    if (!settings) {
+      return {
+        state: "gap",
+        code: "evidence_provider_not_configured",
+        detail: "The evidence provider URL or token is not configured.",
+      };
+    }
+
+    const context = await this.ownerContext(input.mapping.tenantId);
+    if (context.state === "hold") {
+      // A record that stopped being confirmed mid-run is a visible hold, not an evidence
+      // failure: no provider call is made and nothing is composed from a draft.
+      return { state: "gap", code: context.code, detail: context.detail };
+    }
+
+    const languages = providerLanguages(input.locales);
+    const body = {
+      schemaVersion: "manifest/1",
+      kind: "manifest_request",
+      tenantId: input.mapping.tenantId,
+      siteId: input.mapping.siteId,
+      projectId: input.mapping.projectId,
+      purpose: PURPOSE[input.contentKind],
+      scope: {
+        // The owner record has a market and no city. An absent fact is null, which is what the
+        // frozen scope allows; the provider's `city`-shaped gaps speak for themselves.
+        market: context.context.market,
+        city: null,
+        topics: scopeTopics(context.context, input.subject),
+        languages: languages.languages,
+        window: null,
+      },
+    };
+
+    const created = await this.call(settings, "/v1/manifests", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    if (created.state !== "response") return this.transportFailure(created);
+
+    if (created.status < 200 || created.status > 299) {
+      const error = providerError(created.body);
+      if (created.status === 401 || created.status === 403) {
+        return {
+          state: "failed",
+          code: "provider_auth",
+          detail: error.message || "The evidence provider refused the platform credential.",
+        };
+      }
+      if (created.status === 409) {
+        const code = error.code === "stale_context" ? "evidence_stale_context" : "evidence_provider_failed";
+        return { state: "failed", code, detail: error.message || "The evidence provider refused the compose request." };
+      }
+      if (created.status === 400) {
+        // The strict body names the offending field ("scope.languages: Array must contain at
+        // most 4 element(s)"), so the detail keeps it.
+        return {
+          state: "failed",
+          code: "provider_bad_request",
+          detail: error.message || "The evidence provider rejected the manifest request.",
+        };
+      }
+      return {
+        state: "failed",
+        code: "evidence_provider_failed",
+        detail: error.message || `The evidence provider returned ${created.status}.`,
+      };
+    }
+
+    const id = (created.body as { id?: unknown } | null)?.id;
+    const hash = (created.body as { hash?: unknown } | null)?.hash;
+    if (typeof id !== "string" || !id || typeof hash !== "string" || !hash) {
+      return { state: "failed", code: "evidence_bad_response", detail: "The compose answer did not carry an id and a hash." };
+    }
+
+    const read = await this.call(
+      settings,
+      `/v1/manifests/${encodeURIComponent(hash)}?tenantId=${encodeURIComponent(input.mapping.tenantId)}`,
+      { method: "GET" },
+    );
+    if (read.state !== "response") return this.transportFailure(read);
+
+    if (read.status === 401 || read.status === 403) {
+      return { state: "failed", code: "provider_auth", detail: providerError(read.body).message || "The read was refused." };
+    }
+    if (read.status === 404) {
+      return {
+        state: "failed",
+        code: "evidence_bad_response",
+        detail: "The provider answered with a manifest hash it cannot read back.",
+      };
+    }
+    if (read.status < 200 || read.status > 299) {
+      const error = providerError(read.body);
+      return {
+        state: "failed",
+        code: "evidence_provider_failed",
+        detail: error.message || `The evidence provider returned ${read.status} reading the manifest.`,
+      };
+    }
+
+    const document = read.body as ManifestDocument | null;
+    if (!document || typeof document !== "object" || !Array.isArray((document as { passages?: unknown }).passages)) {
+      return { state: "failed", code: "evidence_bad_response", detail: "The manifest document is not a manifest/1 body." };
+    }
+    if ((document as { schemaVersion?: unknown }).schemaVersion !== "manifest/1") {
+      return { state: "failed", code: "evidence_bad_response", detail: "The manifest document is not schemaVersion manifest/1." };
+    }
+    if (typeof document.hash === "string" && document.hash !== hash) {
+      return {
+        state: "failed",
+        code: "evidence_bad_response",
+        detail: "The manifest document's hash is not the hash that was read.",
+      };
+    }
+
+    const passages = document.passages as ManifestPassage[];
+    const gaps = gapsOf(document.gaps);
+    if (languages.gap) gaps.push(languages.gap);
+    const manifest: EvidenceManifest = {
+      id: typeof document.id === "string" && document.id ? document.id : id,
+      hash: typeof document.hash === "string" && document.hash ? document.hash : hash,
+      itemCount: passages.length,
+      gaps,
+      expiresAt: typeof document.expiresAt === "string" ? document.expiresAt : null,
+      document,
+    };
+    // Zero passages is an empty-evidence result, not a crash: the executor holds it with
+    // `evidence_empty`. Gaps with passages are carried and the generation proceeds.
+    return { state: "ok", manifest };
+  }
+
+  private ownerContext(customerId: string): Promise<OwnerContextRead> {
+    if (this.options.ownerContext) return this.options.ownerContext(customerId);
+    return Promise.resolve({
+      state: "hold",
+      code: "owner_facts_missing",
+      detail: "No owner record reader was configured.",
+    });
+  }
+
+  private transportFailure(attempt: { state: "timeout" } | { state: "unreachable"; detail: string }): ManifestResult {
+    if (attempt.state === "timeout") {
+      return { state: "failed", code: "evidence_timeout", detail: "The evidence provider did not answer in time." };
+    }
+    return { state: "failed", code: "evidence_unreachable", detail: attempt.detail };
+  }
+
+  private async call(
+    settings: ProviderSettings,
+    path: string,
+    init: { method: "GET" | "POST"; body?: string },
+  ): Promise<Attempt> {
+    const url = `${settings.baseUrl.replace(/\/$/, "")}${path}`;
+    try {
+      const response = await this.fetchImpl(url, {
+        method: init.method,
+        headers: {
+          authorization: `Bearer ${settings.token}`,
+          accept: "application/json",
+          ...(init.body ? { "content-type": "application/json" } : {}),
+        },
+        body: init.body,
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+        cache: "no-store",
+      });
+      const text = await response.text();
+      let body: unknown = null;
+      try {
+        body = text ? JSON.parse(text) : null;
+      } catch {
+        body = null;
+      }
+      return { state: "response", status: response.status, body };
+    } catch (error) {
+      if (isTimeout(error)) return { state: "timeout" };
+      return { state: "unreachable", detail: safe((error as Error)?.message, 300) || "The evidence provider could not be reached." };
+    }
+  }
+}
+
+/** The production wiring: one credential for every tenant, read when a call is made. */
+export function productionEvidenceProviderClient(
+  database: D1Database,
+  settings: () => Promise<ProviderSettings | null>,
+): EvidenceProviderClient {
+  return new HttpEvidenceProviderClient({
+    settings,
+    ownerContext: (customerId) => readOwnerContentContext(database, customerId),
+  });
+}

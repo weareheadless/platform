@@ -16,6 +16,7 @@ import type {
   DestinationWriteResult,
 } from "@/lib/content-destinations";
 import type { ContentJobDeps, EditorialClient, EditorialGeneration, EvidenceManifest, EvidenceProviderClient, ManifestResult } from "@/lib/content-jobs";
+import type { ContentJobMapping, MappingResult } from "@/lib/content-job-mapping";
 
 export type FakeEntry = {
   id: string;
@@ -174,7 +175,13 @@ export class FakeProvider implements EvidenceProviderClient {
   request: Parameters<EvidenceProviderClient["compose"]>[0] | null = null;
   constructor(public result: ManifestResult = {
     state: "ok",
-    manifest: { id: "manifest-1", hash: "sha256:manifest-1", itemCount: 3 },
+    manifest: {
+      id: "manifest-1",
+      hash: "sha256:manifest-1",
+      itemCount: 3,
+      gaps: [],
+      expiresAt: null,
+    },
   }) {}
 
   async compose(input: Parameters<EvidenceProviderClient["compose"]>[0]): Promise<ManifestResult> {
@@ -202,11 +209,11 @@ export class FakeEditorial implements EditorialClient {
     const postId = `post-${this.generations.size + 1}`;
     this.generations.set(input.generationKey, postId);
     const result: EditorialGeneration = this.submitResult ?? {
-      state: "ready",
+      state: "settled",
       postId,
       artifactHash: "sha256:artifact-1",
       assessment: this.defaultAssessment,
-      outputs: [{ locale: input.locales[0] ?? "en", title: "Fixture article", body: "Fixture body, written from the manifest." }],
+      outputs: [{ locale: input.locales[0] ?? "en", title: "Fixture article", body: "Fixture body, written from the manifest.", hash: "sha256:artifact-1" }],
       code: this.defaultAssessment === "held" ? "editorial_held" : undefined,
     };
     this.stored.set(input.generationKey, result);
@@ -217,20 +224,32 @@ export class FakeEditorial implements EditorialClient {
     return result;
   }
 
-  async observe(input: { generationKey: string; postId: string | null }): Promise<EditorialGeneration> {
+  async observe(input: { generationKey: string; postId: string | null; locales?: string[] }): Promise<EditorialGeneration> {
     this.observeCalls += 1;
     return this.observeResult ?? this.stored.get(input.generationKey) ?? { state: "running", postId: input.postId };
   }
 }
 
+const FIXTURE_MAPPING: ContentJobMapping = {
+  tenantId: "fixture-customer",
+  editorialTenant: "fixture-editorial",
+  siteId: "fixture-crawl-site",
+  projectId: "fixture-crawl-project",
+  destinationSiteId: "fixture-site-ref",
+  domain: null,
+};
+
 export function depsFor(parts: {
   destination: DestinationAdapter;
   provider?: FakeProvider;
   editorial?: FakeEditorial;
+  mapping?: ContentJobMapping | MappingResult;
   afterStage?: ContentJobDeps["afterStage"];
 }): ContentJobDeps {
+  const mapping = parts.mapping ?? FIXTURE_MAPPING;
   return {
     destinationFor: async () => parts.destination,
+    mappingFor: async () => ("state" in mapping ? mapping : { state: "ok", mapping }),
     provider: parts.provider ?? new FakeProvider(),
     editorial: parts.editorial ?? new FakeEditorial(),
     afterStage: parts.afterStage,
