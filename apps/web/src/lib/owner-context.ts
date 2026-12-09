@@ -91,6 +91,11 @@ export async function readOwnerContext(
   // the first row.
   if (projects.length > 1 || sites.length > 1) return { state: "conflict" };
   const siteId = sites[0]?.value ?? null;
+  // A site binding that repeats the project binding is a copied id, not a mapping: CrawlSEO issues
+  // site ids and project ids from different tables. Passing it on would make the provider read a
+  // site that does not exist and report "not crawled", so the operator would go and re-crawl
+  // instead of fixing the mapping.
+  if (siteId !== null && siteId === projects[0]?.value) return { state: "conflict" };
 
   const profile = await readProfile(database, owner.customer_id);
   if (!profile) return { state: "not-found" };

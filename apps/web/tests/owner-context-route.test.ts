@@ -206,6 +206,22 @@ describe("GET /api/internal/owner-context", () => {
     expect(response.status).toBe(409);
   });
 
+  it("answers 409 when the site binding just repeats the project id", async () => {
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: PROJECT },
+        { system: "crawlseo_site", value: PROJECT },
+      ),
+    });
+    const response = await GET(request());
+    // A site id and a project id come from different CrawlSEO tables; equality is a copied id.
+    // Answering 200 would send the provider to read a site that does not exist and report "not
+    // crawled", which is the wrong repair.
+    expect(response.status).toBe(409);
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
+  });
+
   it("still answers the declarations when no credential was issued", async () => {
     mocks.credential.mockResolvedValue(null);
     const response = await GET(request());
