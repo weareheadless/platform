@@ -13,9 +13,10 @@ import { domainCheckoutUrl, resumeDomainPurchase } from "@/lib/domain-purchase";
 import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/lib/domain";
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
 import { editorLink, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
+import { enqueueSiteJob } from "@/lib/site-jobs";
 import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
-import { answerIfUnanswered, webmasterTurn } from "@/lib/webmaster";
+import { answerIfUnanswered, saveOwnerMessage } from "@/lib/webmaster";
 
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
 
@@ -105,19 +106,53 @@ export async function openEditorAction(customerId: string, siteId: string): Prom
   redirect(await editorLink(site.id, session));
 }
 
+/**
+ * Provision the site the owner just asked for, started by the page that shows it being made.
+ *
+ * The work goes on the queue, not into this request: a request from a page is cut at about
+ * thirty seconds (measured), and making a site — a database, a bucket, a Worker, its first
+ * request, setup, sign-in, the design — is longer than that whenever anything is slow. The page
+ * polls the row and shows each step; the row's step is the claim, so a reload or a second tab
+ * does nothing.
+ */
+export async function startSiteCreationAction(customerId: string, siteId: string): Promise<void> {
+  await requireAccess(customerId);
+  const site = await requireSite(customerId, siteId);
+  if (site.status !== "creating") return;
+  await enqueueSiteJob({ kind: "site-create", siteId: site.id });
+}
+
+/**
+ * The first build, started by the page that shows the site being made.
+ *
+ * On the queue for the same reason, and because the owner may close the tab while it runs. The
+ * job claims the brief, so a reload or a second tab does nothing; the page keeps polling and the
+ * answer appears in the conversation when the build writes it.
+ */
+export async function startFirstBuildAction(customerId: string, siteId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const site = await requireSite(customerId, siteId);
+  if (site.status !== "ready" || !site.brief || site.brief_used_at) return;
+  await enqueueSiteJob({ kind: "first-build", siteId: site.id, author: session.sub });
+}
+
 export async function sendMessageAction(customerId: string, siteId: string, formData: FormData): Promise<void> {
   const session = await requireAccess(customerId);
   const text = String(formData.get("message") ?? "").trim().slice(0, 4000);
   const database = await db();
   const site = await requireSite(customerId, siteId);
   if (text && site.status === "ready") {
+    // The message is stored here and answered by a queue job, not in this request. A chat turn
+    // may take minutes (it runs model rounds and publishes as it goes), and a page's request is
+    // cut at about thirty seconds — the owner saw an inert composer and an answer written later
+    // as if the message had been ignored. Now the words appear at once under "Working on it…",
+    // and the page keeps refreshing until the queue writes the reply.
+    const messageId = await saveOwnerMessage(database, site.id, text, session.sub);
     try {
-      // webmasterTurn answers every path itself (its reply, or that it stopped). This catch is
-      // the one case it cannot: the turn could not start at all.
-      await webmasterTurn(database, site, text, session.sub);
+      await enqueueSiteJob({ kind: "chat-turn", siteId: site.id, author: session.sub, messageId });
     } catch (error) {
-      console.error("[webmaster] turn failed", error);
-      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");
+      console.error("[webmaster] could not queue the turn", error);
+      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't start. Nothing was changed on your live site. Try again in a moment.");
     }
   }
   revalidatePath(sitePath(customerId, siteId));

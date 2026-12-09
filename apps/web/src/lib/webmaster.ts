@@ -1210,7 +1210,45 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
   ].join("\n");
 }
 
-export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
+/**
+ * Store what the owner typed, before anything runs.
+ *
+ * The message is written by the request and answered by a queue job, so the chat can show it at
+ * once: the owner's words appear under a "working" line, not after a minute of an inert button.
+ */
+export async function saveOwnerMessage(database: D1Database, siteId: string, text: string, author: string): Promise<string> {
+  return saveMessage(database, siteId, "user", text, [], author);
+}
+
+/**
+ * The message a queued turn still has to answer, or null when there is nothing to run.
+ *
+ * The job carries the message id, not the text, so a retried delivery cannot answer a different
+ * turn. A message something already answered is left alone: a queue retries after a failure, and
+ * the turn may have stored its answer before the connection dropped — running the whole model
+ * turn again to have `answerWithIdIfUnanswered` refuse it would spend minutes to write nothing.
+ */
+export async function pendingChatTurn(database: D1Database, siteId: string, messageId: string): Promise<string | null> {
+  const row = await first<{ role: string; body: string; created_at: string }>(
+    database.prepare("SELECT role, body, created_at FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, siteId),
+  );
+  if (!row || row.role !== "user") return null;
+  const answered = await first<{ count: number }>(
+    database
+      .prepare("SELECT COUNT(*) AS count FROM chat_messages WHERE site_id = ?1 AND role = 'assistant' AND created_at >= ?2")
+      .bind(siteId, row.created_at),
+  );
+  return (answered?.count ?? 0) > 0 ? null : row.body;
+}
+
+/** Answer one stored owner message, once. */
+export async function runChatTurn(database: D1Database, site: SiteRow, messageId: string, author: string): Promise<void> {
+  const body = await pendingChatTurn(database, site.id, messageId);
+  if (body === null) return;
+  await webmasterTurn(database, site, body, author, messageId);
+}
+
+export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string, askedId?: string): Promise<void> {
   const started = Date.now();
   // The record the owner built up in the intake: the conversation's memory, read on every turn
   // rather than re-derived from the brief it was handed at the build. It belongs to the business,
@@ -1228,8 +1266,11 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       return "";
     });
   await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
-    const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
-    asked.id = await saveMessage(database, site.id, "user", userText, [], author);
+    // A queued turn's message was stored by the request that took the owner's click; the turn
+    // that runs on the queue must not store it a second time. Either way it is kept out of the
+    // history, so the prompt carries it once, as the message being answered.
+    const history = (await readMessages(database, site.id)).filter((message) => message.id !== askedId).slice(-HISTORY_MESSAGES);
+    asked.id = askedId ?? (await saveMessage(database, site.id, "user", userText, [], author));
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
     const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
     const siteNow = await withTimeout(readSiteNow(callTool, turn.connector), SITE_CALL_MS, "reading the site").catch((error) => {

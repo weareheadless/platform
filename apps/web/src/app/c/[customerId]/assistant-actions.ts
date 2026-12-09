@@ -14,8 +14,9 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readProfile } from "@/lib/profile";
 import { recordGaps } from "@/lib/record";
+import { enqueueSiteJob } from "@/lib/site-jobs";
 import { readSite } from "@/lib/sites";
-import { answerIfUnanswered, readMessages, siteIsWorking, webmasterTurn } from "@/lib/webmaster";
+import { answerIfUnanswered, readMessages, saveOwnerMessage, siteIsWorking } from "@/lib/webmaster";
 
 /** The conversation as the panel needs it: the messages, whether a turn is running, and what
  * the assistant still does not know about the business. */
@@ -45,13 +46,16 @@ export async function askAssistantAction(customerId: string, text: string) {
   if (!site || site.status !== "ready") return null;
   const body = text.trim().slice(0, 4000);
   if (body) {
+    // Store the words, then hand the turn to the queue and answer this call at once. A chat turn
+    // runs model rounds for up to four minutes; holding the panel's request for it left the send
+    // button greyed and the conversation looking stuck. The panel reads the conversation while
+    // the turn runs and shows the reply when it lands.
+    const messageId = await saveOwnerMessage(database, site.id, body, session.sub);
     try {
-      // The turn answers every path itself; this catch is the one case it cannot — the turn
-      // could not start at all.
-      await webmasterTurn(database, site, body, session.sub);
+      await enqueueSiteJob({ kind: "chat-turn", siteId: site.id, author: session.sub, messageId });
     } catch (error) {
-      console.error("[assistant] turn failed", error);
-      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");
+      console.error("[assistant] could not queue the turn", error);
+      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't start. Nothing was changed on your site. Try again in a moment.");
     }
   }
   return conversation(customerId);
