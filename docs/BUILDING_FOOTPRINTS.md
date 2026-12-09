@@ -65,5 +65,6 @@ node front/scripts/atlas-map/manifest.mjs --write --assets /home/admin/hp-atlas/
 # upload the printed set to R2 bucket wh-atlas-map under /<hash>/
 ```
 
-The set shipped for this rebuild is `4c0422b8936d`. Anything that changes the tiles changes
-that hash, so a page can never mix an old style with new heights or the reverse.
+The set shipped for this rebuild is `4c0422b8936d`; the set in production now also carries
+the land-cover ground (`e3187dd6069e`, see `LAND_COVER.md`). Anything that changes the tiles
+changes that hash, so a page can never mix an old style with new heights or the reverse.
