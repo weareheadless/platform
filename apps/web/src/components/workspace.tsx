@@ -5,6 +5,7 @@ import { SiteFrame } from "@/components/site-frame";
 import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
 import { isPaying, type Subscription } from "@/lib/billing";
+import { latestProposal } from "@/lib/code-proposals";
 import { db } from "@/lib/db";
 import { readDomainPurchase, readOwnedDomain } from "@/lib/domain-purchase";
 import { refreshSiteDomain } from "@/lib/domain";
@@ -58,6 +59,11 @@ export async function Workspace({
   const price = paying ? null : await planPrice().catch(() => null);
   const working = isWorking(site, messages);
   const version = `${publishes[0]?.id ?? "0"}-${messages.length}`;
+  /* A proposed change is the first thing to show: the owner asked to see it, and it is the one
+     thing on this screen that is waiting on them. The frame says "Preview" and offers Live. */
+  const offer = await latestProposal(await db(), customerId).catch(() => null);
+  const preview =
+    offer?.preview ? { src: `/c/${customerId}/preview/${offer.id}/frame`, label: `${site.url.replace(/^https?:\/\//, "")}` } : null;
   // A connected site is somebody else's site: we did not provision it, its domain is theirs,
   // and there is no plan of ours to sell. The same screen, without the parts that would be
   // about hosting it.
@@ -71,6 +77,7 @@ export async function Workspace({
               url={site.url}
               version={version}
               working={working}
+              preview={preview}
               actions={
                 <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
                   Open site ↗
@@ -255,7 +262,7 @@ export async function Workspace({
       {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
       {notice === "cancelled" ? <p className="notice">Checkout was cancelled. Your site stays online for free.</p> : null}
       <WorkspaceSurfaces
-        site={<SiteFrame url={site.url} version={version} working={working} actions={
+        site={<SiteFrame url={site.url} version={version} working={working} preview={preview} actions={
           <div className="workspaceToolbarActions">
             <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
             <details className="workspaceOptions">

@@ -85,3 +85,13 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
   const row = await first<Row>(database.prepare("SELECT * FROM code_proposals WHERE id = ?1").bind(id));
   return row ? show(row) : null;
 }
+
+/** The change this customer is being offered right now, if any: what the frame opens on. */
+export async function latestProposal(database: D1Database, customerId: string): Promise<CodeProposal | null> {
+  const row = await first<Row>(
+    database
+      .prepare("SELECT * FROM code_proposals WHERE customer_id = ?1 AND status = 'proposed' ORDER BY created_at DESC LIMIT 1")
+      .bind(customerId),
+  );
+  return row ? show(row) : null;
+}

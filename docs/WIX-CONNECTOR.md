@@ -524,6 +524,12 @@ scripts left.
 This is why the preview is not a build: `wix preview` mints a new dev instance per run, and a CI
 build is minutes. Both remain the check, not the thing the owner looks at.
 
+The editor opens on the sketch: `Workspace` reads this customer's latest `proposed` row and
+passes it to `SiteFrame`, which opens in preview mode, labels the address bar `Preview` with the
+site's own host, and offers a Live/Preview switch. The document behind it is
+`/c/<customer>/preview/<proposal>/frame`, which returns the live page with the change applied —
+the site's page, not our page around it.
+
 ## Sources
 
 Wix documentation (read 2026-12-08; `.md` variants of the same URLs):
