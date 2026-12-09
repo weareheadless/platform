@@ -302,7 +302,10 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
         }
         case "content_create": {
           const created = await wixCreate(credential, String(args.collection), (args.data ?? {}) as Record<string, unknown>);
-          await write("cms-item", `${args.collection}:${created.id}`, undefined, created.data);
+          /* A creation has nothing to put back, so it is recorded as its own kind: undoing it
+             takes the item off the site (an unpublish), which is the safe reversal — deleting a
+             row the owner may have meant to keep is not. */
+          await write("cms-create", `${args.collection}:${created.id}`, undefined, created.data);
           return wixText({ item: created, note: "Written. It is live on the site as soon as the site next reads the collection." });
         }
         case "content_update": {

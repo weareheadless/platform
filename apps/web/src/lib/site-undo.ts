@@ -48,9 +48,14 @@ function split(target: string): { collection: string; id: string } | null {
 export function undoPlan(rows: WriteRow[]): UndoStep[] {
   const steps: UndoStep[] = [];
   for (const row of [...rows].reverse()) {
-    if (row.kind !== "cms-item") continue;
     const target = split(row.target);
     if (!target) continue;
+    if (row.kind === "cms-create") {
+      // Undoing a creation takes it off the site rather than deleting it.
+      steps.push({ op: "unpublish", ...target });
+      continue;
+    }
+    if (row.kind !== "cms-item") continue;
     let data: Record<string, unknown> | null = null;
     if (row.before_json) {
       try {

@@ -65,6 +65,11 @@ describe("the undo plan", () => {
     expect(steps).toEqual([]);
   });
 
+  it("takes a created item off the site instead of deleting it", () => {
+    const steps = undoPlan([row({ kind: "cms-create", target: "Testimonials:t-9", after_json: JSON.stringify({ name: "Ann" }) })]);
+    expect(steps).toEqual([{ op: "unpublish", collection: "Testimonials", id: "t-9" }]);
+  });
+
   it("ignores writes that are not content", () => {
     expect(undoPlan([row({ kind: "seo-tags", before_json: JSON.stringify({ title: "a" }) })])).toEqual([]);
   });
