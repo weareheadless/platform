@@ -72,13 +72,20 @@ export type Outcome = {
   decisions?: Outcome[];
 };
 
-/** Every customer with a CrawlSEO project and a site we host. */
+/**
+ * Every customer with a CrawlSEO project and a site we host.
+ *
+ * A connected site (somebody else's, reached through a connector) is deliberately not in the
+ * scheduled fleet: the timer would edit a live site nobody asked it to touch that morning. Its
+ * owner can still run the lane by hand from the Autopilot page, which is the switch to turn it
+ * on per account when that is decided.
+ */
 export async function fleet(database: D1Database, limit: number): Promise<string[]> {
   const rows = await database
     .prepare(
       `SELECT c.id FROM customers c
        WHERE EXISTS (SELECT 1 FROM bindings b WHERE b.customer_id = c.id AND b.system = 'crawlseo_project')
-         AND EXISTS (SELECT 1 FROM sites s WHERE s.customer_id = c.id AND s.status = 'ready')
+         AND EXISTS (SELECT 1 FROM sites s WHERE s.customer_id = c.id AND s.status = 'ready' AND s.provider = 'emdash')
        ORDER BY c.id LIMIT ?1`,
     )
     .bind(limit)

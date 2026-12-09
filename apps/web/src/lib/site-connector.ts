@@ -1,0 +1,319 @@
+/**
+ * One seam for every kind of site.
+ *
+ * The platform used to have exactly one kind of site: the EmDash stack it provisions, reached
+ * through the site's MCP endpoint with tools, snapshots and undo. A site that already exists on
+ * Wix Headless is a second kind, and the webmaster, the reader and the autopilot must not grow
+ * a second code path for it. They ask this module for a connector and call tools by name.
+ *
+ * The capabilities are part of the answer, not a footnote: a headless Wix site keeps its page
+ * text in code, so "change the About page's second paragraph" is refused with a reason rather
+ * than attempted. A connector that cannot do something says so in the same place a connector
+ * that can says how.
+ */
+import type { D1Database } from "./d1";
+import { mcp } from "./webmaster";
+import { siteMcpToken, type SiteRow } from "./sites";
+import {
+  WIX_CAPABILITIES,
+  wixConnection,
+  wixCreate,
+  wixGet,
+  wixMedia,
+  wixPages,
+  wixPosts,
+  wixPublishItem,
+  wixQuery,
+  wixReadPage,
+  wixCollections,
+  wixUnpublishItem,
+  wixUpdate,
+  markBlocked,
+  WixError,
+  type WixCredential,
+} from "./connectors/wix-headless";
+
+export type ToolSpec = { name: string; description?: string; inputSchema?: unknown };
+
+export type Capabilities = {
+  /** Can the connector list and read the site's pages? */
+  pages: "read" | "none";
+  /** Where page copy lives: writable through tools, a deploy, or nowhere. */
+  pageCopy: "write" | "deploy" | "none";
+  /** Kinds of content the connector can write. */
+  content: readonly string[];
+  /** Per-item SEO (a blog post's title and description). */
+  itemSeo: boolean;
+  /** A static page's title and description. */
+  pageSeo: boolean;
+  publish: "api" | "release" | "none";
+  verify: "http" | "api";
+  snapshot: "provider" | "own-writes" | "none";
+};
+
+export type Connector = {
+  provider: "emdash" | "wix";
+  capabilities: Capabilities;
+  /** Every tool the provider offers, in the shape the model takes. */
+  tools: ToolSpec[];
+  /** Tools that only read. The reader's set is built from this. */
+  readOnly: Set<string>;
+  /** Call one tool. Throws with the site's own error text when the call fails. */
+  call(name: string, args: Record<string, unknown>): Promise<string>;
+  /** The site's published URLs, for a page list that costs no model round. */
+  pages(): Promise<{ url: string; path: string }[]>;
+  /** A rendered page: what a visitor (and a verifier) sees. */
+  page(url: string): Promise<{ url: string; status: number; title: string; description: string | null; text: string; jsonLd: number }>;
+  /** The one fact about this provider the model must not get wrong. */
+  note: string;
+};
+
+/** The EmDash reader's tool set. A write is not in it, by construction. */
+const EMDASH_READ = new Set([
+  "content_list",
+  "content_get",
+  "content_compare",
+  "schema_list_collections",
+  "schema_get_collection",
+  "schema_list_block_types",
+  "schema_get_block_type",
+  "menu_list",
+  "menu_get",
+  "settings_get",
+  "taxonomy_list",
+  "taxonomy_list_terms",
+  "media_list",
+  "media_get",
+  "search",
+  "revision_list",
+]);
+
+const EMDASH_CAPABILITIES: Capabilities = {
+  pages: "read",
+  pageCopy: "write",
+  content: ["pages", "products", "posts", "faqs", "testimonials"],
+  itemSeo: true,
+  pageSeo: true,
+  publish: "api",
+  verify: "http",
+  snapshot: "provider",
+};
+
+const EMDASH_NOTE = "";
+
+/** A Wix tool result is text; keep it in the same size band as the site's own answers. */
+const WIX_RESULT_CAP = 24_000;
+
+const wixText = (value: unknown): string => {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > WIX_RESULT_CAP ? `${text.slice(0, WIX_RESULT_CAP)}\n\n[cut at ${WIX_RESULT_CAP} characters]` : text;
+};
+
+const WIX_TOOLS: ToolSpec[] = [
+  {
+    name: "page_list",
+    description: "List the site's published pages and their URLs (from its sitemap).",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "page_read",
+    description: "Read one rendered page: its title, meta description, text and structured data. This is what a visitor sees.",
+    inputSchema: { type: "object", properties: { url: { type: "string", description: "The page URL" } }, required: ["url"] },
+  },
+  {
+    name: "schema_list_collections",
+    description: "List the site's CMS collections.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "content_list",
+    description: "List items in a CMS collection.",
+    inputSchema: {
+      type: "object",
+      properties: { collection: { type: "string" }, limit: { type: "number" } },
+      required: ["collection"],
+    },
+  },
+  {
+    name: "content_get",
+    description: "Read one CMS item by id.",
+    inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
+  },
+  {
+    name: "content_create",
+    description: "Create a CMS item. It is live as soon as it is written; there is no draft unless the collection has drafts.",
+    inputSchema: { type: "object", properties: { collection: { type: "string" }, data: { type: "object" } }, required: ["collection", "data"] },
+  },
+  {
+    name: "content_update",
+    description: "Update fields on a CMS item. Only the fields you send change.",
+    inputSchema: {
+      type: "object",
+      properties: { collection: { type: "string" }, id: { type: "string" }, data: { type: "object" } },
+      required: ["collection", "id", "data"],
+    },
+  },
+  {
+    name: "content_publish",
+    description: "Publish a CMS item, where the collection keeps drafts.",
+    inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
+  },
+  {
+    name: "content_unpublish",
+    description: "Unpublish a CMS item, where the collection keeps drafts.",
+    inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
+  },
+  {
+    name: "blog_list",
+    description: "List the site's blog posts.",
+    inputSchema: { type: "object", properties: { limit: { type: "number" } } },
+  },
+  {
+    name: "media_list",
+    description: "List the site's media library.",
+    inputSchema: { type: "object", properties: { limit: { type: "number" } } },
+  },
+  {
+    name: "search",
+    description: "Search the site's content by text: CMS items and blog posts.",
+    inputSchema: { type: "object", properties: { query: { type: "string" }, collection: { type: "string" } }, required: ["query"] },
+  },
+];
+
+const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search"]);
+
+const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS: items can be created, updated and published, and a change is live as soon as it is written. Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
+
+function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential): Connector {
+  const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<void> => {
+    await database
+      .prepare("INSERT INTO site_writes (id, site_id, connector, kind, target, before_json, after_json, published, author, created_at) VALUES (?1, ?2, 'wix', ?3, ?4, ?5, ?6, ?7, 'webmaster', ?8)")
+      .bind(crypto.randomUUID(), site.id, kind, target, before === undefined ? null : JSON.stringify(before), JSON.stringify(after), published, new Date().toISOString())
+      .run();
+  };
+  const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
+    try {
+      switch (name) {
+        case "page_list": {
+          const pages = await wixPages(site.url);
+          return wixText({ pages: pages.map((page) => page.path), count: pages.length });
+        }
+        case "page_read": {
+          const page = await wixReadPage(String(args.url || site.url));
+          return wixText(page);
+        }
+        case "schema_list_collections": {
+          return wixText({ collections: await wixCollections(credential) });
+        }
+        case "content_list": {
+          const items = await wixQuery(credential, String(args.collection), { limit: Number(args.limit ?? 20) });
+          return wixText({ items, count: items.length });
+        }
+        case "content_get": {
+          return wixText({ item: await wixGet(credential, String(args.collection), String(args.id)) });
+        }
+        case "content_create": {
+          const created = await wixCreate(credential, String(args.collection), (args.data ?? {}) as Record<string, unknown>);
+          await write("cms-item", `${args.collection}:${created.id}`, undefined, created.data);
+          return wixText({ item: created, note: "Written. It is live on the site as soon as the site next reads the collection." });
+        }
+        case "content_update": {
+          const before = await wixGet(credential, String(args.collection), String(args.id)).catch(() => null);
+          const updated = await wixUpdate(credential, String(args.collection), String(args.id), (args.data ?? {}) as Record<string, unknown>);
+          await write("cms-item", `${args.collection}:${updated.id}`, before?.data, updated.data);
+          return wixText({ item: updated, note: "Updated. Only the fields sent were changed." });
+        }
+        case "content_publish": {
+          await wixPublishItem(credential, String(args.collection), String(args.id));
+          await write("cms-item", `${args.collection}:${args.id}`, undefined, { published: true }, 1);
+          return wixText({ published: true });
+        }
+        case "content_unpublish": {
+          await wixUnpublishItem(credential, String(args.collection), String(args.id));
+          await write("cms-item", `${args.collection}:${args.id}`, undefined, { published: false }, 0);
+          return wixText({ published: false });
+        }
+        case "blog_list": {
+          return wixText({ posts: await wixPosts(credential, { limit: Number(args.limit ?? 20) }) });
+        }
+        case "media_list": {
+          return wixText({ files: await wixMedia(credential, Number(args.limit ?? 24)) });
+        }
+        case "search": {
+          const query = String(args.query ?? "").toLowerCase();
+          if (!query) throw new Error("search needs a query");
+          const collections = args.collection ? [String(args.collection)] : (await wixCollections(credential)).map((collection) => collection.id).slice(0, 6);
+          const hits: unknown[] = [];
+          for (const collection of collections) {
+            const items = await wixQuery(credential, collection, { limit: 100 }).catch(() => []);
+            for (const item of items) {
+              if (JSON.stringify(item.data).toLowerCase().includes(query)) hits.push({ collection, ...item });
+              if (hits.length >= 20) break;
+            }
+            if (hits.length >= 20) break;
+          }
+          const posts = (await wixPosts(credential, { limit: 100 }).catch(() => [])).filter(
+            (post) => `${post.title} ${post.excerpt ?? ""}`.toLowerCase().includes(query),
+          );
+          return wixText({ hits, posts: posts.slice(0, 10) });
+        }
+        default:
+          throw new Error(`${name} is not available on this site`);
+      }
+    } catch (error) {
+      if (error instanceof WixError && error.isAuth) await markBlocked(database, site.id, error);
+      throw error;
+    }
+  };
+  return {
+    provider: "wix",
+    capabilities: WIX_CAPABILITIES as unknown as Capabilities,
+    tools: WIX_TOOLS,
+    readOnly: WIX_READ,
+    call,
+    pages: () => wixPages(site.url),
+    page: (url: string) => wixReadPage(url),
+    note: WIX_NOTE,
+  };
+}
+
+function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Connector {
+  const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
+    const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
+    const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+    if (result.isError) throw new Error(text.slice(0, 300));
+    return text;
+  };
+  return {
+    provider: "emdash",
+    capabilities: EMDASH_CAPABILITIES,
+    tools,
+    readOnly: EMDASH_READ,
+    call,
+    pages: async () => {
+      const listed = JSON.parse(await call("content_list", { collection: "pages", limit: 100 })) as { items?: { slug?: string }[] };
+      return (listed.items ?? []).map((page) => ({ url: `${site.url}${page.slug ?? "/"}`, path: page.slug ?? "/" }));
+    },
+    page: async (url: string) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      const html = await response.text();
+      const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      return { url, status: response.status, title: "", description: null, text: text.slice(0, 24_000), jsonLd: 0 };
+    },
+    note: EMDASH_NOTE,
+  };
+}
+
+/** The connector that serves this site. Throws when the site's connection is not usable. */
+export async function connectorFor(database: D1Database, site: SiteRow): Promise<Connector> {
+  if (site.provider === "wix") {
+    const connection = await wixConnection(database, site.id);
+    if (!connection) throw new Error("This site's Wix connection is missing or was disconnected.");
+    if (connection.status === "blocked") throw new Error("Wix no longer accepts this site's credentials. Reconnect it in Settings.");
+    return wixConnector(database, site, connection.credential);
+  }
+  const token = await siteMcpToken(database, site.id);
+  if (!token) throw new Error("this site has no webmaster token, so it cannot be read");
+  const listed = (await mcp(site.url, token, "tools/list", {})) as { tools?: ToolSpec[] };
+  return emdashConnector(site, token, listed.tools ?? []);
+}

@@ -113,7 +113,19 @@ Never invent a fact. Every factual claim in the instruction must be supported by
 Answer as JSON only: {"verdict":"accept"|"adapt"|"hold"|"refuse","reason":"one or two plain sentences the owner reads","instruction":"the message the owner would send their webmaster, empty unless accepted or adapted","question":"when holding, the one question the owner must answer, otherwise empty","sources":["exact words from the facts or the site that the instruction rests on"]}
 The instruction is one short paragraph in the owner's first person, saying what to change and where. It never mentions SEO tools, scores, detectors or this decision.`;
 
-export function promptFor(input: { businessName: string; context: SiteContext | null; owner?: OwnerRecord | null; brief: WorkBrief }): string {
+/**
+ * What this kind of site can actually be asked to change.
+ *
+ * A headless Wix site renders its pages from code, so page text is a release, not an edit. The
+ * check must know that before it decides: an idea that needs page copy rewritten is a hold or a
+ * refusal, never an instruction the webmaster will fail to carry out.
+ */
+export function capabilityLine(site: SiteRow): string {
+  if (site.provider !== "wix") return "";
+  return `\nThis site is on Wix Headless: its page text, layout and routes are built from code, so they cannot be changed from here. What can change: CMS items (create, update, publish) and their fields. Blog posts and their text can be read but not changed from here yet, and a page's SEO title and description are part of its code. An idea that needs page copy or a blog post's wording rewritten cannot be implemented — hold it with the question that would turn it into a CMS change, or refuse it if the page already says it.`;
+}
+
+export function promptFor(input: { businessName: string; context: SiteContext | null; owner?: OwnerRecord | null; brief: WorkBrief; site?: SiteRow | null }): string {
   return `The business: ${input.businessName}
 
 What we know about it:
@@ -121,7 +133,7 @@ ${businessLines(input.context, input.owner).join("\n")}
 
 The proposal:
 ${proposalLines(input.brief).join("\n")}
-
+${input.site ? capabilityLine(input.site) : ""}
 Read what you need from the site, then decide and write the message.`;
 }
 
@@ -291,7 +303,7 @@ export async function verifyChange(input: {
 }): Promise<Verification> {
   const complete = await llmSession();
   const opening = [
-    { role: "system", content: VERIFIER },
+    { role: "system", content: VERIFIER + capabilityLine(input.site) },
     {
       role: "user",
       content: `The business: ${input.businessName}
@@ -365,7 +377,7 @@ export async function checkIdea(input: {
   const complete = await llmSession();
   const opening = [
     { role: "system", content: SYSTEM },
-    { role: "user", content: promptFor(input) },
+    { role: "user", content: promptFor({ ...input, site: input.site }) },
   ];
   // This is the decision the whole lane rests on, so it gets room to think: a rewrite is a
   // paragraph, but the reasoning before it is not, and both come out of max_tokens.

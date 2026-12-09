@@ -16,6 +16,8 @@ import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
+import { connectorFor, type Connector } from "./site-connector";
+import { mcp } from "./site-mcp";
 import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -147,20 +149,7 @@ export type StoredMessage = { id: string; role: "user" | "assistant"; body: stri
 
 // --- The site's MCP server ----------------------------------------------------------------
 
-export async function mcp(siteUrl: string, token: string, method: string, params: unknown): Promise<any> {
-  const response = await fetch(`${siteUrl}/_emdash/api/mcp`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }),
-    // A site that stops answering must not hold a turn: the call fails and the turn answers.
-    signal: AbortSignal.timeout(SITE_CALL_MS),
-  });
-  const raw = await response.text();
-  const line = raw.split("\n").find((l) => l.startsWith("data:"));
-  const message = JSON.parse(line ? line.slice(5) : raw) as { result?: any; error?: { message: string } };
-  if (message.error) throw new Error(`MCP ${method}: ${message.error.message}`);
-  return message.result;
-}
+export { mcp } from "./site-mcp";
 
 type McpTool = { name: string; description?: string; inputSchema?: unknown };
 
@@ -502,6 +491,8 @@ type Turn = {
   touched: Map<string, { collection: string; id: string }>;
   /** Entries already put live during this turn. */
   live: Set<string>;
+  /** The site's own tools, through its connector: the same loop serves every kind of site. */
+  connector: Connector;
 };
 
 type Loop = {
@@ -707,7 +698,8 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             if (photo.images?.length) seenImages.push(...photo.images);
           } else {
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
-            if (DRAFT_TOOLS.has(call.function.name) && args.data) {
+            const emdash = turn.connector.provider === "emdash";
+            if (emdash && DRAFT_TOOLS.has(call.function.name) && args.data) {
               // A direction's own set fills {"photo": keywords} without a lookup; anything else
               // ({"photo_id": …}) still goes through the photo tools.
               if (turn.photoSet) {
@@ -720,16 +712,15 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             // A page's content is one array of blocks and the site replaces it whole, so the
             // blocks the model named are merged into the entry's current array here: a block it
             // did not mention must never be lost (see mergeBlocks). That read is the one a fresh
-            // `_rev` needs too, so it is made once and serves both.
+            // `_rev` needs too, so it is made once and serves both. A connected site's content is
+            // a CMS item, not blocks, so it has neither.
             let merge: { changed: string[]; added: number; replacement?: string[] } | undefined;
             const data = args.data as Record<string, unknown> | undefined;
             const editing = call.function.name === "content_update";
-            const editingBlocks = Boolean(loop.editBlocks) && editing && data && isPageEdit(args);
-            if (editingBlocks || (loop.freshRev && editing)) {
-              const read = (await mcp(site.url, token, "tools/call", { name: "content_get", arguments: { collection: args.collection, id: args.id } })) as {
-                content?: { text?: string }[];
-              };
-              const parsed = JSON.parse((read.content ?? []).map((part) => part.text ?? "").join("")) as { item?: { data?: Record<string, unknown> }; _rev?: string };
+            const editingBlocks = emdash && Boolean(loop.editBlocks) && editing && data && isPageEdit(args);
+            if (editingBlocks || (emdash && loop.freshRev && editing)) {
+              const read = await turn.connector.call("content_get", { collection: args.collection, id: args.id });
+              const parsed = JSON.parse(read) as { item?: { data?: Record<string, unknown> }; _rev?: string };
               if (parsed._rev) args._rev = parsed._rev;
               if (editingBlocks) {
                 const outcome = mergeBlocks(parsed.item?.data?.[BLOCKS_FIELD], data![BLOCKS_FIELD]);
@@ -739,14 +730,19 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
                 }
               }
             }
-            const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
-              content?: { type: string; text?: string }[];
-              isError?: boolean;
-            };
-            const saved = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+            // A failed tool call is the model's to read and correct, not a dead turn: the
+            // connector throws, and the throw becomes the result it sees.
+            let saved: string;
+            let failed = false;
+            try {
+              saved = await turn.connector.call(call.function.name, args);
+            } catch (error) {
+              saved = `Error: ${error instanceof Error ? error.message : String(error)}`;
+              failed = true;
+            }
             // A page replaced whole (a removal): name the blocks it now has, with the keys the
             // site gave the keyless ones, or the next edit has nothing to name.
-            if (!result.isError && editing && loop.editBlocks && data && Array.isArray(data[BLOCKS_FIELD]) && !merge) {
+            if (!failed && editing && loop.editBlocks && data && Array.isArray(data[BLOCKS_FIELD]) && !merge) {
               try {
                 const written = (JSON.parse(saved).item?.data?.[BLOCKS_FIELD] ?? []) as Block[];
                 merge = { changed: [], added: written.length, replacement: written.map((block) => String(block._key ?? block._type ?? "block")) };
@@ -754,13 +750,14 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
                 merge = undefined;
               }
             }
-            if (result.isError) text = `Error: ${saved}`;
-            else {
-              const entry = touchedEntry(call.function.name, args, saved);
+            if (failed) {
+              text = saved;
+            } else {
+              const entry = emdash ? touchedEntry(call.function.name, args, saved) : null;
               if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
               // A draft write answers with a short confirmation, never the entry it saved; a
               // read answers with everything it read. See confirmation().
-              if (DRAFT_TOOLS.has(call.function.name)) {
+              if (emdash && DRAFT_TOOLS.has(call.function.name)) {
                 try {
                   text = confirmation(call.function.name, String(args.collection ?? ""), JSON.parse(saved), args, merge);
                 } catch {
@@ -874,17 +871,15 @@ async function runSectionWriter(
 }
 
 async function startTurn(database: D1Database, site: SiteRow, deadline: number) {
-  const token = await withTimeout(siteMcpToken(database, site.id), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading this site's webmaster token");
-  if (!token) throw new Error("This site has no webmaster token");
-  const jwk = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+  const connector = await withTimeout(connectorFor(database, site), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "connecting to this site");
+  // Only a site we provisioned has an MCP token and a signing key; a connected site's writes
+  // go through its connector and need neither.
+  const token = connector.provider === "emdash" ? ((await withTimeout(siteMcpToken(database, site.id), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading this site's webmaster token")) ?? "") : "";
+  if (connector.provider === "emdash" && !token) throw new Error("This site has no webmaster token");
+  const jwk = connector.provider === "emdash" ? (JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk) : ({} as SigningJwk);
   const complete = await withTimeout(llmSession(), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading the model keys");
-  const listed = (await mcp(site.url, token, "tools/list", {})) as { tools: McpTool[] };
-  const callTool = async (name: string, args: Record<string, unknown>): Promise<string> => {
-    const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
-    const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-    if (result.isError) throw new Error(text.slice(0, 300));
-    return text;
-  };
+  const listed = { tools: connector.tools as McpTool[] };
+  const callTool = (name: string, args: Record<string, unknown>): Promise<string> => connector.call(name, args);
   // A first build on a design with a creative direction uses that direction's own photo set:
   // no lookup, nothing to run out of, and photos that belong to the business.
   const directed = (await recipeOf(site).catch(() => null))?.photos;
@@ -894,11 +889,12 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     ...listed.tools
       .filter((tool) => allowed.has(tool.name))
       .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.inputSchema ?? { type: "object" } } })),
-    ...PHOTO_TOOLS,
+    // Photos are written into a page's image fields, and a connected site's pages are code.
+    ...(connector.provider === "emdash" ? PHOTO_TOOLS : []),
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -907,6 +903,9 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
  * drafts is safe: drafts don't change what is live. A failed snapshot doesn't stop the turn.
  */
 function snapshotBefore(database: D1Database, site: SiteRow, reason: string, author: string): Promise<string | null> {
+  // A connected site has no whole-site snapshot to take; its writes are recorded one by one in
+  // site_writes (the connector's own ledger), which is what an undo would reverse.
+  if (site.provider !== "emdash") return Promise.resolve(null);
   // Bounded: the first build waits on this before anything goes live.
   return withTimeout(takeSnapshot(database, site, reason, author), SITE_CALL_MS * 4, "saving the site before a turn")
     .then((saved) => saved.snapshotId)
@@ -1112,7 +1111,25 @@ A page the owner cannot find is not done:
  * Deliberately not the pages' whole content: the index is what exists, and the full page is one
  * content_get away.
  */
-async function readSiteNow(callTool: (name: string, args: Record<string, unknown>) => Promise<string>): Promise<string> {
+async function readSiteNow(callTool: (name: string, args: Record<string, unknown>) => Promise<string>, connector: Connector): Promise<string> {
+  // A connected site is read through its own tools: its pages are a sitemap, its content is a
+  // CMS, and it has no menus or blocks to name.
+  if (connector.provider !== "emdash") {
+    const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await connector.call(name, args)) as any;
+    const [listed, collections, posts, media] = await Promise.all([
+      json("page_list").catch(() => ({ pages: [] })),
+      json("schema_list_collections").catch(() => ({ collections: [] })),
+      json("blog_list", { limit: 100 }).catch(() => ({ posts: [] })),
+      json("media_list", { limit: 1 }).catch(() => ({ files: [] })),
+    ]);
+    return [
+      "--- The site as it is now (read for you) ---",
+      `Pages (${listed.pages?.length ?? 0}): ${JSON.stringify((listed.pages ?? []).slice(0, 40))}`,
+      `CMS collections: ${JSON.stringify((collections.collections ?? []).map((collection: any) => collection.displayName || collection.id))}`,
+      `Blog: ${posts.posts?.length ?? 0} posts; media library readable: ${media.files?.length ? "yes" : "no"}.`,
+      "Read a page with page_read, and a collection's items with content_list. Your pages are built from code, so their text and layout cannot be changed here; content, posts and media can.",
+    ].join("\n");
+  }
   const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await callTool(name, args)) as any;
   const count = async (collection: string): Promise<string> => {
     try {
@@ -1158,19 +1175,29 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     asked.id = await saveMessage(database, site.id, "user", userText, [], author);
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
     const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
-    const siteNow = await withTimeout(readSiteNow(callTool), SITE_CALL_MS, "reading the site").catch((error) => {
+    const siteNow = await withTimeout(readSiteNow(callTool, turn.connector), SITE_CALL_MS, "reading the site").catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the site before the turn`, error);
       return "";
     });
     const messages: ChatMessage[] = [
-      { role: "system", content: SYSTEM + designSystem(design) + CHAT_EDITING + (siteNow ? `\n\n${siteNow}` : "") },
+      {
+        role: "system",
+        // A connected site is edited by its own rules: its pages are code, so the block-editing
+        // guidance would be instructions for a tool set it does not have.
+        content:
+          SYSTEM +
+          (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING : `\n\n${turn.connector.note}`) +
+          (siteNow ? `\n\n${siteNow}` : ""),
+      },
       ...history.map((m) => ({
         role: m.role,
         content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
       })),
       { role: "user", content: userText },
     ];
-    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(WEBMASTER_TOOLS), allowed: WEBMASTER_TOOLS, maxRounds: CHAT_MAX_ROUNDS, editBlocks: true });
+    // A connected site offers only the tools its connector has; ours keeps the curated set.
+    const allowed = turn.connector.provider === "emdash" ? WEBMASTER_TOOLS : new Set(turn.connector.tools.map((tool) => tool.name));
+    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(allowed), allowed, maxRounds: CHAT_MAX_ROUNDS, editBlocks: turn.connector.provider === "emdash" });
     return { turn, jwk, reply: reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot };
   });
 }

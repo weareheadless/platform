@@ -11,8 +11,8 @@
  */
 import type { D1Database } from "./d1";
 import { llmSession } from "./llm";
-import { siteMcpToken, type SiteRow } from "./sites";
-import { mcp } from "./webmaster";
+import { connectorFor } from "./site-connector";
+import type { SiteRow } from "./sites";
 
 /** Every tool the reader may call. Read-only, by construction: a write is not in this set. */
 export const READ_TOOLS = new Set([
@@ -51,9 +51,9 @@ export type SiteRead = {
   usage: { completion: number; reasoning: number };
 };
 
-function toolSpecs(listed: { tools?: { name: string; description?: string; inputSchema?: unknown }[] }): unknown[] {
-  return (listed.tools ?? [])
-    .filter((tool) => READ_TOOLS.has(tool.name))
+function toolSpecs(tools: { name: string; description?: string; inputSchema?: unknown }[], readOnly: Set<string>): unknown[] {
+  return tools
+    .filter((tool) => readOnly.has(tool.name))
     .map((tool) => ({
       type: "function",
       function: { name: tool.name, description: tool.description ?? "", parameters: tool.inputSchema ?? { type: "object" } },
@@ -75,10 +75,9 @@ export async function readSiteWithTools(
   // answer together, so it is set for both.
   options: { maxRounds?: number; maxTokens?: number } = {},
 ): Promise<SiteRead> {
-  const token = await siteMcpToken(database, site.id);
-  if (!token) throw new Error("this site has no webmaster token, so it cannot be read");
-  const listed = (await mcp(site.url, token, "tools/list", {})) as { tools?: { name: string; description?: string; inputSchema?: unknown }[] };
-  const tools = toolSpecs(listed);
+  // Every kind of site answers through its connector; the reader only ever sees read tools.
+  const connector = await connectorFor(database, site);
+  const tools = toolSpecs(connector.tools, connector.readOnly);
   const complete = await llmSession();
   const maxRounds = options.maxRounds ?? 4;
   const calls: string[] = [];
@@ -115,12 +114,7 @@ export async function readSiteWithTools(
           return `Error: the arguments for ${call.function.name} were cut off before they were complete.`;
         }
         try {
-          const result = (await mcp(site.url, token, "tools/call", { name: call.function.name, arguments: args })) as {
-            content?: { text?: string }[];
-            isError?: boolean;
-          };
-          const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-          if (result.isError) return `Error: ${text.slice(0, 1000)}`;
+          const text = await connector.call(call.function.name, args);
           return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n\n[cut at ${MAX_RESULT_CHARS} characters]` : text;
         } catch (error) {
           return `Error: ${error instanceof Error ? error.message : String(error)}`;

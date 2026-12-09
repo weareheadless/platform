@@ -49,6 +49,14 @@ export type SiteRow = {
   domain: string | null;
   domain_id: string | null;
   domain_status: "pending" | "active" | "failed" | null;
+  /**
+   * Which connector serves this site. 'emdash' is a site this platform provisioned; 'wix' is a
+   * site that already exists on Wix Headless and is reached through Wix's own APIs. Everything
+   * else keys on this row, so the switch is here and nowhere else.
+   */
+  provider: "emdash" | "wix";
+  /** The provider's own site id (a Wix metaSiteId), when it is not ours. */
+  external_ref: string | null;
   updated_at: string;
 };
 
@@ -89,7 +97,7 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
   return designsCache.designs;
 }
 
-const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at";
+const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, provider, external_ref, updated_at";
 
 /** A creation that stopped moving is shown as failed rather than left "creating" forever. */
 function stale(row: SiteRow | null): SiteRow | null {
@@ -254,14 +262,24 @@ async function decryptMcpToken(sealed: string): Promise<string> {
 }
 
 /**
+ * The same seal for a connector credential (a Wix client secret). One key, one format, so a
+ * second provider adds no second way of keeping a secret at rest.
+ */
+export const sealSecret = seal;
+export const openSecret = decryptMcpToken;
+
+/**
  * The site's MCP token, decrypted. A site whose row has no token (one created outside the app,
  * whose minted token was never stored) gets one minted and sealed on first read; the UPDATE is
  * guarded on `mcp_token IS NULL`, so concurrent callers mint once and the losers re-read the
  * winner's value.
  */
 export async function siteMcpToken(database: D1Database, siteId: string): Promise<string | null> {
-  const row = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
+  const row = await first<{ mcp_token: string | null; provider: string }>(database.prepare("SELECT mcp_token, provider FROM sites WHERE id = ?1").bind(siteId));
   if (!row) return null;
+  // A site we did not provision has no MCP endpoint to mint a token for; its connector holds
+  // the credential instead (lib/site-connector.ts).
+  if (row.provider !== "emdash") return null;
   if (row.mcp_token) return decryptMcpToken(row.mcp_token);
   try {
     const token = await mintMcpToken(siteId, await signingJwk(), siteNames(siteId).url);
