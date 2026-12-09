@@ -24,6 +24,34 @@ OSM has none, in the ten towns that carry listings:
 | Footprints within 600 m of Xacte (z15) | 12 | 424 |
 | z15 tile p95 (gzip) | 1.4 KB mean | 20,336 B p95 |
 
+## Roof tone and the zooms below the street (2026-12-09, second pass)
+
+Two things were added after the first rebuild, both aimed at the same complaint: from a town's
+scale the map looked like a pale patch, and up close every volume was a white cube.
+
+**`tone`, 0-7, on every footprint.** A roof family, not a colour: two thirds of the value comes
+from a ~180 m cell and one third from the building's own centroid, so a street tends to share a
+family and a block is never one flat colour. Keyed on the centroid, so a building keeps its tone
+in every tile and at every zoom. The palette lives in the style (`ROOF` in `map-client.ts`), is
+weighted the way a town is — five pale stucco/cream/sand/concrete tones, terracotta as the
+accent — and can be retuned without touching the tiles.
+
+**z12.** The archive now starts at z12 (min area 300 m²; z13 150 m², z14 60 m², z15 0 m²), and
+the style's `heights` source declares `minzoom: 12`. Without both, the city arrival at z12.4
+requested z12 tiles that did not exist and the town had no roofs at all until z13. The archive
+is 11.38 MB (z12 adds ~0.6 MB).
+
+| | Before this pass | After |
+|---|---|---|
+| Archive | 8.72 MB | 11.38 MB |
+| Zooms stored | 13-15 | 12-15 |
+| z13 tile p95 (gzip) | 13.0 KB | 30.8 KB |
+| z14 tile p95 (gzip) | 22.0 KB | 30.3 KB |
+
+The style draws those footprints three ways: a warm wash at city scale (12.4-14.2), a flat roof
+fill that hands over to the extrusion (12.2-14.6), and a translated dark copy under both that
+reads as a cast shadow (12-17.4). The layers are described in `MAP_ART.md`.
+
 Rural corridor outside those towns stays OSM-only on purpose: it has no listings, and sampling
 Overture across the whole coast would cost ~90 min of raster reads for geometry nobody reads.
 
@@ -51,7 +79,7 @@ The build scripts and the full report live outside the repository, in
 `/home/admin/costa-atlas-spikes/heights`:
 
 - `overture_add.py` — pinned Overture release query, duplicate filtering, height chain
-- `build_tiles2.py` — combined PMTiles writer (same layers, simplification, area floor)
+- `build_tiles2.py` — combined PMTiles writer (same layers, tone, simplification, area floor)
 - `verify2.py` — decodes z15 tiles and counts footprints in a radius
 - `out2/REPORT.md` — query counts, per-town source mix, budgets
 - `out2/heights.csv` — audit table for every feature
@@ -60,11 +88,11 @@ The archive is a shared map asset, not a debt: replacing it changes the asset se
 must be regenerated and uploaded before the front that names it is released:
 
 ```sh
-ln -sfn /home/admin/costa-atlas-spikes/heights/out2/heights.pmtiles /home/admin/hp-atlas/.map-assets/heights.pmtiles
+ln -sfn /home/admin/costa-atlas-spikes/heights/out5/heights.pmtiles /home/admin/hp-atlas/.map-assets/heights.pmtiles
 node front/scripts/atlas-map/manifest.mjs --write --assets /home/admin/hp-atlas/.map-assets
 # upload the printed set to R2 bucket wh-atlas-map under /<hash>/
 ```
 
-The set shipped for this rebuild is `4c0422b8936d`; the set in production now also carries
-the land-cover ground (`e3187dd6069e`, see `LAND_COVER.md`). Anything that changes the tiles
-changes that hash, so a page can never mix an old style with new heights or the reverse.
+The set in production carries the roofs, the land-cover ground (`LAND_COVER.md`) and this
+archive: `dbdead4fd1d4`. Anything that changes the tiles changes that hash, so a page can never
+mix an old style with new heights or the reverse.

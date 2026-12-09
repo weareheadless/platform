@@ -85,6 +85,20 @@ const COAST = {
 	coral: "#e0644a",
 };
 
+/**
+ * Roofs. A town is not one colour: it is pale stucco, cream, sand and terracotta tile, with
+ * concrete where the block is newer. Each building carries a `tone` (0-7) baked into the
+ * heights tiles from its own centroid, so the choice is stable across zooms and rebuilds and
+ * tends to run in families along a street. Painting every volume ivory was the reason the
+ * close view read as white cubes: nothing in it was a house.
+ *
+ * The palette is weighted the way a real town is, not evenly: five of the eight tones are
+ * pale stucco, cream, sand or concrete, and terracotta is the accent. An even split made whole
+ * blocks read as red roofs, which is a postcard, not Tulum.
+ */
+const ROOF = ["#f4eee0", "#e9dcc6", "#e0cbaa", "#e4e6db", "#d3aa90", "#faf7ef", "#c2937a", "#d2d4c7"];
+const roofColor = ["match", ["get", "tone"], 0, ROOF[0], 1, ROOF[1], 2, ROOF[2], 3, ROOF[3], 4, ROOF[4], 5, ROOF[5], 6, ROOF[6], 7, ROOF[7], ROOF[0]];
+
 const POI_COLORS = ["#d97757", "#b98a5e", "#8a6a9a", "#d9b36a", "#4f8f8a", "#7d8f5a", "#b05a5a", "#8a5a5a", "#6a7f9a", "#5f7f6a", "#7a7a7a", "#9a8a5a"];
 
 let maplibrePromise: Promise<any> | null = null;
@@ -141,13 +155,17 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		version: 8,
 		name: "Atlas",
 		glyphs: `${MAP_BASE}glyphs/{fontstack}/{range}.pbf`,
-		// A warm, low sun on the volumes: the buildings read as ivory, never grey. The
-		// workspace wants a lower sun and more contrast than the reading pages, because there
-		// the volumes are the point of the camera; `/` keeps the light it was proved with.
-		light: coast ? { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 30] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
+		// A warm, low sun on the volumes. The workspace wants a lower sun and more contrast than
+		// the reading pages, because there the volumes are the point of the camera: the light is
+		// what separates a roof from its wall. `/` keeps the light it was proved with.
+		light: coast ? { anchor: "viewport", color: "#fff2e0", intensity: 0.64, position: [1.3, 140, 30] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
-			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles` },
+			// The archive starts at z12 and the style asks for footprints from the city view, so
+			// the source must say so: this MapLibre build does not overzoom a PMTiles source, and
+			// without the floor a z12.4 camera requests z11 tiles, finds nothing, and the town has
+			// no roofs until its first stored zoom.
+			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles`, minzoom: 12, maxzoom: 15 },
 			// The ground itself: ESA WorldCover's 10 m classes, pre-coloured into one raster.
 			// It answers what OSM does not survey here — where the jungle ends, where the sand
 			// and the town begin — so the base is evidence rather than a chosen green.
@@ -270,6 +288,54 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			...(coast
 				? [
 						{
+							// At city scale the roofs are a few hundredths of a pixel each and their own
+							// tones average out to grey. A warm wash under them keeps the settlement on the
+							// warm side of the jungle, so the town reads as a town and not as a grey smudge,
+							// and it is gone by 14.2, before anyone can see it as a tint.
+							id: "buildings-warm",
+							type: "fill",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 12,
+							paint: {
+								"fill-color": "#d9ab88",
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.16, 12.4, 0.34, 13.4, 0.26, 14.2, 0],
+							},
+						},
+						{
+							// A town from above is read by its shadows as much as its roofs. At the scale
+							// where a footprint is a pixel or two, a translated copy of the same footprints
+							// gives every block a lit side and a shaded side, and the town reads as built
+							// rather than as a pale patch of ground. The offset is in screen pixels, so it
+							// stays a plausible shadow length as the camera closes, and it fades out once
+							// the volumes shade themselves.
+							id: "buildings-shadow",
+							type: "fill",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 12,
+							paint: {
+								"fill-color": COAST.ink,
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.06, 12.6, 0.10, 13.6, 0.15, 15.2, 0.17, 16.4, 0.12, 17.4, 0.05],
+								"fill-translate": [-4, -3],
+							},
+						},
+						{
+							// The roofs before there are volumes. At a town's scale a footprint is a pixel,
+							// and a pixel of roof colour is what turns a pale built-up area into streets of
+							// houses. It hands over to the extrusion at 14.6; the extrusion is opaque and
+							// drawn after it, so the two never both paint a building at full strength.
+							id: "buildings-flat",
+							type: "fill",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 12.2,
+							paint: {
+								"fill-color": roofColor,
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.3, 12.6, 0.62, 13.4, 0.9, 14.6, 0],
+							},
+						},
+						{
 							// The footprint's silhouette, under the volume like the plate's heights-line:
 							// where the light does not separate a roof from its ground, the edge does.
 							id: "buildings-edge",
@@ -277,14 +343,14 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							source: "heights",
 							"source-layer": "buildings",
 							minzoom: 14,
-							paint: { "line-color": COAST.edge, "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.35, 17, 0.7] },
+							paint: { "line-color": COAST.edge, "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.35, 16, 0.55, 17, 0.85] },
 						},
 					]
 				: []),
 			{
-				// The one 3D layer: pale volumes where the catalogue is read, gone at the coast view.
-				// In the workspace they wait until the street is close enough to read: at a town's
-				// scale, thousands of white volumes are noise, not information about the place.
+				// The one 3D layer: volumes where the catalogue is read. In the workspace each one
+				// takes its own roof tone, so the street is a street of houses rather than a field of
+				// white cubes, and it waits until the roofs are close enough to read.
 				id: "buildings",
 				type: "fill-extrusion",
 				source: "heights",
@@ -292,7 +358,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				minzoom: coast ? 14 : 13.6,
 				paint: {
 					"fill-extrusion-color": coast
-						? ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffaf0", 12, "#f9edd6", 30, "#f0dcb9", 80, "#e0c69c"]
+						? roofColor
 						: ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
 					// The workspace draws volumes taller than measured, so a 5.6 m house is not a
 					// smear at the scale the camera settles on; it is an illustration of massing,
@@ -553,9 +619,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		],
 	};
 	if (phone) {
-		// A phone keeps the ground and the camera; the volume layers are the part dropped. The
-		// built-extent fill stays: it is one polygon set, and it is what makes a town legible at
-		// a size where a footprint cannot be.
+		// A phone keeps the ground and the camera; the volume layers are the part dropped, because
+		// the band is a backdrop behind a feed rather than something to look into. The flat roofs
+		// and their shadow stay: two fills, no extrusion, and they are what makes a town legible
+		// at a size where a footprint cannot be.
 		style.layers = style.layers.filter((layer: any) => layer.id !== "buildings" && layer.id !== "buildings-edge");
 	}
 	return style;
