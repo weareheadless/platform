@@ -15,7 +15,10 @@ import { explorerCities, hoodKey } from "../lib/explorer";
 import Workspace from "../components/Workspace.astro";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
-import "../design-workspace.css";
+// Inlined rather than imported as a side effect: a page-level `import "./x.css"` is split into
+// the middleware chunk by the production build and never linked from the HTML, so the page
+// arrives unstyled. The design's own stylesheet takes the same route (see Base.astro).
+import workspaceCss from "../design-workspace.css?raw";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
@@ -106,6 +109,7 @@ void townsWithListings;
 ---
 
 <Base title={meta.title} pageTitle={city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
+	<style is:inline set:html={workspaceCss} />
 	{city ? (
 		<Workspace
 			locale={locale}
