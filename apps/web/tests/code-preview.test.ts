@@ -56,6 +56,31 @@ describe("the sketch of a proposed change", () => {
     expect(misses).toHaveLength(1);
   });
 
+  it("changes every occurrence when the swap is a content value, not a place in the HTML", () => {
+    /* Her wordmark is in the header, the title, the footer and the structured data. A model names
+       one place and stays strict; a value read from the CMS is everywhere, and a rebuild would
+       change all of it. */
+    const page = "<title>Susi MacDonald</title><span>Susi MacDonald</span>";
+    const { html, misses } = patchPage(
+      page,
+      { html: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya", all: true }] },
+      "https://www.example.com",
+    );
+    expect(misses).toEqual([]);
+    expect(html).toContain("<title>Susi MacDonald · Riviera Maya</title>");
+    expect(html).toContain("<span>Susi MacDonald · Riviera Maya</span>");
+  });
+
+  it("reports a content value that is not on the page at all", () => {
+    const { html, misses } = patchPage(
+      "<p>nothing here</p>",
+      { html: [{ find: "Susi MacDonald", replace: "x", all: true }] },
+      "https://www.example.com",
+    );
+    expect(misses).toEqual(["Susi MacDonald"]);
+    expect(html).toContain("nothing here");
+  });
+
   it("keeps scripts out of our origin, from the page and from the replacement alike", () => {
     const { html } = patchPage(
       PAGE,

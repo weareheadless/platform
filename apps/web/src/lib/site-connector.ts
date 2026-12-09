@@ -298,7 +298,9 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
       held.swaps = Object.entries(data)
         .flatMap(([field, value]) => {
           const now = before[field];
-          return typeof now === "string" && typeof value === "string" && now && now !== value ? [{ find: now, replace: value }] : [];
+          // A content value is in the page many times over — header, title, footer, structured
+          // data — so the sketch changes every one of them, as a rebuild would.
+          return typeof now === "string" && typeof value === "string" && now && now !== value ? [{ find: now, replace: value, all: true }] : [];
         })
         .slice(0, 12);
     } else {
@@ -485,7 +487,7 @@ export type HeldCall = {
   /** What the connector would be called with, exactly. */
   args: Record<string, unknown>;
   /** Strings on the page now and what they become: the sketch, derived from the item itself. */
-  swaps: { find: string; replace: string }[];
+  swaps: { find: string; replace: string; all?: boolean }[];
   /** The values those fields held when it was prepared; applying refuses if they have moved. */
   expect?: Record<string, unknown>;
 };

@@ -13,7 +13,17 @@
  * replacement, so a proposal cannot become a way to run code in our origin.
  */
 
-export type PreviewSwap = { find: string; replace: string };
+export type PreviewSwap = {
+  find: string;
+  replace: string;
+  /**
+   * Replace every occurrence instead of insisting on exactly one. Set for a swap derived from a
+   * content value: the owner's wordmark is in the header, the title, the footer and the structured
+   * data, and a real rebuild changes all of them. A model-authored swap stays strict, because it
+   * names one place in the HTML and a second match means it guessed.
+   */
+  all?: boolean;
+};
 export type PreviewPatch = { html?: PreviewSwap[]; css?: string };
 
 const MAX_SWAPS = 12;
@@ -61,11 +71,11 @@ export function patchPage(html: string, patch: PreviewPatch, base: string): { ht
 
   for (const swap of patch.html ?? []) {
     const count = page.split(swap.find).length - 1;
-    if (count !== 1) {
+    if (count === 0 || (!swap.all && count !== 1)) {
       misses.push(swap.find);
       continue;
     }
-    page = page.replace(swap.find, () => swap.replace);
+    page = swap.all ? page.split(swap.find).join(swap.replace) : page.replace(swap.find, () => swap.replace);
   }
 
   // Once more after the swaps: the model wrote those strings, and a proposal is not a script host.
