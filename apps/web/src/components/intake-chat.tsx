@@ -43,7 +43,7 @@ export function IntakeChat({
     <section className="start intake">
       <header className="intake-heading">
         <h1 className="start-title">Tell me about your business</h1>
-        <p className="start-lead">Your answers shape the site and are saved as you go. Answer a line at a time, or paste everything at once — I&apos;ll read it and ask only what&apos;s missing.</p>
+        <p className="start-lead">Your answers shape the site and are saved as you go. Answer a line at a time, or paste everything at once — I&apos;ll read it and ask only what&apos;s missing. It&apos;s the same conversation once your site is ready, so none of this is asked twice.</p>
       </header>
       {notice === "free-limit" ? (
         <p className="heads-up">

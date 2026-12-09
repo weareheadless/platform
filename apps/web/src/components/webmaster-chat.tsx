@@ -52,7 +52,7 @@ export function WebmasterChat({
       <header className="dock-head">
         <span className="dock-orb" data-working={working ? "true" : undefined} aria-hidden="true" />
         <div>
-          <strong>AI webmaster</strong>
+          <strong>Your assistant</strong>
           <span className="muted small">{working ? "Working on your site" : "Design, words, photos, code"}</span>
         </div>
       </header>

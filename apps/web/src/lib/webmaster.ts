@@ -9,11 +9,14 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
+import { recordMemory, recordPatch, RECORD_TOOL, type CarriedMessage } from "./agent";
+import { syncProfile } from "./context-sync";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
+import { readProfileForSite, saveProfile } from "./profile";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { connectorFor, type Connector } from "./site-connector";
@@ -231,6 +234,28 @@ async function saveMessage(database: D1Database, siteId: string, role: "user" | 
     .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
     .bind(id, siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString(), snapshotId)
     .run();
+  return id;
+}
+
+/**
+ * Start the site's conversation with the one the owner already had.
+ *
+ * The intake is the first part of this conversation, not a form that ends when the site exists:
+ * the owner should not meet a second assistant that has to be told the business again. The
+ * intake's messages are written into the site's own chat with the words and the times they were
+ * said, in the same statement batch as the brief, so the chat never shows half a conversation —
+ * a reload during the first build still shows everything the owner told us.
+ *
+ * It returns the brief's message id: the id the build answers, so the conversation has one turn
+ * in flight rather than two.
+ */
+export async function openConversation(database: D1Database, siteId: string, carried: CarriedMessage[], brief: string, author: string): Promise<string> {
+  const id = crypto.randomUUID();
+  const insert = "INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, NULL)";
+  await database.batch([
+    ...carried.map((message) => database.prepare(insert).bind(crypto.randomUUID(), siteId, message.role, message.body, "intake", message.created_at)),
+    database.prepare(insert).bind(id, siteId, "user", brief, author, new Date().toISOString()),
+  ]);
   return id;
 }
 
@@ -504,7 +529,7 @@ type Loop = {
   /** Returns an error text when this loop may not make this call. */
   guard?: (name: string, args: Record<string, unknown>) => string | null;
   /** Tools answered here instead of by the site. */
-  local?: Record<string, (args: Record<string, unknown>) => string>;
+  local?: Record<string, (args: Record<string, unknown>) => string | Promise<string>>;
   /**
    * Read the entry's current _rev right before each content_update. Only for a loop that owns
    * its entry (a first-build writer): nobody else edits it, so the version check guards nothing.
@@ -691,7 +716,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
           if (refused) throw new Error(refused);
           const local = loop.local?.[call.function.name];
           if (local) {
-            text = local(args);
+            text = await local(args);
           } else if (PHOTO_TOOL_NAMES.has(call.function.name)) {
             const photo = await runPhoto(call.function.name, args);
             text = photo.text;
@@ -1170,6 +1195,12 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const started = Date.now();
+  // The record the owner built up in the intake: the conversation's memory, read on every turn
+  // rather than re-derived from the brief it was handed at the build.
+  const profile = await readProfileForSite(database, site.id).catch((error) => {
+    console.error(`[webmaster] ${site.id} could not read the business record`, error);
+    return null;
+  });
   await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
     const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
     asked.id = await saveMessage(database, site.id, "user", userText, [], author);
@@ -1186,6 +1217,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         // guidance would be instructions for a tool set it does not have.
         content:
           SYSTEM +
+          recordMemory(profile) +
           (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING : `\n\n${turn.connector.note}`) +
           (siteNow ? `\n\n${siteNow}` : ""),
       },
@@ -1197,7 +1229,30 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     ];
     // A connected site offers only the tools its connector has; ours keeps the curated set.
     const allowed = turn.connector.provider === "emdash" ? WEBMASTER_TOOLS : new Set(turn.connector.tools.map((tool) => tool.name));
-    const reply = await runLoop(turn, { label: "chat", messages, tools: toolsFor(allowed), allowed, maxRounds: CHAT_MAX_ROUNDS, editBlocks: turn.connector.provider === "emdash" });
+    const reply = await runLoop(turn, {
+      label: "chat",
+      messages,
+      tools: toolsFor(allowed, [RECORD_TOOL]),
+      allowed,
+      maxRounds: CHAT_MAX_ROUNDS,
+      editBlocks: turn.connector.provider === "emdash",
+      // A correction to the business itself is written where every other tool reads it, not just
+      // into this conversation: the next turn, the SEO lane and Editorial then work from the
+      // owner's latest words.
+      local: {
+        record_update: async (args: Record<string, unknown>) => {
+          if (!profile) return "Refused: this site has no business record yet, so there is nothing to correct here. Say the correction in the answer instead.";
+          const read = recordPatch(args);
+          if ("error" in read) return `Refused: ${read.error}`;
+          const saved = await saveProfile(database, profile.id, read.patch);
+          if (!saved) return "Refused: this site has no business record yet, so there is nothing to correct here.";
+          // The push to the other tools happens after the answer: a slow SEO call must never take
+          // the owner's turn.
+          await afterResponse(syncProfile(database, site.customer_id, saved));
+          return `Saved to the record: ${read.changes.join(", ")}. Answer from these, and keep them for every later turn.`;
+        },
+      },
+    });
     return { turn, jwk, reply: reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot };
   });
 }
@@ -1338,13 +1393,13 @@ function sectionTypes(listText: string): string {
  * the things the owner does not need to read back — the exact media values of the photos they
  * sent, for instance — and nothing else.
  */
-export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string, modelBrief: string = brief): Promise<void> {
+export async function firstBuildTurn(database: D1Database, site: SiteRow, brief: string, author: string, modelBrief: string = brief, carried: CarriedMessage[] = []): Promise<void> {
   const started = Date.now();
   const deadline = started + FIRST_BUILD_BUDGET_MS;
   let asked: string | null = null;
   let built = false;
   try {
-    asked = await saveMessage(database, site.id, "user", brief, [], author);
+    asked = await openConversation(database, site.id, carried, brief, author);
     // A build that cannot even read its site is still a turn: it answers, below.
     await withTimeout(buildFirstVersion(database, site, modelBrief, author, started, deadline, asked), deadline - Date.now(), "the first build");
     built = true;

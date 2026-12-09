@@ -13,9 +13,10 @@
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
+import { carriedConversation } from "./agent";
 import { db } from "./db";
 import { uploadOwnerPhotos } from "./owner-media";
-import { readProfileForSite } from "./profile";
+import { readIntake, readProfileForSite } from "./profile";
 import { claimBrief, readSiteById, runSiteCreation } from "./sites";
 import { firstBuildTurn } from "./webmaster";
 
@@ -56,5 +57,8 @@ export async function runSiteJob(job: SiteJob): Promise<void> {
     console.error("[jobs] owner photos", error);
     return "";
   }) : "";
-  await firstBuildTurn(database, site, site.brief, job.author, site.brief + photos);
+  // The conversation the owner already had is the beginning of this one: the build answers into
+  // it instead of greeting them in an empty chat.
+  const carried = profile ? carriedConversation(await readIntake(database, profile.id)) : [];
+  await firstBuildTurn(database, site, site.brief, job.author, site.brief + photos, carried);
 }
