@@ -72,6 +72,7 @@ export function initWorkspace() {
 	const cards = new Map(data.cards.map((card) => [card.slug, card]));
 	const map = root.querySelector<HTMLElement>("[data-map]");
 	const stage = root.querySelector<HTMLElement>("[data-stage]");
+	const rail = root.querySelector<HTMLElement>(".cw__rail");
 	const context = root.querySelector<HTMLElement>("[data-context]");
 	const rows = [...root.querySelectorAll<HTMLElement>("[data-row]")];
 	const live = root.querySelector<HTMLElement>("[data-live]");
@@ -85,26 +86,90 @@ export function initWorkspace() {
 	/* ---------- the map ---------- */
 
 	let mapLive = false;
-	const mapPayload = () => {
+
+	/**
+	 * The ground the panels leave free. Both columns are translucent overlays now, so the map
+	 * has to know where they actually are: a selected home centred under a column is not on
+	 * screen. Measured from the live rectangles on load, resize and sheet open/close, never
+	 * from a guess at the panel widths.
+	 */
+	const measure = () => {
+		if (!stage) return null;
+		const stageRect = stage.getBoundingClientRect();
+		let pad: { top: number; right: number; bottom: number; left: number };
+		if (phone()) {
+			const sheet = context?.classList.contains("is-open") ? context.offsetHeight : 0;
+			const sheetTop = window.innerHeight - sheet;
+			const visible = Math.max(120, Math.min(stageRect.height - 10, sheetTop - stageRect.top));
+			pad = { top: 46, right: 12, bottom: Math.max(14, Math.round(stageRect.height - visible) + 10), left: 12 };
+			root.style.setProperty("--cw-safe-left", "10px");
+			root.style.setProperty("--cw-safe-right", "10px");
+			root.style.setProperty("--cw-band-lift", `${Math.max(0, Math.round(stageRect.height - visible))}px`);
+		} else {
+			const left = rail ? Math.round(rail.getBoundingClientRect().right - stageRect.left + 18) : 72;
+			const right = context ? Math.round(stageRect.right - context.getBoundingClientRect().left + 18) : 72;
+			pad = { top: 56, right, bottom: 64, left };
+			root.style.setProperty("--cw-safe-left", `${left}px`);
+			root.style.setProperty("--cw-safe-right", `${right}px`);
+			root.style.setProperty("--cw-band-lift", "0px");
+		}
+		map?.dispatchEvent(new CustomEvent("atlas:workspace-padding", { detail: { padding: pad } }));
+		return pad;
+	};
+	let measureFrame = 0;
+	const scheduleMeasure = () => {
+		if (measureFrame) return;
+		measureFrame = requestAnimationFrame(() => {
+			measureFrame = 0;
+			measure();
+		});
+	};
+	window.addEventListener("resize", scheduleMeasure);
+	if (typeof ResizeObserver !== "undefined" && stage) {
+		// The band changes height with browser chrome and orientation; a column does not move.
+		new ResizeObserver(scheduleMeasure).observe(stage);
+	}
+
+	// A close, tilted look at the home being read. The map module performs it; this decides it.
+	const settled = () => ({
+		zoom: phone() ? 14.4 : 15.4,
+		pitch: phone() ? 40 : 54,
+		bearing: 0,
+		duration: 900,
+	});
+	const cameraFor = (card: Card) => ({ center: [card.lng, card.lat], ...settled() });
+	const pushSelection = (options: { camera?: boolean } = {}) => {
 		const detail: any = { selected };
 		const card = selected ? cards.get(selected) : null;
-		if (card && card.lng !== null && card.lat !== null) {
-			detail.camera = { center: [card.lng, card.lat], zoom: phone() ? 13.6 : 14.1, pitch: phone() ? 30 : 38, duration: 900 };
-		}
-		return detail;
-	};
-	const pushSelection = () => {
-		const detail = mapPayload();
+		if (options.camera && card && card.lng !== null && card.lat !== null) detail.camera = cameraFor(card);
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-select", { detail, bubbles: false }));
 	};
-	const frameCity = () => {
+	const frameCity = (overview = true) => {
 		map?.dispatchEvent(
 			new CustomEvent("atlas:workspace-frame", {
-				detail: data.bounds ? { bounds: data.bounds, maxZoom: 12.4 } : { center: data.center, zoom: 12.2 },
+				detail: data.bounds
+					? { bounds: data.bounds, maxZoom: 12.4, pitch: phone() ? 38 : 44, duration: 780 }
+					: { center: data.center, zoom: 12.2, pitch: phone() ? 36 : 44, duration: overview ? 780 : 0 },
 				bubbles: false,
 			}),
 		);
 	};
+
+	// The camera says where the selection ended up; the button that brings it back appears
+	// only when it is genuinely out of the free ground.
+	const recenter = root.querySelector<HTMLButtonElement>("[data-recenter]");
+	map?.addEventListener("atlas:workspace-framed", (event: any) => {
+		if (!recenter) return;
+		const card = selected ? cards.get(selected) : null;
+		recenter.hidden = !(event.detail && event.detail.inside === false && card && card.lng !== null);
+	});
+	root.querySelector("[data-overview]")?.addEventListener("click", () => {
+		if (recenter) recenter.hidden = true;
+		frameCity();
+	});
+	recenter?.addEventListener("click", () => {
+		pushSelection({ camera: true });
+	});
 
 	/* ---------- the record ---------- */
 
@@ -231,12 +296,17 @@ export function initWorkspace() {
 		}
 		if (options.history === "push") history.pushState({ dev: slug }, "", urlFor(slug));
 		else if (options.history === "replace") history.replaceState(history.state ?? {}, "", urlFor(slug));
-		if (mapLive) map?.dispatchEvent(new CustomEvent("atlas:workspace-select", { detail: { ...mapPayload(), camera: options.camera ? mapPayload().camera : undefined } }));
+		// The sheet changes the free ground on a phone, so it opens before the safe area is
+		// measured and the camera is asked to move.
+		if (phone()) {
+			openSheet();
+			measure();
+		}
+		if (mapLive) pushSelection({ camera: options.camera });
 		renderTray();
 		const stageScope = root.querySelector<HTMLElement>("[data-stage-scope]");
 		if (stageScope) stageScope.textContent = card.hood ?? card.town;
 		if (live) live.textContent = `${card.name} · ${card.price}`;
-		if (phone()) openSheet();
 	};
 
 	/* ---------- the sheet (phones) ---------- */
@@ -252,6 +322,8 @@ export function initWorkspace() {
 		if (!context) return;
 		context.classList.remove("is-open");
 		root.classList.remove("is-sheet");
+		// The band is whole again; the camera keeps its position, the safe area grows back.
+		measure();
 	};
 	root.querySelector("[data-sheet-close]")?.addEventListener("click", closeSheet);
 	document.addEventListener("keydown", (event) => {
@@ -416,7 +488,8 @@ export function initWorkspace() {
 			mapLive = true;
 			// The screen opens on the city: the selected home is marked, not framed. Clicking a
 			// home is what moves the camera, so the first view stays an overview.
-			map.dispatchEvent(new CustomEvent("atlas:workspace-select", { detail: { selected } }));
+			measure();
+			pushSelection();
 			frameCity();
 		});
 		activateMap(map).catch(() => {

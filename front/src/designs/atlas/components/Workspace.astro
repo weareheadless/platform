@@ -119,6 +119,8 @@ const workspace = {
 		compareEmpty: t.workspace.compareEmpty,
 		close: t.workspace.close,
 		homes: t.workspace.homes,
+		overview: t.workspace.overview,
+		recenter: t.workspace.recenter,
 	},
 };
 ---
@@ -207,13 +209,18 @@ const workspace = {
 			hoods={hoodPoints}
 			variant="coast"
 			center={city.center}
-			zoom={null}
-			pitch={38}
+			zoom={12.2}
+			pitch={42}
 			caption={t.discovery.chooseHome}
 		/>
 		<div class="cw__stage-head">
 			<p class="cw__stage-scope" data-stage-scope>{scopeLabel}</p>
 			<p class="cw__stage-note">{frameNote || t.workspace.aroundNote}</p>
+			<p class="cw__stage-height">{t.workspace.heightNote}</p>
+		</div>
+		<div class="cw__stage-tools">
+			<button type="button" class="cw__stage-tool" data-overview>{t.workspace.overview}</button>
+			<button type="button" class="cw__stage-tool cw__stage-tool--home" data-recenter hidden><span aria-hidden="true">◉</span>{t.workspace.recenter}</button>
 		</div>
 		<div class="cw__tray" data-tray hidden>
 			<div class="cw__tray-list" data-tray-list></div>

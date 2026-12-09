@@ -417,6 +417,9 @@ export function copy(locale: Locale) {
 			marineNote: t("Marine and weather readings appear here once the pipeline publishes them.", "El oleaje y el clima aparecerán aquí cuando el sistema los publique."),
 			land: t("Local time", "Hora local"),
 			scopeNote: t("Published catalogue. Nothing here is estimated.", "Catálogo publicado. Nada aquí es estimado."),
+			overview: t("City overview", "Vista de la ciudad"),
+			recenter: t("Back to this home", "Volver a esta casa"),
+			heightNote: t("Volumes drawn taller than measured.", "Volúmenes dibujados más altos que lo medido."),
 		},
 		footer: {
 			data: t("Data", "Datos"),

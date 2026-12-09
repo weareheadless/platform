@@ -56,8 +56,8 @@ const PALETTE = {
  */
 const COAST = {
 	background: "#e7efea",
-	earth: "#eef2ea",
-	vegetation: "#bed6bf",
+	earth: "#e9efe5",
+	vegetation: "#b4cfb3",
 	water: "#8ecbd0",
 	shallow: "#d3ece7",
 	beach: "#f0e2c4",
@@ -121,8 +121,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		version: 8,
 		name: "Atlas",
 		glyphs: `${MAP_BASE}glyphs/{fontstack}/{range}.pbf`,
-		// A warm, low sun on the volumes: the buildings read as ivory, never grey.
-		light: { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
+		// A warm, low sun on the volumes: the buildings read as ivory, never grey. The
+		// workspace wants a lower sun and more contrast than the reading pages, because there
+		// the volumes are the point of the camera; `/` keeps the light it was proved with.
+		light: coast ? { anchor: "viewport", color: "#fff2dc", intensity: 0.55, position: [1.35, 198, 48] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
 			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles` },
@@ -207,11 +209,30 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				type: "fill-extrusion",
 				source: "heights",
 				"source-layer": "buildings",
-				minzoom: coast ? 14.2 : 13.6,
+				minzoom: coast ? 14 : 13.6,
 				paint: {
-					"fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
-					"fill-extrusion-height": ["coalesce", ["get", "height"], 6],
-					"fill-extrusion-opacity": coast ? 0.82 : 0.92,
+					"fill-extrusion-color": coast
+						? ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffef9", 12, "#faf4e8", 60, "#e2d8c6", 160, "#cbbfa8"]
+						: ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
+					// The workspace draws volumes taller than measured, so a 5.6 m house is not a
+					// smear at the scale the camera settles on; it is an illustration of massing,
+					// never a figure, it is uniform (relative height is untouched), and it falls
+					// back to 1× by z17 where the true height reads on its own. The stage says so.
+					// `/` keeps the plain measured extrusion it was proved with.
+					// `zoom` must be the input of a top-level interpolate, so the multiplier lives
+					// in each stop rather than wrapping the whole expression.
+					"fill-extrusion-height": coast
+						? [
+								"interpolate",
+								["linear"],
+								["zoom"],
+								14, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 2.6],
+								15.5, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.9],
+								16.6, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.3],
+								17.4, ["max", ["coalesce", ["get", "height"], 6], 3],
+							]
+						: ["coalesce", ["get", "height"], 6],
+					"fill-extrusion-opacity": coast ? 0.94 : 0.92,
 					"fill-extrusion-vertical-gradient": true,
 				},
 			},
@@ -556,12 +577,15 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	const infoPrice = root.querySelector<HTMLElement>("[data-map-info-price]");
 	const readoutEl = root.querySelector<HTMLElement>("[data-map-readout]");
 	const phone = matchMedia("(max-width: 720px)").matches;
+	// The workspace's own breakpoint: the layout is a map band below the header, so the band's
+	// geometry — not the map library's idea of a phone — decides what is drawn.
+	const band = matchMedia("(max-width: 1023px)").matches;
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const camera = cameraFor(payload, phone);
 
 	const map = new maplibregl.Map({
 		container: mount,
-		style: styleFor(payload, phone),
+		style: styleFor(payload, payload.variant === "coast" ? band : phone),
 		attributionControl: false,
 		dragRotate: false,
 		touchPitch: false,
@@ -707,18 +731,57 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		let focused: string | null = null;
 		let nearIds: { id: number; lng: number; lat: number }[] = [];
 		let rippleFrame = 0;
-		const padding = (raw?: any) => {
+		// The safe area is measured from the real panel rectangles by the controller and sent
+		// here; these are only the values used before the first measurement arrives.
+		let pad = band ? { top: 44, right: 12, bottom: 56, left: 12 } : { top: 54, right: 72, bottom: 62, left: 72 };
+		const clampPad = (raw?: any) => {
 			const canvas = map.getCanvas();
 			const width = canvas.clientWidth || 800;
 			const height = canvas.clientHeight || 600;
-			const base = phone ? { top: 26, right: 26, bottom: 88, left: 26 } : { top: 48, right: 60, bottom: 48, left: 60 };
+			const hmax = Math.round(width * 0.46);
+			const vmax = Math.round(height * 0.42);
+			const at = (value: unknown, fallback: number, max: number) => {
+				const number = Number(value);
+				return Math.min(Math.max(0, Number.isFinite(number) ? number : fallback), max);
+			};
 			return {
-				top: Math.min(Math.max(0, Number(raw?.top ?? base.top)), Math.round(height * 0.4)),
-				right: Math.min(Math.max(0, Number(raw?.right ?? base.right)), Math.round(width * 0.4)),
-				bottom: Math.min(Math.max(0, Number(raw?.bottom ?? base.bottom)), Math.round(height * 0.4)),
-				left: Math.min(Math.max(0, Number(raw?.left ?? base.left)), Math.round(width * 0.4)),
+				top: at(raw?.top, pad.top, vmax),
+				right: at(raw?.right, pad.right, hmax),
+				bottom: at(raw?.bottom, pad.bottom, vmax),
+				left: at(raw?.left, pad.left, hmax),
 			};
 		};
+		const safeRect = () => {
+			const canvas = map.getCanvas();
+			return {
+				left: pad.left,
+				right: (canvas.clientWidth || 800) - pad.right,
+				top: pad.top,
+				bottom: (canvas.clientHeight || 600) - pad.bottom,
+			};
+		};
+		// Whether the home being read is actually inside the ground the panels leave free. Only
+		// asked when a camera move ends or the layout changes — never per frame.
+		const reportFraming = () => {
+			if (!focused) return;
+			const point = payload.points.find((entry) => entry[3] === focused);
+			if (!point) return;
+			const projected = map.project([point[0], point[1]]);
+			const rect = safeRect();
+			const inside =
+				projected.x > rect.left + 24 &&
+				projected.x < rect.right - 24 &&
+				projected.y > rect.top + 24 &&
+				projected.y < rect.bottom - 24;
+			root.dispatchEvent(new CustomEvent("atlas:workspace-framed", { detail: { inside } }));
+		};
+		root.addEventListener("atlas:workspace-padding", (event: any) => {
+			pad = clampPad(event.detail?.padding);
+			map.setPadding(pad);
+			if (!map.isMoving()) reportFraming();
+		});
+		map.on("moveend", reportFraming);
+
 		const ripple = () => {
 			if (reduced || !map.getLayer("listing-ripple")) return;
 			cancelAnimationFrame(rippleFrame);
@@ -738,40 +801,67 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			const data = listingsGeoJson(payload);
 			nearIds = focusSelection(data.features, selected);
 			map.getSource("listings")?.setData(data);
-			if (detail.camera && Array.isArray(detail.camera.center)) {
-				const target = {
-					center: detail.camera.center as [number, number],
-					zoom: Number(detail.camera.zoom ?? 14.2),
-					pitch: Number(detail.camera.pitch ?? 38),
-					bearing: Number(detail.camera.bearing ?? 0),
-					padding: padding(detail.camera.padding),
-				};
-				if (reduced) map.jumpTo(target);
-				else map.easeTo({ ...target, duration: 900, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
-			}
-			if (selected && selected !== focused) ripple();
+			const previous = focused;
 			focused = selected;
+			if (selected && selected !== previous) ripple();
+			if (!detail.camera || !Array.isArray(detail.camera.center)) return;
+			// One transition, one owner: a newer target replaces the one in flight rather than
+			// queueing behind it, so ten quick choices settle on the tenth.
+			// `map.setPadding` already holds the safe area, and MapLibre's camera maths takes
+			// the transform's own padding into account: passing it again here would subtract
+			// the columns twice and refuse to fit.
+			const target = {
+				center: detail.camera.center as [number, number],
+				zoom: Number(detail.camera.zoom ?? 15.4),
+				pitch: Number(detail.camera.pitch ?? (band ? 40 : 54)),
+				bearing: Number(detail.camera.bearing ?? 0),
+			};
+			if (reduced) {
+				map.jumpTo(target);
+				return;
+			}
+			map.easeTo({
+				...target,
+				duration: Number(detail.camera.duration ?? 900),
+				easing: (t: number) => 1 - Math.pow(1 - t, 3),
+			});
 		});
 		// A scope change frames the city without touching the reading position beyond it.
 		root.addEventListener("atlas:workspace-frame", (event: any) => {
-			const bounds = event.detail?.bounds;
-			if (Array.isArray(bounds)) {
-				map.fitBounds(bounds, { padding: padding(), maxZoom: Number(event.detail?.maxZoom ?? 12.4), duration: reduced ? 0 : 700 });
+			const detail = event.detail ?? {};
+			const duration = reduced ? 0 : Number(detail.duration ?? 760);
+			const pitch = Number(detail.pitch ?? (band ? 38 : 44));
+			const bearing = 0;
+			if (Array.isArray(detail.bounds)) {
+				const maxZoom = Number(detail.maxZoom ?? 12.4);
+				// Pitch is part of the fit: a flat fit followed by a tilt moves the subject.
+				const fitted = map.cameraForBounds(detail.bounds, { maxZoom, pitch, bearing });
+				if (!fitted) {
+					map.fitBounds(detail.bounds, { maxZoom, duration });
+					return;
+				}
+				const target = { center: fitted.center, zoom: fitted.zoom, pitch, bearing };
+				if (duration === 0) map.jumpTo(target);
+				else map.easeTo({ ...target, duration, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
 				return;
 			}
-			const center = event.detail?.center;
+			const center = detail.center;
 			if (Array.isArray(center)) {
-				const target = { center: center as [number, number], zoom: Number(event.detail?.zoom ?? 12.2), pitch: Number(event.detail?.pitch ?? 38), bearing: 0, padding: padding() };
-				if (reduced) map.jumpTo(target);
-				else map.easeTo({ ...target, duration: 700 });
+				const target = { center: center as [number, number], zoom: Number(detail.zoom ?? 12.2), pitch, bearing };
+				if (duration === 0) map.jumpTo(target);
+				else map.easeTo({ ...target, duration, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
 			}
 		});
 		map.on("move", () => {
-			// A paid price cut by the map edge is not a price. Measured per frame, cached.
+			// A paid price cut by the map edge is not a price, and a price under a column is not
+			// readable either. Both are the same test against the free ground; measured per
+			// frame, written only when it changes.
+			const canvas = map.getCanvas();
+			const rect = safeRect();
 			for (const label of nearIds) {
 				const point = map.project([label.lng, label.lat]);
-				const cut = point.x < 54 || point.x > map.getCanvas().clientWidth - 54 || point.y < 14 || point.y > map.getCanvas().clientHeight - 24;
-				map.setFeatureState({ source: "listings", id: label.id }, { edge: cut });
+				const edge = point.x < rect.left + 54 || point.x > rect.right - 54 || point.y < rect.top + 14 || point.y > rect.bottom - 26;
+				map.setFeatureState({ source: "listings", id: label.id }, { edge });
 			}
 		});
 	}

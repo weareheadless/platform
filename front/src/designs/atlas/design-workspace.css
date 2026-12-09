@@ -1,5 +1,6 @@
 /* Costa Atlas — the city workspace.
-   A tool, not a reading page: an ink index, the ground at full strength, the record beside it.
+   A tool, not a reading page: one ground under everything, two translucent surfaces over it,
+   and a camera that treats the ground as a place rather than a diagram.
    Everything is scoped to this design and to `.cw`. */
 
 html[data-design="atlas"] {
@@ -11,30 +12,54 @@ html[data-design="atlas"] {
 	--cw-line: rgba(18, 49, 59, 0.14);
 	--cw-line-ink: rgba(233, 240, 236, 0.12);
 	--cw-text-ink: #e9f0ec;
-	--cw-muted-ink: #93aaa9;
-	--cw-muted: #5d6f6e;
+	--cw-muted-ink: #a8bfbd;
+	--cw-muted: #4f605f;
 	--cw-coral: #e0644a;
 	--cw-sea: #8ecbd0;
+	/* Both columns are tinted surfaces over the ground, not opaque walls. The alpha is the
+	   legibility budget: measured against the brightest water and the darkest vegetation the
+	   map draws, every text pair below still clears 4.5:1. */
+	--cw-veil-ink: 0.88;
+	--cw-veil-paper: 0.93;
 }
 
 html[data-design="atlas"] .cw {
+	--cw-rail-w: 348px;
+	--cw-pane-w: 372px;
+	/* The measured safe area, written by the controller from the real panel rectangles. The
+	   fallbacks here match the CSS columns, so the page is right before (and without) script. */
+	--cw-safe-left: calc(var(--cw-rail-w) + 18px);
+	--cw-safe-right: calc(var(--cw-pane-w) + 18px);
+	--cw-safe-top: 14px;
+	--cw-safe-bottom: 14px;
+	position: relative;
 	display: grid;
-	grid-template-columns: 348px minmax(0, 1fr) 372px;
+	grid-template-columns: var(--cw-rail-w) minmax(0, 1fr) var(--cw-pane-w);
+	grid-template-rows: minmax(0, 1fr);
 	height: calc(100svh - 67px);
 	min-height: 620px;
-	background: var(--cw-mineral);
+	background: #dfeae4;
 	border-bottom: 1px solid var(--cw-line);
+	overflow: hidden;
 }
 
 /* ---------- the index rail ---------- */
 
+/* One continuous geography: the rail is a tinted surface over it, and its inner edge fades
+   so the ground is visible past the last readable column of text. */
 html[data-design="atlas"] .cw__rail {
+	grid-area: 1 / 1;
+	z-index: 6;
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
-	background: linear-gradient(180deg, var(--cw-ink-fade) 0%, var(--cw-ink) 34%, var(--cw-ink-2) 100%);
+	overflow: hidden;
+	background:
+		linear-gradient(180deg, rgba(23, 51, 61, var(--cw-veil-ink)) 0%, rgba(16, 38, 46, var(--cw-veil-ink)) 38%, rgba(11, 29, 36, var(--cw-veil-ink)) 100%),
+		linear-gradient(90deg, rgba(9, 22, 27, 0.1) 0%, rgba(9, 22, 27, 0) 12%);
 	color: var(--cw-text-ink);
-	border-right: 1px solid rgba(0, 0, 0, 0.35);
+	border-right: 1px solid rgba(9, 22, 27, 0.42);
+	box-shadow: inset -1px 0 0 rgba(233, 240, 236, 0.08);
 }
 html[data-design="atlas"] .cw__rail-scroll {
 	min-height: 0;
@@ -78,7 +103,7 @@ html[data-design="atlas"] .cw__city-chip {
 	padding: 5px 9px; min-height: 28px;
 	border: 1px solid var(--cw-line-ink);
 	font-size: 11.5px; letter-spacing: 0.01em;
-	color: rgba(233, 240, 236, 0.78);
+	color: rgba(233, 240, 236, 0.86);
 }
 html[data-design="atlas"] .cw__city-chip .cw__num { font-family: var(--ca-mono); font-size: 9px; color: var(--cw-muted-ink); }
 html[data-design="atlas"] .cw__city-chip:hover { border-color: rgba(233, 240, 236, 0.4); color: var(--cw-text-ink); }
@@ -96,10 +121,10 @@ html[data-design="atlas"] .cw__hood {
 	flex: 0 0 auto;
 	display: inline-flex; align-items: center; gap: 6px;
 	padding: 7px 0; min-height: 30px;
-	font-size: 12.5px; color: rgba(233, 240, 236, 0.66);
+	font-size: 12.5px; color: rgba(233, 240, 236, 0.82);
 	border-bottom: 1px solid transparent;
 }
-html[data-design="atlas"] .cw__hood .cw__num { font-family: var(--ca-mono); font-size: 9px; color: rgba(147, 170, 169, 0.8); }
+html[data-design="atlas"] .cw__hood .cw__num { font-family: var(--ca-mono); font-size: 9px; color: rgba(168, 191, 189, 0.92); }
 html[data-design="atlas"] .cw__hood:hover { color: var(--cw-text-ink); }
 html[data-design="atlas"] .cw__hood.is-current { color: var(--cw-text-ink); border-bottom-color: var(--cw-coral); }
 
@@ -152,9 +177,9 @@ html[data-design="atlas"] .cw__row-where {
 }
 html[data-design="atlas"] .cw__row-facts {
 	display: flex; flex-wrap: wrap; gap: 0 10px;
-	font-size: 11px; color: rgba(233, 240, 236, 0.62);
+	font-size: 11px; color: rgba(233, 240, 236, 0.72);
 }
-html[data-design="atlas"] .cw__row-facts > span + span:not(.cw__row-flag)::before { content: "·"; margin-right: 8px; color: rgba(233, 240, 236, 0.3); }
+html[data-design="atlas"] .cw__row-facts > span + span:not(.cw__row-flag)::before { content: "·"; margin-right: 8px; color: rgba(233, 240, 236, 0.4); }
 html[data-design="atlas"] .cw__row-flag { color: #f0b9a8; }
 
 html[data-design="atlas"] .cw__row-compare {
@@ -175,62 +200,129 @@ html[data-design="atlas"] .cw__rail-foot {
 	margin-top: auto; padding: 10px 20px;
 	border-top: 1px solid var(--cw-line-ink);
 	font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase;
-	color: rgba(147, 170, 169, 0.72);
+	color: rgba(190, 207, 205, 0.92);
 }
 
 /* ---------- the ground ---------- */
 
-html[data-design="atlas"] .cw__stage { position: relative; min-width: 0; background: #dfeae4; }
+/* The canvas is the workspace, edge to edge, and both columns sit over it. */
+html[data-design="atlas"] .cw__stage {
+	grid-area: 1 / 1 / 2 / -1;
+	z-index: 1;
+	position: relative;
+	min-width: 0;
+	background: #dfeae4;
+}
 html[data-design="atlas"] .cw__stage .ca-map {
-	position: absolute; inset: 0; height: 100%; background: #dfeae4;
+	position: absolute; inset: 0; height: 100%; background-color: #dfeae4;
+	/* Without script or WebGL the workspace is still a drawn ground, never a void: the same
+	   dot matrix the reading pages use as their still, painted once by CSS. */
+	background-image: radial-gradient(rgba(18, 49, 59, 0.12) 0.8px, transparent 0.9px);
+	background-size: 18px 18px;
+}
+/* The ground fades into each panel instead of being cut by it: one composited gradient on each
+   edge, no blur, so the surface reads as translucent glass rather than a shuttered window. */
+html[data-design="atlas"] .cw__stage::before,
+html[data-design="atlas"] .cw__stage::after {
+	content: ""; position: absolute; top: 0; bottom: 0; z-index: 4; pointer-events: none;
+	width: 132px;
+}
+html[data-design="atlas"] .cw__stage::before {
+	left: var(--cw-rail-w);
+	background: linear-gradient(90deg, rgba(9, 22, 27, 0.3), rgba(9, 22, 27, 0));
+}
+html[data-design="atlas"] .cw__stage::after {
+	right: var(--cw-pane-w);
+	background: linear-gradient(270deg, rgba(247, 249, 245, 0.46), rgba(247, 249, 245, 0));
 }
 html[data-design="atlas"] .cw__stage .ca-map__poster-actions,
 html[data-design="atlas"] .cw__stage .ca-map__still,
 html[data-design="atlas"] .cw__stage .ca-inst,
 html[data-design="atlas"] .cw__stage .ca-map__legend-line,
 html[data-design="atlas"] .cw__stage .ca-map__hud--tl { display: none; }
-html[data-design="atlas"] .cw__stage .ca-map__hud--br { right: 14px; bottom: 12px; }
-html[data-design="atlas"] .cw__stage .ca-map__attrib {
-	background: rgba(11, 29, 36, 0.72); color: rgba(233, 240, 236, 0.72);
-	border-color: rgba(233, 240, 236, 0.14); backdrop-filter: blur(8px);
+/* When the phone's record sheet rises it covers the bottom of the band; the attribution and
+   the scale ride above it rather than being hidden behind it. */
+html[data-design="atlas"] .cw__stage .ca-map__hud--br {
+	right: calc(var(--cw-safe-right) + 12px); bottom: calc(var(--cw-safe-bottom) + var(--cw-band-lift, 0px));
 }
-html[data-design="atlas"] .cw__stage .ca-map__hud--info { top: 16px; left: 16px; }
+html[data-design="atlas"] .cw__stage .ca-map__attrib {
+	background: rgba(9, 22, 27, 0.86); color: rgba(233, 240, 236, 0.86);
+	border-color: rgba(233, 240, 236, 0.18);
+}
+html[data-design="atlas"] .cw__stage .ca-map__hud--info { top: var(--cw-safe-top); left: var(--cw-safe-left); }
 html[data-design="atlas"] .cw__stage .ca-map__info {
-	background: rgba(11, 29, 36, 0.9); color: var(--cw-text-ink);
-	border: 1px solid rgba(233, 240, 236, 0.16); backdrop-filter: blur(10px);
+	background: rgba(9, 22, 27, 0.93); color: var(--cw-text-ink);
+	border: 1px solid rgba(233, 240, 236, 0.18);
 	padding: 9px 12px; display: grid; gap: 2px;
 }
 html[data-design="atlas"] .cw__stage .ca-map__info .ca-mono { color: var(--cw-muted-ink); }
 html[data-design="atlas"] .cw__stage .ca-map__info strong { font-size: 14px; font-weight: 500; }
 
 html[data-design="atlas"] .cw__stage .maplibregl-ctrl-scale {
-	background: rgba(11, 29, 36, 0.72); color: rgba(233, 240, 236, 0.82);
-	border: 1px solid rgba(233, 240, 236, 0.2); border-top: 0;
+	background: rgba(9, 22, 27, 0.8); color: rgba(233, 240, 236, 0.9);
+	border: 1px solid rgba(233, 240, 236, 0.22); border-top: 0;
 	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.08em; padding: 1px 5px 2px;
 }
-html[data-design="atlas"] .cw__stage .maplibregl-ctrl { margin: 0 0 30px 16px; }
+/* The instrument's controls live in the safe area, not under a column. */
+html[data-design="atlas"] .cw__stage .maplibregl-ctrl-bottom-left {
+	left: var(--cw-safe-left); bottom: calc(var(--cw-safe-bottom) + var(--cw-band-lift, 0px));
+}
+html[data-design="atlas"] .cw__stage .maplibregl-ctrl { margin: 0; }
+
 html[data-design="atlas"] .cw__stage-head {
-	position: absolute; left: 16px; top: 14px; z-index: 6;
-	display: grid; gap: 3px; pointer-events: none;
+	position: absolute; left: var(--cw-safe-left); top: var(--cw-safe-top); z-index: 6;
+	display: grid; gap: 4px; justify-items: start; pointer-events: none;
+	max-width: calc(100% - var(--cw-safe-left) - var(--cw-safe-right));
 }
 html[data-design="atlas"] .cw__stage-scope {
-	justify-self: start;
-	background: rgba(11, 29, 36, 0.82); color: var(--cw-text-ink);
-	border: 1px solid rgba(233, 240, 236, 0.16); backdrop-filter: blur(10px);
-	padding: 6px 10px;
+	background: rgba(9, 22, 27, 0.86); color: var(--cw-text-ink);
+	border: 1px solid rgba(233, 240, 236, 0.2);
+	padding: 6px 10px; margin: 0;
 	font-family: var(--ca-mono); font-size: 9.5px; letter-spacing: 0.16em; text-transform: uppercase;
 }
 html[data-design="atlas"] .cw__stage-note {
+	margin: 0;
 	font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase;
-	color: rgba(18, 49, 59, 0.55); padding-left: 2px;
+	color: rgba(233, 240, 236, 0.88);
+	background: rgba(9, 22, 27, 0.72);
+	padding: 3px 7px;
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	max-width: 100%;
+}
+html[data-design="atlas"] .cw__stage-note:empty { display: none; }
+html[data-design="atlas"] .cw__stage-height {
+	margin: 0;
+	font-family: var(--ca-mono); font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase;
+	color: rgba(233, 240, 236, 0.72);
+	background: rgba(9, 22, 27, 0.6);
+	padding: 2px 7px;
 }
 
+/* Two real camera actions: back to the city, and back to the home being read. */
+html[data-design="atlas"] .cw__stage-tools {
+	position: absolute; right: var(--cw-safe-right); top: var(--cw-safe-top); z-index: 7;
+	display: flex; gap: 6px; pointer-events: none;
+}
+html[data-design="atlas"] .cw__stage-tool {
+	pointer-events: auto;
+	display: inline-flex; align-items: center; gap: 6px;
+	min-height: 30px; padding: 5px 9px;
+	border: 1px solid rgba(233, 240, 236, 0.22);
+	background: rgba(9, 22, 27, 0.82); color: var(--cw-text-ink);
+	cursor: pointer;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase;
+}
+html[data-design="atlas"] .cw__stage-tool:hover { background: var(--cw-text-ink); color: var(--cw-ink-2); border-color: var(--cw-text-ink); }
+html[data-design="atlas"] .cw__stage-tool[hidden] { display: none; }
+html[data-design="atlas"] .cw__stage-tool--home { border-color: rgba(224, 100, 74, 0.5); }
+html[data-design="atlas"] .cw__stage-tool--home span[aria-hidden] { color: var(--cw-coral); }
+
 html[data-design="atlas"] .cw__tray {
-	position: absolute; left: 16px; bottom: 14px; z-index: 7;
+	position: absolute; left: var(--cw-safe-left); bottom: calc(var(--cw-safe-bottom) + 30px); z-index: 7;
 	display: flex; align-items: center; gap: 8px;
-	max-width: calc(100% - 120px);
-	background: rgba(11, 29, 36, 0.92); border: 1px solid rgba(233, 240, 236, 0.18);
-	backdrop-filter: blur(10px); padding: 6px 8px 6px 10px;
+	max-width: calc(100% - var(--cw-safe-left) - var(--cw-safe-right));
+	background: rgba(9, 22, 27, 0.93); border: 1px solid rgba(233, 240, 236, 0.2);
+	padding: 6px 8px 6px 10px;
 }
 html[data-design="atlas"] .cw__tray[hidden] { display: none; }
 html[data-design="atlas"] .cw__tray-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -254,12 +346,22 @@ html[data-design="atlas"] .cw__tray-open .cw__num { font-size: 10px; }
 
 /* ---------- the record ---------- */
 
+/* The record is a tinted paper surface: the ground reads faintly through it, the type sits on
+   a plate strong enough to stay at 4.5:1 wherever the map happens to be underneath. */
 html[data-design="atlas"] .cw__context {
+	grid-area: 1 / 3;
+	z-index: 6;
 	position: relative; min-width: 0; min-height: 0;
 	display: flex; flex-direction: column;
-	background: var(--cw-paper);
-	border-left: 1px solid var(--cw-line);
+	overflow: hidden;
+	background: rgba(247, 249, 245, var(--cw-veil-paper));
+	border-left: 1px solid rgba(9, 22, 27, 0.16);
+	box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.6);
 	color: var(--cw-ink);
+}
+@media (prefers-contrast: more) {
+	html[data-design="atlas"] .cw__rail { background: var(--cw-ink-2); }
+	html[data-design="atlas"] .cw__context { background: var(--cw-paper); }
 }
 html[data-design="atlas"] .cw__context-scroll {
 	min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -415,23 +517,38 @@ html[data-design="atlas"] .cw__sr {
 /* ---------- tablet ---------- */
 
 @media (max-width: 1279px) {
-	html[data-design="atlas"] .cw { grid-template-columns: 320px minmax(0, 1fr) 330px; }
+	html[data-design="atlas"] .cw { --cw-rail-w: 320px; --cw-pane-w: 330px; }
+	html[data-design="atlas"] .cw__city { font-size: 30px; }
+}
+
+/* Narrower than this, the two columns would leave a corridor instead of a ground: the panels
+   give width back explicitly rather than the map being squeezed to nothing. */
+@media (max-width: 1149px) {
+	html[data-design="atlas"] .cw { --cw-rail-w: 286px; --cw-pane-w: 300px; }
+	html[data-design="atlas"] .cw__city { font-size: 28px; }
+	html[data-design="atlas"] .cw__row-link { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+	html[data-design="atlas"] .cw__subject-name { font-size: 24px; }
+	html[data-design="atlas"] .cw__rail-foot { font-size: 8px; letter-spacing: 0.08em; padding: 9px 16px; }
 }
 
 /* ---------- phone ---------- */
 
 @media (max-width: 1023px) {
 	html[data-design="atlas"] .cw {
-		display: flex; flex-direction: column; height: auto; min-height: 0;
+		display: flex; flex-direction: column;
+		height: auto; min-height: 0; overflow: visible;
+		/* The band is the whole width; the panels are the feed and the sheet, not columns. */
+		--cw-safe-left: 10px; --cw-safe-right: 10px; --cw-safe-top: 10px; --cw-safe-bottom: 10px;
 	}
 	/* The ground stays in view above the homes: the map is the band, the rail is the feed.
 	   DOM order keeps the rail first for reading order; the band is placed visually above it. */
 	html[data-design="atlas"] .cw__stage {
+		grid-area: auto;
 		order: -1;
 		position: sticky; top: 59px; z-index: 5;
 		height: 44svh; min-height: 260px; max-height: 420px;
 	}
-	html[data-design="atlas"] .cw__rail { border-right: 0; background: var(--cw-ink); }
+	html[data-design="atlas"] .cw__rail { grid-area: auto; border-right: 0; background: var(--cw-ink); }
 	html[data-design="atlas"] .cw__rail-scroll { overflow: visible; }
 	html[data-design="atlas"] .cw__rail-foot { margin-top: 0; }
 	html[data-design="atlas"] .cw__scope { padding: 16px 16px 12px; }
@@ -443,9 +560,11 @@ html[data-design="atlas"] .cw__sr {
 	html[data-design="atlas"] .cw__row-compare { opacity: 1; width: 30px; height: 30px; }
 	html[data-design="atlas"] .cw__row-name { font-size: 15px; }
 
+	/* The sheet leaves the band in view while a home is read: the subject stays above it. */
 	html[data-design="atlas"] .cw__context {
+		grid-area: auto;
 		position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-		max-height: 86svh; height: auto;
+		max-height: calc(100svh - 59px - 32svh); height: auto;
 		transform: translateY(102%); transition: transform 0.32s var(--ca-ease);
 		box-shadow: 0 -18px 40px rgba(9, 22, 27, 0.28);
 		border-left: 0; border-top: 1px solid var(--cw-line);
@@ -453,8 +572,21 @@ html[data-design="atlas"] .cw__sr {
 	html[data-design="atlas"] .cw__context.is-open { transform: translateY(0); }
 	html[data-design="atlas"] .cw__sheet-close { display: grid; }
 	html[data-design="atlas"] .cw__hero { aspect-ratio: 16 / 9; }
-	html[data-design="atlas"] .cw__stage-note { display: none; }
-	html[data-design="atlas"] .cw__tray { left: 10px; right: 68px; max-width: none; bottom: 10px; }
+	html[data-design="atlas"] .cw__stage-note,
+	html[data-design="atlas"] .cw__stage-height { display: none; }
+	/* The band's own controls stay clear of the attribution, which owns the bottom right. */
+	html[data-design="atlas"] .cw__stage-tools { top: var(--cw-safe-top); bottom: auto; right: var(--cw-safe-right); }
+	/* Over the feed, a translucent record would be text on text: the sheet is opaque here. */
+	html[data-design="atlas"] .cw__context { background: var(--cw-paper); }
+	html[data-design="atlas"] .cw__stage::before,
+	html[data-design="atlas"] .cw__stage::after { display: none; }
+	html[data-design="atlas"] .cw__tray { left: var(--cw-safe-left); right: auto; max-width: calc(100% - 20px); bottom: calc(var(--cw-safe-bottom) + var(--cw-band-lift, 0px)); }
+}
+
+/* Short landscape: the sheet leaves the band its share, and the hero stops eating the sheet. */
+@media (max-width: 1023px) and (max-height: 520px) {
+	html[data-design="atlas"] .cw__hero { aspect-ratio: 3 / 1; }
+	html[data-design="atlas"] .cw__context { max-height: calc(100svh - 59px - 36svh); }
 }
 
 @media (prefers-reduced-motion: reduce) {
