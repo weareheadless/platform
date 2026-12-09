@@ -23,6 +23,7 @@ export function IntakeChat({
   notice?: string;
 }) {
   const ready = profile.status === "ready" && Boolean(profile.brief);
+  const answered = messages.some((message) => message.role === "owner");
   const briefFacts = (
     <dl>
       <dt>Business</dt>
@@ -42,7 +43,7 @@ export function IntakeChat({
     <section className="start intake">
       <header className="intake-heading">
         <h1 className="start-title">Tell me about your business</h1>
-        <p className="start-lead">Your answers shape the site and are saved as you go.</p>
+        <p className="start-lead">Your answers shape the site and are saved as you go. Answer a line at a time, or paste everything at once — I&apos;ll read it and ask only what&apos;s missing.</p>
       </header>
       {notice === "free-limit" ? (
         <p className="heads-up">
@@ -59,7 +60,7 @@ export function IntakeChat({
           ))}
         </ol>
         <ChatForm action={intakeReplyAction.bind(null, customerId)} placeholder="Type your answer…" />
-        {!ready ? (
+        {!ready && answered ? (
           <form action={intakeFinishAction.bind(null, customerId)} className="intake-finish">
             <button type="submit" className="btn btn-quiet">
               That&apos;s everything — show me what you understood

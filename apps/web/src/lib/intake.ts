@@ -15,6 +15,30 @@ import type { BusinessProfile, IntakeMessage } from "./profile";
 
 export type Topic = { id: string; ask: string; covers: string };
 
+/**
+ * How much of one message the intake keeps.
+ *
+ * An owner who pastes their whole business at once is doing the most useful thing the intake can
+ * get, so the limit is far above anything a real answer runs to. What is never done is cutting
+ * silence: past this the first part is kept and the reply asks for the rest.
+ */
+export const MESSAGE_LIMIT = 20_000;
+
+/** An answer this long is a dump of the business, not one reply to one question. */
+export function isDump(text: string): boolean {
+  const body = text.trim();
+  return body.length >= 400 || body.split("\n").filter((line) => line.trim()).length >= 3;
+}
+
+/** Said when the owner asks for the record but has not told us anything yet. */
+export const NOTHING_YET =
+  "I haven't got anything from you yet. Tell me in a line what the business is called and what it does — or paste it all at once, and I'll take it from there.";
+
+/** Said after a message longer than the intake keeps, so nothing is dropped in silence. */
+export function tooLongNote(kept: number): string {
+  return `That was longer than I keep in one message, so I've taken the first ${kept.toLocaleString("en")} characters. Send the rest in another message and I'll add it.`;
+}
+
 /** What the intake must find out, in the order it makes a conversation. */
 export const INTAKE_TOPICS: Topic[] = [
   { id: "what", ask: "What the business is called and what it does, in their own words", covers: "name, brief" },
@@ -133,6 +157,36 @@ export type ExtractedProfile = {
   brief: string | null;
 };
 
+/**
+ * What the record becomes, given what the model read and what the owner wrote.
+ *
+ * Two rules keep this honest. The owner's own words are always a sufficient brief, so a model that
+ * returns nothing — or nothing useful — costs the owner nothing. And the brief is never empty, so
+ * a record marked ready is always one a site can be built from.
+ */
+export function recordFrom(extracted: ExtractedProfile | null, said: string): {
+  patch: Partial<ExtractedProfile>;
+  brief: string;
+} {
+  const brief = (extracted?.brief ?? "").trim() || said.trim().slice(0, 4000);
+  if (!extracted) return { patch: {}, brief };
+  return {
+    patch: {
+      name: extracted.name,
+      language: extracted.language,
+      audience: extracted.audience,
+      market: extracted.market,
+      brand_voice: extracted.brand_voice,
+      services: extracted.services,
+      topics: extracted.topics,
+      goals: extracted.goals,
+      competitors: extracted.competitors,
+      facts: extracted.facts,
+    },
+    brief,
+  };
+}
+
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : [];
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -161,12 +215,14 @@ async function extractOnce(messages: IntakeMessage[], terse: boolean): Promise<E
         { role: "system", content: terse ? `${EXTRACT_SYSTEM}\n\nKeep the brief to two sentences. JSON only.` : EXTRACT_SYSTEM },
         { role: "user", content: `The conversation:\n${TRANSCRIPT(messages)}` },
       ],
-      max_tokens: 4000,
+      max_tokens: 6000,
     });
     const content = (answer.message.content ?? "").trim();
     const parsed = parseJson<Record<string, unknown>>(content);
     if (!parsed) {
-      console.error(`[intake] extraction returned no JSON (${content.length} chars): ${content.slice(0, 200)}`);
+      console.error(
+        `[intake] extraction returned no JSON (${content.length} chars, finish=${answer.finishReason ?? "?"}): ${content.slice(0, 200)}`,
+      );
       return null;
     }
     return {

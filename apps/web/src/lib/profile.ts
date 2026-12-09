@@ -304,7 +304,7 @@ export async function addIntakeMessage(
   const id = crypto.randomUUID();
   await database
     .prepare("INSERT INTO intake_messages (id, profile_id, role, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5)")
-    .bind(id, profileId, role, body.slice(0, 4000), nowIso())
+    .bind(id, profileId, role, body.slice(0, 20_000), nowIso())
     .run();
   return { id, role, body, created_at: nowIso() };
 }
