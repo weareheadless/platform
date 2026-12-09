@@ -1,5 +1,11 @@
 # Atlas — immersive workspace implementation handoff
 
+> For the next neighbourhood-first experience revision, use
+> [ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md](ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md).
+> It supersedes this document's conflicting remaining-work recommendations and adds
+> explicit useful-map performance, interaction, visual and release validation gates.
+> The state references below are historical; verify the checkout before relying on them.
+
 ## 1. Assignment: restore immersion without losing speed
 
 Continue the existing `/explore` workspace. Do not build another dashboard or start the
