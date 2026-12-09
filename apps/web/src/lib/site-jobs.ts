@@ -22,6 +22,19 @@ import { firstBuildTurn } from "./webmaster";
 
 export type SiteJob = { kind: "site-create"; siteId: string } | { kind: "first-build"; siteId: string; author: string };
 
+/**
+ * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
+ * an unknown kind must be rejected — never fall through to a site build.
+ */
+export function isSiteJobMessage(body: unknown): body is SiteJob {
+  if (!body || typeof body !== "object") return false;
+  const value = body as Record<string, unknown>;
+  if (typeof value.siteId !== "string" || !value.siteId) return false;
+  if (value.kind === "site-create") return true;
+  if (value.kind === "first-build") return typeof value.author === "string" && Boolean(value.author);
+  return false;
+}
+
 type QueueBinding = { send(body: SiteJob): Promise<unknown> };
 
 /** Send one job, or — with no queue configured — do it now. */

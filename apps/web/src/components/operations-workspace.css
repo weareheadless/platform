@@ -133,3 +133,12 @@
   .ops-detail-grid .ops-table tbody td:nth-child(4)::before { content:"Live check"; }
   .ops-detail-grid .ops-table a { overflow-wrap:anywhere; word-break:break-word; }
 }
+
+/* The jobs screens: one action line and a small panel, in the same material as the rest. */
+.ops-action-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:14px 0 6px; }
+.ops-action-row form { margin:0; }
+.ops-action-row button,.ops-facts button { min-height:42px; border:1px solid var(--ops-line); border-radius:9px; padding:0 14px; background:#171c25; color:inherit; font:inherit; cursor:pointer; }
+.ops-action-row .ops-primary,.ops-facts .ops-primary { border:0; background:#d9f1f6; color:#10151a; font-weight:650; }
+.ops-facts > h2 { margin:0 0 6px; font-size:1.08rem; }
+.ops-facts > h3 { margin:12px 0 4px; font-size:1rem; }
+.ops-facts pre { overflow:auto; max-width:100%; padding:12px; border-radius:9px; background:#171c25; font-size:.8rem; }

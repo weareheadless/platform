@@ -1,0 +1,1519 @@
+/**
+ * Content jobs: the durable request, one claimable occurrence, and one resumable executor.
+ *
+ * A job is the owner's request ("make this article now", "every Monday"). A run is one
+ * occurrence that tried to perform it. The distinction is kept in the data, not in two screens:
+ * retrying a run resumes the same occurrence, and asking again is a new occurrence.
+ *
+ * The executor never starts a second generation for one occurrence. The generation key is
+ * derived from (job, definition revision, occurrence) and persisted before Editorial is called,
+ * so a crash after submission reconciles with the same key. Every returned identifier is
+ * persisted before the stage advances, and every stage update is fenced by the lease owner.
+ *
+ * Generation, a saved draft and a live publication are three separate facts. A draft is
+ * projected into the existing content ledger; delivery happens only for a publish-authorised
+ * job whose frozen artifact was approved and assessed, through the destination adapter.
+ *
+ * The provider and Editorial clients are injected. This slice wires no real calls: with no
+ * adapter registered a job holds at `destination_setup_required`, which is honest, not a mock.
+ */
+import { all, first } from "./db";
+import type { D1Database, D1Value } from "./d1";
+import {
+  CONTENT_KINDS,
+  destinationAuthorised,
+  type ContentKind,
+  type DestinationAdapter,
+  type DestinationArtifact,
+  type DestinationCapabilities,
+  type DestinationTarget,
+} from "./content-destinations";
+import {
+  DUE_LATENESS_MS,
+  SCHEDULE_KINDS,
+  ScheduleError,
+  isoInstant,
+  isTimezone,
+  nextOccurrence,
+  nextOccurrenceAt,
+  parseCron,
+  type ContentSchedule,
+  type ScheduleKind,
+} from "./content-job-schedule";
+import { readProfile } from "./profile";
+
+export { CONTENT_KINDS, type ContentKind } from "./content-destinations";
+
+// --- Stored shapes ---------------------------------------------------------------------------
+
+export type JobState = "active" | "paused" | "archived";
+export type DeliveryAuthority = "draft" | "publish";
+
+export type ContentTarget = {
+  collection: string | null;
+  entryId: string | null;
+  baseRevision: string | null;
+};
+
+export type ContentJob = {
+  id: string;
+  customerId: string;
+  contentKind: ContentKind;
+  instruction: string;
+  subject: string | null;
+  locales: string[];
+  destinationRef: string;
+  target: ContentTarget | null;
+  schedule: ContentSchedule;
+  nextDueAt: string | null;
+  delivery: DeliveryAuthority;
+  state: JobState;
+  revision: number;
+  missedSlots: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ContentJobRun = {
+  id: string;
+  jobId: string;
+  definitionRevision: number;
+  definitionJson: string;
+  occurrenceKey: string;
+  trigger: "manual" | "schedule";
+  stage: string;
+  outcome: "running" | "succeeded" | "held" | "failed" | "missed" | "delivery_unknown";
+  reasonCode: string | null;
+  reasonDetail: string | null;
+  leaseOwner: string | null;
+  leaseExpiresAt: string | null;
+  attempt: number;
+  contextRevision: number | null;
+  generationKey: string;
+  providerManifestId: string | null;
+  providerManifestHash: string | null;
+  editorialPostId: string | null;
+  artifactHash: string | null;
+  assessment: "verified" | "unassessed" | "held" | null;
+  localeOutputsJson: string | null;
+  approvalHash: string | null;
+  approvalActor: string | null;
+  deliveryOperationKey: string | null;
+  externalEntryId: string | null;
+  externalRevision: string | null;
+  deliveryReceipt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+};
+
+/** The frozen definition an execution works from. A later edit cannot rewrite it. */
+export type FrozenDefinition = {
+  jobId: string;
+  customerId: string;
+  definitionRevision: number;
+  contentKind: ContentKind;
+  instruction: string;
+  subject: string | null;
+  locales: string[];
+  destinationRef: string;
+  target: ContentTarget | null;
+  delivery: DeliveryAuthority;
+  schedule: ContentSchedule;
+};
+
+export class ContentJobError extends Error {
+  constructor(readonly code: string, message?: string) {
+    super(message ?? code);
+  }
+}
+
+// --- The injected boundaries -----------------------------------------------------------------
+
+export type EvidenceManifest = { id: string; hash: string; itemCount: number };
+
+export type ManifestResult =
+  | { state: "ok"; manifest: EvidenceManifest }
+  | { state: "gap"; code: string; detail?: string }
+  | { state: "failed"; code: string; detail?: string };
+
+/** The evidence provider's short submit/read calls. No paid research is started implicitly. */
+export interface EvidenceProviderClient {
+  compose(input: {
+    jobId: string;
+    definitionRevision: number;
+    occurrenceKey: string;
+    contentKind: ContentKind;
+    subject: string | null;
+    instruction: string;
+    locales: string[];
+    contextRevision: number | null;
+  }): Promise<ManifestResult>;
+}
+
+export type EditorialOutput = { locale: string; title: string; body: string };
+
+export type EditorialGeneration =
+  | { state: "running"; postId: string | null }
+  | {
+      state: "ready";
+      postId: string;
+      artifactHash: string;
+      assessment: "verified" | "unassessed" | "held";
+      outputs: EditorialOutput[];
+      code?: string;
+      detail?: string;
+    }
+  | { state: "held"; postId: string | null; code: string; detail?: string }
+  | { state: "failed"; postId: string | null; code: string; detail?: string };
+
+/** Editorial's typed contract, called with one stable key per occurrence. */
+export interface EditorialClient {
+  submit(input: {
+    generationKey: string;
+    contentKind: ContentKind;
+    instruction: string;
+    subject: string | null;
+    locales: string[];
+    manifest: EvidenceManifest;
+    target: DestinationTarget;
+  }): Promise<EditorialGeneration>;
+  observe(input: { generationKey: string; postId: string | null }): Promise<EditorialGeneration>;
+}
+
+export type ContentJobDeps = {
+  /** Resolve a destination this customer may use. Null is a visible setup hold, never a guess. */
+  destinationFor(customerId: string, target: DestinationTarget): Promise<DestinationAdapter | null>;
+  provider: EvidenceProviderClient;
+  editorial: EditorialClient;
+  /** Diagnostics only: tests inject a crash after a persisted boundary; production passes nothing. */
+  afterStage?: (stage: string, run: ContentJobRun) => void | Promise<void>;
+};
+
+export type ContentJobExecution =
+  | { state: "succeeded" | "held" | "failed" | "missed" | "delivery_unknown"; run: ContentJobRun }
+  | { state: "running"; run: ContentJobRun }
+  | { state: "not_running"; run: ContentJobRun | null }
+  | { state: "lease_lost"; run: ContentJobRun | null };
+
+// --- Reading jobs ----------------------------------------------------------------------------
+
+const JOB_COLUMNS = `j.id, j.customer_id AS customerId, j.content_kind AS contentKind, j.instruction, j.subject,
+  j.locales_json AS localesJson, j.destination_ref AS destinationRef, j.target_json AS targetJson,
+  j.schedule_kind AS scheduleKind, j.cron, j.once_at AS onceAt, j.timezone, j.next_due_at AS nextDueAt,
+  j.delivery, j.state, j.revision, j.missed_slots AS missedSlots, j.created_by AS createdBy,
+  j.created_at AS createdAt, j.updated_at AS updatedAt`;
+
+const RUN_COLUMNS = `id, job_id AS jobId, definition_revision AS definitionRevision,
+  definition_json AS definitionJson, occurrence_key AS occurrenceKey, trigger, stage, outcome,
+  reason_code AS reasonCode, reason_detail AS reasonDetail, lease_owner AS leaseOwner,
+  lease_expires_at AS leaseExpiresAt, attempt, context_revision AS contextRevision,
+  generation_key AS generationKey, provider_manifest_id AS providerManifestId,
+  provider_manifest_hash AS providerManifestHash, editorial_post_id AS editorialPostId,
+  artifact_hash AS artifactHash, assessment, locale_outputs_json AS localeOutputsJson,
+  approval_hash AS approvalHash, approval_actor AS approvalActor,
+  delivery_operation_key AS deliveryOperationKey, external_entry_id AS externalEntryId,
+  external_revision AS externalRevision, delivery_receipt AS deliveryReceipt,
+  created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt`;
+
+type JobRow = Omit<ContentJob, "locales" | "target" | "schedule"> & {
+  localesJson: string;
+  targetJson: string | null;
+  scheduleKind: ScheduleKind;
+  cron: string | null;
+  onceAt: string | null;
+  timezone: string;
+};
+
+function parseJson<T>(value: string | null, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function jobFromRow(row: JobRow): ContentJob {
+  return {
+    id: row.id,
+    customerId: row.customerId,
+    contentKind: row.contentKind,
+    instruction: row.instruction,
+    subject: row.subject,
+    locales: parseJson<string[]>(row.localesJson, []),
+    destinationRef: row.destinationRef,
+    target: parseJson<ContentTarget | null>(row.targetJson, null),
+    schedule: { kind: row.scheduleKind, timezone: row.timezone, cron: row.cron, onceAt: row.onceAt },
+    nextDueAt: row.nextDueAt,
+    delivery: row.delivery,
+    state: row.state,
+    revision: row.revision,
+    missedSlots: row.missedSlots,
+    createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export async function readContentJob(database: D1Database, customerId: string | null, jobId: string): Promise<ContentJob | null> {
+  const statement = customerId === null
+    ? database.prepare(`SELECT ${JOB_COLUMNS} FROM content_jobs j WHERE j.id = ?1`).bind(jobId)
+    : database.prepare(`SELECT ${JOB_COLUMNS} FROM content_jobs j WHERE j.id = ?1 AND j.customer_id = ?2`).bind(jobId, customerId);
+  const row = await first<JobRow>(statement);
+  return row ? jobFromRow(row) : null;
+}
+
+export async function readContentJobRun(database: D1Database, executionId: string): Promise<ContentJobRun | null> {
+  const row = await first<ContentJobRun>(database.prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE id = ?1`).bind(executionId));
+  return row ?? null;
+}
+
+export async function readContentJobRunForCustomer(
+  database: D1Database,
+  customerId: string | null,
+  jobId: string,
+  runId: string,
+): Promise<ContentJobRun | null> {
+  const run = await readContentJobRun(database, runId);
+  if (!run || run.jobId !== jobId) return null;
+  const job = await readContentJob(database, customerId, jobId);
+  return job ? run : null;
+}
+
+/** Every attempt of one job, newest first. A job's history survives a schedule edit. */
+export async function readContentJobRuns(
+  database: D1Database,
+  jobId: string,
+  options: { limit: number; offset?: number },
+): Promise<ContentJobRun[]> {
+  return all<ContentJobRun>(
+    database
+      .prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE job_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3`)
+      .bind(jobId, options.limit, options.offset ?? 0),
+  );
+}
+
+export async function countContentJobRuns(database: D1Database, jobId: string): Promise<number> {
+  const row = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM content_job_runs WHERE job_id = ?1").bind(jobId));
+  return row?.n ?? 0;
+}
+
+export type ContentJobListItem = ContentJob & {
+  latestOutcome: ContentJobRun["outcome"] | null;
+  latestStage: string | null;
+  latestReasonCode: string | null;
+  latestAt: string | null;
+};
+
+export type ContentJobFilter = {
+  customerId: string | null;
+  contentKind?: ContentKind | null;
+  state?: JobState | null;
+};
+
+function jobWhere(filter: ContentJobFilter): { sql: string; params: D1Value[] } {
+  const clauses: string[] = [];
+  const params: D1Value[] = [];
+  if (filter.customerId !== null) {
+    params.push(filter.customerId);
+    clauses.push(`j.customer_id = ?${params.length}`);
+  }
+  if (filter.contentKind) {
+    params.push(filter.contentKind);
+    clauses.push(`j.content_kind = ?${params.length}`);
+  }
+  if (filter.state) {
+    params.push(filter.state);
+    clauses.push(`j.state = ?${params.length}`);
+  }
+  return { sql: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", params };
+}
+
+export async function listContentJobs(
+  database: D1Database,
+  filter: ContentJobFilter & { limit: number; offset?: number },
+): Promise<ContentJobListItem[]> {
+  const { sql, params } = jobWhere(filter);
+  params.push(filter.limit, filter.offset ?? 0);
+  const rows = await all<JobRow & { latestOutcome: ContentJobRun["outcome"] | null; latestStage: string | null; latestReasonCode: string | null; latestAt: string | null }>(
+    database
+      .prepare(
+        `SELECT ${JOB_COLUMNS},
+                r.outcome AS latestOutcome, r.stage AS latestStage,
+                r.reason_code AS latestReasonCode, r.created_at AS latestAt
+           FROM content_jobs j
+           LEFT JOIN content_job_runs r ON r.id = (
+             SELECT id FROM content_job_runs WHERE job_id = j.id ORDER BY created_at DESC, id DESC LIMIT 1
+           )
+           ${sql}
+          ORDER BY COALESCE(j.next_due_at, j.created_at) DESC
+          LIMIT ?${params.length - 1} OFFSET ?${params.length}`,
+      )
+      .bind(...params),
+  );
+  return rows.map((row) => ({
+    ...jobFromRow(row),
+    latestOutcome: row.latestOutcome,
+    latestStage: row.latestStage,
+    latestReasonCode: row.latestReasonCode,
+    latestAt: row.latestAt,
+  }));
+}
+
+export async function countContentJobs(
+  database: D1Database,
+  filter: ContentJobFilter,
+): Promise<{ total: number; byKind: Record<string, number>; byState: Record<string, number> }> {
+  const { sql, params } = jobWhere(filter);
+  const rows = await all<{ contentKind: string; state: string; n: number }>(
+    database
+      .prepare(`SELECT j.content_kind AS contentKind, j.state AS state, COUNT(*) AS n FROM content_jobs j ${sql} GROUP BY j.content_kind, j.state`)
+      .bind(...params),
+  );
+  const byKind: Record<string, number> = {};
+  const byState: Record<string, number> = {};
+  let total = 0;
+  for (const row of rows) {
+    byKind[row.contentKind] = (byKind[row.contentKind] ?? 0) + row.n;
+    byState[row.state] = (byState[row.state] ?? 0) + row.n;
+    total += row.n;
+  }
+  return { total, byKind, byState };
+}
+
+// --- Creating and validating -----------------------------------------------------------------
+
+export type CreateContentJobInput = {
+  customerId: string;
+  contentKind: ContentKind;
+  instruction: string;
+  subject?: string | null;
+  locales?: string[];
+  destinationRef: string;
+  target?: Partial<ContentTarget> | null;
+  schedule?: Partial<ContentSchedule> | null;
+  delivery?: DeliveryAuthority;
+  createdBy: string;
+};
+
+const MAX_INSTRUCTION = 4_000;
+const MAX_LOCALES = 8;
+
+function text(value: unknown, max: number, field: string): string {
+  const cleaned = String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  if (!cleaned) throw new ContentJobError(`invalid_${field}`, `${field} is required`);
+  return cleaned;
+}
+
+function optionalText(value: unknown, max: number): string | null {
+  if (value === null || value === undefined) return null;
+  const cleaned = String(value).replace(/\s+/g, " ").trim().slice(0, max);
+  return cleaned || null;
+}
+
+export function validateLocales(values: unknown): string[] {
+  const input = Array.isArray(values) ? values.map(String) : values === undefined ? [] : [String(values)];
+  if (!input.length) return ["en"];
+  if (input.length > MAX_LOCALES) throw new ContentJobError("too_many_locales", `at most ${MAX_LOCALES} locales`);
+  const canonical: string[] = [];
+  for (const value of input) {
+    let resolved: string;
+    try {
+      resolved = Intl.getCanonicalLocales(value.trim())[0] ?? "";
+    } catch {
+      throw new ContentJobError("invalid_locale", `${value} is not a language tag`);
+    }
+    if (!resolved) throw new ContentJobError("invalid_locale", `${value} is not a language tag`);
+    if (!canonical.includes(resolved)) canonical.push(resolved);
+  }
+  return canonical;
+}
+
+export function normalizeTarget(value: Partial<ContentTarget> | null | undefined): ContentTarget | null {
+  if (!value) return null;
+  const collection = optionalText(value.collection, 120);
+  const entryId = optionalText(value.entryId, 200);
+  const baseRevision = optionalText(value.baseRevision, 200);
+  if (!collection && !entryId && !baseRevision) return null;
+  if (entryId && !collection) throw new ContentJobError("invalid_target", "an existing entry needs its collection");
+  return { collection, entryId, baseRevision };
+}
+
+export function normalizeSchedule(input: Partial<ContentSchedule> | null | undefined, nowMs: number): { schedule: ContentSchedule; nextDueAt: string | null } {
+  const kind = (input?.kind ?? "manual") as ScheduleKind;
+  if (!SCHEDULE_KINDS.includes(kind)) throw new ContentJobError("invalid_schedule", `unknown schedule kind ${String(kind)}`);
+  const timezone = String(input?.timezone ?? "UTC").trim();
+  if (!isTimezone(timezone)) throw new ContentJobError("invalid_timezone", `${timezone} is not a timezone name`);
+  const cron = optionalText(input?.cron, 120);
+  const onceAt = optionalText(input?.onceAt, 40);
+  if (kind === "manual") {
+    if (cron || onceAt) throw new ContentJobError("invalid_schedule", "a manual job has no due time");
+    return { schedule: { kind, timezone, cron: null, onceAt: null }, nextDueAt: null };
+  }
+  if (kind === "once") {
+    if (cron) throw new ContentJobError("invalid_schedule", "a once job has no recurring expression");
+    const at = Date.parse(onceAt ?? "");
+    if (!onceAt || Number.isNaN(at)) throw new ContentJobError("invalid_schedule", "a once job needs a date and time");
+    if (at < nowMs - 60_000) throw new ContentJobError("schedule_in_past", "that time has already passed");
+    return { schedule: { kind, timezone, cron: null, onceAt: isoInstant(at) }, nextDueAt: isoInstant(at) };
+  }
+  if (!cron) throw new ContentJobError("invalid_schedule", "a recurring job needs a five-field expression");
+  if (onceAt) throw new ContentJobError("invalid_schedule", "a recurring job has no single date");
+  try {
+    parseCron(cron);
+  } catch (error) {
+    if (error instanceof ScheduleError) throw new ContentJobError("invalid_schedule", error.message);
+    throw error;
+  }
+  const schedule: ContentSchedule = { kind, timezone, cron, onceAt: null };
+  const next = nextOccurrence(schedule, isoInstant(nowMs));
+  if (!next) throw new ContentJobError("schedule_no_future_occurrence", "the expression has no future occurrence");
+  return { schedule, nextDueAt: next };
+}
+
+async function generationKeyFor(jobId: string, revision: number, occurrenceKey: string): Promise<string> {
+  const text = `content-job|${jobId}|${revision}|${occurrenceKey}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createContentJob(
+  database: D1Database,
+  input: CreateContentJobInput,
+  nowMs: number = Date.now(),
+): Promise<ContentJob> {
+  const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(input.customerId));
+  if (!customer) throw new ContentJobError("unknown_customer", "that account does not exist");
+  if (!CONTENT_KINDS.includes(input.contentKind)) throw new ContentJobError("invalid_content_kind", "that content kind is not supported");
+  const instruction = text(input.instruction, MAX_INSTRUCTION, "instruction");
+  const subject = optionalText(input.subject, 300);
+  const locales = validateLocales(input.locales);
+  const destinationRef = text(input.destinationRef, 200, "destination");
+  const target = normalizeTarget(input.target);
+  if (input.contentKind === "collection_entry" && !target?.collection) {
+    throw new ContentJobError("invalid_target", "a collection entry needs its collection");
+  }
+  const delivery = input.delivery ?? "draft";
+  if (delivery !== "draft" && delivery !== "publish") throw new ContentJobError("invalid_authority", "delivery must be draft or publish");
+  const { schedule, nextDueAt } = normalizeSchedule(input.schedule, nowMs);
+  if (!(await destinationAuthorised(database, input.customerId, destinationRef))) {
+    throw new ContentJobError("destination_not_mapped", "that destination is not mapped to this account");
+  }
+  const id = crypto.randomUUID();
+  const now = isoInstant(nowMs);
+  await database
+    .prepare(
+      `INSERT INTO content_jobs (id, customer_id, content_kind, instruction, subject, locales_json,
+         destination_ref, target_json, schedule_kind, cron, once_at, timezone, next_due_at, delivery,
+         state, revision, created_by, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'active', 1, ?15, ?16, ?16)`,
+    )
+    .bind(
+      id,
+      input.customerId,
+      input.contentKind,
+      instruction,
+      subject,
+      JSON.stringify(locales),
+      destinationRef,
+      target ? JSON.stringify(target) : null,
+      schedule.kind,
+      schedule.cron,
+      schedule.onceAt,
+      schedule.timezone,
+      nextDueAt,
+      delivery,
+      input.createdBy,
+      now,
+    )
+    .run();
+  return (await readContentJob(database, input.customerId, id))!;
+}
+
+// --- Claiming an occurrence ------------------------------------------------------------------
+
+const LEASE_MS = 10 * 60_000;
+const DUE_BATCH = 20;
+const RECOVERY_BATCH = 10;
+const MAX_ATTEMPTS = 5;
+
+const RUN_INSERT = `INSERT OR IGNORE INTO content_job_runs
+  (id, job_id, definition_revision, definition_json, occurrence_key, trigger, stage, outcome,
+   reason_code, lease_owner, lease_expires_at, attempt, generation_key, created_at, updated_at)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'claimed', ?7, ?8, ?9, ?10, 1, ?11, ?12, ?12)`;
+
+export function frozenDefinition(job: ContentJob): FrozenDefinition {
+  return {
+    jobId: job.id,
+    customerId: job.customerId,
+    definitionRevision: job.revision,
+    contentKind: job.contentKind,
+    instruction: job.instruction,
+    subject: job.subject,
+    locales: job.locales,
+    destinationRef: job.destinationRef,
+    target: job.target,
+    delivery: job.delivery,
+    schedule: job.schedule,
+  };
+}
+
+async function insertExecution(
+  database: D1Database,
+  job: ContentJob,
+  occurrenceKey: string,
+  trigger: "manual" | "schedule",
+  leaseOwner: string | null,
+  nowMs: number,
+  outcome: "running" | "missed" | "held" = "running",
+  reasonCode: string | null = null,
+): Promise<{ run: ContentJobRun; created: boolean }> {
+  const id = crypto.randomUUID();
+  const now = isoInstant(nowMs);
+  const generationKey = await generationKeyFor(job.id, job.revision, occurrenceKey);
+  const result = await database
+    .prepare(RUN_INSERT)
+    .bind(
+      id,
+      job.id,
+      job.revision,
+      JSON.stringify(frozenDefinition(job)),
+      occurrenceKey,
+      trigger,
+      outcome,
+      reasonCode,
+      leaseOwner,
+      leaseOwner ? isoInstant(nowMs + LEASE_MS) : null,
+      generationKey,
+      now,
+    )
+    .run();
+  const row = await first<ContentJobRun>(
+    database
+      .prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE job_id = ?1 AND definition_revision = ?2 AND occurrence_key = ?3`)
+      .bind(job.id, job.revision, occurrenceKey),
+  );
+  if (!row) throw new ContentJobError("claim_failed", "the occurrence could not be read back");
+  if (outcome !== "running") {
+    await database.prepare("UPDATE content_job_runs SET finished_at = ?2 WHERE id = ?1 AND outcome = ?3 AND finished_at IS NULL").bind(row.id, now, outcome).run();
+    row.finishedAt = now;
+  }
+  return { run: row, created: (result.meta.changes ?? 0) > 0 };
+}
+
+/**
+ * Claim "Run now". With a request id the same submission is one occurrence. Without one, a
+ * second click while an execution is still running returns that execution; it never starts a
+ * parallel generation. After it finishes, a click is a new explicit occurrence.
+ */
+export async function claimManualOccurrence(
+  database: D1Database,
+  customerId: string,
+  jobId: string,
+  options: { requestId?: string | null; owner?: string; now?: number } = {},
+): Promise<{ job: ContentJob; run: ContentJobRun; created: boolean } | null> {
+  const job = await readContentJob(database, customerId, jobId);
+  if (!job) return null;
+  const nowMs = options.now ?? Date.now();
+  const now = isoInstant(nowMs);
+  const owner = options.owner ?? `manual:${crypto.randomUUID()}`;
+  const requestId = options.requestId?.trim() || null;
+  if (!requestId) {
+    const active = await first<ContentJobRun>(
+      database
+        .prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE job_id = ?1 AND outcome = 'running' AND lease_expires_at > ?2 ORDER BY created_at DESC LIMIT 1`)
+        .bind(job.id, now),
+    );
+    if (active) return { job, run: active, created: false };
+  }
+  const occurrenceKey = `manual:${requestId ?? now}`;
+  const inserted = await insertExecution(database, job, occurrenceKey, "manual", owner, nowMs);
+  return { job, run: inserted.run, created: inserted.created };
+}
+
+export type DueClaim = { job: ContentJob; run: ContentJobRun; leaseOwner: string };
+
+/**
+ * A held execution that a person must resolve before the same work is worth paying for again.
+ * A weekly job that keeps failing on the same missing fact would otherwise buy the same blocker
+ * every week.
+ */
+const BLOCKING_HOLDS = new Set([
+  "owner_facts_missing",
+  "owner_facts_unconfirmed",
+  "evidence_gap",
+  "evidence_empty",
+  "destination_setup_required",
+  "destination_schema_unsupported",
+  "destination_draft_unsupported",
+  "destination_publish_unsupported",
+  "destination_revision_conflict",
+  "artifact_unassessed",
+  "artifact_held",
+  "approval_required",
+  "approval_stale",
+  "blocked_by_open_hold",
+]);
+
+async function openHold(database: D1Database, jobId: string): Promise<string | null> {
+  const latest = await first<{ outcome: string; reason_code: string | null }>(
+    database
+      .prepare("SELECT outcome, reason_code FROM content_job_runs WHERE job_id = ?1 AND outcome != 'missed' ORDER BY created_at DESC, id DESC LIMIT 1")
+      .bind(jobId),
+  );
+  return latest?.outcome === "held" && latest.reason_code && BLOCKING_HOLDS.has(latest.reason_code) ? latest.reason_code : null;
+}
+
+/**
+ * One bounded due scan. Each due slot is claimed once; a slot older than the lateness window is
+ * recorded as missed and the next future occurrence is scheduled, never replayed as a burst.
+ * A job with an open blocker records a held occurrence instead of paying for the same blocker
+ * again; an explicit Run now is the way to re-check it.
+ */
+export async function claimDueOccurrences(
+  database: D1Database,
+  nowMs: number,
+  limit: number = DUE_BATCH,
+): Promise<{ claims: DueClaim[]; missed: number; blocked: number }> {
+  const now = isoInstant(nowMs);
+  const due = await all<JobRow>(
+    database
+      .prepare(
+        `SELECT ${JOB_COLUMNS} FROM content_jobs j
+          WHERE j.state = 'active' AND j.next_due_at IS NOT NULL AND j.next_due_at <= ?1
+          ORDER BY j.next_due_at LIMIT ?2`,
+      )
+      .bind(now, limit),
+  );
+  const claims: DueClaim[] = [];
+  let missed = 0;
+  let blocked = 0;
+  for (const row of due) {
+    const job = jobFromRow(row);
+    const dueAt = job.nextDueAt!;
+    const dueMs = Date.parse(dueAt);
+    if (!Number.isFinite(dueMs)) continue;
+    const late = nowMs - dueMs > DUE_LATENESS_MS;
+    if (late) {
+      const record = await insertExecution(database, job, `slot:${dueAt}`, "schedule", null, nowMs, "missed", "slot_missed");
+      if (record.created) missed += 1;
+      const next = nextOccurrenceAt(job.schedule, nowMs);
+      await database
+        .prepare(
+          `UPDATE content_jobs SET next_due_at = ?3, missed_slots = missed_slots + ?4, updated_at = ?5
+            WHERE id = ?1 AND revision = ?2 AND next_due_at = ?6`,
+        )
+        .bind(job.id, job.revision, next === null ? null : isoInstant(next), record.created ? 1 : 0, now, dueAt)
+        .run();
+      continue;
+    }
+    const blocker = await openHold(database, job.id);
+    if (blocker) {
+      const record = await insertExecution(database, job, `slot:${dueAt}`, "schedule", null, nowMs, "held", "blocked_by_open_hold");
+      if (record.created) {
+        blocked += 1;
+        await database
+          .prepare("UPDATE content_job_runs SET reason_detail = ?2 WHERE id = ?1 AND reason_detail IS NULL")
+          .bind(record.run.id, `Open hold: ${blocker}`)
+          .run();
+      }
+      const next = nextOccurrenceAt(job.schedule, nowMs);
+      await database
+        .prepare(
+          `UPDATE content_jobs SET next_due_at = ?3, updated_at = ?4
+            WHERE id = ?1 AND revision = ?2 AND next_due_at = ?5`,
+        )
+        .bind(job.id, job.revision, next === null ? null : isoInstant(next), now, dueAt)
+        .run();
+      continue;
+    }
+    const owner = `slot:${crypto.randomUUID()}`;
+    const record = await insertExecution(database, job, `slot:${dueAt}`, "schedule", owner, nowMs);
+    if (record.created) claims.push({ job, run: record.run, leaseOwner: owner });
+    const next = nextOccurrenceAt(job.schedule, dueMs);
+    await database
+      .prepare(
+        `UPDATE content_jobs SET next_due_at = ?3, updated_at = ?4
+          WHERE id = ?1 AND revision = ?2 AND next_due_at = ?5`,
+      )
+      .bind(job.id, job.revision, next === null ? null : isoInstant(next), now, dueAt)
+      .run();
+  }
+  return { claims, missed, blocked };
+}
+
+/**
+ * Executions whose lease expired: a worker died, or its message was lost. They are handed a new
+ * lease and re-enqueued, bounded, so a crash is recovered without a busy loop. Attempts are
+ * counted; an execution that keeps failing becomes a visible failure, not an infinite retry.
+ */
+export async function recoverExpiredExecutions(database: D1Database, nowMs: number, limit: number = RECOVERY_BATCH): Promise<{ job: ContentJob; run: ContentJobRun; leaseOwner: string }[]> {
+  const now = isoInstant(nowMs);
+  const rows = await all<ContentJobRun>(
+    database
+      .prepare(
+        `SELECT ${RUN_COLUMNS} FROM content_job_runs
+          WHERE outcome = 'running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?1)
+          ORDER BY updated_at LIMIT ?2`,
+      )
+      .bind(now, limit),
+  );
+  const recovered: { job: ContentJob; run: ContentJobRun; leaseOwner: string }[] = [];
+  for (const run of rows) {
+    if (run.attempt >= MAX_ATTEMPTS) {
+      await database
+        .prepare(
+          `UPDATE content_job_runs SET outcome = 'failed', reason_code = 'attempts_exhausted',
+             reason_detail = 'The job kept stopping before it finished.', finished_at = ?2, lease_owner = NULL,
+             lease_expires_at = NULL, updated_at = ?2 WHERE id = ?1 AND outcome = 'running'`,
+        )
+        .bind(run.id, now)
+        .run();
+      continue;
+    }
+    const job = await readContentJob(database, null, run.jobId);
+    if (!job || job.state === "archived") continue;
+    const owner = `recover:${crypto.randomUUID()}`;
+    const result = await database
+      .prepare(
+        `UPDATE content_job_runs SET lease_owner = ?2, lease_expires_at = ?3, attempt = attempt + 1, updated_at = ?4
+          WHERE id = ?1 AND outcome = 'running' AND lease_owner IS NOT ?5 AND (lease_expires_at IS NULL OR lease_expires_at <= ?4)`,
+      )
+      .bind(run.id, owner, isoInstant(nowMs + LEASE_MS), now, run.leaseOwner)
+      .run();
+    if (!result.meta.changes) continue;
+    const updated = await readContentJobRun(database, run.id);
+    if (updated) recovered.push({ job, run: updated, leaseOwner: owner });
+  }
+  return recovered;
+}
+
+// --- Editing a job ---------------------------------------------------------------------------
+
+export async function setContentJobState(
+  database: D1Database,
+  customerId: string,
+  jobId: string,
+  state: "active" | "paused",
+  nowMs: number = Date.now(),
+): Promise<ContentJob | null> {
+  const job = await readContentJob(database, customerId, jobId);
+  if (!job) return null;
+  const now = isoInstant(nowMs);
+  let nextDueAt = job.nextDueAt;
+  if (state === "active") {
+    // Resume schedules the next future occurrence; a slot missed while paused is not replayed.
+    const next = nextOccurrenceAt(job.schedule, nowMs);
+    nextDueAt = next === null ? null : isoInstant(next);
+  }
+  await database
+    .prepare("UPDATE content_jobs SET state = ?3, next_due_at = ?4, revision = revision + 1, updated_at = ?5 WHERE id = ?1 AND customer_id = ?2")
+    .bind(job.id, customerId, state, nextDueAt, now)
+    .run();
+  return readContentJob(database, customerId, jobId);
+}
+
+export type SchedulePatch = {
+  schedule: Partial<ContentSchedule>;
+};
+
+/** A schedule edit is revisioned; a message for the old revision cannot generate content. */
+export async function rescheduleContentJob(
+  database: D1Database,
+  customerId: string,
+  jobId: string,
+  patch: SchedulePatch,
+  nowMs: number = Date.now(),
+): Promise<ContentJob | null> {
+  const job = await readContentJob(database, customerId, jobId);
+  if (!job) return null;
+  const merged: Partial<ContentSchedule> = { ...job.schedule, ...patch.schedule };
+  const { schedule, nextDueAt } = normalizeSchedule(merged, nowMs);
+  const now = isoInstant(nowMs);
+  await database
+    .prepare(
+      `UPDATE content_jobs SET schedule_kind = ?3, cron = ?4, once_at = ?5, timezone = ?6,
+         next_due_at = ?7, state = 'active', revision = revision + 1, updated_at = ?8
+       WHERE id = ?1 AND customer_id = ?2`,
+    )
+    .bind(job.id, customerId, schedule.kind, schedule.cron, schedule.onceAt, schedule.timezone, nextDueAt, now)
+    .run();
+  return readContentJob(database, customerId, jobId);
+}
+
+export async function approveContentJobArtifact(  database: D1Database,
+  customerId: string,
+  jobId: string,
+  runId: string,
+  actor: string,
+  nowMs: number = Date.now(),
+): Promise<{ run: ContentJobRun; leaseOwner: string } | { error: string }> {
+  const job = await readContentJob(database, customerId, jobId);
+  if (!job) return { error: "job_not_found" };
+  const run = await readContentJobRun(database, runId);
+  if (!run || run.jobId !== job.id) return { error: "run_not_found" };
+  if (run.outcome !== "held" && run.outcome !== "succeeded") return { error: "run_not_approvable" };
+  if (!run.artifactHash) return { error: "no_artifact" };
+  if (run.assessment !== "verified") return { error: "artifact_unassessed" };
+  const owner = `approval:${crypto.randomUUID()}`;
+  const now = isoInstant(nowMs);
+  const result = await database
+    .prepare(
+      `UPDATE content_job_runs SET approval_hash = ?3, approval_actor = ?4, outcome = 'running',
+         reason_code = NULL, reason_detail = NULL, finished_at = NULL,
+         lease_owner = ?5, lease_expires_at = ?6, updated_at = ?7
+       WHERE id = ?1 AND job_id = ?2 AND artifact_hash = ?3 AND outcome IN ('held','succeeded')`,
+    )
+    .bind(run.id, jobId, run.artifactHash, actor, owner, isoInstant(nowMs + LEASE_MS), now)
+    .run();
+  if (!result.meta.changes) return { error: "run_not_approvable" };
+  return { run: (await readContentJobRun(database, run.id))!, leaseOwner: owner };
+}
+
+/**
+ * Reconcile a delivery whose write may or may not have landed. The operation key is unchanged,
+ * so a known entry is read back and a repeat write cannot create a second entry.
+ */
+export async function retryContentJobDelivery(
+  database: D1Database,
+  customerId: string,
+  jobId: string,
+  runId: string,
+  nowMs: number = Date.now(),
+): Promise<{ run: ContentJobRun; leaseOwner: string } | { error: string }> {
+  const job = await readContentJob(database, customerId, jobId);
+  if (!job) return { error: "job_not_found" };
+  const run = await readContentJobRun(database, runId);
+  if (!run || run.jobId !== job.id) return { error: "run_not_found" };
+  if (run.outcome !== "delivery_unknown") return { error: "nothing_to_reconcile" };
+  const owner = `reconcile:${crypto.randomUUID()}`;
+  const now = isoInstant(nowMs);
+  const result = await database
+    .prepare(
+      `UPDATE content_job_runs SET outcome = 'running', reason_code = NULL, reason_detail = NULL,
+         finished_at = NULL, lease_owner = ?3, lease_expires_at = ?4, updated_at = ?5
+       WHERE id = ?1 AND job_id = ?2 AND outcome = 'delivery_unknown'`,
+    )
+    .bind(run.id, jobId, owner, isoInstant(nowMs + LEASE_MS), now)
+    .run();
+  if (!result.meta.changes) return { error: "nothing_to_reconcile" };
+  return { run: (await readContentJobRun(database, run.id))!, leaseOwner: owner };
+}
+
+// --- The executor ----------------------------------------------------------------------------
+
+const ALLOWED_UPDATE_COLUMNS = new Set([
+  "stage",
+  "outcome",
+  "reason_code",
+  "reason_detail",
+  "lease_owner",
+  "lease_expires_at",
+  "attempt",
+  "context_revision",
+  "provider_manifest_id",
+  "provider_manifest_hash",
+  "editorial_post_id",
+  "artifact_hash",
+  "assessment",
+  "locale_outputs_json",
+  "approval_hash",
+  "approval_actor",
+  "delivery_operation_key",
+  "external_entry_id",
+  "external_revision",
+  "delivery_receipt",
+  "finished_at",
+]);
+
+async function updateRun(
+  database: D1Database,
+  run: ContentJobRun,
+  leaseOwner: string,
+  fields: Record<string, D1Value>,
+  nowMs: number,
+  deps: ContentJobDeps,
+  advanceStage = true,
+): Promise<ContentJobRun> {
+  const keys = Object.keys(fields);
+  for (const key of keys) if (!ALLOWED_UPDATE_COLUMNS.has(key)) throw new ContentJobError("internal_column", key);
+  const sets = keys.map((key) => `${key} = ?`).join(", ");
+  const values = keys.map((key) => fields[key]!);
+  const result = await database
+    .prepare(`UPDATE content_job_runs SET updated_at = ?, ${sets} WHERE id = ? AND lease_owner = ?`)
+    .bind(isoInstant(nowMs), ...values, run.id, leaseOwner)
+    .run();
+  if (!result.meta.changes) throw new LeaseLost();
+  const updated = await readContentJobRun(database, run.id);
+  if (!updated) throw new ContentJobError("run_missing", "the execution disappeared");
+  if (advanceStage && deps.afterStage) await deps.afterStage(updated.stage, updated);
+  return updated;
+}
+
+class LeaseLost extends Error {}
+
+async function finish(
+  database: D1Database,
+  run: ContentJobRun,
+  leaseOwner: string,
+  outcome: ContentJobRun["outcome"],
+  reasonCode: string | null,
+  reasonDetail: string | null,
+  nowMs: number,
+  deps: ContentJobDeps,
+  fields: Record<string, D1Value> = {},
+): Promise<ContentJobRun> {
+  const updated = await updateRun(
+    database,
+    run,
+    leaseOwner,
+    {
+      ...fields,
+      outcome,
+      reason_code: reasonCode,
+      reason_detail: reasonDetail ? reasonDetail.slice(0, 500) : null,
+      finished_at: isoInstant(nowMs),
+      lease_owner: null,
+      lease_expires_at: null,
+    },
+    nowMs,
+    deps,
+    false,
+  );
+  return updated;
+}
+
+function targetOf(definition: FrozenDefinition): DestinationTarget {
+  return {
+    reference: definition.destinationRef,
+    collection: definition.target?.collection ?? null,
+    entryId: definition.target?.entryId ?? null,
+    baseRevision: definition.target?.baseRevision ?? null,
+  };
+}
+
+function artifactOf(run: ContentJobRun, definition: FrozenDefinition): DestinationArtifact {
+  const outputs = parseJson<EditorialOutput[]>(run.localeOutputsJson, []);
+  const primary = outputs[0];
+  return {
+    title: primary?.title ?? definition.subject ?? definition.instruction.slice(0, 120),
+    body: primary?.body ?? "",
+    locale: primary?.locale ?? definition.locales[0] ?? "en",
+    locales: outputs,
+    hash: run.artifactHash ?? "",
+  };
+}
+
+function operationKeyFor(run: ContentJobRun): string {
+  return `delivery|${run.generationKey}|${run.artifactHash ?? ""}`;
+}
+
+const ITEM_KIND: Record<ContentKind, string> = {
+  article: "article",
+  collection_entry: "article",
+  social: "social_post",
+  newsletter: "newsletter",
+};
+
+const ITEM_LANE: Record<ContentKind, string> = {
+  article: "articles",
+  collection_entry: "articles",
+  social: "social",
+  newsletter: "newsletter",
+};
+
+/** Put the stored draft in the existing Posts ledger. One execution is one item. */
+async function projectDraft(database: D1Database, job: ContentJob, run: ContentJobRun, nowMs: number): Promise<void> {
+  const outputs = parseJson<EditorialOutput[]>(run.localeOutputsJson, []);
+  const primary = outputs[0];
+  const waiting = job.delivery === "publish" || run.assessment !== "verified";
+  const state = run.assessment === "held" ? "needs_you" : waiting ? "needs_you" : "ready";
+  await database
+    .prepare(
+      `INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, title, body, locale,
+         reason, notes, happened_at, source, source_ref, observed_at)
+       VALUES (?1, ?2, 'platform:content-job', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'platform:content-job', ?12, ?11)
+       ON CONFLICT(source, source_ref) DO UPDATE SET
+         state = excluded.state, title = excluded.title, body = excluded.body, locale = excluded.locale,
+         reason = excluded.reason, notes = excluded.notes, happened_at = excluded.happened_at,
+         observed_at = excluded.observed_at`,
+    )
+    .bind(
+      run.id,
+      job.customerId,
+      ITEM_LANE[job.contentKind],
+      ITEM_KIND[job.contentKind],
+      state,
+      primary?.title ?? job.subject ?? job.instruction.slice(0, 120),
+      primary?.body ?? null,
+      primary?.locale ?? job.locales[0] ?? null,
+      run.reasonCode,
+      JSON.stringify([`Job ${job.id}`, `Execution ${run.id}`, `Stage ${run.stage}`]),
+      isoInstant(nowMs),
+      run.id,
+    )
+    .run();
+}
+
+/** The draft is live: one fact, recorded on the same item the draft projected. */
+async function markItemDelivered(database: D1Database, run: ContentJobRun, receipt: { url: string | null }, nowMs: number): Promise<void> {
+  await database
+    .prepare(
+      `UPDATE items SET state = 'published', link_url = ?2, link_status = NULL,
+         happened_at = ?3, observed_at = ?3, notes = ?4
+       WHERE source = 'platform:content-job' AND source_ref = ?1`,
+    )
+    .bind(run.id, receipt.url, isoInstant(nowMs), JSON.stringify([`Job ${run.jobId}`, `Execution ${run.id}`, "Delivered"]))
+    .run();
+}
+
+export function queueMessage(run: ContentJobRun, leaseOwner: string): ContentJobMessage {  return {
+    kind: "content-job",
+    version: 1,
+    executionId: run.id,
+    definitionRevision: run.definitionRevision,
+    leaseOwner,
+  };
+}
+
+/**
+ * Run (or resume) one execution. Every returned identifier is stored before the next stage, so
+ * a crash after any boundary is picked up here with the same generation key. An execution with
+ * a terminal outcome is not resumed; "Run again" is a new occurrence and approval is explicit.
+ */
+export async function runContentJob(
+  database: D1Database,
+  input: ContentJobMessage,
+  deps: ContentJobDeps,
+  nowMs: number = Date.now(),
+): Promise<ContentJobExecution> {
+  let run = await readContentJobRun(database, input.executionId);
+  if (!run) return { state: "not_running", run: null };
+  if (run.definitionRevision !== input.definitionRevision) {
+    // A message for a previous schedule revision. Once work has started, its frozen definition
+    // finishes; an unstarted claimed slot is retired rather than generating content.
+    if (run.outcome === "running" && run.stage === "claimed") {
+      const retired = await finish(database, run, input.leaseOwner, "missed", "stale_schedule_revision", null, nowMs, deps);
+      return { state: "missed", run: retired };
+    }
+    return { state: "not_running", run };
+  }
+  if (run.outcome !== "running") return { state: run.outcome, run };
+  if (!run.leaseOwner || run.leaseOwner !== input.leaseOwner) return { state: "lease_lost", run };
+  if (!run.leaseExpiresAt || Date.parse(run.leaseExpiresAt) <= nowMs) return { state: "lease_lost", run };
+
+  const definition = parseJson<FrozenDefinition | null>(run.definitionJson, null);
+  if (!definition) {
+    return { state: "failed", run: await finish(database, run, input.leaseOwner, "failed", "definition_missing", null, nowMs, deps) };
+  }
+  const job = await readContentJob(database, definition.customerId, definition.jobId);
+  if (!job) {
+    return { state: "failed", run: await finish(database, run, input.leaseOwner, "failed", "job_missing", null, nowMs, deps) };
+  }
+  const target = targetOf(definition);
+
+  try {
+    // 1. Resolve the real destination, its schema and its capabilities before any spend.
+    if (run.stage === "claimed") {
+      const adapter = await deps.destinationFor(definition.customerId, target);
+      if (!adapter) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_setup_required", "No supported destination is connected for this job.", nowMs, deps) };
+      }
+      const resolved = await adapter.resolve(target, definition.contentKind);
+      if (resolved.state === "setup_required") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", resolved.code, resolved.detail ?? null, nowMs, deps) };
+      }
+      if (resolved.state === "schema_unsupported") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", resolved.code, resolved.detail ?? null, nowMs, deps) };
+      }
+      if (!resolved.capabilities.draft) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_draft_unsupported", "This destination cannot hold a draft.", nowMs, deps) };
+      }
+      run = await updateRun(database, run, input.leaseOwner, { stage: "destination_resolved" }, nowMs, deps);
+    }
+
+    // 2. Read the owner's own words. A draft or unconfirmed record is not owner-confirmed.
+    if (run.stage === "destination_resolved") {
+      const profile = await readProfile(database, definition.customerId);
+      if (!profile) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "owner_facts_missing", "There is no business record for this account yet.", nowMs, deps) };
+      }
+      if (profile.status !== "ready") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "owner_facts_unconfirmed", "The business record is still a draft; confirm it before writing content.", nowMs, deps) };
+      }
+      run = await updateRun(database, run, input.leaseOwner, { stage: "context_read", context_revision: profile.revision }, nowMs, deps);
+    }
+
+    // 3. Pin the evidence manifest before Editorial is asked for anything.
+    if (run.stage === "context_read" && !run.providerManifestId) {
+      const manifest = await deps.provider.compose({
+        jobId: definition.jobId,
+        definitionRevision: definition.definitionRevision,
+        occurrenceKey: run.occurrenceKey,
+        contentKind: definition.contentKind,
+        subject: definition.subject,
+        instruction: definition.instruction,
+        locales: definition.locales,
+        contextRevision: run.contextRevision,
+      });
+      if (manifest.state === "failed") {
+        return { state: "failed", run: await finish(database, run, input.leaseOwner, "failed", manifest.code, manifest.detail ?? null, nowMs, deps) };
+      }
+      if (manifest.state === "gap") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", manifest.code, manifest.detail ?? null, nowMs, deps) };
+      }
+      if (manifest.manifest.itemCount === 0) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "evidence_empty", "The evidence set was empty, so nothing was written.", nowMs, deps) };
+      }
+      run = await updateRun(
+        database,
+        run,
+        input.leaseOwner,
+        { stage: "manifest_pinned", provider_manifest_id: manifest.manifest.id, provider_manifest_hash: manifest.manifest.hash },
+        nowMs,
+        deps,
+      );
+    }
+
+    // 4. Submit once with the stable key, then observe; never regenerate while polling.
+    if (run.stage === "manifest_pinned" || run.stage === "generation_submitted") {
+      const manifest = { id: run.providerManifestId!, hash: run.providerManifestHash ?? "", itemCount: 1 };
+      let generation: EditorialGeneration;
+      if (!run.editorialPostId) {
+        generation = await deps.editorial.submit({
+          generationKey: run.generationKey,
+          contentKind: definition.contentKind,
+          instruction: definition.instruction,
+          subject: definition.subject,
+          locales: definition.locales,
+          manifest,
+          target,
+        });
+      } else {
+        generation = await deps.editorial.observe({ generationKey: run.generationKey, postId: run.editorialPostId });
+      }
+      if (generation.state === "running") {
+        if (run.attempt >= MAX_ATTEMPTS) {
+          return {
+            state: "failed",
+            run: await finish(
+              database,
+              run,
+              input.leaseOwner,
+              "failed",
+              "generation_incomplete",
+              "Editorial did not settle within this execution's attempts.",
+              nowMs,
+              deps,
+              { editorial_post_id: generation.postId ?? run.editorialPostId },
+            ),
+          };
+        }
+        run = await updateRun(
+          database,
+          run,
+          input.leaseOwner,
+          { stage: "generation_submitted", editorial_post_id: generation.postId ?? run.editorialPostId, attempt: run.attempt + 1 },
+          nowMs,
+          deps,
+        );
+        return { state: "running", run };
+      }
+      if (generation.state === "failed") {
+        return { state: "failed", run: await finish(database, run, input.leaseOwner, "failed", generation.code, generation.detail ?? null, nowMs, deps, { editorial_post_id: generation.postId ?? run.editorialPostId }) };
+      }
+      if (generation.state === "held") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", generation.code, generation.detail ?? null, nowMs, deps, { editorial_post_id: generation.postId ?? run.editorialPostId }) };
+      }
+      run = await updateRun(
+        database,
+        run,
+        input.leaseOwner,
+        {
+          stage: "generation_settled",
+          editorial_post_id: generation.postId,
+          artifact_hash: generation.artifactHash,
+          assessment: generation.assessment,
+          locale_outputs_json: JSON.stringify(generation.outputs),
+        },
+        nowMs,
+        deps,
+      );
+      if (generation.assessment === "held") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", generation.code ?? "artifact_held", generation.detail ?? null, nowMs, deps) };
+      }
+    }
+
+    // 5. Show the draft or hold in the existing content ledger.
+    if (run.stage === "generation_settled") {
+      await projectDraft(database, job, run, nowMs);
+      run = await updateRun(database, run, input.leaseOwner, { stage: "draft_projected" }, nowMs, deps);
+    }
+
+    // 6. Deliver only an approved, assessed artifact for a publish-authorised job.
+    if (run.stage === "draft_projected") {
+      if (definition.delivery !== "publish") {
+        return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Draft made; publication was not authorised.", nowMs, deps) };
+      }
+      if (run.assessment !== "verified") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "artifact_unassessed", "The draft is not assessed, so it was not delivered.", nowMs, deps) };
+      }
+      if (!run.approvalHash) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "approval_required", "The draft is ready; it needs approval before delivery.", nowMs, deps) };
+      }
+      if (run.approvalHash !== run.artifactHash) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "approval_stale", "The artifact changed after approval, so this approval no longer applies.", nowMs, deps) };
+      }
+      if (run.deliveryReceipt) {
+        const fields = run.externalEntryId ? { external_entry_id: run.externalEntryId } : {};
+        return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Delivered and read back.", nowMs, deps, fields as Record<string, D1Value>) };
+      }
+      const adapter = await deps.destinationFor(definition.customerId, target);
+      if (!adapter) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_setup_required", "The destination is no longer connected.", nowMs, deps) };
+      }
+      const capabilities: DestinationCapabilities = adapter.capabilities(target);
+      if (!capabilities.publish || !capabilities.readback) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_publish_unsupported", "This destination cannot publish and read the result back.", nowMs, deps) };
+      }
+      // Recovery without a second write: an entry was written but its receipt was not stored.
+      if (run.externalEntryId) {
+        const readBack = await adapter.read({ target, entryId: run.externalEntryId });
+        if (readBack.state !== "ok") {
+          return { state: "delivery_unknown", run: await finish(database, run, input.leaseOwner, "delivery_unknown", "readback_failed", "The entry was written; its current state could not be read.", nowMs, deps) };
+        }
+        const receipt = { ...readBack, readAt: isoInstant(nowMs) };
+        await markItemDelivered(database, run, readBack, nowMs);
+        return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Delivered and read back.", nowMs, deps, { delivery_receipt: JSON.stringify(receipt), external_revision: readBack.revision }) };
+      }
+      const operationKey = run.deliveryOperationKey ?? operationKeyFor(run);
+      if (!run.deliveryOperationKey) {
+        run = await updateRun(database, run, input.leaseOwner, { delivery_operation_key: operationKey }, nowMs, deps, false);
+      }
+      let written: Awaited<ReturnType<DestinationAdapter["write"]>>;
+      try {
+        written = await adapter.write({
+          target,
+          artifact: artifactOf(run, definition),
+          kind: definition.contentKind,
+          operationKey,
+          expectedBaseRevision: target.baseRevision,
+          action: "publish",
+        });
+      } catch (error) {
+        console.error("[content-jobs] delivery write", error);
+        return {
+          state: "delivery_unknown",
+          run: await finish(database, run, input.leaseOwner, "delivery_unknown", "delivery_write_unknown", "The write outcome is unknown; check before retrying.", nowMs, deps),
+        };
+      }
+      if (written.state === "conflict") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", written.code, written.detail ?? "The destination changed since the draft was made.", nowMs, deps) };
+      }
+      if (written.state === "unsupported") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", written.code, written.detail ?? null, nowMs, deps) };
+      }
+      if (written.state === "unknown") {
+        return { state: "delivery_unknown", run: await finish(database, run, input.leaseOwner, "delivery_unknown", written.code, written.detail ?? null, nowMs, deps) };
+      }
+      run = await updateRun(
+        database,
+        run,
+        input.leaseOwner,
+        { stage: "delivered", external_entry_id: written.entryId, external_revision: written.revision },
+        nowMs,
+        deps,
+      );
+    }
+
+    // 7. Read the external result back and store the receipt as its own fact.
+    if (run.stage === "delivered") {
+      const adapter = await deps.destinationFor(definition.customerId, target);
+      if (!adapter) {
+        return { state: "delivery_unknown", run: await finish(database, run, input.leaseOwner, "delivery_unknown", "destination_setup_required", "The entry was written; the destination is no longer connected to read it back.", nowMs, deps) };
+      }
+      const readBack = await adapter.read({ target, entryId: run.externalEntryId! });
+      if (readBack.state !== "ok") {
+        return { state: "delivery_unknown", run: await finish(database, run, input.leaseOwner, "delivery_unknown", "readback_failed", "The entry was written; its current state could not be read.", nowMs, deps) };
+      }
+      const receipt = { ...readBack, readAt: isoInstant(nowMs) };
+      await markItemDelivered(database, run, readBack, nowMs);
+      return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Delivered and read back.", nowMs, deps, { delivery_receipt: JSON.stringify(receipt), external_revision: readBack.revision }) };
+    }
+
+    if (run.stage === "receipt_read") {
+      return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Delivered and read back.", nowMs, deps) };
+    }
+    return { state: "running", run };
+  } catch (error) {
+    if (error instanceof LeaseLost) return { state: "lease_lost", run: await readContentJobRun(database, run.id) };
+    throw error;
+  }
+}
+
+// --- Queue messages --------------------------------------------------------------------------
+
+export type ContentJobMessage = {
+  kind: "content-job";
+  version: 1;
+  executionId: string;
+  definitionRevision: number;
+  leaseOwner: string;
+};
+
+export function isContentJobMessage(body: unknown): body is ContentJobMessage {
+  if (!body || typeof body !== "object") return false;
+  const value = body as Record<string, unknown>;
+  return value.kind === "content-job"
+    && value.version === 1
+    && typeof value.executionId === "string"
+    && value.executionId.length > 0
+    && typeof value.definitionRevision === "number"
+    && Number.isInteger(value.definitionRevision)
+    && typeof value.leaseOwner === "string"
+    && value.leaseOwner.length > 0;
+}
+
+export type ContentJobSend = (message: ContentJobMessage) => Promise<unknown>;
+
+/** The Worker's queue, when this call has a Worker context (a page action does). */
+export async function contentJobQueue(): Promise<ContentJobSend | null> {
+  const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown): Promise<unknown> } }).SITE_JOBS;
+    return queue ? (message) => queue.send(message) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Hand an execution to the queue. There is no synchronous fallback for content jobs. */
+export async function dispatchContentJob(
+  database: D1Database,
+  run: ContentJobRun,
+  leaseOwner: string,
+  send: ContentJobSend | null,
+  nowMs: number = Date.now(),
+): Promise<"queued" | "failed"> {
+  if (!send) {
+    await markDispatchFailed(database, run, nowMs);
+    return "failed";
+  }
+  try {
+    await send(queueMessage(run, leaseOwner));
+    return "queued";
+  } catch (error) {
+    console.error("[content-jobs] queue send", error);
+    await markDispatchFailed(database, run, nowMs);
+    return "failed";
+  }
+}
+
+async function markDispatchFailed(database: D1Database, run: ContentJobRun, nowMs: number): Promise<void> {
+  const now = isoInstant(nowMs);
+  await database
+    .prepare(
+      `UPDATE content_job_runs SET outcome = 'held', reason_code = 'queue_unavailable',
+         reason_detail = 'The job was claimed but no queue was available to run it.',
+         finished_at = ?2, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?2
+       WHERE id = ?1 AND outcome = 'running'`,
+    )
+    .bind(run.id, now)
+    .run();
+}
+
+/**
+ * The shared scheduled sweep: claim bounded due slots and expired executions, then enqueue.
+ * Without a queue each claim becomes a visible hold; this never runs generation inline.
+ */
+export async function sweepContentJobs(
+  database: D1Database,
+  send: ContentJobSend | null,
+  nowMs: number = Date.now(),
+  limit: number = DUE_BATCH,
+): Promise<{ claimed: number; missed: number; blocked: number; dispatchFailed: number; recovered: number }> {
+  const due = await claimDueOccurrences(database, nowMs, limit);
+  let dispatchFailed = 0;
+  for (const claim of due.claims) {
+    if ((await dispatchContentJob(database, claim.run, claim.leaseOwner, send, nowMs)) === "failed") dispatchFailed += 1;
+  }
+  const recovered = await recoverExpiredExecutions(database, nowMs);
+  for (const entry of recovered) {
+    if ((await dispatchContentJob(database, entry.run, entry.leaseOwner, send, nowMs)) === "failed") dispatchFailed += 1;
+  }
+  return { claimed: due.claims.length, missed: due.missed, blocked: due.blocked, dispatchFailed, recovered: recovered.length };
+}
+
+/** What this slice runs with. No real provider, Editorial or destination is wired yet. */
+export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
+  return {
+    destinationFor: async (customerId, target) => {
+      // The mapping check is real; the adapter registry is deliberately empty in this slice.
+      await destinationAuthorised(database, customerId, target.reference);
+      return null;
+    },
+    provider: {
+      compose: async () => ({
+        state: "failed",
+        code: "evidence_provider_not_configured",
+        detail: "The evidence provider is not connected to the platform yet.",
+      }),
+    },
+    editorial: {
+      submit: async () => ({ state: "failed", postId: null, code: "editorial_not_configured" }),
+      observe: async () => ({ state: "failed", postId: null, code: "editorial_not_configured" }),
+    },
+  };
+}
+
+// --- Plain words for the interface -----------------------------------------------------------
+
+const REASON_COPY: Record<string, string> = {
+  destination_setup_required: "The destination needs setup before this job can write anything.",
+  destination_not_mapped: "That destination is not connected to this account.",
+  destination_schema_unsupported: "The destination does not support this content kind's fields.",
+  destination_draft_unsupported: "This destination cannot hold a draft.",
+  destination_publish_unsupported: "This destination cannot publish and read the result back.",
+  destination_revision_conflict: "The page changed after the draft was made, so it was not overwritten.",
+  destination_write_unsupported: "The destination refused this kind of write.",
+  owner_facts_missing: "Add your business details before this job can write.",
+  owner_facts_unconfirmed: "Confirm your business details before this job can write.",
+  evidence_empty: "There was no evidence to write from.",
+  evidence_gap: "Some facts this content needs have not been gathered yet.",
+  evidence_provider_failed: "The research step failed; nothing was written.",
+  evidence_provider_not_configured: "The research step is not connected yet.",
+  editorial_not_configured: "Editorial is not connected to the platform yet.",
+  editorial_failed: "Editorial could not produce this content.",
+  editorial_held: "Editorial held this content for a person to review.",
+  artifact_held: "The written content was held and cannot be delivered.",
+  artifact_unassessed: "The draft has not been assessed yet, so it cannot be delivered.",
+  approval_required: "The draft is ready; approve it before it goes to the site.",
+  approval_stale: "The draft changed after approval, so approve it again.",
+  approval_mismatch: "The approval does not match this draft.",
+  queue_unavailable: "The job was claimed but could not be queued. Run it again.",
+  attempts_exhausted: "The job stopped too many times and needs a person.",
+  slot_missed: "This scheduled time was missed while the job was not running.",
+  blocked_by_open_hold: "This scheduled time was skipped because an earlier run still needs a person.",
+  generation_incomplete: "Editorial did not finish within this execution's attempts.",
+  stale_schedule_revision: "This queued message came from an older schedule and was not run.",
+  readback_failed: "The site was written, but its current state could not be read back.",
+  delivery_write_unknown: "The site write may or may not have happened; check before retrying.",
+  definition_missing: "The stored definition could not be read.",
+  job_missing: "The job this execution belongs to no longer exists.",
+};
+
+export function plainJobReason(code: string | null): string | null {
+  if (!code) return null;
+  return REASON_COPY[code] ?? code.replace(/_/g, " ");
+}
+
+export function latestActionNeeded(job: ContentJobListItem): string | null {
+  if (!job.latestOutcome) return job.state === "active" ? "Not run yet" : null;
+  if (job.latestOutcome === "failed" || job.latestOutcome === "delivery_unknown") return "Needs a person";
+  if (job.latestOutcome === "held") return plainJobReason(job.latestReasonCode) ?? "Waiting on a person";
+  if (job.state === "paused") return "Paused";
+  return null;
+}

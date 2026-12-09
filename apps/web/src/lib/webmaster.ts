@@ -10,6 +10,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
 import { recordMemory, recordPatch, RECORD_TOOL, type CarriedMessage } from "./agent";
+import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, createContentJobFromAgent } from "./content-job-routing";
 import { syncProfile } from "./context-sync";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
@@ -1242,6 +1243,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         // guidance would be instructions for a tool set it does not have.
         content:
           SYSTEM +
+          CONTENT_JOB_ROUTING_RULE +
           recordMemory(profile) +
           (dashboard ? `\n\n${dashboard}` : "") +
           (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING : `\n\n${turn.connector.note}`) +
@@ -1258,7 +1260,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const reply = await runLoop(turn, {
       label: "chat",
       messages,
-      tools: toolsFor(allowed, [RECORD_TOOL, LEDGER_TOOL]),
+      tools: toolsFor(allowed, [RECORD_TOOL, LEDGER_TOOL, CONTENT_JOB_TOOL]),
       allowed,
       maxRounds: CHAT_MAX_ROUNDS,
       editBlocks: turn.connector.provider === "emdash",
@@ -1268,6 +1270,15 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       local: {
         // The deeper half of "what happened": the ledger behind the snapshot, read on request.
         ledger_read: (args: Record<string, unknown>) => readLedger(database, site.customer_id, args),
+        // A content item goes to the job path; it is recorded, not written into this site here.
+        content_job_create: async (args: Record<string, unknown>) => {
+          const created = await createContentJobFromAgent(database, site.customer_id, author, args, site.id);
+          if ("error" in created) return `Refused: ${created.error}`;
+          const due = created.job.nextDueAt
+            ? ` Next scheduled run: ${created.job.nextDueAt.replace("T", " ").replace("Z", "")} UTC (${created.job.schedule.timezone}).`
+            : "";
+          return `Created the job at /c/${site.customer_id}/jobs/${created.job.id}.${due} Nothing has been written, delivered or published yet.`;
+        },
         record_update: async (args: Record<string, unknown>) => {
           const read = recordPatch(args);
           if ("error" in read) return `Refused: ${read.error}`;

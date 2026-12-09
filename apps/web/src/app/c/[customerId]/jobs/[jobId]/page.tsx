@@ -1,0 +1,222 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { requireAccess } from "@/lib/auth";
+import {
+  countContentJobRuns,
+  plainJobReason,
+  readContentJob,
+  readContentJobRuns,
+  type ContentJobRun,
+} from "@/lib/content-jobs";
+import { db } from "@/lib/db";
+import { shortTime, timeAgo } from "@/lib/format";
+import { KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
+import { describeSchedule } from "@/lib/content-job-schedule";
+import { approveContentJobArtifactAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
+import "@/components/operations-workspace.css";
+
+const PER_PAGE = 20;
+
+export default async function JobDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ customerId: string; jobId: string }>;
+  searchParams: Promise<{ page?: string; approval?: string }>;
+}) {
+  const { customerId, jobId } = await params;
+  await requireAccess(customerId);
+  const query = await searchParams;
+  const page = Math.max(1, Number(query.page ?? "1") || 1);
+  const database = await db();
+  const scope = customerId === "all" ? null : customerId;
+  const job = await readContentJob(database, scope, jobId);
+  if (!job) notFound();
+  const [runs, total] = await Promise.all([
+    readContentJobRuns(database, job.id, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE }),
+    countContentJobRuns(database, job.id),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const latest = runs[0] ?? null;
+  const ownerId = job.customerId;
+  const action = latest ? plainJobReason(latest.reasonCode) : "Not run yet";
+
+  return (
+    <div className="ops-workspace">
+      <header className="ops-head">
+        <div>
+          <p className="ops-muted"><Link href={`/c/${customerId}/jobs`}>← Jobs</Link></p>
+          <h1>{job.subject ?? job.instruction}</h1>
+          {job.subject ? <p className="ops-muted">{job.instruction}</p> : null}
+        </div>
+        <span className="ops-status" data-status={job.state === "active" ? "succeeded" : "unknown"}>{job.state}</span>
+      </header>
+
+      {query.approval ? <p className="ops-empty">That approval could not be used: {query.approval.replace(/_/g, " ")}.</p> : null}
+
+      <section className="ops-table-wrap" aria-label="Job definition">
+        <table className="ops-table">
+          <tbody>
+            <tr><th>Kind</th><td>{KIND_LABEL[job.contentKind]}</td></tr>
+            <tr><th>Destination</th><td className="ops-mono">{job.destinationRef}{job.target?.collection ? ` · ${job.target.collection}` : ""}{job.target?.entryId ? ` · entry ${job.target.entryId}` : ""}</td></tr>
+            <tr><th>Schedule</th><td>{describeSchedule(job.schedule)}</td></tr>
+            <tr><th>Next run</th><td>{job.nextDueAt ? `${shortTime(job.nextDueAt)} (${timeAgo(job.nextDueAt)})` : "No future run"}</td></tr>
+            <tr><th>Delivery</th><td>{job.delivery === "publish" ? "Approved publication, after approval" : "Draft only"}</td></tr>
+            <tr><th>Locales</th><td>{job.locales.join(", ")}</td></tr>
+            <tr><th>Definition revision</th><td>{job.revision}</td></tr>
+            <tr>
+              <th>Needs</th>
+              <td>
+                {action}
+                {job.missedSlots ? ` ${job.missedSlots} scheduled time${job.missedSlots === 1 ? "" : "s"} missed, not replayed.` : ""}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div className="ops-action-row">
+        <form action={runContentJobNowAction.bind(null, ownerId, job.id)}>
+          <button className="ops-primary" type="submit">{latest?.outcome === "running" ? "Running now…" : "Run now"}</button>
+        </form>
+        {job.state === "paused" ? (
+          <form action={resumeContentJobAction.bind(null, ownerId, job.id)}>
+            <button type="submit">Resume schedule</button>
+          </form>
+        ) : (
+          <form action={pauseContentJobAction.bind(null, ownerId, job.id)}>
+            <button type="submit">Pause schedule</button>
+          </form>
+        )}
+      </div>
+      <p className="ops-muted">Pausing stops future runs; an execution already running is not cancelled.</p>
+
+      {latest?.reasonDetail ? (
+        <section className="ops-facts" aria-label="Latest hold or failure">
+          <h2>What happened</h2>
+          <p>{plainJobReason(latest.reasonCode) ?? "A coded reason was recorded."}</p>
+          <p className="ops-muted">{latest.reasonDetail}</p>
+        </section>
+      ) : null}
+
+      {latest && latest.outcome === "held" && latest.reasonCode === "approval_required" && latest.assessment === "verified" && !latest.approvalHash ? (
+        <section className="ops-facts" aria-label="Approve delivery">
+          <h2>Approve this draft for delivery</h2>
+          <p className="ops-muted">
+            Approval is for this exact artifact ({latest.artifactHash?.slice(0, 12) ?? "no hash"}). If the draft changes, it must be approved again.
+          </p>
+          <form action={approveContentJobArtifactAction.bind(null, ownerId, job.id, latest.id)}>
+            <button className="ops-primary" type="submit">Approve and deliver</button>
+          </form>
+        </section>
+      ) : null}
+
+      {latest && latest.outcome === "delivery_unknown" ? (
+        <section className="ops-facts" aria-label="Check delivery">
+          <h2>Check whether it reached the site</h2>
+          <p className="ops-muted">The write may have happened. Checking reuses the same delivery key, so it cannot create a second entry.</p>
+          <form action={reconcileContentJobDeliveryAction.bind(null, ownerId, job.id, latest.id)}>
+            <button type="submit">Check delivery</button>
+          </form>
+        </section>
+      ) : null}
+
+      <h2>Executions</h2>
+      {runs.length === 0 ? <p className="ops-empty">This job has not run yet.</p> : (
+        <>
+          <div className="ops-table-wrap">
+            <table className="ops-table">
+              <thead>
+                <tr><th>Started</th><th>Trigger</th><th>Stage</th><th>Outcome</th><th>Reason</th><th>Finished</th></tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => (
+                  <tr key={run.id}>
+                    <td className="ops-mono">{shortTime(run.createdAt)}</td>
+                    <td>{run.trigger}</td>
+                    <td className="ops-mono">{run.stage}</td>
+                    <td><span className="ops-status" data-status={outcomeTone(run.outcome)}>{OUTCOME_LABEL[run.outcome] ?? run.outcome}</span></td>
+                    <td>{plainJobReason(run.reasonCode) ?? "—"}</td>
+                    <td className="ops-mono">{run.finishedAt ? shortTime(run.finishedAt) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="ops-mobile-list">
+            {runs.map((run) => (
+              <article className="ops-run-card" key={run.id}>
+                <div className="ops-run-card-top"><span>{shortTime(run.createdAt)} · {run.trigger}</span><span className="ops-status" data-status={outcomeTone(run.outcome)}>{OUTCOME_LABEL[run.outcome] ?? run.outcome}</span></div>
+                <p className="ops-run-summary">{run.stage}</p>
+                {plainJobReason(run.reasonCode) ? <p className="ops-muted">{plainJobReason(run.reasonCode)}</p> : null}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {pages > 1 ? (
+        <nav className="ops-pagination" aria-label="Execution pages">
+          <span>Page {page} of {pages}</span>
+          <span>
+            {page > 1 ? <Link href={`/c/${customerId}/jobs/${job.id}?page=${page - 1}`}>← Previous</Link> : null}
+            {page < pages ? <Link href={`/c/${customerId}/jobs/${job.id}?page=${page + 1}`}>Next →</Link> : null}
+          </span>
+        </nav>
+      ) : null}
+
+      <h2>Artifacts and receipts</h2>
+      {latest ? <RunArtifact run={latest} /> : <p className="ops-empty">Nothing has been produced yet.</p>}
+    </div>
+  );
+}
+
+function RunArtifact({ run }: { run: ContentJobRun }) {
+  const outputs = (() => {
+    try {
+      return JSON.parse(run.localeOutputsJson ?? "[]") as { locale: string; title: string; body: string }[];
+    } catch {
+      return [];
+    }
+  })();
+  const receipt = (() => {
+    if (!run.deliveryReceipt) return null;
+    try {
+      return JSON.parse(run.deliveryReceipt) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  })();
+  return (
+    <section className="ops-facts">
+      <h2>Artifact</h2>
+      <dl>
+        <dt>Generation key</dt><dd className="ops-mono">{run.generationKey.slice(0, 16)}…</dd>
+        <dt>Evidence manifest</dt><dd className="ops-mono">{run.providerManifestId ?? "Not pinned"}</dd>
+        <dt>Editorial post</dt><dd className="ops-mono">{run.editorialPostId ?? "Not submitted"}</dd>
+        <dt>Artifact hash</dt><dd className="ops-mono">{run.artifactHash ?? "No artifact"}</dd>
+        <dt>Assessment</dt><dd>{run.assessment ?? "Not assessed"}</dd>
+        <dt>Approval</dt><dd>{run.approvalHash ? `Approved by ${run.approvalActor ?? "a person"}` : "Not approved"}</dd>
+        <dt>Delivery</dt><dd>{run.externalEntryId ? `Entry ${run.externalEntryId}${run.externalRevision ? ` at revision ${run.externalRevision}` : ""}` : run.deliveryOperationKey ? "Attempted; no entry recorded" : "Not delivered"}</dd>
+      </dl>
+      {outputs.length ? (
+        <details>
+          <summary>{outputs.length} locale output{outputs.length === 1 ? "" : "s"}</summary>
+          {outputs.map((output) => (
+            <div key={output.locale}>
+              <h3>{output.locale}: {output.title}</h3>
+              <p>{output.body.slice(0, 2_000)}</p>
+            </div>
+          ))}
+        </details>
+      ) : null}
+      {receipt ? (
+        <details>
+          <summary>Delivery receipt</summary>
+          <pre className="ops-mono">{JSON.stringify(receipt, null, 2).slice(0, 4_000)}</pre>
+        </details>
+      ) : null}
+    </section>
+  );
+}

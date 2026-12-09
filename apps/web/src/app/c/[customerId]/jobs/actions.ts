@@ -1,0 +1,77 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requireAccess } from "@/lib/auth";
+import { db } from "@/lib/db";
+import {
+  approveContentJobArtifact,
+  claimManualOccurrence,
+  contentJobQueue,
+  dispatchContentJob,
+  retryContentJobDelivery,
+  setContentJobState,
+} from "@/lib/content-jobs";
+
+const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${jobId}`;
+
+/**
+ * Run now claims one occurrence and returns at once. The work is queued; the page links to the
+ * job, which reads the execution. A second click while it runs finds the active execution, so
+ * it never starts a parallel generation.
+ */
+export async function runContentJobNowAction(customerId: string, jobId: string): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const claimed = await claimManualOccurrence(database, customerId, jobId);
+  if (!claimed) redirect(`/c/${customerId}/jobs`);
+  if (claimed.created) {
+    await dispatchContentJob(database, claimed.run, claimed.run.leaseOwner ?? "", await contentJobQueue());
+  }
+  revalidatePath(jobPath(customerId, jobId));
+  redirect(jobPath(customerId, jobId));
+}
+
+export async function pauseContentJobAction(customerId: string, jobId: string): Promise<void> {
+  await requireAccess(customerId);
+  await setContentJobState(await db(), customerId, jobId, "paused");
+  revalidatePath(jobPath(customerId, jobId));
+  revalidatePath(`/c/${customerId}/jobs`);
+  redirect(jobPath(customerId, jobId));
+}
+
+export async function resumeContentJobAction(customerId: string, jobId: string): Promise<void> {
+  await requireAccess(customerId);
+  await setContentJobState(await db(), customerId, jobId, "active");
+  revalidatePath(jobPath(customerId, jobId));
+  revalidatePath(`/c/${customerId}/jobs`);
+  redirect(jobPath(customerId, jobId));
+}
+
+/**
+ * Approval binds the artifact hash. Delivery then continues on the same execution; it does not
+ * generate again, and a changed artifact invalidates the approval.
+ */
+export async function approveContentJobArtifactAction(customerId: string, jobId: string, runId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const approved = await approveContentJobArtifact(database, customerId, jobId, runId, session.sub);
+  if ("error" in approved) {
+    redirect(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(approved.error)}`);
+  }
+  await dispatchContentJob(database, approved.run, approved.leaseOwner, await contentJobQueue());
+  revalidatePath(jobPath(customerId, jobId));
+  redirect(jobPath(customerId, jobId));
+}
+
+/** Check a delivery whose receipt could not be read. The same operation key means no second entry. */
+export async function reconcileContentJobDeliveryAction(customerId: string, jobId: string, runId: string): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const retried = await retryContentJobDelivery(database, customerId, jobId, runId);
+  if ("error" in retried) redirect(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(retried.error)}`);
+  await dispatchContentJob(database, retried.run, retried.leaseOwner, await contentJobQueue());
+  revalidatePath(jobPath(customerId, jobId));
+  redirect(jobPath(customerId, jobId));
+}

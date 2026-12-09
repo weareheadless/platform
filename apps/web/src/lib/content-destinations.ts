@@ -1,0 +1,119 @@
+/**
+ * Where a content job's artifact may be delivered, and what that destination can actually do.
+ *
+ * The seam is deliberately small and explicit: a destination describes its capabilities before
+ * anything is generated (`draft`, `update`, `publish`, `readback`, `revalidate`, `rollback`), the
+ * job refuses a kind or a schema it does not support, and a write names the base revision it
+ * expects so an owner's intervening edit is a coded conflict rather than an overwrite.
+ *
+ * No real Wix or EmDash adapter is wired in this slice. The interface is what a later connector
+ * implements; `destinationAuthorised` is the one production piece that keeps a destination
+ * reference inside the tenant that owns its mapping.
+ */
+import type { D1Database } from "./d1";
+
+/** The content kinds a job may ask for. Kept here so the adapter seam has no import cycle. */
+export const CONTENT_KINDS = ["article", "collection_entry", "social", "newsletter"] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number];
+
+export type DestinationCapabilities = {
+  draft: boolean;
+  update: boolean;
+  publish: boolean;
+  readback: boolean;
+  revalidate: boolean;
+  rollback: boolean;
+};
+
+export const NO_CAPABILITIES: DestinationCapabilities = {
+  draft: false,
+  update: false,
+  publish: false,
+  readback: false,
+  revalidate: false,
+  rollback: false,
+};
+
+export type DestinationTarget = {
+  /** The externally issued mapping the job names (a site or tenant reference). */
+  reference: string;
+  /** For a collection entry: the collection/template the CMS actually exposes. */
+  collection: string | null;
+  /** An existing entry to update; null means create. */
+  entryId: string | null;
+  /** The revision the artifact was written against. Delivery refuses a different current value. */
+  baseRevision: string | null;
+};
+
+export type DestinationArtifact = {
+  title: string;
+  body: string;
+  locale: string;
+  locales: { locale: string; title: string; body: string }[];
+  hash: string;
+};
+
+export type DestinationResolve =
+  | { state: "ready"; capabilities: DestinationCapabilities; entry: { id: string; revision: string | null } | null }
+  | { state: "setup_required"; code: string; detail?: string }
+  | { state: "schema_unsupported"; code: string; detail?: string };
+
+export type DestinationWriteInput = {
+  target: DestinationTarget;
+  artifact: DestinationArtifact;
+  kind: ContentKind;
+  /** Stable for the occurrence and artifact: a retry names the same write. */
+  operationKey: string;
+  expectedBaseRevision: string | null;
+  action: "draft" | "publish";
+};
+
+export type DestinationWriteResult =
+  | { state: "written"; entryId: string; revision: string | null; live: boolean }
+  | { state: "conflict"; code: string; detail?: string }
+  | { state: "unsupported"; code: string; detail?: string }
+  | { state: "unknown"; code: string; detail?: string };
+
+export type DestinationReadResult =
+  | { state: "ok"; entryId: string; revision: string | null; live: boolean; url: string | null; fields: Record<string, string> }
+  | { state: "missing"; code: string }
+  | { state: "failed"; code: string; detail?: string };
+
+export interface DestinationAdapter {
+  readonly name: string;
+  capabilities(target: DestinationTarget): DestinationCapabilities;
+  resolve(target: DestinationTarget, kind: ContentKind): Promise<DestinationResolve>;
+  write(input: DestinationWriteInput): Promise<DestinationWriteResult>;
+  read(input: { target: DestinationTarget; entryId: string }): Promise<DestinationReadResult>;
+  /** Optional where the destination has a cache or build to invalidate (capabilities.revalidate). */
+  revalidate?(input: { target: DestinationTarget; entryId: string }): Promise<void>;
+  /** Optional where the destination keeps revisions (capabilities.rollback). */
+  rollback?(input: { target: DestinationTarget; entryId: string; revision: string }): Promise<void>;
+}
+
+/**
+ * Whether this destination reference is one this account holds.
+ *
+ * It is a binding the external app issued, or a site row the account owns. A reference that
+ * belongs to another customer is not a destination: the answer is the same as "not found", so
+ * an id from a form can never address another tenant's mapping.
+ */
+export async function destinationAuthorised(database: D1Database, customerId: string, reference: string): Promise<boolean> {
+  if (!customerId || !reference) return false;
+  const binding = await database
+    .prepare("SELECT 1 AS ok FROM bindings WHERE customer_id = ?1 AND value = ?2 LIMIT 1")
+    .bind(customerId, reference)
+    .first<{ ok: number }>();
+  if (binding) return true;
+  const site = await database
+    .prepare("SELECT 1 AS ok FROM sites WHERE customer_id = ?1 AND id = ?2 LIMIT 1")
+    .bind(customerId, reference)
+    .first<{ ok: number }>();
+  return Boolean(site);
+}
+
+/** One rule both the adapter and its tests use: a different current revision is a conflict. */
+export function revisionConflict(expected: string | null, current: string | null): boolean {
+  if (expected === null) return false;
+  return expected !== current;
+}

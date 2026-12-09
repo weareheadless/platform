@@ -1,0 +1,510 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  CONTENT_KINDS,
+  ContentJobError,
+  approveContentJobArtifact,
+  claimDueOccurrences,
+  claimManualOccurrence,
+  countContentJobRuns,
+  createContentJob,
+  listContentJobs,
+  readContentJob,
+  readContentJobRun,
+  readContentJobRunForCustomer,
+  retryContentJobDelivery,
+  runContentJob,
+  setContentJobState,
+  type ContentJob,
+  type ContentJobMessage,
+  type ContentJobRun,
+} from "@/lib/content-jobs";
+import { destinationAuthorised, type DestinationAdapter } from "@/lib/content-destinations";
+import { CmsDestination, FakeEditorial, FakeProvider, UnsupportedDestination, depsFor, fixedClock, FIXED_NOW } from "./fixtures/content-jobs-fakes";
+import { seedBinding, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
+import type { D1Database } from "@/lib/d1";
+
+/**
+ * The invariants of the content-job layer, exercised against the real migrations in SQLite.
+ * Every test asserts both the result and the forbidden side effect: a claim that was refused,
+ * a generation that was not started, a destination that was not written.
+ */
+
+function setup(): { database: D1Database; sqlite: ReturnType<typeof testDatabase>["sqlite"] } {
+  const { database, sqlite } = testDatabase();
+  seedTenant(sqlite, "tenant-a", "fixture-site");
+  seedTenant(sqlite, "tenant-b", "fixture-site-b");
+  return { database, sqlite };
+}
+
+async function makeJob(database: D1Database, overrides: Partial<Parameters<typeof createContentJob>[1]> = {}): Promise<ContentJob> {
+  return createContentJob(
+    database,
+    {
+      customerId: "tenant-a",
+      contentKind: "article",
+      instruction: "Write an article about the winter menu",
+      destinationRef: "fixture-site",
+      locales: ["en"],
+      createdBy: "fixture-owner",
+      ...overrides,
+    },
+    FIXED_NOW,
+  );
+}
+
+/** The production rule the executor trusts: a reference the tenant does not hold is no destination. */
+function mappedDeps(
+  database: D1Database,
+  destination: DestinationAdapter = new CmsDestination(),
+  provider = new FakeProvider(),
+  editorial = new FakeEditorial(),
+  afterStage?: Parameters<typeof depsFor>[0]["afterStage"],
+) {
+  const deps = depsFor({ destination, provider, editorial, afterStage });
+  return {
+    ...deps,
+    destinationFor: async (customerId: string, target: Parameters<typeof deps.destinationFor>[1]) =>
+      (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
+  };
+}
+
+function message(run: ContentJobRun): ContentJobMessage {
+  return {
+    kind: "content-job",
+    version: 1,
+    executionId: run.id,
+    definitionRevision: run.definitionRevision,
+    leaseOwner: run.leaseOwner ?? "",
+  };
+}
+
+async function claim(database: D1Database, jobId: string, requestId = "request-1"): Promise<ContentJobRun> {
+  const claimed = await claimManualOccurrence(database, "tenant-a", jobId, { requestId, now: FIXED_NOW });
+  if (!claimed) throw new Error("claim returned nothing");
+  return claimed.run;
+}
+
+async function drive(database: D1Database, runId: string, deps: ReturnType<typeof mappedDeps>, now = FIXED_NOW) {
+  let run = (await readContentJobRun(database, runId))!;
+  let result = await runContentJob(database, message(run), deps, now);
+  for (let index = 0; index < 4 && result.state === "running"; index += 1) {
+    run = (await readContentJobRun(database, runId))!;
+    result = await runContentJob(database, message(run), deps, now);
+  }
+  return result;
+}
+
+describe("claiming an occurrence", () => {
+  it("claims one manual submission once, even when it is submitted twice", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const first = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "same-request", now: FIXED_NOW });
+    const second = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "same-request", now: FIXED_NOW });
+    expect(first!.created).toBe(true);
+    expect(second!.created).toBe(false);
+    expect(second!.run.id).toBe(first!.run.id);
+    expect(await countContentJobRuns(database, job.id)).toBe(1);
+
+    const editorial = new FakeEditorial();
+    const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
+    await runContentJob(database, message(first!.run), deps, FIXED_NOW);
+    await runContentJob(database, message(second!.run), deps, FIXED_NOW);
+    expect(editorial.generations.size).toBe(1);
+    expect(editorial.submitCalls).toHaveLength(1);
+  });
+
+  it("returns the active execution for a second click without a request id", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const first = await claimManualOccurrence(database, "tenant-a", job.id, { now: FIXED_NOW });
+    const second = await claimManualOccurrence(database, "tenant-a", job.id, { now: FIXED_NOW });
+    expect(second!.created).toBe(false);
+    expect(second!.run.id).toBe(first!.run.id);
+    expect(await countContentJobRuns(database, job.id)).toBe(1);
+  });
+
+  it("claims one due slot once under duplicate and concurrent ticks", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database, { schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * *" } });
+    sqlite.prepare("UPDATE content_jobs SET next_due_at = ? WHERE id = ?").run("2026-12-07T09:00:00Z", job.id);
+    const [one, two] = await Promise.all([claimDueOccurrences(database, FIXED_NOW), claimDueOccurrences(database, FIXED_NOW)]);
+    expect(one.claims.length + two.claims.length).toBe(1);
+    expect(await countContentJobRuns(database, job.id)).toBe(1);
+    const third = await claimDueOccurrences(database, FIXED_NOW);
+    expect(third.claims).toHaveLength(0);
+  });
+
+  it("rejects a claim for another tenant and never exposes its job or run", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    expect(await readContentJob(database, "tenant-b", job.id)).toBeNull();
+    expect(await claimManualOccurrence(database, "tenant-b", job.id, { now: FIXED_NOW })).toBeNull();
+    expect(await readContentJobRunForCustomer(database, "tenant-b", job.id, run.id)).toBeNull();
+    expect(await setContentJobState(database, "tenant-b", job.id, "paused", FIXED_NOW)).toBeNull();
+    await expect(
+      createContentJob(
+        database,
+        {
+          customerId: "tenant-b",
+          contentKind: "article",
+          instruction: "Try to write into tenant A's site",
+          destinationRef: "fixture-site",
+          createdBy: "tenant-b",
+        },
+        FIXED_NOW,
+      ),
+    ).rejects.toMatchObject({ code: "destination_not_mapped" });
+    expect(await destinationAuthorised(database, "tenant-b", "fixture-site")).toBe(false);
+  });
+});
+
+describe("resuming after a crash", () => {
+  const stages = ["destination_resolved", "context_read", "manifest_pinned", "generation_submitted", "generation_settled", "draft_projected"];
+
+  for (const crashStage of stages) {
+    it(`reuses the same generation key after a crash at ${crashStage}`, async () => {
+      const { database } = setup();
+      const job = await makeJob(database);
+      const run = await claim(database, job.id);
+      const editorial = new FakeEditorial();
+      if (crashStage === "generation_submitted") {
+        editorial.submitResult = { state: "running", postId: "post-running" };
+        editorial.observeResult = {
+          state: "ready",
+          postId: "post-running",
+          artifactHash: "sha256:artifact-1",
+          assessment: "verified",
+          outputs: [{ locale: "en", title: "Fixture article", body: "Fixture body." }],
+        };
+      }
+      let crashed = false;
+      const crashing = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial, async (stage) => {
+        if (!crashed && stage === crashStage) {
+          crashed = true;
+          throw new Error(`crash at ${crashStage}`);
+        }
+      });
+      await expect(runContentJob(database, message(run), crashing, FIXED_NOW)).rejects.toThrow(`crash at ${crashStage}`);
+      const resumed = await drive(database, run.id, mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial));
+      expect(resumed.state).toBe("succeeded");
+      expect(editorial.generations.size).toBe(1);
+      const keys = new Set(editorial.submitCalls.map((call) => call.generationKey));
+      expect(keys.size).toBe(1);
+      const stored = (await readContentJobRun(database, run.id))!;
+      expect(stored.generationKey).toBe([...keys][0]);
+    });
+  }
+
+  it("keeps one generation key when the submit response was lost", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    const editorial = new FakeEditorial();
+    editorial.failAfterSubmitOnce = true;
+    const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
+    await expect(runContentJob(database, message(run), deps, FIXED_NOW)).rejects.toThrow("response was lost");
+    const resumed = await drive(database, run.id, deps);
+    expect(resumed.state).toBe("succeeded");
+    expect(editorial.generations.size).toBe(1);
+    expect(editorial.submitCalls.map((call) => call.generationKey)).toEqual([run.generationKey, run.generationKey]);
+  });
+
+  it("does not start a second generation when the destination call crashed first", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    let fail = true;
+    const broken = {
+      ...mappedDeps(database),
+      destinationFor: async () => {
+        if (fail) {
+          fail = false;
+          throw new Error("destination lookup crashed");
+        }
+        return new CmsDestination();
+      },
+    };
+    await expect(runContentJob(database, message(run), broken, FIXED_NOW)).rejects.toThrow("destination lookup crashed");
+    expect(await countContentJobRuns(database, job.id)).toBe(1);
+    const stored = (await readContentJobRun(database, run.id))!;
+    expect(stored.stage).toBe("claimed");
+    expect(stored.generationKey).toBe(run.generationKey);
+  });
+});
+
+describe("holds before generation", () => {
+  it("does not treat a draft business record as owner-confirmed", async () => {
+    const { database, sqlite } = setup();
+    sqlite.prepare("UPDATE business_profiles SET status = 'draft' WHERE customer_id = 'tenant-a'").run();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    const provider = new FakeProvider();
+    const editorial = new FakeEditorial();
+    const result = await drive(database, run.id, mappedDeps(database, new CmsDestination(), provider, editorial));
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("owner_facts_unconfirmed");
+    expect(provider.composeCalls).toBe(0);
+    expect(editorial.submitCalls).toHaveLength(0);
+  });
+
+  it("holds a missing mapping before any provider or generation call", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-a' AND value = 'fixture-site'").run();
+    const provider = new FakeProvider();
+    const editorial = new FakeEditorial();
+    const result = await drive(database, run.id, mappedDeps(database, new CmsDestination(), provider, editorial));
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_setup_required");
+    expect(provider.composeCalls).toBe(0);
+    expect(editorial.submitCalls).toHaveLength(0);
+  });
+
+  it("holds an unsupported destination and an unsupported schema before spend", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    const provider = new FakeProvider();
+    const editorial = new FakeEditorial();
+    const unsupported = new UnsupportedDestination();
+    const result = await drive(database, run.id, mappedDeps(database, unsupported, provider, editorial));
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_setup_required");
+    expect(unsupported.writeCalls).toBe(0);
+    expect(provider.composeCalls).toBe(0);
+    expect(editorial.submitCalls).toHaveLength(0);
+
+    const second = await makeJob(database);
+    const run2 = await claim(database, second.id, "request-2");
+    const schema = new CmsDestination();
+    schema.schemaUnsupported = true;
+    const result2 = await drive(database, run2.id, mappedDeps(database, schema, provider, editorial));
+    expect(result2.run!.reasonCode).toBe("destination_schema_unsupported");
+    expect(provider.composeCalls).toBe(0);
+  });
+
+  it("records a provider failure as a coded failure, not as an empty evidence set", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id);
+    const editorial = new FakeEditorial();
+    const failed = new FakeProvider({ state: "failed", code: "provider_5xx", detail: "Upstream 503" });
+    const result = await drive(database, run.id, mappedDeps(database, new CmsDestination(), failed, editorial));
+    expect(result.state).toBe("failed");
+    expect(result.run!.reasonCode).toBe("provider_5xx");
+    expect(editorial.submitCalls).toHaveLength(0);
+
+    const second = await makeJob(database);
+    const run2 = await claim(database, second.id, "request-2");
+    const empty = new FakeProvider({ state: "ok", manifest: { id: "m", hash: "h", itemCount: 0 } });
+    const result2 = await drive(database, run2.id, mappedDeps(database, new CmsDestination(), empty, editorial));
+    expect(result2.state).toBe("held");
+    expect(result2.run!.reasonCode).toBe("evidence_empty");
+    expect(editorial.submitCalls).toHaveLength(0);
+  });
+
+  it("never delivers a held or unassessed artifact", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "publish" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    const editorial = new FakeEditorial("unassessed");
+    const result = await drive(database, run.id, mappedDeps(database, cms, new FakeProvider(), editorial));
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("artifact_unassessed");
+    expect(cms.writeCalls).toBe(0);
+
+    const second = await makeJob(database, { delivery: "publish" });
+    const run2 = await claim(database, second.id, "request-2");
+    const held = new FakeEditorial("held");
+    const result2 = await drive(database, run2.id, mappedDeps(database, cms, new FakeProvider(), held));
+    expect(result2.state).toBe("held");
+    expect(cms.writeCalls).toBe(0);
+  });
+});
+
+describe("delivery", () => {
+  it("delivers an approved artifact once and never regenerates on a retry", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "publish" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    const editorial = new FakeEditorial("verified");
+    const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
+    const waiting = await drive(database, run.id, deps);
+    expect(waiting.state).toBe("held");
+    expect(waiting.run!.reasonCode).toBe("approval_required");
+    expect(cms.writeCalls).toBe(0);
+
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    expect("error" in approved).toBe(false);
+    if ("error" in approved) return;
+    const delivered = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
+    expect(delivered.state).toBe("succeeded");
+    expect(cms.writeCalls).toBe(1);
+    expect(cms.entries.size).toBe(1);
+    expect(editorial.generations.size).toBe(1);
+
+    const duplicate = await runContentJob(database, message(delivered.run!), deps, FIXED_NOW);
+    expect(duplicate.state).toBe("succeeded");
+    expect(cms.writeCalls).toBe(1);
+    expect(cms.entries.size).toBe(1);
+    expect(editorial.submitCalls).toHaveLength(1);
+    const stored = (await readContentJobRun(database, run.id))!;
+    expect(stored.deliveryReceipt).toBeTruthy();
+  });
+
+  it("reconciles a written entry after a read-back failure without a second write", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "publish" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    const editorial = new FakeEditorial("verified");
+    const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
+    await drive(database, run.id, deps);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    if ("error" in approved) throw new Error(approved.error);
+    cms.readFailures = 1;
+    const written = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
+    expect(written.state).toBe("delivery_unknown");
+    expect(written.run!.externalEntryId).toBeTruthy();
+    const writesAfterUnknown = cms.writeCalls;
+    const retried = await retryContentJobDelivery(database, "tenant-a", job.id, run.id, FIXED_NOW);
+    if ("error" in retried) throw new Error(retried.error);
+    const reconciled = await runContentJob(database, message(retried.run), deps, FIXED_NOW);
+    expect(reconciled.state).toBe("succeeded");
+    expect(cms.writeCalls).toBe(writesAfterUnknown);
+    expect(cms.entries.size).toBe(1);
+  });
+
+  it("does not overwrite an entry when the base revision conflicts", async () => {
+    const { database } = setup();
+    const cms = new CmsDestination();
+    cms.seedEntry("posts", "entry-existing", "rev-2", { title: "Owner's version", body: "Keep me." });
+    const job = await makeJob(database, {
+      delivery: "publish",
+      target: { collection: "posts", entryId: "entry-existing", baseRevision: "rev-1" },
+    });
+    const run = await claim(database, job.id);
+    const deps = mappedDeps(database, cms);
+    await drive(database, run.id, deps);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    if ("error" in approved) throw new Error(approved.error);
+    const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_revision_conflict");
+    const stored = cms.entries.get("posts:entry-existing")!;
+    expect(stored.revision).toBe("rev-2");
+    expect(stored.fields.title).toBe("Owner's version");
+    expect(stored.fields.body).toBe("Keep me.");
+  });
+});
+
+describe("schedule dispatch", () => {
+  it("claims a once slot once and schedules nothing after it", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, {
+      schedule: { kind: "once", timezone: "UTC", onceAt: "2026-12-08T09:00:00Z" },
+    });
+    const before = await claimDueOccurrences(database, FIXED_NOW);
+    expect(before.claims).toHaveLength(0);
+    const at = await claimDueOccurrences(database, Date.parse("2026-12-08T09:00:00Z"));
+    expect(at.claims).toHaveLength(1);
+    const stored = await readContentJob(database, "tenant-a", job.id);
+    expect(stored!.nextDueAt).toBeNull();
+  });
+
+  it("records a missed window as one missed slot and jumps to the future", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database, { schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * *" } });
+    sqlite.prepare("UPDATE content_jobs SET next_due_at = ? WHERE id = ?").run("2026-12-01T09:00:00Z", job.id);
+    const result = await claimDueOccurrences(database, FIXED_NOW);
+    expect(result.claims).toHaveLength(0);
+    expect(result.missed).toBe(1);
+    const runs = (await import("@/lib/content-jobs")).readContentJobRuns;
+    const history = await runs(database, job.id, { limit: 10 });
+    expect(history).toHaveLength(1);
+    expect(history[0]!.outcome).toBe("missed");
+    expect(history[0]!.reasonCode).toBe("slot_missed");
+    const stored = await readContentJob(database, "tenant-a", job.id);
+    expect(stored!.missedSlots).toBe(1);
+    expect(stored!.nextDueAt).toBe("2026-12-08T09:00:00Z");
+  });
+
+  it("pauses future occurrences and resumes at the next future one", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database, { schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * *" } });
+    sqlite.prepare("UPDATE content_jobs SET next_due_at = ? WHERE id = ?").run("2026-12-07T09:00:00Z", job.id);
+    const paused = await setContentJobState(database, "tenant-a", job.id, "paused", FIXED_NOW);
+    expect(paused!.state).toBe("paused");
+    const none = await claimDueOccurrences(database, FIXED_NOW);
+    expect(none.claims).toHaveLength(0);
+    const resumed = await setContentJobState(database, "tenant-a", job.id, "active", FIXED_NOW);
+    expect(resumed!.nextDueAt).toBe("2026-12-08T09:00:00Z");
+  });
+
+  it("does not pay weekly for the same open hold", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database, { delivery: "publish", schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * *" } });
+    const run = await claim(database, job.id);
+    const editorial = new FakeEditorial("verified");
+    await drive(database, run.id, mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial));
+    const held = (await readContentJobRun(database, run.id))!;
+    expect(held.outcome).toBe("held");
+    expect(held.reasonCode).toBe("approval_required");
+    const submissionsAfterHold = editorial.submitCalls.length;
+    sqlite.prepare("UPDATE content_jobs SET next_due_at = ? WHERE id = ?").run("2026-12-14T09:00:00Z", job.id);
+    const sweep = await claimDueOccurrences(database, Date.parse("2026-12-14T09:00:00Z"));
+    expect(sweep.claims).toHaveLength(0);
+    expect(sweep.blocked).toBe(1);
+    expect(editorial.submitCalls.length).toBe(submissionsAfterHold);
+    const stored = await readContentJob(database, "tenant-a", job.id);
+    expect(stored!.nextDueAt).toBe("2026-12-15T09:00:00Z");
+  });
+
+  it("rejects a queued message from a stale schedule revision", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database, { schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * *" } });
+    sqlite.prepare("UPDATE content_jobs SET next_due_at = ? WHERE id = ?").run("2026-12-07T09:00:00Z", job.id);
+    const due = await claimDueOccurrences(database, FIXED_NOW);
+    const run = due.claims[0]!.run;
+    const stale: ContentJobMessage = { ...message(run), definitionRevision: run.definitionRevision - 1 };
+    const editorial = new FakeEditorial();
+    const result = await runContentJob(database, stale, mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial), FIXED_NOW);
+    expect(result.state).toBe("missed");
+    expect(result.run!.reasonCode).toBe("stale_schedule_revision");
+    expect(editorial.submitCalls).toHaveLength(0);
+  });
+});
+
+describe("listing", () => {
+  it("counts the whole filtered set, not one page", async () => {
+    const { database } = setup();
+    for (let index = 0; index < 3; index += 1) {
+      await makeJob(database, {
+        contentKind: index === 0 ? "social" : "article",
+        instruction: `Fixture job ${index}`,
+        destinationRef: "fixture-site",
+      });
+    }
+    const page = await listContentJobs(database, { customerId: "tenant-a", limit: 1, offset: 0 });
+    expect(page).toHaveLength(1);
+    const { countContentJobs } = await import("@/lib/content-jobs");
+    const counts = await countContentJobs(database, { customerId: "tenant-a", contentKind: "article" });
+    expect(counts.total).toBe(2);
+    expect(counts.byState.active).toBe(2);
+  });
+
+  it("validates kinds, locales, schedules and targets", async () => {
+    const { database } = setup();
+    await expect(makeJob(database, { contentKind: "video" as never })).rejects.toBeInstanceOf(ContentJobError);
+    await expect(makeJob(database, { locales: ["not a locale!"] })).rejects.toMatchObject({ code: "invalid_locale" });
+    await expect(makeJob(database, { schedule: { kind: "recurring", timezone: "Mars/Olympus", cron: "0 9 * * *" } }))
+      .rejects.toMatchObject({ code: "invalid_timezone" });
+    await expect(makeJob(database, { contentKind: "collection_entry" })).rejects.toMatchObject({ code: "invalid_target" });
+    expect(CONTENT_KINDS).toContain("newsletter");
+  });
+});
