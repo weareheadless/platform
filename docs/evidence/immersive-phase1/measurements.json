@@ -5,46 +5,58 @@
     "browser": "145.0.7632.6",
     "server": "http://localhost:4336",
     "note": "Dev server, software rendering. Frame intervals are a floor, not a device claim.",
-    "measuredAt": "2026-12-09T15:59:27.461Z"
+    "measuredAt": "2026-12-09T17:43:53.081Z"
   },
   "runs": [
     {
       "slug": "yuum-lum",
-      "settleMs": 879,
+      "playwrightSettleMs": 853,
       "frames": 13,
-      "p50": 100,
-      "p95": 183.40000000000146,
-      "max": 216.59999999999854,
-      "renders": 8
+      "p50": 83.29999999999927,
+      "p95": 150,
+      "max": 183.29999999999927,
+      "renders": 9,
+      "controllerMs": 15.100000381469727,
+      "cameraMs": 751,
+      "clickToMoveMs": 766.1000003814697,
+      "duration": 700
     },
     {
       "slug": "xkaa-tulum",
-      "settleMs": 2065,
-      "frames": 17,
+      "playwrightSettleMs": 1371,
+      "frames": 13,
       "p50": 133.29999999999927,
-      "p95": 183.39999999999964,
-      "max": 216.70000000000073,
-      "renders": 18
+      "p95": 183.3000000000011,
+      "max": 200.09999999999854,
+      "renders": 12,
+      "controllerMs": 13,
+      "cameraMs": 724.8999996185303,
+      "clickToMoveMs": 737.8999996185303,
+      "duration": 700
     },
     {
       "slug": "xiimbal",
-      "settleMs": 1241,
-      "frames": 10,
-      "p50": 183.40000000000146,
-      "p95": 233.29999999999927,
-      "max": 233.29999999999927,
-      "renders": 8
+      "playwrightSettleMs": 921,
+      "frames": 8,
+      "p50": 200,
+      "p95": 266.60000000000036,
+      "max": 266.60000000000036,
+      "renders": 6,
+      "controllerMs": 11.899999618530273,
+      "cameraMs": 868.3000001907349,
+      "clickToMoveMs": 880.1999998092651,
+      "duration": 700
     }
   ],
   "idle": {
-    "rendersStart": 95,
-    "rendersEnd": 96,
+    "rendersStart": 90,
+    "rendersEnd": 91,
     "seconds": 2
   },
   "marks": {
-    "styleAt": 4189,
-    "liveAt": 5298,
-    "usefulAt": 5298,
+    "styleAt": 3607,
+    "liveAt": 4715,
+    "usefulAt": 4715,
     "canvases": 1,
     "mapInstances": 1
   }

@@ -304,3 +304,122 @@ The screenshots are produced by `verify-atlas-immersive.mjs`; the journey video 
 
 Phase 3 (plates, shared still styling, critical-path requests) and Phase 4 (road casings, wall
 contrast, roof pattern) are untouched, as the plan requires.
+
+## Round 2 — label soup, edges, hierarchy, 1024, settle time
+
+This section supersedes the composition, label and settle rows above.
+
+### 1. Why the labels collided (and the one real style bug)
+
+Measured on the built style at Aldea Zama (z14.44, pitch 50) by toggling each symbol layer and
+counting `queryRenderedFeatures` (`docs/evidence/immersive-phase1/collision-probe.json`):
+
+| Frame | POI labels | Price labels |
+|---|---|---|
+| `poi-label` alone | 7 of 8 candidates | — |
+| `poi-label` + `listing-price` | **5** | 9 of 12 candidates |
+| all symbol layers | 5 | 9 |
+
+Cross-layer placement **is** working: the POI layer loses two labels when the price layer shares
+the frame, and the price layer loses three of its candidates. The soup was therefore not a
+broken placement pass. It had two causes:
+
+1. **Collision boxes were too tight.** `listing-price` had `text-padding: 2` and `poi-label` 4,
+   while both draw halos of 1.7–2.4 px. Labels could legally touch and their halos could
+   overlap. Raised to 8 (prices), 10 (places), 16 (areas) and 10 (city names).
+2. **A real second render path:** `poi-selected-label` drew **all 40 POI names** with
+   `text-allow-overlap: true` + `text-ignore-placement: true`, opacity 0 for every unselected
+   place. It did not block other labels (ignore-placement), but it duplicated the selected
+   place's label (the same feature was also drawn by `poi-label`) and put 40 invisible labels in
+   the style. It is now filtered to `focused = 1`; `poi-label` excludes `focused = 1`. The
+   selected place has exactly one label.
+
+`listing-name` is still an intentional ignore-placement layer: the selected home's capsule must
+win. It is one label, not a path for every home. Because it sits outside placement, the labels
+around it yield explicitly: price labels within 90 px and place labels within 80 px of the
+selected home are set to `nearFocus` and their text is hidden. The capsule is the only label at
+the marker.
+
+### 2. The new label budget
+
+| Scope | Price labels | Place labels |
+|---|---|---|
+| Neighbourhood | 5 | 5 |
+| Home | 6 alternatives | 6 |
+
+Chosen by proximity to the area centre, with the selected/focused place first and then the
+nearest; deterministic ties on id. The label set is forced into the 40-dot map subset
+(`rankPois` must-include), so a dense category cannot squeeze a label out. Collision may show
+fewer than the budget: the measured Aldea Zama frame shows **5 prices and 1 place label** — the
+five nearest places cluster within a few metres and collide, which is the correct outcome of
+“only where the label does not collide”. The “N of M” acknowledgement is kept and now also
+states the label count: “40 on the map · 5 labelled · 253 in the list”.
+
+### 3. Edge clipping
+
+The `edge` feature state that the price layer already had is now applied to places and areas
+too, with conservative text margins (prices 54 px, places 70 px, areas 96 px) against the
+measured safe rectangle. A label whose anchor is near a panel loses its text and keeps its dot.
+The same state is recomputed on `move`, `resize`, padding changes and after data changes. Area
+labels and the city's own `places` label are hidden in area/home scope, so the breadcrumb is the
+only place the current area is named. Verified after a manual pan at 1440 and 1024: every label
+near a panel edge is marked, and no label inside the safe area is marked.
+
+### 4. Area hierarchy
+
+In neighbourhood and home scope the `hood-name` and `places` layers are set to
+`visibility: none`. Other neighbourhoods no longer compete with the area the reader is in, and
+the area's own name is not drawn twice: the breadcrumb and the dossier heading name it. At city
+scope the area labels return.
+
+### 5. 1024 composition: the record drawer
+
+Three columns cannot keep the map at 50 % below 1232 px, so at **1024–1231 px** the record leaves
+the grid and becomes a drawer. It is closed by default, opened by “Details”, by choosing an
+area/home, or by keyboard (Enter on the control; Escape closes and returns focus to it). When
+open it reserves its width in the camera padding, so the selected marker is left of it, never
+under it. Below 1024 the existing phone band/sheet takes over; without JavaScript the record
+stays a column.
+
+Measured (`composition.json`):
+
+| Width | Layout | Unobscured |
+|---|---|---|
+| 1440 | three columns | **55.3 %** (796/1440) |
+| 1280 | three columns (280/300) | **51.9 %** (664/1280) |
+| 1024 closed | rail + map + drawer closed | **68.6 %** (702/1024) |
+| 1024 open | drawer on demand | 35.4 % (362/1024); pin at x485, drawer at x684 |
+| 900 | phone band | **97.3 %** of width (876/900), band 420 px tall |
+
+### 6. Settle time: the 2065 ms was the harness, not the controller
+
+`measurements.json` now records an in-page timeline (click → controller camera command →
+`moveend`) alongside the Playwright settle:
+
+| Run | Controller (click→easeTo) | Camera (easeTo→moveend) | In-page click→move | Playwright settle |
+|---|---|---|---|---|
+| yuum-lum | 15.1 ms | 751.0 ms | 766 ms | 853 ms |
+| xkaa-tulum | 13.0 ms | 724.9 ms | 738 ms | 1371 ms |
+| xiimbal | 11.9 ms | 868.3 ms | 880 ms | 921 ms |
+
+The controller is not delaying the camera: it dispatches the 700 ms ease in 12–15 ms, and the
+fragment/record swap is inside that. The extra time in the Playwright measurement is the test
+harness’s click/actionability and `waitForFunction` polling under software rendering (p50 frame
+interval 83–200 ms). An earlier run measured 2065 ms by the same method; the in-page timeline
+was not available then, but the same pattern applies. The in-page camera is 725–868 ms, inside
+the plan’s 900 ms cached-camera budget; the Playwright number is not a camera measurement. Real
+hardware remains unverified.
+
+### Round 2 evidence
+
+```
+desktop-area-en.jpg            refreshed: 5 prices, 1 place label, no area competition
+desktop-area-es.jpg            refreshed
+phone-area-sheet-en.jpg        refreshed
+desktop-area-1024-en.jpg       drawer open, area dossier, marker clearance
+desktop-city-1280-en.jpg       three columns at 1280
+collision-probe.json           the layer-by-layer placement counts and style findings
+composition.json               1440 / 1280 / 1024 closed+open / 900
+measurements.json              controller vs camera vs Playwright settle
+verification.log               the full suite after Round 2
+```

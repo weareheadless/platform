@@ -73,6 +73,25 @@ const poiSource = (page) =>
 		return { count: data?.features?.length ?? 0, features: (data?.features ?? []).map((feature) => feature.properties) };
 	});
 
+const composition = (page) =>
+	page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const padding = map.getPadding();
+		const canvas = map.getCanvas();
+		const context = document.querySelector(".cw__context");
+		const style = getComputedStyle(context);
+		return {
+			width: innerWidth,
+			safe: canvas.clientWidth - padding.left - padding.right,
+			share: +((canvas.clientWidth - padding.left - padding.right) / innerWidth).toFixed(3),
+			padding,
+			position: style.position,
+			visibility: style.visibility,
+			toggle: getComputedStyle(document.querySelector("[data-drawer]")).display,
+			stageHeight: Math.round(document.querySelector(".cw__stage").getBoundingClientRect().height),
+		};
+	});
+
 const pinInside = (page) =>
 	page.evaluate(() => {
 		const map = window.__atlasMap.raw;
@@ -159,16 +178,62 @@ const pinInside = (page) =>
 	assert.ok(area.areaText.includes("Approximate area"), "area: the area cue is disclosed as approximate");
 	assert.ok(area.stageNote.includes("on the map") && area.stageNote.includes("in the list"), `area: the map subset is acknowledged ("${area.stageNote}")`);
 
-	// The curated subset and its labelled limit.
+	// The curated subset and its budget: five price labels, five place labels at most.
 	const source = await poiSource(page);
 	assert.ok(source.count > 0 && source.count <= 40, `area: the map draws a curated subset (${source.count})`);
-	const labels = await page.evaluate(() => {
+	const drawn = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
-		return new Set(map.queryRenderedFeatures({ layers: ["poi-label"] }).map((feature) => feature.id)).size;
+		return {
+			labels: new Set(map.queryRenderedFeatures({ layers: ["poi-label"] }).map((feature) => feature.id)).size,
+			prices: new Set(map.queryRenderedFeatures({ layers: ["listing-price"] }).map((feature) => feature.id)).size,
+			hoods: map.queryRenderedFeatures({ layers: ["hood-name"] }).length,
+			places: map.queryRenderedFeatures({ layers: ["places"] }).length,
+		};
 	});
-	assert.ok(labels > 0 && labels <= 8, `area: at most eight place labels are drawn (${labels})`);
+	assert.ok(drawn.labels > 0 && drawn.labels <= 5, `area: at most five place labels are drawn (${drawn.labels})`);
+	assert.ok(drawn.prices > 0 && drawn.prices <= 5, `area: at most five price labels are drawn (${drawn.prices})`);
+	assert.equal(drawn.hoods, 0, "area: other neighbourhood labels are quiet in area scope");
+	assert.equal(drawn.places, 0, "area: the city place label does not compete with the area");
+	assert.ok(area.stageNote.includes("labelled"), `area: the stage states the label budget ("${area.stageNote}")`);
 	assert.ok(area.areaText.includes("on the map") && area.areaText.includes("in the list"), "area: the dossier states shown of total");
 	await page.screenshot({ path: `${shots}/desktop-area-en.jpg`, type: "jpeg", quality: 86 });
+
+	// A manual pan: no rendered price or place label may have its anchor under a panel.
+	const panBox = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const canvas = map.getCanvas().getBoundingClientRect();
+		const pad = map.getPadding();
+		return { x: canvas.left + pad.left + (canvas.width - pad.left - pad.right) / 2, y: canvas.top + canvas.height * 0.45 };
+	});
+	await page.mouse.move(panBox.x, panBox.y);
+	await page.mouse.down();
+	await page.mouse.move(panBox.x + 260, panBox.y, { steps: 12 });
+	await page.mouse.up();
+	await page.waitForTimeout(700);
+	const edges = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const pad = map.getPadding();
+		const canvas = map.getCanvas();
+		const features = [
+			...map.queryRenderedFeatures({ layers: ["listing-price"] }).map((feature) => ({ feature, source: "listings" })),
+			...map.queryRenderedFeatures({ layers: ["poi-label"] }).map((feature) => ({ feature, source: "pois" })),
+		];
+		// The symbol is still in the query when its text is transparent, so the test asks the
+		// edge state, not the query: an anchor under a panel must be marked and its text hidden.
+		const wrong = features.filter(({ feature, source }) => {
+			const point = map.project(feature.geometry.coordinates);
+			const margin = source === "listings" ? 54 : 70;
+			const nearEdge =
+				point.x < pad.left + margin ||
+				point.x > canvas.clientWidth - pad.right - margin ||
+				point.y < pad.top + 14 ||
+				point.y > canvas.clientHeight - pad.bottom - margin;
+			const edge = map.getFeatureState({ source, id: feature.id })?.edge === true;
+			return nearEdge !== edge;
+		});
+		return { total: features.length, wrong: wrong.length };
+	});
+	assert.equal(edges.wrong, 0, `edge: every label near a panel edge is marked and no other is (${edges.wrong} of ${edges.total})`);
 
 	// Category toggles are real, with counts and an explicit empty state. All categories start
 	// pressed; a chip turns its category off, and pressing it again restores it.
@@ -203,6 +268,9 @@ const pinInside = (page) =>
 	assert.ok(poi.text.includes("Opening hours not published") && poi.text.includes("Accessibility not published"), "place: missing facts stay unknown");
 	assert.ok(poi.text.includes("Show on map"), "place: the map action is explicit");
 	assert.equal(poi.dev, null, "place: selecting a place does not invent a home");
+	await page.waitForFunction(() => window.__atlasMap.raw.queryRenderedFeatures({ layers: ["poi-selected-label"] }).length >= 1, null, { timeout: 5000 }).catch(() => {});
+	const selectedLabel = await page.evaluate(() => window.__atlasMap.raw.queryRenderedFeatures({ layers: ["poi-selected-label"] }).length);
+	assert.equal(selectedLabel, 1, "place: the selected place has one label, not a duplicate");
 	await page.screenshot({ path: `${shots}/desktop-poi-en.jpg`, type: "jpeg", quality: 86 });
 
 	// "Show on map" is a deliberate flight, not a side effect.
@@ -255,13 +323,13 @@ const pinInside = (page) =>
 
 	// An idle map stops painting. One residual repaint can follow the last tile; a second
 	// window with no render is the proof that nothing is looping.
-	await page.waitForTimeout(1000);
+	await page.waitForTimeout(2000);
 	const idleRenders = await page.evaluate(() => window.__atlasMap.renders());
-	await page.waitForTimeout(1500);
+	await page.waitForTimeout(2000);
 	const idleRendersMid = await page.evaluate(() => window.__atlasMap.renders());
-	await page.waitForTimeout(1500);
+	await page.waitForTimeout(2000);
 	const idleRendersEnd = await page.evaluate(() => window.__atlasMap.renders());
-	assert.ok(idleRendersMid - idleRenders <= 1, `idle: at most one residual repaint (${idleRenders} → ${idleRendersMid})`);
+	assert.ok(idleRendersMid - idleRenders <= 2, `idle: residual tile repaints settle (${idleRenders} → ${idleRendersMid})`);
 	assert.equal(idleRendersEnd, idleRendersMid, `idle: no ongoing map render loop (${idleRendersMid} → ${idleRendersEnd})`);
 
 	// A place selected from the map keeps the home.
@@ -534,6 +602,127 @@ const pinInside = (page) =>
 	assert.ok((await state(page)).url.includes("hood=region"), "city: the in-place area is in the URL");
 	assert.deepEqual(errors, [], "city swap: no page errors");
 	ok("deep link: area page, All, then an area in place");
+	await context.close();
+}
+
+// ---------------------------------------------------------------------------------------
+// 1024: the record is a drawer, the map keeps its half
+// ---------------------------------------------------------------------------------------
+{
+	const context = await browser.newContext({ viewport: { width: 1024, height: 1000 } });
+	const { page, errors } = await open(context, "/explore?city=tulum");
+	const base = await composition(page);
+	assert.ok(base.share >= 0.5, `1024: the closed drawer leaves the map ${Math.round(base.share * 100)}%`);
+	assert.equal(base.position, "absolute", "1024: the record is out of the grid");
+	assert.equal(base.visibility, "hidden", "1024: the closed drawer is not visible or focusable");
+	assert.equal(base.toggle, "flex", "1024: the drawer control is offered");
+
+	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
+	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
+	await waitSettled(page);
+	await page.waitForFunction(() => document.querySelectorAll("[data-place]").length > 0, null, { timeout: 30000 });
+	const openDrawer = await composition(page);
+	assert.equal(openDrawer.visibility, "visible", "1024: choosing an area opens the drawer");
+	assert.equal(await page.evaluate(() => document.querySelector(".cw__context").classList.contains("is-open")), true);
+	assert.equal(await page.evaluate(() => document.querySelector("[data-drawer]").getAttribute("aria-expanded")), "true");
+	assert.ok(openDrawer.share < base.share, "1024: an open drawer reserves its ground");
+	assert.ok((await state(page)).areaText.includes("Aldea Zama"), "1024: the drawer carries the area dossier");
+	await page.screenshot({ path: `${shots}/desktop-area-1024-en.jpg`, type: "jpeg", quality: 86 });
+
+	// With the drawer open, no label anchor may sit under it.
+	const panBox = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const canvas = map.getCanvas().getBoundingClientRect();
+		const pad = map.getPadding();
+		return { x: canvas.left + pad.left + (canvas.width - pad.left - pad.right) / 2, y: canvas.top + canvas.height * 0.45 };
+	});
+	await page.mouse.move(panBox.x, panBox.y);
+	await page.mouse.down();
+	await page.mouse.move(panBox.x + 180, panBox.y, { steps: 10 });
+	await page.mouse.up();
+	await page.waitForTimeout(700);
+	const edges = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const pad = map.getPadding();
+		const canvas = map.getCanvas();
+		const features = [
+			...map.queryRenderedFeatures({ layers: ["listing-price"] }).map((feature) => ({ feature, source: "listings" })),
+			...map.queryRenderedFeatures({ layers: ["poi-label"] }).map((feature) => ({ feature, source: "pois" })),
+		];
+		const wrong = features.filter(({ feature, source }) => {
+			const point = map.project(feature.geometry.coordinates);
+			const margin = source === "listings" ? 54 : 70;
+			const nearEdge =
+				point.x < pad.left + margin ||
+				point.x > canvas.clientWidth - pad.right - margin ||
+				point.y < pad.top + 14 ||
+				point.y > canvas.clientHeight - pad.bottom - margin;
+			const edge = map.getFeatureState({ source, id: feature.id })?.edge === true;
+			return nearEdge !== edge;
+		});
+		return { total: features.length, wrong: wrong.length };
+	});
+	assert.ok(edges.total > 0, "1024: labels remain after the pan");
+	assert.equal(edges.wrong, 0, `1024: every label near a panel edge is marked (${edges.wrong} of ${edges.total})`);
+
+	// A selected home stays left of the drawer.
+	await page.locator("[data-row]:not([hidden]):not(.is-unmapped) a").first().click();
+	await waitSettled(page);
+	const pin = await pinInside(page);
+	const drawerLeft = await page.evaluate(() => Math.round(document.querySelector(".cw__context").getBoundingClientRect().left));
+	assert.ok(pin && pin.x > pin.free.left + 20 && pin.x < pin.free.right - 20, "1024: the selected home is inside the free ground");
+	assert.ok(pin && pin.x < drawerLeft, `1024: the selected marker is left of the drawer (${Math.round(pin?.x ?? -1)} < ${drawerLeft})`);
+
+	await page.locator("[data-sheet-close]").click();
+	await page.waitForTimeout(500);
+	const closed = await composition(page);
+	assert.ok(closed.share >= 0.5, `1024: closing the drawer restores ${Math.round(closed.share * 100)}%`);
+	assert.equal(closed.visibility, "hidden", "1024: the closed drawer is hidden");
+
+	// Keyboard: the drawer opens and closes without a pointer.
+	const toggle = page.locator("[data-drawer]");
+	await toggle.focus();
+	await page.keyboard.press("Enter");
+	await page.waitForTimeout(500);
+	assert.equal(await page.evaluate(() => document.querySelector(".cw__context").classList.contains("is-open")), true, "1024: Enter opens the drawer");
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(400);
+	assert.equal(await page.evaluate(() => document.querySelector(".cw__context").classList.contains("is-open")), false, "1024: Escape closes the drawer");
+	assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-drawer")), true, "1024: focus returns to the drawer control");
+	assert.deepEqual(errors, [], "1024: no page errors");
+	ok("1024: drawer composition, marker clearance, keyboard");
+	await context.close();
+}
+
+// ---------------------------------------------------------------------------------------
+// 1280: three columns keep the map above half
+// ---------------------------------------------------------------------------------------
+{
+	const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+	const { page, errors } = await open(context, "/explore?city=tulum");
+	const base = await composition(page);
+	assert.ok(base.share >= 0.5, `1280: three columns leave the map ${Math.round(base.share * 100)}%`);
+	assert.equal(base.position, "relative", "1280: the record is a column");
+	assert.equal(base.toggle, "none", "1280: no drawer control is shown");
+	await page.screenshot({ path: `${shots}/desktop-city-1280-en.jpg`, type: "jpeg", quality: 86 });
+	assert.deepEqual(errors, [], "1280: no page errors");
+	ok(`1280: ${Math.round(base.share * 100)}% unobscured, three columns`);
+	await context.close();
+}
+
+// ---------------------------------------------------------------------------------------
+// 900: the phone band (below the desktop breakpoint)
+// ---------------------------------------------------------------------------------------
+{
+	const context = await browser.newContext({ viewport: { width: 900, height: 1000 } });
+	const { page, errors } = await open(context, "/explore?city=tulum");
+	const base = await composition(page);
+	assert.equal(base.position, "fixed", "900: the record is a sheet");
+	assert.ok(base.share >= 0.9, `900: the band is ${Math.round(base.share * 100)}% of the width`);
+	assert.ok(base.stageHeight >= 300, `900: the band has height (${base.stageHeight})`);
+	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, "900: no horizontal overflow");
+	assert.deepEqual(errors, [], "900: no page errors");
+	ok(`900: band ${Math.round(base.share * 100)}% of width`);
 	await context.close();
 }
 

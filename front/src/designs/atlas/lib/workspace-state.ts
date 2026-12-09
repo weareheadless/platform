@@ -327,6 +327,7 @@ export function rankPois(
 	origin: { lng: number; lat: number },
 	categories: string[] | null,
 	limit: number,
+	mustInclude: string[] = [],
 ): PoiPoint[] {
 	const allowed = categories === null ? null : new Set(categories);
 	const seen = new Set<string>();
@@ -340,8 +341,21 @@ export function rankPois(
 		rows.push({ point, metres });
 	}
 	rows.sort((a, b) => a.metres - b.metres || a.point.id.localeCompare(b.point.id));
+	const picked: PoiPoint[] = [];
+	const used = new Set<string>();
+	// The labels the controller chose are never squeezed out of the map subset by a dense
+	// category: they are the few facts the frame is meant to state.
+	const byId = new Map(rows.map((row) => [row.point.id, row]));
+	for (const id of mustInclude) {
+		const row = byId.get(id);
+		if (!row || used.has(id)) continue;
+		used.add(id);
+		picked.push(row.point);
+		if (picked.length >= limit) return picked;
+	}
 	const byCategory = new Map<string, { point: PoiPoint; metres: number }[]>();
 	for (const row of rows) {
+		if (used.has(row.point.id)) continue;
 		const group = byCategory.get(row.point.category) ?? [];
 		group.push(row);
 		byCategory.set(row.point.category, group);
@@ -350,7 +364,6 @@ export function rankPois(
 	const queues = [...byCategory.entries()]
 		.sort((a, b) => a[1].length - b[1].length || a[0].localeCompare(b[0]))
 		.map(([, group]) => group);
-	const picked: PoiPoint[] = [];
 	while (picked.length < limit && queues.some((queue) => queue.length > 0)) {
 		for (const queue of queues) {
 			if (picked.length >= limit) break;
@@ -359,6 +372,44 @@ export function rankPois(
 		}
 	}
 	return picked;
+}
+
+/**
+ * The few place labels a frame states: the focused place first, then the nearest to the
+ * origin, with the same duplicate collapse as the map subset. Deterministic.
+ */
+export function labelPois(
+	points: PoiPoint[],
+	origin: { lng: number; lat: number },
+	categories: string[] | null,
+	limit: number,
+	focused: string | null = null,
+): PoiPoint[] {
+	const allowed = categories === null ? null : new Set(categories);
+	const seen = new Set<string>();
+	const rows: { point: PoiPoint; metres: number }[] = [];
+	for (const point of points) {
+		if (allowed && !allowed.has(point.category)) continue;
+		const metres = metresBetween(origin.lat, origin.lng, point.lat, point.lng);
+		const key = point.name ? `n:${normalize(point.name)}` : `c:${point.category}:${Math.round(metres / 40)}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		rows.push({ point, metres });
+	}
+	rows.sort((a, b) => a.metres - b.metres || a.point.id.localeCompare(b.point.id));
+	const picked: PoiPoint[] = [];
+	if (focused) {
+		// The selected place is labelled even when its name is a duplicate the map subset
+		// collapses: it is the one place the reader is looking at.
+		const selected = points.find((point) => point.id === focused && (!allowed || allowed.has(point.category)));
+		if (selected) picked.push(selected);
+	}
+	for (const row of rows) {
+		if (picked.length >= limit) break;
+		if (picked.some((point) => point.id === row.point.id)) continue;
+		picked.push(row.point);
+	}
+	return picked.slice(0, limit);
 }
 
 /** Which homes state a price on the map: the nearest published prices, deterministic. */

@@ -17,6 +17,7 @@ import {
 	closePoi,
 	goCity,
 	homeLabels,
+	labelPois,
 	markManual,
 	metresBetween,
 	poisInBounds,
@@ -111,6 +112,7 @@ type Bootstrap = {
 		placesNone: string;
 		placesShown: string;
 		placesAll: string;
+		placesLabelled: string;
 		placesMore: string;
 		categoryAll: string;
 		clearCategories: string;
@@ -135,8 +137,12 @@ const COORDS = (card: Card) =>
 
 const MAP_POI_LIMIT = 40;
 const LIST_PAGE = 20;
-const LABELS_AREA = 12;
+// The plan's starting limits, then the review's: a few facts, not inventory. Five prices and
+// five place labels at area scale; six and six around a home.
+const LABELS_AREA = 5;
 const LABELS_HOME = 6;
+const POI_LABELS_AREA = 5;
+const POI_LABELS_HOME = 6;
 
 export function initWorkspace() {
 	const root = document.querySelector<HTMLElement>("[data-workspace]");
@@ -158,6 +164,8 @@ export function initWorkspace() {
 	const rows = [...root.querySelectorAll<HTMLElement>("[data-row]")];
 	const live = root.querySelector<HTMLElement>("[data-live]");
 	const phone = () => matchMedia("(max-width: 1023px)").matches;
+	// Below the width where three columns keep the map at 50 %, the record is a drawer.
+	const drawerMode = () => matchMedia("(min-width: 1024px) and (max-width: 1231px)").matches;
 	const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const es = data.locale === "es";
 	const cityName = root.querySelector<HTMLElement>(".cw__city")?.textContent?.trim() || data.city;
@@ -211,6 +219,18 @@ export function initWorkspace() {
 			root.style.setProperty("--cw-safe-left", "10px");
 			root.style.setProperty("--cw-safe-right", "10px");
 			root.style.setProperty("--cw-band-lift", `${Math.max(0, Math.round(stageRect.height - visible))}px`);
+		} else if (drawerMode()) {
+			// The record is a drawer here. Closed, it reserves nothing; open, the camera's free
+			// ground ends at its left edge so the selected marker never sits under it.
+			const left = rail ? Math.round(rail.getBoundingClientRect().right - stageRect.left + 18) : 72;
+			const open = Boolean(context?.classList.contains("is-open"));
+			// The drawer's width, not its mid-transition rectangle: opening it and framing the
+			// selection happen in the same turn.
+			const right = open && context ? context.offsetWidth + 18 : 18;
+			pad = { top: 56, right, bottom: 64, left };
+			root.style.setProperty("--cw-safe-left", `${left}px`);
+			root.style.setProperty("--cw-safe-right", `${right}px`);
+			root.style.setProperty("--cw-band-lift", "0px");
 		} else {
 			const left = rail ? Math.round(rail.getBoundingClientRect().right - stageRect.left + 18) : 72;
 			const right = context ? Math.round(stageRect.right - context.getBoundingClientRect().left + 18) : 72;
@@ -423,29 +443,37 @@ export function initWorkspace() {
 						a.id.localeCompare(b.id),
 				)
 			: filtered;
-		const shown = origin ? rankPois(filtered, origin, state.categories, MAP_POI_LIMIT) : [];
-		return { hood, all, filtered, sorted, shown, counts: categoryCounts(all), origin };
+		const labelLimit = scopeOf(state) === "home" ? POI_LABELS_HOME : POI_LABELS_AREA;
+		const labels = origin ? labelPois(filtered, origin, state.categories, labelLimit, state.poi) : [];
+		const labelIds = labels.map((point) => point.id);
+		const shown = origin ? rankPois(filtered, origin, state.categories, MAP_POI_LIMIT, labelIds) : [];
+		// A selected place is always on the map, even when its name was collapsed as a duplicate.
+		if (state.poi && !shown.some((point) => point.id === state.poi)) {
+			const selected = filtered.find((point) => point.id === state.poi);
+			if (selected) shown.unshift(selected);
+		}
+		return { hood, all, filtered, sorted, shown, labels, labelIds, counts: categoryCounts(all), origin };
 	};
 
 	const sendPois = () => {
 		if (!map) return;
 		const model = areaModel();
-		const labelLimit = scopeOf(state) === "home" ? 6 : 8;
 		map.dispatchEvent(
 			new CustomEvent("atlas:workspace-pois", {
 				detail: {
-					points: model.shown.map((point, index) => ({
+					points: model.shown.map((point) => ({
 						id: Number(point.id),
 						lng: point.lng,
 						lat: point.lat,
 						name: point.name,
 						category: point.category,
 						label: point.name ?? poiCategorySingular(point.category, data.locale),
-						// The plan's starting presentation limits: 8 in an area, 6 near a home.
-						labelled: index < labelLimit ? 1 : 0,
+						// A few facts, not inventory: 5 in an area, 6 near a home.
+						labelled: model.labelIds.includes(point.id) ? 1 : 0,
 					})),
 					total: model.filtered.length,
 					shown: model.shown.length,
+					labelled: model.labels.length,
 					categories: state.categories,
 				},
 			}),
@@ -595,7 +623,7 @@ export function initWorkspace() {
 				? data.strings.placesLoading
 				: poiStatus === "unavailable"
 					? data.strings.placesUnavailable
-					: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(counts, data.locale)} ${data.strings.placesAll}`;
+					: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.labels.length, data.locale)} ${data.strings.placesLabelled} · ${formatNumber(counts, data.locale)} ${data.strings.placesAll}`;
 		placesHead.append(el("p", "cw__places-count", status));
 		places.append(placesHead);
 
@@ -844,7 +872,7 @@ export function initWorkspace() {
 						? data.strings.placesLoading
 						: poiStatus === "unavailable"
 							? data.strings.placesUnavailable
-							: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.filtered.length, data.locale)} ${data.strings.placesAll}`;
+							: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.labels.length, data.locale)} ${data.strings.placesLabelled} · ${formatNumber(model.filtered.length, data.locale)} ${data.strings.placesAll}`;
 			} else if (state.scope === "home") {
 				stageNote.textContent = `${data.strings.nearbyLimit} · ${data.strings.straightLine}`;
 			} else {
@@ -855,6 +883,7 @@ export function initWorkspace() {
 		if (showArea) renderArea();
 		renderPoiCard();
 		renderTray();
+		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", String(Boolean(context?.classList.contains("is-open"))));
 	};
 
 	const commitHome = (slug: string, options: { history?: "push" | null } = {}) => {
@@ -865,7 +894,7 @@ export function initWorkspace() {
 		hidePreview();
 		placeShown = LIST_PAGE;
 		renderRecord(card);
-		if (phone()) openSheet();
+		openRecord();
 		measure();
 		syncChrome();
 		if (mapReady) sendSelection({ camera: true });
@@ -880,7 +909,7 @@ export function initWorkspace() {
 		if (options.history === "push") commitUrl("push");
 		hidePreview();
 		placeShown = LIST_PAGE;
-		if (phone()) openSheet();
+		openRecord();
 		measure();
 		syncChrome();
 		if (areaScroll) areaScroll.scrollTop = 0;
@@ -894,7 +923,7 @@ export function initWorkspace() {
 		state = goCity(state);
 		if (options.history === "push") commitUrl("push");
 		hidePreview();
-		if (phone()) closeSheet();
+		closeRecord();
 		syncChrome();
 		if (mapReady) frameCity();
 		sendSelection();
@@ -918,6 +947,9 @@ export function initWorkspace() {
 	const commitPoi = (id: string, options: { focus?: boolean } = {}) => {
 		if (!poiPoints?.some((point) => point.id === id)) return;
 		state = selectPoi(state, id);
+		// The selected place must be in the source even when its name is a duplicate the map
+		// subset collapses; sendPois includes it, then focus marks it.
+		sendPois();
 		syncChrome();
 		focusPoiOnMap(id);
 		if (options.focus) root.querySelector<HTMLButtonElement>(`[data-place="${cssEscape(id)}"]`)?.focus({ preventScroll: true });
@@ -937,21 +969,50 @@ export function initWorkspace() {
 
 	/* ---------- the sheet (phones) ---------- */
 
-	const openSheet = () => {
-		if (!context || !phone()) return;
-		context.classList.add("is-open");
-		root.classList.add("is-sheet");
+	// One record surface with two presentations: a sheet on a phone, a drawer on a narrow
+	// desktop. On a wide desktop the record is a column and neither opens.
+	const openRecord = () => {
+		if (!context) return;
 		const close = context.querySelector<HTMLButtonElement>("[data-sheet-close]");
+		if (phone()) {
+			context.classList.add("is-open");
+			root.classList.add("is-sheet");
+			close?.focus({ preventScroll: true });
+			return;
+		}
+		if (!drawerMode()) return;
+		context.classList.add("is-open");
+		root.classList.add("is-drawer");
+		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", "true");
+		measure();
 		close?.focus({ preventScroll: true });
 	};
-	const closeSheet = () => {
+	const closeRecord = () => {
 		if (!context) return;
+		const wasOpen = context.classList.contains("is-open");
+		const hadFocus = context.contains(document.activeElement);
 		context.classList.remove("is-open");
-		root.classList.remove("is-sheet");
-		// The band is whole again; the camera keeps its position, the safe area grows back.
-		measure();
+		root.classList.remove("is-sheet", "is-drawer");
+		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", "false");
+		// The band or the map is whole again; the camera keeps its position, the safe area grows.
+		if (wasOpen) measure();
+		// A keyboard user who closed the drawer gets a focus target that is still on screen.
+		if (hadFocus && drawerMode()) root.querySelector<HTMLButtonElement>("[data-drawer]")?.focus({ preventScroll: true });
 	};
-	on(root.querySelector("[data-sheet-close]"), "click", closeSheet);
+	on(root.querySelector("[data-sheet-close]"), "click", closeRecord);
+	on(root.querySelector("[data-drawer]"), "click", () => {
+		if (!context) return;
+		if (context.classList.contains("is-open")) {
+			closeRecord();
+			return;
+		}
+		openRecord();
+		if (!mapReady) return;
+		// Opening the drawer changes the free ground; an explicit action may reframe.
+		if (state.home) sendSelection({ camera: true });
+		else if (state.hood) frameHood();
+		else frameCity();
+	});
 	on(document, "keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
 		if (previewKey) {
@@ -962,7 +1023,7 @@ export function initWorkspace() {
 			commitClosePoi();
 			return;
 		}
-		if (root.classList.contains("is-sheet")) closeSheet();
+		if (root.classList.contains("is-sheet") || root.classList.contains("is-drawer")) closeRecord();
 	});
 
 	/* ---------- rows ---------- */
@@ -1011,12 +1072,8 @@ export function initWorkspace() {
 			else if (state.categories.includes(value)) state = setCategories(state, state.categories.filter((entry) => entry !== value));
 			else state = setCategories(state, [...state.categories, value]);
 			placeShown = LIST_PAGE;
-			renderArea();
 			sendPois();
-			if (stageNote) {
-				const model = areaModel();
-				stageNote.textContent = `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.filtered.length, data.locale)} ${data.strings.placesAll}`;
-			}
+			syncChrome();
 			focusPoiOnMap(state.poi);
 			if (fromKeyboard) root.querySelector<HTMLButtonElement>(`[data-category="${cssEscape(value)}"]`)?.focus({ preventScroll: true });
 			return;
@@ -1308,8 +1365,9 @@ export function initWorkspace() {
 				// controller existed; it still has to state what the new city shows.
 				if (map.dataset.atlasReady === "1" || map.dataset.atlasLive === "1") adopt();
 			})
-			.catch(() => {
+			.catch((error) => {
 				// The still and the record stay; the page is usable without the live map.
+				console.warn("[atlas] map activation failed", error);
 				map.classList.add("is-still-only");
 			});
 	});

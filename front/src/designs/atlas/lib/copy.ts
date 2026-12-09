@@ -437,6 +437,7 @@ export function copy(locale: Locale) {
 			placesUnavailable: t("The place layer is not available for this destination.", "La capa de lugares no está disponible para este destino."),
 			placesNone: t("No published place matches these categories.", "Ningún lugar publicado coincide con estas categorías."),
 			placesShown: t("on the map", "en el mapa"),
+			placesLabelled: t("labelled", "con etiqueta"),
 			placesAll: t("in the list", "en la lista"),
 			placesMore: t("Show more places", "Ver más lugares"),
 			categoryAll: t("All", "Todas"),
@@ -452,6 +453,7 @@ export function copy(locale: Locale) {
 			retry: t("Retry", "Reintentar"),
 			distanceArea: t("from the area centre", "desde el centro del área"),
 			distanceHome: t("from this home", "desde esta casa"),
+			details: t("Details", "Ficha"),
 		},
 		footer: {
 			data: t("Data", "Datos"),

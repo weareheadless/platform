@@ -518,7 +518,7 @@ html[data-design="atlas"] .cw__sr {
 
 /* ---------- tablet ---------- */
 
-@media (max-width: 1279px) {
+@media (max-width: 1319px) {
 	html[data-design="atlas"] .cw { --cw-rail-w: 280px; --cw-pane-w: 300px; }
 	html[data-design="atlas"] .cw__city { font-size: 30px; }
 }
@@ -632,10 +632,10 @@ html[data-design="atlas"] .cw__area-range strong { font-family: var(--ca-mono); 
 html[data-design="atlas"] .cw__area-range-note { font-family: var(--ca-mono); font-size: 8.5px; color: var(--cw-muted); }
 
 html[data-design="atlas"] .cw__places-block { margin-top: 16px; border-top: 1px solid var(--cw-line); padding-top: 12px; }
-html[data-design="atlas"] .cw__places-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+html[data-design="atlas"] .cw__places-head { display: grid; gap: 2px; justify-items: start; }
 html[data-design="atlas"] .cw__places-count {
-	margin: 0; font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.06em;
-	color: var(--cw-muted); text-align: right;
+	margin: 0; font-family: var(--ca-mono); font-size: 8.5px; line-height: 1.45; letter-spacing: 0.06em;
+	color: var(--cw-muted); text-align: left;
 }
 html[data-design="atlas"] .cw__cats { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 4px; }
 html[data-design="atlas"] .cw__cat {
@@ -723,6 +723,7 @@ html[data-design="atlas"] .cw__map-delay button {
 }
 
 html[data-design="atlas"] .cw__stage-tool--back { border-color: rgba(233, 240, 236, 0.3); }
+html[data-design="atlas"] .cw__drawer { display: none; }
 
 /* An invisible map must not take the pointer: the canvas is not interactive before reveal. */
 html[data-design="atlas"] .ca-map__mount { pointer-events: none; }
@@ -738,4 +739,40 @@ html[data-design="atlas"] .ca-map.is-live .ca-map__mount { pointer-events: auto;
 	html[data-design="atlas"] .cw__area-name { font-size: 24px; }
 	html[data-design="atlas"] .cw__cat { min-height: 32px; }
 	html[data-design="atlas"] .cw__map-delay { bottom: auto; top: 56px; }
+}
+
+
+/* ---------- narrow desktop: the record is a drawer ---------- */
+
+/* Three columns cannot keep the map at 50 % below this width. The record leaves the grid and
+   becomes a drawer: the map takes the whole space it leaves, and an open drawer reserves the
+   camera's right edge so the selected marker is never under it. */
+@media (min-width: 1024px) and (max-width: 1231px) {
+	html[data-design="atlas"] .cw.is-enhanced .cw__context {
+		position: absolute; top: 0; right: 0; bottom: 0;
+		width: 340px; height: auto; max-height: none;
+		z-index: 20;
+		transform: translateX(102%);
+		visibility: hidden;
+		transition: transform 0.32s var(--ca-ease), visibility 0s linear 0.32s;
+		background: var(--cw-paper);
+		border-left: 1px solid rgba(9, 22, 27, 0.16);
+		box-shadow: -18px 0 44px rgba(9, 22, 27, 0.24);
+	}
+	html[data-design="atlas"] .cw.is-enhanced .cw__context.is-open {
+		transform: translateX(0);
+		visibility: visible;
+		transition: transform 0.32s var(--ca-ease), visibility 0s linear 0s;
+	}
+	html[data-design="atlas"] .cw.is-enhanced .cw__sheet-close { display: grid; }
+	html[data-design="atlas"] .cw.is-enhanced .cw__drawer { display: inline-flex; }
+	/* The free ground is narrow while the drawer is open: the tools sit under the breadcrumb
+	   rather than beside it. */
+	html[data-design="atlas"] .cw.is-drawer .cw__stage-tools { top: calc(var(--cw-safe-top) + 74px); }
+	html[data-design="atlas"] .cw.is-enhanced .cw__stage::after { display: none; }
+	html[data-design="atlas"] .cw.is-enhanced .cw__hero { aspect-ratio: 340 / 210; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .cw.is-enhanced .cw__context { transition: none; }
 }

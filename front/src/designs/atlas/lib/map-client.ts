@@ -407,7 +407,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"text-letter-spacing": 0.16,
 					"text-size": ["interpolate", ["linear"], ["zoom"], 7, 9, 12, 10, 15, 11],
 					"text-max-width": 8,
-					"text-padding": 6,
+					"text-padding": coast ? 10 : 6,
 				},
 				paint: { "text-color": "rgba(20,20,19,0.6)", "text-halo-color": PALETTE.ivory, "text-halo-width": 1.4 },
 			},
@@ -427,7 +427,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 								"text-letter-spacing": 0.18,
 								"text-size": ["interpolate", ["linear"], ["zoom"], 10, 8.5, 13, 9.5, 14, 10],
 								"text-max-width": 11,
-								"text-padding": 12,
+								"text-padding": coast ? 16 : 12,
 								"text-line-height": 1.25,
 								"text-letter-spacing": 0.14,
 								"text-allow-overlap": false,
@@ -436,6 +436,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 								"text-color": "rgba(18,49,59,0.52)",
 								"text-halo-color": "rgba(238,242,234,0.9)",
 								"text-halo-width": 2.4,
+								"text-opacity": ["case", ["boolean", ["feature-state", "edge"], false], 0, 1],
 							},
 						},
 					]
@@ -535,7 +536,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"circle-color": ["get", "color"],
 					"circle-opacity": coast ? 0.9 : 0.92,
 					"circle-stroke-width": coast
-						? ["case", ["boolean", ["feature-state", "focused"], false], 2.4, 1.1]
+						? ["case", ["==", ["get", "focused"], 1], 2.4, 1.1]
 						: ["case", ["boolean", ["feature-state", "focused"], false], 2.4, ["==", ["get", "well"], 1], 1.2, 0],
 					"circle-stroke-color": PALETTE.ivory,
 				},
@@ -568,9 +569,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				id: "poi-label",
 				type: "symbol",
 				source: "pois",
-				// The workspace labels a small curated set; the reading pages label their nearby
-				// places by index and must keep doing so.
-				...(coast ? { filter: ["==", ["get", "labelled"], 1] } : {}),
+				// The workspace labels a small curated set and leaves the selected place to its
+				// own layer; the reading pages label their nearby places by index.
+				...(coast ? { filter: ["all", ["==", ["get", "labelled"], 1], ["!=", ["get", "focused"], 1]] } : {}),
 				layout: {
 					"text-field": ["get", "text"],
 					"text-font": mono,
@@ -579,20 +580,23 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"text-variable-anchor": ["top", "bottom", "left", "right"],
 					"text-radial-offset": 1.3,
 					"text-justify": "auto",
-					"text-padding": 4,
+					"text-padding": coast ? 10 : 4,
 					"text-allow-overlap": false,
 				},
 				paint: {
 					"text-color": PALETTE.ink,
 					"text-halo-color": PALETTE.ivory,
 					"text-halo-width": 2.1,
+					"text-opacity": ["case", ["any", ["boolean", ["feature-state", "edge"], false], ["boolean", ["feature-state", "nearFocus"], false]], 0, 1],
 				},
 			},
 			{
-				// The selected place keeps its name whatever else is on screen.
+				// The selected place keeps its name whatever else is on screen. This is a filter
+				// on the data, not a second invisible label for every place.
 				id: "poi-selected-label",
 				type: "symbol",
 				source: "pois",
+				...(coast ? { filter: ["==", ["get", "focused"], 1] } : {}),
 				layout: {
 					"text-field": ["get", "text"],
 					"text-font": mono,
@@ -607,19 +611,21 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"text-color": PALETTE.coral,
 					"text-halo-color": PALETTE.ivory,
 					"text-halo-width": 2.4,
-					"text-opacity": ["case", ["boolean", ["feature-state", "focused"], false], 1, 0],
+					// The reading pages keep their feature-state-driven selected label.
+					...(coast ? {} : { "text-opacity": ["case", ["boolean", ["feature-state", "focused"], false], 1, 0] }),
 				},
 			},
 			{
 				id: "poi-selected",
 				type: "circle",
 				source: "pois",
+				...(coast ? { filter: ["==", ["get", "focused"], 1] } : {}),
 				paint: {
 					"circle-radius": 9,
 					"circle-color": "rgba(224,100,74,0)",
 					"circle-stroke-width": 2.2,
 					"circle-stroke-color": PALETTE.coral,
-					"circle-stroke-opacity": ["case", ["boolean", ["feature-state", "focused"], false], 1, 0],
+					...(coast ? {} : { "circle-stroke-opacity": ["case", ["boolean", ["feature-state", "focused"], false], 1, 0] }),
 				},
 			},
 			// The homes around the one being read: a few of them state their price, so the
@@ -641,14 +647,15 @@ function styleFor(payload: MapPayload, phone: boolean) {
 					"text-offset": [0, 1.05],
 					"text-max-width": 8,
 					"text-allow-overlap": false,
-					"text-padding": 2,
+					"text-padding": coast ? 8 : 2,
 				},
 				paint: {
 					"text-color": "rgba(20,20,19,0.68)",
 					"text-halo-color": PALETTE.ivory,
 					"text-halo-width": 1.7,
 					// A price cut by the map's edge reads as a broken number; it keeps its dot.
-					"text-opacity": ["case", ["boolean", ["feature-state", "edge"], false], 0, 1],
+					// A price under the selected capsule yields to it.
+					"text-opacity": ["case", ["any", ["boolean", ["feature-state", "edge"], false], ["boolean", ["feature-state", "nearFocus"], false]], 0, 1],
 				},
 			},
 			// The home being read says which one it is, on the map, at close range. It is added
@@ -705,8 +712,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 function hoodsGeoJson(payload: MapPayload) {
 	return {
 		type: "FeatureCollection" as const,
-		features: (payload.hoods ?? []).map((hood) => ({
+		features: (payload.hoods ?? []).map((hood, index) => ({
 			type: "Feature" as const,
+			id: index,
 			properties: { name: mapText(hood.name), key: (hood as any).key ?? hood.name, n: hood.n },
 			geometry: { type: "Point" as const, coordinates: [hood.lng, hood.lat] },
 		})),
@@ -1032,7 +1040,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
 		root.dataset.atlasReady = "1";
-		root.dispatchEvent(new CustomEvent("atlas:map-ready"));
+		// Deferred: the controller's adopt measures and commands the map, and the workspace's
+		// listeners are installed after this block. Firing synchronously here would command a
+		// map whose listeners do not exist yet.
+		queueMicrotask(() => root.dispatchEvent(new CustomEvent("atlas:map-ready")));
 		// Defined below this block; the reveal watch starts after the body has run.
 		requestAnimationFrame(startUsefulWatch);
 		signalReady?.();
@@ -1126,7 +1137,11 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: "metric" }), "bottom-left");
 		let focused: string | null = null;
 		let nearIds: { id: number; lng: number; lat: number }[] = [];
+		let edgesReady = false;
 		let poiIds: number[] = [];
+		let poiPoints: { id: number; lng: number; lat: number }[] = [];
+		let poiFeatures: any[] = [];
+		let hoodPoints: { id: number; lng: number; lat: number }[] = (payload.hoods ?? []).map((hood, index) => ({ id: index, lng: hood.lng, lat: hood.lat }));
 		let rippleFrame = 0;
 		const colourOf = (category: string) => {
 			let hash = 0;
@@ -1206,9 +1221,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			if (next.top === current.top && next.right === current.right && next.bottom === current.bottom && next.left === current.left) return;
 			pad = next;
 			map.setPadding(pad);
-			if (!map.isMoving()) reportFraming();
+			if (!map.isMoving()) {
+				reportFraming();
+				if (edgesReady) markEdges();
+			}
 		});
 		map.on("moveend", reportFraming);
+		map.on("resize", () => markEdges());
 
 		const ripple = () => {
 			if (reduced || !map.getLayer("listing-ripple")) return;
@@ -1230,16 +1249,42 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			if (detail?.explicit !== false) following = true;
 			return true;
 		};
-		const markEdges = () => {
-			// A price cut by the map edge is not a price, and a price under a column is not
-			// readable either. Both are the same test against the free ground.
-			const rect = safeRect();
-			for (const label of nearIds) {
-				const point = map.project([label.lng, label.lat]);
-				const edge = point.x < rect.left + 54 || point.x > rect.right - 54 || point.y < rect.top + 14 || point.y > rect.bottom - 26;
-				map.setFeatureState({ source: "listings", id: label.id }, { edge });
+		const labelState = new Map<string, string>();
+		const setLabelState = (source: string, id: number, edge: boolean, nearFocus: boolean) => {
+			const key = `${source}:${id}`;
+			const value = `${edge ? 1 : 0}${nearFocus ? 1 : 0}`;
+			if (labelState.get(key) === value) return;
+			try {
+				map.setFeatureState({ source, id }, { edge, nearFocus });
+				labelState.set(key, value);
+			} catch {
+				// The style is still loading; the next move/select re-applies the state.
 			}
 		};
+		const markEdges = () => {
+			// A label cut by the map edge or hidden under a panel is not a label. The anchor is
+			// tested against the measured safe rectangle with a margin for the text; the dot
+			// stays, the text yields. Price margins are the narrowest; place and area names are
+			// wider, so they yield earlier rather than half-print.
+			const rect = safeRect();
+			const cut = (lng: number, lat: number, margin: number) => {
+				const point = map.project([lng, lat]);
+				return point.x < rect.left + margin || point.x > rect.right - margin || point.y < rect.top + 14 || point.y > rect.bottom - margin;
+			};
+			// The selected home's capsule is drawn outside placement, so the labels around it
+			// must yield explicitly: the priority is selected, then alternatives.
+			const home = focused ? payload.points.find((entry) => entry[3] === focused) : null;
+			const focusPoint = home ? map.project([home[0], home[1]]) : null;
+			const near = (lng: number, lat: number, radius: number) => {
+				if (!focusPoint) return false;
+				const point = map.project([lng, lat]);
+				return Math.hypot(point.x - focusPoint.x, point.y - focusPoint.y) < radius;
+			};
+			for (const label of nearIds) setLabelState("listings", label.id, cut(label.lng, label.lat, 54), near(label.lng, label.lat, 90));
+			for (const place of poiPoints) setLabelState("pois", place.id, cut(place.lng, place.lat, 70), near(place.lng, place.lat, 80));
+			for (const hood of hoodPoints) setLabelState("hoods", hood.id, cut(hood.lng, hood.lat, 96), false);
+		};
+		edgesReady = true;
 		root.addEventListener("atlas:workspace-select", (event: any) => {
 			const detail = event.detail ?? {};
 			if (!allowCamera(detail)) return;
@@ -1258,6 +1303,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			const previous = focused;
 			focused = selected;
 			if (selected && selected !== previous) ripple();
+			// In an area or at a home the breadcrumb names the place; the other areas and the
+			// city's own place label must not compete with it.
+			const cityScope = detail.scope === "city";
+			for (const id of ["hood-name", "places"]) {
+				if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", cityScope ? "visible" : "none");
+			}
 			markEdges();
 			if (!detail.camera || !Array.isArray(detail.camera.center)) return;
 			// One transition, one owner: a newer target replaces the one in flight rather than
@@ -1316,27 +1367,34 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			const source = map.getSource("pois") as any;
 			if (!source) return;
 			poiIds = points.map((point) => Number(point.id));
-			source.setData({
-				type: "FeatureCollection",
-				features: points.map((point) => ({
-					type: "Feature",
-					id: Number(point.id),
-					properties: {
-						index: Number(point.id),
-						text: mapText(String(point.label ?? point.name ?? "Place")),
-						category: point.category ?? "other",
-						labelled: point.labelled ? 1 : 0,
-						color: colourOf(String(point.category ?? "other")),
-						well: 0,
-					},
-					geometry: { type: "Point", coordinates: [point.lng, point.lat] },
-				})),
-			});
+			poiPoints = points.map((point) => ({ id: Number(point.id), lng: Number(point.lng), lat: Number(point.lat) }));
+			poiFeatures = points.map((point) => ({
+				type: "Feature",
+				id: Number(point.id),
+				properties: {
+					index: Number(point.id),
+					text: mapText(String(point.label ?? point.name ?? "Place")),
+					category: point.category ?? "other",
+					labelled: point.labelled ? 1 : 0,
+					focused: 0,
+					color: colourOf(String(point.category ?? "other")),
+					well: 0,
+				},
+				geometry: { type: "Point", coordinates: [point.lng, point.lat] },
+			}));
+			source.setData({ type: "FeatureCollection", features: poiFeatures });
 			setPoiFocus(null);
+			markEdges();
 		});
 		root.addEventListener("atlas:poi-focus", (event: any) => {
 			const id = event.detail?.id;
-			setPoiFocus(typeof id === "number" && Number.isFinite(id) ? id : null);
+			const focusedId = typeof id === "number" && Number.isFinite(id) ? id : null;
+			setPoiFocus(focusedId);
+			if (!poiFeatures.length) return;
+			for (const feature of poiFeatures) feature.properties.focused = focusedId !== null && Number(feature.id) === focusedId ? 1 : 0;
+			const source = map.getSource("pois") as any;
+			source?.setData({ type: "FeatureCollection", features: poiFeatures });
+			markEdges();
 		});
 		root.addEventListener("atlas:workspace-focus-point", (event: any) => {
 			const detail = event.detail ?? {};
@@ -1359,11 +1417,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			focused = null;
 			nearIds = [];
 			poiIds = [];
+			poiPoints = [];
+			poiFeatures = [];
+			labelState.clear();
+			hoodPoints = (next.hoods ?? []).map((hood, index) => ({ id: index, lng: hood.lng, lat: hood.lat }));
 			following = true;
 			payload = next;
 			map.getSource("listings")?.setData(listingsGeoJson(payload));
 			map.getSource("hoods")?.setData(hoodsGeoJson(payload));
 			map.getSource("pois")?.setData({ type: "FeatureCollection", features: [] });
+			markEdges();
 			const exposed = (window as any).__atlasMap;
 			if (exposed) exposed.counts = { points: payload.points.length, towns: payload.towns.length };
 		});

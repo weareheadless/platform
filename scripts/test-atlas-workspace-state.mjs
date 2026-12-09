@@ -29,6 +29,7 @@ const {
 	poisInBounds,
 	categoryCounts,
 	rankPois,
+	labelPois,
 	homeLabels,
 	metresBetween,
 } = state;
@@ -261,6 +262,20 @@ assert.equal(acceptsResponse(4, 5), false, "an older answer cannot replace a new
 
 	// The map subset is capped; the count of what exists stays the caller's.
 	assert.equal(rankPois(dense, origin, null, 5).length, 5);
+
+	// The labels the controller chose are never squeezed out by a dense category.
+	const wanted = "r39";
+	const withWanted = rankPois(dense, origin, null, 3, [wanted]);
+	assert.ok(withWanted.some((point) => point.id === wanted), "a must-include place survives the subset cap");
+
+	// The label set is the focused place first, then nearest, capped and deterministic.
+	const labelSet = labelPois(dense, origin, null, 5, "b");
+	assert.equal(labelSet[0].id, "b", "the focused place is the first label");
+	assert.equal(labelSet.length, 5);
+	assert.deepEqual(labelSet.map((point) => point.id), labelPois([...dense].reverse(), origin, null, 5, "b").map((point) => point.id), "labels are deterministic");
+	const noCafes = labelPois(points, origin, ["restaurant"], 5);
+	assert.ok(noCafes.every((point) => point.category === "restaurant"), "labels respect the category filter");
+	assert.ok(labelPois(points, origin, null, 2).length === 2, "the label limit is a presentation limit");
 }
 
 // ---------------------------------------------------------------------------------------

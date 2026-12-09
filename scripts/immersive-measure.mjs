@@ -30,7 +30,24 @@ const slugs = await page.evaluate(() => {
 });
 
 for (const slug of slugs) {
-	// Start a rAF sampler and a map-render counter.
+	// Start a rAF sampler, a map-render counter, and an in-page timeline of the click, the
+	// controller's camera command and the camera's own moveend. The Playwright click and wait
+	// are measured separately: under software rendering they include the test harness.
+	await page.evaluate((slug) => {
+		const map = window.__atlasMap.raw;
+		window.__probe = { clickAt: 0, selectAt: 0, easeAt: 0, moveAt: 0, duration: 0 };
+		const link = document.querySelector(`[data-row][data-slug="${slug}"] a`);
+		link.addEventListener("click", () => { window.__probe.clickAt = performance.now(); }, { capture: true, once: true });
+		const mapEl = document.querySelector("[data-map]");
+		mapEl.addEventListener("atlas:workspace-select", () => { window.__probe.selectAt = performance.now(); }, { capture: true, once: true });
+		if (!map.__probeEase) map.__probeEase = map.easeTo.bind(map);
+		map.easeTo = (options) => {
+			window.__probe.easeAt = performance.now();
+			window.__probe.duration = options.duration;
+			return map.__probeEase(options);
+		};
+		map.once("moveend", () => { window.__probe.moveAt = performance.now(); });
+	}, slug);
 	await page.evaluate(() => {
 		window.__frames = [];
 		window.__sampling = true;
@@ -50,6 +67,7 @@ for (const slug of slugs) {
 	await page.waitForTimeout(250);
 	const sample = await page.evaluate(() => {
 		window.__sampling = false;
+		const probe = window.__probe;
 		const frames = window.__frames.filter((value) => Number.isFinite(value) && value > 0);
 		const sorted = [...frames].sort((a, b) => a - b);
 		const at = (p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.round((sorted.length - 1) * p))] : null);
@@ -59,9 +77,13 @@ for (const slug of slugs) {
 			p95: at(0.95),
 			max: sorted.at(-1) ?? null,
 			renders: window.__atlasMap.renders() - window.__renderStart,
+			controllerMs: probe.easeAt - probe.clickAt,
+			cameraMs: probe.moveAt - probe.easeAt,
+			clickToMoveMs: probe.moveAt - probe.clickAt,
+			duration: probe.duration,
 		};
 	});
-	runs.push({ slug, settleMs: settled, ...sample });
+	runs.push({ slug, playwrightSettleMs: settled, ...sample });
 }
 
 // Idle: the map stops painting once the camera has settled.

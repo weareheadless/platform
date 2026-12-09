@@ -1,0 +1,30 @@
+{
+  "method": "Chromium 145, SwiftShader, 1440x1000, /explore?city=tulum -> Aldea Zama at z14.44/pitch50. Each symbol layer was toggled with setLayoutProperty(visibility) + triggerRepaint, then queryRenderedFeatures was counted. This measures placement, not the pixel box.",
+  "before": {
+    "poi-label alone": 7,
+    "poi-label with listing-price": 5,
+    "listing-price alone": 9,
+    "listing-price with poi-label": 9,
+    "hood-name + places": "9 hood labels, 1 place label",
+    "all layers": "places 1, hood-name 8, poi-label 5, poi-selected-label 40, listing-price 9, listing-name 0",
+    "style": {
+      "poi-label": "text-allow-overlap false, text-padding 4",
+      "listing-price": "text-allow-overlap false, text-padding 2",
+      "hood-name": "text-allow-overlap false, text-padding 12",
+      "places": "text-padding 6",
+      "poi-selected-label": "text-allow-overlap true, text-ignore-placement true, no filter: 40 features, opacity 0 for all but the selected",
+      "listing-name": "text-allow-overlap true, text-ignore-placement true (selected capsule)"
+    }
+  },
+  "finding": "Cross-layer placement works: the POI layer drops from 7 rendered labels alone to 5 when the price layer shares the frame; the price layer drops from 9 of 12 candidates. The soup was density plus tight collision padding (2-4 px) that let halos touch, not a broken placement pass. The real style bug was poi-selected-label: a second render path for every POI with ignore-placement, duplicating the selected POI's label and leaving 40 invisible labels in the style.",
+  "after": {
+    "poi-label": "text-padding 10; filter labelled=1 and focused!=1",
+    "listing-price": "text-padding 8",
+    "hood-name": "text-padding 16; hidden in area/home scope",
+    "places": "text-padding 10; hidden in area/home scope",
+    "poi-selected-label": "filter focused=1 (one feature, not 40)",
+    "budget": "area: 5 price labels, 5 place labels; home: 6 and 6; selected/focused first, then nearest to the area centre",
+    "selected capsule": "price labels within 90 px and place labels within 80 px of the selected home are marked nearFocus and their text is hidden; the capsule is the only label at the marker",
+    "measured area frame": "5 price labels, 1 place label visible after collision (5 candidates), 0 hood labels, 0 place labels"
+  }
+}

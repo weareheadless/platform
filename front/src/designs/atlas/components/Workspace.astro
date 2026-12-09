@@ -163,6 +163,7 @@ const workspace = {
 		placesUnavailable: t.workspace.placesUnavailable,
 		placesNone: t.workspace.placesNone,
 		placesShown: t.workspace.placesShown,
+		placesLabelled: t.workspace.placesLabelled,
 		placesAll: t.workspace.placesAll,
 		placesMore: t.workspace.placesMore,
 		categoryAll: t.workspace.categoryAll,
@@ -282,6 +283,7 @@ const workspace = {
 			<button type="button" class="cw__stage-tool cw__stage-tool--back" data-stage-back hidden></button>
 			<button type="button" class="cw__stage-tool" data-overview>{t.workspace.overview}</button>
 			<button type="button" class="cw__stage-tool cw__stage-tool--home" data-recenter hidden><span aria-hidden="true">◉</span>{t.workspace.recenter}</button>
+			<button type="button" class="cw__stage-tool cw__drawer" data-drawer aria-expanded="false" aria-controls="cw-context">{t.workspace.details}</button>
 		</div>
 		<div class="cw__hood-preview" data-hood-preview hidden></div>
 		<div class="cw__poi-card" data-poi-card hidden></div>
@@ -292,7 +294,7 @@ const workspace = {
 		</div>
 	</div>
 
-	<aside class="cw__context" data-context aria-label={t.workspace.tabs}>
+	<aside class="cw__context" id="cw-context" data-context aria-label={t.workspace.tabs}>
 		<button type="button" class="cw__sheet-close" data-sheet-close aria-label={t.workspace.close}>×</button>
 		<div class="cw__context-scroll" data-area-scroll hidden>
 			<div class="cw__area" data-area></div>
