@@ -18,6 +18,7 @@ vi.mock("../src/app/c/[customerId]/jobs/actions", () => ({
   approveContentJobArtifactAction: vi.fn(),
   reconcileContentJobDeliveryAction: vi.fn(),
   toggleContentJobScheduleAction: vi.fn(),
+  rescheduleContentJobAction: vi.fn(),
 }));
 
 import JobsPage from "../src/app/c/[customerId]/jobs/page";
@@ -115,6 +116,47 @@ describe("jobs screens", () => {
     expect(html).toContain("Turn off");
     // A manual job has no schedule to switch, so it is not listed here.
     expect(html).not.toContain("Write an article about the winter menu");
+  });
+
+  it("edits a repeating cadence from the Schedules view, previewing the next three runs", async () => {
+    const database = mocks.database as D1Database;
+    const job = await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "article",
+        instruction: "Write a fortnightly round-up",
+        subject: "Fortnightly round-up",
+        destinationRef: "fixture-site",
+        locales: ["en"],
+        createdBy: "fixture-owner",
+        schedule: { kind: "recurring", timezone: "Europe/Madrid", cron: "0 9 * * 1" },
+      },
+      FIXED_NOW,
+    );
+    const list = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({ view: "schedules" }),
+    }));
+    expect(list).toContain("Edit cadence");
+
+    // Preview is a GET: the same calculation the sweep runs, on the draft expression.
+    const preview = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({ view: "schedules", edit: job.id, cron: "0 9 * * 1", timezone: "Europe/Madrid" }),
+    }));
+    expect(preview).toContain("Next three runs");
+    expect(preview).toContain("Save cadence");
+    expect(preview).toContain("09:00 (Europe/Madrid)");
+    expect(preview.split("<time ").length - 1).toBe(3);
+
+    const refused = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({ view: "schedules", edit: job.id, cron: "0 9 * *", timezone: "Europe/Madrid" }),
+    }));
+    expect(refused).toContain("That cadence cannot be used");
+    expect(refused).toContain("five fields");
+    expect(refused).not.toContain("Save cadence");
   });
 
   it("offers to turn a paused schedule back on", async () => {

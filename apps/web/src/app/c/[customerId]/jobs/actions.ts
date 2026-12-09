@@ -8,8 +8,10 @@ import { db } from "@/lib/db";
 import {
   approveContentJobArtifact,
   claimManualOccurrence,
+  ContentJobError,
   contentJobQueue,
   dispatchContentJob,
+  rescheduleContentJob,
   retryContentJobDelivery,
   setContentJobState,
 } from "@/lib/content-jobs";
@@ -68,6 +70,48 @@ export async function toggleContentJobScheduleAction(
   revalidatePath(`/c/${listCustomerId}/jobs`);
   revalidatePath(jobPath(ownerId, jobId));
   redirect(`/c/${listCustomerId}/jobs?view=schedules`);
+}
+
+/**
+ * Save a cadence from the Schedules view.
+ *
+ * The list may be an operator view, so the job's own customer is what the write binds; the page
+ * you came from is not. The expression is checked by the same function the sweep uses, so a
+ * cadence that previews is the cadence that runs. Saving resumes the job (a schedule edit
+ * schedules the next future slot; a slot missed while paused is not replayed).
+ */
+export async function rescheduleContentJobAction(
+  listCustomerId: string,
+  ownerId: string,
+  jobId: string,
+  page: number,
+  formData: FormData,
+): Promise<void> {
+  await requireAccess(listCustomerId);
+  const cron = String(formData.get("cron") ?? "").trim();
+  const timezone = String(formData.get("timezone") ?? "").trim();
+  const back = new URLSearchParams({ view: "schedules", edit: jobId });
+  if (page > 1) back.set("page", String(page));
+  const database = await db();
+  let failure: string | null = null;
+  try {
+    const updated = await rescheduleContentJob(database, ownerId, jobId, {
+      schedule: { kind: "recurring", cron, timezone },
+    });
+    if (!updated) failure = "That job is no longer here.";
+  } catch (error) {
+    failure = error instanceof ContentJobError ? error.message : "The cadence could not be saved.";
+  }
+  if (failure) {
+    back.set("cron", cron);
+    back.set("timezone", timezone);
+    back.set("error", failure);
+    redirect(`/c/${listCustomerId}/jobs?${back.toString()}`);
+  }
+  revalidatePath(`/c/${listCustomerId}/jobs`);
+  revalidatePath(jobPath(ownerId, jobId));
+  back.set("saved", "1");
+  redirect(`/c/${listCustomerId}/jobs?${back.toString()}`);
 }
 
 /**

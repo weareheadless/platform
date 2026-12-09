@@ -49,6 +49,11 @@
 .ops-section-title h2,.ops-facts h2 { margin:0; font-size:1.08rem; }
 .ops-section-title span { color:#aeb7c6; font-size:.83rem; }
 .ops-facts { padding:16px; border:1px solid var(--ops-line); border-radius:13px; background:var(--ops-surface); }
+.ops-row-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+.ops-row-actions a { color:#b9dff0; font-size:.875rem; text-decoration:none; }
+.ops-row-actions a:hover { text-decoration:underline; }
+.ops-occurrences { display:grid; gap:4px; margin:10px 0 14px; padding-left:20px; color:#d3d8e1; font-size:.9rem; }
+.ops-occurrences time { font-variant-numeric:tabular-nums; }
 .ops-facts dl { display:grid; grid-template-columns:1fr; gap:4px; margin:14px 0 0; }
 .ops-facts dt { margin-top:9px; color:#aeb7c6; font-size:.875rem; }
 .ops-facts dd { margin:0; overflow-wrap:anywhere; font-size:.9rem; }

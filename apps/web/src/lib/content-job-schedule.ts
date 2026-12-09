@@ -251,6 +251,33 @@ export function nextOccurrences(schedule: ContentSchedule, afterIso: string, cou
   return found;
 }
 
+/**
+ * One occurrence as the job's own wall clock, e.g. "Mon 15 Dec, 09:00 (Europe/Madrid)".
+ *
+ * The preview reads the instant in the timezone the owner chose, because that is the one they
+ * set the cadence in; an instant in UTC would make them convert it back by hand.
+ */
+export function describeOccurrence(iso: string, timezone: string): string {
+  const instant = Date.parse(iso);
+  if (Number.isNaN(instant)) return iso;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(instant));
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? "";
+    return `${part("weekday")} ${part("day")} ${part("month")}, ${part("hour")}:${part("minute")} (${timezone})`;
+  } catch {
+    // An unknown timezone leaves the stored instant readable rather than throwing on a page.
+    return `${iso} (${timezone})`;
+  }
+}
+
 /** What the list and detail show. Unknown schedule shapes say so rather than guessing. */
 export function describeSchedule(schedule: ContentSchedule): string {
   if (schedule.kind === "manual") return "Only when you run it";

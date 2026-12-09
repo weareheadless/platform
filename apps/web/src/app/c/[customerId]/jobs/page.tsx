@@ -3,10 +3,14 @@ import Link from "next/link";
 import { requireAccess } from "@/lib/auth";
 import {
   CONTENT_KINDS,
+  ContentJobError,
   countContentJobs,
   listContentJobs,
   latestActionNeeded,
+  normalizeSchedule,
   plainJobReason,
+  readContentJob,
+  type ContentJob,
   type ContentJobListItem,
   type ContentKind,
   type JobState,
@@ -14,8 +18,8 @@ import {
 import { db } from "@/lib/db";
 import { shortTime } from "@/lib/format";
 import { KIND_LABEL, OUTCOME_LABEL, STATE_LABEL, outcomeTone } from "@/lib/content-job-labels";
-import { describeSchedule } from "@/lib/content-job-schedule";
-import { toggleContentJobScheduleAction } from "./actions";
+import { describeOccurrence, describeSchedule, nextOccurrences, type ContentSchedule } from "@/lib/content-job-schedule";
+import { rescheduleContentJobAction, toggleContentJobScheduleAction } from "./actions";
 import "@/components/operations-workspace.css";
 
 const PER_PAGE = 25;
@@ -33,14 +37,16 @@ function isState(value: string | undefined): value is JobState {
  *
  * Two views of the same records. `Schedules` keeps only the jobs that carry a schedule and
  * offers the switch inline, because turning one off should not mean opening every job; a manual
- * job has nothing to switch, so it never appears there.
+ * job has nothing to switch, so it never appears there. A repeating schedule's expression is
+ * edited there too: the draft is previewed with the same calculation the sweep runs, so the
+ * dates you read before saving are the instants it will actually fire.
  */
 export default async function JobsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ kind?: string; state?: string; page?: string; view?: string }>;
+  searchParams: Promise<{ kind?: string; state?: string; page?: string; view?: string; edit?: string; cron?: string; timezone?: string; error?: string; saved?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -55,6 +61,11 @@ export default async function JobsPage({
   const scheduledOnly = view === "schedules";
 
   const database = await db();
+  // The cadence editor reads the job it names, not only the rows on this page: the link keeps the
+  // page, but a job edited from an older page still has to be found.
+  const edited = scheduledOnly && query.edit ? await readContentJob(database, scope, query.edit) : null;
+  const editable = edited && edited.schedule.kind === "recurring" ? edited : null;
+  const preview = editable ? previewCadence(editable.schedule, query) : null;
   const [jobs, totals, byState, byKind] = await Promise.all([
     listContentJobs(database, { customerId: scope, contentKind: kind, state, scheduledOnly, limit: PER_PAGE, offset: (page - 1) * PER_PAGE }),
     countContentJobs(database, { customerId: scope, contentKind: kind, state, scheduledOnly }),
@@ -129,12 +140,23 @@ export default async function JobsPage({
         <span>{scheduledOnly ? "Next to run first" : "Newest due first"}</span>
       </div>
 
+      {query.error && !editable ? <p className="ops-empty">That cadence could not be saved: {query.error}.</p> : null}
+      {editable && preview ? (
+        <CadenceEditor
+          customerId={customerId}
+          job={editable}
+          preview={preview}
+          page={page}
+          saved={query.saved === "1"}
+        />
+      ) : null}
+
       {jobs.length === 0 ? (
         <p className="ops-empty">
           {totals.total
             ? "No jobs on this page."
             : scheduledOnly
-              ? "No schedules yet. A schedule is set when a content job is created; pausing one stops future runs without cancelling a run already in flight."
+              ? "No schedules yet. A schedule is set when a content job is created; you can change its cadence here, and pausing one stops future runs without cancelling a run already in flight."
               : "No jobs match these filters. A content job is created from the assistant or from a content workflow."}
         </p>
       ) : (
@@ -161,7 +183,7 @@ export default async function JobsPage({
                     <td>{scheduledOnly ? <JobState state={job.state} /> : describeSchedule(job.schedule)}</td>
                     <td className="ops-mono">{job.nextDueAt ? shortTime(job.nextDueAt) : "—"}</td>
                     <td><JobOutcome job={job} /></td>
-                    <td>{scheduledOnly ? <ScheduleSwitch customerId={customerId} job={job} /> : latestActionNeeded(job) ?? "—"}</td>
+                    <td>{scheduledOnly ? <ScheduleSwitch customerId={customerId} job={job} page={page} /> : latestActionNeeded(job) ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -178,7 +200,7 @@ export default async function JobsPage({
                 <p className="ops-run-customer">{describeSchedule(job.schedule)}</p>
                 <p className="ops-muted">Next: {job.nextDueAt ? shortTime(job.nextDueAt) : "—"}</p>
                 {scheduledOnly ? (
-                  <ScheduleSwitch customerId={customerId} job={job} />
+                  <ScheduleSwitch customerId={customerId} job={job} page={page} />
                 ) : latestActionNeeded(job) ? (
                   <p className="ops-muted">{latestActionNeeded(job)}</p>
                 ) : null}
@@ -225,14 +247,116 @@ function JobState({ state }: { state: JobState }) {
 }
 
 /**
- * One switch per row. The action binds the job's own customer for the state change and the view
- * for the redirect, so an operator's fleet list never writes with the fleet id as the owner.
+ * One switch per row, and the way into its cadence. The action binds the job's own customer for
+ * the state change and the view for the redirect, so an operator's fleet list never writes with
+ * the fleet id as the owner.
  */
-function ScheduleSwitch({ customerId, job }: { customerId: string; job: ContentJobListItem }) {
+function ScheduleSwitch({ customerId, job, page }: { customerId: string; job: ContentJobListItem; page: number }) {
   const turningOn = job.state !== "active";
+  const edit = `/c/${customerId}/jobs?view=schedules&edit=${job.id}${page > 1 ? `&page=${page}` : ""}`;
   return (
-    <form action={toggleContentJobScheduleAction.bind(null, customerId, job.customerId, job.id, turningOn ? "active" : "paused")}>
-      <button type="submit">{turningOn ? "Turn on" : "Turn off"}</button>
-    </form>
+    <div className="ops-row-actions">
+      <form action={toggleContentJobScheduleAction.bind(null, customerId, job.customerId, job.id, turningOn ? "active" : "paused")}>
+        <button type="submit">{turningOn ? "Turn on" : "Turn off"}</button>
+      </form>
+      {job.schedule.kind === "recurring" ? <Link href={edit}>Edit cadence</Link> : null}
+    </div>
+  );
+}
+
+type CadencePreview =
+  | { state: "idle" }
+  | { state: "refused"; error: string }
+  | { state: "ready"; cron: string; timezone: string; runs: string[] };
+
+/**
+ * The draft cadence, read by the same calculation the sweep uses.
+ *
+ * A preview is not a second validator: `normalizeSchedule` and `nextOccurrences` are what the due
+ * sweep calls, so "the next three runs" here are the instants that will actually be claimed.
+ */
+function previewCadence(schedule: ContentSchedule, query: { cron?: string; timezone?: string; error?: string }): CadencePreview {
+  if (query.error) return { state: "refused", error: query.error };
+  if (typeof query.cron !== "string" && typeof query.timezone !== "string") return { state: "idle" };
+  const cron = (query.cron ?? schedule.cron ?? "").trim();
+  const timezone = (query.timezone ?? "").trim() || schedule.timezone;
+  try {
+    const checked = normalizeSchedule({ kind: "recurring", timezone, cron, onceAt: null }, Date.now()).schedule;
+    return { state: "ready", cron, timezone, runs: nextOccurrences(checked, new Date().toISOString(), 3) };
+  } catch (error) {
+    return { state: "refused", error: error instanceof ContentJobError ? error.message : "The cadence could not be read." };
+  }
+}
+
+/**
+ * The cadence editor, inside the Schedules view.
+ *
+ * Preview is a plain GET, so it works with no script and survives a reload; saving is the server
+ * action and carries the previewed values, so what was read is what is stored.
+ */
+function CadenceEditor({
+  customerId,
+  job,
+  preview,
+  page,
+  saved,
+}: {
+  customerId: string;
+  job: ContentJob;
+  preview: CadencePreview;
+  page: number;
+  saved: boolean;
+}) {
+  const cancel = `/c/${customerId}/jobs?view=schedules${page > 1 ? `&page=${page}` : ""}`;
+  const save = rescheduleContentJobAction.bind(null, customerId, job.customerId, job.id, page);
+  return (
+    <section className="ops-facts" aria-label="Edit cadence">
+      <h2>Cadence for {job.subject ?? job.instruction}</h2>
+      <p className="ops-muted">
+        Now: {describeSchedule(job.schedule)} · {job.nextDueAt ? `next run ${shortTime(job.nextDueAt)}` : "no future run"}
+      </p>
+      {saved ? (
+        <p className="ops-result" role="status">
+          Cadence saved. The next run is {job.nextDueAt ? shortTime(job.nextDueAt) : "not scheduled"}.
+        </p>
+      ) : null}
+      <form className="ops-filters" method="get" action={`/c/${customerId}/jobs`}>
+        <input type="hidden" name="view" value="schedules" />
+        <input type="hidden" name="edit" value={job.id} />
+        {page > 1 ? <input type="hidden" name="page" value={page} /> : null}
+        <label>
+          Cron expression
+          <input name="cron" defaultValue={preview.state === "ready" ? preview.cron : job.schedule.cron ?? ""} spellCheck={false} autoComplete="off" required />
+        </label>
+        <label>
+          Timezone
+          <input name="timezone" defaultValue={preview.state === "ready" ? preview.timezone : job.schedule.timezone} spellCheck={false} autoComplete="off" required />
+        </label>
+        <button type="submit">Preview next three runs</button>
+        <Link href={cancel}>Cancel</Link>
+      </form>
+      {preview.state === "refused" ? <p className="ops-empty">That cadence cannot be used: {preview.error}.</p> : null}
+      {preview.state === "ready" ? (
+        <>
+          <h3>Next three runs</h3>
+          <ol className="ops-occurrences">
+            {preview.runs.map((run) => (
+              <li key={run}>
+                <time dateTime={run}>{describeOccurrence(run, preview.timezone)}</time>
+              </li>
+            ))}
+          </ol>
+          {preview.runs.length === 3 ? (
+            <form action={save}>
+              <input type="hidden" name="cron" value={preview.cron} />
+              <input type="hidden" name="timezone" value={preview.timezone} />
+              <button className="ops-primary" type="submit">Save cadence</button>
+            </form>
+          ) : (
+            <p className="ops-empty">That expression stopped before three runs; a cadence needs a future slot.</p>
+          )}
+        </>
+      ) : null}
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  describeOccurrence,
   describeSchedule,
   isTimezone,
   nextOccurrence,
@@ -74,5 +75,10 @@ describe("content job schedules", () => {
   it("knows real timezone names from invented ones", () => {
     expect(isTimezone("Europe/Paris")).toBe(true);
     expect(isTimezone("Mars/Olympus_Mons")).toBe(false);
+  });
+
+  it("reads a previewed occurrence in the job's own clock", () => {
+    // A Monday 09:00 slot written as the instant the sweep would store.
+    expect(describeOccurrence("2026-12-07T08:00:00Z", "Europe/Paris")).toBe("Mon 7 Dec, 09:00 (Europe/Paris)");
   });
 });
