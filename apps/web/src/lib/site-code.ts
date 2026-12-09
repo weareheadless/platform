@@ -12,9 +12,9 @@
  * to say exactly what has to change, instead of refusing and asking a question.
  *
  * The repository is a per-site mapping (`sites.code_repo`), the credential one platform secret
- * (`GITHUB_READ_TOKEN`). Both are the same for every tenant in shape; only the repo name differs.
+ * (`GITHUB_CODE_TOKEN`). Both are the same for every tenant in shape; only the repo name differs.
  */
-import { requireSetting } from "./env";
+import { requireSetting, setting } from "./env";
 
 const API = "https://api.github.com";
 const TREE_MS = 5 * 60_000;
@@ -38,17 +38,25 @@ const SKIP = [
 
 const trees = new Map<string, { at: number; branch: string; files: CodeFile[] }>();
 
-async function github(path: string, accept: string): Promise<Response> {
-  const token = await requireSetting("GITHUB_READ_TOKEN");
+async function github(path: string, accept: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
+  const token = await requireSetting("GITHUB_CODE_TOKEN");
   return fetch(`${API}${path}`, {
+    method: init.method ?? "GET",
     headers: {
       authorization: `Bearer ${token}`,
       accept,
       "user-agent": "WeAreHeadless/1.0",
       "x-github-api-version": "2022-11-28",
+      ...(init.body === undefined ? {} : { "content-type": "application/json" }),
     },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: AbortSignal.timeout(15_000),
   });
+}
+
+/** Is a GitHub credential configured at all? The repository mapping alone is not enough. */
+export async function codeConfigured(): Promise<boolean> {
+  return Boolean(await setting("GITHUB_CODE_TOKEN"));
 }
 
 /** The default branch and every path in it, one request, kept for the isolate's life. */
@@ -88,4 +96,80 @@ export async function codeRead(repo: string, path: string): Promise<{ path: stri
   const numbered = raw.split("\n").map((line, index) => `${index + 1}: ${line}`).join("\n");
   const cut = numbered.length > FILE_CAP;
   return { path: clean, lines: raw.split("\n").length, text: cut ? numbered.slice(0, FILE_CAP) : numbered, cut };
+}
+
+/**
+ * Propose a change: a branch with one exact replacement per file, and a pull request.
+ *
+ * The platform does not merge it, build it or release it — a proposal is a proposal, and the
+ * release stays a deliberate act by whoever runs the site. What this buys is the step the owner
+ * kept asking for: instead of "that is code", the change itself, written against the file the
+ * assistant just read, waiting for a person to look at it.
+ *
+ * Each `find` must appear exactly once in its file. A model that has not read the file gets a
+ * refusal naming the count, which sends it back to code_read instead of writing a guess.
+ */
+export type ProposedEdit = { path: string; find: string; replace: string };
+
+export async function codePropose(repo: string, edits: ProposedEdit[], message: string): Promise<{ branch: string; url: string; files: string[]; pullRequest: boolean }> {
+  if (!edits.length) throw new Error("code_propose needs at least one file edit.");
+  const { branch } = await tree(repo);
+  const info = await github(`/repos/${repo}`, "application/vnd.github+json");
+  if (!info.ok) throw new Error(`The site's repository ${repo} is not readable (${info.status}).`);
+  const base = await github(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`, "application/vnd.github+json");
+  if (!base.ok) throw new Error(`The ${branch} branch could not be read (${base.status}).`);
+  const head = (await base.json()).object.sha as string;
+  const commit = await github(`/repos/${repo}/git/commits/${head}`, "application/vnd.github+json");
+  const baseTree = (await commit.json()).tree.sha as string;
+
+  const blobs: { path: string; mode: string; type: string; sha: string }[] = [];
+  for (const edit of edits) {
+    if (!edit.path?.trim() || !edit.find?.trim()) throw new Error("every edit needs a path and the exact text to replace.");
+    const current = await github(`/repos/${repo}/contents/${edit.path.trim().split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`, "application/vnd.github.raw");
+    if (!current.ok) throw new Error(`${edit.path} could not be read (${current.status}).`);
+    const text = await current.text();
+    const occurrences = text.split(edit.find).length - 1;
+    if (occurrences !== 1) throw new Error(`"${edit.find.slice(0, 80)}" appears ${occurrences} times in ${edit.path}, not once. Read the file with code_read and replace text that is unique to it.`);
+    const next = text.replace(edit.find, edit.replace);
+    const blob = await github(`/repos/${repo}/git/blobs`, "application/vnd.github+json", { method: "POST", body: { content: next, encoding: "utf-8" } });
+    if (!blob.ok) throw new Error(`The change to ${edit.path} could not be prepared (${blob.status}).`);
+    blobs.push({ path: edit.path.trim(), mode: "100644", type: "blob", sha: (await blob.json()).sha });
+  }
+
+  const createdTree = await github(`/repos/${repo}/git/trees`, "application/vnd.github+json", { method: "POST", body: { base_tree: baseTree, tree: blobs } });
+  if (!createdTree.ok) throw new Error(`The changed tree could not be written (${createdTree.status}).`);
+  const treeSha = (await createdTree.json()).sha as string;
+  const createdCommit = await github(`/repos/${repo}/git/commits`, "application/vnd.github+json", {
+    method: "POST",
+    body: { message: `${message}\n\nProposed by the site's webmaster; not released.`, tree: treeSha, parents: [head] },
+  });
+  if (!createdCommit.ok) throw new Error(`The commit could not be written (${createdCommit.status}).`);
+  const commitSha = (await createdCommit.json()).sha as string;
+  const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "change";
+  const name = `webmaster/${slug}-${Date.now().toString(36)}`;
+  const createdRef = await github(`/repos/${repo}/git/refs`, "application/vnd.github+json", {
+    method: "POST",
+    body: { ref: `refs/heads/${name}`, sha: commitSha },
+  });
+  if (!createdRef.ok) throw new Error(`The branch could not be created (${createdRef.status}).`);
+  const pr = await github(`/repos/${repo}/pulls`, "application/vnd.github+json", {
+    method: "POST",
+    body: {
+      title: message,
+      head: name,
+      base: branch,
+      body: `Proposed by the site's webmaster from the owner's conversation. Nothing is live; a release still has to be made.\n\nFiles: ${edits.map((edit) => edit.path).join(", ")}`,
+    },
+  });
+  /* A credential may be allowed to write the branch but not to open a pull request (fine-grained
+     tokens separate the two). The branch is the proposal either way; without PR scope the link
+     opens the same comparison in the browser. */
+  if (!pr.ok) {
+    if (pr.status !== 403 && pr.status !== 404 && pr.status !== 422) {
+      throw new Error(`The branch ${name} was made but the pull request was refused (${pr.status}): ${(await pr.text()).slice(0, 200)}`);
+    }
+    return { branch: name, url: `https://github.com/${repo}/compare/${branch}...${name}?expand=1`, files: edits.map((edit) => edit.path), pullRequest: false };
+  }
+  const pull = await pr.json();
+  return { branch: name, url: pull.html_url as string, files: edits.map((edit) => edit.path), pullRequest: true };
 }

@@ -14,7 +14,7 @@
 import type { D1Database } from "./d1";
 import { mcp } from "./webmaster";
 import { siteMcpToken, type SiteRow } from "./sites";
-import { codeRead, codeTree } from "./site-code";
+import { codeConfigured, codePropose, codeRead, codeTree } from "./site-code";
 import {
   WIX_CAPABILITIES,
   wixConnection,
@@ -187,7 +187,7 @@ const WIX_TOOLS: ToolSpec[] = [
   },
 ];
 
-/** The repository's source, when this site has one mapped. Nothing here writes. */
+/** The repository's source, when this site has one mapped and a credential configured. */
 const CODE_TOOLS: ToolSpec[] = [
   {
     name: "code_tree",
@@ -207,6 +207,26 @@ const CODE_TOOLS: ToolSpec[] = [
       "Read one file of the site's source, with line numbers (read-only). Read the file before saying how something is built, and name the lines in your answer.",
     inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
   },
+  {
+    name: "code_propose",
+    description:
+      "Propose a change to the site's source as a pull request: one exact replacement per file. Nothing goes live — a release still has to be made. Read the file first; the text being replaced must appear exactly once.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        message: { type: "string", description: "One line: what the change does" },
+        files: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" } },
+            required: ["path", "find", "replace"],
+          },
+        },
+      },
+      required: ["message", "files"],
+    },
+  },
 ];
 
 const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search", "code_tree", "code_read"]);
@@ -215,14 +235,20 @@ const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "
 export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS, and a change is live as soon as the site next reads it — within a minute:
 - The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header changed, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
 - Everything else in the CMS: items can be created, updated and published.
-The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, and say exactly what would change and why; an owner can hand that to whoever does the release.
+The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, then write the change itself with code_propose: one exact replacement per file, as a pull request. That is a proposal and you must say so — the site changes only when the change is released, and you must never say it is live.
 What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
 Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
 
-function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential): Connector {
-  /* The source is readable only when this site's repository is known. The tools and the words
-     are the same for every tenant; only the mapping differs. */
-  const codeTools = site.code_repo ? CODE_TOOLS : [];
+/** Said instead of the code paragraph's tools: the capability is optional per site. */
+export const CODE_UNAVAILABLE_NOTE = `
+
+This site's code is not available to you: the platform has no GitHub credential, or no repository is mapped. You cannot read the files or propose a change. Say so plainly when it matters, and say what you would need to see — do not guess what the code says.`;
+
+function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential, codeRepo: string | null): Connector {
+  /* The source is readable only when this site's repository is known AND the platform holds a
+     GitHub credential. The repository is the tenant's mapping; the credential is optional, so a
+     site without one keeps every other tool and is told plainly that its code cannot be read. */
+  const codeTools = codeRepo ? CODE_TOOLS : [];
   const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<void> => {
     await database
       .prepare("INSERT INTO site_writes (id, site_id, connector, kind, target, before_json, after_json, published, author, created_at) VALUES (?1, ?2, 'wix', ?3, ?4, ?5, ?6, ?7, 'webmaster', ?8)")
@@ -278,12 +304,27 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
           return wixText({ files: await wixMedia(credential, Number(args.limit ?? 24)) });
         }
         case "code_tree": {
-          if (!site.code_repo) throw new Error("this site has no repository mapped, so its code cannot be read");
-          return wixText(await codeTree(site.code_repo, String(args.path ?? ""), Number(args.limit ?? 250)));
+          if (!codeRepo) throw new Error("this site's code is not readable: no repository is mapped or the platform has no GitHub credential");
+          return wixText(await codeTree(codeRepo, String(args.path ?? ""), Number(args.limit ?? 250)));
         }
         case "code_read": {
-          if (!site.code_repo) throw new Error("this site has no repository mapped, so its code cannot be read");
-          return wixText(await codeRead(site.code_repo, String(args.path ?? "")));
+          if (!codeRepo) throw new Error("this site's code is not readable: no repository is mapped or the platform has no GitHub credential");
+          return wixText(await codeRead(codeRepo, String(args.path ?? "")));
+        }
+        case "code_propose": {
+          if (!codeRepo) throw new Error("this site's code is not readable, so nothing can be proposed");
+          const files = (args.files ?? []) as { path?: string; find?: string; replace?: string }[];
+          const proposed = await codePropose(
+            codeRepo,
+            files.map((file) => ({ path: String(file.path ?? ""), find: String(file.find ?? ""), replace: String(file.replace ?? "") })),
+            String(args.message ?? "A change from the owner's conversation"),
+          );
+          return wixText({
+            ...proposed,
+            note: proposed.pullRequest
+              ? "Proposed, not live: a pull request is waiting for a person, and the site changes only when it is released."
+              : "Proposed, not live: the branch is ready and the link opens the comparison; the site changes only when it is released.",
+          });
         }
         case "search": {
           const query = String(args.query ?? "").toLowerCase();
@@ -319,7 +360,7 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
     call,
     pages: () => wixPages(site.url),
     page: (url: string) => wixReadPage(url),
-    note: WIX_NOTE,
+    note: WIX_NOTE + (codeTools.length ? "" : CODE_UNAVAILABLE_NOTE),
   };
 }
 
@@ -356,7 +397,10 @@ export async function connectorFor(database: D1Database, site: SiteRow): Promise
     const connection = await wixConnection(database, site.id);
     if (!connection) throw new Error("This site's Wix connection is missing or was disconnected.");
     if (connection.status === "blocked") throw new Error("Wix no longer accepts this site's credentials. Reconnect it in Settings.");
-    return wixConnector(database, site, connection.credential);
+    /* The code is an option, never a requirement: no mapping or no credential simply means the
+       assistant is told it cannot read the source, and everything else still works. */
+    const codeRepo = site.code_repo && (await codeConfigured()) ? site.code_repo : null;
+    return wixConnector(database, site, connection.credential, codeRepo);
   }
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("this site has no webmaster token, so it cannot be read");

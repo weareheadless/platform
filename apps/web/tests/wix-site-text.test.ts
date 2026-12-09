@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { WIX_CAPABILITIES } from "@/lib/connectors/wix-headless";
-import { WIX_NOTE } from "@/lib/site-connector";
+import { CODE_UNAVAILABLE_NOTE, WIX_NOTE } from "@/lib/site-connector";
 
 /**
  * The header's own words are content on this provider, and the prompt says so.
@@ -43,5 +43,15 @@ describe("what the prompt says about a Wix site", () => {
     expect(WIX_NOTE).toMatch(/line numbers/i);
     expect(WIX_NOTE).toMatch(/file and the lines/i);
     expect(WIX_NOTE).toMatch(/no repository mapped/i);
+    expect(WIX_NOTE).toContain("code_propose");
+    expect(WIX_NOTE).toMatch(/proposal/);
+  });
+
+  it("treats the GitHub credential as an option, not a requirement", () => {
+    /* A site with no credential keeps every other tool; the note says the code cannot be read,
+       and nothing about the rest of the connector changes. */
+    expect(CODE_UNAVAILABLE_NOTE).toMatch(/not available to you/);
+    expect(CODE_UNAVAILABLE_NOTE).toMatch(/no GitHub credential/);
+    expect(CODE_UNAVAILABLE_NOTE).toMatch(/do not guess/);
   });
 });

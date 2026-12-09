@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { codeRead, codeTree } from "@/lib/site-code";
+import { codePropose, codeRead, codeTree } from "@/lib/site-code";
 
 /**
  * Reading the site's own source, the way a person opens the repository.
@@ -18,7 +18,7 @@ function respond(body: unknown, status = 200) {
 }
 
 beforeEach(() => {
-  process.env.GITHUB_READ_TOKEN = "test-token";
+  process.env.GITHUB_CODE_TOKEN = "test-token";
   calls.length = 0;
   vi.stubGlobal("fetch", async (url: string | URL) => {
     const href = String(url);
@@ -41,13 +41,20 @@ beforeEach(() => {
     if (href.includes("/contents/src/components/Header.astro")) {
       return respond('<header class="site-header">\n  <span class="brand__tag">Riviera Maya</span>\n</header>');
     }
+    if (href.endsWith(`/repos/${REPO}/git/ref/heads/main`)) return respond({ object: { sha: "head-sha" } });
+    if (href.endsWith(`/repos/${REPO}/git/commits/head-sha`)) return respond({ tree: { sha: "base-tree" } });
+    if (href.endsWith("/git/blobs")) return respond({ sha: "blob-sha" });
+    if (href.endsWith("/git/trees")) return respond({ sha: "new-tree" });
+    if (href.endsWith("/git/commits")) return respond({ sha: "new-commit" });
+    if (href.endsWith("/git/refs")) return respond({ ref: "refs/heads/webmaster/x" });
+    if (href.endsWith("/pulls")) return respond({ html_url: "https://github.com/owner/site-under-test/pull/7" });
     return respond({ message: "Not Found" }, 404);
   });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete process.env.GITHUB_READ_TOKEN;
+  delete process.env.GITHUB_CODE_TOKEN;
 });
 
 describe("the site's source", () => {
@@ -82,5 +89,28 @@ describe("the site's source", () => {
 
   it("refuses a path that is not in the repository", async () => {
     await expect(codeRead(REPO, "../../etc/passwd")).rejects.toThrow(/file path from the list/);
+  });
+
+  describe("proposing a change", () => {
+    it("makes a branch and a pull request from exact replacements, and says nothing is live", async () => {
+      const proposed = await codePropose(
+        REPO,
+        [{ path: "src/components/Header.astro", find: '<span class="brand__tag">Riviera Maya</span>', replace: '<span class="brand__tag">Riviera Maya · Real Estate</span>' }],
+        "Put the place and the trade on one line",
+      );
+      expect(proposed.url).toBe("https://github.com/owner/site-under-test/pull/7");
+      expect(proposed.branch).toMatch(/^webmaster\/put-the-place-and-the-trade/);
+      expect(proposed.files).toEqual(["src/components/Header.astro"]);
+      // The commit went onto a branch, never onto main.
+      const ref = calls.find((href) => href.endsWith("/git/refs"));
+      expect(ref).toBeTruthy();
+    });
+
+    it("refuses text that does not appear once, so a guess cannot be written", async () => {
+      await expect(
+        codePropose(REPO, [{ path: "src/components/Header.astro", find: "</html>", replace: "" }], "Remove the end"),
+      ).rejects.toThrow(/appears 0 times/);
+      expect(calls.some((href) => href.endsWith("/git/blobs"))).toBe(false);
+    });
   });
 });
