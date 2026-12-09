@@ -44,6 +44,8 @@ export type Capabilities = {
   content: readonly string[];
   /** Per-item SEO (a blog post's title and description). */
   itemSeo: boolean;
+  /** Site-wide words the owner sees everywhere: the header's name and tagline. */
+  siteText: boolean;
   /** A static page's title and description. */
   pageSeo: boolean;
   publish: "api" | "release" | "none";
@@ -93,6 +95,7 @@ const EMDASH_CAPABILITIES: Capabilities = {
   pageCopy: "write",
   content: ["pages", "products", "posts", "faqs", "testimonials"],
   itemSeo: true,
+  siteText: true,
   pageSeo: true,
   publish: "api",
   verify: "http",
@@ -182,7 +185,12 @@ const WIX_TOOLS: ToolSpec[] = [
 
 const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search"]);
 
-const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS: items can be created, updated and published, and a change is live as soon as it is written. Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
+/** The one paragraph the model is given about this provider. Exported so a test can pin it. */
+export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS, and a change is live as soon as the site next reads it — within a minute:
+- The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header changed, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
+- Everything else in the CMS: items can be created, updated and published.
+What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release — say so plainly.
+Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
 
 function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential): Connector {
   const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<void> => {
