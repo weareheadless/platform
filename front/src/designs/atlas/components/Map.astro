@@ -32,6 +32,10 @@ interface Props {
 		devSlug: string | null;
 		pois: { lng: number; lat: number; label: string }[];
 	} | null;
+	/** Named areas from the catalogue, drawn as labels over their own published coordinates. */
+	hoods?: { name: string; lng: number; lat: number; n: number }[];
+	/** "coast" is the workspace's clean ground: no dot pattern, water and vegetation at full strength. */
+	variant?: "dots" | "coast";
 	/** A selected development and the places around it. */
 	nearby?: {
 		dev: [number, number];
@@ -55,6 +59,8 @@ const {
 	stillPin = null,
 	explorer = null,
 	nearby = null,
+	hoods = [],
+	variant = "dots",
 } = Astro.props;
 const t = copyFor(locale);
 
@@ -80,6 +86,8 @@ const payload = {
 	id,
 	locale,
 	mode,
+	variant,
+	hoods,
 	center,
 	zoom,
 	pitch,
@@ -95,8 +103,9 @@ const attribution = `${t.map.attribution}${poi?.attribution ? ` · ${poi.attribu
 ---
 
 <figure
-	class:list={["ca-map", `ca-map--${mode}`, { "ca-map--explorer": Boolean(explorer) }]}
+	class:list={["ca-map", `ca-map--${mode}`, { "ca-map--explorer": Boolean(explorer), "ca-map--coast": variant === "coast" }]}
 	data-map
+	data-map-variant={variant}
 	data-map-mode={mode}
 	data-map-id={id}
 	data-poi-url={poiUrl ?? undefined}

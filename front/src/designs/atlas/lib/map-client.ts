@@ -16,6 +16,8 @@ type MapPayload = {
 	id: string;
 	locale: "en" | "es";
 	mode: "home" | "listings" | "town" | "listing";
+	variant?: "dots" | "coast";
+	hoods?: { name: string; lng: number; lat: number; n: number }[];
 	center: [number, number] | null;
 	zoom: number | null;
 	pitch: number | null;
@@ -45,6 +47,22 @@ const PALETTE = {
 	beach: "#ecd9b8",
 	ink: "#141413",
 	coral: "#d97757",
+};
+
+/**
+ * The workspace's ground. The editorial dot matrix belongs to the reading pages; a tool needs
+ * water that reads as water, vegetation that reads as jungle, and a city that does not look
+ * like a beige photocopy. Same tiles, same geometry, different argument.
+ */
+const COAST = {
+	background: "#e7efea",
+	earth: "#eef2ea",
+	vegetation: "#bed6bf",
+	water: "#8ecbd0",
+	shallow: "#d3ece7",
+	beach: "#f0e2c4",
+	ink: "#12313b",
+	coral: "#e0644a",
 };
 
 const POI_COLORS = ["#d97757", "#b98a5e", "#8a6a9a", "#d9b36a", "#4f8f8a", "#7d8f5a", "#b05a5a", "#8a5a5a", "#6a7f9a", "#5f7f6a", "#7a7a7a", "#9a8a5a"];
@@ -96,6 +114,7 @@ function dotPattern(background: string, dot: string, size: number, radius: numbe
 
 function styleFor(payload: MapPayload, phone: boolean) {
 	const mono = ["costa-mono"];
+	const coast = payload.variant === "coast";
 	const waterFilter = ["in", ["get", "kind"], ["literal", ["water", "ocean", "lake", "river", "stream", "strait", "bay", "lagoon"]]];
 	const coastFilter = ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]];
 	const style: any = {
@@ -107,29 +126,46 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
 			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles` },
-			listings: { type: "geojson", data: listingsGeoJson(payload), cluster: true, clusterRadius: 46, clusterMaxZoom: 11 },
+			// The workspace never clusters: a town-scale screen names its areas, and shows homes
+			// only once they can be told apart. A reading page keeps the coast's honest clusters.
+			listings: { type: "geojson", data: listingsGeoJson(payload), cluster: !coast, clusterRadius: 46, clusterMaxZoom: 11 },
 			pois: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+			...(payload.hoods && payload.hoods.length
+				? {
+						hoods: {
+							type: "geojson",
+							data: {
+								type: "FeatureCollection",
+								features: payload.hoods.map((hood) => ({
+									type: "Feature",
+									properties: { name: hood.name, n: hood.n },
+									geometry: { type: "Point", coordinates: [hood.lng, hood.lat] },
+								})),
+							},
+						},
+					}
+				: {}),
 		},
 		layers: [
-			{ id: "bg", type: "background", paint: { "background-color": PALETTE.ivory } },
-			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": PALETTE.earth } },
+			{ id: "bg", type: "background", paint: { "background-color": coast ? COAST.background : PALETTE.ivory } },
+			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": coast ? COAST.earth : PALETTE.earth } },
 			{
 				id: "vegetation",
 				type: "fill",
 				source: "basemap",
 				"source-layer": "landuse",
 				filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "park", "garden", "recreation_ground", "grassland", "grass", "golf_course", "wetland", "marsh", "swamp"]]],
-				paint: { "fill-color": PALETTE.vegetation },
+				paint: { "fill-color": coast ? COAST.vegetation : PALETTE.vegetation },
 			},
-			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": PALETTE.beach } },
-			{ id: "water", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": PALETTE.water } },
+			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": coast ? COAST.beach : PALETTE.beach } },
+			{ id: "water", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": coast ? COAST.water : PALETTE.water } },
 			{
 				id: "shallow",
 				type: "line",
 				source: "basemap",
 				"source-layer": "water",
 				filter: coastFilter,
-				paint: { "line-color": "#d8efea", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 16, 15, 36], "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 24], "line-opacity": 0.7 },
+				paint: { "line-color": coast ? COAST.shallow : "#d8efea", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 16, 15, 36], "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 24], "line-opacity": 0.7 },
 			},
 			{
 				id: "sand-band",
@@ -137,7 +173,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "water",
 				filter: coastFilter,
-				paint: { "line-color": PALETTE.beach, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8], "line-opacity": 0.9 },
+				paint: { "line-color": coast ? COAST.beach : PALETTE.beach, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8], "line-opacity": 0.9 },
 			},
 			{
 				id: "coast",
@@ -145,7 +181,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "water",
 				filter: coastFilter,
-				paint: { "line-color": "rgba(20,20,19,0.55)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : "rgba(20,20,19,0.55)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
 			},
 			{
 				id: "roads-minor",
@@ -153,7 +189,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
-				paint: { "line-color": "rgba(20,20,19,0.14)", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.6, 16, 1.1] },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.20)" : "rgba(20,20,19,0.14)", "line-width": coast ? ["interpolate", ["linear"], ["zoom"], 10, 0.5, 13, 0.9, 16, 1.6] : ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.6, 16, 1.1] },
 			},
 			{
 				id: "roads-major",
@@ -161,19 +197,21 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": "rgba(20,20,19,0.14)", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.28)" : "rgba(20,20,19,0.14)", "line-width": coast ? ["interpolate", ["linear"], ["zoom"], 6, 0.6, 11, 1.2, 16, 2.4] : ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
 			},
 			{
 				// The one 3D layer: pale volumes where the catalogue is read, gone at the coast view.
+				// In the workspace they wait until the street is close enough to read: at a town's
+				// scale, thousands of white volumes are noise, not information about the place.
 				id: "buildings",
 				type: "fill-extrusion",
 				source: "heights",
 				"source-layer": "buildings",
-				minzoom: 13.6,
+				minzoom: coast ? 14.2 : 13.6,
 				paint: {
 					"fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
 					"fill-extrusion-height": ["coalesce", ["get", "height"], 6],
-					"fill-extrusion-opacity": 0.92,
+					"fill-extrusion-opacity": coast ? 0.82 : 0.92,
 					"fill-extrusion-vertical-gradient": true,
 				},
 			},
@@ -195,6 +233,35 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				},
 				paint: { "text-color": "rgba(20,20,19,0.6)", "text-halo-color": PALETTE.ivory, "text-halo-width": 1.4 },
 			},
+			...(payload.hoods && payload.hoods.length
+				? [
+						{
+							// The catalogue's own neighbourhood names, at the centroid of that area's
+							// published homes. No invented boundary: a name over real coordinates.
+							id: "hood-name",
+							type: "symbol",
+							source: "hoods",
+							maxzoom: 15.4,
+							layout: {
+								"text-field": ["concat", ["get", "name"], " (", ["to-string", ["get", "n"]], ")"],
+								"text-font": mono,
+								"text-transform": "uppercase",
+								"text-letter-spacing": 0.18,
+								"text-size": ["interpolate", ["linear"], ["zoom"], 10, 8.5, 13, 9.5, 14, 10],
+								"text-max-width": 11,
+								"text-padding": 12,
+								"text-line-height": 1.25,
+								"text-letter-spacing": 0.14,
+								"text-allow-overlap": false,
+							},
+							paint: {
+								"text-color": "rgba(18,49,59,0.52)",
+								"text-halo-color": "rgba(238,242,234,0.9)",
+								"text-halo-width": 2.4,
+							},
+						},
+					]
+				: []),
 			// The catalogue: clusters at the coast, one dot per development up close.
 			{
 				id: "listing-cluster",
@@ -251,6 +318,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				id: "listing-dot",
 				type: "circle",
 				source: "listings",
+				minzoom: coast ? 13.4 : 0,
 				filter: ["!", ["has", "point_count"]],
 				paint: {
 					"circle-radius": [
@@ -266,7 +334,12 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						18,
 						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 11, 5.4],
 					],
-					"circle-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, PALETTE.ink],
+					"circle-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, coast ? COAST.ink : PALETTE.ink],
+					// A town has more homes than a screen can tell apart. The ones with a
+					// published price carry the screen; the rest wait until the map is close.
+					"circle-opacity": coast
+						? ["interpolate", ["linear"], ["zoom"], 13.4, ["case", ["==", ["get", "priced"], 1], 0.85, 0.16], 14.6, ["case", ["==", ["get", "priced"], 1], 0.9, 0.4], 15.6, 0.9]
+						: 1,
 					"circle-stroke-width": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1.4],
 					"circle-stroke-color": PALETTE.ivory,
 				},
@@ -332,7 +405,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				id: "listing-price",
 				type: "symbol",
 				source: "listings",
-				minzoom: 13.2,
+				// In the workspace a few prices are context at any scale: the point of the screen is
+				// what these homes cost, not where the dots are.
+				minzoom: coast ? 11.4 : 13.2,
 				filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "near"], 1], ["!=", ["get", "focused"], 1], ["==", ["get", "priced"], 1]],
 				layout: {
 					"text-field": ["get", "price"],
@@ -438,6 +513,34 @@ function fitBounds(points: MapPayload["points"]): [[number, number], [number, nu
 		[minLng, minLat],
 		[maxLng, maxLat],
 	];
+}
+
+/**
+ * The selected home, and the nearest priced homes that speak for its neighbourhood on the
+ * map. Straight-line metres, the same meaning as the nearby list: six at most, and only a
+ * home with a published price has something to say.
+ */
+function focusSelection(features: any[], selected: string | null) {
+	for (const feature of features) feature.properties.focused = feature.properties.slug === selected ? 1 : 0;
+	const focus = features.find((feature) => feature.properties.focused === 1);
+	if (!focus) return [];
+	const [fx, fy] = focus.geometry.coordinates;
+	const around = features
+		.filter((feature) => feature.properties.focused !== 1 && feature.properties.priced === 1)
+		.map((feature) => {
+			const [x, y] = feature.geometry.coordinates;
+			const metres = Math.hypot((x - fx) * 111320 * Math.cos((fy * Math.PI) / 180), (y - fy) * 110574);
+			return { feature, metres };
+		})
+		.filter((entry) => entry.metres <= 2000)
+		.sort((a, b) => a.metres - b.metres)
+		.slice(0, 6);
+	for (const entry of around) entry.feature.properties.near = 1;
+	return around.map((entry) => ({
+		id: Number(entry.feature.id),
+		lng: entry.feature.geometry.coordinates[0] as number,
+		lat: entry.feature.geometry.coordinates[1] as number,
+	}));
 }
 
 const selectedIds = new Set<string>();
@@ -560,14 +663,18 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 	};
 
 	map.on("load", () => {
-		map.addImage("dots-land", dotPattern(PALETTE.earth, "#c9bda6", 12, 0.9));
-		map.addImage("dots-sea", dotPattern(PALETTE.water, "#6fb3ac", 8, 1.1));
-		map.addImage("dots-jungle", dotPattern(PALETTE.vegetation, "#8aa874", 9, 1.0));
-		map.addImage("dots-beach", dotPattern(PALETTE.beach, "#c9a86f", 6, 0.9));
-		map.setPaintProperty("earth", "fill-pattern", "dots-land");
-		map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
-		map.setPaintProperty("water", "fill-pattern", "dots-sea");
-		map.setPaintProperty("beach", "fill-pattern", "dots-beach");
+		// The dot matrix is the reading pages' texture. A tool shows the ground plain, with
+		// water, vegetation and settlement at full strength instead of a uniform veil.
+		if (payload.variant !== "coast") {
+			map.addImage("dots-land", dotPattern(PALETTE.earth, "#c9bda6", 12, 0.9));
+			map.addImage("dots-sea", dotPattern(PALETTE.water, "#6fb3ac", 8, 1.1));
+			map.addImage("dots-jungle", dotPattern(PALETTE.vegetation, "#8aa874", 9, 1.0));
+			map.addImage("dots-beach", dotPattern(PALETTE.beach, "#c9a86f", 6, 0.9));
+			map.setPaintProperty("earth", "fill-pattern", "dots-land");
+			map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
+			map.setPaintProperty("water", "fill-pattern", "dots-sea");
+			map.setPaintProperty("beach", "fill-pattern", "dots-beach");
+		}
 
 		frame();
 		markSelected();
@@ -591,6 +698,83 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		};
 	});
 	map.on("render", () => { (window as any).__atlasRenders = ((window as any).__atlasRenders ?? 0) + 1; });
+
+	// The workspace: an instrument, not a reading page. The map keeps its gestures, the page's
+	// own state decides what is selected, and the camera moves only when the controller asks.
+	if (payload.variant === "coast") {
+		// An instrument says how long a kilometre is.
+		map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: "metric" }), "bottom-left");
+		let focused: string | null = null;
+		let nearIds: { id: number; lng: number; lat: number }[] = [];
+		let rippleFrame = 0;
+		const padding = (raw?: any) => {
+			const canvas = map.getCanvas();
+			const width = canvas.clientWidth || 800;
+			const height = canvas.clientHeight || 600;
+			const base = phone ? { top: 26, right: 26, bottom: 88, left: 26 } : { top: 48, right: 60, bottom: 48, left: 60 };
+			return {
+				top: Math.min(Math.max(0, Number(raw?.top ?? base.top)), Math.round(height * 0.4)),
+				right: Math.min(Math.max(0, Number(raw?.right ?? base.right)), Math.round(width * 0.4)),
+				bottom: Math.min(Math.max(0, Number(raw?.bottom ?? base.bottom)), Math.round(height * 0.4)),
+				left: Math.min(Math.max(0, Number(raw?.left ?? base.left)), Math.round(width * 0.4)),
+			};
+		};
+		const ripple = () => {
+			if (reduced || !map.getLayer("listing-ripple")) return;
+			cancelAnimationFrame(rippleFrame);
+			const start = performance.now();
+			const step = (now: number) => {
+				const t = Math.min(1, (now - start) / 900);
+				const eased = 1 - Math.pow(1 - t, 2);
+				map.setPaintProperty("listing-ripple", "circle-radius", 12 + eased * 30);
+				map.setPaintProperty("listing-ripple", "circle-opacity", 0.3 * (1 - eased));
+				if (t < 1) rippleFrame = requestAnimationFrame(step);
+			};
+			rippleFrame = requestAnimationFrame(step);
+		};
+		root.addEventListener("atlas:workspace-select", (event: any) => {
+			const detail = event.detail ?? {};
+			const selected: string | null = detail.selected ?? null;
+			const data = listingsGeoJson(payload);
+			nearIds = focusSelection(data.features, selected);
+			map.getSource("listings")?.setData(data);
+			if (detail.camera && Array.isArray(detail.camera.center)) {
+				const target = {
+					center: detail.camera.center as [number, number],
+					zoom: Number(detail.camera.zoom ?? 14.2),
+					pitch: Number(detail.camera.pitch ?? 38),
+					bearing: Number(detail.camera.bearing ?? 0),
+					padding: padding(detail.camera.padding),
+				};
+				if (reduced) map.jumpTo(target);
+				else map.easeTo({ ...target, duration: 900, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
+			}
+			if (selected && selected !== focused) ripple();
+			focused = selected;
+		});
+		// A scope change frames the city without touching the reading position beyond it.
+		root.addEventListener("atlas:workspace-frame", (event: any) => {
+			const bounds = event.detail?.bounds;
+			if (Array.isArray(bounds)) {
+				map.fitBounds(bounds, { padding: padding(), maxZoom: Number(event.detail?.maxZoom ?? 12.4), duration: reduced ? 0 : 700 });
+				return;
+			}
+			const center = event.detail?.center;
+			if (Array.isArray(center)) {
+				const target = { center: center as [number, number], zoom: Number(event.detail?.zoom ?? 12.2), pitch: Number(event.detail?.pitch ?? 38), bearing: 0, padding: padding() };
+				if (reduced) map.jumpTo(target);
+				else map.easeTo({ ...target, duration: 700 });
+			}
+		});
+		map.on("move", () => {
+			// A paid price cut by the map edge is not a price. Measured per frame, cached.
+			for (const label of nearIds) {
+				const point = map.project([label.lng, label.lat]);
+				const cut = point.x < 54 || point.x > map.getCanvas().clientWidth - 54 || point.y < 14 || point.y > map.getCanvas().clientHeight - 24;
+				map.setFeatureState({ source: "listings", id: label.id }, { edge: cut });
+			}
+		});
+	}
 
 	// The selected development's places: the ring, the dots and the chips.
 	if (payload.nearby?.pois?.length) initPoiOverlay(map, root, payload, phone);
@@ -816,33 +1000,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 					(!town || feature.properties.town === town) &&
 					(!neighbourhood || feature.properties.neighbourhood === neighbourhood),
 			);
-			for (const feature of data.features) feature.properties.focused = feature.properties.slug === selected ? 1 : 0;
-			// The homes around the one being read: the nearest priced ones speak for the
-			// neighbourhood. Straight-line metres, the same meaning as the nearby list.
-			const focus = data.features.find((feature) => feature.properties.focused === 1);
-			if (focus) {
-				const [fx, fy] = focus.geometry.coordinates;
-				// Only a home with a published price has something to say on the map; the rest
-				// keep their dot. Six at most, so the labels stay a context, not a listing.
-				const around = data.features
-					.filter((feature) => feature.properties.focused !== 1 && feature.properties.priced === 1)
-					.map((feature) => {
-						const [x, y] = feature.geometry.coordinates;
-						const metres = Math.hypot((x - fx) * 111320 * Math.cos((fy * Math.PI) / 180), (y - fy) * 110574);
-						return { feature, metres };
-					})
-					.filter((entry) => entry.metres <= 2000)
-					.sort((a, b) => a.metres - b.metres)
-					.slice(0, 6);
-				for (const entry of around) entry.feature.properties.near = 1;
-				nearLabels = around.map((entry) => ({
-					id: Number(entry.feature.id),
-					lng: entry.feature.geometry.coordinates[0],
-					lat: entry.feature.geometry.coordinates[1],
-				}));
-			} else {
-				nearLabels = [];
-			}
+			nearLabels = focusSelection(data.features, selected);
 			map.getSource("listings")?.setData(data);
 			scheduleLabelEdges();
 			if (selected && selected !== lastSelected) ripple();

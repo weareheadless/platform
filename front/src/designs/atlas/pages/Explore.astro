@@ -1,0 +1,140 @@
+---
+/**
+ * The city workspace: one destination, its homes and everything published about it.
+ *
+ * This is a candidate surface, kept beside the existing homepage (`/`) rather than replacing
+ * it: the baseline stays as it is while this direction is judged.
+ */
+import Base from "../../../layouts/Base.astro";
+import { bundle, placeOf, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { copy as copyFor } from "../lib/copy";
+import { fxOf, mapPoints } from "../lib/model";
+import { localeHref } from "../../router";
+import { explorerCities, hoodKey } from "../lib/explorer";
+import Workspace from "../components/Workspace.astro";
+import { getSiteSettings } from "emdash";
+import { resolveSiteIdentity } from "../../../utils/site";
+import "../design-workspace.css";
+
+const locale = localeFor(Astro);
+const units = unitsFor(Astro, locale);
+const t = copyFor(locale);
+const data = await bundle(locale);
+const fx = fxOf(data.datasets.get("fx"));
+const settings = await getSiteSettings();
+const { siteTitle, siteTagline: rawTagline } = resolveSiteIdentity(settings);
+const siteTagline = t.chrome(rawTagline);
+const homeHref = localeHref("/explore", locale);
+const cities = explorerCities(data, { fx, units, locale });
+const params = Astro.url.searchParams;
+const citySlug = params.get("city");
+const devParam = params.get("dev");
+const hoodParam = params.get("hood");
+const city = cities.find((entry) => entry.slug === citySlug) ?? cities[0] ?? null;
+const hood = city && hoodParam && city.hoods.some((entry) => entry.key === hoodParam) ? hoodParam : null;
+const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
+const wanted = devParam ? cards.find((card) => card.slug === devParam) : null;
+// A first screen shows a home with something to say: a current price and a photograph.
+const opening = cards.find((card) => card.state === "fresh" && card.hero) ?? cards.find((card) => card.hero) ?? cards[0] ?? null;
+const selected = wanted ?? opening;
+const listings = new Map(data.listings.map((listing) => [listing.slug, listing]));
+const points = city ? mapPoints(data.listings.filter((listing) => listing.townSlug === city.slug), { units, fx, locale }) : [];
+const place = city ? placeOf(data, city.slug) : null;
+const signals = city ? data.signals.filter((signal) => signal.townSlug === city.slug) : [];
+
+// The neighbourhood names are the catalogue's own; their position is the centroid of that
+// area's published homes. An area with no mapped home has no label, rather than a guess.
+const hoodPoints: { name: string; lng: number; lat: number; n: number }[] = [];
+if (city) {
+	const groups = new Map<string, { name: string; lng: number; lat: number; n: number }>();
+	for (const card of city.cards) {
+		if (!card.hoodLabel || card.lng === null || card.lat === null) continue;
+		const key = hoodKey(card.hoodLabel, city.name) || card.hoodLabel;
+		const group = groups.get(key) ?? { name: card.hoodLabel, lng: 0, lat: 0, n: 0 };
+		group.lng += card.lng;
+		group.lat += card.lat;
+		group.n += 1;
+		groups.set(key, group);
+	}
+	for (const group of groups.values()) hoodPoints.push({ name: group.name, lng: group.lng / group.n, lat: group.lat / group.n, n: group.n });
+}
+
+// A city frame that the town actually fills: the 10th–90th percentile box of its mapped
+// homes, not the two most distant outliers. The homes outside it are counted, never hidden.
+const percentile = (values: number[], p: number) => {
+	const sorted = [...values].sort((a, b) => a - b);
+	const index = Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)));
+	return sorted[index];
+};
+const mapped = city ? city.cards.filter((card) => card.lng !== null && card.lat !== null) : [];
+let cityBounds: [[number, number], [number, number]] | null = null;
+let outside = 0;
+if (mapped.length >= 3) {
+	const lngs = mapped.map((card) => card.lng!);
+	const lats = mapped.map((card) => card.lat!);
+	const box = {
+		west: percentile(lngs, 0.1),
+		east: percentile(lngs, 0.9),
+		south: percentile(lats, 0.1),
+		north: percentile(lats, 0.9),
+	};
+	const padX = Math.max((box.east - box.west) * 0.18, 0.004);
+	const padY = Math.max((box.north - box.south) * 0.18, 0.004);
+	cityBounds = [
+		[box.west - padX, box.south - padY],
+		[box.east + padX, box.north + padY],
+	];
+	outside = mapped.filter((card) => card.lng! < cityBounds![0][0] || card.lng! > cityBounds![1][0] || card.lat! < cityBounds![0][1] || card.lat! > cityBounds![1][1]).length;
+}
+const frameNote = city
+	? locale === "es"
+		? `${mapped.length - outside} de ${mapped.length} casas con pin en este encuadre${outside > 0 ? ` · ${outside} fuera` : ""}`
+		: `${mapped.length - outside} of ${mapped.length} mapped homes in this frame${outside > 0 ? ` · ${outside} outside` : ""}`
+	: "";
+
+const meta = {
+	title: city ? `${city.name} — ${siteTitle}` : siteTitle,
+	description: city
+		? locale === "es"
+			? `${city.count} casas publicadas en ${city.name}, con su precio, sus colonias y lo que las rodea.`
+			: `${city.count} published homes in ${city.name}, with their prices, their neighbourhoods and what is around them.`
+		: t.home.lead,
+};
+void siteTagline;
+void townsWithListings;
+---
+
+<Base title={meta.title} pageTitle={city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
+	{city ? (
+		<Workspace
+			locale={locale}
+			units={units}
+			fx={fx}
+			t={t}
+			cities={cities}
+			city={city}
+			hood={hood}
+			cards={cards}
+			selected={selected}
+			listings={listings}
+			place={place}
+			signals={signals}
+			hoodPoints={hoodPoints}
+			bounds={cityBounds}
+			frameNote={frameNote}
+			points={points}
+			origin={Astro.url.origin}
+			homeHref={homeHref}
+		/>
+	) : (
+		<div class="ca-wrap ca-section">
+			<h1 class="ca-h2">{locale === "es" ? "Todavía no hay destinos publicados." : "No destination is published yet."}</h1>
+			<p class="ca-lead"><a href={localeHref("/", locale)}>{locale === "es" ? "Volver al inicio" : "Back to the index"}</a></p>
+		</div>
+	)}
+	<script>
+		import { initWorkspace } from "../lib/workspace";
+		initWorkspace();
+	</script>
+</Base>

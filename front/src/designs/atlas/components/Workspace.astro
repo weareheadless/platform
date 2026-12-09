@@ -1,0 +1,345 @@
+---
+/**
+ * The city workspace: a place, its homes and what is known about it, in one screen.
+ *
+ * The rail is the index (scope, neighbourhoods, homes); the map is the same ground, live
+ * immediately because this page is a tool rather than a reading page; the context pane is
+ * the selected home, the place it sits in, and the market around it. Everything is drawn
+ * from the published catalogue: no rating, no forecast, no invented area geometry.
+ */
+import { localeHref } from "../../router";
+import type { Locale, Listing, Units, Fx, Signal } from "../lib/model";
+import { formatArea, formatDate, formatNumber, formatMoneyHonest, perAreaCurrency, perAreaValue, perSqm, priceView, deliveryText, poiCategorySingular, type MapPoint } from "../lib/model";
+import type { ExplorerCard, ExplorerCity } from "../lib/explorer";
+import type { Place } from "../lib/data";
+import AtlasMap from "./Map.astro";
+import Photo from "./Photo.astro";
+
+interface Props {
+	locale: Locale;
+	units: Units;
+	fx: Fx | null;
+	t: ReturnType<typeof import("../lib/copy").copy>;
+	cities: ExplorerCity[];
+	city: ExplorerCity;
+	hood: string | null;
+	cards: ExplorerCard[];
+	selected: ExplorerCard | null;
+	listings: Map<string, Listing>;
+	place: Place | null;
+	signals: Signal[];
+	hoodPoints: { name: string; lng: number; lat: number; n: number }[];
+	points: MapPoint[];
+	bounds: [[number, number], [number, number]] | null;
+	frameNote: string;
+	origin: string;
+	homeHref: string;
+}
+
+const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, points, bounds, frameNote, homeHref } = Astro.props;
+const es = locale === "es";
+const rowHref = (slug: string) => {
+	const query = new URLSearchParams();
+	query.set("city", city.slug);
+	if (hood) query.set("hood", hood);
+	query.set("dev", slug);
+	return `${homeHref}?${query.toString()}`;
+};
+const scopeLabel = hood ? hood : es ? "Toda la ciudad" : "The whole city";
+const listingOf = (card: ExplorerCard) => listings.get(card.slug) ?? null;
+const money = (value: number | null, currency: string | null) => (value === null || !currency ? null : formatMoneyHonest(value, currency, currency, locale));
+const cardPrice = (card: ExplorerCard) => card.price ?? t.common.statusUnknown;
+const selectedListing = selected ? listingOf(selected) : null;
+const selectedView = selectedListing ? priceView(selectedListing, { units, fx, locale }) : null;
+const per = place ? perSqm(place) : null;
+const perDisplay = per === null ? null : perAreaValue(per, units, fx);
+const perCurrency = per === null ? null : perAreaCurrency(per, units, fx);
+const medianUsd = place?.facts?.price_from_usd?.median ?? null;
+const medianDisplay = medianUsd === null ? null : money(medianUsd, "USD");
+const change = place?.facts?.price_change?.median_change_pct_usd ?? null;
+const townSignals = signals.slice(0, 4);
+const allSignals = townSignals.length > 0;
+const factsFor = (card: ExplorerCard, sizeLimit = 4) => {
+	const listing = listingOf(card);
+	if (!listing) return [];
+	const size = formatArea(listing.sizeMax ?? listing.sizeMin, units, locale);
+	const beds = listing.bedsMin === null ? null : listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `${listing.bedsMin}–${listing.bedsMax}` : String(listing.bedsMin);
+	const delivery = deliveryText(listing.delivery, listing.deliveryDate, locale);
+	return [
+		{ label: t.workspace.size, value: size },
+		{ label: t.workspace.beds, value: beds },
+		{ label: t.workspace.delivery, value: delivery },
+	].filter((row): row is { label: string; value: string } => Boolean(row.value)).slice(0, sizeLimit);
+};
+const workspace = {
+	locale,
+	units,
+	fx: fx?.asOf ?? null,
+	city: city.slug,
+	hood,
+	homeHref,
+	selected: selected?.slug ?? null,
+	cards: cards.map((card) => {
+		const listing = listingOf(card);
+		return {
+			slug: card.slug,
+			name: card.name,
+			hood: card.hoodLabel,
+			town: card.town,
+			price: cardPrice(card),
+			state: card.state,
+			stateNote: { fresh: "", stale: t.common.stale, expired: t.common.expired, unknown: t.common.statusUnknown }[card.state],
+			lng: card.lng,
+			lat: card.lat,
+			href: card.href,
+			developer: listing?.developer ?? null,
+			perSqm: perDisplay !== null && perCurrency ? formatMoneyHonest(perDisplay, perCurrency, perCurrency, locale) : null,
+			secondary: listing ? priceView(listing, { units, fx, locale }).secondary : null,
+			facts: factsFor(card, 3),
+			nearby: card.nearby.slice(0, 8).map((poi) => ({ label: poi.label, name: poi.name, category: poiCategorySingular(poi.category, locale), distance: poi.distance })),
+		};
+	}),
+	bounds: bounds ?? city.bounds,
+	center: city.center,
+	hoodPoints,
+	strings: {
+		nearby: t.discovery.nearby,
+		noNearby: t.discovery.noNearby,
+		nearbyLimit: t.discovery.nearbyLimit,
+		straightLine: t.discovery.straightLine,
+		statusUnknown: t.common.statusUnknown,
+		noHood: t.workspace.noHood,
+		noPin: t.workspace.noPin,
+		aroundNote: t.workspace.aroundNote,
+		openListing: t.workspace.openListing,
+		compare: t.workspace.compare,
+		compareAdd: t.workspace.compareAdd,
+		compareRemove: t.workspace.compareRemove,
+		compareFull: t.workspace.compareFull,
+		compareEmpty: t.workspace.compareEmpty,
+		close: t.workspace.close,
+		homes: t.workspace.homes,
+	},
+};
+---
+
+<section class="cw" data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""}>
+	<aside class="cw__rail" aria-label={t.workspace.results}>
+		<div class="cw__rail-scroll">
+			<header class="cw__scope">
+				<p class="cw__kicker">{t.workspace.scope}</p>
+				<h1 class="cw__city">{city.name}</h1>
+				<p class="cw__count">
+					<span class="cw__num">{formatNumber(city.count, locale)}</span> {t.workspace.homes} · <span class="cw__num">{formatNumber(city.hoods.length, locale)}</span> {t.workspace.neighbourhoods}
+				</p>
+				<nav class="cw__cities" aria-label={t.workspace.cities}>
+					{cities.map((entry) => (
+						<a href={`${homeHref}?city=${entry.slug}`} aria-current={entry.slug === city.slug ? "page" : undefined} class:list={["cw__city-chip", { "is-current": entry.slug === city.slug }]}>
+							{entry.name}<span class="cw__num">{entry.count}</span>
+						</a>
+					))}
+				</nav>
+			</header>
+
+			{city.hoods.length > 0 && (
+				<nav class="cw__hoods" aria-label={t.workspace.neighbourhoods}>
+					<a href={`${homeHref}?city=${city.slug}`} aria-current={hood ? undefined : "page"} class:list={["cw__hood", { "is-current": !hood }]}>{t.workspace.allHoods}</a>
+					{city.hoods.map((entry) => (
+						<a href={`${homeHref}?city=${city.slug}&hood=${encodeURIComponent(entry.key)}`} aria-current={hood === entry.key ? "page" : undefined} class:list={["cw__hood", { "is-current": hood === entry.key }]}>
+							{entry.label}<span class="cw__num">{entry.count}</span>
+						</a>
+					))}
+				</nav>
+			)}
+
+			<div class="cw__list-head">
+				<span>{scopeLabel}</span>
+				<span class="cw__num">{formatNumber(cards.length, locale)}</span>
+			</div>
+
+			<ol class="cw__rows" role="list">
+				{cards.map((card, index) => {
+					const view = listingOf(card);
+					const facts = factsFor(card, 2);
+					const isSelected = selected?.slug === card.slug;
+					return (
+						<li
+							class:list={["cw__row", { "is-selected": isSelected, "is-unmapped": card.lng === null }]}
+							data-row
+							data-slug={card.slug}
+						>
+							<a class="cw__row-link" href={rowHref(card.slug)} data-row-link aria-current={isSelected ? "true" : undefined}>
+								<span class="cw__row-photo">
+									{card.hero ? <Photo image={card.hero} width={184} height={144} sizes="92px" /> : <span class="cw__row-noimg" aria-hidden="true" />}
+									<span class="cw__row-index cw__num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+								</span>
+								<span class="cw__row-body">
+									<span class="cw__row-top">
+										<span class="cw__row-name">{card.name}</span>
+										<span class="cw__row-price cw__num">{cardPrice(card)}</span>
+									</span>
+									<span class="cw__row-where">{card.hoodLabel ?? card.town}</span>
+									<span class="cw__row-facts">
+										{facts.map((fact) => <span>{fact.value}</span>)}
+										{card.lng === null && <span class="cw__row-flag">{t.workspace.noPin}</span>}
+										{card.state !== "fresh" && card.price ? <span class="cw__row-flag">{t.common[card.state === "expired" ? "expired" : "stale"]}</span> : null}
+									</span>
+								</span>
+							</a>
+							<button type="button" class="cw__row-compare" data-compare-add={card.slug} aria-pressed="false" aria-label={`${t.workspace.compareAdd} · ${card.name}`} title={t.workspace.compareAdd}>
+								<span aria-hidden="true">+</span>
+							</button>
+						</li>
+					);
+				})}
+			</ol>
+			{cards.length === 0 && <p class="cw__empty">{es ? "Ninguna casa publicada en esta zona." : "No home is published in this area yet."}</p>}
+		</div>
+		<p class="cw__rail-foot">{t.workspace.scopeNote}</p>
+	</aside>
+
+	<div class="cw__stage" data-stage>
+		<AtlasMap
+			id="workspace"
+			points={points}
+			locale={locale}
+			mode="home"
+			hoods={hoodPoints}
+			variant="coast"
+			center={city.center}
+			zoom={null}
+			pitch={38}
+			caption={t.discovery.chooseHome}
+		/>
+		<div class="cw__stage-head">
+			<p class="cw__stage-scope" data-stage-scope>{scopeLabel}</p>
+			<p class="cw__stage-note">{frameNote || t.workspace.aroundNote}</p>
+		</div>
+		<div class="cw__tray" data-tray hidden>
+			<div class="cw__tray-list" data-tray-list></div>
+			<button type="button" class="cw__tray-open" data-tray-open>{t.workspace.compare}<span class="cw__num" data-tray-count>0</span></button>
+		</div>
+	</div>
+
+	<aside class="cw__context" data-context aria-label={t.workspace.tabs}>
+		{selected ? (
+			<>
+				<button type="button" class="cw__sheet-close" data-sheet-close aria-label={t.workspace.close}>×</button>
+				<div class="cw__context-scroll">
+					<figure class="cw__hero" data-hero>
+						{selected.hero ? (
+							<Photo image={selected.hero} width={760} height={480} sizes="(max-width: 1023px) 100vw, 372px" priority />
+						) : (
+							<span class="cw__hero-empty" aria-hidden="true"></span>
+						)}
+						<figcaption class="cw__hero-cap">
+							<span>{selected.town}</span>
+							<span class="cw__num">{selected.lng === null ? t.workspace.noPin : `${Math.abs(selected.lat ?? 0).toFixed(3)}°N · ${Math.abs(selected.lng).toFixed(3)}°W`}</span>
+						</figcaption>
+					</figure>
+
+					<header class="cw__subject" data-subject>
+						<p class="cw__subject-where">{selected.hoodLabel ?? selected.town}</p>
+						<h2 class="cw__subject-name">{selected.name}</h2>
+						<div class="cw__subject-price">
+							<strong class="cw__num">{cardPrice(selected)}</strong>
+							<span class="cw__subject-state">
+								{selectedView?.state === "fresh" ? (es ? "Precio de lista" : "Price list") : selectedView?.state === "stale" ? t.common.stale : selectedView?.state === "expired" ? t.common.expired : t.common.statusUnknown}
+							</span>
+						</div>
+						{selectedView?.secondary && <p class="cw__subject-source">{selectedView.secondary}</p>}
+						<div class="cw__actions">
+							<a class="cw__action cw__action--solid" href={selected.href}>{t.workspace.openListing} <span aria-hidden="true">↗</span></a>
+							<button type="button" class="cw__action" data-compare-add={selected.slug} aria-pressed="false">{t.workspace.compareAdd}</button>
+						</div>
+					</header>
+
+					<dl class="cw__facts" data-facts>
+						{factsFor(selected, 3).map((fact) => (
+							<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+						))}
+						<div><dt>{t.workspace.developer}</dt><dd>{selectedListing?.developer ?? t.workspace.noDeveloper}</dd></div>
+						{perDisplay !== null && perCurrency && (
+							<div><dt>{t.workspace.perSqm}</dt><dd class="cw__num">{formatMoneyHonest(perDisplay, perCurrency, perCurrency, locale)}</dd></div>
+						)}
+					</dl>
+
+					<div class="cw__tabs" role="tablist" aria-label={t.workspace.tabs}>
+						<button type="button" role="tab" id="cw-tab-home" aria-controls="cw-pane-home" aria-selected="true" data-tab="home">{t.workspace.home}</button>
+						<button type="button" role="tab" id="cw-tab-place" aria-controls="cw-pane-place" aria-selected="false" data-tab="place">{t.workspace.place}</button>
+						<button type="button" role="tab" id="cw-tab-market" aria-controls="cw-pane-market" aria-selected="false" data-tab="market">{t.workspace.market}</button>
+					</div>
+
+					<section class="cw__pane" id="cw-pane-home" role="tabpanel" aria-labelledby="cw-tab-home" data-pane="home">
+						<h3 class="cw__h">{t.workspace.around}</h3>
+						{selected.nearby.length > 0 ? (
+							<ol class="cw__around" role="list" data-around>
+								{selected.nearby.slice(0, 8).map((poi, index) => (
+									<li data-poi={index}>
+										<span class="cw__around-name">{poi.name ?? poiCategorySingular(poi.category, locale)}</span>
+										<span class="cw__around-dist cw__num">{poi.distance}</span>
+									</li>
+								))}
+							</ol>
+						) : (
+							<p class="cw__note">{t.discovery.noNearby}</p>
+						)}
+						<p class="cw__note" data-around-note>{t.discovery.nearbyLimit} · {t.discovery.straightLine}</p>
+						<a class="cw__cta" href={selected.href}>{t.workspace.fullDetails} <span aria-hidden="true">↗</span></a>
+					</section>
+
+					<section class="cw__pane" id="cw-pane-place" role="tabpanel" aria-labelledby="cw-tab-place" data-pane="place" hidden>
+						{place?.summary ? <p class="cw__prose">{place.summary}</p> : <p class="cw__note">{t.workspace.noPlace}</p>}
+						{city.hoods.length > 0 && (
+							<>
+								<h3 class="cw__h">{t.workspace.neighbourhoods}</h3>
+								<ul class="cw__hood-list" role="list">
+									{city.hoods.map((entry) => (
+										<li><span>{entry.label}</span><span class="cw__num">{entry.count}</span></li>
+									))}
+								</ul>
+							</>
+						)}
+						<a class="cw__cta" href={localeHref(`/towns/${city.slug}`, locale)}>{es ? "Guía de" : "Guide to"} {city.name} <span aria-hidden="true">↗</span></a>
+					</section>
+
+					<section class="cw__pane" id="cw-pane-market" role="tabpanel" aria-labelledby="cw-tab-market" data-pane="market" hidden>
+						<dl class="cw__market">
+							<div><dt>{t.workspace.median}</dt><dd class="cw__num">{medianDisplay ?? t.common.statusUnknown}</dd></div>
+							<div><dt>{t.workspace.medianSqm}</dt><dd class="cw__num">{perDisplay !== null && perCurrency ? formatMoneyHonest(perDisplay, perCurrency, perCurrency, locale) : t.common.statusUnknown}</dd></div>
+							<div><dt>{t.workspace.change}</dt><dd class="cw__num">{typeof change === "number" ? `${change > 0 ? "+" : ""}${formatNumber(change, locale, 1)}%` : (es ? "No medido" : "Not measured")}</dd></div>
+							<div><dt>{t.workspace.priced}</dt><dd class="cw__num">{place?.facts ? `${place.facts.priced} / ${place.facts.listings}` : t.common.statusUnknown}</dd></div>
+						</dl>
+						<h3 class="cw__h">{t.workspace.signals}</h3>
+						{allSignals ? (
+							<ul class="cw__signals" role="list">
+								{townSignals.map((signal) => (
+									<li>
+										<span class="cw__signal-head">{signal.headline}</span>
+										<span class="cw__signal-meta">{signal.category}{signal.at ? ` · ${formatDate(signal.at, locale)}` : ""}</span>
+									</li>
+								))}
+							</ul>
+						) : (
+							<p class="cw__note">{t.workspace.noSignals}</p>
+						)}
+						<p class="cw__note">{t.workspace.marketNote}</p>
+					</section>
+				</div>
+			</>
+		) : (
+			<p class="cw__note cw__note--pad">{es ? "Elige una casa para leer su ficha." : "Choose a home to read its record."}</p>
+		)}
+	</aside>
+
+	<dialog class="cw__compare" data-compare-dialog aria-label={t.workspace.compare}>
+		<header class="cw__compare-head">
+			<h2>{t.workspace.compare}</h2>
+			<button type="button" class="cw__compare-close" data-compare-close aria-label={t.workspace.close}>×</button>
+		</header>
+		<div class="cw__compare-body" data-compare-body></div>
+	</dialog>
+
+	<p class="cw__sr" data-live aria-live="polite"></p>
+	<script type="application/json" data-workspace-data set:html={JSON.stringify(workspace)} />
+</section>
