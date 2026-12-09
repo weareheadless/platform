@@ -40,9 +40,9 @@ catalogue has nothing, rather than a zero.
 - `scripts/verify-atlas-workspace.mjs` — layout ratio, one map instance, opening camera, row
   selection and URL, record panes, comparison, history, a home without coordinates, phone band
   and sheet, no-JS fallback, both locales.
-- The existing `verify-atlas-discovery.mjs`, `verify-atlas-background.mjs` and
-  `verify-atlas.mjs` still run against this branch; the map changes are gated on the workspace
-  variant.
+- The existing `verify-atlas-discovery.mjs`, `verify-atlas-background.mjs`,
+  `test-atlas-discovery-view.mjs` and the full `verify-atlas.mjs` harness (52 runs, 2,775
+  checks) pass against this branch: the map changes are gated on the workspace variant.
 
 ## Not connected yet
 
