@@ -144,6 +144,31 @@ describe("analytics measurement view", () => {
     expect(result).toContain("analytics?days=7");
   });
 
+  it("shows the window's own total, not the sum of the bounded ranking", async () => {
+    // The bug this pins: Susi MacDonald's 28 days held 216 clicks over 3,084 page rows, the read
+    // took the newest 500 rows, and the page showed their 32 clicks as the month's total.
+    const base = fixture();
+    mocks.analytics.mockReset();
+    mocks.analytics.mockResolvedValue({
+      ...base,
+      gsc: {
+        ...base.gsc,
+        totals: { clicks: 216, impressions: 15937, position: 12.4 },
+        daily: [{ date: "2026-11-27", clicks: 5, impressions: 600 }],
+        terms: { queries: { shown: 1, total: 1093 }, pages: { shown: 2, total: 397 } },
+        devices: [{ device: "MOBILE", clicks: 12, impressions: 900 }],
+        countries: [{ country: "usa", clicks: 9, impressions: 700 }],
+      },
+    });
+    const result = await html("test-account", "28");
+    expect(result).toContain("216");
+    expect(result).toContain("15,937");
+    expect(result).toContain("top 1 of 1,093");
+    expect(result).toContain("top 2 of 397");
+    // The ranked rows themselves still add up to 10; the total above is not their sum.
+    expect(result).toContain("ghent houseplants");
+  });
+
   it("computes a change only from a real previous window", async () => {
     const previous = fixture();
     previous.gsc.pages = [{ url: "https://example.test/plants", date: "2026-10-27", clicks: 2, impressions: 20, ctr: 0.1, position: 4 }];

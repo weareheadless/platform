@@ -69,9 +69,11 @@ export default async function SiteFeedPage({
     const iso = (date: Date) => date.toISOString().slice(0, 10);
     try {
       const analytics = await readAnalytics(loaded.projectId, { startDate: iso(start), endDate: iso(end) });
+      // The window's own total when the read carries one; a bounded ranking summed instead would
+      // show a fraction of the clicks as the four-week figure.
       const rows = analytics.gsc.pages.length ? analytics.gsc.pages : analytics.gsc.queries;
-      const clicks = rows.reduce((total, row) => total + row.clicks, 0);
-      const impressions = rows.reduce((total, row) => total + row.impressions, 0);
+      const clicks = analytics.gsc.totals?.clicks ?? rows.reduce((total, row) => total + row.clicks, 0);
+      const impressions = analytics.gsc.totals?.impressions ?? rows.reduce((total, row) => total + row.impressions, 0);
       const sessions = (analytics.ga4.history?.daily ?? []).reduce((total, day) => total + day.sessions, 0);
       pulse = { clicks, impressions, sessions, observed: analytics.gsc.observedAt ?? analytics.ga4.observedAt };
     } catch {

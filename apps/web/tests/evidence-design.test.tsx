@@ -173,7 +173,7 @@ describe("evidence and editorial workspace layouts", () => {
     expect(html).toContain("128");
     expect(html).toContain("Sessions");
     expect(html).toContain("Search coverage");
-    expect(html).toContain("no number is estimated or filled in");
+    expect(html).toContain("Nothing is estimated or filled in");
   });
   it("uses a typographic treatment for text-only posts and actual media when supplied", async () => {
     const html = await posts();

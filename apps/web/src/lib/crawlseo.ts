@@ -293,7 +293,8 @@ export type AnalyticsDay = {
 export type SearchRow = {
   query?: string;
   url?: string;
-  date: string;
+  /** Absent on a ranked row: that row is the whole window, not one day of it. */
+  date?: string;
   clicks: number;
   impressions: number;
   ctr: number;
@@ -301,6 +302,12 @@ export type SearchRow = {
   page?: string | null;
   device?: string | null;
   country?: string | null;
+};
+
+export type SearchTerm = {
+  clicks: number;
+  impressions: number;
+  position: number | null;
 };
 
 export type AnalyticsConnection = {
@@ -344,10 +351,19 @@ export type SearchAnalytics = {
     propertyId: string | null;
     observedAt: string | null;
     coverage: { startDate: string; endDate: string } | null;
+    /**
+     * The window's own sums, over every row it holds. A read older than the rollup carries only
+     * the bounded lists below, and a total must never be taken from those.
+     */
+    totals?: SearchTerm | null;
+    daily?: { date: string; clicks: number; impressions: number }[];
+    /** The ranking: one row per term over the whole window, bounded to the top of it. */
     queries: SearchRow[];
     pages: SearchRow[];
-    rowCount: { queries: number; pages: number };
-    truncation: { queries: number; pages: number };
+    devices?: { device: string; clicks: number; impressions: number }[];
+    countries?: { country: string; clicks: number; impressions: number }[];
+    /** How many terms the window holds, beside how many the list shows. */
+    terms?: { queries: { shown: number; total: number }; pages: { shown: number; total: number } };
     connection: AnalyticsConnection;
     latestSync: { status: string; observedAt: string | null; errorCode: string | null };
   };

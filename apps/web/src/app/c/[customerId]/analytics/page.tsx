@@ -14,7 +14,7 @@ const RANGES = [
   { days: 90, label: "90 days" },
 ] as const;
 
-type Totals = { clicks: number; impressions: number; position: number | null; rows: number };
+type Totals = { clicks: number; impressions: number; position: number | null };
 
 function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -62,12 +62,33 @@ function aggregate(rows: SearchRow[]): Totals {
       weight += row.impressions;
     }
   }
-  return { clicks, impressions, position: weight ? weighted / weight : null, rows: rows.length };
+  return { clicks, impressions, position: weight ? weighted / weight : null };
+}
+
+/**
+ * The window's own total, never the sum of a bounded list.
+ *
+ * A read older than the rollup carries only ranked rows, and those are the top of the window:
+ * adding them up undercounts (a real site with 216 clicks in 28 days showed 32). The sum of rows
+ * is kept only as that older read's answer, which is why the footer says which one was used.
+ */
+function totalsOf(section: SearchAnalytics["gsc"]): Totals {
+  if (section.totals) return section.totals;
+  return aggregate(section.pages.length ? section.pages : section.queries);
+}
+
+function dailyFromSeries(series: { date: string; clicks: number; impressions: number }[], dates: string[]) {
+  const byDate = new Map(series.map((row) => [row.date, row]));
+  return {
+    clicks: dates.map((date) => byDate.get(date)?.clicks ?? 0),
+    impressions: dates.map((date) => byDate.get(date)?.impressions ?? 0),
+  };
 }
 
 function dailySearch(rows: SearchRow[], dates: string[]): { clicks: number[]; impressions: number[] } {
   const byDate = new Map<string, { clicks: number; impressions: number }>();
   for (const row of rows) {
+    if (!row.date) continue;
     const entry = byDate.get(row.date) ?? { clicks: 0, impressions: 0 };
     entry.clicks += Number.isFinite(row.clicks) ? row.clicks : 0;
     entry.impressions += Number.isFinite(row.impressions) ? row.impressions : 0;
@@ -267,14 +288,19 @@ export default async function AnalyticsPage({
 
   const dates = daysBetween(window.start, window.end);
   const gscRows = current.gsc.pages.length ? current.gsc.pages : current.gsc.queries;
-  const previousRows = previous ? (previous.gsc.pages.length ? previous.gsc.pages : previous.gsc.queries) : [];
-  const search = aggregate(gscRows);
-  const searchBefore = aggregate(previousRows);
-  const searchDaily = dailySearch(gscRows, dates);
+  const search = totalsOf(current.gsc);
+  const searchBefore = previous ? totalsOf(previous.gsc) : { clicks: 0, impressions: 0, position: null };
+  const searchDaily = current.gsc.daily?.length ? dailyFromSeries(current.gsc.daily, dates) : dailySearch(gscRows, dates);
   const queries = groupQueries(current.gsc.queries);
   const pages = groupPages(current.gsc.pages);
-  const devices = groupDimension(current.gsc.queries, "device");
-  const countries = groupDimension(current.gsc.queries, "country");
+  const devices = current.gsc.devices?.length
+    ? current.gsc.devices.map((row) => ({ label: row.device.replace(/^\(not set\)$/i, "Not set") || "Not set", value: row.clicks }))
+    : groupDimension(current.gsc.queries, "device");
+  const countries = current.gsc.countries?.length
+    ? current.gsc.countries.map((row) => ({ label: row.country.replace(/^\(not set\)$/i, "Not set") || "Not set", value: row.clicks }))
+    : groupDimension(current.gsc.queries, "country");
+  const queryTerms = current.gsc.terms?.queries;
+  const pageTerms = current.gsc.terms?.pages;
 
   const gaDaily = current.ga4.history?.daily ?? [];
   const gaBeforeDaily = previous?.ga4.history?.daily ?? [];
@@ -368,8 +394,9 @@ export default async function AnalyticsPage({
             <h2>Search performance</h2>
           </div>
           <p className="panel-meta">
-            {search.rows.toLocaleString("en-GB")} rows
-            {current.gsc.truncation.pages ? ` · ${current.gsc.truncation.pages.toLocaleString("en-GB")} rows beyond the read cap` : ""}
+            {queryTerms && pageTerms
+              ? `${formatNumber(queryTerms.total)} queries · ${formatNumber(pageTerms.total)} pages`
+              : `${gscRows.length.toLocaleString("en-GB")} rows`}
           </p>
         </header>
         <div className="chart-grid">
@@ -388,7 +415,13 @@ export default async function AnalyticsPage({
         <section className="analytics-panel">
           <header className="panel-head">
             <div><p className="panel-eyebrow">What people searched</p><h2>Queries</h2></div>
-            <p className="panel-meta">{queries.length.toLocaleString("en-GB")} terms</p>
+            <p className="panel-meta">
+              {queryTerms
+                ? (queryTerms.shown < queryTerms.total
+                  ? `top ${formatNumber(queryTerms.shown)} of ${formatNumber(queryTerms.total)}`
+                  : `${formatNumber(queryTerms.total)} terms`)
+                : `${queries.length.toLocaleString("en-GB")} terms`}
+            </p>
           </header>
           {queries.length ? (
             <div className="table-wrap">
@@ -413,7 +446,13 @@ export default async function AnalyticsPage({
         <section className="analytics-panel">
           <header className="panel-head">
             <div><p className="panel-eyebrow">Where search landed</p><h2>Pages</h2></div>
-            <p className="panel-meta">{pages.length.toLocaleString("en-GB")} pages</p>
+            <p className="panel-meta">
+              {pageTerms
+                ? (pageTerms.shown < pageTerms.total
+                  ? `top ${formatNumber(pageTerms.shown)} of ${formatNumber(pageTerms.total)}`
+                  : `${formatNumber(pageTerms.total)} pages`)
+                : `${pages.length.toLocaleString("en-GB")} pages`}
+            </p>
           </header>
           {pages.length ? (
             <div className="table-wrap">
@@ -460,10 +499,12 @@ export default async function AnalyticsPage({
         <section className="analytics-panel">
           <header className="panel-head"><div><p className="panel-eyebrow">Search Console</p><h2>Devices</h2></div></header>
           <BarList rows={devices.slice(0, 5)} />
+          <p className="chart-note">Clicks on the queries Google names; Google withholds some, so this is a subset of the site total.</p>
         </section>
         <section className="analytics-panel">
           <header className="panel-head"><div><p className="panel-eyebrow">Search Console</p><h2>Countries</h2></div></header>
           <BarList rows={countries.slice(0, 5)} />
+          <p className="chart-note">Clicks on the queries Google names; Google withholds some, so this is a subset of the site total.</p>
         </section>
       </div>
 
@@ -480,10 +521,11 @@ export default async function AnalyticsPage({
 
       <footer className="analytics-foot">
         <p>
-          Read from the observations CrawlSEO already saved. Search rows are bounded per read and may not be the complete export;
-          no number is estimated or filled in. {current.gsc.truncation.queries ? `${current.gsc.truncation.queries.toLocaleString("en-GB")} query rows are beyond this read. ` : ""}
-          {current.ga4.latestSync.observedAt ? `Analytics synced ${formatDay(current.ga4.latestSync.observedAt)}. ` : ""}
-          {current.gsc.latestSync.observedAt ? `Search synced ${formatDay(current.gsc.latestSync.observedAt)}.` : ""}
+          Search totals are summed over every row in the window; the query and page tables are rankings of the top{" "}
+          {formatNumber(Math.max(queryTerms?.shown ?? 0, pageTerms?.shown ?? 0) || gscRows.length)} and say how many there are.
+          Nothing is estimated or filled in.
+          {current.ga4.latestSync.observedAt ? ` Analytics synced ${formatDay(current.ga4.latestSync.observedAt)}.` : ""}
+          {current.gsc.latestSync.observedAt ? ` Search synced ${formatDay(current.gsc.latestSync.observedAt)}.` : ""}
         </p>
         <p>{current.gsc.coverage ? `Search coverage ${formatDay(current.gsc.coverage.startDate)} → ${formatDay(current.gsc.coverage.endDate)}.` : "Search coverage is not reported."} {current.ga4.coverage ? `Analytics coverage ${formatDay(current.ga4.coverage.startDate)} → ${formatDay(current.ga4.coverage.endDate)}.` : "Analytics coverage is not reported."}</p>
       </footer>
