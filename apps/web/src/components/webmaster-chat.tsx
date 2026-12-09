@@ -24,9 +24,15 @@ export function isWorking(site: SiteRow, messages: StoredMessage[]): boolean {
 export function ChangeReceipt({ cards }: { cards: StoredMessage["cards"] }) {
   return (
     <div className="chat-changes">
-      {cards.slice(0, 4).map((card) => (
-        <span key={`${card.collection}:${card.id}`} className="chat-change">✓ {card.title}</span>
-      ))}
+      {cards.slice(0, 4).map((card) =>
+        card.kind === "proposal" || card.kind === "pending" ? (
+          <a key={`${card.collection}:${card.id}`} className="chat-change" data-kind={card.kind} href={card.href ?? card.previewUrl ?? "#"}>
+            {card.kind === "pending" ? "Approve" : "Look at it"} · {card.title}
+          </a>
+        ) : (
+          <span key={`${card.collection}:${card.id}`} className="chat-change">✓ {card.title}</span>
+        ),
+      )}
       {cards.length > 4 ? (
         <details className="chat-change-details">
           <summary>{cards.length - 4} more {cards.length - 4 === 1 ? "change" : "changes"}</summary>
@@ -61,7 +67,13 @@ export function WebmasterChat({
   const undoable = [...messages].reverse().find((m) => m.role === "assistant" && (m.snapshot_id || m.undo_writes.length));
   // Changes made before changes went live by themselves: offer to put them on the site.
   const published = new Set(publishes.map((event) => event.entry_id));
-  const waiting = messages.filter((m) => m.role === "assistant" && !m.snapshot_id && m.cards.some((card) => !published.has(card.id)));
+  // A proposal or a prepared change is not a draft waiting to be published: it has its own page.
+  const waiting = messages.filter(
+    (m) =>
+      m.role === "assistant" &&
+      !m.snapshot_id &&
+      m.cards.some((card) => card.kind !== "proposal" && card.kind !== "pending" && !published.has(card.id)),
+  );
   const lastWaiting = waiting.at(-1);
 
   return (
@@ -78,7 +90,7 @@ export function WebmasterChat({
       <ol className="chat-log">
         {messages.length === 0 && !working ? (
           <li className="chat-msg" data-role="assistant">
-            <p className="chat-body">Your site is online. Tell me what to change: words, photos, colours, a new page. You&apos;ll see it change on the right.</p>
+            <p className="chat-body">Your site is online. Tell me what to change: words, photos, colours, a new page. You&apos;ll see the change on the right before it goes live.</p>
           </li>
         ) : null}
         {messages.map((message) => (

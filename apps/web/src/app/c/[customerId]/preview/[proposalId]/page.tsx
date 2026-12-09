@@ -1,20 +1,22 @@
 import { notFound } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
-import { readProposal } from "@/lib/code-proposals";
+import { readChange } from "@/lib/change-view";
 import { patchPage } from "@/lib/code-preview";
 import { db } from "@/lib/db";
 import { readSite } from "@/lib/sites";
 
+import { approvePendingAction, discardPendingAction } from "../actions";
 import "../preview.css";
 
 /**
- * A proposed change, shown where the owner already looks.
+ * A change, shown where the owner already looks.
  *
  * The site's pages are static HTML, so the change is drawn by swapping the strings it touches in
- * the page the site serves today — no build, no wait, and nothing released. It is a sketch and
- * says so: what the owner approves is the change, and the pull request's build is what proves it.
- * The page never offers a way to go live; that stays a person's act.
+ * the page the site serves today — no build, no wait, and nothing released. A source change is a
+ * sketch and says so: the pull request's build is what proves it, and the release stays a person's
+ * act. A content change is the real change, held: pressing Apply is the owner approving it, and
+ * only then is it sent to the site.
  */
 export default async function PreviewPage({
   params,
@@ -28,8 +30,8 @@ export default async function PreviewPage({
   if (customerId === "all") notFound();
 
   const database = await db();
-  const proposal = await readProposal(database, proposalId);
-  if (!proposal || proposal.customer_id !== customerId) notFound();
+  const change = await readChange(database, proposalId);
+  if (!change || change.customerId !== customerId) notFound();
   const site = await readSite(database, customerId);
   if (!site) notFound();
 
@@ -39,7 +41,7 @@ export default async function PreviewPage({
   let sketch: string | null = null;
   let misses: string[] = [];
   let unreachable = false;
-  if (proposal.preview) {
+  if (change.preview) {
     try {
       const live = await fetch(new URL(path, site.url), {
         headers: { "user-agent": "WeAreHeadless/preview" },
@@ -47,7 +49,7 @@ export default async function PreviewPage({
         cache: "no-store",
       });
       if (live.ok) {
-        const patched = patchPage(await live.text(), proposal.preview, site.url);
+        const patched = patchPage(await live.text(), change.preview, site.url);
         sketch = patched.html;
         misses = patched.misses;
       } else {
@@ -58,20 +60,31 @@ export default async function PreviewPage({
     }
   }
 
+  const pending = change.kind === "pending";
+  const open = change.status === "pending";
+  const applied = change.status === "applied";
+  const badge = pending ? (applied ? "Live now" : open ? "Ready for you · not live" : "Not applied") : "Proposed · not live";
+
   return (
     <main className="pv">
       <header className="pv-head">
-        <span className="pv-badge">Proposed · not live</span>
-        <h1>{proposal.message}</h1>
+        <span className="pv-badge">{badge}</span>
+        <h1>{change.title}</h1>
         <p className="pv-sub">
-          Nothing on your site changes until this is released. What you see below is a sketch of the change.
+          {pending
+            ? open
+              ? "Nothing on your site has changed. Approve this to put it live, or discard it and nothing happens."
+              : applied
+                ? "You approved this and it is on the site now. Undo in the chat puts it back."
+                : "This change was not applied, so your site is exactly as it was."
+            : "Nothing on your site changes until this is released. What you see below is a sketch of the change."}
         </p>
       </header>
 
       {sketch ? (
         <div className="pv-frame">
           <div className="pv-bar">
-            <span>Sketch of the change</span>
+            <span>{pending ? "What it will look like" : "Sketch of the change"}</span>
             <a href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
               Open the live page
             </a>
@@ -82,36 +95,67 @@ export default async function PreviewPage({
               below.
             </p>
           ) : null}
-          <iframe title="Sketch of the change" srcDoc={sketch} sandbox="" />
+          <iframe title="The change, drawn on the live page" srcDoc={sketch} sandbox="" />
         </div>
       ) : (
         <p className="pv-miss">
           {unreachable
             ? "The site could not be reached just now, so the change could not be drawn. The change itself is below."
-            : "This change came without a sketch, so there is nothing to show until it is built. The change itself is below."}
+            : !change.preview && pending
+              ? "This change has nothing on the page to draw — it is a new item, or a change of state. The change itself is below."
+              : "This change came without a sketch, so there is nothing to show until it is built. The change itself is below."}
         </p>
       )}
 
       <details className="pv-diff" open>
         <summary>The change itself</summary>
-        {proposal.files.map((file) => (
-          <div key={file.path} className="pv-file">
+        {change.files.map((file) => (
+          <div key={`${file.path}:${file.find.slice(0, 24)}`} className="pv-file">
             <span className="pv-path">{file.path}</span>
             <pre className="pv-remove">{file.find}</pre>
             <pre className="pv-add">{file.replace || "(removed)"}</pre>
           </div>
         ))}
+        {change.edits.map((edit) => (
+          <div key={edit.label} className="pv-file">
+            <span className="pv-path">{edit.label}</span>
+            {edit.before ? <pre className="pv-remove">{edit.before}</pre> : null}
+            <pre className="pv-add">{edit.after || "(empty)"}</pre>
+          </div>
+        ))}
       </details>
 
       <footer className="pv-actions">
-        <a className="btn" href={proposal.url} target="_blank" rel="noreferrer">
-          {proposal.pull_request ? "Open the pull request" : "Open the comparison"}
-        </a>
-        <span className="pv-note">
-          {proposal.pull_request
-            ? "A pull request is waiting for a person to review and release it."
-            : "The branch is ready; the release is still a person's step."}
-        </span>
+        {pending && open ? (
+          <>
+            <form action={approvePendingAction.bind(null, customerId, site.id, change.id)}>
+              <button className="btn" type="submit">
+                Approve and put it live
+              </button>
+            </form>
+            <form action={discardPendingAction.bind(null, customerId, site.id, change.id)}>
+              <button className="pv-ghost" type="submit">
+                Discard
+              </button>
+            </form>
+            <span className="pv-note">Your site is unchanged until you approve.</span>
+          </>
+        ) : pending ? (
+          <a className="btn" href={`/c/${customerId}/site/${site.id}/edit`}>
+            Back to the site
+          </a>
+        ) : (
+          <>
+            <a className="btn" href={change.url ?? "#"} target="_blank" rel="noreferrer">
+              {change.pullRequest ? "Open the pull request" : "Open the comparison"}
+            </a>
+            <span className="pv-note">
+              {change.pullRequest
+                ? "A pull request is waiting for a person to review and release it."
+                : "The branch is ready; the release is still a person's step."}
+            </span>
+          </>
+        )}
       </footer>
     </main>
   );

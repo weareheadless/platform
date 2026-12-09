@@ -545,6 +545,30 @@ it sent (the full item before was unusable as an undo: it would send the provide
 back). The reversal is itself recorded in `site_writes`, so the history is one table and an undo is
 auditable — the read side of that history is the next step, not built yet.
 
+**The approval layer now covers the words (2026-12-09).** The sketch existed only for a source
+change, but the owner's requests ("put Riviera Maya under my name") are content writes — and the
+connector made them live on the spot, so there was never anything to preview. "I still see the live
+site" was accurate: the editor showed the live page because the change had already been applied.
+
+A Wix content write is now held. `ConnectorHooks.onHold` makes the connector record the call it
+would make — tool and arguments — plus the strings it would change (read from the item, never
+written) and the values those fields hold now. The turn keeps them, `createPending` stores them in
+`pending_changes` (migration 0036) for the message's card, and a newer preparation supersedes an
+older one so two cannot both be approved. Nothing is sent to the provider.
+
+The page at `/c/<customer>/preview/<pending>` is the same page as a source proposal: the words
+drawn on the page the site serves today, the fields as they would become, and — because this is the
+change itself, not a build — **Approve and put it live** and **Discard**. Approving replays the
+calls in the order the turn made them through the same connector, so a create whose id a later
+update needs still works and every write lands in `site_writes`: Undo reverses it like any other
+turn. Before replaying, each touched field is checked against the value it had when the change was
+prepared; if somebody changed it since, nothing is applied and the record says `stale`. The editor
+opens on whichever is newer, a source sketch or a held change, and the chat's card links to it.
+
+What is still not covered: the EmDash sites we host (their writes go through their snapshot and
+`pageCopy: "write"`; the hold is a Wix branch today), and a source proposal has no status after its
+pull request is merged, so one older than two weeks is no longer offered in the frame.
+
 ## Sources
 
 Wix documentation (read 2026-12-08; `.md` variants of the same URLs):

@@ -86,12 +86,21 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
   return row ? show(row) : null;
 }
 
-/** The change this customer is being offered right now, if any: what the frame opens on. */
+/**
+ * The change this customer is being offered right now, if any: what the frame opens on.
+ *
+ * A source change has no status of its own after the pull request is merged — nothing here sees
+ * the merge — so an old proposal would otherwise open the editor on a sketch forever. Two weeks
+ * is long enough to look at a change and short enough that the frame returns to the live site.
+ */
 export async function latestProposal(database: D1Database, customerId: string): Promise<CodeProposal | null> {
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const row = await first<Row>(
     database
-      .prepare("SELECT * FROM code_proposals WHERE customer_id = ?1 AND status = 'proposed' ORDER BY created_at DESC LIMIT 1")
-      .bind(customerId),
+      .prepare(
+        "SELECT * FROM code_proposals WHERE customer_id = ?1 AND status = 'proposed' AND created_at > ?2 ORDER BY created_at DESC LIMIT 1",
+      )
+      .bind(customerId, since),
   );
   return row ? show(row) : null;
 }

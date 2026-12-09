@@ -1,5 +1,5 @@
 import { readViewer } from "@/lib/auth";
-import { readProposal } from "@/lib/code-proposals";
+import { readChange } from "@/lib/change-view";
 import { patchPage } from "@/lib/code-preview";
 import { db } from "@/lib/db";
 import { canSee } from "@/lib/session";
@@ -19,8 +19,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   if (!viewer.session || !canSee(viewer.session, customerId)) return new Response("Not found", { status: 404 });
 
   const database = await db();
-  const proposal = await readProposal(database, proposalId);
-  if (!proposal || proposal.customer_id !== customerId || !proposal.preview) return new Response("There is no sketch for this change", { status: 404 });
+  const change = await readChange(database, proposalId);
+  const showable = change ? (change.kind === "pending" ? change.status === "pending" : change.status === "proposed") : false;
+  if (!change || change.customerId !== customerId || !change.preview || !showable) {
+    return new Response("There is no sketch for this change", { status: 404 });
+  }
   const site = await readSite(database, customerId);
   if (!site) return new Response("Not found", { status: 404 });
 
@@ -33,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       cache: "no-store",
     });
     if (!live.ok) return new Response("The site could not be reached", { status: 502 });
-    const { html } = patchPage(await live.text(), proposal.preview, site.url);
+    const { html } = patchPage(await live.text(), change.preview, site.url);
     return new Response(html, {
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
     });

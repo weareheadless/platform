@@ -1,0 +1,87 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The page for a change the assistant prepared on a connected site: the words as they would look,
+ * and the owner's approval — which is the only thing that sends them to the site.
+ */
+
+vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ sub: "owner", role: "customer", customerId: "tenant-a" }) }));
+
+const state = vi.hoisted(() => ({ database: null as unknown as import("@/lib/d1").D1Database }));
+
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  db: async () => state.database,
+}));
+
+const LIVE = `<!doctype html><html><head><script>window.x=1</script></head>
+<body><header><span class="brand__tag-part">Susi MacDonald</span></header></body></html>`;
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => new Response(LIVE, { status: 200 }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function render(create: (database: import("@/lib/d1").D1Database, site: unknown) => Promise<string>) {
+  const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
+  const { database, sqlite } = testDatabase();
+  seedTenant(sqlite, "tenant-a");
+  sqlite
+    .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('site-a', 'tenant-a', 'https://www.example.com', 'ready', 'wix')")
+    .run();
+  state.database = database;
+  const site = { id: "site-a", customer_id: "tenant-a", url: "https://www.example.com", provider: "wix" };
+  const changeId = await create(database, site);
+  const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+  const element = await PreviewPage({
+    params: Promise.resolve({ customerId: "tenant-a", proposalId: changeId }),
+    searchParams: Promise.resolve({}),
+  });
+  return renderToStaticMarkup(element);
+}
+
+describe("a change waiting for the owner", () => {
+  it("draws the change on the live page and asks for her approval", async () => {
+    const html = await render(async (database, site) => {
+      const { createPending } = await import("@/lib/site-pending");
+      const change = await createPending(
+        database,
+        site as never,
+        "SiteText en: “Susi MacDonald” → “Susi MacDonald · Riviera Maya”",
+        [
+          {
+            tool: "content_update",
+            args: { collection: "SiteText", id: "row-1", data: { en: "Susi MacDonald · Riviera Maya" } },
+            swaps: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya" }],
+            expect: { en: "Susi MacDonald" },
+          },
+        ],
+        "owner",
+      );
+      return change.id;
+    });
+    expect(html).toContain("Ready for you · not live");
+    expect(html).toContain("Nothing on your site has changed");
+    // The sketch is the live page with the new words, scripts stripped.
+    expect(html).toContain("Susi MacDonald · Riviera Maya");
+    expect(html).not.toContain("window.x");
+    expect(html).toContain("Approve and put it live");
+    expect(html).toContain("Discard");
+  });
+
+  it("says the change was not applied when it was discarded, and offers no approval", async () => {
+    const html = await render(async (database, site) => {
+      const { createPending, withdrawPending } = await import("@/lib/site-pending");
+      const change = await createPending(database, site as never, "discarded", [], "owner");
+      await withdrawPending(database, site as never, change.id);
+      return change.id;
+    });
+    expect(html).toContain("was not applied");
+    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toMatch(/Ready for you/);
+  });
+});

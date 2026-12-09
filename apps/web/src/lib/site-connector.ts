@@ -150,12 +150,12 @@ const WIX_TOOLS: ToolSpec[] = [
   },
   {
     name: "content_create",
-    description: "Create a CMS item. It is live as soon as it is written; there is no draft unless the collection has drafts.",
+    description: "Create a CMS item. It is held for the owner to approve; nothing is live until she approves it.",
     inputSchema: { type: "object", properties: { collection: { type: "string" }, data: { type: "object" } }, required: ["collection", "data"] },
   },
   {
     name: "content_update",
-    description: "Update fields on a CMS item. Only the fields you send change.",
+    description: "Update fields on a CMS item. Only the fields you send change. Held for the owner to approve.",
     inputSchema: {
       type: "object",
       properties: { collection: { type: "string" }, id: { type: "string" }, data: { type: "object" } },
@@ -164,12 +164,12 @@ const WIX_TOOLS: ToolSpec[] = [
   },
   {
     name: "content_publish",
-    description: "Publish a CMS item, where the collection keeps drafts.",
+    description: "Publish a CMS item, where the collection keeps drafts. Held for the owner to approve.",
     inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
   },
   {
     name: "content_unpublish",
-    description: "Unpublish a CMS item, where the collection keeps drafts.",
+    description: "Unpublish a CMS item, where the collection keeps drafts. Held for the owner to approve.",
     inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
   },
   {
@@ -253,8 +253,8 @@ const CODE_TOOLS: ToolSpec[] = [
 const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search", "code_tree", "code_read"]);
 
 /** The one paragraph the model is given about this provider. Exported so a test can pin it. */
-export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS, and a change is live as soon as the site next reads it — within a minute:
-- The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header changed, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
+export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS, and nothing you write there is live yet: every change is held for the owner, drawn on the page she already looks at, and applied only when she approves it. So say it is ready for her to look at and approve — never that it is done or live:
+- The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header change, drawn at once and applied when she approves it, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
 - Everything else in the CMS: items can be created, updated and published.
 The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, then write the change itself with code_propose: one exact replacement per file, as a pull request. Include its preview: the words the page shows now and what they become, so the owner can look at the change at once — a proposal without one shows her only the code. That is a proposal and you must say so — the site changes only when the change is released, and you must never say it is live.
 What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
@@ -279,8 +279,44 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
     hooks.onWrite?.(id);
     return id;
   };
+  /* A write the owner has not approved yet: the call and the strings it would change, kept so the
+     page can be drawn and the call can be replayed. The item is read (never written) to know the
+     values it holds now, which is both the sketch and the check that nothing moved since. */
+  const hold = async (name: HeldCall["tool"], args: Record<string, unknown>): Promise<string> => {
+    const collection = String(args.collection);
+    const held: HeldCall = { tool: name, args: { collection }, swaps: [] };
+    if (name === "content_create") {
+      held.args.data = (args.data ?? {}) as Record<string, unknown>;
+    } else if (name === "content_update") {
+      const id = String(args.id);
+      const data = (args.data ?? {}) as Record<string, unknown>;
+      const current = await wixGet(credential, collection, id).catch(() => null);
+      if (!current) throw new Error(`There is no ${collection} item with that id, so nothing could be prepared.`);
+      const before = current.data;
+      held.args = { collection, id, data };
+      held.expect = Object.fromEntries(Object.keys(data).map((field) => [field, before[field]]));
+      held.swaps = Object.entries(data)
+        .flatMap(([field, value]) => {
+          const now = before[field];
+          return typeof now === "string" && typeof value === "string" && now && now !== value ? [{ find: now, replace: value }] : [];
+        })
+        .slice(0, 12);
+    } else {
+      held.args = { collection, id: String(args.id) };
+    }
+    hooks.onHold?.(held);
+    return wixText({
+      prepared: true,
+      collection,
+      id: held.args.id ?? null,
+      fields: held.args.data ? Object.keys(held.args.data as Record<string, unknown>) : undefined,
+      note: "Saved for the owner to approve. Nothing on the live site has changed yet. Do not say it is live or done: say it is ready, and that she can see it and approve it.",
+    });
+  };
+  const HOLDABLE = new Set<HeldCall["tool"]>(["content_create", "content_update", "content_publish", "content_unpublish"]);
   const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
     try {
+      if (hooks.onHold && HOLDABLE.has(name as HeldCall["tool"])) return await hold(name as HeldCall["tool"], args);
       switch (name) {
         case "page_list": {
           const pages = await wixPages(site.url);
@@ -443,12 +479,25 @@ function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Conne
   };
 }
 
+/** A write the model wanted to make, kept until the owner approves it. */
+export type HeldCall = {
+  tool: "content_create" | "content_update" | "content_publish" | "content_unpublish";
+  /** What the connector would be called with, exactly. */
+  args: Record<string, unknown>;
+  /** Strings on the page now and what they become: the sketch, derived from the item itself. */
+  swaps: { find: string; replace: string }[];
+  /** The values those fields held when it was prepared; applying refuses if they have moved. */
+  expect?: Record<string, unknown>;
+};
+
 /** The connector that serves this site. Throws when the site's connection is not usable. */
 export type ConnectorHooks = {
   /** Called with the id of a proposal the model just made, so the turn can show it. */
   onProposal?: (id: string) => void;
   /** Called with the id of every write the turn made: the undo point of that turn. */
   onWrite?: (id: string) => void;
+  /** Set to hold writes for the owner's approval instead of making them now. */
+  onHold?: (call: HeldCall) => void;
 };
 
 export async function connectorFor(database: D1Database, site: SiteRow, hooks: ConnectorHooks = {}): Promise<Connector> {

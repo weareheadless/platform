@@ -23,7 +23,8 @@ import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
-import { connectorFor, type Connector } from "./site-connector";
+import { createPending, describeCalls } from "./site-pending";
+import { connectorFor, type Connector, type HeldCall } from "./site-connector";
 import { mcp } from "./site-mcp";
 import { takeSnapshot } from "./snapshots";
 
@@ -176,7 +177,7 @@ export type Card = {
   status: string | null;
   /** Where the owner can look at it. A proposal opens its sketch; a change opens its page. */
   href?: string | null;
-  kind?: "content" | "proposal";
+  kind?: "content" | "proposal" | "pending";
 };
 /** snapshot_id: the whole site saved just before this turn's changes went live (Undo restores it). */
 export type StoredMessage = {
@@ -580,6 +581,8 @@ type Turn = {
   proposals: Set<string>;
   /** Every write this turn made on a connected site, by id: the undo point of the turn. */
   writes: Set<string>;
+  /** Writes held for the owner's approval instead of being made: what the preview shows. */
+  holds: HeldCall[];
 };
 
 type Loop = {
@@ -962,8 +965,13 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
      offered — never a neighbour's that happened to land in the same second. */
   const proposals = new Set<string>();
   const writes = new Set<string>();
+  const holds: HeldCall[] = [];
   const connector = await withTimeout(
-    connectorFor(database, site, { onProposal: (id) => proposals.add(id), onWrite: (id) => writes.add(id) }),
+    connectorFor(database, site, {
+      onProposal: (id) => proposals.add(id),
+      onWrite: (id) => writes.add(id),
+      onHold: (call) => holds.push(call),
+    }),
     Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())),
     "connecting to this site",
   );
@@ -989,7 +997,7 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes, holds };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -1097,6 +1105,25 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
         : [],
     );
     const cards = [...changed, ...proposed];
+    // A content write is held, not made: the row is what the preview page reads, and the card is
+    // how the owner finds it. Nothing about it is live, so no Undo is offered yet.
+    if (turn.holds.length) {
+      const pending = await createPending(database, site, describeCalls(turn.holds), turn.holds, author).catch((error) => {
+        console.error(`[webmaster] ${site.id} pending`, error);
+        return null;
+      });
+      if (pending) {
+        cards.push({
+          collection: "content",
+          id: pending.id,
+          title: pending.message,
+          previewUrl: `/c/${site.customer_id}/preview/${pending.id}`,
+          status: "awaiting approval",
+          href: `/c/${site.customer_id}/preview/${pending.id}`,
+          kind: "pending" as const,
+        });
+      }
+    }
     // What this turn wrote on a connected site, in order: Undo puts exactly these back. It is
     // kept even when the turn produced no card, because a publish is a change too.
     const undoWrites = turn.writes.size ? JSON.stringify([...turn.writes]) : null;

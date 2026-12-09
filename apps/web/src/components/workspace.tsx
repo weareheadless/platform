@@ -6,6 +6,7 @@ import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { latestProposal } from "@/lib/code-proposals";
+import { latestPending, pendingSketch } from "@/lib/site-pending";
 import { db } from "@/lib/db";
 import { readDomainPurchase, readOwnedDomain } from "@/lib/domain-purchase";
 import { refreshSiteDomain } from "@/lib/domain";
@@ -59,11 +60,24 @@ export async function Workspace({
   const price = paying ? null : await planPrice().catch(() => null);
   const working = isWorking(site, messages);
   const version = `${publishes[0]?.id ?? "0"}-${messages.length}`;
-  /* A proposed change is the first thing to show: the owner asked to see it, and it is the one
-     thing on this screen that is waiting on them. The frame says "Preview" and offers Live. */
-  const offer = await latestProposal(await db(), customerId).catch(() => null);
-  const preview =
-    offer?.preview ? { src: `/c/${customerId}/preview/${offer.id}/frame`, label: `${site.url.replace(/^https?:\/\//, "")}` } : null;
+  /* Something waiting on the owner is the first thing to show: a source change to look at, or a
+     content change to approve. The frame says "Preview" and offers Live. Whichever was prepared
+     last wins; a record without a sketch cannot take over the frame. */
+  const database = await db();
+  const [offer, held] = await Promise.all([
+    latestProposal(database, customerId).catch(() => null),
+    latestPending(database, customerId).catch(() => null),
+  ]);
+  const waiting = [
+    offer?.preview ? { id: offer.id, at: offer.created_at } : null,
+    held && pendingSketch(held) ? { id: held.id, at: held.created_at } : null,
+  ]
+    .flatMap((entry) => (entry ? [entry] : []))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const newest = waiting[0];
+  const preview = newest
+    ? { src: `/c/${customerId}/preview/${newest.id}/frame`, label: `${site.url.replace(/^https?:\/\//, "")}` }
+    : null;
   // A connected site is somebody else's site: we did not provision it, its domain is theirs,
   // and there is no plan of ours to sell. The same screen, without the parts that would be
   // about hosting it.
