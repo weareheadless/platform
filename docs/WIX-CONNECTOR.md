@@ -506,6 +506,24 @@ Kept because these facts remain true and the button placement above came from th
   unpublish API has documented behaviour that can make an editor site publicly viewable — do not
   offer unpublish.
 
+**A proposal the owner can see at once (2026-12-09).** A pull request is still a file and a line
+number. The pages are static HTML served by the site's own host, so the rendered effect of a
+source edit is the edit's strings swapped in that HTML: `code_propose` now also takes a `preview`
+(`html` swaps plus optional `css`), and `lib/code-preview.ts` applies them to the page fetched
+from the live site. The result is served to the owner in an iframe at
+`/c/<customer>/preview/<proposal>` with the site's origin as `<base>`, scripts removed from both
+the page and the replacement, and `noindex`. A swap that does not occur exactly once is reported
+and not applied — a preview that silently shows nothing is worse than one that admits it.
+
+The row `code_proposals` (migration 0034) is the approval record: branch, edits, sketch, status.
+`code_propose` writes it and reports its id through `ConnectorHooks.onProposal`, so the turn's
+chat card links to the sketch. Nothing about a proposal can go live; the release stays a person's
+act. Probed against the live site: `brand__tag-part` found in the served HTML, patch applied, 0
+scripts left.
+
+This is why the preview is not a build: `wix preview` mints a new dev instance per run, and a CI
+build is minutes. Both remain the check, not the thing the owner looks at.
+
 ## Sources
 
 Wix documentation (read 2026-12-08; `.md` variants of the same URLs):

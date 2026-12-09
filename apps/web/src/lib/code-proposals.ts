@@ -1,0 +1,87 @@
+/**
+ * A proposed change to a site's source: the branch, the edits, the sketch, and who proposed it.
+ *
+ * The pull request is where the change is reviewed and merged; this row is what the dashboard
+ * can show without calling GitHub on every render, and it is the record of what the owner was
+ * offered. A proposal never changes the site by itself: the release stays a person's act.
+ */
+import type { D1Database } from "./d1";
+
+import { first, nowIso } from "./db";
+import type { PreviewPatch } from "./code-preview";
+
+export type ProposedFile = { path: string; find: string; replace: string };
+
+export type CodeProposal = {
+  id: string;
+  site_id: string;
+  customer_id: string;
+  /** One line, in the owner's words: what the change does. */
+  message: string;
+  branch: string;
+  /** The pull request, or the comparison when the credential may not open one. */
+  url: string;
+  pull_request: boolean;
+  files: ProposedFile[];
+  /** The rendered sketch, when the model stated one. */
+  preview: PreviewPatch | null;
+  status: "proposed" | "released" | "withdrawn";
+  author: string | null;
+  created_at: string;
+};
+
+type Row = {
+  id: string;
+  site_id: string;
+  customer_id: string;
+  message: string;
+  branch: string;
+  url: string;
+  pull_request: number;
+  files_json: string;
+  preview_json: string | null;
+  status: CodeProposal["status"];
+  author: string | null;
+  created_at: string;
+};
+
+function show(row: Row): CodeProposal {
+  return {
+    ...row,
+    pull_request: Boolean(row.pull_request),
+    files: JSON.parse(row.files_json) as ProposedFile[],
+    preview: row.preview_json ? (JSON.parse(row.preview_json) as PreviewPatch) : null,
+  };
+}
+
+export async function createProposal(
+  database: D1Database,
+  input: Omit<CodeProposal, "id" | "status" | "created_at"> & { id?: string },
+): Promise<CodeProposal> {
+  const id = input.id ?? crypto.randomUUID();
+  const created_at = nowIso();
+  await database
+    .prepare(
+      "INSERT INTO code_proposals (id, site_id, customer_id, message, branch, url, pull_request, files_json, preview_json, status, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'proposed', ?10, ?11)",
+    )
+    .bind(
+      id,
+      input.site_id,
+      input.customer_id,
+      input.message,
+      input.branch,
+      input.url,
+      input.pull_request ? 1 : 0,
+      JSON.stringify(input.files),
+      input.preview ? JSON.stringify(input.preview) : null,
+      input.author,
+      created_at,
+    )
+    .run();
+  return { ...input, id, status: "proposed", created_at };
+}
+
+export async function readProposal(database: D1Database, id: string): Promise<CodeProposal | null> {
+  const row = await first<Row>(database.prepare("SELECT * FROM code_proposals WHERE id = ?1").bind(id));
+  return row ? show(row) : null;
+}

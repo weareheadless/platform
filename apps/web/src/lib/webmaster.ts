@@ -14,6 +14,7 @@ import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, createContentJobFromAgent }
 import { syncProfile } from "./context-sync";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
+import { readProposal } from "./code-proposals";
 import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
@@ -150,7 +151,7 @@ This site is not one the platform built. Its pages are code in the site's own re
 
 How to work:
 - Read before you speak. page_list and page_read show what a visitor sees; code_tree and code_read show the code that draws it, when the site has a repository. Never describe the site, or what it already says, from memory.
-- When the owner asks for something you cannot change from here, that is not the end of the answer. Read the part of the code that draws it, say what it does now, and then write the change itself with code_propose — one exact replacement per file, on a pull request. That is a proposal: say so, and never say the site has changed. Without a proposal tool, say exactly what would change and where. Do not ask the owner to describe what a tool can show you.
+- When the owner asks for something you cannot change from here, that is not the end of the answer. Read the part of the code that draws it, say what it does now, and then write the change itself with code_propose — one exact replacement per file, on a pull request, with a preview of the words the page shows now and what they become so the owner can see it immediately. That is a proposal: say so, and never say the site has changed. Without a proposal tool, say exactly what would change and where. Do not ask the owner to describe what a tool can show you.
 - Something that is content, change it; then say in one or two sentences what you changed. The owner watches the site next to this chat, so never tell them to preview or publish.
 
 Rules:
@@ -167,7 +168,16 @@ type ChatMessage =
   | { role: "tool"; tool_call_id: string; content: string };
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 
-export type Card = { collection: string; id: string; title: string; previewUrl: string | null; status: string | null };
+export type Card = {
+  collection: string;
+  id: string;
+  title: string;
+  previewUrl: string | null;
+  status: string | null;
+  /** Where the owner can look at it. A proposal opens its sketch; a change opens its page. */
+  href?: string | null;
+  kind?: "content" | "proposal";
+};
 /** snapshot_id: the whole site saved just before this turn's changes went live (Undo restores it). */
 export type StoredMessage = { id: string; role: "user" | "assistant"; body: string; cards: Card[]; snapshot_id: string | null; created_at: string };
 
@@ -553,6 +563,8 @@ type Turn = {
   live: Set<string>;
   /** The site's own tools, through its connector: the same loop serves every kind of site. */
   connector: Connector;
+  /** The proposals this turn made, by id: what the owner is offered at the end of it. */
+  proposals: Set<string>;
 };
 
 type Loop = {
@@ -931,7 +943,14 @@ async function runSectionWriter(
 }
 
 async function startTurn(database: D1Database, site: SiteRow, deadline: number) {
-  const connector = await withTimeout(connectorFor(database, site), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "connecting to this site");
+  /* The connector reports a proposal as it is made, so the turn's card is the one this turn
+     offered — never a neighbour's that happened to land in the same second. */
+  const proposals = new Set<string>();
+  const connector = await withTimeout(
+    connectorFor(database, site, { onProposal: (id) => proposals.add(id) }),
+    Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())),
+    "connecting to this site",
+  );
   // Only a site we provisioned has an MCP token and a signing key; a connected site's writes
   // go through its connector and need neither.
   const token = connector.provider === "emdash" ? ((await withTimeout(siteMcpToken(database, site.id), Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())), "reading this site's webmaster token")) ?? "") : "";
@@ -954,7 +973,7 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -1035,17 +1054,39 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
-    if (!entries.length || !messageId) return;
-    const cards = await withTimeout(
-      Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
-      SITE_CALL_MS,
-      "reading this turn's changes",
+    const changed = entries.length
+      ? await withTimeout(
+          Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
+          SITE_CALL_MS,
+          "reading this turn's changes",
+        )
+      : [];
+    // A proposal has no published entry to read: its own row is the card, and it links to the
+    // sketch, which the owner can look at now. Nothing about it is live, so no Undo is offered.
+    const proposed = (
+      await Promise.all([...turn.proposals].map((id) => readProposal(database, id).catch(() => null)))
+    ).flatMap((row) =>
+      row
+        ? [
+            {
+              collection: "code",
+              id: row.id,
+              title: row.message,
+              previewUrl: `/c/${site.customer_id}/preview/${row.id}`,
+              status: "proposed",
+              href: `/c/${site.customer_id}/preview/${row.id}`,
+              kind: "proposal" as const,
+            },
+          ]
+        : [],
     );
+    const cards = [...changed, ...proposed];
+    if (!cards.length || !messageId) return;
     // The cards and the Undo point are what the owner needs to see what changed: attach them to
     // the message just stored. Undo restores the snapshot, so it is only offered with cards.
     await database
       .prepare("UPDATE chat_messages SET cards_json = ?2, snapshot_id = ?3 WHERE id = ?1")
-      .bind(messageId, cards.length ? JSON.stringify(cards) : null, cards.length ? snapshotId : null)
+      .bind(messageId, cards.length ? JSON.stringify(cards) : null, changed.length ? snapshotId : null)
       .run();
   } catch (error) {
     console.error(`[webmaster] ${site.id} finish`, error);
@@ -1321,7 +1362,9 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       },
       ...history.map((m) => ({
         role: m.role,
-        content: m.cards.length ? `${m.body}\n\n[Changed: ${m.cards.map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]` : m.body,
+        content: m.cards.some((card) => card.kind !== "proposal")
+          ? `${m.body}\n\n[Changed: ${m.cards.filter((card) => card.kind !== "proposal").map((c) => `${c.title} (${c.collection} ${c.id})`).join(", ")}]`
+          : m.body,
       })),
       { role: "user", content: userText },
     ];

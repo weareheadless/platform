@@ -1,0 +1,61 @@
+/* A proposed change, sketched on the live page. One decision — look, then release or not —
+   so the page is the sketch, the change, and one way out to the pull request. */
+
+.pv { display: grid; gap: 1.1rem; padding: clamp(1rem, 2.5vw, 2rem); max-width: 1100px; }
+.pv-head { display: grid; gap: 0.35rem; }
+.pv-badge {
+  justify-self: start;
+  font: 0.68rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(34, 230, 240, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(34, 230, 240, 0.2);
+}
+.pv-head h1 { font-size: clamp(1.1rem, 1.6vw, 1.35rem); line-height: 1.25; font-weight: 560; margin: 0; }
+.pv-sub { margin: 0; color: var(--muted); font-size: 0.86rem; max-width: 60ch; }
+
+.pv-frame {
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 1px var(--hair-2);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+}
+.pv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0.85rem;
+  font: 0.7rem var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--hair-2);
+}
+.pv-bar a { color: var(--cyan); text-decoration: none; }
+.pv-bar a:hover { text-decoration: underline; }
+.pv-frame iframe { width: 100%; height: min(72vh, 760px); border: 0; background: #fff; }
+.pv-miss { margin: 0; padding: 0.7rem 0.85rem; font-size: 0.82rem; color: var(--warn, #f2c27b); background: rgba(242, 194, 123, 0.07); }
+
+.pv-diff { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hair-2); padding: 0.7rem 0.85rem; }
+.pv-diff summary { cursor: pointer; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.pv-file { display: grid; gap: 0.3rem; margin-top: 0.7rem; }
+.pv-path { font: 0.76rem var(--mono); color: var(--ink); }
+.pv-file pre {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  font: 0.75rem/1.45 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pv-remove { background: rgba(255, 107, 107, 0.08); color: #ffb3b3; text-decoration: line-through; text-decoration-thickness: 1px; }
+.pv-add { background: rgba(126, 224, 181, 0.08); color: #a9f0cf; }
+
+.pv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; }
+.pv-note { color: var(--muted); font-size: 0.8rem; }
