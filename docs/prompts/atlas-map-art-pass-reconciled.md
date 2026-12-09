@@ -17,6 +17,11 @@ re-numbers work that is done.
   `load` handler and `scripts/atlas-plates/plate-style.js` `build()`/`dress()`.
 - Branch from that commit. Record what the immersion pass already did before changing
   anything (`git log -1 --stat`, `git diff HEAD~1 -- front/src/designs/atlas/lib/map-client.ts`).
+- **The footprint archive changed on 2026-12-09** (set `4c0422b8936d`): Overture footprints
+  were added in the ten listing towns, 393,212 features instead of 110,742. The density and
+  "empty map" numbers in `docs/ATLAS_MAP_ART_PASS.md` predate it; see
+  `docs/BUILDING_FOOTPRINTS.md`. The volume styling work below is unchanged — the tiles still
+  carry `height` and `source`, and the style still needs no new branch.
 - The map asset set is `/home/admin/hp-atlas/.map-assets` (not in the repo).
 - The catalogue for plate renders is `/tmp/opencode/plates/catalogue.json`.
 

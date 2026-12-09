@@ -6,6 +6,13 @@ illustrated coast — what to change, in which file, and why each number is what
 Companion prompt for a coding agent: `docs/prompts/atlas-map-art-pass.md`.
 Feasibility and licensing evidence: `docs/research/stylised-3d-imagery.md`.
 
+> **Superseded premise.** The measurements below were taken on the OSM-only archive
+> (110,742 footprints) that shipped before 2026-12-09. The archive was rebuilt with Overture
+> footprints in every town that carries listings (393,212 features; 424 within 600 m of a
+> La Veleta site where OSM had 12). The styling argument stands — a 5 m house is still a few
+> pixels of wall — but the density tables here describe the old, sparse tiles. Current
+> provenance and build steps: `docs/BUILDING_FOOTPRINTS.md`.
+
 ---
 
 ## 1. The problem this fixes
