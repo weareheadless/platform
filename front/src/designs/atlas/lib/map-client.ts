@@ -17,7 +17,7 @@ type MapPayload = {
 	locale: "en" | "es";
 	mode: "home" | "listings" | "town" | "listing";
 	variant?: "dots" | "coast";
-	hoods?: { name: string; lng: number; lat: number; n: number }[];
+	hoods?: { name: string; key?: string; lng: number; lat: number; n: number }[];
 	center: [number, number] | null;
 	zoom: number | null;
 	pitch: number | null;
@@ -523,57 +523,103 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				},
 			},
 			{
+				// A place is a small neutral anchor with its category's colour. In the workspace
+				// the anchor is deliberately smaller than a home's dot: places are context.
 				id: "pois",
 				type: "circle",
 				source: "pois",
 				paint: {
-					"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.6, 14, 4.6, 16, 7, 18, 8],
+					"circle-radius": coast
+						? ["interpolate", ["linear"], ["zoom"], 12, 2.4, 14, 3.4, 16, 4.6, 18, 5.4]
+						: ["interpolate", ["linear"], ["zoom"], 10, 2.6, 14, 4.6, 16, 7, 18, 8],
 					"circle-color": ["get", "color"],
-					"circle-opacity": 0.92,
-					"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 2.4, ["==", ["get", "well"], 1], 1.2, 0],
+					"circle-opacity": coast ? 0.9 : 0.92,
+					"circle-stroke-width": coast
+						? ["case", ["boolean", ["feature-state", "focused"], false], 2.4, 1.1]
+						: ["case", ["boolean", ["feature-state", "focused"], false], 2.4, ["==", ["get", "well"], 1], 1.2, 0],
 					"circle-stroke-color": PALETTE.ivory,
 				},
 			},
-			// The nearby places say what they are: a number that matches the dossier's list and
-			// a readable name. MapLibre's own collision handling keeps labels off each other and
-			// off the selected property; nothing is displaced to a false coordinate.
+			// The reading pages' numbered nearby places. The workspace labels its own curated
+			// subset instead, so the number badge would be a second, conflicting index.
+			...(!coast
+				? [
+						{
+							id: "poi-index",
+							type: "circle",
+							source: "pois",
+							paint: {
+								"circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 7.5, 16, 10],
+								"circle-color": PALETTE.ivory,
+								"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 2.4, 1.6],
+								"circle-stroke-color": ["get", "color"],
+							},
+						},
+						{
+							id: "poi-index-text",
+							type: "symbol",
+							source: "pois",
+							layout: { "text-field": ["to-string", ["get", "index"]], "text-font": mono, "text-size": ["interpolate", ["linear"], ["zoom"], 12, 9, 16, 10.5], "text-allow-overlap": true },
+							paint: { "text-color": PALETTE.ink },
+						},
+					]
+				: []),
 			{
-				id: "poi-index",
-				type: "circle",
+				id: "poi-label",
+				type: "symbol",
 				source: "pois",
+				// The workspace labels a small curated set; the reading pages label their nearby
+				// places by index and must keep doing so.
+				...(coast ? { filter: ["==", ["get", "labelled"], 1] } : {}),
+				layout: {
+					"text-field": ["get", "text"],
+					"text-font": mono,
+					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 10, 17, 12],
+					"text-max-width": 9,
+					"text-variable-anchor": ["top", "bottom", "left", "right"],
+					"text-radial-offset": 1.3,
+					"text-justify": "auto",
+					"text-padding": 4,
+					"text-allow-overlap": false,
+				},
 				paint: {
-					"circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 7.5, 16, 10],
-					"circle-color": PALETTE.ivory,
-					"circle-stroke-width": ["case", ["boolean", ["feature-state", "focused"], false], 2.4, 1.6],
-					"circle-stroke-color": ["get", "color"],
+					"text-color": PALETTE.ink,
+					"text-halo-color": PALETTE.ivory,
+					"text-halo-width": 2.1,
 				},
 			},
 			{
-				id: "poi-index-text",
-				type: "symbol",
-				source: "pois",
-				layout: { "text-field": ["to-string", ["get", "index"]], "text-font": mono, "text-size": ["interpolate", ["linear"], ["zoom"], 12, 9, 16, 10.5], "text-allow-overlap": true },
-				paint: { "text-color": PALETTE.ink },
-			},
-			{
-				id: "poi-label",
+				// The selected place keeps its name whatever else is on screen.
+				id: "poi-selected-label",
 				type: "symbol",
 				source: "pois",
 				layout: {
 					"text-field": ["get", "text"],
 					"text-font": mono,
-					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 10.5, 17, 13],
-					"text-max-width": 9,
-					"text-variable-anchor": ["top", "bottom", "left", "right"],
-					"text-radial-offset": 1.4,
-					"text-justify": "auto",
-					"text-padding": 3,
-					"text-allow-overlap": false,
+					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 12.5],
+					"text-max-width": 10,
+					"text-anchor": "top",
+					"text-offset": [0, 1.1],
+					"text-allow-overlap": true,
+					"text-ignore-placement": true,
 				},
 				paint: {
-					"text-color": ["case", ["boolean", ["feature-state", "focused"], false], PALETTE.coral, PALETTE.ink],
+					"text-color": PALETTE.coral,
 					"text-halo-color": PALETTE.ivory,
-					"text-halo-width": 2.1,
+					"text-halo-width": 2.4,
+					"text-opacity": ["case", ["boolean", ["feature-state", "focused"], false], 1, 0],
+				},
+			},
+			{
+				id: "poi-selected",
+				type: "circle",
+				source: "pois",
+				paint: {
+					"circle-radius": 9,
+					"circle-color": "rgba(224,100,74,0)",
+					"circle-stroke-width": 2.2,
+					"circle-stroke-color": PALETTE.coral,
+					"circle-stroke-opacity": ["case", ["boolean", ["feature-state", "focused"], false], 1, 0],
 				},
 			},
 			// The homes around the one being read: a few of them state their price, so the
@@ -608,23 +654,35 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			// The home being read says which one it is, on the map, at close range. It is added
 			// last so its name keeps its place when a nearby label would collide with it.
 			{
+				// The selected home's capsule: its name and, when one is published, its price.
+				// It is drawn last with overlap allowed, so the one label that identifies the
+				// selection cannot be dropped by a collision or clipped by an alternative.
 				id: "listing-name",
 				type: "symbol",
 				source: "listings",
 				filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "focused"], 1]],
 				layout: {
-					"text-field": ["get", "title"],
+					"text-field": coast
+						? [
+								"case",
+								["==", ["get", "priced"], 1],
+								["concat", ["get", "title"], "\n", ["get", "price"]],
+								["get", "title"],
+							]
+						: ["get", "title"],
 					"text-font": mono,
-					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 13],
+					"text-size": ["interpolate", ["linear"], ["zoom"], 13, 11, 17, coast ? 12.5 : 13],
+					"text-line-height": 1.35,
 					"text-anchor": "top",
 					"text-offset": [0, 1.5],
-					"text-max-width": 10,
-					"text-allow-overlap": false,
+					"text-max-width": coast ? 11 : 10,
+					"text-allow-overlap": coast,
+					"text-ignore-placement": coast,
 				},
 				paint: {
-					"text-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, "rgba(20,20,19,0)"],
+					"text-color": PALETTE.coral,
 					"text-halo-color": PALETTE.ivory,
-					"text-halo-width": 1.8,
+					"text-halo-width": coast ? 3 : 1.8,
 				},
 			},
 		],
@@ -649,10 +707,23 @@ function hoodsGeoJson(payload: MapPayload) {
 		type: "FeatureCollection" as const,
 		features: (payload.hoods ?? []).map((hood) => ({
 			type: "Feature" as const,
-			properties: { name: hood.name, n: hood.n },
+			properties: { name: mapText(hood.name), key: (hood as any).key ?? hood.name, n: hood.n },
 			geometry: { type: "Point" as const, coordinates: [hood.lng, hood.lat] },
 		})),
 	};
+}
+
+/**
+ * The map's labels are drawn with one small mono glyph set. Typographic punctuation that the
+ * set does not carry (curly quotes, en/em dashes, ellipsis) would request a missing glyph
+ * range and render as a hole; the catalogue's own text keeps its typography everywhere else.
+ */
+function mapText(value: string): string {
+	return value
+		.replace(/[\u2018\u2019]/g, "'")
+		.replace(/[\u201c\u201d]/g, '"')
+		.replace(/[\u2013\u2014]/g, "-")
+		.replace(/\u2026/g, "...");
 }
 
 function listingsGeoJson(payload: MapPayload) {
@@ -717,6 +788,15 @@ function fitBounds(points: MapPayload["points"]): [[number, number], [number, nu
  * map. Straight-line metres, the same meaning as the nearby list: six at most, and only a
  * home with a published price has something to say.
  */
+/** Mark the selected home and the alternatives the controller chose to label. */
+function applyLabels(features: any[], selected: string | null, labels: string[] | null) {
+	const near = new Set(labels ?? []);
+	for (const feature of features) {
+		feature.properties.focused = feature.properties.slug === selected ? 1 : 0;
+		feature.properties.near = near.has(feature.properties.slug) ? 1 : 0;
+	}
+}
+
 function focusSelection(features: any[], selected: string | null) {
 	for (const feature of features) feature.properties.focused = feature.properties.slug === selected ? 1 : 0;
 	const focus = features.find((feature) => feature.properties.focused === 1);
@@ -797,7 +877,30 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	};
 
 	let hoveredId: number | null = null;
+	let hoveredHood: string | null = null;
+	const setHoodHover = (key: string | null, point?: { x: number; y: number }) => {
+		if (key === hoveredHood) return;
+		hoveredHood = key;
+		root.dispatchEvent(new CustomEvent("atlas:hood-hover", { detail: key ? { key, point } : { key: null } }));
+	};
 	map.on("mousemove", (event: any) => {
+		// The workspace's two context selections: an area label previews, a place is a target.
+		if (payload.variant === "coast") {
+			const hood = map.queryRenderedFeatures(event.point, { layers: ["hood-name"] })[0];
+			if (hood) {
+				setHoodHover(String(hood.properties.key ?? ""), { x: event.point.x, y: event.point.y });
+				map.getCanvas().style.cursor = "pointer";
+				hideInfo();
+				return;
+			}
+			setHoodHover(null);
+			const poi = map.queryRenderedFeatures(event.point, { layers: ["pois"] })[0];
+			if (poi) {
+				map.getCanvas().style.cursor = "pointer";
+				hideInfo();
+				return;
+			}
+		}
 		const feature = map.queryRenderedFeatures(event.point, { layers: ["listing-dot"] })[0];
 		const id = feature ? Number(feature.id) : null;
 		if (id !== hoveredId) {
@@ -812,8 +915,23 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		}
 		showInfo(feature);
 	});
-	map.on("mouseout", hideInfo);
+	map.on("mouseout", () => {
+		hideInfo();
+		setHoodHover(null);
+	});
 	map.on("click", (event: any) => {
+		if (payload.variant === "coast") {
+			const hood = map.queryRenderedFeatures(event.point, { layers: ["hood-name"] })[0];
+			if (hood) {
+				root.dispatchEvent(new CustomEvent("atlas:hood-select", { detail: { key: String(hood.properties.key ?? "") } }));
+				return;
+			}
+			const poi = map.queryRenderedFeatures(event.point, { layers: ["pois"] })[0];
+			if (poi) {
+				root.dispatchEvent(new CustomEvent("atlas:poi-select", { detail: { id: Number(poi.id) } }));
+				return;
+			}
+		}
 		const feature = map.queryRenderedFeatures(event.point, { layers: ["listing-dot"] })[0];
 		if (!feature) return;
 		if (payload.explorer) {
@@ -865,10 +983,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		}
 	};
 
-	// The map is ready when its *style* is. Waiting for `load` means waiting for every tile in
-	// the first viewport, and on a cold visit that is forty range requests for the ground
-	// raster alone: the still used to hold the map back for ten seconds or more. The first
-	// frame is enough to reveal it, and the tiles fill in over it.
+	// Following is the camera's contract with the reader: an explicit selection or recenter
+	// resumes it, a gesture cancels it, and a passive update never overrides it.
+	let following = true;
+
+	// The map is *ready to command* when its style is parsed. That is not the same as useful
+	// geography being painted, so readiness and reveal are two separate moments.
+	let signalReady: (() => void) | null = null;
+	const readyPromise = new Promise<void>((resolve) => {
+		signalReady = resolve;
+	});
 	const ready = () => {
 		// The dot matrix is the reading pages' texture. A tool shows the ground plain, with
 		// water, vegetation and settlement at full strength instead of a uniform veil.
@@ -896,25 +1020,61 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				? [Boolean(map.getLayer("landcover"))]
 				: ["dots-land", "dots-sea", "dots-jungle", "dots-beach"].map((name) => Boolean(map.getImage(name)))
 			).every(Boolean),
-			liveAt: Math.round(performance.now()),
+			styleAt: Math.round(performance.now()),
+			liveAt: null,
+			usefulAt: null,
 			explorer: Boolean(payload.explorer),
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
 			moving: () => map.isMoving(),
+			following: () => following,
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
+		root.dataset.atlasReady = "1";
+		root.dispatchEvent(new CustomEvent("atlas:map-ready"));
+		// Defined below this block; the reveal watch starts after the body has run.
+		requestAnimationFrame(startUsefulWatch);
+		signalReady?.();
+		signalReady = null;
 	};
 	if (map.isStyleLoaded()) ready();
 	else map.once("style.load", ready);
 
-	// The still holds until there is ground to replace it with. `style.load` fires before a
-	// single tile is requested, so revealing there would trade a designed still for an empty
-	// canvas; waiting for the whole map (`load`) waits for every tile in the viewport, which on
-	// a cold visit is ten seconds. The basemap's own first load is the honest moment: the
-	// ground, the water, the roads and the labels are drawn, and the rest fills in over it.
+	// Useful geography is checked, not assumed. `style.load` fires before a single tile is
+	// requested; `load` waits for every tile in the viewport and is late. The honest moment is
+	// "the basemap is loaded, no tile is outstanding, and a rendered frame has geography under
+	// the current camera". A timeout below reports degradation only; it never reveals.
+	let revealed = false;
+	let degraded = false;
+	const geographyPainted = () => {
+		const canvas = map.getCanvas();
+		const width = canvas.clientWidth || 0;
+		const height = canvas.clientHeight || 0;
+		if (!width || !height) return false;
+		const probes: [number, number][] = [
+			[width * 0.5, height * 0.5],
+			[width * 0.34, height * 0.42],
+			[width * 0.66, height * 0.6],
+		];
+		const layers = ["earth", "water", "beach", "roads-minor", "roads-major", "places"].filter((id) => map.getLayer(id));
+		if (!layers.length) return false;
+		return probes.some((point) => map.queryRenderedFeatures(point, { layers }).length > 0);
+	};
+	const useful = () => {
+		if (!map.isSourceLoaded("basemap")) return false;
+		if (!map.areTilesLoaded()) return false;
+		return geographyPainted();
+	};
 	const reveal = () => {
-		if (root.classList.contains("is-live")) return;
+		if (revealed) return;
+		revealed = true;
+		const now = Math.round(performance.now());
+		const api = (window as any).__atlasMap;
+		if (api) {
+			api.liveAt = now;
+			api.usefulAt = now;
+		}
 		root.classList.add("is-live");
 		root.dataset.atlasLive = "1";
 		// A discovery selection may have been made while the map was still a still; the page
@@ -922,23 +1082,42 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		root.dispatchEvent(new CustomEvent("atlas:map-live"));
 		requestAnimationFrame(() => map.resize());
 	};
-	let revealed = false;
-	const show = () => {
+	const tryReveal = () => {
 		if (revealed) return;
-		revealed = true;
-		clearTimeout(hold);
-		reveal();
+		if (!useful()) return;
+		// Two frames: the probe can see the first painted frame, the reader sees the next.
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			if (revealed) return;
+			if (useful()) reveal();
+		}));
 	};
-	// A cap keeps one slow tile from holding the still at all.
-	const hold = setTimeout(show, 3500);
-	const onData = (event: any) => {
-		if (event.sourceId !== "basemap" || !event.isSourceLoaded) return;
-		map.off("data", onData);
-		requestAnimationFrame(() => requestAnimationFrame(show));
+	const watchStarted = performance.now();
+	const retry = () => {
+		// Bounded: a map that never becomes useful stays a still and a degradation notice,
+		// rather than polling forever.
+		if (revealed || performance.now() - watchStarted > 60000) return;
+		tryReveal();
+		if (!revealed) window.setTimeout(retry, 500);
 	};
-	map.on("data", onData);
-	if (map.isSourceLoaded("basemap")) onData({ sourceId: "basemap", isSourceLoaded: true });
+	const startUsefulWatch = () => {
+		map.on("idle", retry);
+		map.on("sourcedata", (event: any) => {
+			if (event.sourceId === "basemap" && event.isSourceLoaded) tryReveal();
+		});
+		// Report only: the still stays if geography has not painted.
+		window.setTimeout(() => {
+			if (revealed || degraded) return;
+			degraded = true;
+			root.dataset.atlasDegraded = "1";
+			root.dispatchEvent(new CustomEvent("atlas:map-degraded"));
+		}, 6000);
+		retry();
+	};
 	map.on("render", () => { (window as any).__atlasRenders = ((window as any).__atlasRenders ?? 0) + 1; });
+	root.addEventListener("atlas:map-retry", () => {
+		map.resize();
+		map.triggerRepaint();
+	});
 
 	// The workspace: an instrument, not a reading page. The map keeps its gestures, the page's
 	// own state decides what is selected, and the camera moves only when the controller asks.
@@ -947,7 +1126,34 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: "metric" }), "bottom-left");
 		let focused: string | null = null;
 		let nearIds: { id: number; lng: number; lat: number }[] = [];
+		let poiIds: number[] = [];
 		let rippleFrame = 0;
+		const colourOf = (category: string) => {
+			let hash = 0;
+			for (let i = 0; i < category.length; i += 1) hash = (hash * 31 + category.charCodeAt(i)) % 9973;
+			return POI_COLORS[hash % POI_COLORS.length];
+		};
+		const setPoiFocus = (id: number | null) => {
+			for (const known of poiIds) {
+				try {
+					map.setFeatureState({ source: "pois", id: known }, { focused: known === id });
+				} catch {
+					// the source was replaced under us; the next payload restores the states
+				}
+			}
+		};
+		// A gesture is the reader's; it cancels following immediately. Programmatic eases have
+		// no originalEvent, so they are not mistaken for gestures.
+		const manual = (event: any) => {
+			if (!event?.originalEvent || !following) return;
+			following = false;
+			// A drag already interrupts an ease in MapLibre; stopping it here would swallow
+			// the drag itself. A wheel/pinch is different: the ease must be cancelled.
+			if (event.type !== "dragstart") map.stop();
+			root.dispatchEvent(new CustomEvent("atlas:workspace-manual"));
+		};
+		map.on("dragstart", manual);
+		map.on("zoomstart", manual);
 		// The safe area is measured from the real panel rectangles by the controller and sent
 		// here; these are only the values used before the first measurement arrives.
 		let pad = band ? { top: 44, right: 12, bottom: 56, left: 12 } : { top: 54, right: 72, bottom: 62, left: 72 };
@@ -1017,15 +1223,42 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			};
 			rippleFrame = requestAnimationFrame(step);
 		};
+		// A camera command is explicit when the reader asked for it (a selection, recenter,
+		// overview, "Show on map"). A passive update is never allowed to pull a manual camera.
+		const allowCamera = (detail: any) => {
+			if (detail?.explicit === false && !following) return false;
+			if (detail?.explicit !== false) following = true;
+			return true;
+		};
+		const markEdges = () => {
+			// A price cut by the map edge is not a price, and a price under a column is not
+			// readable either. Both are the same test against the free ground.
+			const rect = safeRect();
+			for (const label of nearIds) {
+				const point = map.project([label.lng, label.lat]);
+				const edge = point.x < rect.left + 54 || point.x > rect.right - 54 || point.y < rect.top + 14 || point.y > rect.bottom - 26;
+				map.setFeatureState({ source: "listings", id: label.id }, { edge });
+			}
+		};
 		root.addEventListener("atlas:workspace-select", (event: any) => {
 			const detail = event.detail ?? {};
+			if (!allowCamera(detail)) return;
 			const selected: string | null = detail.selected ?? null;
 			const data = listingsGeoJson(payload);
-			nearIds = focusSelection(data.features, selected);
+			if (Array.isArray(detail.labels)) {
+				applyLabels(data.features, selected, detail.labels);
+				const near = new Set<string>(detail.labels);
+				nearIds = data.features
+					.filter((feature) => near.has(feature.properties.slug))
+					.map((feature) => ({ id: Number(feature.id), lng: feature.geometry.coordinates[0] as number, lat: feature.geometry.coordinates[1] as number }));
+			} else {
+				nearIds = focusSelection(data.features, selected);
+			}
 			map.getSource("listings")?.setData(data);
 			const previous = focused;
 			focused = selected;
 			if (selected && selected !== previous) ripple();
+			markEdges();
 			if (!detail.camera || !Array.isArray(detail.camera.center)) return;
 			// One transition, one owner: a newer target replaces the one in flight rather than
 			// queueing behind it, so ten quick choices settle on the tenth.
@@ -1048,9 +1281,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				easing: (t: number) => 1 - Math.pow(1 - t, 3),
 			});
 		});
-		// A scope change frames the city without touching the reading position beyond it.
+		// A scope change frames the city or the area without touching the reading position.
 		root.addEventListener("atlas:workspace-frame", (event: any) => {
 			const detail = event.detail ?? {};
+			if (!allowCamera(detail)) return;
 			const duration = reduced ? 0 : Number(detail.duration ?? 760);
 			const pitch = Number(detail.pitch ?? (band ? 38 : 44));
 			const bearing = 0;
@@ -1074,18 +1308,45 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				else map.easeTo({ ...target, duration, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
 			}
 		});
-		map.on("move", () => {
-			// A paid price cut by the map edge is not a price, and a price under a column is not
-			// readable either. Both are the same test against the free ground; measured per
-			// frame, written only when it changes.
-			const canvas = map.getCanvas();
-			const rect = safeRect();
-			for (const label of nearIds) {
-				const point = map.project([label.lng, label.lat]);
-				const edge = point.x < rect.left + 54 || point.x > rect.right - 54 || point.y < rect.top + 14 || point.y > rect.bottom - 26;
-				map.setFeatureState({ source: "listings", id: label.id }, { edge });
-			}
+		// "Show on map" is an explicit action: a POI never flies the camera as a side effect.
+		// The workspace's curated place subset: the controller ranks it, the map draws it.
+		root.addEventListener("atlas:workspace-pois", (event: any) => {
+			const detail = event.detail ?? {};
+			const points: any[] = Array.isArray(detail.points) ? detail.points : [];
+			const source = map.getSource("pois") as any;
+			if (!source) return;
+			poiIds = points.map((point) => Number(point.id));
+			source.setData({
+				type: "FeatureCollection",
+				features: points.map((point) => ({
+					type: "Feature",
+					id: Number(point.id),
+					properties: {
+						index: Number(point.id),
+						text: mapText(String(point.label ?? point.name ?? "Place")),
+						category: point.category ?? "other",
+						labelled: point.labelled ? 1 : 0,
+						color: colourOf(String(point.category ?? "other")),
+						well: 0,
+					},
+					geometry: { type: "Point", coordinates: [point.lng, point.lat] },
+				})),
+			});
+			setPoiFocus(null);
 		});
+		root.addEventListener("atlas:poi-focus", (event: any) => {
+			const id = event.detail?.id;
+			setPoiFocus(typeof id === "number" && Number.isFinite(id) ? id : null);
+		});
+		root.addEventListener("atlas:workspace-focus-point", (event: any) => {
+			const detail = event.detail ?? {};
+			if (!allowCamera(detail)) return;
+			if (!Array.isArray(detail.center)) return;
+			const target = { center: detail.center as [number, number], zoom: Number(detail.zoom ?? 16), pitch: Number(detail.pitch ?? (band ? 40 : 50)), bearing: 0 };
+			if (reduced) map.jumpTo(target);
+			else map.easeTo({ ...target, duration: Number(detail.duration ?? 650), easing: (t: number) => 1 - Math.pow(1 - t, 3) });
+		});
+		map.on("move", markEdges);
 
 		// A different city, the same map. The controller has already swapped the rail, the
 		// record and the URL by the time this arrives: this retargets the catalogue and the
@@ -1097,9 +1358,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			selectedIds.clear();
 			focused = null;
 			nearIds = [];
+			poiIds = [];
+			following = true;
 			payload = next;
 			map.getSource("listings")?.setData(listingsGeoJson(payload));
 			map.getSource("hoods")?.setData(hoodsGeoJson(payload));
+			map.getSource("pois")?.setData({ type: "FeatureCollection", features: [] });
 			const exposed = (window as any).__atlasMap;
 			if (exposed) exposed.counts = { points: payload.points.length, towns: payload.towns.length };
 		});
@@ -1449,23 +1713,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		document.addEventListener("astro:before-swap", () => map.remove(), { once: true });
 	}
 
-	// The page fades the still out when the live map has taken over (`is-live`: the basemap's
-	// first load, or the cap above), not when the last tile lands.
-	await new Promise<void>((resolve) => {
-		if (root.classList.contains("is-live")) return resolve();
-		const observer = new MutationObserver(() => {
-			if (!root.classList.contains("is-live")) return;
-			observer.disconnect();
-			resolve();
-		});
-		observer.observe(root, { attributes: true, attributeFilter: ["class"] });
-		setTimeout(() => { observer.disconnect(); resolve(); }, 5000);
-	});
+	// Resolves when the style is parsed and the camera has been applied. The still stays on
+	// screen until the useful-geography check reveals the canvas; commands are valid before
+	// that because the map is real, only covered.
+	await readyPromise;
 }
 
 /**
- * Turn the still into the live map. Resolves once the first map frame is on screen; the page
- * keeps the still underneath until then, and keeps it for good if this rejects.
+ * Turn the still into the live map. Resolves once the map can be commanded (its style is
+ * parsed and the camera applied); the still stays underneath until useful geography is
+ * painted, and stays for good if the map cannot start.
  */
 export function activateMap(root: HTMLElement): Promise<void> {
 	// The workspace keeps one map for the whole visit: a city change reaches the live instance

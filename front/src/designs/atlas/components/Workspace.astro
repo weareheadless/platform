@@ -12,6 +12,7 @@ import type { Locale, Listing, Units, Fx, Signal } from "../lib/model";
 import { formatArea, formatDate, formatNumber, formatMoneyHonest, perAreaCurrency, perAreaValue, perSqm, priceView, deliveryText, poiCategorySingular, type MapPoint } from "../lib/model";
 import type { ExplorerCard, ExplorerCity } from "../lib/explorer";
 import type { Place } from "../lib/data";
+import type { HoodSummary } from "../lib/workspace-state";
 import AtlasMap from "./Map.astro";
 import Photo from "./Photo.astro";
 
@@ -28,15 +29,21 @@ interface Props {
 	listings: Map<string, Listing>;
 	place: Place | null;
 	signals: Signal[];
-	hoodPoints: { name: string; lng: number; lat: number; n: number }[];
+	hoodPoints: { name: string; key: string; lng: number; lat: number; n: number }[];
+	hoods: HoodSummary[];
 	points: MapPoint[];
 	bounds: [[number, number], [number, number]] | null;
 	frameNote: string;
+	poiUrl: string | null;
+	poiAttribution: string | null;
+	poiAsOf: string | null;
+	/** Whether the server rendered every city card, or only one area's. */
+	cardsScope: "city" | "hood";
 	origin: string;
 	homeHref: string;
 }
 
-const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, points, bounds, frameNote, homeHref } = Astro.props;
+const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, homeHref } = Astro.props;
 const es = locale === "es";
 const rowHref = (slug: string) => {
 	const query = new URLSearchParams();
@@ -85,8 +92,11 @@ const workspace = {
 			slug: card.slug,
 			name: card.name,
 			hood: card.hoodLabel,
+			hoodKey: card.hood,
 			town: card.town,
 			price: cardPrice(card),
+			priceAmount: card.priceAmount,
+			priceCurrency: card.priceCurrency,
 			state: card.state,
 			stateNote: { fresh: "", stale: t.common.stale, expired: t.common.expired, unknown: t.common.statusUnknown }[card.state],
 			lng: card.lng,
@@ -101,7 +111,28 @@ const workspace = {
 	}),
 	bounds: bounds ?? city.bounds,
 	center: city.center,
+	frameNote,
 	hoodPoints,
+	hoods: hoods.map((summary) => ({
+		key: summary.key,
+		label: summary.label,
+		count: summary.count,
+		mapped: summary.mapped,
+		priced: summary.priced,
+		centroid: summary.centroid,
+		bounds: summary.bounds,
+		range: summary.range,
+		rangeLabel: summary.range
+			? `${formatMoneyHonest(summary.range.min, summary.range.currency, summary.range.currency, locale)} – ${formatMoneyHonest(summary.range.max, summary.range.currency, summary.range.currency, locale)}`
+			: null,
+		rangeNote: summary.range
+			? `${formatNumber(summary.range.n, locale)} ${es ? "de" : "of"} ${formatNumber(summary.count, locale)} ${es ? "con precio" : "priced"}`
+			: null,
+	})),
+	poiUrl,
+	poiAttribution,
+	poiAsOf,
+	cardsScope,
 	strings: {
 		nearby: t.discovery.nearby,
 		noNearby: t.discovery.noNearby,
@@ -121,11 +152,39 @@ const workspace = {
 		homes: t.workspace.homes,
 		overview: t.workspace.overview,
 		recenter: t.workspace.recenter,
+		area: t.workspace.area,
+		areaNote: t.workspace.areaNote,
+		areaRange: t.workspace.areaRange,
+		areaNoRange: t.workspace.areaNoRange,
+		areaMapped: t.workspace.areaMapped,
+		areaAll: t.workspace.areaAll,
+		places: t.workspace.places,
+		placesLoading: t.workspace.placesLoading,
+		placesUnavailable: t.workspace.placesUnavailable,
+		placesNone: t.workspace.placesNone,
+		placesShown: t.workspace.placesShown,
+		placesAll: t.workspace.placesAll,
+		placesMore: t.workspace.placesMore,
+		categoryAll: t.workspace.categoryAll,
+		clearCategories: t.workspace.clearCategories,
+		showOnMap: t.workspace.showOnMap,
+		poiHours: t.workspace.poiHours,
+		poiAccess: t.workspace.poiAccess,
+		poiClose: t.workspace.poiClose,
+		backCity: t.workspace.backCity,
+		backArea: t.workspace.backArea,
+		openArea: t.workspace.openArea,
+		mapDelay: t.workspace.mapDelay,
+		retry: t.workspace.retry,
+		distanceArea: t.workspace.distanceArea,
+		distanceHome: t.workspace.distanceHome,
+		priced: t.workspace.priced,
+		source: t.common.source,
 	},
 };
 ---
 
-<section class="cw" data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""}>
+<section class="cw" data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-cards-scope={cardsScope}>
 	<aside class="cw__rail" aria-label={t.workspace.results}>
 		<div class="cw__rail-scroll">
 			<header class="cw__scope">
@@ -169,6 +228,7 @@ const workspace = {
 							class:list={["cw__row", { "is-selected": isSelected, "is-unmapped": card.lng === null }]}
 							data-row
 							data-slug={card.slug}
+							data-hood={card.hood ?? ""}
 						>
 							<a class="cw__row-link" href={rowHref(card.slug)} data-row-link aria-current={isSelected ? "true" : undefined}>
 								<span class="cw__row-photo">
@@ -215,13 +275,17 @@ const workspace = {
 		/>
 		<div class="cw__stage-head">
 			<p class="cw__stage-scope" data-stage-scope>{scopeLabel}</p>
-			<p class="cw__stage-note">{frameNote || t.workspace.aroundNote}</p>
+			<p class="cw__stage-note" data-stage-note>{frameNote || t.workspace.aroundNote}</p>
 			<p class="cw__stage-height">{t.workspace.heightNote}</p>
 		</div>
 		<div class="cw__stage-tools">
+			<button type="button" class="cw__stage-tool cw__stage-tool--back" data-stage-back hidden></button>
 			<button type="button" class="cw__stage-tool" data-overview>{t.workspace.overview}</button>
 			<button type="button" class="cw__stage-tool cw__stage-tool--home" data-recenter hidden><span aria-hidden="true">◉</span>{t.workspace.recenter}</button>
 		</div>
+		<div class="cw__hood-preview" data-hood-preview hidden></div>
+		<div class="cw__poi-card" data-poi-card hidden></div>
+		<p class="cw__map-delay" data-map-delay hidden><span>{t.workspace.mapDelay}</span><button type="button" data-map-retry>{t.workspace.retry}</button></p>
 		<div class="cw__tray" data-tray hidden>
 			<div class="cw__tray-list" data-tray-list></div>
 			<button type="button" class="cw__tray-open" data-tray-open>{t.workspace.compare}<span class="cw__num" data-tray-count>0</span></button>
@@ -229,10 +293,14 @@ const workspace = {
 	</div>
 
 	<aside class="cw__context" data-context aria-label={t.workspace.tabs}>
+		<button type="button" class="cw__sheet-close" data-sheet-close aria-label={t.workspace.close}>×</button>
+		<div class="cw__context-scroll" data-area-scroll hidden>
+			<div class="cw__area" data-area></div>
+		</div>
 		{selected ? (
 			<>
-				<button type="button" class="cw__sheet-close" data-sheet-close aria-label={t.workspace.close}>×</button>
 				<div class="cw__context-scroll">
+					<button type="button" class="cw__record-back" data-record-back hidden></button>
 					<figure class="cw__hero" data-hero>
 						{selected.hero ? (
 							<Photo image={selected.hero} width={760} height={480} sizes="(max-width: 1023px) 100vw, 372px" priority />
@@ -337,6 +405,7 @@ const workspace = {
 		) : (
 			<p class="cw__note cw__note--pad">{es ? "Elige una casa para leer su ficha." : "Choose a home to read its record."}</p>
 		)}
+		<p class="cw__note cw__note--pad" data-record-empty hidden>{es ? "Elige una casa para leer su ficha." : "Choose a home to read its record."}</p>
 	</aside>
 
 	<dialog class="cw__compare" data-compare-dialog aria-label={t.workspace.compare}>

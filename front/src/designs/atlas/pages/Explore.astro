@@ -6,12 +6,13 @@
  * it: the baseline stays as it is while this direction is judged.
  */
 import Base from "../../../layouts/Base.astro";
-import { bundle, placeOf, townsWithListings } from "../lib/data";
+import { bundle, placeOf, poiOf, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { fxOf, mapPoints } from "../lib/model";
 import { localeHref } from "../../router";
-import { explorerCities, hoodKey } from "../lib/explorer";
+import { explorerCities } from "../lib/explorer";
+import { hoodSummaries } from "../lib/workspace-state";
 import Workspace from "../components/Workspace.astro";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
@@ -48,20 +49,28 @@ const signals = city ? data.signals.filter((signal) => signal.townSlug === city.
 
 // The neighbourhood names are the catalogue's own; their position is the centroid of that
 // area's published homes. An area with no mapped home has no label, rather than a guess.
-const hoodPoints: { name: string; lng: number; lat: number; n: number }[] = [];
-if (city) {
-	const groups = new Map<string, { name: string; lng: number; lat: number; n: number }>();
-	for (const card of city.cards) {
-		if (!card.hoodLabel || card.lng === null || card.lat === null) continue;
-		const key = hoodKey(card.hoodLabel, city.name) || card.hoodLabel;
-		const group = groups.get(key) ?? { name: card.hoodLabel, lng: 0, lat: 0, n: 0 };
-		group.lng += card.lng;
-		group.lat += card.lat;
-		group.n += 1;
-		groups.set(key, group);
-	}
-	for (const group of groups.values()) hoodPoints.push({ name: group.name, lng: group.lng / group.n, lat: group.lat / group.n, n: group.n });
-}
+// The summary also carries the area's approximate box and its published price sample, so the
+// same rules serve every city.
+const hoodLabels = new Map((city?.hoods ?? []).map((entry) => [entry.key, entry.label]));
+const hoods = city
+	? hoodSummaries(
+			city.cards.map((card) => ({
+				slug: card.slug,
+				hoodKey: card.hood,
+				lng: card.lng,
+				lat: card.lat,
+				priceAmount: card.priceAmount,
+				priceCurrency: card.priceCurrency,
+				state: card.state,
+			})),
+			hoodLabels,
+		)
+	: [];
+const hoodPoints = hoods
+	.filter((hood) => hood.centroid)
+	.map((hood) => ({ name: hood.label, key: hood.key, lng: hood.centroid![0], lat: hood.centroid![1], n: hood.count }));
+const poiLayer = city ? poiOf(data, city.slug) : null;
+const poiUrl = poiLayer ? `/atlas-map/poi/${encodeURIComponent(city!.slug)}.json` : null;
 
 // A city frame that the town actually fills: the 10th–90th percentile box of its mapped
 // homes, not the two most distant outliers. The homes outside it are counted, never hidden.
@@ -125,9 +134,14 @@ void townsWithListings;
 			place={place}
 			signals={signals}
 			hoodPoints={hoodPoints}
+			hoods={hoods}
 			bounds={cityBounds}
 			frameNote={frameNote}
 			points={points}
+			poiUrl={poiUrl}
+			poiAttribution={poiLayer?.attribution ?? null}
+			poiAsOf={poiLayer?.as_of ?? null}
+			cardsScope={hood ? "hood" : "city"}
 			origin={Astro.url.origin}
 			homeHref={homeHref}
 		/>

@@ -24,8 +24,10 @@ html[data-design="atlas"] {
 }
 
 html[data-design="atlas"] .cw {
-	--cw-rail-w: 348px;
-	--cw-pane-w: 372px;
+	/* At 1440 this leaves 796 px of unobscured ground (55.3 %): the plan's composition
+	   target, reached by giving the map its share rather than by shrinking it. */
+	--cw-rail-w: 296px;
+	--cw-pane-w: 312px;
 	/* The measured safe area, written by the controller from the real panel rectangles. The
 	   fallbacks here match the CSS columns, so the page is right before (and without) script. */
 	--cw-safe-left: calc(var(--cw-rail-w) + 18px);
@@ -149,8 +151,8 @@ html[data-design="atlas"] .cw__row.is-selected { background: rgba(233, 240, 236,
 html[data-design="atlas"] .cw__row.is-selected::before { background: var(--cw-coral); }
 
 html[data-design="atlas"] .cw__row-link {
-	display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px;
-	padding: 9px 14px 9px 20px;
+	display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px;
+	padding: 9px 12px 9px 16px;
 }
 html[data-design="atlas"] .cw__row-photo {
 	position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; background: rgba(233, 240, 236, 0.08);
@@ -169,7 +171,7 @@ html[data-design="atlas"] .cw__row-name {
 	font-size: 14.5px; font-weight: 500; letter-spacing: -0.012em;
 	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-html[data-design="atlas"] .cw__row-price { font-family: var(--ca-mono); font-size: 11.5px; letter-spacing: -0.01em; color: var(--cw-text-ink); }
+html[data-design="atlas"] .cw__row-price { font-family: var(--ca-mono); font-size: 11px; letter-spacing: -0.01em; color: var(--cw-text-ink); white-space: nowrap; }
 html[data-design="atlas"] .cw__row-where {
 	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
 	color: var(--cw-muted-ink);
@@ -517,7 +519,7 @@ html[data-design="atlas"] .cw__sr {
 /* ---------- tablet ---------- */
 
 @media (max-width: 1279px) {
-	html[data-design="atlas"] .cw { --cw-rail-w: 320px; --cw-pane-w: 330px; }
+	html[data-design="atlas"] .cw { --cw-rail-w: 280px; --cw-pane-w: 300px; }
 	html[data-design="atlas"] .cw__city { font-size: 30px; }
 }
 
@@ -592,4 +594,148 @@ html[data-design="atlas"] .cw__sr {
 @media (prefers-reduced-motion: reduce) {
 	html[data-design="atlas"] .cw__context { transition: none; }
 	html[data-design="atlas"] .cw__row-photo img { transition: none; }
+}
+
+/* ---------- the area dossier, the place preview and the selected place ---------- */
+
+/* The record column becomes the area's dossier when the reader is inside a neighbourhood:
+   the same paper surface, a factual summary, real category toggles and the list equivalent
+   of every map selection. */
+html[data-design="atlas"] .cw__record-back {
+	display: block; width: 100%;
+	padding: 9px 18px; min-height: 36px;
+	background: transparent; border: 0; border-bottom: 1px solid var(--cw-line);
+	color: var(--cw-muted); cursor: pointer; text-align: left;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+}
+html[data-design="atlas"] .cw__record-back:hover { color: var(--cw-ink); background: rgba(18, 49, 59, 0.04); }
+html[data-design="atlas"] .cw__record-back[hidden] { display: none; }
+
+html[data-design="atlas"] .cw__area { padding: 18px 18px 24px; }
+html[data-design="atlas"] .cw__area-head { display: grid; gap: 4px; }
+html[data-design="atlas"] .cw__area-name {
+	font-size: 27px; font-weight: 500; line-height: 1.02; letter-spacing: -0.03em;
+}
+html[data-design="atlas"] .cw__area-count {
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+	color: var(--cw-muted);
+}
+html[data-design="atlas"] .cw__area-range {
+	display: grid; gap: 2px; margin-top: 10px; padding: 9px 0;
+	border-top: 1px solid var(--cw-line); border-bottom: 1px solid var(--cw-line);
+}
+html[data-design="atlas"] .cw__area-range-label {
+	font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase;
+	color: var(--cw-muted);
+}
+html[data-design="atlas"] .cw__area-range strong { font-family: var(--ca-mono); font-size: 17px; font-weight: 500; letter-spacing: -0.02em; }
+html[data-design="atlas"] .cw__area-range-note { font-family: var(--ca-mono); font-size: 8.5px; color: var(--cw-muted); }
+
+html[data-design="atlas"] .cw__places-block { margin-top: 16px; border-top: 1px solid var(--cw-line); padding-top: 12px; }
+html[data-design="atlas"] .cw__places-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+html[data-design="atlas"] .cw__places-count {
+	margin: 0; font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.06em;
+	color: var(--cw-muted); text-align: right;
+}
+html[data-design="atlas"] .cw__cats { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 4px; }
+html[data-design="atlas"] .cw__cat {
+	min-height: 30px; padding: 5px 8px;
+	border: 1px solid var(--cw-line); background: transparent; color: var(--cw-ink);
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.04em;
+	cursor: pointer;
+}
+html[data-design="atlas"] .cw__cat:hover { border-color: var(--cw-ink); }
+html[data-design="atlas"] .cw__cat[aria-pressed="true"] { background: var(--cw-ink); color: var(--cw-text-ink); border-color: var(--cw-ink); }
+html[data-design="atlas"] .cw__cat--clear[aria-pressed="true"] { background: var(--cw-coral); border-color: var(--cw-coral); color: #141413; }
+
+html[data-design="atlas"] .cw__places { margin-top: 8px; border-top: 1px solid var(--cw-line); }
+html[data-design="atlas"] .cw__place {
+	display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+	width: 100%; padding: 8px 6px 8px 8px; min-height: 38px;
+	background: transparent; border: 0; border-bottom: 1px solid var(--cw-line);
+	color: var(--cw-ink); text-align: left; cursor: pointer;
+}
+html[data-design="atlas"] .cw__place:hover { background: rgba(18, 49, 59, 0.045); }
+html[data-design="atlas"] .cw__place[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--cw-coral); background: rgba(224, 100, 74, 0.08); }
+html[data-design="atlas"] .cw__place-name { font-size: 13px; line-height: 1.25; }
+html[data-design="atlas"] .cw__place-meta { font-family: var(--ca-mono); font-size: 9px; color: var(--cw-muted); white-space: nowrap; }
+html[data-design="atlas"] .cw__places-more {
+	width: 100%; margin-top: 8px; padding: 9px 10px; min-height: 36px;
+	background: transparent; border: 1px solid var(--cw-line); color: var(--cw-ink); cursor: pointer;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+}
+html[data-design="atlas"] .cw__places-more:hover { border-color: var(--cw-ink); }
+html[data-design="atlas"] .cw__area-back { margin-top: 16px; width: 100%; justify-content: center; }
+html[data-design="atlas"] .cw__source { margin-top: 12px; font-size: 8px; line-height: 1.5; }
+
+/* An area preview is a pointer/focus affordance over the ground: it never moves the camera. */
+html[data-design="atlas"] .cw__hood-preview {
+	position: absolute; z-index: 9; width: 220px;
+	padding: 10px 12px 11px;
+	background: rgba(9, 22, 27, 0.94); color: var(--cw-text-ink);
+	border: 1px solid rgba(233, 240, 236, 0.22);
+	box-shadow: 0 10px 28px rgba(9, 22, 27, 0.28);
+	pointer-events: auto;
+}
+html[data-design="atlas"] .cw__hood-preview[hidden] { display: none; }
+html[data-design="atlas"] .cw__hood-preview .cw__kicker { color: var(--cw-coral); font-size: 8px; }
+html[data-design="atlas"] .cw__preview-name { margin-top: 4px; font-size: 16px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+html[data-design="atlas"] .cw__preview-count { margin-top: 4px; font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cw-muted-ink); }
+html[data-design="atlas"] .cw__preview-range { margin-top: 7px; font-family: var(--ca-mono); font-size: 11px; }
+html[data-design="atlas"] .cw__preview-note { margin-top: 2px; font-family: var(--ca-mono); font-size: 8px; line-height: 1.45; color: var(--cw-muted-ink); }
+html[data-design="atlas"] .cw__preview-open {
+	margin-top: 9px; width: 100%; min-height: 32px; padding: 6px 9px;
+	background: var(--cw-coral); border: 0; color: #141413; cursor: pointer;
+	font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+}
+html[data-design="atlas"] .cw__preview-open:hover { background: var(--cw-text-ink); }
+
+/* The selected place: a compact card in the free ground, not a second record. */
+html[data-design="atlas"] .cw__poi-card {
+	position: absolute; z-index: 9; left: var(--cw-safe-left); bottom: calc(var(--cw-safe-bottom) + 36px);
+	width: 250px; padding: 11px 12px 12px;
+	background: rgba(9, 22, 27, 0.95); color: var(--cw-text-ink);
+	border: 1px solid rgba(233, 240, 236, 0.22);
+	box-shadow: 0 12px 30px rgba(9, 22, 27, 0.3);
+}
+html[data-design="atlas"] .cw__poi-card[hidden] { display: none; }
+html[data-design="atlas"] .cw__poi-kicker { font-family: var(--ca-mono); font-size: 8px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cw-coral); }
+html[data-design="atlas"] .cw__poi-name { margin-top: 4px; font-size: 16px; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; }
+html[data-design="atlas"] .cw__poi-meta { margin-top: 4px; font-family: var(--ca-mono); font-size: 9px; color: var(--cw-muted-ink); }
+html[data-design="atlas"] .cw__poi-unknown { margin-top: 6px; font-family: var(--ca-mono); font-size: 8px; line-height: 1.5; color: rgba(168, 191, 189, 0.92); }
+html[data-design="atlas"] .cw__poi-actions { display: flex; gap: 6px; margin-top: 10px; }
+html[data-design="atlas"] .cw__poi-actions .cw__action { flex: 1; justify-content: center; border-color: rgba(233, 240, 236, 0.28); color: var(--cw-text-ink); }
+html[data-design="atlas"] .cw__poi-actions .cw__action--solid { background: var(--cw-coral); border-color: var(--cw-coral); color: #141413; }
+
+/* A slow map reports itself; it never turns an empty canvas into a ready one. */
+html[data-design="atlas"] .cw__map-delay {
+	position: absolute; z-index: 9; left: var(--cw-safe-left); bottom: calc(var(--cw-safe-bottom) + 36px);
+	display: flex; align-items: center; gap: 10px;
+	margin: 0; padding: 6px 8px 6px 10px;
+	background: rgba(9, 22, 27, 0.92); color: var(--cw-text-ink);
+	border: 1px solid rgba(233, 240, 236, 0.2);
+	font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.08em;
+}
+html[data-design="atlas"] .cw__map-delay[hidden] { display: none; }
+html[data-design="atlas"] .cw__map-delay button {
+	min-height: 28px; padding: 4px 8px; background: var(--cw-coral); border: 0; color: #141413; cursor: pointer;
+	font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase;
+}
+
+html[data-design="atlas"] .cw__stage-tool--back { border-color: rgba(233, 240, 236, 0.3); }
+
+/* An invisible map must not take the pointer: the canvas is not interactive before reveal. */
+html[data-design="atlas"] .ca-map__mount { pointer-events: none; }
+html[data-design="atlas"] .ca-map.is-live .ca-map__mount { pointer-events: auto; }
+
+@media (max-width: 1023px) {
+	html[data-design="atlas"] .cw__hood-preview { display: none; }
+	html[data-design="atlas"] .cw__poi-card {
+		left: var(--cw-safe-left); right: auto; bottom: auto; top: 56px;
+		width: min(232px, calc(100% - 20px));
+	}
+	html[data-design="atlas"] .cw__area { padding: 14px 16px 20px; }
+	html[data-design="atlas"] .cw__area-name { font-size: 24px; }
+	html[data-design="atlas"] .cw__cat { min-height: 32px; }
+	html[data-design="atlas"] .cw__map-delay { bottom: auto; top: 56px; }
 }

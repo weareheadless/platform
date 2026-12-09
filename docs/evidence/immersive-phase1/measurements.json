@@ -1,0 +1,51 @@
+{
+  "environment": {
+    "viewport": "1440x1000",
+    "webgl": "software (SwiftShader)",
+    "browser": "145.0.7632.6",
+    "server": "http://localhost:4336",
+    "note": "Dev server, software rendering. Frame intervals are a floor, not a device claim.",
+    "measuredAt": "2026-12-09T15:59:27.461Z"
+  },
+  "runs": [
+    {
+      "slug": "yuum-lum",
+      "settleMs": 879,
+      "frames": 13,
+      "p50": 100,
+      "p95": 183.40000000000146,
+      "max": 216.59999999999854,
+      "renders": 8
+    },
+    {
+      "slug": "xkaa-tulum",
+      "settleMs": 2065,
+      "frames": 17,
+      "p50": 133.29999999999927,
+      "p95": 183.39999999999964,
+      "max": 216.70000000000073,
+      "renders": 18
+    },
+    {
+      "slug": "xiimbal",
+      "settleMs": 1241,
+      "frames": 10,
+      "p50": 183.40000000000146,
+      "p95": 233.29999999999927,
+      "max": 233.29999999999927,
+      "renders": 8
+    }
+  ],
+  "idle": {
+    "rendersStart": 95,
+    "rendersEnd": 96,
+    "seconds": 2
+  },
+  "marks": {
+    "styleAt": 4189,
+    "liveAt": 5298,
+    "usefulAt": 5298,
+    "canvases": 1,
+    "mapInstances": 1
+  }
+}

@@ -58,6 +58,9 @@ export type ExplorerCard = {
 	townSlug: string;
 	href: string;
 	price: string | null;
+	/** The shown amount and currency, for area ranges. Null when no current price is published. */
+	priceAmount: number | null;
+	priceCurrency: string | null;
 	currency: string | null;
 	state: string;
 	delivery: string | null;
@@ -136,6 +139,8 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 		townSlug: listing.townSlug,
 		href: `${options.locale === "es" ? "/es" : ""}/listings/${listing.slug}`,
 		price: view.display,
+		priceAmount: view.amount,
+		priceCurrency: view.currency,
 		currency: view.currency,
 		state: view.state,
 		delivery: deliveryText(listing.delivery, listing.deliveryDate, options.locale),

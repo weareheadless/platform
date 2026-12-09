@@ -1,0 +1,3108 @@
+{
+  "url": "http://localhost:4336/explore?city=tulum",
+  "environment": {
+    "viewport": "1440x1000",
+    "dpr": 1,
+    "webgl": "software (SwiftShader)",
+    "browser": "145.0.7632.6",
+    "server": "http://localhost:4336",
+    "cache": "fresh context, empty HTTP cache",
+    "measuredAt": "2026-12-09T15:50:33.366Z"
+  },
+  "navigation": {
+    "ttfb": 2479,
+    "domContentLoaded": 3073,
+    "load": 4615,
+    "transfer": 558059,
+    "decoded": 557759
+  },
+  "totals": {
+    "requests": 175,
+    "transfer": 2100185,
+    "mapRequests": 72,
+    "mapTransfer": 559852,
+    "byType": {
+      "link": {
+        "count": 5,
+        "transfer": 100872
+      },
+      "script": {
+        "count": 52,
+        "transfer": 1333199
+      },
+      "image": {
+        "count": 48,
+        "transfer": 408560
+      },
+      "fetch": {
+        "count": 70,
+        "transfer": 257554
+      }
+    }
+  },
+  "marks": {
+    "firstMap": 4614,
+    "styleLoaded": 7452,
+    "basemapLoaded": 5645,
+    "tilesLoaded": 4614,
+    "live": 7452,
+    "liveAt": 6050
+  },
+  "timeline": [
+    {
+      "now": 3105,
+      "live": false,
+      "stillOnly": false,
+      "hasMap": false,
+      "liveAt": null,
+      "styleLoaded": null,
+      "basemapLoaded": null,
+      "landcoverLoaded": null,
+      "tilesLoaded": null,
+      "loaded": null,
+      "zoom": null,
+      "pitch": null,
+      "center": null,
+      "padding": null,
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": false,
+      "renders": null,
+      "at": 3078,
+      "shotAt": 3363
+    },
+    {
+      "now": 3587,
+      "live": false,
+      "stillOnly": false,
+      "hasMap": false,
+      "liveAt": null,
+      "styleLoaded": null,
+      "basemapLoaded": null,
+      "landcoverLoaded": null,
+      "tilesLoaded": null,
+      "loaded": null,
+      "zoom": null,
+      "pitch": null,
+      "center": null,
+      "padding": null,
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": false,
+      "renders": null,
+      "at": 3580,
+      "shotAt": 3798
+    },
+    {
+      "now": 4079,
+      "live": false,
+      "stillOnly": false,
+      "hasMap": false,
+      "liveAt": null,
+      "styleLoaded": null,
+      "basemapLoaded": null,
+      "landcoverLoaded": null,
+      "tilesLoaded": null,
+      "loaded": null,
+      "zoom": null,
+      "pitch": null,
+      "center": null,
+      "padding": null,
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": false,
+      "renders": null,
+      "at": 4081,
+      "shotAt": 4278
+    },
+    {
+      "now": 4614,
+      "live": false,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": null,
+      "styleLoaded": false,
+      "basemapLoaded": false,
+      "landcoverLoaded": false,
+      "tilesLoaded": true,
+      "loaded": false,
+      "zoom": 12.21,
+      "pitch": 42.1,
+      "center": [
+        -87.46629,
+        20.19773
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": true,
+      "renders": 1,
+      "at": 4582,
+      "shotAt": 4996
+    },
+    {
+      "now": 5116,
+      "live": false,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": null,
+      "styleLoaded": false,
+      "basemapLoaded": false,
+      "landcoverLoaded": false,
+      "tilesLoaded": false,
+      "loaded": false,
+      "zoom": 12.39,
+      "pitch": 43.9,
+      "center": [
+        -87.46539,
+        20.19755
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": true,
+      "renders": 9,
+      "at": 5083,
+      "shotAt": 5485
+    },
+    {
+      "now": 5645,
+      "live": false,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": null,
+      "styleLoaded": false,
+      "basemapLoaded": true,
+      "landcoverLoaded": false,
+      "tilesLoaded": false,
+      "loaded": false,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": true,
+      "renders": 17,
+      "at": 5585,
+      "shotAt": 5937
+    },
+    {
+      "now": 7452,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 0,
+      "canvas": true,
+      "renders": 25,
+      "at": 6086,
+      "shotAt": 7968
+    },
+    {
+      "now": 7966,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 7968,
+      "shotAt": 8228
+    },
+    {
+      "now": 8466,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 8468,
+      "shotAt": 8666
+    },
+    {
+      "now": 8968,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 8970,
+      "shotAt": 9159
+    },
+    {
+      "now": 9468,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 9470,
+      "shotAt": 9660
+    },
+    {
+      "now": 9969,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 9971,
+      "shotAt": 10158
+    },
+    {
+      "now": 10471,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 10473,
+      "shotAt": 10672
+    },
+    {
+      "now": 10971,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 10973,
+      "shotAt": 11170
+    },
+    {
+      "now": 11472,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 11474,
+      "shotAt": 11668
+    },
+    {
+      "now": 11973,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 11975,
+      "shotAt": 12187
+    },
+    {
+      "now": 12474,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 12476,
+      "shotAt": 12688
+    },
+    {
+      "now": 12975,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 12977,
+      "shotAt": 13178
+    },
+    {
+      "now": 13476,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 13478,
+      "shotAt": 13708
+    },
+    {
+      "now": 13977,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 13979,
+      "shotAt": 14184
+    },
+    {
+      "now": 14478,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 14480,
+      "shotAt": 14672
+    },
+    {
+      "now": 14980,
+      "live": true,
+      "stillOnly": false,
+      "hasMap": true,
+      "liveAt": 6050,
+      "styleLoaded": true,
+      "basemapLoaded": true,
+      "landcoverLoaded": true,
+      "tilesLoaded": true,
+      "loaded": true,
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46533,
+        20.19754
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 314,
+        "right": 330
+      },
+      "stillOpacity": null,
+      "mountOpacity": 1,
+      "canvas": true,
+      "renders": 26,
+      "at": 14981,
+      "shotAt": 15181
+    }
+  ],
+  "resources": [
+    {
+      "name": "http://localhost:4336/_front/fonts/font-space-grotesk-400-normal-latin-68c4c61e5cf389d9.woff2",
+      "initiator": "link",
+      "start": 2492,
+      "duration": 11,
+      "transfer": 22620,
+      "encoded": 22320,
+      "decoded": 22320
+    },
+    {
+      "name": "http://localhost:4336/_front/fonts/font-space-grotesk-500-normal-latin-68c4c61e5cf389d9.woff2",
+      "initiator": "link",
+      "start": 2492,
+      "duration": 28,
+      "transfer": 22620,
+      "encoded": 22320,
+      "decoded": 22320
+    },
+    {
+      "name": "http://localhost:4336/_front/fonts/font-space-grotesk-600-normal-latin-68c4c61e5cf389d9.woff2",
+      "initiator": "link",
+      "start": 2492,
+      "duration": 28,
+      "transfer": 22620,
+      "encoded": 22320,
+      "decoded": 22320
+    },
+    {
+      "name": "http://localhost:4336/_front/fonts/font-space-grotesk-700-normal-latin-68c4c61e5cf389d9.woff2",
+      "initiator": "link",
+      "start": 2492,
+      "duration": 28,
+      "transfer": 22620,
+      "encoded": 22320,
+      "decoded": 22320
+    },
+    {
+      "name": "http://localhost:4336/@vite/client",
+      "initiator": "script",
+      "start": 2492,
+      "duration": 34,
+      "transfer": 339161,
+      "encoded": 338861,
+      "decoded": 338861
+    },
+    {
+      "name": "http://localhost:4336/src/kit/PhotoCredit.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2492,
+      "duration": 28,
+      "transfer": 2844,
+      "encoded": 2544,
+      "decoded": 2544
+    },
+    {
+      "name": "http://localhost:4336/src/kit/Image.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2492,
+      "duration": 29,
+      "transfer": 931,
+      "encoded": 631,
+      "decoded": 631
+    },
+    {
+      "name": "http://localhost:4336/src/kit/Image.astro?astro&type=style&index=1&lang.css",
+      "initiator": "script",
+      "start": 2492,
+      "duration": 33,
+      "transfer": 1314,
+      "encoded": 1014,
+      "decoded": 1014
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Block.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 33,
+      "transfer": 1084,
+      "encoded": 784,
+      "decoded": 784
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Break.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 34,
+      "transfer": 1302,
+      "encoded": 1002,
+      "decoded": 1002
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Button.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 34,
+      "transfer": 1942,
+      "encoded": 1642,
+      "decoded": 1642
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Buttons.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 34,
+      "transfer": 1198,
+      "encoded": 898,
+      "decoded": 898
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Code.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 37,
+      "transfer": 1724,
+      "encoded": 1424,
+      "decoded": 1424
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Columns.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 37,
+      "transfer": 1158,
+      "encoded": 858,
+      "decoded": 858
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Embed.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 38,
+      "transfer": 1693,
+      "encoded": 1393,
+      "decoded": 1393
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Cover.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 38,
+      "transfer": 2229,
+      "encoded": 1929,
+      "decoded": 1929
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/File.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 38,
+      "transfer": 2220,
+      "encoded": 1920,
+      "decoded": 1920
+    },
+    {
+      "name": "http://localhost:4336/@id/__x00__virtual:astro:image-styles.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 38,
+      "transfer": 2857,
+      "encoded": 2557,
+      "decoded": 2557
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Gallery.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 39,
+      "transfer": 1587,
+      "encoded": 1287,
+      "decoded": 1287
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/HtmlBlockFrame.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 41,
+      "transfer": 982,
+      "encoded": 682,
+      "decoded": 682
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/HtmlBlock.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 41,
+      "transfer": 928,
+      "encoded": 628,
+      "decoded": 628
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Iframe.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2493,
+      "duration": 41,
+      "transfer": 1080,
+      "encoded": 780,
+      "decoded": 780
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Image.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 41,
+      "transfer": 2068,
+      "encoded": 1768,
+      "decoded": 1768
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Pullquote.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 41,
+      "transfer": 1474,
+      "encoded": 1174,
+      "decoded": 1174
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Table.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 43,
+      "transfer": 2043,
+      "encoded": 1743,
+      "decoded": 1743
+    },
+    {
+      "name": "http://localhost:4336/src/kit/pt/Video.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 43,
+      "transfer": 1282,
+      "encoded": 982,
+      "decoded": 982
+    },
+    {
+      "name": "http://localhost:4336/src/kit/PhotoCreditsLine.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 44,
+      "transfer": 1139,
+      "encoded": 839,
+      "decoded": 839
+    },
+    {
+      "name": "http://localhost:4336/src/kit/ContactForm.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 46,
+      "transfer": 3133,
+      "encoded": 2833,
+      "decoded": 2833
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/CTA.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 46,
+      "transfer": 3346,
+      "encoded": 3046,
+      "decoded": 3046
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/FAQ.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 46,
+      "transfer": 3093,
+      "encoded": 2793,
+      "decoded": 2793
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Testimonials.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 46,
+      "transfer": 3139,
+      "encoded": 2839,
+      "decoded": 2839
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Collection.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 46,
+      "transfer": 2502,
+      "encoded": 2202,
+      "decoded": 2202
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Contact.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 47,
+      "transfer": 1970,
+      "encoded": 1670,
+      "decoded": 1670
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Features.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2494,
+      "duration": 49,
+      "transfer": 1820,
+      "encoded": 1520,
+      "decoded": 1520
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Hero.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 49,
+      "transfer": 3046,
+      "encoded": 2746,
+      "decoded": 2746
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Logos.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 50,
+      "transfer": 5418,
+      "encoded": 5118,
+      "decoded": 5118
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Pricing.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 49,
+      "transfer": 3692,
+      "encoded": 3392,
+      "decoded": 3392
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Split.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 49,
+      "transfer": 2285,
+      "encoded": 1985,
+      "decoded": 1985
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Stats.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 52,
+      "transfer": 2217,
+      "encoded": 1917,
+      "decoded": 1917
+    },
+    {
+      "name": "http://localhost:4336/src/components/blocks/Text.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 52,
+      "transfer": 2871,
+      "encoded": 2571,
+      "decoded": 2571
+    },
+    {
+      "name": "http://localhost:4336/src/components/PageView.astro?astro&type=style&index=0&lang.css",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 52,
+      "transfer": 1101,
+      "encoded": 801,
+      "decoded": 801
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VF3DAWHWB83TJCM4EJ4WE.webp&w=640&h=404&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2495,
+      "duration": 309,
+      "transfer": 71598,
+      "encoded": 71298,
+      "decoded": 71298
+    },
+    {
+      "name": "http://localhost:4336/home/admin/hp-atlas-living/front/src/designs/atlas/pages/Explore.astro?astro&type=script&index=0&lang.ts",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 59,
+      "transfer": 745,
+      "encoded": 445,
+      "decoded": 445
+    },
+    {
+      "name": "http://localhost:4336/home/admin/hp-atlas-living/front/src/designs/atlas/Shell.astro?astro&type=script&index=0&lang.ts",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 59,
+      "transfer": 1635,
+      "encoded": 1335,
+      "decoded": 1335
+    },
+    {
+      "name": "http://localhost:4336/home/admin/hp-atlas-living/front/src/layouts/Base.astro?astro&type=script&index=0&lang.ts",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 60,
+      "transfer": 2644,
+      "encoded": 2344,
+      "decoded": 2344
+    },
+    {
+      "name": "http://localhost:4336/home/admin/hp-atlas-living/front/src/layouts/Base.astro?astro&type=script&index=1&lang.ts",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 60,
+      "transfer": 4285,
+      "encoded": 3985,
+      "decoded": 3985
+    },
+    {
+      "name": "http://localhost:4336/home/admin/hp-atlas-living/front/src/layouts/Base.astro?astro&type=script&index=2&lang.ts",
+      "initiator": "script",
+      "start": 2495,
+      "duration": 61,
+      "transfer": 4635,
+      "encoded": 4335,
+      "decoded": 4335
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VHFTNF3BA410VK73DEFGV.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2544,
+      "duration": 1012,
+      "transfer": 6292,
+      "encoded": 5992,
+      "decoded": 5992
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VH7W25ZHNNRFKZ9V7Y98P.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2544,
+      "duration": 281,
+      "transfer": 6954,
+      "encoded": 6654,
+      "decoded": 6654
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VGK6Y7HX0JDR5MK41J8XT.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2544,
+      "duration": 1047,
+      "transfer": 11056,
+      "encoded": 10756,
+      "decoded": 10756
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VGBACAJJ3WFER5XZMT9FW.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 259,
+      "transfer": 6260,
+      "encoded": 5960,
+      "decoded": 5960
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VFAK60DY2H62GKJMM6YXY.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 250,
+      "transfer": 5620,
+      "encoded": 5320,
+      "decoded": 5320
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VF3DAWHWB83TJCM4EJ4WE.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 287,
+      "transfer": 7676,
+      "encoded": 7376,
+      "decoded": 7376
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VEE8ZY01ABP8BPDTMR75K.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 408,
+      "transfer": 5346,
+      "encoded": 5046,
+      "decoded": 5046
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VEK3HEGE1773MT67ESNZF.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 421,
+      "transfer": 7508,
+      "encoded": 7208,
+      "decoded": 7208
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VEPFFYYYTTMGZ5XG3FMKG.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 427,
+      "transfer": 10158,
+      "encoded": 9858,
+      "decoded": 9858
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VD97W626X8PY7HDWWFN7V.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 590,
+      "transfer": 5342,
+      "encoded": 5042,
+      "decoded": 5042
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VE8J30E1A1GTS2MBWHGQJ.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2610,
+      "duration": 629,
+      "transfer": 8842,
+      "encoded": 8542,
+      "decoded": 8542
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VCMTBNAYYCGP532V6KNX4.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 589,
+      "transfer": 2068,
+      "encoded": 1768,
+      "decoded": 1768
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VCSFTZG5VSNF6GN5BG4KF.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 602,
+      "transfer": 6204,
+      "encoded": 5904,
+      "decoded": 5904
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VCG1GGKJD7VP2DX2A571F.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 742,
+      "transfer": 6486,
+      "encoded": 6186,
+      "decoded": 6186
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VCCDYJD4KY87ZZQH1CN72.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 885,
+      "transfer": 4356,
+      "encoded": 4056,
+      "decoded": 4056
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VBZQ547Y0Z6S1XCWHY3Q7.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 729,
+      "transfer": 5642,
+      "encoded": 5342,
+      "decoded": 5342
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VC5EQB9PMK7C3N2NWV5HS.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 776,
+      "transfer": 4826,
+      "encoded": 4526,
+      "decoded": 4526
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VBT0858ASE5R5JSRY0ZR6.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 850,
+      "transfer": 7670,
+      "encoded": 7370,
+      "decoded": 7370
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VBMW1HEY0D12ECA1TPB4C.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 882,
+      "transfer": 3974,
+      "encoded": 3674,
+      "decoded": 3674
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VBDSA1KBPWPKECJDN91W7.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 918,
+      "transfer": 6088,
+      "encoded": 5788,
+      "decoded": 5788
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 971,
+      "transfer": 6188,
+      "encoded": 5888,
+      "decoded": 5888
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V93P7D1XYPW47BSK9RFJC.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1041,
+      "transfer": 6120,
+      "encoded": 5820,
+      "decoded": 5820
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V83NS4YVJ8PTP86VV3T96.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1067,
+      "transfer": 6336,
+      "encoded": 6036,
+      "decoded": 6036
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V3KDFKNRYY58Z6R4CF8V6.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1082,
+      "transfer": 10396,
+      "encoded": 10096,
+      "decoded": 10096
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V4M8H81SV38R4ZKJ9XXK2.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1090,
+      "transfer": 7974,
+      "encoded": 7674,
+      "decoded": 7674
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V4TWKGDPCCH38K4P1CGVR.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1819,
+      "transfer": 13226,
+      "encoded": 12926,
+      "decoded": 12926
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V3CHFE1F8ZXSDZFBZY1BP.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1125,
+      "transfer": 5748,
+      "encoded": 5448,
+      "decoded": 5448
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V30A3D7VW9Z6DDGK0W349.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2611,
+      "duration": 1764,
+      "transfer": 5684,
+      "encoded": 5384,
+      "decoded": 5384
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V2P7RWNCPG34CZNZT27SG.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2612,
+      "duration": 1257,
+      "transfer": 5756,
+      "encoded": 5456,
+      "decoded": 5456
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V199887P8H5XSFT094C2Z.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2612,
+      "duration": 1208,
+      "transfer": 6560,
+      "encoded": 6260,
+      "decoded": 6260
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V0PJY552BMHPT6CSKCPAP.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2612,
+      "duration": 1260,
+      "transfer": 7554,
+      "encoded": 7254,
+      "decoded": 7254
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V0H5AMH77EDFJQDT27PZT.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2612,
+      "duration": 1307,
+      "transfer": 5528,
+      "encoded": 5228,
+      "decoded": 5228
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TZZJVZ1FEYZF4MV3Q0MC3.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1318,
+      "transfer": 7786,
+      "encoded": 7486,
+      "decoded": 7486
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TZ9V3BDD48FEGNJZEXJ04.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1393,
+      "transfer": 9480,
+      "encoded": 9180,
+      "decoded": 9180
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TZ379SMFKVKRWQ32DG6H3.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1459,
+      "transfer": 8108,
+      "encoded": 7808,
+      "decoded": 7808
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TXNY15BVDPT86PYVCKFSM.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1624,
+      "transfer": 8516,
+      "encoded": 8216,
+      "decoded": 8216
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TXGV89JW982B05PWHS1WN.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1424,
+      "transfer": 3736,
+      "encoded": 3436,
+      "decoded": 3436
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TWXWZHJZTPN01F71ZGN0K.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1563,
+      "transfer": 5654,
+      "encoded": 5354,
+      "decoded": 5354
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TX46Y6P9P2QFB9QSTGB2W.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1588,
+      "transfer": 8022,
+      "encoded": 7722,
+      "decoded": 7722
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TWQC79K482RF1VA7EHA4H.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1576,
+      "transfer": 6876,
+      "encoded": 6576,
+      "decoded": 6576
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TVW20J5RSNG7NF7TDFHDH.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2616,
+      "duration": 1690,
+      "transfer": 6322,
+      "encoded": 6022,
+      "decoded": 6022
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TVCWP171955S0Y2G1QQ5M.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2617,
+      "duration": 1730,
+      "transfer": 3030,
+      "encoded": 2730,
+      "decoded": 2730
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TVK3VZWD80P46M03V635Z.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2617,
+      "duration": 1746,
+      "transfer": 7914,
+      "encoded": 7614,
+      "decoded": 7614
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2617,
+      "duration": 1766,
+      "transfer": 6486,
+      "encoded": 6186,
+      "decoded": 6186
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTQ1M0EJHX3BV0H05XSX5.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2617,
+      "duration": 1808,
+      "transfer": 8288,
+      "encoded": 7988,
+      "decoded": 7988
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTG6JDMNWY7SR0EBZM6AH.webp&w=184&h=144&fit=cover&position=center",
+      "initiator": "img",
+      "start": 2617,
+      "duration": 1897,
+      "transfer": 5880,
+      "encoded": 5580,
+      "decoded": 5580
+    },
+    {
+      "name": "http://localhost:4336/@fs/home/admin/headless-platform/site/node_modules/vite/dist/client/env.mjs",
+      "initiator": "script",
+      "start": 2656,
+      "duration": 243,
+      "transfer": 3690,
+      "encoded": 3390,
+      "decoded": 3390
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/workspace.ts?t=1796830821505",
+      "initiator": "script",
+      "start": 2769,
+      "duration": 135,
+      "transfer": 179162,
+      "encoded": 178862,
+      "decoded": 178862
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/workspace-state.ts?t=1796829868932",
+      "initiator": "script",
+      "start": 2978,
+      "duration": 45,
+      "transfer": 40540,
+      "encoded": 40240,
+      "decoded": 40240
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/model.ts",
+      "initiator": "script",
+      "start": 2978,
+      "duration": 48,
+      "transfer": 100590,
+      "encoded": 100290,
+      "decoded": 100290
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/map-client.ts?t=1796829965129",
+      "initiator": "script",
+      "start": 3036,
+      "duration": 8,
+      "transfer": 243525,
+      "encoded": 243225,
+      "decoded": 243225
+    },
+    {
+      "name": "http://localhost:4336/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VF3DAWHWB83TJCM4EJ4WE.webp&w=368&h=288&fit=cover&position=center",
+      "initiator": "img",
+      "start": 3062,
+      "duration": 1483,
+      "transfer": 25426,
+      "encoded": 25126,
+      "decoded": 25126
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/map-assets.ts",
+      "initiator": "script",
+      "start": 3104,
+      "duration": 98,
+      "transfer": 4393,
+      "encoded": 4093,
+      "decoded": 4093
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/poi-overlay.ts",
+      "initiator": "script",
+      "start": 3104,
+      "duration": 99,
+      "transfer": 34477,
+      "encoded": 34177,
+      "decoded": 34177
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/map-assets.json?import",
+      "initiator": "script",
+      "start": 3264,
+      "duration": 77,
+      "transfer": 2457,
+      "encoded": 2157,
+      "decoded": 2157
+    },
+    {
+      "name": "http://localhost:4336/src/designs/atlas/lib/glyphs.ts",
+      "initiator": "script",
+      "start": 3265,
+      "duration": 78,
+      "transfer": 4642,
+      "encoded": 4342,
+      "decoded": 4342
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/maplibre-atlas.css",
+      "initiator": "link",
+      "start": 3425,
+      "duration": 39,
+      "transfer": 10392,
+      "encoded": 10092,
+      "decoded": 70024
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/maplibre-atlas.js",
+      "initiator": "script",
+      "start": 3425,
+      "duration": 985,
+      "transfer": 291906,
+      "encoded": 291606,
+      "decoded": 1067111
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 4569,
+      "duration": 5,
+      "transfer": 16684,
+      "encoded": 16384,
+      "decoded": 16384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4570,
+      "duration": 4,
+      "transfer": 16684,
+      "encoded": 16384,
+      "decoded": 16384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4570,
+      "duration": 4,
+      "transfer": 16684,
+      "encoded": 16384,
+      "decoded": 16384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4667,
+      "duration": 4,
+      "transfer": 607,
+      "encoded": 307,
+      "decoded": 16439
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 4757,
+      "duration": 1,
+      "transfer": 0,
+      "encoded": 9308,
+      "decoded": 9308
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4760,
+      "duration": 4,
+      "transfer": 11203,
+      "encoded": 10903,
+      "decoded": 13383
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4760,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 2355,
+      "decoded": 2355
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4761,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 993,
+      "decoded": 993
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4761,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 1868,
+      "decoded": 1868
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4762,
+      "duration": 7,
+      "transfer": 601,
+      "encoded": 301,
+      "decoded": 301
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4762,
+      "duration": 9,
+      "transfer": 411,
+      "encoded": 111,
+      "decoded": 111
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4764,
+      "duration": 9,
+      "transfer": 527,
+      "encoded": 227,
+      "decoded": 227
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4764,
+      "duration": 10,
+      "transfer": 522,
+      "encoded": 222,
+      "decoded": 222
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4765,
+      "duration": 11,
+      "transfer": 543,
+      "encoded": 243,
+      "decoded": 243
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4765,
+      "duration": 13,
+      "transfer": 1262,
+      "encoded": 962,
+      "decoded": 962
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4765,
+      "duration": 15,
+      "transfer": 3183,
+      "encoded": 2883,
+      "decoded": 2883
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4852,
+      "duration": 4,
+      "transfer": 2604,
+      "encoded": 2304,
+      "decoded": 2304
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 6,
+      "transfer": 2400,
+      "encoded": 2100,
+      "decoded": 2100
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 8,
+      "transfer": 2100,
+      "encoded": 1800,
+      "decoded": 1800
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 10,
+      "transfer": 8272,
+      "encoded": 7972,
+      "decoded": 7972
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 12,
+      "transfer": 3684,
+      "encoded": 3384,
+      "decoded": 3384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4854,
+      "duration": 15,
+      "transfer": 4650,
+      "encoded": 4350,
+      "decoded": 4350
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4855,
+      "duration": 17,
+      "transfer": 3890,
+      "encoded": 3590,
+      "decoded": 3590
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4855,
+      "duration": 20,
+      "transfer": 2564,
+      "encoded": 2264,
+      "decoded": 2264
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/glyphs/costa-mono/0-255.pbf",
+      "initiator": "fetch",
+      "start": 4989,
+      "duration": 11,
+      "transfer": 43531,
+      "encoded": 43231,
+      "decoded": 73580
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5135,
+      "duration": 5,
+      "transfer": 16461,
+      "encoded": 16161,
+      "decoded": 16161
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5135,
+      "duration": 8,
+      "transfer": 4426,
+      "encoded": 4126,
+      "decoded": 4126
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 9,
+      "transfer": 5469,
+      "encoded": 5169,
+      "decoded": 5169
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 13,
+      "transfer": 5185,
+      "encoded": 4885,
+      "decoded": 4885
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 13,
+      "transfer": 2751,
+      "encoded": 2451,
+      "decoded": 2451
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 15,
+      "transfer": 1599,
+      "encoded": 1299,
+      "decoded": 1299
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 17,
+      "transfer": 503,
+      "encoded": 203,
+      "decoded": 203
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 18,
+      "transfer": 565,
+      "encoded": 265,
+      "decoded": 265
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 20,
+      "transfer": 455,
+      "encoded": 155,
+      "decoded": 155
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 22,
+      "transfer": 1681,
+      "encoded": 1381,
+      "decoded": 1381
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 24,
+      "transfer": 830,
+      "encoded": 530,
+      "decoded": 530
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5138,
+      "duration": 25,
+      "transfer": 2685,
+      "encoded": 2385,
+      "decoded": 2385
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5138,
+      "duration": 27,
+      "transfer": 2302,
+      "encoded": 2002,
+      "decoded": 2002
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5138,
+      "duration": 28,
+      "transfer": 7324,
+      "encoded": 7024,
+      "decoded": 7024
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5199,
+      "duration": 4,
+      "transfer": 5904,
+      "encoded": 5604,
+      "decoded": 5604
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5201,
+      "duration": 11,
+      "transfer": 828,
+      "encoded": 528,
+      "decoded": 528
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5203,
+      "duration": 12,
+      "transfer": 3418,
+      "encoded": 3118,
+      "decoded": 3118
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5205,
+      "duration": 13,
+      "transfer": 2774,
+      "encoded": 2474,
+      "decoded": 2474
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5209,
+      "duration": 11,
+      "transfer": 2370,
+      "encoded": 2070,
+      "decoded": 2070
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5211,
+      "duration": 11,
+      "transfer": 344,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5212,
+      "duration": 11,
+      "transfer": 4036,
+      "encoded": 3736,
+      "decoded": 3736
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5213,
+      "duration": 11,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5680,
+      "duration": 3,
+      "transfer": 3682,
+      "encoded": 3382,
+      "decoded": 3382
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5680,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5680,
+      "duration": 6,
+      "transfer": 1194,
+      "encoded": 894,
+      "decoded": 894
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 7,
+      "transfer": 1764,
+      "encoded": 1464,
+      "decoded": 1464
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 8,
+      "transfer": 1794,
+      "encoded": 1494,
+      "decoded": 1494
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 10,
+      "transfer": 6198,
+      "encoded": 5898,
+      "decoded": 5898
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 10,
+      "transfer": 2966,
+      "encoded": 2666,
+      "decoded": 2666
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 11,
+      "transfer": 2324,
+      "encoded": 2024,
+      "decoded": 2024
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 13,
+      "transfer": 1350,
+      "encoded": 1050,
+      "decoded": 1050
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5682,
+      "duration": 13,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5683,
+      "duration": 14,
+      "transfer": 5436,
+      "encoded": 5136,
+      "decoded": 5136
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5684,
+      "duration": 14,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5684,
+      "duration": 14,
+      "transfer": 1368,
+      "encoded": 1068,
+      "decoded": 1068
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5685,
+      "duration": 14,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5686,
+      "duration": 14,
+      "transfer": 1436,
+      "encoded": 1136,
+      "decoded": 1136
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5687,
+      "duration": 15,
+      "transfer": 1398,
+      "encoded": 1098,
+      "decoded": 1098
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5714,
+      "duration": 3,
+      "transfer": 1576,
+      "encoded": 1276,
+      "decoded": 1276
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5715,
+      "duration": 4,
+      "transfer": 572,
+      "encoded": 272,
+      "decoded": 272
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5716,
+      "duration": 4,
+      "transfer": 2284,
+      "encoded": 1984,
+      "decoded": 1984
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5717,
+      "duration": 5,
+      "transfer": 1648,
+      "encoded": 1348,
+      "decoded": 1348
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5718,
+      "duration": 5,
+      "transfer": 1370,
+      "encoded": 1070,
+      "decoded": 1070
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5719,
+      "duration": 6,
+      "transfer": 2926,
+      "encoded": 2626,
+      "decoded": 2626
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5719,
+      "duration": 6,
+      "transfer": 1752,
+      "encoded": 1452,
+      "decoded": 1452
+    }
+  ],
+  "mapResources": [
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/maplibre-atlas.css",
+      "initiator": "link",
+      "start": 3425,
+      "duration": 39,
+      "transfer": 10392,
+      "encoded": 10092,
+      "decoded": 70024
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/maplibre-atlas.js",
+      "initiator": "script",
+      "start": 3425,
+      "duration": 985,
+      "transfer": 291906,
+      "encoded": 291606,
+      "decoded": 1067111
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 4569,
+      "duration": 5,
+      "transfer": 16684,
+      "encoded": 16384,
+      "decoded": 16384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4570,
+      "duration": 4,
+      "transfer": 16684,
+      "encoded": 16384,
+      "decoded": 16384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4570,
+      "duration": 4,
+      "transfer": 16684,
+      "encoded": 16384,
+      "decoded": 16384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4667,
+      "duration": 4,
+      "transfer": 607,
+      "encoded": 307,
+      "decoded": 16439
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 4757,
+      "duration": 1,
+      "transfer": 0,
+      "encoded": 9308,
+      "decoded": 9308
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4760,
+      "duration": 4,
+      "transfer": 11203,
+      "encoded": 10903,
+      "decoded": 13383
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4760,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 2355,
+      "decoded": 2355
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4761,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 993,
+      "decoded": 993
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4761,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 1868,
+      "decoded": 1868
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4762,
+      "duration": 7,
+      "transfer": 601,
+      "encoded": 301,
+      "decoded": 301
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4762,
+      "duration": 9,
+      "transfer": 411,
+      "encoded": 111,
+      "decoded": 111
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4764,
+      "duration": 9,
+      "transfer": 527,
+      "encoded": 227,
+      "decoded": 227
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4764,
+      "duration": 10,
+      "transfer": 522,
+      "encoded": 222,
+      "decoded": 222
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4765,
+      "duration": 11,
+      "transfer": 543,
+      "encoded": 243,
+      "decoded": 243
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4765,
+      "duration": 13,
+      "transfer": 1262,
+      "encoded": 962,
+      "decoded": 962
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/heights.pmtiles",
+      "initiator": "fetch",
+      "start": 4765,
+      "duration": 15,
+      "transfer": 3183,
+      "encoded": 2883,
+      "decoded": 2883
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4852,
+      "duration": 4,
+      "transfer": 2604,
+      "encoded": 2304,
+      "decoded": 2304
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 6,
+      "transfer": 2400,
+      "encoded": 2100,
+      "decoded": 2100
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 8,
+      "transfer": 2100,
+      "encoded": 1800,
+      "decoded": 1800
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 10,
+      "transfer": 8272,
+      "encoded": 7972,
+      "decoded": 7972
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4853,
+      "duration": 12,
+      "transfer": 3684,
+      "encoded": 3384,
+      "decoded": 3384
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4854,
+      "duration": 15,
+      "transfer": 4650,
+      "encoded": 4350,
+      "decoded": 4350
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4855,
+      "duration": 17,
+      "transfer": 3890,
+      "encoded": 3590,
+      "decoded": 3590
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 4855,
+      "duration": 20,
+      "transfer": 2564,
+      "encoded": 2264,
+      "decoded": 2264
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/glyphs/costa-mono/0-255.pbf",
+      "initiator": "fetch",
+      "start": 4989,
+      "duration": 11,
+      "transfer": 43531,
+      "encoded": 43231,
+      "decoded": 73580
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5135,
+      "duration": 5,
+      "transfer": 16461,
+      "encoded": 16161,
+      "decoded": 16161
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5135,
+      "duration": 8,
+      "transfer": 4426,
+      "encoded": 4126,
+      "decoded": 4126
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 9,
+      "transfer": 5469,
+      "encoded": 5169,
+      "decoded": 5169
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 13,
+      "transfer": 5185,
+      "encoded": 4885,
+      "decoded": 4885
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 13,
+      "transfer": 2751,
+      "encoded": 2451,
+      "decoded": 2451
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 15,
+      "transfer": 1599,
+      "encoded": 1299,
+      "decoded": 1299
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5136,
+      "duration": 17,
+      "transfer": 503,
+      "encoded": 203,
+      "decoded": 203
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 18,
+      "transfer": 565,
+      "encoded": 265,
+      "decoded": 265
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 20,
+      "transfer": 455,
+      "encoded": 155,
+      "decoded": 155
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 22,
+      "transfer": 1681,
+      "encoded": 1381,
+      "decoded": 1381
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5137,
+      "duration": 24,
+      "transfer": 830,
+      "encoded": 530,
+      "decoded": 530
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5138,
+      "duration": 25,
+      "transfer": 2685,
+      "encoded": 2385,
+      "decoded": 2385
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5138,
+      "duration": 27,
+      "transfer": 2302,
+      "encoded": 2002,
+      "decoded": 2002
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/basemap.pmtiles",
+      "initiator": "fetch",
+      "start": 5138,
+      "duration": 28,
+      "transfer": 7324,
+      "encoded": 7024,
+      "decoded": 7024
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5199,
+      "duration": 4,
+      "transfer": 5904,
+      "encoded": 5604,
+      "decoded": 5604
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5201,
+      "duration": 11,
+      "transfer": 828,
+      "encoded": 528,
+      "decoded": 528
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5203,
+      "duration": 12,
+      "transfer": 3418,
+      "encoded": 3118,
+      "decoded": 3118
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5205,
+      "duration": 13,
+      "transfer": 2774,
+      "encoded": 2474,
+      "decoded": 2474
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5209,
+      "duration": 11,
+      "transfer": 2370,
+      "encoded": 2070,
+      "decoded": 2070
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5211,
+      "duration": 11,
+      "transfer": 344,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5212,
+      "duration": 11,
+      "transfer": 4036,
+      "encoded": 3736,
+      "decoded": 3736
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5213,
+      "duration": 11,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5680,
+      "duration": 3,
+      "transfer": 3682,
+      "encoded": 3382,
+      "decoded": 3382
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5680,
+      "duration": 4,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5680,
+      "duration": 6,
+      "transfer": 1194,
+      "encoded": 894,
+      "decoded": 894
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 7,
+      "transfer": 1764,
+      "encoded": 1464,
+      "decoded": 1464
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 8,
+      "transfer": 1794,
+      "encoded": 1494,
+      "decoded": 1494
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 10,
+      "transfer": 6198,
+      "encoded": 5898,
+      "decoded": 5898
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 10,
+      "transfer": 2966,
+      "encoded": 2666,
+      "decoded": 2666
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 11,
+      "transfer": 2324,
+      "encoded": 2024,
+      "decoded": 2024
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5681,
+      "duration": 13,
+      "transfer": 1350,
+      "encoded": 1050,
+      "decoded": 1050
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5682,
+      "duration": 13,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5683,
+      "duration": 14,
+      "transfer": 5436,
+      "encoded": 5136,
+      "decoded": 5136
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5684,
+      "duration": 14,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5684,
+      "duration": 14,
+      "transfer": 1368,
+      "encoded": 1068,
+      "decoded": 1068
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5685,
+      "duration": 14,
+      "transfer": 0,
+      "encoded": 44,
+      "decoded": 44
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5686,
+      "duration": 14,
+      "transfer": 1436,
+      "encoded": 1136,
+      "decoded": 1136
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5687,
+      "duration": 15,
+      "transfer": 1398,
+      "encoded": 1098,
+      "decoded": 1098
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5714,
+      "duration": 3,
+      "transfer": 1576,
+      "encoded": 1276,
+      "decoded": 1276
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5715,
+      "duration": 4,
+      "transfer": 572,
+      "encoded": 272,
+      "decoded": 272
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5716,
+      "duration": 4,
+      "transfer": 2284,
+      "encoded": 1984,
+      "decoded": 1984
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5717,
+      "duration": 5,
+      "transfer": 1648,
+      "encoded": 1348,
+      "decoded": 1348
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5718,
+      "duration": 5,
+      "transfer": 1370,
+      "encoded": 1070,
+      "decoded": 1070
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5719,
+      "duration": 6,
+      "transfer": 2926,
+      "encoded": 2626,
+      "decoded": 2626
+    },
+    {
+      "name": "http://localhost:4336/atlas-map/a07d87a4219a/landcover.pmtiles",
+      "initiator": "fetch",
+      "start": 5719,
+      "duration": 6,
+      "transfer": 1752,
+      "encoded": 1452,
+      "decoded": 1452
+    }
+  ],
+  "settled": {
+    "camera": {
+      "zoom": 12.4,
+      "pitch": 44,
+      "bearing": 0,
+      "center": [
+        -87.46532969999998,
+        20.197535603960958
+      ]
+    },
+    "bounds": [
+      [
+        -87.482511124,
+        20.174836026
+      ],
+      [
+        -87.448148276,
+        20.220231874
+      ]
+    ],
+    "center": [
+      -87.4663641622951,
+      20.197748447540995
+    ],
+    "padding": {
+      "top": 56,
+      "bottom": 64,
+      "left": 314,
+      "right": 330
+    },
+    "canvas": {
+      "width": 1440,
+      "height": 932
+    },
+    "panels": {
+      "rail": 296,
+      "pane": 312
+    },
+    "stage": {
+      "width": 1440,
+      "height": 932
+    },
+    "safe": {
+      "width": 796,
+      "share": 0.553
+    },
+    "selected": {
+      "slug": "xacte",
+      "lng": -87.4777353,
+      "lat": 20.1924266,
+      "projected": {
+        "x": 615,
+        "y": 493
+      }
+    },
+    "layers": [
+      "bg",
+      "earth",
+      "landcover-coarse",
+      "landcover",
+      "beach",
+      "urban",
+      "water",
+      "shallow",
+      "sand-band",
+      "surf",
+      "coast",
+      "road-casing-minor",
+      "roads-minor",
+      "road-casing-major",
+      "roads-major",
+      "buildings-shadow",
+      "buildings-flat",
+      "buildings-edge",
+      "buildings",
+      "places",
+      "hood-name",
+      "listing-cluster",
+      "listing-cluster-count",
+      "listing-ripple",
+      "listing-halo",
+      "listing-dot",
+      "pois",
+      "poi-label",
+      "poi-selected-label",
+      "poi-selected",
+      "listing-price",
+      "listing-name"
+    ],
+    "counts": {
+      "points": 122,
+      "towns": 1
+    },
+    "hoods": [
+      {
+        "name": "Aldea Zama",
+        "key": "aldea zama",
+        "lng": -87.46194712352943,
+        "lat": 20.19861418235294,
+        "n": 22
+      },
+      {
+        "name": "Region 15",
+        "key": "region 15",
+        "lng": -87.46973903529411,
+        "lat": 20.190430088235292,
+        "n": 19
+      },
+      {
+        "name": "La Veleta",
+        "key": "la veleta",
+        "lng": -87.4767296,
+        "lat": 20.201777100000005,
+        "n": 7
+      },
+      {
+        "name": "Holistika",
+        "key": "holistika",
+        "lng": -87.47212934999999,
+        "lat": 20.16653145,
+        "n": 5
+      },
+      {
+        "name": "Region 8",
+        "key": "region 8",
+        "lng": -87.4622551,
+        "lat": 20.17641215,
+        "n": 4
+      },
+      {
+        "name": "Selva Zama",
+        "key": "selva zama",
+        "lng": -87.45169545,
+        "lat": 20.19135,
+        "n": 2
+      },
+      {
+        "name": "Downtown",
+        "key": "downtown",
+        "lng": -87.4638793,
+        "lat": 20.1855573,
+        "n": 1
+      },
+      {
+        "name": "El Mirador",
+        "key": "el mirador",
+        "lng": -87.440956,
+        "lat": 20.2124289,
+        "n": 1
+      },
+      {
+        "name": "Mirador",
+        "key": "mirador",
+        "lng": -87.4401686,
+        "lat": 20.2142236,
+        "n": 1
+      },
+      {
+        "name": "Region 10",
+        "key": "region 10",
+        "lng": -87.4815851,
+        "lat": 20.2140279,
+        "n": 1
+      },
+      {
+        "name": "Riviera Tulum Residential",
+        "key": "riviera tulum residential",
+        "lng": -87.4724147,
+        "lat": 20.2211049,
+        "n": 1
+      },
+      {
+        "name": "Tankah Bay",
+        "key": "tankah bay",
+        "lng": -87.3922119,
+        "lat": 20.2648277,
+        "n": 1
+      },
+      {
+        "name": "Tulum District",
+        "key": "tulum district",
+        "lng": -87.4523663,
+        "lat": 20.204687,
+        "n": 1
+      }
+    ],
+    "zoomLimit": {
+      "max": 17,
+      "min": 6
+    }
+  },
+  "consoleErrors": []
+}

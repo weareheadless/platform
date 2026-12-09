@@ -1,0 +1,155 @@
+{
+  "desktop": {
+    "opening": {
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46532969999998,
+        20.197535603960958
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 366,
+        "right": 390
+      },
+      "rows": 145,
+      "hood": "",
+      "dev": "xacte",
+      "url": "?city=tulum&dev=xacte"
+    },
+    "home": {
+      "slug": "xiimbal",
+      "zoom": 16,
+      "pitch": 50,
+      "center": [
+        -87.46754650000003,
+        20.20052249999995
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 366,
+        "right": 390
+      },
+      "canvas": {
+        "w": 1440,
+        "h": 932
+      },
+      "pin": {
+        "x": 708,
+        "y": 462
+      },
+      "safe": {
+        "left": 366,
+        "right": 1050,
+        "top": 56,
+        "bottom": 868
+      },
+      "sheetOpen": false,
+      "url": "?city=tulum&dev=xiimbal"
+    }
+  },
+  "phone": {
+    "opening": {
+      "zoom": 12.11,
+      "pitch": 38,
+      "center": [
+        -87.46532969999998,
+        20.197535603960958
+      ],
+      "padding": {
+        "top": 46,
+        "bottom": 20,
+        "left": 12,
+        "right": 12
+      },
+      "rows": 145,
+      "hood": "",
+      "dev": "xacte",
+      "url": "?city=tulum&dev=xacte"
+    },
+    "home": {
+      "slug": "xiimbal",
+      "zoom": 14.4,
+      "pitch": 40,
+      "center": [
+        -87.46754650000003,
+        20.200522500000034
+      ],
+      "padding": {
+        "top": 46,
+        "bottom": 111,
+        "left": 12,
+        "right": 12
+      },
+      "canvas": {
+        "w": 390,
+        "h": 371
+      },
+      "pin": {
+        "x": 195,
+        "y": 153
+      },
+      "safe": {
+        "left": 12,
+        "right": 378,
+        "top": 46,
+        "bottom": 260
+      },
+      "sheetOpen": true,
+      "url": "?city=tulum&dev=xiimbal"
+    }
+  },
+  "hood-deeplink": {
+    "opening": {
+      "zoom": 12.4,
+      "pitch": 44,
+      "center": [
+        -87.46532969999998,
+        20.197535603960958
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 366,
+        "right": 390
+      },
+      "rows": 22,
+      "hood": "aldea zama",
+      "dev": "muwan",
+      "url": "?city=tulum&hood=aldea+zama&dev=muwan"
+    },
+    "home": {
+      "slug": "muwan",
+      "zoom": 16,
+      "pitch": 50,
+      "center": [
+        -87.46014109999999,
+        20.1937468
+      ],
+      "padding": {
+        "top": 56,
+        "bottom": 64,
+        "left": 366,
+        "right": 390
+      },
+      "canvas": {
+        "w": 1440,
+        "h": 932
+      },
+      "pin": {
+        "x": 708,
+        "y": 462
+      },
+      "safe": {
+        "left": 366,
+        "right": 1050,
+        "top": 56,
+        "bottom": 868
+      },
+      "sheetOpen": false,
+      "url": "?city=tulum&hood=aldea+zama&dev=muwan"
+    }
+  }
+}

@@ -2,20 +2,46 @@
  * The city workspace's controller.
  *
  * The page arrives server-rendered and complete: every home, every price, the place and the
- * market. JavaScript does one thing — it lets a reader move the selection, the record and the
- * camera without a page load. A link still works on its own, so the page is usable without
- * any of this.
+ * market. JavaScript does one thing — it lets a reader move the scope, the selection, the
+ * record and the camera without a page load. A link still works on its own, so the page is
+ * usable without any of this.
  *
  * The camera has one owner: this controller decides when the map moves and the map module
- * performs it. Passive re-renders never move the map.
+ * performs it. Passive re-renders never move the map. A manual gesture cancels following, and
+ * a later passive update cannot pull the reader back.
  */
+import {
+	bootState,
+	categoryCounts,
+	closeHome,
+	closePoi,
+	goCity,
+	homeLabels,
+	markManual,
+	metresBetween,
+	poisInBounds,
+	rankPois,
+	scopeOf,
+	selectHome,
+	selectHood,
+	selectPoi,
+	setCategories,
+	urlFor,
+	type PoiPoint,
+	type WorkspaceState,
+} from "./workspace-state";
+import { formatDistance, formatNumber, poiCategorySingular } from "./model";
+
 type NearbyRow = { label: string; name: string | null; category: string; distance: string };
 type Card = {
 	slug: string;
 	name: string;
 	hood: string | null;
+	hoodKey: string | null;
 	town: string;
 	price: string;
+	priceAmount: number | null;
+	priceCurrency: string | null;
 	state: string;
 	stateNote: string;
 	lng: number | null;
@@ -27,6 +53,18 @@ type Card = {
 	facts: { label: string; value: string }[];
 	nearby: NearbyRow[];
 };
+type HoodPayload = {
+	key: string;
+	label: string;
+	count: number;
+	mapped: number;
+	priced: number;
+	centroid: [number, number] | null;
+	bounds: [[number, number], [number, number]] | null;
+	range: { min: number; max: number; currency: string; n: number } | null;
+	rangeLabel: string | null;
+	rangeNote: string | null;
+};
 type Bootstrap = {
 	locale: "en" | "es";
 	city: string;
@@ -34,8 +72,14 @@ type Bootstrap = {
 	homeHref: string;
 	selected: string | null;
 	cards: Card[];
+	hoods: HoodPayload[];
 	bounds: [[number, number], [number, number]] | null;
 	center: [number, number] | null;
+	frameNote: string;
+	poiUrl: string | null;
+	poiAttribution: string | null;
+	poiAsOf: string | null;
+	cardsScope: "city" | "hood";
 	strings: {
 		nearby: string;
 		noNearby: string;
@@ -53,11 +97,46 @@ type Bootstrap = {
 		compareEmpty: string;
 		close: string;
 		homes: string;
+		overview: string;
+		recenter: string;
+		area: string;
+		areaNote: string;
+		areaRange: string;
+		areaNoRange: string;
+		areaMapped: string;
+		areaAll: string;
+		places: string;
+		placesLoading: string;
+		placesUnavailable: string;
+		placesNone: string;
+		placesShown: string;
+		placesAll: string;
+		placesMore: string;
+		categoryAll: string;
+		clearCategories: string;
+		showOnMap: string;
+		poiHours: string;
+		poiAccess: string;
+		poiClose: string;
+		backCity: string;
+		backArea: string;
+		openArea: string;
+		mapDelay: string;
+		retry: string;
+		distanceArea: string;
+		distanceHome: string;
+		priced: string;
+		source: string;
 	};
 };
 
 const COORDS = (card: Card) =>
 	card.lng === null || card.lat === null ? null : `${Math.abs(card.lat).toFixed(3)}°N · ${Math.abs(card.lng).toFixed(3)}°W`;
+
+const MAP_POI_LIMIT = 40;
+const LIST_PAGE = 20;
+const LABELS_AREA = 12;
+const LABELS_HOME = 6;
 
 export function initWorkspace() {
 	const root = document.querySelector<HTMLElement>("[data-workspace]");
@@ -70,16 +149,26 @@ export function initWorkspace() {
 		return;
 	}
 	const cards = new Map(data.cards.map((card) => [card.slug, card]));
+	const cardList = data.cards;
+	const hoods = new Map(data.hoods.map((hood) => [hood.key, hood]));
 	const map = root.querySelector<HTMLElement>("[data-map]");
 	const stage = root.querySelector<HTMLElement>("[data-stage]");
 	const rail = root.querySelector<HTMLElement>(".cw__rail");
 	const context = root.querySelector<HTMLElement>("[data-context]");
 	const rows = [...root.querySelectorAll<HTMLElement>("[data-row]")];
 	const live = root.querySelector<HTMLElement>("[data-live]");
-	let selected = root.dataset.dev || data.selected || null;
-	let compare: string[] = [];
 	const phone = () => matchMedia("(max-width: 1023px)").matches;
+	const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const es = data.locale === "es";
+	const cityName = root.querySelector<HTMLElement>(".cw__city")?.textContent?.trim() || data.city;
+
+	const index = {
+		city: data.city,
+		hoods: data.hoods.map((hood) => hood.key),
+		homes: data.cards.map((card) => card.slug),
+		homeHood: Object.fromEntries(data.cards.map((card) => [card.slug, card.hoodKey])),
+	};
+	let state: WorkspaceState = bootState(data.city, data.hood && hoods.has(data.hood) ? data.hood : null, root.dataset.dev || data.selected || null);
 
 	// A city change replaces the rail, the record and the URL, then mounts again. Everything a
 	// mount adds outside the DOM it owns must be removed first, or the second city would answer
@@ -91,15 +180,17 @@ export function initWorkspace() {
 		target.addEventListener(type, listener, options);
 		cleanups.push(() => target.removeEventListener(type, listener, options));
 	};
+	let disposed = false;
 	let stageObserver: ResizeObserver | null = null;
 
 	root.classList.add("is-enhanced");
 
 	/* ---------- the map ---------- */
 
-	// Whether the map is live for this mount, not for the element: a city change mounts a new
-	// controller on a map that is already running, and that controller still has to adopt it.
-	let mapLive = false;
+	// Whether the map can be commanded for this mount, not for the element: a city change
+	// mounts a new controller on a map that is already running.
+	let mapReady = false;
+	let safePad = { top: 56, right: 72, bottom: 64, left: 72 };
 
 	/**
 	 * The ground the panels leave free. Both columns are translucent overlays now, so the map
@@ -128,6 +219,7 @@ export function initWorkspace() {
 			root.style.setProperty("--cw-safe-right", `${right}px`);
 			root.style.setProperty("--cw-band-lift", "0px");
 		}
+		safePad = pad;
 		// A padding write is a camera jump in MapLibre, and a jump cancels a frame in flight.
 		// The columns do not move on a city change, so only a real change is sent.
 		const key = `${pad.top}:${pad.right}:${pad.bottom}:${pad.left}`;
@@ -145,42 +237,67 @@ export function initWorkspace() {
 			measure();
 		});
 	};
-	window.addEventListener("resize", scheduleMeasure);
-	cleanups.push(() => window.removeEventListener("resize", scheduleMeasure));
+	on(window, "resize", scheduleMeasure);
 	if (typeof ResizeObserver !== "undefined" && stage) {
-		// The band changes height with browser chrome and orientation; a column does not move.
 		stageObserver = new ResizeObserver(scheduleMeasure);
 		stageObserver.observe(stage);
 	}
 
-	// A close, tilted look at the home being read. The map module performs it; this decides it.
-	// The wide map reads as a town at 16: about 1.5 km across the safe area, where a 5 m house
-	// has three or four pixels of wall. At the old 15.4 (2.6 km) a median Tulum house was a
-	// 2 px smear and only the 4-6 storey blocks looked extruded, which read as "not 3D". The
-	// phone band keeps the wider frame: there it cannot show volume anyway and the nearby
-	// prices have to stay in a 390 px strip.
-	const settled = () => ({
+	const cameraHome = (card: Card) => ({
+		center: [card.lng, card.lat] as [number, number],
 		zoom: phone() ? 14.4 : 16,
 		pitch: phone() ? 40 : 50,
 		bearing: 0,
-		duration: 900,
+		duration: reduced() ? 0 : 700,
 	});
-	const cameraFor = (card: Card) => ({ center: [card.lng, card.lat], ...settled() });
-	const pushSelection = (options: { camera?: boolean } = {}) => {
-		const detail: any = { selected };
-		const card = selected ? cards.get(selected) : null;
-		if (options.camera && card && card.lng !== null && card.lat !== null) detail.camera = cameraFor(card);
-		map?.dispatchEvent(new CustomEvent("atlas:workspace-select", { detail, bubbles: false }));
-	};
-	const frameCity = (overview = true) => {
+	const cameraDuration = (ms: number) => (reduced() ? 0 : ms);
+
+	const frameCity = () => {
 		map?.dispatchEvent(
 			new CustomEvent("atlas:workspace-frame", {
 				detail: data.bounds
-					? { bounds: data.bounds, maxZoom: 12.4, pitch: phone() ? 38 : 44, duration: 780 }
-					: { center: data.center, zoom: 12.2, pitch: phone() ? 36 : 44, duration: overview ? 780 : 0 },
+					? { bounds: data.bounds, maxZoom: 12.4, pitch: phone() ? 38 : 44, duration: cameraDuration(780), explicit: true, revision: state.revision }
+					: { center: data.center, zoom: 12.2, pitch: phone() ? 36 : 44, duration: cameraDuration(780), explicit: true, revision: state.revision },
 				bubbles: false,
 			}),
 		);
+	};
+	const frameHood = () => {
+		const hood = state.hood ? hoods.get(state.hood) : null;
+		if (!hood?.bounds) {
+			frameCity();
+			return;
+		}
+		map?.dispatchEvent(
+			new CustomEvent("atlas:workspace-frame", {
+				detail: {
+					bounds: hood.bounds,
+					maxZoom: phone() ? 14.6 : 15.4,
+					pitch: phone() ? 40 : 50,
+					duration: cameraDuration(650),
+					explicit: true,
+					revision: state.revision,
+				},
+				bubbles: false,
+			}),
+		);
+	};
+	const labelsFor = (): string[] => {
+		if (scopeOf(state) === "city") return [];
+		if (scopeOf(state) === "home") {
+			const card = state.home ? cards.get(state.home) : null;
+			if (!card || card.lng === null || card.lat === null) return [];
+			return homeLabels(cardList, { lng: card.lng, lat: card.lat }, LABELS_HOME, card.slug);
+		}
+		const hood = state.hood ? hoods.get(state.hood) : null;
+		if (!hood?.centroid) return [];
+		return homeLabels(cardList, { lng: hood.centroid[0], lat: hood.centroid[1] }, LABELS_AREA);
+	};
+	const sendSelection = (options: { camera?: boolean } = {}) => {
+		const detail: any = { selected: state.home, scope: scopeOf(state), labels: labelsFor(), hood: state.hood, revision: state.revision };
+		const card = state.home ? cards.get(state.home) : null;
+		if (options.camera && card && card.lng !== null && card.lat !== null) detail.camera = cameraHome(card);
+		map?.dispatchEvent(new CustomEvent("atlas:workspace-select", { detail, bubbles: false }));
 	};
 
 	// The camera says where the selection ended up; the button that brings it back appears
@@ -188,7 +305,7 @@ export function initWorkspace() {
 	const recenter = root.querySelector<HTMLButtonElement>("[data-recenter]");
 	on(map, "atlas:workspace-framed", (event: any) => {
 		if (!recenter) return;
-		const card = selected ? cards.get(selected) : null;
+		const card = state.home ? cards.get(state.home) : null;
 		recenter.hidden = !(event.detail && event.detail.inside === false && card && card.lng !== null);
 	});
 	on(root.querySelector("[data-overview]"), "click", () => {
@@ -196,15 +313,166 @@ export function initWorkspace() {
 		frameCity();
 	});
 	on(recenter, "click", () => {
-		pushSelection({ camera: true });
+		if (!recenter) return;
+		recenter.hidden = true;
+		if (state.home) sendSelection({ camera: true });
+		else if (state.hood) frameHood();
+		else frameCity();
 	});
+	on(map, "atlas:workspace-manual", () => {
+		state = markManual(state);
+		if (recenter) recenter.hidden = false;
+	});
+	on(map, "atlas:map-degraded", () => {
+		const delay = root.querySelector<HTMLElement>("[data-map-delay]");
+		if (delay) delay.hidden = false;
+	});
+	on(map, "atlas:map-live", () => {
+		const delay = root.querySelector<HTMLElement>("[data-map-delay]");
+		if (delay) delay.hidden = true;
+	});
+	on(root.querySelector("[data-map-retry]"), "click", () => {
+		map?.dispatchEvent(new CustomEvent("atlas:map-retry"));
+	});
+
+	/* ---------- places ---------- */
+
+	let poiPoints: PoiPoint[] | null = null;
+	let poiStatus: "idle" | "loading" | "ready" | "unavailable" = "idle";
+	let poiPending: Promise<PoiPoint[] | null> | null = null;
+	let placeShown = LIST_PAGE;
+	const poiCache = new Map<string, PoiPoint[]>();
+
+	const loadPois = (): Promise<PoiPoint[] | null> => {
+		if (!data.poiUrl) return Promise.resolve(null);
+		const cached = poiCache.get(data.city);
+		if (cached) return Promise.resolve(cached);
+		if (poiPending) return poiPending;
+		poiStatus = "loading";
+		poiPending = fetch(data.poiUrl, { headers: { accept: "application/json" }, credentials: "same-origin" })
+			.then((response) => (response.ok ? response.json() : null))
+			.then((layer: any) => {
+				if (!layer?.points?.length || !Array.isArray(layer.categories)) return null;
+				const points: PoiPoint[] = layer.points.map((point: [number, number, number, number, string], index: number) => ({
+					id: String(index),
+					lng: point[0],
+					lat: point[1],
+					name: point[4] || null,
+					category: layer.categories[point[2]] ?? "other",
+				}));
+				poiCache.set(data.city, points);
+				while (poiCache.size > 4) poiCache.delete(poiCache.keys().next().value!);
+				return points;
+			})
+			.catch(() => null)
+			.finally(() => {
+				poiPending = null;
+			});
+		return poiPending;
+	};
+
+	const ensurePois = () => {
+		if (poiStatus === "ready" || poiStatus === "loading") return;
+		if (!data.poiUrl) {
+			poiStatus = "unavailable";
+			renderArea();
+			return;
+		}
+		poiStatus = "loading";
+		renderArea();
+		void loadPois().then((points) => {
+			// A layer belongs to a city, not to one of its areas: an answer that arrives after
+			// the reader moved to another area is still this city's data and is applied. An
+			// answer from a city the page has left is not.
+			if (disposed || data.city !== root.dataset.city) return;
+			if (!points) {
+				poiStatus = "unavailable";
+			} else {
+				poiPoints = points;
+				poiStatus = "ready";
+			}
+			renderArea();
+			sendPois();
+			focusPoiOnMap(state.poi);
+			// The stage's "N of M" is only knowable once the layer has arrived.
+			syncChrome();
+		});
+	};
+
+	const originOf = (): { lng: number; lat: number } | null => {
+		const card = state.home ? cards.get(state.home) : null;
+		if (card && card.lng !== null && card.lat !== null) return { lng: card.lng, lat: card.lat };
+		const hood = state.hood ? hoods.get(state.hood) : null;
+		if (hood?.centroid) return { lng: hood.centroid[0], lat: hood.centroid[1] };
+		if (data.center) return { lng: data.center[0], lat: data.center[1] };
+		return null;
+	};
+
+	const filteredPois = (all: PoiPoint[]) =>
+		state.categories === null ? all : all.filter((point) => state.categories!.includes(point.category));
+
+	const areaModel = () => {
+		const hood = state.hood ? hoods.get(state.hood) : null;
+		const all = poiPoints && hood?.bounds ? poisInBounds(poiPoints, hood.bounds) : [];
+		const filtered = filteredPois(all);
+		const origin = originOf();
+		const sorted = origin
+			? [...filtered].sort(
+					(a, b) =>
+						metresBetween(origin.lat, origin.lng, a.lat, a.lng) - metresBetween(origin.lat, origin.lng, b.lat, b.lng) ||
+						a.id.localeCompare(b.id),
+				)
+			: filtered;
+		const shown = origin ? rankPois(filtered, origin, state.categories, MAP_POI_LIMIT) : [];
+		return { hood, all, filtered, sorted, shown, counts: categoryCounts(all), origin };
+	};
+
+	const sendPois = () => {
+		if (!map) return;
+		const model = areaModel();
+		const labelLimit = scopeOf(state) === "home" ? 6 : 8;
+		map.dispatchEvent(
+			new CustomEvent("atlas:workspace-pois", {
+				detail: {
+					points: model.shown.map((point, index) => ({
+						id: Number(point.id),
+						lng: point.lng,
+						lat: point.lat,
+						name: point.name,
+						category: point.category,
+						label: point.name ?? poiCategorySingular(point.category, data.locale),
+						// The plan's starting presentation limits: 8 in an area, 6 near a home.
+						labelled: index < labelLimit ? 1 : 0,
+					})),
+					total: model.filtered.length,
+					shown: model.shown.length,
+					categories: state.categories,
+				},
+			}),
+		);
+	};
+
+	const focusPoiOnMap = (id: string | null) => {
+		if (!map) return;
+		const numeric = id === null ? null : Number(id);
+		map.dispatchEvent(new CustomEvent("atlas:poi-focus", { detail: { id: Number.isFinite(numeric as number) ? numeric : null } }));
+	};
 
 	/* ---------- the record ---------- */
 
-	const paneHome = root.querySelector<HTMLElement>('[data-pane="home"]');
 	const aroundList = root.querySelector<HTMLElement>("[data-around]");
 	const aroundNote = root.querySelector<HTMLElement>("[data-around-note]");
 	const subject = root.querySelector<HTMLElement>("[data-subject]");
+	const recordScroll = root.querySelector<HTMLElement>(".cw__context-scroll:not([data-area-scroll])");
+	const areaScroll = root.querySelector<HTMLElement>("[data-area-scroll]");
+	const areaBody = root.querySelector<HTMLElement>("[data-area]");
+	const recordEmpty = root.querySelector<HTMLElement>("[data-record-empty]");
+	const recordBack = root.querySelector<HTMLButtonElement>("[data-record-back]");
+	const stageNote = root.querySelector<HTMLElement>("[data-stage-note]");
+	const stageScope = root.querySelector<HTMLElement>("[data-stage-scope]");
+	const stageBack = root.querySelector<HTMLButtonElement>("[data-stage-back]");
+	const preview = root.querySelector<HTMLElement>("[data-hood-preview]");
+	const poiCard = root.querySelector<HTMLElement>("[data-poi-card]");
 
 	const el = (tag: string, className?: string, text?: string) => {
 		const node = document.createElement(tag);
@@ -286,23 +554,236 @@ export function initWorkspace() {
 
 	const cssEscape = (value: string) => (window.CSS?.escape ? CSS.escape(value) : value.replace(/"/g, '\\"'));
 
-	/* ---------- selection ---------- */
+	/* ---------- the area dossier ---------- */
 
-	const urlFor = (slug: string) => {
-		const url = new URL(window.location.href);
-		if (data.city) url.searchParams.set("city", data.city);
-		if (data.hood) url.searchParams.set("hood", data.hood);
-		url.searchParams.set("dev", slug);
-		return `${url.pathname}?${url.searchParams.toString()}`;
+	const renderArea = () => {
+		if (!areaBody || !state.hood) return;
+		const model = areaModel();
+		const hood = model.hood;
+		if (!hood) return;
+		const scrollTop = areaScroll?.scrollTop ?? 0;
+		areaBody.replaceChildren();
+
+		const head = el("header", "cw__area-head");
+		head.append(el("p", "cw__kicker", data.strings.area));
+		head.append(el("h2", "cw__area-name", hood.label));
+		head.append(
+			el(
+				"p",
+				"cw__area-count cw__num",
+				`${formatNumber(hood.count, data.locale)} ${data.strings.homes} · ${formatNumber(hood.mapped, data.locale)} ${data.strings.areaMapped}`,
+			),
+		);
+		if (hood.rangeLabel) {
+			const range = el("div", "cw__area-range");
+			range.append(el("span", "cw__area-range-label", data.strings.areaRange));
+			range.append(el("strong", "cw__num", hood.rangeLabel));
+			if (hood.rangeNote) range.append(el("span", "cw__area-range-note", hood.rangeNote));
+			head.append(range);
+		} else {
+			head.append(el("p", "cw__note", data.strings.areaNoRange));
+		}
+		head.append(el("p", "cw__note", data.strings.areaNote));
+		areaBody.append(head);
+
+		const places = el("section", "cw__places-block");
+		const placesHead = el("div", "cw__places-head");
+		placesHead.append(el("h3", "cw__h", data.strings.places));
+		const counts = model.filtered.length;
+		const status =
+			poiStatus === "loading"
+				? data.strings.placesLoading
+				: poiStatus === "unavailable"
+					? data.strings.placesUnavailable
+					: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(counts, data.locale)} ${data.strings.placesAll}`;
+		placesHead.append(el("p", "cw__places-count", status));
+		places.append(placesHead);
+
+		if (poiStatus === "ready") {
+			const chips = el("div", "cw__cats");
+			chips.setAttribute("role", "group");
+			chips.setAttribute("aria-label", data.strings.places);
+			const allOn = state.categories === null;
+			const all = el("button", "cw__cat", data.strings.categoryAll) as HTMLButtonElement;
+			all.type = "button";
+			all.dataset.category = "*";
+			all.setAttribute("aria-pressed", String(allOn));
+			chips.append(all);
+			for (const row of model.counts) {
+				const button = el("button", "cw__cat", `${poiCategorySingular(row.category, data.locale)} ${formatNumber(row.count, data.locale)}`) as HTMLButtonElement;
+				button.type = "button";
+				button.dataset.category = row.category;
+				button.setAttribute("aria-pressed", String(allOn || Boolean(state.categories?.includes(row.category))));
+				chips.append(button);
+			}
+			const clear = el("button", "cw__cat cw__cat--clear", data.strings.clearCategories) as HTMLButtonElement;
+			clear.type = "button";
+			clear.dataset.category = "none";
+			clear.setAttribute("aria-pressed", String(state.categories !== null && state.categories.length === 0));
+			chips.append(clear);
+			places.append(chips);
+
+			if (model.filtered.length === 0) {
+				places.append(el("p", "cw__note", data.strings.placesNone));
+			} else {
+				const list = el("ol", "cw__places");
+				list.setAttribute("role", "list");
+				for (const point of model.sorted.slice(0, placeShown)) {
+					const item = el("li");
+					const button = el("button", "cw__place") as HTMLButtonElement;
+					button.type = "button";
+					button.dataset.place = point.id;
+					button.setAttribute("aria-pressed", String(state.poi === point.id));
+					const name = el("span", "cw__place-name", point.name ?? poiCategorySingular(point.category, data.locale));
+					const meta = el("span", "cw__place-meta cw__num");
+					const origin = model.origin;
+					const distance = origin ? formatDistance(metresBetween(origin.lat, origin.lng, point.lat, point.lng), data.locale) : "";
+					meta.textContent = `${poiCategorySingular(point.category, data.locale)}${distance ? ` · ${distance}` : ""}`;
+					button.append(name, meta);
+					item.append(button);
+					list.append(item);
+				}
+				places.append(list);
+				if (model.filtered.length > placeShown) {
+					const more = el("button", "cw__places-more", data.strings.placesMore) as HTMLButtonElement;
+					more.type = "button";
+					more.dataset.placesMore = "1";
+					places.append(more);
+				}
+			}
+			if (data.poiAttribution) {
+				const source = el("p", "cw__note cw__source");
+				source.textContent = `${data.strings.source} · ${data.poiAttribution}${data.poiAsOf ? ` · ${data.poiAsOf.slice(0, 10)}` : ""}`;
+				places.append(source);
+			}
+		} else if (poiStatus !== "loading") {
+			places.append(el("p", "cw__note", data.strings.placesUnavailable));
+		}
+		areaBody.append(places);
+
+		const back = el("button", "cw__action cw__action--solid cw__area-back", data.strings.backCity) as HTMLButtonElement;
+		back.type = "button";
+		back.dataset.areaBack = "1";
+		areaBody.append(back);
+		// A category toggle or a place selection rebuilds the dossier; keep the reader's place
+		// in the list rather than throwing them back to its top.
+		if (areaScroll) areaScroll.scrollTop = scrollTop;
 	};
 
-	const select = (slug: string, options: { camera?: boolean; history?: "push" | "replace" | null } = {}) => {
-		const card = cards.get(slug);
-		if (!card) return;
-		selected = slug;
-		root.dataset.dev = slug;
+	const renderPoiCard = () => {
+		if (!poiCard) return;
+		if (!state.poi || !poiPoints) {
+			poiCard.hidden = true;
+			poiCard.replaceChildren();
+			return;
+		}
+		const point = poiPoints.find((entry) => entry.id === state.poi);
+		if (!point) {
+			poiCard.hidden = true;
+			return;
+		}
+		const origin = originOf();
+		const distance = origin ? formatDistance(metresBetween(origin.lat, origin.lng, point.lat, point.lng), data.locale) : "";
+		const fromHome = Boolean(state.home && cards.get(state.home));
+		poiCard.replaceChildren();
+		poiCard.append(el("p", "cw__poi-kicker", poiCategorySingular(point.category, data.locale)));
+		poiCard.append(el("p", "cw__poi-name", point.name ?? poiCategorySingular(point.category, data.locale)));
+		if (distance) poiCard.append(el("p", "cw__poi-meta cw__num", `${distance} · ${fromHome ? data.strings.distanceHome : data.strings.distanceArea}`));
+		poiCard.append(el("p", "cw__poi-unknown", data.strings.poiHours));
+		poiCard.append(el("p", "cw__poi-unknown", data.strings.poiAccess));
+		const actions = el("div", "cw__poi-actions");
+		if (mapReady) {
+			const show = el("button", "cw__action cw__action--solid", data.strings.showOnMap) as HTMLButtonElement;
+			show.type = "button";
+			show.dataset.poiShow = "1";
+			actions.append(show);
+		}
+		const close = el("button", "cw__action", data.strings.close) as HTMLButtonElement;
+		close.type = "button";
+		close.dataset.poiClose = "1";
+		actions.append(close);
+		poiCard.append(actions);
+		poiCard.hidden = false;
+	};
+
+	/* ---------- the hood preview ---------- */
+
+	let previewKey: string | null = null;
+	const hidePreview = () => {
+		if (preview) preview.hidden = true;
+		previewKey = null;
+	};
+	const showPreview = (key: string, point?: { x: number; y: number }) => {
+		const hood = hoods.get(key);
+		if (!preview || !hood || !stage) return;
+		previewKey = key;
+		preview.replaceChildren();
+		preview.append(el("p", "cw__kicker", data.strings.area));
+		preview.append(el("p", "cw__preview-name", hood.label));
+		preview.append(
+			el(
+				"p",
+				"cw__preview-count cw__num",
+				`${formatNumber(hood.count, data.locale)} ${data.strings.homes} · ${formatNumber(hood.mapped, data.locale)} ${data.strings.areaMapped}`,
+			),
+		);
+		if (hood.rangeLabel) {
+			preview.append(el("p", "cw__preview-range cw__num", hood.rangeLabel));
+			if (hood.rangeNote) preview.append(el("p", "cw__preview-note", hood.rangeNote));
+		} else {
+			preview.append(el("p", "cw__preview-note", data.strings.areaNoRange));
+		}
+		const open = el("button", "cw__preview-open", data.strings.openArea) as HTMLButtonElement;
+		open.type = "button";
+		open.dataset.previewOpen = key;
+		preview.append(open);
+		preview.hidden = false;
+		const width = preview.offsetWidth || 220;
+		const height = preview.offsetHeight || 120;
+		const maxX = Math.max(safePad.left + 8, stage!.clientWidth - safePad.right - width - 8);
+		const maxY = Math.max(safePad.top + 8, stage!.clientHeight - safePad.bottom - height - 8);
+		const x = point ? Math.min(Math.max(point.x + 16, safePad.left + 8), maxX) : safePad.left + 8;
+		const y = point ? Math.min(Math.max(point.y - 12, safePad.top + 8), maxY) : safePad.top + 64;
+		preview.style.left = `${Math.round(x)}px`;
+		preview.style.top = `${Math.round(y)}px`;
+	};
+
+	/* ---------- selection and scope ---------- */
+
+	const urlNow = () => urlFor(state, new URL(window.location.href));
+	const commitUrl = (mode: "push" | "replace") => {
+		const url = urlNow();
+		if (mode === "push") history.pushState({ city: state.city, hood: state.hood, home: state.home }, "", url);
+		else history.replaceState(history.state ?? {}, "", url);
+	};
+
+	const renderRecord = (card: Card) => {
+		renderSubject(card);
+		renderAround(card);
+		const railScroll = root.querySelector<HTMLElement>(".cw__rail-scroll");
+		const row = root.querySelector<HTMLElement>(`[data-row][data-slug="${cssEscape(card.slug)}"]`);
+		if (railScroll && row && !phone()) {
+			const railRect = railScroll.getBoundingClientRect();
+			const rowRect = row.getBoundingClientRect();
+			const top = rowRect.top - railRect.top + railScroll.scrollTop;
+			const bottom = top + rowRect.height;
+			if (top < railScroll.scrollTop + 40) railScroll.scrollTo({ top: top - 40, behavior: "smooth" });
+			else if (bottom > railScroll.scrollTop + railScroll.clientHeight - 8) railScroll.scrollTo({ top: bottom - railScroll.clientHeight + 8, behavior: "smooth" });
+		}
+		if (live) live.textContent = `${card.name} · ${card.price}`;
+	};
+
+	const syncChrome = () => {
+		if (state.home) root.dataset.dev = state.home;
+		else delete root.dataset.dev;
+		if (state.hood) root.dataset.hood = state.hood;
+		else delete root.dataset.hood;
+		root.dataset.scope = state.scope;
+
 		for (const row of rows) {
-			const isSelected = row.dataset.slug === slug;
+			const show = !state.hood || row.dataset.hood === state.hood;
+			row.hidden = !show;
+			const isSelected = row.dataset.slug === state.home;
 			row.classList.toggle("is-selected", isSelected);
 			const link = row.querySelector<HTMLAnchorElement>("[data-row-link]");
 			if (link) {
@@ -310,31 +791,148 @@ export function initWorkspace() {
 				else link.removeAttribute("aria-current");
 			}
 		}
-		renderSubject(card);
-		renderAround(card);
-		const rail = root.querySelector<HTMLElement>(".cw__rail-scroll");
-		const row = root.querySelector<HTMLElement>(`[data-row][data-slug="${cssEscape(slug)}"]`);
-		if (rail && row && !phone()) {
-			const railRect = rail.getBoundingClientRect();
-			const rowRect = row.getBoundingClientRect();
-			const top = rowRect.top - railRect.top + rail.scrollTop;
-			const bottom = top + rowRect.height;
-			if (top < rail.scrollTop + 40) rail.scrollTo({ top: top - 40, behavior: "smooth" });
-			else if (bottom > rail.scrollTop + rail.clientHeight - 8) rail.scrollTo({ top: bottom - rail.clientHeight + 8, behavior: "smooth" });
+		const visible = rows.filter((row) => !row.hidden).length;
+		const head = root.querySelector<HTMLElement>(".cw__list-head");
+		if (head) {
+			const label = head.querySelector("span");
+			if (label) label.textContent = state.hood ? hoods.get(state.hood)?.label ?? state.hood : es ? "Toda la ciudad" : "The whole city";
+			const count = head.querySelector("span.cw__num");
+			if (count) count.textContent = formatNumber(visible, data.locale);
 		}
-		if (options.history === "push") history.pushState({ dev: slug }, "", urlFor(slug));
-		else if (options.history === "replace") history.replaceState(history.state ?? {}, "", urlFor(slug));
-		// The sheet changes the free ground on a phone, so it opens before the safe area is
-		// measured and the camera is asked to move.
-		if (phone()) {
-			openSheet();
-			measure();
+
+		for (const chip of root.querySelectorAll<HTMLAnchorElement>(".cw__hood")) {
+			const key = new URL(chip.href, window.location.href).searchParams.get("hood");
+			const current = key ? key === state.hood : !state.hood;
+			chip.classList.toggle("is-current", current);
+			if (current) chip.setAttribute("aria-current", "page");
+			else chip.removeAttribute("aria-current");
 		}
-		if (mapLive) pushSelection({ camera: options.camera });
+
+		const showArea = state.scope === "neighbourhood";
+		if (areaScroll) areaScroll.hidden = !showArea;
+		if (recordScroll) recordScroll.hidden = showArea || !state.home;
+		if (recordEmpty) recordEmpty.hidden = showArea || Boolean(state.home);
+		if (recordBack) {
+			const showBack = state.scope === "home" && Boolean(state.home);
+			recordBack.hidden = !showBack;
+			if (showBack) recordBack.textContent = `← ${state.hood ? hoods.get(state.hood)?.label ?? state.hood : cityName}`;
+		}
+
+		if (stageScope) {
+			const hood = state.hood ? hoods.get(state.hood) : null;
+			const card = state.home ? cards.get(state.home) : null;
+			const homeArea = state.hood ? hood?.label : card?.hood;
+			stageScope.textContent =
+				state.scope === "home" && card
+					? `${homeArea ?? cityName} / ${card.name}`
+					: state.scope === "neighbourhood" && hood
+						? `${cityName} / ${hood.label}`
+						: cityName;
+		}
+		if (stageBack) {
+			const showBack = state.scope !== "city";
+			stageBack.hidden = !showBack;
+			if (showBack) {
+				stageBack.textContent = `← ${state.scope === "home" ? (state.hood ? hoods.get(state.hood)?.label ?? state.hood : cityName) : cityName}`;
+			}
+		}
+		if (stageNote) {
+			if (state.scope === "neighbourhood") {
+				const model = areaModel();
+				stageNote.textContent =
+					poiStatus === "loading"
+						? data.strings.placesLoading
+						: poiStatus === "unavailable"
+							? data.strings.placesUnavailable
+							: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.filtered.length, data.locale)} ${data.strings.placesAll}`;
+			} else if (state.scope === "home") {
+				stageNote.textContent = `${data.strings.nearbyLimit} · ${data.strings.straightLine}`;
+			} else {
+				stageNote.textContent = data.frameNote || data.strings.aroundNote;
+			}
+		}
+
+		if (showArea) renderArea();
+		renderPoiCard();
 		renderTray();
-		const stageScope = root.querySelector<HTMLElement>("[data-stage-scope]");
-		if (stageScope) stageScope.textContent = card.hood ?? card.town;
-		if (live) live.textContent = `${card.name} · ${card.price}`;
+	};
+
+	const commitHome = (slug: string, options: { history?: "push" | null } = {}) => {
+		const card = cards.get(slug);
+		if (!card) return;
+		state = selectHome(state, slug, card.hoodKey);
+		if (options.history === "push") commitUrl("push");
+		hidePreview();
+		placeShown = LIST_PAGE;
+		renderRecord(card);
+		if (phone()) openSheet();
+		measure();
+		syncChrome();
+		if (mapReady) sendSelection({ camera: true });
+		else sendSelection();
+		sendPois();
+	};
+
+	const commitHood = (key: string, options: { history?: "push" | null } = {}) => {
+		const hood = hoods.get(key);
+		if (!hood) return;
+		state = selectHood(state, key);
+		if (options.history === "push") commitUrl("push");
+		hidePreview();
+		placeShown = LIST_PAGE;
+		if (phone()) openSheet();
+		measure();
+		syncChrome();
+		if (areaScroll) areaScroll.scrollTop = 0;
+		ensurePois();
+		if (mapReady) frameHood();
+		sendSelection();
+		sendPois();
+	};
+
+	const commitCity = (options: { history?: "push" | null } = {}) => {
+		state = goCity(state);
+		if (options.history === "push") commitUrl("push");
+		hidePreview();
+		if (phone()) closeSheet();
+		syncChrome();
+		if (mapReady) frameCity();
+		sendSelection();
+		sendPois();
+	};
+
+	const commitCloseHome = (options: { history?: "push" | null } = {}) => {
+		if (!state.home) return;
+		state = closeHome(state);
+		if (options.history === "push") commitUrl("push");
+		hidePreview();
+		syncChrome();
+		if (mapReady) {
+			if (state.hood) frameHood();
+			else frameCity();
+		}
+		sendSelection();
+		sendPois();
+	};
+
+	const commitPoi = (id: string, options: { focus?: boolean } = {}) => {
+		if (!poiPoints?.some((point) => point.id === id)) return;
+		state = selectPoi(state, id);
+		syncChrome();
+		focusPoiOnMap(id);
+		if (options.focus) root.querySelector<HTMLButtonElement>(`[data-place="${cssEscape(id)}"]`)?.focus({ preventScroll: true });
+	};
+
+	const commitClosePoi = () => {
+		if (!state.poi) return;
+		state = closePoi(state);
+		syncChrome();
+		focusPoiOnMap(null);
+		if (mapReady) {
+			if (state.home) sendSelection({ camera: true });
+			else if (state.hood) frameHood();
+			else frameCity();
+		}
 	};
 
 	/* ---------- the sheet (phones) ---------- */
@@ -355,7 +953,16 @@ export function initWorkspace() {
 	};
 	on(root.querySelector("[data-sheet-close]"), "click", closeSheet);
 	on(document, "keydown", (event: KeyboardEvent) => {
-		if (event.key === "Escape" && root.classList.contains("is-sheet")) closeSheet();
+		if (event.key !== "Escape") return;
+		if (previewKey) {
+			hidePreview();
+			return;
+		}
+		if (state.poi) {
+			commitClosePoi();
+			return;
+		}
+		if (root.classList.contains("is-sheet")) closeSheet();
 	});
 
 	/* ---------- rows ---------- */
@@ -365,16 +972,137 @@ export function initWorkspace() {
 		on(link, "click", (event: MouseEvent) => {
 			if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
 			event.preventDefault();
-			select(row.dataset.slug!, { camera: true, history: "push" });
+			commitHome(row.dataset.slug!, { history: "push" });
 		});
 		on(link, "focus", () => {
 			// Keyboard focus previews the record without moving the camera.
-			if (row.dataset.slug && row.dataset.slug !== selected) {
+			if (row.dataset.slug && row.dataset.slug !== state.home) {
 				const card = cards.get(row.dataset.slug);
 				if (card) renderSubject(card);
 			}
 		});
 	}
+
+	// A hood chip is a real link; with the live map it changes scope in place. Without the
+	// map, or on a server-filtered area page, the link loads the area as it always did.
+	on(root, "click", (event: MouseEvent) => {
+		const target = event.target as HTMLElement | null;
+		// A keyboard activation reports detail 0. Rebuilding a control must not lose the
+		// reader's place in it.
+		const fromKeyboard = event.detail === 0;
+		const link = target?.closest<HTMLAnchorElement>(".cw__hood");
+		if (link) {
+			// Every city card is on the page: the area can change in place even without a live
+			// map. The camera is simply not asked to move.
+			if (data.cardsScope !== "city") return;
+			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			const key = new URL(link.href, window.location.href).searchParams.get("hood");
+			if (key) commitHood(key, { history: "push" });
+			else commitCity({ history: "push" });
+			return;
+		}
+		const category = target?.closest<HTMLButtonElement>("[data-category]");
+		if (category) {
+			const value = category.dataset.category!;
+			if (value === "*") state = setCategories(state, null);
+			else if (value === "none") state = setCategories(state, []);
+			else if (state.categories === null) state = setCategories(state, [...new Set([...areaModel().counts.map((row) => row.category)])].filter((entry) => entry !== value));
+			else if (state.categories.includes(value)) state = setCategories(state, state.categories.filter((entry) => entry !== value));
+			else state = setCategories(state, [...state.categories, value]);
+			placeShown = LIST_PAGE;
+			renderArea();
+			sendPois();
+			if (stageNote) {
+				const model = areaModel();
+				stageNote.textContent = `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.filtered.length, data.locale)} ${data.strings.placesAll}`;
+			}
+			focusPoiOnMap(state.poi);
+			if (fromKeyboard) root.querySelector<HTMLButtonElement>(`[data-category="${cssEscape(value)}"]`)?.focus({ preventScroll: true });
+			return;
+		}
+		const place = target?.closest<HTMLButtonElement>("[data-place]");
+		if (place) {
+			commitPoi(place.dataset.place!, { focus: fromKeyboard });
+			return;
+		}
+		if (target?.closest("[data-places-more]")) {
+			placeShown += LIST_PAGE;
+			renderArea();
+			return;
+		}
+		if (target?.closest("[data-area-back]")) {
+			commitCity({ history: "push" });
+			return;
+		}
+		if (target?.closest("[data-record-back]")) {
+			commitCloseHome({ history: "push" });
+			if (fromKeyboard) stageBack?.focus({ preventScroll: true });
+			return;
+		}
+		if (target?.closest("[data-stage-back]")) {
+			if (state.scope === "home") commitCloseHome({ history: "push" });
+			else commitCity({ history: "push" });
+			return;
+		}
+		if (target?.closest("[data-poi-show]")) {
+			const point = poiPoints?.find((entry) => entry.id === state.poi);
+			if (point && mapReady) {
+				map?.dispatchEvent(
+					new CustomEvent("atlas:workspace-focus-point", {
+						detail: { center: [point.lng, point.lat], zoom: Math.max(16, 15.6), pitch: phone() ? 40 : 50, duration: cameraDuration(650), explicit: true, revision: state.revision },
+					}),
+				);
+			}
+			return;
+		}
+		if (target?.closest("[data-poi-close]")) {
+			commitClosePoi();
+			return;
+		}
+		const openPreview = target?.closest<HTMLButtonElement>("[data-preview-open]");
+		if (openPreview) {
+			commitHood(openPreview.dataset.previewOpen!, { history: "push" });
+			return;
+		}
+	});
+
+	// The map's own hover/focus paths. Both are previews; only a click commits.
+	on(map, "atlas:hood-hover", (event: any) => {
+		const key = event.detail?.key ?? null;
+		if (!key) {
+			hidePreview();
+			return;
+		}
+		showPreview(key, event.detail?.point);
+	});
+	on(map, "atlas:hood-select", (event: any) => {
+		if (event.detail?.key) commitHood(String(event.detail.key), { history: "push" });
+	});
+	on(map, "atlas:poi-select", (event: any) => {
+		if (event.detail?.id !== undefined && event.detail?.id !== null) commitPoi(String(event.detail.id));
+	});
+	on(window, "atlas:select-property", (event: any) => {
+		if (event.detail?.slug) commitHome(String(event.detail.slug), { history: "push" });
+	});
+	// A rail chip's hover or keyboard focus is the same preview as the map's, without a camera.
+	for (const chip of root.querySelectorAll<HTMLAnchorElement>(".cw__hood")) {
+		const keyOf = () => new URL(chip.href, window.location.href).searchParams.get("hood");
+		on(chip, "pointerenter", () => {
+			if (phone()) return;
+			const key = keyOf();
+			if (key) showPreview(key);
+		});
+		on(chip, "focusin", () => {
+			const key = keyOf();
+			if (key) showPreview(key);
+		});
+		on(chip, "pointerleave", hidePreview);
+		on(chip, "focusout", (event: FocusEvent) => {
+			if (!preview?.contains(event.relatedTarget as Node)) hidePreview();
+		});
+	}
+	on(preview, "pointerleave", hidePreview);
 
 	/* ---------- tabs ---------- */
 
@@ -382,10 +1110,10 @@ export function initWorkspace() {
 	const panes = [...root.querySelectorAll<HTMLElement>("[data-pane]")];
 	const activate = (key: string, focus = false) => {
 		for (const tab of tabs) {
-			const on = tab.dataset.tab === key;
-			tab.setAttribute("aria-selected", on ? "true" : "false");
-			tab.tabIndex = on ? 0 : -1;
-			if (on && focus) tab.focus();
+			const active = tab.dataset.tab === key;
+			tab.setAttribute("aria-selected", active ? "true" : "false");
+			tab.tabIndex = active ? 0 : -1;
+			if (active && focus) tab.focus();
 		}
 		for (const pane of panes) pane.hidden = pane.dataset.pane !== key;
 	};
@@ -393,8 +1121,8 @@ export function initWorkspace() {
 		on(tab, "click", () => activate(tab.dataset.tab!));
 		on(tab, "keydown", (event: KeyboardEvent) => {
 			if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-			const index = tabs.indexOf(tab);
-			const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+			const position = tabs.indexOf(tab);
+			const next = tabs[(position + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
 			activate(next.dataset.tab!, true);
 		});
 	}
@@ -407,6 +1135,7 @@ export function initWorkspace() {
 	const trayCount = root.querySelector<HTMLElement>("[data-tray-count]");
 	const dialog = root.querySelector<HTMLDialogElement>("[data-compare-dialog]");
 	const compareBody = root.querySelector<HTMLElement>("[data-compare-body]");
+	let compare: string[] = [];
 
 	const renderTray = () => {
 		if (!tray || !trayList || !trayCount) return;
@@ -427,16 +1156,16 @@ export function initWorkspace() {
 			trayList.append(chip);
 		}
 		for (const button of root.querySelectorAll<HTMLButtonElement>("[data-compare-add]")) {
-			const on = compare.includes(button.dataset.compareAdd!);
-			button.setAttribute("aria-pressed", on ? "true" : "false");
+			const active = compare.includes(button.dataset.compareAdd!);
+			button.setAttribute("aria-pressed", active ? "true" : "false");
 			// The row's small button is a symbol; the record's is a named action.
-			if (button.classList.contains("cw__row-compare")) button.textContent = on ? "−" : "+";
+			if (button.classList.contains("cw__row-compare")) button.textContent = active ? "−" : "+";
 		}
 	};
 
 	const toggleCompare = (slug: string) => {
-		const index = compare.indexOf(slug);
-		if (index >= 0) compare.splice(index, 1);
+		const position = compare.indexOf(slug);
+		if (position >= 0) compare.splice(position, 1);
 		else if (compare.length >= 3) {
 			if (live) live.textContent = data.strings.compareFull;
 			return;
@@ -504,32 +1233,80 @@ export function initWorkspace() {
 
 	on(window, "popstate", () => {
 		const params = new URLSearchParams(window.location.search);
-		if (params.get("city") && params.get("city") !== data.city) return;
-		const slug = params.get("dev");
-		if (slug && cards.has(slug) && slug !== selected) select(slug, { camera: true, history: null });
+		if ((params.get("city") ?? "") !== data.city) return;
+		if (data.cardsScope === "hood") return;
+		const hoodParam = params.get("hood");
+		const devParam = params.get("dev");
+		let hood = hoodParam && index.hoods.includes(hoodParam) ? hoodParam : null;
+		const home = devParam && index.homes.includes(devParam) ? devParam : null;
+		// A pair that disagrees resolves to the home's own area; a URL with no area keeps none.
+		if (hood && home) {
+			const owner = index.homeHood[home] ?? null;
+			if (owner !== hood) hood = owner;
+		}
+		const parsed = { hood, home };
+		state = {
+			...state,
+			hood: parsed.hood,
+			home: parsed.home,
+			poi: null,
+			scope: parsed.home ? "home" : parsed.hood ? "neighbourhood" : "city",
+			camera: "following",
+			revision: state.revision + 1,
+		};
+		hidePreview();
+		if (parsed.home) {
+			const card = cards.get(parsed.home);
+			if (card) renderRecord(card);
+		}
+		syncChrome();
+		if (parsed.hood) ensurePois();
+		if (mapReady) {
+			if (parsed.home) sendSelection({ camera: true });
+			else if (parsed.hood) frameHood();
+			else frameCity();
+		}
+		sendSelection();
 	});
 
 	/* ---------- boot ---------- */
 
+	const adopt = () => {
+		if (mapReady) return;
+		mapReady = true;
+		// A measurement taken before the map listened is not a measurement it has: the safe
+		// area is sent once more now that there is a map to receive it.
+		lastPad = "";
+		measure();
+		syncChrome();
+		if (scopeOf(state) === "neighbourhood") {
+			ensurePois();
+			frameHood();
+			sendSelection();
+			return;
+		}
+		if (scopeOf(state) === "home" && state.home) {
+			sendSelection({ camera: true });
+			return;
+		}
+		// The screen opens on the city: the selected home is marked, not framed. Clicking a
+		// home is what moves the camera, so the first view stays an overview.
+		sendSelection();
+		frameCity();
+	};
+
 	import("./map-client").then(({ activateMap }) => {
 		if (!map) return;
-		const adopt = () => {
-			mapLive = true;
-			// The screen opens on the city: the selected home is marked, not framed. Clicking a
-			// home is what moves the camera, so the first view stays an overview.
-			// A measurement taken before the map listened is not a measurement it has: the safe
-			// area is sent once more now that there is a map to receive it.
-			lastPad = "";
-			measure();
-			pushSelection();
-			frameCity();
-		};
-		on(map, "atlas:map-live", adopt);
+		on(map, "atlas:map-ready", adopt);
+		on(map, "atlas:map-live", () => {
+			const delay = root.querySelector<HTMLElement>("[data-map-delay]");
+			if (delay) delay.hidden = true;
+		});
 		activateMap(map)
 			.then(() => {
-				// A city change keeps the live map, so its load event happened before this
+				// A city change keeps the live map, so its style event happened before this
 				// controller existed; it still has to state what the new city shows.
-				if (map.dataset.atlasLive === "1" && !mapLive) adopt();
+				if (map.dataset.atlasReady === "1" || map.dataset.atlasLive === "1") adopt();
 			})
 			.catch(() => {
 				// The still and the record stay; the page is usable without the live map.
@@ -537,10 +1314,16 @@ export function initWorkspace() {
 			});
 	});
 
-	if (selected) history.replaceState(history.state ?? {}, "", urlFor(selected));
+	if (state.home) {
+		const card = cards.get(state.home);
+		if (card) renderRecord(card);
+	}
+	syncChrome();
+	if (state.home) history.replaceState(history.state ?? {}, "", urlNow());
 	renderTray();
 
 	(window as any).__atlasWorkspace = () => {
+		disposed = true;
 		for (const cleanup of cleanups.splice(0)) cleanup();
 		stageObserver?.disconnect();
 	};
@@ -611,6 +1394,9 @@ async function switchCity(url: URL, mode: "push" | "replace" | "none", keyboard:
 		root.replaceChildren(...children);
 		root.querySelector("[data-stage]")?.prepend(liveMap);
 		root.dataset.city = next.dataset.city;
+		// The rail's scope is a property of the page that was just adopted, not of the page
+		// that was left: a city page holds every card and can change area in place.
+		if (next.dataset.cardsScope) root.dataset.cardsScope = next.dataset.cardsScope;
 		if (next.dataset.dev) root.dataset.dev = next.dataset.dev;
 		else delete root.dataset.dev;
 		if (next.dataset.hood) root.dataset.hood = next.dataset.hood;
@@ -649,11 +1435,15 @@ const viewKey = (url: URL) => `${url.searchParams.get("city") ?? ""}::${url.sear
 
 const currentView = () => viewKey(new URL(window.location.href));
 
+const inPlaceAreas = () => document.querySelector<HTMLElement>("[data-workspace]")?.dataset.cardsScope === "city";
+
 document.addEventListener("click", (event) => {
 	if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	const link = viewTarget(event);
 	const map = document.querySelector<HTMLElement>("[data-map]");
 	if (!link || !map?.classList.contains("is-live")) return;
+	// With every city card on the page, the controller changes area in place.
+	if (link.classList.contains("cw__hood") && inPlaceAreas()) return;
 	const url = new URL(link.href, window.location.href);
 	if (!sameCityPage(url)) return;
 	if (viewKey(url) === currentView()) {
@@ -678,11 +1468,14 @@ const prefetchCity = (link: HTMLAnchorElement | null) => {
 document.addEventListener("pointerover", (event) => prefetchCity(chipTarget(event)));
 document.addEventListener("focusin", (event) => prefetchCity(chipTarget(event)));
 
-// Back and forward: the history entry names the city and area it returns to.
+// Back and forward: the history entry names the city and area it returns to. An area change
+// on a page that holds every city card is applied in place by the controller; a server-filtered
+// area page is a page swap, as it always was.
 window.addEventListener("popstate", () => {
 	const map = document.querySelector<HTMLElement>("[data-map]");
 	if (!map?.classList.contains("is-live")) return;
 	const url = new URL(window.location.href);
 	if (!url.searchParams.get("city") || viewKey(url) === currentView()) return;
+	if (inPlaceAreas()) return;
 	void switchCity(url, "none", false);
 });
