@@ -117,3 +117,14 @@ Identical before and after — the art pass changes no camera or selection.
 `after-*-grid.jpg` for the rejected first canopy and the two camera JSONs (`before.json`,
 `after.json`). The six-script verification log is in
 `docs/evidence/immersive-phase1/verification.log`.
+
+## Second look: the city frame
+
+After the pass was deployed and read at 1440 city again, the split's straight polygon edges were
+too strong at 12 km: an OSM landuse polygon is a shape on the land cover there, not the land
+cover itself, and at its area strength it drew the reserve boundary across the raster as
+geometry. The three fills now fade towards the overview (`dark` 0.26 at z11.4 → 0.38 at z12.4 →
+0.62 at z13.6 → 0.75 at 14.4; `mid` 0.16 → 0.28 → 0.38; `park` 0.12 → 0.22 → 0.30). The area and
+home cameras are unchanged from the values above; `after-1440-city-faded.jpg` and
+`after-1440-area-faded.jpg` are the same cameras after the fade. The overview is again the
+raster's grain, and the split takes over where the camera is close enough to read it.

@@ -276,10 +276,14 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				? [
 						// The three greens sit over the WorldCover raster at their own opacities, so
 						// the classified ground still shows through; the canopy tile in `ready()`
-						// gives them the texture the flat polygons lack.
-						{ id: "vegetation-dark", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationDark, paint: { "fill-color": COAST.vegDark, "fill-opacity": 0.75 } },
-						{ id: "vegetation-mid", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationMid, paint: { "fill-color": COAST.vegMid, "fill-opacity": 0.38 } },
-						{ id: "vegetation-park", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationPark, paint: { "fill-color": COAST.vegPark, "fill-opacity": 0.30 } },
+						// gives them the texture the flat polygons lack. The opacities fade towards
+						// the city frame: at 12 km an OSM landuse polygon is a shape on the land
+						// cover, not the land cover itself, and drawn at its area strength its
+						// straight edges read as geometry over the raster. By the area camera the
+						// split is the ground and the raster is only its grain.
+						{ id: "vegetation-dark", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationDark, paint: { "fill-color": COAST.vegDark, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.26, 12.4, 0.38, 13.6, 0.62, 14.4, 0.75] } },
+						{ id: "vegetation-mid", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationMid, paint: { "fill-color": COAST.vegMid, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.16, 13.6, 0.28, 14.4, 0.38] } },
+						{ id: "vegetation-park", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationPark, paint: { "fill-color": COAST.vegPark, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.12, 13.6, 0.22, 14.4, 0.30] } },
 					]
 				: []),
 			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": coast ? COAST.beach : PALETTE.beach } },
