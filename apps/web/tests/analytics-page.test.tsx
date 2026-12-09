@@ -12,7 +12,23 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({ db: vi.fn(async () => ({ prepare: () => ({ bind: () => ({ first: mocks.first }) }) })) }));
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
-vi.mock("@/lib/crawlseo", () => ({ readAnalytics: mocks.analytics }));
+vi.mock("@/lib/crawlseo", () => ({
+  readAnalytics: mocks.analytics,
+  // The page tells a refusal (a state of the connection) from an outage; the test needs the
+  // same class the page imports, so the mock carries it rather than the module.
+  CrawlSeoHttpError: class CrawlSeoHttpError extends Error {
+    status: number;
+    path: string;
+    constructor(status: number, path: string) {
+      super(`CrawlSEO ${path} returned ${status}`);
+      this.status = status;
+      this.path = path;
+    }
+    get refused() {
+      return this.status >= 400 && this.status < 500 && this.status !== 429;
+    }
+  },
+}));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => React.createElement("a", props, children),
 }));
@@ -106,6 +122,16 @@ describe("analytics measurement view", () => {
     const result = await html();
     expect(result).toContain("Measurements could not be read");
     expect(result).toContain("Nothing has been replaced with a zero or an estimate");
+  });
+
+  it("names a refusal as a connection that is not there, and never as a reload", async () => {
+    const { CrawlSeoHttpError } = await import("@/lib/crawlseo");
+    mocks.analytics.mockRejectedValue(new CrawlSeoHttpError(409, "/api/internal/platform/projects/p/analytics"));
+    const result = await html();
+    expect(result).toContain("not connected for this site yet");
+    expect(result).toContain("Nothing has been replaced with a zero or an estimate");
+    expect(result).not.toContain("Reload to try again");
+    expect(result).not.toContain("did not answer");
   });
 
   it("renders search totals, query and page rows, and the measured window", async () => {

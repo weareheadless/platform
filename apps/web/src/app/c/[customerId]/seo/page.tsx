@@ -3,7 +3,7 @@ import "./evidence-workspace.css";
 
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CrawlSeoNotConfigured, listOpportunities, readBrief, type OpportunityList, type OpportunityRow } from "@/lib/crawlseo";
+import { CrawlSeoHttpError, CrawlSeoNotConfigured, listOpportunities, readBrief, type OpportunityList, type OpportunityRow } from "@/lib/crawlseo";
 import { ideaKind } from "@/lib/plain";
 import { SEO_SORTS, type SeoSort, sortOpportunities } from "@/lib/priority";
 import { readBindings } from "@/lib/views";
@@ -103,15 +103,23 @@ export default async function SeoPage({
   try {
     list = await listOpportunities(projectId, filtersFor(view, kind, query.cursor));
   } catch (error) {
+    const refused = error instanceof CrawlSeoHttpError && error.refused;
     return (
       <>
         <header className="head">
           <h1>SEO</h1>
         </header>
-        <p className="heads-up">
-          We couldn&apos;t load your search data just now. Try again in a minute.{" "}
-          <span className="muted">({error instanceof CrawlSeoNotConfigured ? "not configured" : String(error)})</span>
-        </p>
+        {refused ? (
+          <p className="heads-up">
+            Search recommendations are not connected for this site yet. CrawlSEO holds the project,
+            but nothing is measuring the site, so there is nothing to read and nothing has been guessed.
+          </p>
+        ) : (
+          <p className="heads-up">
+            We couldn&apos;t load your search data just now. Try again in a minute.{" "}
+            <span className="muted">({error instanceof CrawlSeoNotConfigured ? "not configured" : String(error)})</span>
+          </p>
+        )}
       </>
     );
   }

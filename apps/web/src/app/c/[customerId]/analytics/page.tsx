@@ -4,7 +4,7 @@ import "./analytics-workspace.css";
 import { BarList, TrendChart, type TrendSeries } from "@/components/analytics-charts";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { readAnalytics, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
+import { readAnalytics, CrawlSeoHttpError, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
 import { pagePath } from "@/lib/plain";
 import { readBindings } from "@/lib/views";
 
@@ -246,13 +246,20 @@ export default async function AnalyticsPage({
       readAnalytics(projectId, { startDate: window.start, endDate: window.end }),
       readAnalytics(projectId, { startDate: window.previousStart, endDate: window.previousEnd }).catch(() => null),
     ]);
-  } catch {
+  } catch (error) {
+    // A refusal is a state of the connection, not a bad moment at the other end: no reload
+    // advice, and nothing drawn in its place.
+    const refused = error instanceof CrawlSeoHttpError && error.refused;
     return (
       <>
         <header className="head analytics-head"><h1>Analytics</h1></header>
         <section className="analytics-missing">
-          <h2>Measurements could not be read</h2>
-          <p>CrawlSEO did not answer just now. Nothing has been replaced with a zero or an estimate. Reload to try again.</p>
+          <h2>{refused ? "Search measurements are not connected for this site yet" : "Measurements could not be read"}</h2>
+          <p>
+            {refused
+              ? "CrawlSEO holds this site's project but nothing is measuring it, so there is no search or site history to read. Nothing has been replaced with a zero or an estimate."
+              : "CrawlSEO did not answer just now. Nothing has been replaced with a zero or an estimate. Reload to try again."}
+          </p>
         </section>
       </>
     );

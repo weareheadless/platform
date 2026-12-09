@@ -71,6 +71,25 @@ export type OpportunityList = {
 export class CrawlSeoNotConfigured extends Error {}
 
 /**
+ * CrawlSEO answered, and said no.
+ *
+ * The difference matters to the owner: a 409 ("an active connector binding is required") or a
+ * 404 is a state of the connection, and reloading changes nothing; a 5xx or a timeout is the
+ * other end having a bad moment. Reporting both as "could not be read, try again" sent one
+ * owner back to a page that could never load.
+ */
+export class CrawlSeoHttpError extends Error {
+  constructor(readonly status: number, readonly path: string) {
+    super(`CrawlSEO ${path} returned ${status}`);
+  }
+
+  /** The other end understood the request and refused it: a retry changes nothing. */
+  get refused(): boolean {
+    return this.status >= 400 && this.status < 500 && this.status !== 429;
+  }
+}
+
+/**
  * A refusal, with what the other end said.
  *
  * `crawlseoPost` throws a plain Error whose message is enough for a sync notice. A document write
@@ -110,7 +129,7 @@ export async function crawlseoGet<T>(path: string): Promise<T> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error(`CrawlSEO ${path} returned ${response.status}`);
+  if (!response.ok) throw new CrawlSeoHttpError(response.status, path);
   return (await response.json()) as T;
 }
 
