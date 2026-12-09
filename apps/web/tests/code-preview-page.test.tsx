@@ -1,0 +1,91 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The proposal page, as the owner receives it: the sketch of the change, the diff, one way out
+ * to the pull request, and never a button that makes it live.
+ */
+
+vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ sub: "owner", role: "customer", customerId: "tenant-a" }) }));
+
+const state = vi.hoisted(() => ({ database: null as unknown as import("@/lib/d1").D1Database }));
+
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  db: async () => state.database,
+}));
+
+const LIVE = `<!doctype html><html><head><link rel="stylesheet" href="/_astro/site.css"><script>window.x=1</script></head>
+<body><header><span class="brand__tag-part">Susi MacDonald</span></header></body></html>`;
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => new Response(LIVE, { status: 200 }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function render(proposal: Parameters<typeof import("@/lib/code-proposals").createProposal>[1]) {
+  const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
+  const { database, sqlite } = testDatabase();
+  seedTenant(sqlite, "tenant-a");
+  sqlite
+    .prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-a', 'tenant-a', 'https://www.example.com', 'ready')")
+    .run();
+  state.database = database;
+  const { createProposal } = await import("@/lib/code-proposals");
+  const created = await createProposal(database, proposal);
+  const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+  const element = await PreviewPage({
+    params: Promise.resolve({ customerId: "tenant-a", proposalId: created.id }),
+    searchParams: Promise.resolve({}),
+  });
+  return renderToStaticMarkup(element);
+}
+
+const base = {
+  site_id: "site-a",
+  customer_id: "tenant-a",
+  message: "Put the place on the name's line",
+  branch: "webmaster/place",
+  url: "https://github.com/owner/site/pull/7",
+  pull_request: true,
+  files: [{ path: "src/components/Header.astro", find: "<span>Susi MacDonald</span>", replace: "<span>Susi MacDonald · Riviera Maya</span>" }],
+  author: null,
+};
+
+describe("the proposal page", () => {
+  it("draws the change on the live page and says it is not live", async () => {
+    const html = await render({
+      ...base,
+      preview: { html: [{ find: '<span class="brand__tag-part">Susi MacDonald</span>', replace: '<span class="brand__tag-part">Susi MacDonald · Riviera Maya</span>' }] },
+    });
+    expect(html).toContain("Proposed · not live");
+    expect(html).toContain("Nothing on your site changes until this is released");
+    // The sketch is the live page with the change applied, and its scripts are gone.
+    expect(html).toContain("Susi MacDonald · Riviera Maya");
+    expect(html).not.toContain("window.x");
+    expect(html).toContain('sandbox=""');
+  });
+
+  it("shows the change itself and one way out to the pull request", async () => {
+    const html = await render({ ...base, preview: null });
+    expect(html).toContain("src/components/Header.astro");
+    expect(html).toContain("Susi MacDonald · Riviera Maya");
+    expect(html).toContain("https://github.com/owner/site/pull/7");
+    expect(html).toContain("Open the pull request");
+    expect(html).toContain("This change came without a sketch");
+  });
+
+  it("offers nothing that puts the change live", async () => {
+    const html = await render({ ...base, preview: null });
+    expect(html).not.toMatch(/>\s*(Publish|Release|Go live|Apply)\s*</i);
+  });
+
+  it("admits when the site cannot be reached instead of drawing nothing", async () => {
+    vi.stubGlobal("fetch", async () => new Response("down", { status: 503 }));
+    const html = await render({ ...base, preview: { html: [{ find: "<span>Susi MacDonald</span>", replace: "x" }] } });
+    expect(html).toContain("could not be reached");
+  });
+});
