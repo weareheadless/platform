@@ -117,11 +117,13 @@ function artifact(overrides: Record<string, unknown> = {}) {
 }
 
 describe("locale mapping", () => {
-  it("keeps the platform spelling and sends the wire form lowercase", () => {
+  it("narrows a region Editorial cannot spell and puts the platform spelling back", () => {
     expect(wireLocale("en-US")).toBe("en-us");
-    expect(wireLocale("es-419")).toBe("es-419");
+    // Editorial's validator is `[a-z]{2}(-[a-z]{2})?`, so a three-digit region is not sendable.
+    expect(wireLocale("es-419")).toBe("es");
+    expect(wireLocale("zh-Hant")).toBe("zh");
     expect(displayLocale("en-us", ["en-US", "es-419"])).toBe("en-US");
-    expect(displayLocale("es-419", ["en-US", "es-419"])).toBe("es-419");
+    expect(displayLocale("es", ["en-US", "es-419"])).toBe("es-419");
     expect(displayLocale("fr", ["en-US"])).toBe("fr");
   });
 });
@@ -148,7 +150,7 @@ describe("submit", () => {
       idempotency_key: "generation-key-1",
       evidence: { manifest_hash: "sha256:2f83cc8d" },
       target: { mode: "new" },
-      policy: { publish: false, approval: "platform", on_unverified: "hold" },
+      policy: { publish: false, approval: "none", on_unverified: "hold" },
       destination: { adapter: "filesystem", site_id: "wix-site-1", domain: "fixture.invalid" },
       metadata: {
         platform_job_id: "job-1",
@@ -284,7 +286,6 @@ describe("submit", () => {
     const expected: Record<string, { format: string; deliverable: string }> = {
       article: { format: "article", deliverable: "article" },
       collection_entry: { format: "page_update", deliverable: "collection_entry" },
-      social: { format: "social", deliverable: "social_copy" },
       newsletter: { format: "article", deliverable: "newsletter_edition" },
     };
     for (const [kind, shape] of Object.entries(expected)) {
@@ -294,6 +295,20 @@ describe("submit", () => {
       expect(body.format).toBe(shape.format);
       expect(body.deliverable).toBe(shape.deliverable);
     }
+  });
+
+  it("refuses a social job before the call, because the service verifies social copy rather than writing it", async () => {
+    const stub = await stubFor(() => ({ status: 202, json: envelope() }));
+    const result = await clientFor(stub).submit(submitInput({ contentKind: "social" as never }));
+    expect(result).toMatchObject({ state: "failed", postId: null, code: "social_copy_required" });
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it("refuses two locales that narrow to one Editorial locale instead of asking for it twice", async () => {
+    const stub = await stubFor(() => ({ status: 202, json: envelope() }));
+    const result = await clientFor(stub).submit(submitInput({ locales: ["es", "es-419"] }));
+    expect(result).toMatchObject({ state: "failed", postId: null, code: "locale_not_expressible" });
+    expect(stub.requests).toHaveLength(0);
   });
 
   it("sends an update target only when the job names an existing entry", async () => {

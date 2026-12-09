@@ -257,7 +257,7 @@ describe("the executor with the real clients", () => {
       locales: ["en"],
       deliverable: "article",
       evidence: { manifest_hash: MANIFEST_HASH },
-      policy: { publish: false, approval: "platform", on_unverified: "hold" },
+      policy: { publish: false, approval: "none", on_unverified: "hold" },
       metadata: { platform_job_id: job.id, platform_run_id: claimed!.run.id, platform_customer_id: "tenant-a" },
     });
     expect(String(generation.idempotency_key)).toBe(claimed!.run.generationKey);

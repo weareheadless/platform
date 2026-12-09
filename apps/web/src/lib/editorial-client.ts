@@ -97,9 +97,17 @@ function safe(value: unknown, max = 300): string {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-/** Lowercase is the wire form: Editorial's validator rejects uppercase region subtags. */
+/**
+ * Editorial's locale validator is `[a-z]{2}(-[a-z]{2})?` — lowercase, and at most a two-letter
+ * region. So lowercase is the wire form, and a region it cannot spell (the platform's `es-419`)
+ * is narrowed to its language rather than sent as a value the service refuses. The canonical
+ * spelling stays on the platform side; `displayLocale` puts it back on the way in.
+ */
 export function wireLocale(locale: string): string {
-  return locale.trim().toLowerCase();
+  const lower = locale.trim().toLowerCase();
+  if (/^[a-z]{2}(-[a-z]{2})?$/.test(lower)) return lower;
+  const language = /^([a-z]{2})(-|$)/.exec(lower);
+  return language ? language[1]! : lower;
 }
 
 /** Map a service locale back to the platform's canonical spelling, when one was requested. */
@@ -244,6 +252,31 @@ export class HttpEditorialClient implements EditorialClient {
       };
     }
 
+    // Two canonical locales can narrow to the same wire locale (es-419 and es-ES are both `es`).
+    // Sending them would ask for one locale twice, so it is refused here rather than after a
+    // paid draft comes back with fewer artifacts than the job promised.
+    const wire = input.locales.map(wireLocale);
+    if (new Set(wire).size !== wire.length) {
+      return {
+        state: "failed",
+        postId: null,
+        code: "locale_not_expressible",
+        detail: `Two requested locales narrow to the same Editorial locale: ${wire.join(", ")}.`,
+      };
+    }
+
+    // Editorial verifies social copy; it does not write it. A job that has no copy to verify is
+    // refused before the call instead of being answered with an opaque 422, and nothing here
+    // invents a caption to make the request valid.
+    if (input.contentKind === "social") {
+      return {
+        state: "failed",
+        postId: null,
+        code: "social_copy_required",
+        detail: "Editorial verifies social copy rather than writing it; a social job needs copy_by_locale supplied by the social lane.",
+      };
+    }
+
     const context = await this.ownerContext(input.customerId);
     if (context.state === "hold") {
       return { state: "held", postId: null, code: context.code, detail: context.detail };
@@ -365,11 +398,12 @@ export class HttpEditorialClient implements EditorialClient {
         // the same fact as the decision's word "create", spelled the way the service spells it.
         ? { mode: "update", external_id: input.target.entryId }
         : { mode: "new" },
-      // `approval:"platform"` is the decision's value: the platform owns approval. The deployed
-      // Policy literal is still `none|auto|owner`, so a real call answers 422 until Editorial
-      // adds it. With `publish:false` the field is inert; the client sends the decided value
-      // rather than substituting a different authority.
-      policy: { publish: false, approval: "platform", on_unverified: "hold" },
+      // `approval:"none"` is meant, not chosen for convenience: `Policy.approval` decides whether
+      // Editorial holds a post for *its own* approval before publishing, and this path never
+      // publishes (`publish:false` is re-checked by the service). The platform owns approval, so
+      // the truth on this side of the wire is "Editorial requires no approval step" — the literal
+      // the deployed model actually accepts. The invented value `platform` was a 422 on every call.
+      policy: { publish: false, approval: "none", on_unverified: "hold" },
       idempotency_key: input.generationKey,
       metadata: {
         platform_job_id: input.jobId,
