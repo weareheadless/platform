@@ -26,7 +26,7 @@ matters is doing work at any scale:
 
 | Layer | Type | Zoom | What it is for |
 |---|---|---|---|
-| `buildings-warm` | fill | 12 - 14.2 | At city scale the individual tones average to grey. A warm wash keeps the settlement on the warm side of the jungle, so the town reads as a town rather than a smudge. |
+| `urban` | fill | 11.4 - 15 | OSM's residential/commercial landuse, warm clay at 8-18%. The raster's built-up class already carries the town; this sharpens its edges where OSM has them. |
 | `buildings-shadow` | fill | 12 - 17.4 | The same footprints translated 4 px left and 3 px up, in ink at 6-17% opacity. A town from above is read by its shadows as much as its roofs: this gives every block a lit side and a shaded side. |
 | `buildings-flat` | fill | 12.2 - 14.6 | The roofs before there are volumes. At a town's scale a footprint is a pixel, and a pixel of roof colour is what turns a pale built-up area into streets of houses. |
 | `buildings` | fill-extrusion | 14 + | The volumes. Opaque and drawn after the flat roofs, so the two never both paint a building at full strength. |
@@ -34,6 +34,28 @@ matters is doing work at any scale:
 The shadow's offset is in screen pixels, so it stays a plausible shadow length as the camera
 closes, and it fades to 5% by z17.4 where the extrusion shades itself. The light's azimuth
 (140°, i.e. the sun in the south-east) is the direction the offset must agree with.
+
+## The town at city scale
+
+At 12.4 a house is a fifth of a pixel wide, so no footprint layer can draw a town there. Two
+things do, and neither is an invention:
+
+- **The ground's built-up class.** WorldCover's class 50 is painted warm clay in the raster
+  (`LAND_COVER.md`). The settlement therefore reads as a warm, textured patch against the
+  jungle before any roof is drawn — the single biggest change in this pass, and it costs
+  nothing at runtime.
+- **The roofs on top.** The flat fill and its shadow still draw where a footprint is big enough
+  to survive z12's area floor (300 m²), which is the larger blocks and the newer apartment
+  rows.
+
+## Revealing the map
+
+The map is revealed when the **basemap source has loaded** (the ground, water, roads and
+labels are drawn), not on MapLibre's `load`, which waits for every tile in the viewport. On a
+cold visit the landcover alone is forty range requests, and waiting for all of them held the
+still in place for ten to forty seconds. A 3.5 s cap means a slow tile can never hold it at
+all. `is-live` still means "the map has taken over"; the tiles after the basemap fill in over
+the first frame.
 
 ## Light
 

@@ -74,6 +74,11 @@ const COAST = {
 	water: "#8ecbd0",
 	shallow: "#d3ece7",
 	beach: "#f0e2c4",
+	// The town's built fabric at city scale. OSM's own residential polygons, painted warm:
+	// a settlement is the one thing on this map that must not be the same colour as the
+	// jungle beside it. It is a wash, not a roof, so it stays translucent and hands over to
+	// the real roofs by z14.
+	fabric: "#cf9068",
 	// The workspace's own ink, not the reading pages' warm brown: the same structure, the
 	// cooler argument. A tint is shade, so it stays under a tenth.
 	urban: "rgba(18,49,59,0.10)",
@@ -169,7 +174,16 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			// The ground itself: ESA WorldCover's 10 m classes, pre-coloured into one raster.
 			// It answers what OSM does not survey here — where the jungle ends, where the sand
 			// and the town begin — so the base is evidence rather than a chosen green.
-			...(coast ? { landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256 } } : {}),
+			// The ground, in two resolutions from the one archive. At the city view a single
+			// z12 screen is forty small range requests, and the map stays blank until the last
+			// of them lands; the coarse source answers the same screen with six. The fine tiles
+			// fade in once the camera is close enough to see a 10 m pixel as a pixel.
+			...(coast
+				? {
+						"landcover-coarse": { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 9, maxzoom: 10 },
+						landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 11, maxzoom: 13 },
+					}
+				: {}),
 			// The workspace never clusters: a town-scale screen names its areas, and shows homes
 			// only once they can be told apart. A reading page keeps the coast's honest clusters.
 			listings: { type: "geojson", data: listingsGeoJson(payload), cluster: !coast, clusterRadius: 46, clusterMaxZoom: 11 },
@@ -187,11 +201,19 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							// The real ground, under everything: jungle, sand, town, mangrove and
 							// water as WorldCover classified them. It replaces the old split of
 							// three hand-tinted greens, which painted over land nobody had
-							// surveyed — and painted the beach green with it.
+							// surveyed — and painted the beach green with it. This is the coarse
+							// pass: it paints the first frame, so the map is never an empty grid.
+							id: "landcover-coarse",
+							type: "raster",
+							source: "landcover-coarse",
+							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.2, 1, 14, 0], "raster-fade-duration": 0 },
+						},
+						{
+							// The same classification at full 10 m detail, from z12.
 							id: "landcover",
 							type: "raster",
 							source: "landcover",
-							paint: { "raster-opacity": 1, "raster-fade-duration": 0 },
+							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 11.6, 0, 12.35, 1], "raster-fade-duration": 0 },
 						},
 					]
 				: []),
@@ -199,16 +221,20 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			...(coast
 				? [
 						{
-							// The town's built extent, from OSM's own landuse polygons: shade, not
-							// paint, so the beach and the water keep their edges. It hands over to
-							// the volumes at z15, where a footprint can carry the job.
+							// The town's built extent, from OSM's own landuse polygons. Warm and
+							// solid enough to read as a settlement from 12 km, then fading as the
+							// real roofs take over: a wash at this scale is the only honest way to
+							// show a town whose houses are a tenth of a pixel each.
 							id: "urban",
 							type: "fill",
 							source: "basemap",
 							"source-layer": "landuse",
 							filter: ["in", ["get", "kind"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
 							maxzoom: 15,
-							paint: { "fill-color": COAST.urban },
+							paint: {
+								"fill-color": COAST.fabric,
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.08, 12.4, 0.18, 13.4, 0.16, 14.4, 0.10, 15, 0],
+							},
 						},
 					]
 				: []),
@@ -288,21 +314,6 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			...(coast
 				? [
 						{
-							// At city scale the roofs are a few hundredths of a pixel each and their own
-							// tones average out to grey. A warm wash under them keeps the settlement on the
-							// warm side of the jungle, so the town reads as a town and not as a grey smudge,
-							// and it is gone by 14.2, before anyone can see it as a tint.
-							id: "buildings-warm",
-							type: "fill",
-							source: "heights",
-							"source-layer": "buildings",
-							minzoom: 12,
-							paint: {
-								"fill-color": "#d9ab88",
-								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.16, 12.4, 0.34, 13.4, 0.26, 14.2, 0],
-							},
-						},
-						{
 							// A town from above is read by its shadows as much as its roofs. At the scale
 							// where a footprint is a pixel or two, a translated copy of the same footprints
 							// gives every block a lit side and a shaded side, and the town reads as built
@@ -316,8 +327,8 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							minzoom: 12,
 							paint: {
 								"fill-color": COAST.ink,
-								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.06, 12.6, 0.10, 13.6, 0.15, 15.2, 0.17, 16.4, 0.12, 17.4, 0.05],
-								"fill-translate": [-4, -3],
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.10, 12.6, 0.17, 13.6, 0.21, 15.2, 0.18, 16.4, 0.12, 17.4, 0.05],
+								"fill-translate": [-5, -4],
 							},
 						},
 						{
@@ -332,7 +343,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							minzoom: 12.2,
 							paint: {
 								"fill-color": roofColor,
-								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.3, 12.6, 0.62, 13.4, 0.9, 14.6, 0],
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 12.6, 0.82, 13.4, 0.94, 14.6, 0],
 							},
 						},
 						{
@@ -854,7 +865,11 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		}
 	};
 
-	map.on("load", () => {
+	// The map is ready when its *style* is. Waiting for `load` means waiting for every tile in
+	// the first viewport, and on a cold visit that is forty range requests for the ground
+	// raster alone: the still used to hold the map back for ten seconds or more. The first
+	// frame is enough to reveal it, and the tiles fill in over it.
+	const ready = () => {
 		// The dot matrix is the reading pages' texture. A tool shows the ground plain, with
 		// water, vegetation and settlement at full strength instead of a uniform veil.
 		if (payload.variant !== "coast") {
@@ -873,12 +888,6 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 
 		frame();
 		markSelected();
-		root.classList.add("is-live");
-		root.dataset.atlasLive = "1";
-		// A discovery selection may have been made while the map was still a still; the page
-		// re-sends it now that there is a camera to move.
-		root.dispatchEvent(new CustomEvent("atlas:map-live"));
-		requestAnimationFrame(() => map.resize());
 
 		(window as any).__atlasMap = {
 			mode: payload.mode,
@@ -895,7 +904,40 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			moving: () => map.isMoving(),
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
-	});
+	};
+	if (map.isStyleLoaded()) ready();
+	else map.once("style.load", ready);
+
+	// The still holds until there is ground to replace it with. `style.load` fires before a
+	// single tile is requested, so revealing there would trade a designed still for an empty
+	// canvas; waiting for the whole map (`load`) waits for every tile in the viewport, which on
+	// a cold visit is ten seconds. The basemap's own first load is the honest moment: the
+	// ground, the water, the roads and the labels are drawn, and the rest fills in over it.
+	const reveal = () => {
+		if (root.classList.contains("is-live")) return;
+		root.classList.add("is-live");
+		root.dataset.atlasLive = "1";
+		// A discovery selection may have been made while the map was still a still; the page
+		// re-sends it now that there is a camera to move.
+		root.dispatchEvent(new CustomEvent("atlas:map-live"));
+		requestAnimationFrame(() => map.resize());
+	};
+	let revealed = false;
+	const show = () => {
+		if (revealed) return;
+		revealed = true;
+		clearTimeout(hold);
+		reveal();
+	};
+	// A cap keeps one slow tile from holding the still at all.
+	const hold = setTimeout(show, 3500);
+	const onData = (event: any) => {
+		if (event.sourceId !== "basemap" || !event.isSourceLoaded) return;
+		map.off("data", onData);
+		requestAnimationFrame(() => requestAnimationFrame(show));
+	};
+	map.on("data", onData);
+	if (map.isSourceLoaded("basemap")) onData({ sourceId: "basemap", isSourceLoaded: true });
 	map.on("render", () => { (window as any).__atlasRenders = ((window as any).__atlasRenders ?? 0) + 1; });
 
 	// The workspace: an instrument, not a reading page. The map keeps its gestures, the page's
@@ -1136,8 +1178,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			map.setPaintProperty("listing-dot", "circle-stroke-width", ["case", chosen, 1.8, ["==", ["get", "near"], 1], 1.4, 1]);
 			map.setPaintProperty("listing-halo", "circle-opacity", ["case", chosen, 0.3, 0.12]);
 		};
-		if (map.loaded()) soften();
-		else map.once("load", soften);
+		if (map.isStyleLoaded()) soften();
+		else map.once("style.load", soften);
 		const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 		// Cinematic, not a ride: one continuous ease between two honest framings. The
 		// transition's character is the small pitch/bearing difference between levels, never
@@ -1407,10 +1449,17 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		document.addEventListener("astro:before-swap", () => map.remove(), { once: true });
 	}
 
-	// The page fades the still out only when there is a frame to replace it with.
+	// The page fades the still out when the live map has taken over (`is-live`: the basemap's
+	// first load, or the cap above), not when the last tile lands.
 	await new Promise<void>((resolve) => {
-		if (map.loaded()) resolve();
-		else map.once("load", () => resolve());
+		if (root.classList.contains("is-live")) return resolve();
+		const observer = new MutationObserver(() => {
+			if (!root.classList.contains("is-live")) return;
+			observer.disconnect();
+			resolve();
+		});
+		observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+		setTimeout(() => { observer.disconnect(); resolve(); }, 5000);
 	});
 }
 

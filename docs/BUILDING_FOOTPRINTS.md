@@ -94,5 +94,5 @@ node front/scripts/atlas-map/manifest.mjs --write --assets /home/admin/hp-atlas/
 ```
 
 The set in production carries the roofs, the land-cover ground (`LAND_COVER.md`) and this
-archive: `dbdead4fd1d4`. Anything that changes the tiles changes that hash, so a page can never
+archive: `a07d87a4219a`. Anything that changes the tiles changes that hash, so a page can never
 mix an old style with new heights or the reverse.

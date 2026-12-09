@@ -22,6 +22,11 @@ Classes kept as colour: tree cover, shrubland, grassland, cropland, built-up, ba
 (sand), water, herbaceous wetland, mangroves. Snow and moss never occur in the corridor and
 fall back to tree.
 
+**Built-up is warm clay (`214, 176, 146`), not near-white.** It used to be `230, 223, 206`,
+which made every settlement a pale grey patch indistinguishable from sand at city scale — the
+user's "the bird view shows nothing". The class is the same; only its colour changed. With it,
+the town reads as a town from 12 km before a single roof is drawn.
+
 Water is painted rather than left transparent, in the same colour as the vector water layer:
 WorldCover fills lagoons and cenotes OSM has not mapped, so a lagoon is water whether or not
 anyone drew it.
@@ -41,6 +46,11 @@ Above z13 the raster is overzoomed (z16 is 8×), which reads as a soft ground un
 roads and pins — deliberately, because the alternative is a 40 MB archive of ground nobody
 looks at directly.
 
+The style reads the archive through **two sources**. `landcover-coarse` (z9-z10) is drawn at
+every zoom under the fine one, so the first frame has ground within a couple of requests
+instead of waiting for the forty a z12 screen needs; `landcover` (z11-z13) fades in over it
+from 11.6 and is the ground from 12.35 up. Same file, same classes, two levels of detail.
+
 ## Rebuild
 
 ```sh
@@ -55,7 +65,8 @@ node /home/admin/hp-atlas-living/front/scripts/atlas-map/manifest.mjs --write --
 hash: the whole set is uploaded under the new hash and the front that names it is released
 after. A page must never mix an old style with a new ground.
 
-The set shipped with this layer is `e3187dd6069e`.
+The set shipped with this layer is `a07d87a4219a` (built-up recoloured; the coarse/fine split
+is a style change, not an archive change).
 
 ## Not covered
 
