@@ -18,6 +18,7 @@ import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { readProfile, createProfile, saveProfile } from "./profile";
 import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
+import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { connectorFor, type Connector } from "./site-connector";
@@ -1257,7 +1258,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const reply = await runLoop(turn, {
       label: "chat",
       messages,
-      tools: toolsFor(allowed, [RECORD_TOOL]),
+      tools: toolsFor(allowed, [RECORD_TOOL, LEDGER_TOOL]),
       allowed,
       maxRounds: CHAT_MAX_ROUNDS,
       editBlocks: turn.connector.provider === "emdash",
@@ -1265,6 +1266,8 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       // into this conversation: the next turn, the SEO lane and Editorial then work from the
       // owner's latest words.
       local: {
+        // The deeper half of "what happened": the ledger behind the snapshot, read on request.
+        ledger_read: (args: Record<string, unknown>) => readLedger(database, site.customer_id, args),
         record_update: async (args: Record<string, unknown>) => {
           const read = recordPatch(args);
           if ("error" in read) return `Refused: ${read.error}`;

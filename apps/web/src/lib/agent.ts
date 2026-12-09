@@ -73,7 +73,7 @@ export function recordMemory(profile: BusinessProfile | null): string {
 What this business is, from the owner's first conversation. This is your memory, not a summary you may rewrite:
 ${lines.join("\n")}
 
-These are the owner's own words: never contradict them, and never add a fact they did not give. When they correct one ("we're closed on Mondays now"), write it back with record_update before you answer, so every later turn, the writing and the SEO lane work from the corrected record.${missing}${noFacts}`;
+These are the owner's own words: never contradict them, and never add a fact they did not give. When they correct one ("we're closed on Mondays now"), write it back with record_update before you answer, so every later turn, the writing and the SEO lane work from the corrected record. Say what you saved, in their words — never invent a reason the system needed it.${missing}${noFacts}`;
 }
 
 /**
