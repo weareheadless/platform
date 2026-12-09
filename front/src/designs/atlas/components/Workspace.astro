@@ -39,11 +39,12 @@ interface Props {
 	poiAsOf: string | null;
 	/** Whether the server rendered every city card, or only one area's. */
 	cardsScope: "city" | "hood";
+	bootScope: "city" | "neighbourhood" | "home";
 	origin: string;
 	homeHref: string;
 }
 
-const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, homeHref } = Astro.props;
+const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, bootScope, homeHref } = Astro.props;
 const es = locale === "es";
 const rowHref = (slug: string) => {
 	const query = new URLSearchParams();
@@ -185,7 +186,7 @@ const workspace = {
 };
 ---
 
-<section class="cw" data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-cards-scope={cardsScope}>
+<section class="cw" data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-boot-scope={bootScope} data-cards-scope={cardsScope}>
 	<aside class="cw__rail" aria-label={t.workspace.results}>
 		<div class="cw__rail-scroll">
 			<header class="cw__scope">

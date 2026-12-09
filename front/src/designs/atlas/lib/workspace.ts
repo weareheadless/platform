@@ -29,6 +29,7 @@ import {
 	setCategories,
 	urlFor,
 	type PoiPoint,
+	type Scope,
 	type WorkspaceState,
 } from "./workspace-state";
 import { formatDistance, formatNumber, poiCategorySingular } from "./model";
@@ -176,7 +177,17 @@ export function initWorkspace() {
 		homes: data.cards.map((card) => card.slug),
 		homeHood: Object.fromEntries(data.cards.map((card) => [card.slug, card.hoodKey])),
 	};
-	let state: WorkspaceState = bootState(data.city, data.hood && hoods.has(data.hood) ? data.hood : null, root.dataset.dev || data.selected || null);
+	const bootScope = root.dataset.bootScope as Scope | undefined;
+	// An area page still carries the opening home so the page without JavaScript has a record
+	// to read. With JavaScript the area is the scope, and the same screen clicking its chip
+	// gives; only a URL that names a home keeps it, and then it opens that home.
+	const bootHome = bootScope === "neighbourhood" ? null : root.dataset.dev || data.selected || null;
+	let state: WorkspaceState = bootState(
+		data.city,
+		data.hood && hoods.has(data.hood) ? data.hood : null,
+		bootHome,
+		bootScope,
+	);
 
 	// A city change replaces the rail, the record and the URL, then mounts again. Everything a
 	// mount adds outside the DOM it owns must be removed first, or the second city would answer

@@ -48,6 +48,9 @@ assert.equal(scopeOf(s), "city", "the city is the empty scope");
 	assert.equal(boot.scope, "city", "a home in the record does not make the opening scope the home");
 	const areaBoot = bootState("tulum", "aldea zama", "casa");
 	assert.equal(areaBoot.scope, "neighbourhood", "a server-rendered area page opens at that area");
+	const homeBoot = bootState("tulum", "aldea zama", "casa", "home");
+	assert.equal(homeBoot.scope, "home", "a URL that names a home opens that home");
+	assert.equal(homeBoot.hood, "aldea zama", "the home's area stays the context behind it");
 }
 s = selectHood(s, "aldea zama");
 assert.equal(s.hood, "aldea zama");

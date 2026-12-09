@@ -499,3 +499,24 @@ verification.log                  the full six-script suite after Round 3
 ```
 
 The scale control is hidden only while the drawer is open at 1024; the attribution remains.
+
+## Round 3 addendum: what a URL means at boot
+
+A shared link now opens what it names. Three boot states, and the page and the controller agree
+on all of them:
+
+| URL | Scope | Record | Camera |
+|---|---|---|---|
+| `/explore?city=tulum` | city | the opening home | city frame (z12.4 / 44°) |
+| `/explore?city=tulum&hood=aldea+zama` | area | the area dossier | area box (z14.44 / 50°) |
+| `…&hood=aldea+zama&dev=muwan` | home | that home, back to its area | home (z16 / 50°) |
+
+The area page still server-renders the opening home, so the page without JavaScript has a
+record to read; with JavaScript the area scope clears it, which is the same screen clicking the
+area chip gives. `bootScope` is decided by the page (the URL), and `bootState` takes it as an
+argument instead of inferring it from the presence of an area.
+
+Why it mattered: before this, a home link copied from an area (`…&hood=…&dev=…`) reopened the
+area and hid the home; and an area link selected the area's opening home (capsule and
+`aria-current`) while the record showed the area. Both were real, both were the same missing
+piece: the URL named one thing and the page inferred another.

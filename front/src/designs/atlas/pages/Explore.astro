@@ -142,6 +142,7 @@ void townsWithListings;
 			poiAttribution={poiLayer?.attribution ?? null}
 			poiAsOf={poiLayer?.as_of ?? null}
 			cardsScope={hood ? "hood" : "city"}
+			bootScope={wanted ? "home" : hood ? "neighbourhood" : "city"}
 			origin={Astro.url.origin}
 			homeHref={homeHref}
 		/>

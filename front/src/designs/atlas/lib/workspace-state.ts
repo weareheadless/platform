@@ -75,13 +75,15 @@ export const emptyState = (city: string): WorkspaceState => ({
 /**
  * The state a page opens in. A server-rendered area page is already at that area; a home in
  * the record does not by itself zoom the camera to it, so the opening view stays the context.
+ * A URL that names a home explicitly is the exception: a shared link opens that home, the same
+ * state a click on it produces.
  */
-export function bootState(city: string, hood: string | null, home: string | null): WorkspaceState {
+export function bootState(city: string, hood: string | null, home: string | null, scope?: Scope): WorkspaceState {
 	return {
 		...emptyState(city),
 		hood,
 		home,
-		scope: hood ? "neighbourhood" : "city",
+		scope: scope ?? (hood ? "neighbourhood" : "city"),
 	};
 }
 
