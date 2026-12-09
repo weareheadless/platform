@@ -46,7 +46,10 @@ export const WIX_CAPABILITIES: WixCapabilities = {
 
 // --- The token -----------------------------------------------------------------------------
 
-/** Minted tokens, by client id, kept for the isolate's life and renewed a minute early. */
+/**
+ * Minted tokens, by API base and client id, kept for the isolate's life and renewed a minute
+ * early. The base is part of the key so a test stub's token is never reused against Wix.
+ */
 const tokens = new Map<string, { token: string; expiresAt: number }>();
 
 export class WixError extends Error {
@@ -63,10 +66,11 @@ export class WixError extends Error {
   }
 }
 
-async function token(credential: WixCredential): Promise<string> {
-  const cached = tokens.get(credential.clientId);
+async function token(credential: WixCredential, baseUrl: string): Promise<string> {
+  const cacheKey = `${baseUrl}|${credential.clientId}`;
+  const cached = tokens.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.token;
-  const response = await fetch(`${API}/oauth2/token`, {
+  const response = await fetch(`${baseUrl}/oauth2/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -81,25 +85,34 @@ async function token(credential: WixCredential): Promise<string> {
   const parsed = JSON.parse(text) as { access_token?: string; expires_in?: number };
   if (!parsed.access_token) throw new WixError("Wix returned no token", response.status, text.slice(0, 200));
   const ttl = Math.max(60, (parsed.expires_in ?? 14_400) - 60);
-  tokens.set(credential.clientId, { token: parsed.access_token, expiresAt: Date.now() + ttl * 1000 });
+  tokens.set(cacheKey, { token: parsed.access_token, expiresAt: Date.now() + ttl * 1000 });
   return parsed.access_token;
 }
 
-/** One Wix API call. The token is minted on demand; a 401 drops the cache and retries once. */
-export async function wixApi(credential: WixCredential, path: string, init: { method?: string; body?: unknown; search?: string; headers?: Record<string, string> } = {}): Promise<any> {
+/**
+ * One Wix API call against a named base. Production always uses `wixApi` below; the base is
+ * explicit so a client test can point the same credential flow at a local stub.
+ */
+export async function wixApiAt(
+  baseUrl: string,
+  credential: WixCredential,
+  path: string,
+  init: { method?: string; body?: unknown; search?: string; headers?: Record<string, string> } = {},
+): Promise<any> {
+  const base = baseUrl.replace(/\/$/, "");
   const run = async (): Promise<Response> => {
-    const url = new URL(`${API}${path}`);
+    const url = new URL(`${base}${path}`);
     if (init.search) url.search = init.search;
     return fetch(url, {
       method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-      headers: { authorization: await token(credential), "content-type": "application/json", ...init.headers },
+      headers: { authorization: await token(credential, base), "content-type": "application/json", ...init.headers },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(CALL_MS),
     });
   };
   let response = await run();
   if (response.status === 401) {
-    tokens.delete(credential.clientId);
+    tokens.delete(`${base}|${credential.clientId}`);
     response = await run();
   }
   const text = await response.text();
@@ -113,6 +126,15 @@ export async function wixApi(credential: WixCredential, path: string, init: { me
     throw new WixError(`${path} failed: ${response.status} ${text.slice(0, 240)}`, response.status, code);
   }
   return text ? JSON.parse(text) : {};
+}
+
+/** One Wix API call. The token is minted on demand; a 401 drops the cache and retries once. */
+export async function wixApi(
+  credential: WixCredential,
+  path: string,
+  init: { method?: string; body?: unknown; search?: string; headers?: Record<string, string> } = {},
+): Promise<any> {
+  return wixApiAt(API, credential, path, init);
 }
 
 // --- Reading the site ----------------------------------------------------------------------

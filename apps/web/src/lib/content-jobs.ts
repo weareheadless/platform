@@ -14,8 +14,9 @@
  * projected into the existing content ledger; delivery happens only for a publish-authorised
  * job whose frozen artifact was approved and assessed, through the destination adapter.
  *
- * The provider and Editorial clients are injected. This slice wires no real calls: with no
- * adapter registered a job holds at `destination_setup_required`, which is honest, not a mock.
+ * The provider and Editorial clients are injected, as is the destination adapter. The production
+ * wiring registers the real Wix Headless CMS adapter; a job whose destination is not a connected
+ * Wix project holds at `destination_setup_required`, which is honest, not a mock.
  */
 import { all, first } from "./db";
 import type { D1Database, D1Value } from "./d1";
@@ -45,6 +46,7 @@ import type { ContentJobMapping, MappingResult } from "./content-job-mapping";
 import { readContentJobMapping } from "./content-job-mapping";
 import { productionEditorialClient } from "./editorial-client";
 import { productionEvidenceProviderClient } from "./evidence-client";
+import { wixDestinationFor } from "./wix-content-destination";
 import { setting } from "./env";
 
 export { CONTENT_KINDS, type ContentKind } from "./content-destinations";
@@ -1597,24 +1599,20 @@ export async function sweepContentJobs(
 }
 
 /**
- * What this slice runs with.
+ * What the production path runs with.
  *
  * The clients are real HTTP clients, but each reads its own settings when a call is made. With
  * no `EVIDENCE_PROVIDER_URL`/`EVIDENCE_PROVIDER_TOKEN` or `EDITORIAL_URL`/`EDITORIAL_TOKEN`,
  * the call returns the same coded hold this layer has always returned and no request is made:
  * tests and local dev cannot accidentally start talking to a live service.
  *
- * The destination registry is still deliberately empty in this slice, so the production path
- * still stops at `destination_setup_required`. The provider and Editorial clients above are
- * ready for the destination adapter that replaces it.
+ * The destination registry is the real Wix Headless CMS adapter. It resolves only an authorised
+ * site reference this account owns and whose site row is a connected Wix project; anything else
+ * is null, so the job holds at `destination_setup_required` before any Wix call.
  */
 export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
   return {
-    destinationFor: async (customerId, target) => {
-      // The mapping check is real; the adapter registry is deliberately empty in this slice.
-      await destinationAuthorised(database, customerId, target.reference);
-      return null;
-    },
+    destinationFor: (customerId, target) => wixDestinationFor(database, customerId, target),
     mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),
     provider: productionEvidenceProviderClient(database, async () => {
       const baseUrl = (await setting("EVIDENCE_PROVIDER_URL"))?.replace(/\/$/, "") ?? "";
@@ -1650,9 +1648,21 @@ const REASON_COPY: Record<string, string> = {
   evidence_bad_response: "The research provider answered with an evidence set the platform could not read.",
   destination_schema_unsupported: "The destination does not support this content kind's fields.",
   destination_draft_unsupported: "This destination cannot hold a draft.",
+  destination_cannot_hold_draft: "This destination has no unpublished surface, so the entry was not written.",
   destination_publish_unsupported: "This destination cannot publish and read the result back.",
   destination_revision_conflict: "The page changed after the draft was made, so it was not overwritten.",
   destination_write_unsupported: "The destination refused this kind of write.",
+  destination_kind_unsupported: "This destination holds collection entries, not this content kind.",
+  destination_unknown_slot: "The entry names a field this destination does not have, so nothing was written.",
+  destination_readonly_slot: "The entry targets a read-only destination field, so nothing was written.",
+  destination_field_type: "A value does not fit the destination field's type, so nothing was written.",
+  destination_slots_unmapped: "The entry does not name the destination's own fields, so nothing was written.",
+  destination_required_slot_missing: "The entry leaves a field the destination requires empty, so nothing was written.",
+  destination_entry_missing: "The entry to update no longer exists in the destination.",
+  destination_auth: "Wix did not accept the credential for this site.",
+  destination_write_refused: "Wix refused the write.",
+  destination_unavailable: "The destination could not be read right now.",
+  destination_read_failed: "The entry was written, but the destination could not be read back.",
   owner_facts_missing: "Add your business details before this job can write.",
   owner_facts_unconfirmed: "Confirm your business details before this job can write.",
   evidence_empty: "There was no evidence to write from.",

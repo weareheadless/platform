@@ -6,9 +6,10 @@
  * job refuses a kind or a schema it does not support, and a write names the base revision it
  * expects so an owner's intervening edit is a coded conflict rather than an overwrite.
  *
- * No real Wix or EmDash adapter is wired in this slice. The interface is what a later connector
- * implements; `destinationAuthorised` is the one production piece that keeps a destination
- * reference inside the tenant that owns its mapping.
+ * The real Wix Headless CMS adapter lives in `wix-content-destination.ts`; this file stays the
+ * seam it implements, so a second CMS adds a file rather than a branch here.
+ * `destinationAuthorised` is the one production piece that keeps a destination reference inside
+ * the tenant that owns its mapping.
  */
 import type { D1Database } from "./d1";
 
@@ -43,6 +44,31 @@ export type DestinationTarget = {
   entryId: string | null;
   /** The revision the artifact was written against. Delivery refuses a different current value. */
   baseRevision: string | null;
+  /**
+   * The paired drafts collection, when the destination's externally issued mapping names one.
+   * Absent means "read it from the live collection's Draft Items plugin, if it has one".
+   */
+  draftsCollection?: string | null;
+  /**
+   * A BOOLEAN slot the site renders behind (for example `published`). When the mapping names one,
+   * a draft write sets it unpublished; when it names none, an unpublished delivery has no surface.
+   */
+  visibilitySlot?: string | null;
+};
+
+/** One real slot of a destination schema. A delivered field must name one of these. */
+export type DestinationSlot = {
+  slot: string;
+  type: string;
+  required: boolean;
+  readOnly: boolean;
+};
+
+/** What `resolve` read from the destination: the collection, its revision and its real slots. */
+export type DestinationSchema = {
+  schemaId: string;
+  schemaRevision: string | null;
+  slots: DestinationSlot[];
 };
 
 export type DestinationArtifact = {
@@ -52,6 +78,12 @@ export type DestinationArtifact = {
   locales: { locale: string; title: string; body: string }[];
   hash: string;
   /**
+   * The destination's own slots, in the destination's own names. When absent, the adapter may
+   * derive only the conventional title/body slots it actually finds in the schema; it never
+   * invents a slot name.
+   */
+  fields?: { slot: string; value: string }[];
+  /**
    * The evidence the artifact was written from, with its gaps intact. A destination may report
    * it; the platform does not let a gap change what was written.
    */
@@ -59,7 +91,13 @@ export type DestinationArtifact = {
 };
 
 export type DestinationResolve =
-  | { state: "ready"; capabilities: DestinationCapabilities; entry: { id: string; revision: string | null } | null }
+  | {
+      state: "ready";
+      capabilities: DestinationCapabilities;
+      entry: { id: string; revision: string | null } | null;
+      /** The schema the delivery must fit. Optional so older doubles still satisfy the seam. */
+      schema?: DestinationSchema;
+    }
   | { state: "setup_required"; code: string; detail?: string }
   | { state: "schema_unsupported"; code: string; detail?: string };
 

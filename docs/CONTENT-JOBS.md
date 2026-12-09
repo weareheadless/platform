@@ -173,16 +173,26 @@ no per-tenant token and no per-tenant enable flag.
 
 - `DestinationAdapter` declares `draft`, `update`, `publish`, `readback`, `revalidate`, `rollback`
   and is expected to reject an unsupported schema and a stale base revision.
-- Implemented doubles only: `CmsDestination` (create, update, publish, read-back, revision
-  conflict) and `UnsupportedDestination` (needs setup). No real adapter is registered.
+- The real adapter is `apps/web/src/lib/wix-content-destination.ts` (`wix-headless-cms`), with its
+  HTTP calls in `apps/web/src/lib/wix-data-client.ts`. It reads the collection's schema, refuses a
+  required slot a text entry cannot fill, writes Draft Items / legacy-publish / plain collections,
+  and treats a changed `_updatedDate` as a conflict. `defaultContentJobDeps` registers it; a
+  destination that is not a connected Wix project still holds at `destination_setup_required`.
+- `CmsDestination` and `UnsupportedDestination` remain as test doubles. Their tests use a local
+  127.0.0.1 CMS stub; no request leaves the machine.
 
 ## What is deliberately not done
 
 - No real Wix, EmDash, Editorial, evidence-provider or model call is made by the tests: the
   client tests use a local 127.0.0.1 stub that answers recorded bodies. No live service is
   contacted, and no production write or publish exists.
-- No real destination adapter is registered, so a production run still stops at
-  `destination_setup_required`. Editorial's `publish`/`approve` are not reachable from the client.
+- The per-destination `draftsCollection`/`visibilitySlot` mapping is accepted on
+  `DestinationTarget`, but this repository stores neither yet; issuing it is an external setup
+  step. A collection's Draft Items pair is read from its live plugin. Editorial's
+  `publish`/`approve` are not reachable from the client.
+- The artifact carries generic title/body text unless it names the destination's slots in
+  `fields`; the adapter never invents a slot name. A collection that requires another slot (such as
+  `slug`) needs that slot named by the artifact.
 - No cron trigger in `wrangler.jsonc`; no queue configuration added. `scheduled()` is present but
   inert until approved.
 - No production schedule activation, deployment, publication or send.
@@ -199,6 +209,7 @@ npx vitest run tests/content-jobs.test.ts tests/content-job-schedule.test.ts \
   tests/content-job-routing.test.ts tests/content-job-queue.test.ts tests/content-jobs-page.test.tsx
 npx vitest run tests/editorial-client.test.ts tests/evidence-client.test.ts \
   tests/content-job-mapping.test.ts tests/content-job-real-clients.test.ts
+npx vitest run tests/wix-content-destination.test.ts
 ```
 
 The executor tests run against the real migrations in an in-memory SQLite database
