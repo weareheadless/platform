@@ -41,6 +41,12 @@
 					paint: { "fill-color": ground.vegetation, "fill-opacity": 1 },
 				},
 				{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": ground.beach, "fill-opacity": 1 } },
+				{
+					id: "urban", type: "fill", source: "basemap", "source-layer": "landuse",
+					filter: ["in", ["get", "kind"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
+					maxzoom: 15,
+					paint: { "fill-color": ground.urban, "fill-opacity": 1 },
+				},
 				{ id: "ground-tint", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": ground.tintLand, "fill-opacity": ground.tintOpacity } },
 				{ id: "water", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": ground.water, "fill-opacity": 1 } },
 				{ id: "water-tint", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": ground.tintWater, "fill-opacity": ground.tintOpacity } },
@@ -66,19 +72,35 @@
 					paint: { "line-color": ground.coast, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
 				},
 				{
+					id: "road-casing-path", type: "line", source: "basemap", "source-layer": "roads",
+					filter: ["==", ["get", "kind"], "path"], minzoom: 12.5,
+					paint: { "line-color": ground.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1.5] },
+				},
+				{
 					id: "roads-path", type: "line", source: "basemap", "source-layer": "roads",
 					filter: ["==", ["get", "kind"], "path"], minzoom: 12.5,
 					paint: { "line-color": ground.road, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.3, 16, 0.7] },
 				},
 				{
+					// A casing under each carriageway: what makes a road read as a road.
+					id: "road-casing-minor", type: "line", source: "basemap", "source-layer": "roads",
+					filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
+					paint: { "line-color": ground.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.0, 16, 3.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
+				},
+				{
 					id: "roads-minor", type: "line", source: "basemap", "source-layer": "roads",
 					filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
-					paint: { "line-color": ground.road, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.6, 16, 1.1] },
+					paint: { "line-color": ground.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.1, 16, 2.0], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
+				},
+				{
+					id: "road-casing-major", type: "line", source: "basemap", "source-layer": "roads",
+					filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
+					paint: { "line-color": ground.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.4, 11, 2.6, 16, 5.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
 				},
 				{
 					id: "roads-major", type: "line", source: "basemap", "source-layer": "roads",
 					filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-					paint: { "line-color": ground.road, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
+					paint: { "line-color": ground.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 1.6, 16, 3.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
 				},
 				{
 					id: "heights-line", type: "line", source: "heights", "source-layer": "buildings", minzoom: 13.6,

@@ -42,9 +42,20 @@ type MapPayload = {
 const PALETTE = {
 	ivory: "#f6f1e7",
 	earth: "#f4ecdd",
+	// `vegetation` is the dot field's own ground colour; the three greens below are the split
+	// the reading pages draw under that field. Keeping both is deliberate: the dot tile is a
+	// picture of the ground, not a wash over it.
 	vegetation: "#cfe0c2",
+	vegDark: "#7f9c72",
+	vegMid: "#a9c08d",
+	vegPark: "#c2d5a5",
 	water: "#b9ded9",
 	beach: "#ecd9b8",
+	urban: "rgba(20,20,19,0.10)",
+	roadCasing: "rgba(110,86,60,0.38)",
+	roadMinor: "#cdb99b",
+	roadMajor: "#bfa37f",
+	edge: "rgba(115,90,65,0.34)",
 	ink: "#141413",
 	coral: "#d97757",
 };
@@ -58,9 +69,19 @@ const COAST = {
 	background: "#e7efea",
 	earth: "#e9efe5",
 	vegetation: "#b4cfb3",
+	vegDark: "#9dbfae",
+	vegMid: "#b4cfb3",
+	vegPark: "#c9dec8",
 	water: "#8ecbd0",
 	shallow: "#d3ece7",
 	beach: "#f0e2c4",
+	// The workspace's own ink, not the reading pages' warm brown: the same structure, the
+	// cooler argument. A tint is shade, so it stays under a tenth.
+	urban: "rgba(18,49,59,0.10)",
+	roadCasing: "rgba(18,49,59,0.12)",
+	roadMinor: "rgba(18,49,59,0.24)",
+	roadMajor: "rgba(18,49,59,0.32)",
+	edge: "rgba(18,49,59,0.30)",
 	ink: "#12313b",
 	coral: "#e0644a",
 };
@@ -112,6 +133,46 @@ function dotPattern(background: string, dot: string, size: number, radius: numbe
 	return context.getImageData(0, 0, size, size);
 }
 
+/**
+ * The canopy tile: the ground's own green, spotted with a deeper one, so jungle is canopy
+ * rather than a flat polygon. Like the dot fields it is a picture of the ground rather than a
+ * wash over it, so a fill-pattern can carry it alone. The scatter is fixed arithmetic, never
+ * `Math.random()`: a plate is compared by the hash of its pixels, and even a still must land
+ * on the same dots twice. The tile wraps, so the pattern has no seam.
+ */
+function canopyPattern(background: string, dot: string): ImageData {
+	const size = 64;
+	const canvas = document.createElement("canvas");
+	canvas.width = size;
+	canvas.height = size;
+	const context = canvas.getContext("2d")!;
+	context.fillStyle = background;
+	context.fillRect(0, 0, size, size);
+	context.fillStyle = dot;
+	// A xorshift with a fixed seed: random-looking, and the same dots on every render.
+	let seed = 0x9e3779b9;
+	const next = () => {
+		seed ^= seed << 13;
+		seed ^= seed >>> 17;
+		seed ^= seed << 5;
+		seed >>>= 0;
+		return seed / 4294967296;
+	};
+	for (let i = 0; i < 90; i += 1) {
+		const x = next() * size;
+		const y = next() * size;
+		const radius = 1 + next() * 0.8;
+		for (const ox of [-size, 0, size]) {
+			for (const oy of [-size, 0, size]) {
+				context.beginPath();
+				context.arc(x + ox, y + oy, radius, 0, Math.PI * 2);
+				context.fill();
+			}
+		}
+	}
+	return context.getImageData(0, 0, size, size);
+}
+
 function styleFor(payload: MapPayload, phone: boolean) {
 	const mono = ["costa-mono"];
 	const coast = payload.variant === "coast";
@@ -124,7 +185,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		// A warm, low sun on the volumes: the buildings read as ivory, never grey. The
 		// workspace wants a lower sun and more contrast than the reading pages, because there
 		// the volumes are the point of the camera; `/` keeps the light it was proved with.
-		light: coast ? { anchor: "viewport", color: "#fff2dc", intensity: 0.55, position: [1.35, 198, 48] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
+		light: coast ? { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 30] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
 			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles` },
@@ -151,15 +212,65 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		layers: [
 			{ id: "bg", type: "background", paint: { "background-color": coast ? COAST.background : PALETTE.ivory } },
 			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": coast ? COAST.earth : PALETTE.earth } },
-			{
-				id: "vegetation",
-				type: "fill",
-				source: "basemap",
-				"source-layer": "landuse",
-				filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "park", "garden", "recreation_ground", "grassland", "grass", "golf_course", "wetland", "marsh", "swamp"]]],
-				paint: { "fill-color": coast ? COAST.vegetation : PALETTE.vegetation },
-			},
+			...(coast
+				? [
+						{
+							// Three greens instead of one wash: wood and scrub are canopy, grass is
+							// pasture, parks are open ground. The fills are painted with a canopy
+							// tile on load, so each colour is the tile's own ground.
+							id: "vegetation-dark",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "wetland", "marsh", "swamp"]]],
+							paint: { "fill-color": COAST.vegDark },
+						},
+						{
+							id: "vegetation-mid",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["grassland", "grass", "golf_course", "recreation_ground"]]],
+							paint: { "fill-color": COAST.vegMid },
+						},
+						{
+							id: "vegetation-park",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["park", "garden"]]],
+							paint: { "fill-color": COAST.vegPark },
+						},
+					]
+				: [
+						{
+							// The reading pages keep one vegetation fill under the editorial dot
+							// field: the dots are their texture, and a split would be hidden by it.
+							id: "vegetation",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "park", "garden", "recreation_ground", "grassland", "grass", "golf_course", "wetland", "marsh", "swamp"]]],
+							paint: { "fill-color": PALETTE.vegetation },
+						},
+					]),
 			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": coast ? COAST.beach : PALETTE.beach } },
+			...(coast
+				? [
+						{
+							// The town's built extent, from OSM's own landuse polygons: shade, not
+							// paint, so the beach and the water keep their edges. It hands over to
+							// the volumes at z15, where a footprint can carry the job.
+							id: "urban",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
+							maxzoom: 15,
+							paint: { "fill-color": COAST.urban },
+						},
+					]
+				: []),
 			{ id: "water", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": coast ? COAST.water : PALETTE.water } },
 			{
 				id: "shallow",
@@ -178,6 +289,21 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				paint: { "line-color": coast ? COAST.beach : PALETTE.beach, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8], "line-opacity": 0.9 },
 			},
 			{
+				// The line where the water meets the sand: the one thing that makes a pale
+				// shelf read as surf rather than as paint.
+				id: "surf",
+				type: "line",
+				source: "basemap",
+				"source-layer": "water",
+				filter: coastFilter,
+				paint: {
+					"line-color": "rgba(255,255,255,0.9)",
+					"line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5, 15, 5],
+					"line-blur": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 15, 3],
+					"line-opacity": 0.8,
+				},
+			},
+			{
 				id: "coast",
 				type: "line",
 				source: "basemap",
@@ -186,12 +312,29 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : "rgba(20,20,19,0.55)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
 			},
 			{
+				// A road needs a casing to read as a road: a bare 1 px line is a hair.
+				id: "road-casing-minor",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
+				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.0, 16, 3.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
+			},
+			{
 				id: "roads-minor",
 				type: "line",
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
-				paint: { "line-color": coast ? "rgba(18,49,59,0.20)" : "rgba(20,20,19,0.14)", "line-width": coast ? ["interpolate", ["linear"], ["zoom"], 10, 0.5, 13, 0.9, 16, 1.6] : ["interpolate", ["linear"], ["zoom"], 10, 0.3, 13, 0.6, 16, 1.1] },
+				paint: { "line-color": coast ? COAST.roadMinor : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.1, 16, 2.0], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
+			},
+			{
+				id: "road-casing-major",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
+				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.4, 11, 2.6, 16, 5.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
 			},
 			{
 				id: "roads-major",
@@ -199,8 +342,22 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": coast ? "rgba(18,49,59,0.28)" : "rgba(20,20,19,0.14)", "line-width": coast ? ["interpolate", ["linear"], ["zoom"], 6, 0.6, 11, 1.2, 16, 2.4] : ["interpolate", ["linear"], ["zoom"], 6, 0.4, 11, 0.8, 16, 1.8] },
+				paint: { "line-color": coast ? COAST.roadMajor : PALETTE.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 1.6, 16, 3.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
 			},
+			...(coast
+				? [
+						{
+							// The footprint's silhouette, under the volume like the plate's heights-line:
+							// where the light does not separate a roof from its ground, the edge does.
+							id: "buildings-edge",
+							type: "line",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 14,
+							paint: { "line-color": COAST.edge, "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.35, 17, 0.7] },
+						},
+					]
+				: []),
 			{
 				// The one 3D layer: pale volumes where the catalogue is read, gone at the coast view.
 				// In the workspace they wait until the street is close enough to read: at a town's
@@ -212,7 +369,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				minzoom: coast ? 14 : 13.6,
 				paint: {
 					"fill-extrusion-color": coast
-						? ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffef9", 12, "#faf4e8", 60, "#e2d8c6", 160, "#cbbfa8"]
+						? ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffaf0", 12, "#f9edd6", 30, "#f0dcb9", 80, "#e0c69c"]
 						: ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
 					// The workspace draws volumes taller than measured, so a 5.6 m house is not a
 					// smear at the scale the camera settles on; it is an illustration of massing,
@@ -473,8 +630,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		],
 	};
 	if (phone) {
-		// A phone keeps the ground and the camera; the building volumes are the part dropped.
-		style.layers = style.layers.filter((layer: any) => layer.id !== "buildings");
+		// A phone keeps the ground and the camera; the volume layers are the part dropped. The
+		// built-extent fill stays: it is one polygon set, and it is what makes a town legible at
+		// a size where a footprint cannot be.
+		style.layers = style.layers.filter((layer: any) => layer.id !== "buildings" && layer.id !== "buildings-edge");
 	}
 	return style;
 }
@@ -698,6 +857,20 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
 			map.setPaintProperty("water", "fill-pattern", "dots-sea");
 			map.setPaintProperty("beach", "fill-pattern", "dots-beach");
+		} else {
+			// The canopy is the workspace's texture: a tile of each green with a deeper green
+			// spotted over it, so jungle is canopy and pasture is open ground. Opacity does the
+			// grading — dense wood, thinner grass, a park almost bare. The images are added here,
+			// in the load handler, because setStyle clears anything added earlier.
+			map.addImage("canopy-dark", canopyPattern(COAST.vegDark, "rgba(52,92,74,150)"));
+			map.addImage("canopy-mid", canopyPattern(COAST.vegMid, "rgba(52,92,74,105)"));
+			map.addImage("canopy-park", canopyPattern(COAST.vegPark, "rgba(52,92,74,70)"));
+			map.setPaintProperty("vegetation-dark", "fill-pattern", "canopy-dark");
+			map.setPaintProperty("vegetation-dark", "fill-opacity", 0.75);
+			map.setPaintProperty("vegetation-mid", "fill-pattern", "canopy-mid");
+			map.setPaintProperty("vegetation-mid", "fill-opacity", 0.38);
+			map.setPaintProperty("vegetation-park", "fill-pattern", "canopy-park");
+			map.setPaintProperty("vegetation-park", "fill-opacity", 0.3);
 		}
 
 		frame();
@@ -711,7 +884,10 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		(window as any).__atlasMap = {
 			mode: payload.mode,
 			layers: map.getStyle().layers.map((layer: any) => layer.id),
-			patterns: ["dots-land", "dots-sea", "dots-jungle", "dots-beach"].every((name) => Boolean(map.getImage(name))),
+			patterns: (payload.variant === "coast"
+				? ["canopy-dark", "canopy-mid", "canopy-park"]
+				: ["dots-land", "dots-sea", "dots-jungle", "dots-beach"]
+			).every((name) => Boolean(map.getImage(name))),
 			liveAt: Math.round(performance.now()),
 			explorer: Boolean(payload.explorer),
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),

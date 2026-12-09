@@ -30,8 +30,14 @@ export type SkyGround = {
 	bg: string;
 	earth: string;
 	vegetation: string;
+	/** Three greens for the workspace's split: canopy, pasture, park. */
+	vegDark: string;
+	vegMid: string;
+	vegPark: string;
 	water: string;
 	beach: string;
+	/** The town's built extent: a tint, so the beach and the water keep their edges. */
+	urban: string;
 	earthDot: string;
 	vegetationDot: string;
 	waterDot: string;
@@ -43,6 +49,9 @@ export type SkyGround = {
 	labelHalo: string;
 	coast: string;
 	road: string;
+	roadCasing: string;
+	roadMinor: string;
+	roadMajor: string;
 	edge: string;
 	poiStroke: string;
 	tintLand: string;
@@ -144,11 +153,14 @@ const PALETTES: Record<SkyState, Palette> = {
 	day: {
 		light: { color: "#fff6ea", intensity: 0.4 },
 		ground: {
-			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
+			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2",
+			vegDark: "#7f9c72", vegMid: "#a9c08d", vegPark: "#c2d5a5",
+			water: "#b9ded9", beach: "#ecd9b8", urban: "rgba(20,20,19,0.10)",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
 			shallow: "#d8efea", sand: "#ecd9b8", surf: "rgba(255,255,255,0.85)",
-			label: "rgba(20,20,19,0.6)", labelHalo: "#f6f1e7", coast: "rgba(20,20,19,0.55)", road: "rgba(20,20,19,0.14)",
-			edge: "rgba(20,20,19,0.3)", poiStroke: "#f6f1e7",
+			label: "rgba(20,20,19,0.6)", labelHalo: "#f6f1e7", coast: "rgba(20,20,19,0.55)",
+			road: "rgba(20,20,19,0.14)", roadCasing: "rgba(110,86,60,0.38)", roadMinor: "#cdb99b", roadMajor: "#bfa37f",
+			edge: "rgba(115,90,65,0.34)", poiStroke: "#f6f1e7",
 			tintLand: "#e8c9a0", tintWater: "#9fc9c4", tintOpacity: 0,
 			fog: "#f6f1e7", fogSoft: "rgba(246,241,231,0.5)", dots: "rgba(20,20,19,0.24)", walls: WALLS_DAY,
 		},
@@ -158,11 +170,14 @@ const PALETTES: Record<SkyState, Palette> = {
 	midday: {
 		light: { color: "#fffaf2", intensity: 0.42 },
 		ground: {
-			bg: "#faf6ee", earth: "#f8f1e3", vegetation: "#d4e3c8", water: "#c3e5df", beach: "#f0dfc2",
+			bg: "#faf6ee", earth: "#f8f1e3", vegetation: "#d4e3c8",
+			vegDark: "#84a178", vegMid: "#aec593", vegPark: "#c7d9aa",
+			water: "#c3e5df", beach: "#f0dfc2", urban: "rgba(20,20,19,0.09)",
 			earthDot: "#cdc1aa", vegetationDot: "#91b07b", waterDot: "#74b9b2", beachDot: "#cdab72",
 			shallow: "#ddf3ee", sand: "#f0dfc2", surf: "rgba(255,255,255,0.9)",
-			label: "rgba(20,20,19,0.6)", labelHalo: "#faf6ee", coast: "rgba(20,20,19,0.55)", road: "rgba(20,20,19,0.14)",
-			edge: "rgba(20,20,19,0.3)", poiStroke: "#faf6ee",
+			label: "rgba(20,20,19,0.6)", labelHalo: "#faf6ee", coast: "rgba(20,20,19,0.55)",
+			road: "rgba(20,20,19,0.14)", roadCasing: "rgba(110,86,60,0.34)", roadMinor: "#d2bea2", roadMajor: "#c4a986",
+			edge: "rgba(115,90,65,0.32)", poiStroke: "#faf6ee",
 			tintLand: "#ead0aa", tintWater: "#a6cec8", tintOpacity: 0,
 			fog: "#faf6ee", fogSoft: "rgba(250,246,238,0.5)", dots: "rgba(20,20,19,0.22)", walls: WALLS_DAY,
 		},
@@ -174,11 +189,14 @@ const PALETTES: Record<SkyState, Palette> = {
 		// thin haze in the fog. The walls stay the day ivory.
 		light: { color: "#fff1e4", intensity: 0.30 },
 		ground: {
-			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
+			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2",
+			vegDark: "#7f9c72", vegMid: "#a9c08d", vegPark: "#c2d5a5",
+			water: "#b9ded9", beach: "#ecd9b8", urban: "rgba(20,20,19,0.10)",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
 			shallow: "#d8efea", sand: "#ecd9b8", surf: "rgba(255,255,255,0.85)",
-			label: "rgba(20,20,19,0.6)", labelHalo: "#f6f1e7", coast: "rgba(20,20,19,0.55)", road: "rgba(20,20,19,0.14)",
-			edge: "rgba(20,20,19,0.3)", poiStroke: "#f6f1e7",
+			label: "rgba(20,20,19,0.6)", labelHalo: "#f6f1e7", coast: "rgba(20,20,19,0.55)",
+			road: "rgba(20,20,19,0.14)", roadCasing: "rgba(110,86,60,0.38)", roadMinor: "#cdb99b", roadMajor: "#bfa37f",
+			edge: "rgba(115,90,65,0.34)", poiStroke: "#f6f1e7",
 			tintLand: "#e8c9a8", tintWater: "#e3c9bc", tintOpacity: 0.12,
 			fog: "#f6e6d8", fogSoft: "rgba(246,230,216,0.5)", dots: "rgba(20,20,19,0.24)", walls: WALLS_DAY,
 		},
@@ -189,11 +207,14 @@ const PALETTES: Record<SkyState, Palette> = {
 		// The same day fields with a 14% amber grade, a low amber light and a warm haze.
 		light: { color: "#ffe9d6", intensity: 0.30 },
 		ground: {
-			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2", water: "#b9ded9", beach: "#ecd9b8",
+			bg: "#f6f1e7", earth: "#f4ecdd", vegetation: "#cfe0c2",
+			vegDark: "#7f9c72", vegMid: "#a9c08d", vegPark: "#c2d5a5",
+			water: "#b9ded9", beach: "#ecd9b8", urban: "rgba(20,20,19,0.10)",
 			earthDot: "#c9bda6", vegetationDot: "#8aa874", waterDot: "#6fb3ac", beachDot: "#c9a86f",
 			shallow: "#d8efea", sand: "#ecd9b8", surf: "rgba(255,255,255,0.85)",
-			label: "rgba(20,20,19,0.6)", labelHalo: "#f6f1e7", coast: "rgba(20,20,19,0.55)", road: "rgba(20,20,19,0.14)",
-			edge: "rgba(20,20,19,0.3)", poiStroke: "#f6f1e7",
+			label: "rgba(20,20,19,0.6)", labelHalo: "#f6f1e7", coast: "rgba(20,20,19,0.55)",
+			road: "rgba(20,20,19,0.14)", roadCasing: "rgba(110,86,60,0.38)", roadMinor: "#cdb99b", roadMajor: "#bfa37f",
+			edge: "rgba(115,90,65,0.34)", poiStroke: "#f6f1e7",
 			tintLand: "#e8c39a", tintWater: "#e0c0a8", tintOpacity: 0.14,
 			fog: "#f3e0c8", fogSoft: "rgba(243,224,200,0.5)", dots: "rgba(20,20,19,0.24)", walls: WALLS_DAY,
 		},
@@ -203,10 +224,13 @@ const PALETTES: Record<SkyState, Palette> = {
 	night: {
 		light: { color: "#8fa6c8", intensity: 0.22 },
 		ground: {
-			bg: "#0b0f16", earth: "#18202c", vegetation: "#16232a", water: "#0d1a24", beach: "#242832",
+			bg: "#0b0f16", earth: "#18202c", vegetation: "#16232a",
+			vegDark: "#16232a", vegMid: "#1b2b2e", vegPark: "#213235",
+			water: "#0d1a24", beach: "#242832", urban: "rgba(246,241,231,0.05)",
 			earthDot: "#3a4658", vegetationDot: "#2f4a44", waterDot: "#2f6a70", beachDot: "#4a4a52",
 			shallow: "#1c3340", sand: "#2a2a32", surf: "rgba(246,241,231,0.25)",
-			label: "rgba(246,241,231,0.72)", labelHalo: "#0b0f16", coast: "rgba(246,241,231,0.45)", road: "rgba(246,241,231,0.12)",
+			label: "rgba(246,241,231,0.72)", labelHalo: "#0b0f16", coast: "rgba(246,241,231,0.45)",
+			road: "rgba(246,241,231,0.12)", roadCasing: "rgba(246,241,231,0.08)", roadMinor: "rgba(246,241,231,0.16)", roadMajor: "rgba(246,241,231,0.22)",
 			edge: "rgba(246,241,231,0.55)", poiStroke: "#0b0f16",
 			tintLand: "#0a1220", tintWater: "#061420", tintOpacity: 0.6,
 			fog: "#0b0f16", fogSoft: "rgba(11,15,22,0.55)", dots: "rgba(246,241,231,0.14)", walls: WALLS_NIGHT,
