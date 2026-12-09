@@ -87,7 +87,8 @@ describe("reversing a turn", () => {
     const siteRow = { id: "site-a", provider: "wix" } as unknown as Parameters<typeof revertWrites>[1];
     const reversed = await revertWrites(database, siteRow, [write.id], "owner", applied);
 
-    expect(reversed).toBe(1);
+    expect(reversed.count).toBe(1);
+    expect(reversed.reversed).toHaveLength(1);
     expect(applied).toHaveBeenCalledWith({ op: "update", collection: "SiteText", id: "row-1", data: { en: "Real estate" } }, siteRow, database);
     const ledger = sqlite.prepare("SELECT target, before_json, after_json, author FROM site_writes ORDER BY created_at").all() as {
       target: string;

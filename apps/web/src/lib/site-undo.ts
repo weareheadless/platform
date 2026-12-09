@@ -24,6 +24,7 @@ export type WriteRow = {
   after_json: string | null;
   published: number;
   created_at: string;
+  author?: string | null;
 };
 
 export type UndoStep =
@@ -108,8 +109,8 @@ async function applyTo(step: UndoStep, site: SiteRow, database: D1Database): Pro
 }
 
 /**
- * Put back what one turn changed. Returns how many writes were reversed (0 when the turn wrote
- * nothing, or only things this cannot reverse).
+ * Put back what one change wrote. Returns the writes it reversed (empty when there was nothing to
+ * reverse) and the ledger ids of the reversal itself, so a caller can offer "undo the undo".
  */
 export async function revertWrites(
   database: D1Database,
@@ -117,19 +118,22 @@ export async function revertWrites(
   ids: string[],
   author: string,
   apply: Apply = applyTo,
-): Promise<number> {
+): Promise<{ count: number; reversed: string[] }> {
   const rows = await readWrites(database, site.id, ids);
   const steps = undoPlan(rows);
   for (const step of steps) await apply(step, site, database);
   /* The undo is a write of its own: the same ledger, so the history reads as one story and the
      undo can be undone. */
+  const reversed: string[] = [];
   for (const row of rows) {
+    const id = crypto.randomUUID();
+    reversed.push(id);
     await database
       .prepare(
         "INSERT INTO site_writes (id, site_id, connector, kind, target, before_json, after_json, published, author, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
       )
       .bind(
-        crypto.randomUUID(),
+        id,
         site.id,
         "wix",
         row.kind,
@@ -143,7 +147,7 @@ export async function revertWrites(
       )
       .run();
   }
-  return steps.length;
+  return { count: steps.length, reversed };
 }
 
 /** The message's undo point, if it has one. */

@@ -335,7 +335,7 @@ export async function undoTurnAction(customerId: string, siteId: string, message
       const ids = await readUndoPoint(database, site.id, messageId);
       if (!ids.length) throw new Error("There is no saved version for that change");
       const reversed = await revertWrites(database, site, ids, author);
-      if (!reversed) throw new Error("That change cannot be undone from here");
+      if (!reversed.count) throw new Error("That change cannot be undone from here");
     }
     await database
       .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")

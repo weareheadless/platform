@@ -5,13 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 
 /**
- * The owner's site, at the centre of the screen — and when there is a proposed change, the
- * change itself.
+ * The owner's site at the centre of the screen — always as a preview, never as the live thing.
  *
- * A proposal is a sketch drawn on the page the site serves today, so the frame opens on it and
- * the address bar says "Preview" with the site's own host: the owner is never shown a proposed
- * page that looks like the live one. The Live/Preview switch is there to go back; when the turn
- * ends and the change has been released, the frame reloads the real page.
+ * This is the design window: it exists to show the site while it is being changed, so it does not
+ * pretend to be the live address. The bar says "Preview" over the site's own host, and opening the
+ * live site is its own link. When a change is waiting (a sketch, or words held for approval), the
+ * same window shows the change instead of the page.
  */
 export type PreviewFrame = { src: string; label: string };
 
@@ -32,13 +31,13 @@ export function SiteFrame({
   const [path, setPath] = useState("/");
   const [phone, setPhone] = useState(false);
   const [flash, setFlash] = useState(false);
-  const [mode, setMode] = useState<"live" | "preview">(preview ? "preview" : "live");
   const first = useRef(true);
   const origin = new URL(url).origin;
-  const showing = mode === "preview" && preview !== null;
+  const showing = preview !== null;
+  const host = url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
 
-  /* The sketch keeps the page the owner was last looking at, so switching to it does not throw
-     them back to the home page. */
+  /* The change keeps the page the owner was last looking at, so opening it does not throw them
+     back to the home page. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
       ? `${preview.src}?path=${encodeURIComponent(at)}`
@@ -61,54 +60,32 @@ export function SiteFrame({
     setFlash(true);
     const timer = setTimeout(() => setFlash(false), 2400);
     return () => clearTimeout(timer);
-    // A finished turn is the only thing that moves the frame on its own.
+    // A finished turn, or a new proposed change, is what moves the frame on its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, origin]);
-
-  /* A new proposal arrives with the turn's refresh; opening it is the point of the sketch. */
-  useEffect(() => {
-    if (!preview) return;
-    setMode("preview");
-    if (frame.current) frame.current.src = `${preview.src}?path=${encodeURIComponent(path)}`;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preview?.src]);
-
-  const turn = (next: "live" | "preview") => {
-    setMode(next);
-    if (frame.current) frame.current.src = srcFor(next === "preview" && preview !== null, path);
-  };
+  }, [version, origin, preview?.src]);
 
   return (
-    <div className="viewer" data-phone={phone ? "true" : undefined} data-preview={showing ? "true" : undefined}>
+    <div className="viewer" data-phone={phone ? "true" : undefined} data-preview="true">
       <div className="toolbar">
-        <span className="status" data-state={showing ? "preview" : working ? "working" : flash ? "fresh" : "live"}>
+        <span className="status" data-state={showing ? "preview" : flash ? "fresh" : working ? "working" : "preview"}>
           <span className="status-dot" aria-hidden="true" />
-          {showing ? "Preview · not live" : working ? "Updating" : flash ? "Just updated" : "Online"}
+          {showing ? "Preview · change not live" : working ? "Updating" : flash ? "Updated · preview" : "Preview"}
         </span>
-        {showing && preview ? (
-          <span className="address" data-preview="true" title="A sketch of the change. Your live site is unchanged.">
-            <b className="address-flag">Preview</b>
-            <span>
-              {preview.label}
-              {path}
-            </span>
+        <a
+          className="address"
+          data-preview="true"
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          title={showing ? "A preview of the change. Your live site is unchanged." : "A preview of your site. Open the live site in a new tab."}
+        >
+          <b className="address-flag">Preview</b>
+          <span>
+            {host}
+            {path}
           </span>
-        ) : (
-          <a className="address" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${url} in a new tab`}>
-            <span>{url.replace(/^https:\/\//, "")}</span>
-            <Icon name="external" size={14} />
-          </a>
-        )}
-        {preview ? (
-          <div className="seg" data-wide="true" role="group" aria-label="Live site or proposed change">
-            <button type="button" aria-pressed={!showing} onClick={() => turn("live")}>
-              Live
-            </button>
-            <button type="button" aria-pressed={showing} onClick={() => turn("preview")}>
-              Preview
-            </button>
-          </div>
-        ) : null}
+          <Icon name="external" size={14} />
+        </a>
         <div className="seg" role="group" aria-label="View as">
           <button type="button" aria-pressed={!phone} aria-label="Desktop preview" onClick={() => setPhone(false)} title="Desktop preview">
             <Icon name="desktop" size={16} />
@@ -121,7 +98,7 @@ export function SiteFrame({
       </div>
       <div className="bezel bezel-fill" data-flash={flash ? "true" : undefined}>
         <div className="bezel-core viewer-stage">
-          <iframe ref={frame} src={srcFor(showing, "/")} title={showing ? "The proposed change" : "Your website"} />
+          <iframe ref={frame} src={srcFor(showing, "/")} title={showing ? "Preview of the proposed change" : "Preview of your site"} />
           {working && !showing ? <div className="scan" aria-hidden="true" /> : null}
         </div>
       </div>

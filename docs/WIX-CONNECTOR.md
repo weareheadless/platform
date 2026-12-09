@@ -569,6 +569,19 @@ What is still not covered: the EmDash sites we host (their writes go through the
 `pageCopy: "write"`; the hold is a Wix branch today), and a source proposal has no status after its
 pull request is merged, so one older than two weeks is no longer offered in the frame.
 
+**The design window is a preview, and rollback has buttons (2026-12-09).** Two things the owner
+could not find. The editor frame no longer offers Live/Preview: it is always the preview, with the
+Preview flag over the site's own host and the live site as a link out — that is what the window is
+for, so it must not claim to be the live address, and a waiting change simply stays in it.
+
+And Undo was a quiet chip in the chat that only appeared when the last message carried an undo
+point, which the changes made before that list existed did not. `lib/site-history.ts` reads the
+ledger itself: the writes a turn made are grouped into one entry, only the fields the call sent are
+named, and each entry lists before -> after. `/c/<customer>/site/<site>/history` is the list, one
+**Roll back** per entry, and the editor toolbar carries **Undo last change** for the newest one. A
+reversal writes its own ledger rows and the chat gets a message whose undo point is that reversal,
+so a rollback can be rolled back.
+
 ## Sources
 
 Wix documentation (read 2026-12-08; `.md` variants of the same URLs):

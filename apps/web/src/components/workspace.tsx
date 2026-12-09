@@ -6,7 +6,9 @@ import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { latestProposal } from "@/lib/code-proposals";
+import { lastChange } from "@/lib/site-history";
 import { latestPending, pendingSketch } from "@/lib/site-pending";
+import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
 import { db } from "@/lib/db";
 import { readDomainPurchase, readOwnedDomain } from "@/lib/domain-purchase";
 import { refreshSiteDomain } from "@/lib/domain";
@@ -78,6 +80,9 @@ export async function Workspace({
   const preview = newest
     ? { src: `/c/${customerId}/preview/${newest.id}/frame`, label: `${site.url.replace(/^https?:\/\//, "")}` }
     : null;
+  /* The design window is always a preview; rollback sits beside it, with the history behind it.
+     The most recent change is offered as one click, whichever turn made it. */
+  const last = site.provider !== "emdash" ? await lastChange(database, site.id).catch(() => null) : null;
   // A connected site is somebody else's site: we did not provision it, its domain is theirs,
   // and there is no plan of ours to sell. The same screen, without the parts that would be
   // about hosting it.
@@ -93,9 +98,21 @@ export async function Workspace({
               working={working}
               preview={preview}
               actions={
-                <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
-                  Open site ↗
-                </a>
+                <div className="workspaceToolbarActions">
+                  {last ? (
+                    <form action={undoHistoryAction.bind(null, customerId, site.id, last.ids.join(","))}>
+                      <button className="workspaceToolbarButton" type="submit" title="Put back what the last change changed">
+                        Undo last change
+                      </button>
+                    </form>
+                  ) : null}
+                  <a className="workspaceToolbarButton" href={`/c/${customerId}/site/${site.id}/history`}>
+                    History
+                  </a>
+                  <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
+                    Live site ↗
+                  </a>
+                </div>
               }
             />
           }

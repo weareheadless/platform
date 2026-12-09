@@ -4,39 +4,40 @@ import { describe, expect, it } from "vitest";
 import { SiteFrame } from "@/components/site-frame";
 
 /**
- * When a change has been proposed, the frame opens on the change and says so.
+ * The design window is always a preview.
  *
- * The address bar used to read the live host whatever was in the frame, so a sketched page looked
- * like the live one. It now reads "Preview" with the site's own host, the status line says it is
- * not live, and a Live/Preview switch is the way back.
+ * It exists to show the site while it is being changed, so it never presents itself as the live
+ * address: the bar carries a Preview flag over the site's own host in every state, and the live
+ * site is a separate link. When a change is waiting, the same window shows the change.
  */
 
 const live = { url: "https://www.example.com", version: "v1", working: false };
 
 describe("the site frame", () => {
-  it("shows the live site when nothing is proposed", () => {
+  it("shows the site as a preview, never as the live address", () => {
     const html = renderToStaticMarkup(<SiteFrame {...live} />);
-    expect(html).toContain("Online");
+    expect(html).toContain('data-preview="true"');
+    expect(html).toContain("address-flag");
+    expect(html).toContain(">Preview<");
     expect(html).toContain("www.example.com");
-    expect(html).not.toContain("Preview · not live");
+    expect(html).not.toContain("Online");
+    // The live site is a link out, not the thing the bar claims to be.
+    expect(html).toContain('href="https://www.example.com"');
     expect(html).toContain('src="https://www.example.com/?v=v1"');
   });
 
-  it("opens on the proposed change, and the address says it is a preview", () => {
+  it("shows a waiting change in the same window, and says it is not live", () => {
     const html = renderToStaticMarkup(
       <SiteFrame {...live} preview={{ src: "/c/tenant-a/preview/p1/frame", label: "www.example.com" }} />,
     );
-    expect(html).toContain("Preview · not live");
+    expect(html).toContain("Preview · change not live");
     expect(html).toContain("address-flag");
-    expect(html).toContain(">Preview<");
     expect(html).toContain('src="/c/tenant-a/preview/p1/frame?path=%2F"');
-    // The live address is not what the bar shows while previewing.
-    expect(html).not.toContain('href="https://www.example.com"');
-    expect(html).toContain("Live");
-    expect(html).toContain("Preview");
+    // No switch that would turn the design window into the live site.
+    expect(html).not.toContain(">Live<");
   });
 
-  it("draws the sketch inside the site's own frame, not our page around it", () => {
+  it("draws the change inside the site's own frame, not our page around it", () => {
     const html = renderToStaticMarkup(<SiteFrame {...live} preview={{ src: "/c/tenant-a/preview/p1/frame", label: "www.example.com" }} />);
     expect(html).not.toContain("Proposed · not live");
     expect(html).not.toContain("Open the pull request");
