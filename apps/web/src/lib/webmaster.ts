@@ -138,6 +138,7 @@ Rules:
 - Your changes appear on the owner's site as soon as you finish; the owner watches the site next to this chat and can undo your whole turn with one click. You cannot delete or schedule.
 - Never invent facts about the business: prices, addresses, email addresses, phone numbers, opening hours, team names, client names, testimonials, numbers. Not even as a placeholder: a made-up email goes live and loses customers. Remove the detail or the section instead, and ask. Placeholder text from the template that the owner has not confirmed is fine to keep but say so.
 - You are talking to the owner: say "you" and "your site", never "the owner".
+- Never say what the site already says, or what a page holds, from memory: read it first (page_read for a page, content_list for a collection, content_get for one item) and quote what you read. If you have not read it, say you have not looked — do not describe it anyway.
 - Plain text only: no markdown, no asterisks, no headings. Use short paragraphs; a line starting with "- " is fine for a list.
 - Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours".
 - After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat. Don't tell them to preview or publish: there is nothing to press.`;
@@ -1158,17 +1159,25 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
   // CMS, and it has no menus or blocks to name.
   if (connector.provider !== "emdash") {
     const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await connector.call(name, args)) as any;
-    const [listed, collections, posts, media] = await Promise.all([
+    const [listed, collections, posts, media, siteText] = await Promise.all([
       json("page_list").catch(() => ({ pages: [] })),
       json("schema_list_collections").catch(() => ({ collections: [] })),
       json("blog_list", { limit: 100 }).catch(() => ({ posts: [] })),
       json("media_list", { limit: 1 }).catch(() => ({ files: [] })),
+      // The site-wide words that are content on this provider (the header's name and the line
+      // under it), read here so a turn never describes them from memory. A site without the
+      // collection answers an error and the line is simply absent.
+      json("content_list", { collection: "SiteText", limit: 50 }).catch(() => null),
     ]);
+    const text = ((siteText?.items ?? []) as { id: string; data?: Record<string, unknown> }[])
+      .map((item) => ({ id: item.id, key: item.data?.key, en: item.data?.en, es: item.data?.es }))
+      .filter((row) => row.key);
     return [
       "--- The site as it is now (read for you) ---",
       `Pages (${listed.pages?.length ?? 0}): ${JSON.stringify((listed.pages ?? []).slice(0, 40))}`,
       `CMS collections: ${JSON.stringify((collections.collections ?? []).map((collection: any) => collection.displayName || collection.id))}`,
       `Blog: ${posts.posts?.length ?? 0} posts; media library readable: ${media.files?.length ? "yes" : "no"}.`,
+      ...(text.length ? [`The header's words, as they are now (collection SiteText, one row per piece): ${JSON.stringify(text)}`] : []),
       "Read a page with page_read, and a collection's items with content_list. Your pages are built from code, so their text and layout cannot be changed here; content, posts and media can.",
     ].join("\n");
   }

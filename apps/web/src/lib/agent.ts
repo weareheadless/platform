@@ -53,10 +53,11 @@ export function recordMemory(profile: BusinessProfile | null): string {
     if (profile.facts.length) lines.push(`Facts the owner gave (the only ones you may use): ${profile.facts.join("; ")}`);
     if (profile.language) lines.push(`The language the owner writes in: ${profile.language}`);
   }
-  // A gap is not a fact about the business: it is something the owner has not told us yet, and
-  // the assistant asks for it rather than writing around it.
+  // A gap is not a fact about the business: it is something the owner has not told us yet. It is
+  // asked for only when the work at hand needs it — never as a closing question, which is what
+  // turned every turn into an interrogation while the request itself went unanswered.
   const missing = gaps.length
-    ? `\n\nYou do not yet know ${gapSentence(gaps)}. Ask for what is missing — one short question at a time, in the owner's language — and save each answer with record_update as soon as they give it. Never guess any of it, and never hold a whole answer back waiting for a better one.`
+    ? `\n\nYou do not yet know ${gapSentence(gaps)}. Ask for one of these only when the answer is needed to do what the owner just asked, one short question at a time, in the owner's language; save each answer with record_update as soon as they give it. Never close a turn with a question for the record, and never ask for something the request does not need: an incomplete record is normal, unanswered work is not.`
     : "";
   // Facts are optional for the owner but not for a writer: nothing may be stated that is not
   // here, so an empty list is an invitation, never a question the chat keeps asking.

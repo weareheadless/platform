@@ -76,6 +76,15 @@ describe("the record is the memory", () => {
     expect(memory).toMatch(/save each answer with record_update/i);
     expect(recordMemory(profile)).not.toMatch(/You do not yet know/);
   });
+
+  it("never turns a missing field into a closing question", () => {
+    /* The owner asked what the assistant could change and got a question back about their
+       buyers, every turn: the request went unanswered while the record filled. A gap is asked
+       for only when the work needs it, and never as the last line of a turn. */
+    const memory = recordMemory({ ...profile, services: [] });
+    expect(memory).toMatch(/Only when the answer is needed to do what the owner just asked/i);
+    expect(memory).toMatch(/Never close a turn with a question for the record/i);
+  });
 });
 
 describe("the intake conversation becomes the site's conversation", () => {
