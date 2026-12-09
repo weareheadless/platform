@@ -1,4 +1,4 @@
-# Phase 1 verification — 2026-12-09T14:27:34-05:00
+# Phase 1 verification — 2026-12-09T16:22:55-05:00
 
 $ node scripts/test-atlas-discovery-view.mjs  (attempt 1)
 discovery view: zoom for scale, hierarchy, clamps, reading line and boundary margins OK
@@ -8,20 +8,6 @@ $ node scripts/test-atlas-workspace-state.mjs  (attempt 1)
 workspace state: scope, stale answers, area summaries, ranking and labels OK
 exit=0
 
-$ node scripts/verify-atlas-workspace.mjs http://localhost:4336  (attempt 1)
-ok   en 1440: layout, selection, camera, panes, comparison, history
-ok   es 1440: layout, selection, camera, panes, comparison, history
-ok   camera: ten rapid choices, manual pan, recenter, overview, approach again
-ok   reduced motion: immediate camera, no flight, no drift
-ok   no WebGL: fallback stays useful, selection and record intact
-ok   missing coordinates: readable, no invented pin
-ok   city: one map across a switch (cozumel, 6561ms)
-ok   phone 390: band, sheet, scroll handoff
-ok   no-JS: catalogue and record are complete
-
-9 workspace checks passed
-exit=0
-
 $ node scripts/verify-atlas-discovery.mjs http://localhost:4336  (attempt 1)
 en 1440: stage, scroll sequence, close framing, labels, pin click, filter, history OK
 es 1440: stage, scroll sequence, close framing, labels, pin click, filter, history OK
@@ -29,6 +15,20 @@ en 390: stage, scroll sequence, close framing, labels, pin click, filter, histor
 es 390: stage, scroll sequence, close framing, labels, pin click, filter, history OK
 missing location: honest note, no pin, full page offered OK
 missing location, reduced motion and no-JS OK
+exit=0
+
+$ node scripts/verify-atlas-workspace.mjs http://localhost:4336  (attempt 1)
+ok   en 1440: layout, selection, camera, panes, comparison, history
+ok   es 1440: layout, selection, camera, panes, comparison, history
+ok   camera: ten rapid choices, manual pan, recenter, overview, approach again
+ok   reduced motion: immediate camera, no flight, no drift
+ok   no WebGL: fallback stays useful, selection and record intact
+ok   missing coordinates: readable, no invented pin
+ok   city: one map across a switch (cozumel, 3589ms)
+ok   phone 390: band, sheet, scroll handoff
+ok   no-JS: catalogue and record are complete
+
+9 workspace checks passed
 exit=0
 
 $ node scripts/verify-atlas-background.mjs http://localhost:4336  (attempt 1)

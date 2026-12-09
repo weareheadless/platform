@@ -1,0 +1,126 @@
+{
+  "label": "before",
+  "at": "2026-12-09T20:53:58.720Z",
+  "results": [
+    {
+      "name": "1440-area",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/explore?city=tulum&hood=aldea%20zama",
+      "home": null,
+      "camera": {
+        "zoom": 14.442,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.463797,
+          20.198267
+        ],
+        "canvas": {
+          "w": 1440,
+          "h": 932
+        }
+      },
+      "shot": "/home/admin/hp-atlas-living/docs/evidence/immersive-art-pass/before-1440-area.jpg",
+      "errors": []
+    },
+    {
+      "name": "1440-home",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/explore?city=tulum&hood=aldea%20zama",
+      "home": "the-curve",
+      "camera": {
+        "zoom": 16,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.460756,
+          20.198724
+        ],
+        "canvas": {
+          "w": 1440,
+          "h": 932
+        }
+      },
+      "shot": "/home/admin/hp-atlas-living/docs/evidence/immersive-art-pass/before-1440-home.jpg",
+      "errors": []
+    },
+    {
+      "name": "1024-area",
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "path": "/explore?city=tulum&hood=aldea%20zama",
+      "home": null,
+      "camera": {
+        "zoom": 14.26,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.463797,
+          20.198267
+        ],
+        "canvas": {
+          "w": 1024,
+          "h": 932
+        }
+      },
+      "shot": "/home/admin/hp-atlas-living/docs/evidence/immersive-art-pass/before-1024-area.jpg",
+      "errors": []
+    },
+    {
+      "name": "390-area",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/explore?city=tulum&hood=aldea%20zama",
+      "home": null,
+      "camera": {
+        "zoom": 13.321,
+        "pitch": 40,
+        "bearing": 0,
+        "center": [
+          -87.463797,
+          20.198267
+        ],
+        "canvas": {
+          "w": 390,
+          "h": 371
+        }
+      },
+      "shot": "/home/admin/hp-atlas-living/docs/evidence/immersive-art-pass/before-390-area.jpg",
+      "errors": []
+    },
+    {
+      "name": "1440-city",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/explore?city=tulum",
+      "home": null,
+      "camera": {
+        "zoom": 12.4,
+        "pitch": 44,
+        "bearing": 0,
+        "center": [
+          -87.46533,
+          20.197536
+        ],
+        "canvas": {
+          "w": 1440,
+          "h": 932
+        }
+      },
+      "shot": "/home/admin/hp-atlas-living/docs/evidence/immersive-art-pass/before-1440-city.jpg",
+      "errors": []
+    }
+  ]
+}

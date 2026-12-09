@@ -157,6 +157,42 @@
 		return context.getImageData(0, 0, size, size);
 	}
 
+	/**
+	 * The canopy tile: the vegetation class's own green with a staggered field of dark dots.
+	 * Fixed seed, so two renders of the same plate are pixel-identical.
+	 */
+	function canopyPattern(background, size) {
+		size = size || 64;
+		const canvas = document.createElement("canvas");
+		canvas.width = size;
+		canvas.height = size;
+		const context = canvas.getContext("2d");
+		context.fillStyle = background;
+		context.fillRect(0, 0, size, size);
+		context.fillStyle = "rgba(74,100,70,175)";
+		let seed = 0x1a2b3c4d;
+		const rand = () => {
+			seed ^= seed << 13;
+			seed ^= seed >>> 17;
+			seed ^= seed << 5;
+			return (seed >>> 0) / 0xffffffff;
+		};
+		// Fixed-seed scatter, not the woven grid: the plate and the live coast share it.
+		for (let i = 0; i < 90; i += 1) {
+			const cx = rand() * size;
+			const cy = rand() * size;
+			const radius = 0.8 + rand() * 1.0;
+			for (const ox of [-size, 0, size]) {
+				for (const oy of [-size, 0, size]) {
+					context.beginPath();
+					context.arc(cx + ox, cy + oy, radius, 0, Math.PI * 2);
+					context.fill();
+				}
+			}
+		}
+		return context.getImageData(0, 0, size, size);
+	}
+
 	/** The dot fields and the sky/fog, in the same order the live map applies them on load. */
 	function dress(map, sky, seaRadius) {
 		const ground = sky.ground;
@@ -164,8 +200,10 @@
 		map.addImage("dots-sea", dotPattern(ground.water, ground.waterDot, 8, seaRadius));
 		map.addImage("dots-jungle", dotPattern(ground.vegetation, ground.vegetationDot, 9, 1.0));
 		map.addImage("dots-beach", dotPattern(ground.beach, ground.beachDot, 6, 0.9));
+		map.addImage("canopy-veg", canopyPattern(ground.vegetation, 64));
 		map.setPaintProperty("earth", "fill-pattern", "dots-land");
-		map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
+		map.setPaintProperty("vegetation", "fill-pattern", "canopy-veg");
+		map.setPaintProperty("vegetation", "fill-opacity", 0.75);
 		map.setPaintProperty("water", "fill-pattern", "dots-sea");
 		map.setPaintProperty("beach", "fill-pattern", "dots-beach");
 		if (typeof map.setSky === "function") {
@@ -191,5 +229,5 @@
 		map.setLight({ anchor: "viewport", ...sky.light });
 	}
 
-	window.AtlasPlateStyle = { build, dress, dotPattern };
+	window.AtlasPlateStyle = { build, dress, dotPattern, canopyPattern };
 })();
