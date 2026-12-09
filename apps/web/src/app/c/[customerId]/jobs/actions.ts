@@ -50,6 +50,27 @@ export async function resumeContentJobAction(customerId: string, jobId: string):
 }
 
 /**
+ * Turn one schedule on or off from the list, without opening the job.
+ *
+ * The list may be an operator view (`customerId === "all"`), so the job's own customer is bound
+ * separately: the state change is always scoped to the owner of the job, and the page you came
+ * from is not. Pausing stops future slots; an execution already running is never cancelled here.
+ */
+export async function toggleContentJobScheduleAction(
+  listCustomerId: string,
+  ownerId: string,
+  jobId: string,
+  desired: "active" | "paused",
+): Promise<void> {
+  await requireAccess(listCustomerId);
+  if (desired !== "active" && desired !== "paused") redirect(`/c/${listCustomerId}/jobs?view=schedules`);
+  await setContentJobState(await db(), ownerId, jobId, desired);
+  revalidatePath(`/c/${listCustomerId}/jobs`);
+  revalidatePath(jobPath(ownerId, jobId));
+  redirect(`/c/${listCustomerId}/jobs?view=schedules`);
+}
+
+/**
  * Approval binds the artifact hash. Delivery then continues on the same execution; it does not
  * generate again, and a changed artifact invalidates the approval.
  */

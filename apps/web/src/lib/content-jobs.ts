@@ -416,6 +416,11 @@ export type ContentJobFilter = {
   customerId: string | null;
   contentKind?: ContentKind | null;
   state?: JobState | null;
+  /**
+   * Only jobs that carry a schedule. `manual` means "when someone runs it", which is not a
+   * schedule an owner turns on or off; the Schedules screen lists exactly the other two kinds.
+   */
+  scheduledOnly?: boolean;
 };
 
 function jobWhere(filter: ContentJobFilter): { sql: string; params: D1Value[] } {
@@ -424,6 +429,10 @@ function jobWhere(filter: ContentJobFilter): { sql: string; params: D1Value[] } 
   if (filter.customerId !== null) {
     params.push(filter.customerId);
     clauses.push(`j.customer_id = ?${params.length}`);
+  }
+  if (filter.scheduledOnly) {
+    // No bound value: the dialect is a fixed vocabulary, not caller input.
+    clauses.push("j.schedule_kind != 'manual'");
   }
   if (filter.contentKind) {
     params.push(filter.contentKind);

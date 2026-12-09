@@ -17,11 +17,13 @@ vi.mock("../src/app/c/[customerId]/jobs/actions", () => ({
   resumeContentJobAction: vi.fn(),
   approveContentJobArtifactAction: vi.fn(),
   reconcileContentJobDeliveryAction: vi.fn(),
+  toggleContentJobScheduleAction: vi.fn(),
 }));
 
 import JobsPage from "../src/app/c/[customerId]/jobs/page";
 import JobDetailPage from "../src/app/c/[customerId]/jobs/[jobId]/page";
-import { claimManualOccurrence, createContentJob, runContentJob } from "@/lib/content-jobs";
+import { claimManualOccurrence, createContentJob, runContentJob, setContentJobState } from "@/lib/content-jobs";
+import type { D1Database } from "@/lib/d1";
 import { CmsDestination, FakeEditorial, FakeProvider, depsFor, FIXED_NOW } from "./fixtures/content-jobs-fakes";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
@@ -84,5 +86,59 @@ describe("jobs screens", () => {
     expect(html).toContain("Executions");
     expect(html).toContain("destination needs setup");
     expect(html).not.toContain("stack");
+  });
+
+  it("lists the scheduled jobs with their cadence and a switch, and keeps manual jobs out", async () => {
+    const database = mocks.database as D1Database;
+    await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "article",
+        instruction: "Write a weekly article about the market",
+        subject: "Weekly market note",
+        destinationRef: "fixture-site",
+        locales: ["en"],
+        createdBy: "fixture-owner",
+        schedule: { kind: "recurring", timezone: "Europe/Madrid", cron: "0 9 * * 1" },
+      },
+      FIXED_NOW,
+    );
+    const html = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({ view: "schedules" }),
+    }));
+    expect(html).toContain("Schedules");
+    expect(html).toContain("Weekly market note");
+    expect(html).toContain("Monday at 09:00 (Europe/Madrid)");
+    // The switch is the point of the screen: one click turns the schedule off without opening it.
+    expect(html).toContain("Turn off");
+    // A manual job has no schedule to switch, so it is not listed here.
+    expect(html).not.toContain("Write an article about the winter menu");
+  });
+
+  it("offers to turn a paused schedule back on", async () => {
+    const database = mocks.database as D1Database;
+    const job = await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "newsletter",
+        instruction: "Send the weekly note",
+        subject: "Weekly note",
+        destinationRef: "fixture-site",
+        locales: ["en"],
+        createdBy: "fixture-owner",
+        schedule: { kind: "recurring", timezone: "Europe/Madrid", cron: "0 9 * * 5" },
+      },
+      FIXED_NOW,
+    );
+    await setContentJobState(database, "tenant-a", job.id, "paused");
+    const html = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({ view: "schedules" }),
+    }));
+    expect(html).toContain("Turn on");
+    expect(html).toContain("1 off");
   });
 });
