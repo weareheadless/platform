@@ -252,8 +252,25 @@ export async function wixCreate(credential: WixCredential, collection: string, d
   return { id: item.id, data: item.data ?? data };
 }
 
+/**
+ * The PATCH body Wix Data accepts for "change these fields, keep the rest".
+ *
+ * Wix's item patch is not a data payload: it takes one modification per field, each naming its
+ * action and carrying the new value inside that action's options. Sending `dataItem` here (the
+ * shape the insert call takes) is refused with "Validation failed", which is how every CMS
+ * update failed against the live API until the real body was tried (2026-12-09).
+ */
+export function fieldModifications(data: Record<string, unknown>): { fieldPath: string; action: "SET_FIELD"; setFieldOptions: { value: unknown } }[] {
+  return Object.entries(data).map(([fieldPath, value]) => ({ fieldPath, action: "SET_FIELD" as const, setFieldOptions: { value } }));
+}
+
 export async function wixUpdate(credential: WixCredential, collection: string, id: string, data: Record<string, unknown>): Promise<CmsItem> {
-  const payload = await wixApi(credential, `/wix-data/v2/items/${encodeURIComponent(id)}`, { method: "PATCH", body: { dataCollectionId: collection, dataItem: { id, data } } });
+  const modifications = fieldModifications(data);
+  if (!modifications.length) throw new WixError("Nothing to update: no fields were sent", 400);
+  const payload = await wixApi(credential, `/wix-data/v2/items/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: { dataCollectionId: collection, patch: { dataItemId: id, fieldModifications: modifications } },
+  });
   const item = payload.dataItem as { id: string; data?: Record<string, unknown> } | undefined;
   return { id: item?.id ?? id, data: item?.data ?? data };
 }

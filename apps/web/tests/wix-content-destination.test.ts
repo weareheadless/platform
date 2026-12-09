@@ -133,7 +133,19 @@ async function startCms(collections: StubCollection[], options: { forbidden?: st
 
     if (method === "PATCH" && pathname.startsWith("/wix-data/v2/items/")) {
       const id = decodeURIComponent(pathname.slice("/wix-data/v2/items/".length));
-      const data = { ...(body.dataItem?.data ?? {}), _updatedDate: nextDate() };
+      /* The live API's patch is a list of field modifications, not a data payload: an empty
+         `patch` is refused outright, and each entry names its action and puts the new value in
+         that action's options. A stub that accepted `dataItem` here let a broken client pass. */
+      const modifications = ((body as Record<string, any>).patch as Record<string, unknown> | undefined)?.fieldModifications;
+      if (!Array.isArray(modifications) || modifications.length === 0) {
+        return { status: 400, json: { message: "WDE0080: Validation failed", details: { validationError: { fieldViolations: [{ field: "patch.fieldModifications", description: "fieldModifications has size 0, expected 1 or more" }] } } } };
+      }
+      const data = { ...(store(collectionId).get(id) ?? {}) };
+      for (const modification of modifications as Record<string, any>[]) {
+        if (modification?.action !== "SET_FIELD") return { status: 400, json: { message: "WDE0080: Validation failed", details: { validationError: { fieldViolations: [{ field: "patch.fieldModifications[0].action", description: "action and the corresponding set_field_options field must be passed together" }] } } } };
+        data[String(modification.fieldPath)] = modification.setFieldOptions?.value;
+      }
+      data._updatedDate = nextDate();
       store(collectionId).set(id, data);
       return { json: { dataItem: { id, dataCollectionId: collectionId, data } } };
     }
@@ -404,6 +416,15 @@ describe("writing a collection entry", () => {
     const stored = cms.live("News", "entry-1")!;
     expect(stored.title).toBe("A winter menu");
     expect(stored.slug).toBe("winter-menu");
+
+    /* The update went out as Wix accepts it: one field modification per field, with the new
+       value in the action's options. A `dataItem` payload is refused by the live API, so a
+       client that regresses to one must fail here rather than look right. */
+    const patch = cms.writes().find((request) => request.method === "PATCH")!;
+    const modifications = (patch.body as any).patch.fieldModifications as { fieldPath: string; action: string; setFieldOptions: { value: unknown } }[];
+    expect(modifications.map((modification) => modification.fieldPath).sort()).toEqual(["body", "slug", "title"]);
+    expect(modifications.every((modification) => modification.action === "SET_FIELD")).toBe(true);
+    expect(modifications.find((modification) => modification.fieldPath === "title")!.setFieldOptions.value).toBe("A winter menu");
   });
 
   it("is a conflict, and writes nothing, when the item changed since the draft", async () => {

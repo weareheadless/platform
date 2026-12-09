@@ -7,11 +7,11 @@
  * a connected site's credential belongs to exactly one Wix project, which is what scopes the
  * data call.
  *
- * The shapes here are the ones the published reference and the read-only probe show:
- * `{ collection }` for a collection, `{ dataItem }` for an item, `data._updatedDate` as the only
- * per-item revision (serialised as `{"$date": "…"}`).
+ * The shapes here are the ones the published reference and the live API accept: `{ collection }`
+ * for a collection, `{ dataItem }` for an insert, `{ patch: { fieldModifications } }` for a
+ * partial update, `data._updatedDate` as the only per-item revision (serialised as `{"$date": "…"}`).
  */
-import { WixError, wixApiAt, type WixCredential } from "./connectors/wix-headless";
+import { WixError, fieldModifications, wixApiAt, type WixCredential } from "./connectors/wix-headless";
 
 const API = "https://www.wixapis.com";
 
@@ -158,9 +158,11 @@ export function wixDataClient(credential: WixCredential, options: { baseUrl?: st
     getItem: read,
     insertItem: insert,
     updateItem: async (collection, id, data) => {
+      const modifications = fieldModifications(data);
+      if (!modifications.length) throw new WixError("Nothing to update: no fields were sent", 400);
       const payload = await call(`/wix-data/v2/items/${encodeURIComponent(id)}`, {
         method: "PATCH",
-        body: { dataCollectionId: collection, dataItem: { id, data } },
+        body: { dataCollectionId: collection, patch: { dataItemId: id, fieldModifications: modifications } },
       });
       const item = itemOf(payload);
       // An update that returns no body is still the update we asked for; the caller keeps what
