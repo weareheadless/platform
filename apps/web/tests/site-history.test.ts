@@ -75,6 +75,26 @@ describe("the change history", () => {
     expect(entries[1]?.ids).toEqual([old]);
   });
 
+  it("names a change with the sentence the assistant said, not the field name", async () => {
+    const { database, sqlite } = world();
+    const id = write(sqlite, { at: "2026-12-09T21:37:16.100Z" });
+    sqlite
+      .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at, undo_writes) VALUES ('m1', 'site-a', 'assistant', ?, 'webmaster', ?, ?)")
+      .run("Put the place on the name's line. I have not released anything.", "2026-12-09T21:37:25.000Z", JSON.stringify([id]));
+    const [entry] = await readHistory(database, "site-a", 5);
+    expect(entry?.title).toBe("Put the place on the name's line.");
+  });
+
+  it("still names a change made before a message carried its writes", async () => {
+    const { database, sqlite } = world();
+    write(sqlite, { at: "2026-12-09T21:37:16.100Z", target: "SiteText:row-1", after: { en: "Real estate" }, before: { en: "Real Estate" } });
+    sqlite
+      .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES ('m2', 'site-a', 'assistant', ?, 'webmaster', ?)")
+      .run("The line under your name now reads Real estate.", "2026-12-09T21:37:25.000Z");
+    const [entry] = await readHistory(database, "site-a", 5);
+    expect(entry?.title).toBe("The line under your name now reads Real estate.");
+  });
+
   it("offers the newest change as the one to roll back", async () => {
     const { database, sqlite } = world();
     const newest = write(sqlite, { at: "2026-12-09T21:37:16.100Z" });

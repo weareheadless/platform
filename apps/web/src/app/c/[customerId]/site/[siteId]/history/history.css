@@ -21,6 +21,7 @@
 .hist-when { display: grid; gap: 0.15rem; font: 0.74rem var(--mono); color: var(--ink); }
 .hist-when .muted { font-size: 0.72rem; }
 .hist-edits { display: grid; gap: 0.3rem; min-width: 0; }
+.hist-title { margin: 0 0 0.15rem; font-size: 0.89rem; color: var(--ink); line-height: 1.35; }
 .hist-edit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; font-size: 0.82rem; }
 .hist-label { font: 0.72rem var(--mono); color: var(--muted); }
 .hist-before { color: #ffb3b3; text-decoration: line-through; text-decoration-thickness: 1px; }

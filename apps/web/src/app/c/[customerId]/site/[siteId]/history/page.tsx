@@ -48,6 +48,7 @@ export default async function SiteHistoryPage({ params }: { params: Promise<{ cu
                 <span className="muted">{entry.author === "webmaster" ? "by the assistant" : "by you"}</span>
               </div>
               <div className="hist-edits">
+                <p className="hist-title">{entry.title}</p>
                 {entry.edits.slice(0, 6).map((edit, index) => (
                   <div className="hist-edit" key={`${edit.label}:${index}`}>
                     <span className="hist-label">{edit.label}</span>

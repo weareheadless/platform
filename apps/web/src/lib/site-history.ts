@@ -19,6 +19,8 @@ export type HistoryEntry = {
   author: string | null;
   /** The writes to reverse, in the order they were made. */
   ids: string[];
+  /** What the assistant said it did, in its own sentence: how the owner thinks of the change. */
+  title: string;
   edits: HistoryEdit[];
 };
 
@@ -39,6 +41,14 @@ function parse(value: string | null): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** The first sentence of a reply, trimmed: the change in the words the owner already read. */
+function firstSentence(body: string): string {
+  const line = body.replace(/\s+/g, " ").trim();
+  const end = line.search(/(?<!\.)\.(\s|$)/);
+  const text = end > 20 ? line.slice(0, end + 1) : line;
+  return text.length > 160 ? `${text.slice(0, 157)}…` : text;
 }
 
 function target(target: string): string {
@@ -90,8 +100,38 @@ export async function readHistory(database: D1Database, siteId: string, limit = 
       previous.edits.unshift(...describeWrite(row));
       continue;
     }
-    entries.push({ at: row.created_at, author: row.author ?? null, ids: [row.id], edits: describeWrite(row) });
+    entries.push({ at: row.created_at, author: row.author ?? null, ids: [row.id], title: "", edits: describeWrite(row) });
     if (entries.length >= limit) break;
+  }
+
+  /* The field names are precise, but the owner remembers the sentence the assistant said: "Put
+     Riviera Maya under your name". Take it from the reply to that turn — the message that owns
+     the writes when it knows them, otherwise the first reply shortly after them (turns made
+     before messages carried that list). */
+  if (!entries.length) return entries;
+  const messages = await all<{ body: string; created_at: string; undo_writes: string | null }>(
+    database
+      .prepare("SELECT body, created_at, undo_writes FROM chat_messages WHERE site_id = ?1 AND role = 'assistant' ORDER BY created_at DESC LIMIT 200")
+      .bind(siteId),
+  );
+  for (const entry of entries) {
+    const owns = messages.find((message) => {
+      if (!message.undo_writes) return false;
+      try {
+        const ids = JSON.parse(message.undo_writes) as unknown;
+        return Array.isArray(ids) && ids.some((id) => typeof id === "string" && entry.ids.includes(id));
+      } catch {
+        return false;
+      }
+    });
+    const spoken =
+      owns ??
+      messages.find((message) => {
+        const gap = Date.parse(message.created_at) - Date.parse(entry.at);
+        return gap >= 0 && gap < 10 * 60_000;
+      });
+    entry.title = spoken ? firstSentence(spoken.body) : entry.edits.map((edit) => edit.label).join(" · ");
+    if (!entry.title) entry.title = "A change on your site";
   }
   return entries;
 }
