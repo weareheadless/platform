@@ -1,6 +1,6 @@
 {
 	"base": "/atlas-map/",
-	"hash": "4c0422b8936d",
+	"hash": "e3187dd6069e",
 	"files": {
 		"maplibre-atlas.js": {
 			"size": 1067111,
@@ -20,6 +20,11 @@
 		"heights.pmtiles": {
 			"size": 8719086,
 			"sha256": "4c5355697a049fbfeb38d45bb92f679db144b4290e673e0b312c1804ed923ed4",
+			"contentType": "application/octet-stream"
+		},
+		"landcover.pmtiles": {
+			"size": 10076472,
+			"sha256": "b344960f93e390bfb859a3ebd6a821ce0b974396e7572e9d3764e1e4ab559315",
 			"contentType": "application/octet-stream"
 		},
 		"glyphs/costa-mono/0-255.pbf": {

@@ -36,7 +36,7 @@ const option = (name, fallback) => {
 const assetsDir = option("assets", join(repo, ".map-assets"));
 
 /** Files at the root of the set. */
-const FILES = ["maplibre-atlas.js", "maplibre-atlas.css", "basemap.pmtiles", "heights.pmtiles"];
+const FILES = ["maplibre-atlas.js", "maplibre-atlas.css", "basemap.pmtiles", "heights.pmtiles", "landcover.pmtiles"];
 /** Directories of the set, walked recursively. */
 const DIRS = ["glyphs", "sprites"];
 /** The base the pack reads; the deployment maps this prefix to the shared bucket. */

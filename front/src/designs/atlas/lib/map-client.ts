@@ -67,14 +67,10 @@ const PALETTE = {
  */
 const COAST = {
 	background: "#e7efea",
-	earth: "#e9efe5",
-	// The corridor is jungle: open ground that OSM has not surveyed is still forest, not paper.
-	// The land base is therefore a canopy, and a mapped wood polygon only deepens it.
-	land: "#d5e2ca",
-	vegetation: "#b4cfb3",
-	vegDark: "#9dbfae",
-	vegMid: "#b4cfb3",
-	vegPark: "#c9dec8",
+	// The ground is a real classification, not a wash: `landcover.pmtiles` paints ESA
+	// WorldCover's 10 m classes (tree, shrub, grass, built, bare, wetland, mangrove, water).
+	// `land` is only the fallback outside that raster's corridor, so it matches its tree class.
+	land: "#a9c69b",
 	water: "#8ecbd0",
 	shallow: "#d3ece7",
 	beach: "#f0e2c4",
@@ -136,47 +132,6 @@ function dotPattern(background: string, dot: string, size: number, radius: numbe
 	return context.getImageData(0, 0, size, size);
 }
 
-/**
- * The ground's own canopy: soft overlapping blobs of two greens, so jungle reads as tonal
- * variation rather than a lattice of dots. It carries the land base and every vegetation
- * polygon, at a different tone. The scatter is fixed arithmetic, never `Math.random()`: a
- * plate is compared by the hash of its pixels, and even a still must land on the same blobs
- * twice. The tile wraps, so the pattern has no seam.
- */
-function groundCanopy(background: string, dark: string, light: string, strength = 1): ImageData {
-	const size = 128;
-	const canvas = document.createElement("canvas");
-	canvas.width = size;
-	canvas.height = size;
-	const context = canvas.getContext("2d")!;
-	context.fillStyle = background;
-	context.fillRect(0, 0, size, size);
-	let seed = 0x6a09e667;
-	const next = () => {
-		seed ^= seed << 13;
-		seed ^= seed >>> 17;
-		seed ^= seed << 5;
-		seed >>>= 0;
-		return seed / 4294967296;
-	};
-	const blob = (x: number, y: number, radius: number, colour: string, alpha: number) => {
-		for (const ox of [-size, 0, size]) {
-			for (const oy of [-size, 0, size]) {
-				const gradient = context.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, radius);
-				gradient.addColorStop(0, colour.replace("ALPHA", String(alpha)));
-				gradient.addColorStop(1, colour.replace("ALPHA", "0"));
-				context.fillStyle = gradient;
-				context.beginPath();
-				context.arc(x + ox, y + oy, radius, 0, Math.PI * 2);
-				context.fill();
-			}
-		}
-	};
-	for (let i = 0; i < 90; i += 1) blob(next() * size, next() * size, 3 + next() * 11, dark, (0.07 + next() * 0.09) * strength);
-	for (let i = 0; i < 40; i += 1) blob(next() * size, next() * size, 3 + next() * 9, light, (0.06 + next() * 0.06) * strength);
-	return context.getImageData(0, 0, size, size);
-}
-
 function styleFor(payload: MapPayload, phone: boolean) {
 	const mono = ["costa-mono"];
 	const coast = payload.variant === "coast";
@@ -193,6 +148,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
 			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles` },
+			// The ground itself: ESA WorldCover's 10 m classes, pre-coloured into one raster.
+			// It answers what OSM does not survey here — where the jungle ends, where the sand
+			// and the town begin — so the base is evidence rather than a chosen green.
+			...(coast ? { landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256 } } : {}),
 			// The workspace never clusters: a town-scale screen names its areas, and shows homes
 			// only once they can be told apart. A reading page keeps the coast's honest clusters.
 			listings: { type: "geojson", data: listingsGeoJson(payload), cluster: !coast, clusterRadius: 46, clusterMaxZoom: 11 },
@@ -203,49 +162,21 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		},
 		layers: [
 			{ id: "bg", type: "background", paint: { "background-color": coast ? COAST.background : PALETTE.ivory } },
-			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": coast ? COAST.earth : PALETTE.earth } },
+			{ id: "earth", type: "fill", source: "basemap", "source-layer": "earth", paint: { "fill-color": coast ? COAST.land : PALETTE.earth } },
 			...(coast
 				? [
 						{
-							// Three greens instead of one wash: wood and scrub are canopy, grass is
-							// pasture, parks are open ground. The fills are painted with a canopy
-							// tile on load, so each colour is the tile's own ground.
-							id: "vegetation-dark",
-							type: "fill",
-							source: "basemap",
-							"source-layer": "landuse",
-							filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "wetland", "marsh", "swamp"]]],
-							paint: { "fill-color": COAST.vegDark },
-						},
-						{
-							id: "vegetation-mid",
-							type: "fill",
-							source: "basemap",
-							"source-layer": "landuse",
-							filter: ["in", ["get", "kind"], ["literal", ["grassland", "grass", "golf_course", "recreation_ground"]]],
-							paint: { "fill-color": COAST.vegMid },
-						},
-						{
-							id: "vegetation-park",
-							type: "fill",
-							source: "basemap",
-							"source-layer": "landuse",
-							filter: ["in", ["get", "kind"], ["literal", ["park", "garden"]]],
-							paint: { "fill-color": COAST.vegPark },
+							// The real ground, under everything: jungle, sand, town, mangrove and
+							// water as WorldCover classified them. It replaces the old split of
+							// three hand-tinted greens, which painted over land nobody had
+							// surveyed — and painted the beach green with it.
+							id: "landcover",
+							type: "raster",
+							source: "landcover",
+							paint: { "raster-opacity": 1, "raster-fade-duration": 0 },
 						},
 					]
-				: [
-						{
-							// The reading pages keep one vegetation fill under the editorial dot
-							// field: the dots are their texture, and a split would be hidden by it.
-							id: "vegetation",
-							type: "fill",
-							source: "basemap",
-							"source-layer": "landuse",
-							filter: ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "park", "garden", "recreation_ground", "grassland", "grass", "golf_course", "wetland", "marsh", "swamp"]]],
-							paint: { "fill-color": PALETTE.vegetation },
-						},
-					]),
+				: []),
 			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": coast ? COAST.beach : PALETTE.beach } },
 			...(coast
 				? [
@@ -868,22 +799,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
 			map.setPaintProperty("water", "fill-pattern", "dots-sea");
 			map.setPaintProperty("beach", "fill-pattern", "dots-beach");
-		} else {
-			// The canopy is the workspace's texture. The land base carries it — OSM maps a wood
-			// or a reserve only where someone drew it, and the Yucatán outside those polygons is
-			// jungle all the same, so a pale base read as blank paper between the towns. The
-			// three vegetation fills are the same canopy at a different tone: a mapped wood
-			// deepens the ground, grass and parks open it up. The images are added here, in the
-			// load handler, because setStyle clears anything added earlier.
-			map.addImage("canopy-land", groundCanopy(COAST.land, "rgba(38,84,62,ALPHA)", "rgba(238,246,232,ALPHA)", 1));
-			map.addImage("canopy-dark", groundCanopy(COAST.vegDark, "rgba(30,74,52,ALPHA)", "rgba(226,240,218,ALPHA)", 1.5));
-			map.addImage("canopy-mid", groundCanopy(COAST.vegMid, "rgba(52,92,74,ALPHA)", "rgba(238,246,232,ALPHA)", 1.1));
-			map.addImage("canopy-park", groundCanopy(COAST.vegPark, "rgba(52,92,74,ALPHA)", "rgba(245,250,238,ALPHA)", 0.8));
-			map.setPaintProperty("earth", "fill-pattern", "canopy-land");
-			map.setPaintProperty("vegetation-dark", "fill-pattern", "canopy-dark");
-			map.setPaintProperty("vegetation-mid", "fill-pattern", "canopy-mid");
-			map.setPaintProperty("vegetation-park", "fill-pattern", "canopy-park");
 		}
+		// The workspace adds no texture image of its own any more: the ground is the WorldCover
+		// raster, which is drawn as it was built. Nothing is painted where the classification
+		// said sand, water or town, so the beach cannot turn green again.
 
 		frame();
 		markSelected();
@@ -898,9 +817,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			mode: payload.mode,
 			layers: map.getStyle().layers.map((layer: any) => layer.id),
 			patterns: (payload.variant === "coast"
-				? ["canopy-land", "canopy-dark", "canopy-mid", "canopy-park"]
-				: ["dots-land", "dots-sea", "dots-jungle", "dots-beach"]
-			).every((name) => Boolean(map.getImage(name))),
+				? [Boolean(map.getLayer("landcover"))]
+				: ["dots-land", "dots-sea", "dots-jungle", "dots-beach"].map((name) => Boolean(map.getImage(name)))
+			).every(Boolean),
 			liveAt: Math.round(performance.now()),
 			explorer: Boolean(payload.explorer),
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
