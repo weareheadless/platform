@@ -324,7 +324,7 @@ describe("submit", () => {
     expect(body.target).toEqual({ mode: "update", external_id: "entry-7" });
   });
 
-  it("names a collection entry's writable slots in requirements.action, never a read-only one", async () => {
+  it("declares a collection entry's writable slots structurally, never a read-only one", async () => {
     const stub = await stubFor(() => ({ status: 202, json: envelope() }));
     await clientFor(stub).submit(
       submitInput({
@@ -347,21 +347,28 @@ describe("submit", () => {
     const body = stub.requests[0]!.body as Record<string, unknown>;
     expect(body.deliverable).toBe("collection_entry");
     expect(body.format).toBe("page_update");
+    // The instruction stays the instruction; the slots are its own structure in the brief, so
+    // Editorial states them once and closes the field list against the same declaration.
     const action = (body.requirements as { action: string }).action;
-    expect(action).toContain("Write about the winter menu");
-    expect(action).toContain("title (TEXT) required");
-    expect(action).toContain("slug (SLUG) required");
-    expect(action).toContain("summary (TEXT) optional");
-    expect(action).toContain("Guides");
-    expect(action).not.toContain("hero");
-    expect(action).not.toContain("ownerId");
+    expect(action).toBe("Write about the winter menu");
+    const destination = body.destination as {
+      collection: { id: string; revision: string; slots: { slot: string; type: string; required: boolean }[] };
+    };
+    expect(destination.collection.id).toBe("Guides");
+    expect(destination.collection.revision).toBe("2");
+    expect(destination.collection.slots).toEqual([
+      { slot: "title", type: "TEXT", required: true },
+      { slot: "slug", type: "SLUG", required: true },
+      { slot: "summary", type: "TEXT", required: false },
+    ]);
   });
 
-  it("leaves the instruction alone when the destination reported no schema", async () => {
+  it("leaves the instruction alone and declares no collection when the destination reported no schema", async () => {
     const stub = await stubFor(() => ({ status: 202, json: envelope() }));
     await clientFor(stub).submit(submitInput({ contentKind: "collection_entry" as never, schema: null }));
-    const body = stub.requests[0]!.body as { requirements: { action: string } };
+    const body = stub.requests[0]!.body as { requirements: { action: string }; destination: Record<string, unknown> };
     expect(body.requirements.action).toBe("Write about the winter menu");
+    expect(body.destination).not.toHaveProperty("collection");
   });
 });
 

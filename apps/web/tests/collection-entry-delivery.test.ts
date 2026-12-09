@@ -284,11 +284,17 @@ describe("delivering a collection entry", () => {
     expect(brief).toBeDefined();
     const action = (brief!.requirements as { action: string }).action;
     expect(action).toContain("Add the winter menu as a guide entry");
-    expect(action).toContain("title (TEXT) required");
-    expect(action).toContain("slug (SLUG) required");
-    expect(action).toContain("summary (TEXT) optional");
-    expect(action).not.toContain("_id");
-    expect(action).not.toContain("_updatedDate");
+    // The slot list is the brief's structured collection, not prose: one account of the contract.
+    const collection = (brief!.destination as { collection: { id: string; revision: string; slots: { slot: string; type: string; required: boolean }[] } }).collection;
+    expect(collection.id).toBe(EXPECTED_SCHEMA.schemaId);
+    expect(collection.revision).toBe(EXPECTED_SCHEMA.schemaRevision);
+    expect(collection.slots).toEqual([
+      { slot: "title", type: "TEXT", required: true },
+      { slot: "slug", type: "SLUG", required: true },
+      { slot: "summary", type: "TEXT", required: false },
+    ]);
+    expect(JSON.stringify(collection)).not.toContain("_id");
+    expect(JSON.stringify(collection)).not.toContain("_updatedDate");
     expect(brief!.deliverable).toBe("collection_entry");
 
     // Publish is the platform's own gate: the draft is assessed and waits for approval.

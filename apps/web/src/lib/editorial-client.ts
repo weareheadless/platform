@@ -369,22 +369,31 @@ export class HttpEditorialClient implements EditorialClient {
   // -- the brief -----------------------------------------------------------------------------
 
   /**
-   * What the brief asks for. A collection entry's field list arrives as prose in
-   * `requirements.action`, which is one of the two places the deployed `Brief` validator expects
-   * it: every writable slot is named `slot (TYPE)` and marked required or optional. Read-only,
-   * system and unfillable slots are not named, and with no schema the instruction is unchanged
-   * — a slot name is never guessed.
+   * The collection this entry is written for, in the brief's own structure.
+   *
+   * Editorial states the slots to the writer and closes the field list against them, so naming
+   * them a second time in `requirements.action` would be two accounts of one contract. Only the
+   * slots an entry can actually fill are declared: a read-only or system slot is not copy, and an
+   * IMAGE/REFERENCE slot is not text. With no schema nothing is declared, and no slot is guessed.
    */
-  private actionFor(input: Parameters<EditorialClient["submit"]>[0]): string {
-    if (input.contentKind !== "collection_entry" || !input.schema) return input.instruction;
-    const slots = writableSlots(input.schema);
-    if (!slots.length) return input.instruction;
-    const named = slots.map((slot) => `${slot.slot} (${slot.type}) ${slot.required ? "required" : "optional"}`).join(", ");
-    return `${input.instruction}\n\nFill these fields of the destination collection ${input.schema.schemaId}, one value each, and name no other slot: ${named}.`;
+  private collectionFor(
+    input: Parameters<EditorialClient["submit"]>[0],
+  ): { id: string; revision: string; slots: { slot: string; type: string; required: boolean }[] } | undefined {
+    if (input.contentKind !== "collection_entry" || !input.schema) return undefined;
+    return {
+      id: input.schema.schemaId,
+      revision: input.schema.schemaRevision ?? "",
+      slots: writableSlots(input.schema).map((slot) => ({
+        slot: slot.slot,
+        type: slot.type,
+        required: slot.required,
+      })),
+    };
   }
 
   private buildBrief(input: Parameters<EditorialClient["submit"]>[0], context: OwnerContentContext) {
     const facts = context.facts;
+    const collection = this.collectionFor(input);
     return {
       tenant: input.mapping.editorialTenant,
       mode: "brief",
@@ -408,7 +417,7 @@ export class HttpEditorialClient implements EditorialClient {
         voice_sample: "",
         voice_basis: context.brief ? "customer_context" : "none",
       },
-      requirements: { action: this.actionFor(input), why_now: "", must_link: [] },
+      requirements: { action: input.instruction, why_now: "", must_link: [] },
       evidence: { manifest_hash: input.manifest.hash },
       destination: {
         // Production only: Editorial is not the publisher for a content job, and a publish is
@@ -416,6 +425,10 @@ export class HttpEditorialClient implements EditorialClient {
         adapter: "filesystem",
         site_id: input.mapping.destinationSiteId,
         domain: input.mapping.domain ?? "",
+        // The collection this entry is written for, when the destination resolved one. It is the
+        // one structured account of the slots, so Editorial can state them to the writer and close
+        // the field list against them.
+        ...(collection ? { collection } : {}),
       },
       target: input.target.entryId
         // The deployed Target.mode vocabulary is `new|update|auto`; a create is `new`, which is
