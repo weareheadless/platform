@@ -154,9 +154,14 @@ export function initWorkspace() {
 	}
 
 	// A close, tilted look at the home being read. The map module performs it; this decides it.
+	// The wide map reads as a town at 16: about 1.5 km across the safe area, where a 5 m house
+	// has three or four pixels of wall. At the old 15.4 (2.6 km) a median Tulum house was a
+	// 2 px smear and only the 4-6 storey blocks looked extruded, which read as "not 3D". The
+	// phone band keeps the wider frame: there it cannot show volume anyway and the nearby
+	// prices have to stay in a 390 px strip.
 	const settled = () => ({
-		zoom: phone() ? 14.4 : 15.4,
-		pitch: phone() ? 40 : 54,
+		zoom: phone() ? 14.4 : 16,
+		pitch: phone() ? 40 : 50,
 		bearing: 0,
 		duration: 900,
 	});
