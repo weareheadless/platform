@@ -193,21 +193,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			// only once they can be told apart. A reading page keeps the coast's honest clusters.
 			listings: { type: "geojson", data: listingsGeoJson(payload), cluster: !coast, clusterRadius: 46, clusterMaxZoom: 11 },
 			pois: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-			...(payload.hoods && payload.hoods.length
-				? {
-						hoods: {
-							type: "geojson",
-							data: {
-								type: "FeatureCollection",
-								features: payload.hoods.map((hood) => ({
-									type: "Feature",
-									properties: { name: hood.name, n: hood.n },
-									geometry: { type: "Point", coordinates: [hood.lng, hood.lat] },
-								})),
-							},
-						},
-					}
-				: {}),
+			// The workspace changes city without rebuilding the map, so its area layer always
+			// exists and is refilled; a city with no named area draws nothing from an empty set.
+			...(coast || (payload.hoods && payload.hoods.length) ? { hoods: { type: "geojson", data: hoodsGeoJson(payload) } } : {}),
 		},
 		layers: [
 			{ id: "bg", type: "background", paint: { "background-color": coast ? COAST.background : PALETTE.ivory } },
@@ -411,7 +399,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				},
 				paint: { "text-color": "rgba(20,20,19,0.6)", "text-halo-color": PALETTE.ivory, "text-halo-width": 1.4 },
 			},
-			...(payload.hoods && payload.hoods.length
+			...(coast || (payload.hoods && payload.hoods.length)
 				? [
 						{
 							// The catalogue's own neighbourhood names, at the centroid of that area's
@@ -638,6 +626,22 @@ function styleFor(payload: MapPayload, phone: boolean) {
 	return style;
 }
 
+/**
+ * The catalogue's own neighbourhood names, at the centroid of that area's published homes.
+ * A city with no named area is an empty feature collection, not a missing source: the source
+ * outlives a city change, so a new city can fill it without rebuilding the style.
+ */
+function hoodsGeoJson(payload: MapPayload) {
+	return {
+		type: "FeatureCollection" as const,
+		features: (payload.hoods ?? []).map((hood) => ({
+			type: "Feature" as const,
+			properties: { name: hood.name, n: hood.n },
+			geometry: { type: "Point" as const, coordinates: [hood.lng, hood.lat] },
+		})),
+	};
+}
+
 function listingsGeoJson(payload: MapPayload) {
 	return {
 		type: "FeatureCollection",
@@ -725,9 +729,12 @@ function focusSelection(features: any[], selected: string | null) {
 
 const selectedIds = new Set<string>();
 
-async function boot(root: HTMLElement, payload: MapPayload) {
+async function boot(root: HTMLElement, initial: MapPayload) {
 	const maplibregl = await loadMapLibre();
 	if (!maplibregl) return;
+	// A city change keeps this map instance: `payload` is retargeted rather than the style,
+	// the camera or the loaded tiles being rebuilt.
+	let payload = initial;
 	const mount = root.querySelector<HTMLElement>("[data-map-mount]");
 	if (!mount) return;
 	const info = root.querySelector<HTMLAnchorElement>("[data-map-info]");
@@ -876,6 +883,7 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 		frame();
 		markSelected();
 		root.classList.add("is-live");
+		root.dataset.atlasLive = "1";
 		// A discovery selection may have been made while the map was still a still; the page
 		// re-sends it now that there is a camera to move.
 		root.dispatchEvent(new CustomEvent("atlas:map-live"));
@@ -952,7 +960,12 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 			root.dispatchEvent(new CustomEvent("atlas:workspace-framed", { detail: { inside } }));
 		};
 		root.addEventListener("atlas:workspace-padding", (event: any) => {
-			pad = clampPad(event.detail?.padding);
+			const next = clampPad(event.detail?.padding);
+			// MapLibre writes padding with a camera jump, and a jump cancels a frame in flight:
+			// an unchanged safe area must not be written again.
+			const current = map.getPadding();
+			if (next.top === current.top && next.right === current.right && next.bottom === current.bottom && next.left === current.left) return;
+			pad = next;
 			map.setPadding(pad);
 			if (!map.isMoving()) reportFraming();
 		});
@@ -1039,6 +1052,23 @@ async function boot(root: HTMLElement, payload: MapPayload) {
 				const edge = point.x < rect.left + 54 || point.x > rect.right - 54 || point.y < rect.top + 14 || point.y > rect.bottom - 26;
 				map.setFeatureState({ source: "listings", id: label.id }, { edge });
 			}
+		});
+
+		// A different city, the same map. The controller has already swapped the rail, the
+		// record and the URL by the time this arrives: this retargets the catalogue and the
+		// area labels, clears the last city's focus, and leaves the camera to the controller.
+		root.addEventListener("atlas:workspace-city", (event: any) => {
+			const next: MapPayload | undefined = event.detail?.payload;
+			if (!next) return;
+			for (const id of selectedIds) map.setFeatureState({ source: "listings", id }, { selected: false });
+			selectedIds.clear();
+			focused = null;
+			nearIds = [];
+			payload = next;
+			map.getSource("listings")?.setData(listingsGeoJson(payload));
+			map.getSource("hoods")?.setData(hoodsGeoJson(payload));
+			const exposed = (window as any).__atlasMap;
+			if (exposed) exposed.counts = { points: payload.points.length, towns: payload.towns.length };
 		});
 	}
 
@@ -1398,6 +1428,9 @@ async function boot(root: HTMLElement, payload: MapPayload) {
  * keeps the still underneath until then, and keeps it for good if this rejects.
  */
 export function activateMap(root: HTMLElement): Promise<void> {
+	// The workspace keeps one map for the whole visit: a city change reaches the live instance
+	// through `atlas:workspace-city`, so a second call must never build a second map.
+	if ((root as any).__atlasActivated) return Promise.resolve();
 	const raw = root.querySelector("[data-map-data]")?.textContent;
 	if (!raw) return Promise.reject(new Error("no map payload"));
 	let payload: MapPayload;
@@ -1406,5 +1439,9 @@ export function activateMap(root: HTMLElement): Promise<void> {
 	} catch {
 		return Promise.reject(new Error("bad map payload"));
 	}
-	return boot(root, payload);
+	(root as any).__atlasActivated = true;
+	return boot(root, payload).catch((error) => {
+		(root as any).__atlasActivated = false;
+		throw error;
+	});
 }

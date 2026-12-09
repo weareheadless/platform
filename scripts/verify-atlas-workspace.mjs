@@ -515,6 +515,74 @@ for (const [locale, path, heading, header] of [
 }
 
 // ---------------------------------------------------------------------------------------
+// City: the map stays alive while the rail, the record and the camera change
+// ---------------------------------------------------------------------------------------
+{
+	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	const { page, errors } = await open(context, "/explore?city=tulum");
+	const before = await page.evaluate(() => {
+		window.__probeMap = window.__atlasMap.raw;
+		window.__probeCanvas = document.querySelector(".maplibregl-canvas");
+		return {
+			city: document.querySelector(".cw").dataset.city,
+			map: Boolean(window.__probeMap),
+			canvas: Boolean(window.__probeCanvas),
+		};
+	});
+	assert.ok(before.map && before.canvas, "city: the map is live before the switch");
+	const target = await page.evaluate(() => {
+		const links = [...document.querySelectorAll(".cw__city-chip")].map((link) => link.getAttribute("href") ?? "");
+		const others = links.map((href) => new URLSearchParams(href.split("?")[1] ?? "").get("city")).filter((slug) => slug && slug !== document.querySelector(".cw").dataset.city);
+		return others.includes("cozumel") ? "cozumel" : others[0] ?? null;
+	});
+	assert.ok(target, "city: another city is offered");
+	const start = Date.now();
+	await page.locator(`.cw__city-chip[href*="city=${target}"]`).click();
+	await page.waitForFunction(`document.querySelector(".cw")?.dataset.city === "${target}"`, null, { timeout: 30000 });
+	await page.waitForTimeout(250);
+	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving(), null, { timeout: 30000 });
+	await page.waitForTimeout(250);
+	const after = await page.evaluate(() => {
+		const workspace = JSON.parse(document.querySelector("[data-workspace-data]").textContent);
+		const mapped = workspace.cards.filter((card) => card.lng !== null && card.lat !== null);
+		const box = mapped.length
+			? {
+					west: Math.min(...mapped.map((card) => card.lng)),
+					east: Math.max(...mapped.map((card) => card.lng)),
+					south: Math.min(...mapped.map((card) => card.lat)),
+					north: Math.max(...mapped.map((card) => card.lat)),
+				}
+			: null;
+		return {
+			city: document.querySelector(".cw").dataset.city,
+			heading: document.querySelector(".cw__city")?.textContent ?? "",
+			rows: document.querySelectorAll("[data-row]").length,
+			url: new URLSearchParams(location.search).get("city"),
+			camera: window.__atlasMap.camera(),
+			counts: window.__atlasMap.counts.points,
+			box,
+			sameMap: window.__atlasMap.raw === window.__probeMap,
+			sameCanvas: document.querySelector(".maplibregl-canvas") === window.__probeCanvas,
+		};
+	});
+	assert.equal(after.city, target, "city: the rail is the new city");
+	assert.equal(after.url, target, "city: the URL follows");
+	assert.ok(after.rows > 0, "city: the new city's homes are in the rail");
+	assert.equal(after.counts, after.rows, "city: the map draws the new city's homes");
+	assert.equal(after.sameCanvas, true, "city: the same canvas is still on screen");
+	const framed =
+		after.box &&
+		after.camera.center.lng > after.box.west - 0.12 &&
+		after.camera.center.lng < after.box.east + 0.12 &&
+		after.camera.center.lat > after.box.south - 0.12 &&
+		after.camera.center.lat < after.box.north + 0.12;
+	assert.ok(framed, `city: the camera frames the new city (${after.camera.center.lng.toFixed(3)}, ${after.camera.center.lat.toFixed(3)})`);
+	assert.deepEqual(errors, [], "city: no page errors");
+	ok(`city: one map across a switch (${target}, ${Date.now() - start}ms)`);
+	await context.close();
+}
+
+// ---------------------------------------------------------------------------------------
 // Phone: the ground stays visible, the record is a sheet, nothing is trapped
 // ---------------------------------------------------------------------------------------
 {
