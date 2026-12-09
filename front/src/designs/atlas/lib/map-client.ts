@@ -19,6 +19,7 @@ type MapPayload = {
 	variant?: "dots" | "coast";
 	hoods?: { name: string; key?: string; lng: number; lat: number; n: number }[];
 	center: [number, number] | null;
+	bounds?: [[number, number], [number, number]] | null;
 	zoom: number | null;
 	pitch: number | null;
 	points: [number, number, number | null, string, string, string, string, number, string][];
@@ -123,6 +124,7 @@ let maplibrePromise: Promise<any> | null = null;
 function loadMapLibre(): Promise<any> {
 	if ((window as any).maplibregl) return Promise.resolve((window as any).maplibregl);
 	if (maplibrePromise) return maplibrePromise;
+	performance.mark("atlas:engine-start");
 	maplibrePromise = new Promise((resolve, reject) => {
 		if (!document.querySelector("link[data-atlas-maplibre]")) {
 			const link = document.createElement("link");
@@ -139,6 +141,15 @@ function loadMapLibre(): Promise<any> {
 		document.head.append(script);
 	});
 	return maplibrePromise;
+}
+
+/**
+ * Start the engine download without building a map. The regional opening calls this on the
+ * city intent, beside the city fragment's own request, so engine and data arrive together.
+ * `activateMap` reuses this exact promise: intent never creates a second engine.
+ */
+export function preloadMapEngine(): Promise<any> {
+	return loadMapLibre().catch(() => null);
 }
 
 /**
@@ -225,7 +236,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			// the source must say so: this MapLibre build does not overzoom a PMTiles source, and
 			// without the floor a z12.4 camera requests z11 tiles, finds nothing, and the town has
 			// no roofs until its first stored zoom.
-			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles`, minzoom: 12, maxzoom: 15 },
+			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles`, minzoom: 14, maxzoom: 15 },
 			// The ground itself: ESA WorldCover's 10 m classes, pre-coloured into one raster.
 			// It answers what OSM does not survey here — where the jungle ends, where the sand
 			// and the town begin — so the base is evidence rather than a chosen green.
@@ -235,8 +246,8 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			// fade in once the camera is close enough to see a 10 m pixel as a pixel.
 			...(coast
 				? {
-						"landcover-coarse": { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 9, maxzoom: 10 },
-						landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 11, maxzoom: 13 },
+						"landcover-coarse": { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 9, maxzoom: 9 },
+						landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 13, maxzoom: 13 },
 					}
 				: {}),
 			// The workspace never clusters: a town-scale screen names its areas, and shows homes
@@ -264,11 +275,14 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.2, 1, 14, 0], "raster-fade-duration": 0 },
 						},
 						{
-							// The same classification at full 10 m detail, from z12.
+							// The same classification at full 10 m detail. At the city view a 10 m
+							// pixel is under a screen pixel, so the coarse pass is the whole picture;
+							// this source is registered but no layer asks for it until the area view.
 							id: "landcover",
 							type: "raster",
 							source: "landcover",
-							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 11.6, 0, 12.35, 1], "raster-fade-duration": 0 },
+							minzoom: 13.4,
+							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.2, 1], "raster-fade-duration": 0 },
 						},
 					]
 				: []),
@@ -416,7 +430,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "fill",
 							source: "heights",
 							"source-layer": "buildings",
-							minzoom: 12,
+							minzoom: 14,
 							paint: {
 								"fill-color": COAST.ink,
 								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.10, 12.6, 0.17, 13.6, 0.21, 15.2, 0.18, 16.4, 0.12, 17.4, 0.05],
@@ -432,7 +446,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "fill",
 							source: "heights",
 							"source-layer": "buildings",
-							minzoom: 12.2,
+							minzoom: 14,
 							paint: {
 								"fill-color": roofColor,
 								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 12.6, 0.82, 13.4, 0.94, 14.6, 0],
@@ -445,7 +459,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "line",
 							source: "heights",
 							"source-layer": "buildings",
-							minzoom: 14,
+							minzoom: 14.6,
 							paint: { "line-color": COAST.edge, "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.35, 16, 0.5, 17, 0.7] },
 						},
 					]
@@ -458,7 +472,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				type: "fill-extrusion",
 				source: "heights",
 				"source-layer": "buildings",
-				minzoom: coast ? 14 : 13.6,
+				minzoom: coast ? 14.2 : 13.6,
 				paint: {
 					"fill-extrusion-color": coast
 						? COAST.walls
@@ -786,11 +800,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			},
 		],
 	};
-	if (phone) {
-		// A phone keeps the ground and the camera; the volume layers are the part dropped, because
-		// the band is a backdrop behind a feed rather than something to look into. The flat roofs
-		// and their shadow stay: two fills, no extrusion, and they are what makes a town legible
-		// at a size where a footprint cannot be.
+	if (phone && payload.variant !== "coast") {
+		// The reading pages keep their flat still on a phone. The workspace does not: the
+		// neighbourhood is explored at close range on a phone too, so its measured volumes stay.
 		style.layers = style.layers.filter((layer: any) => layer.id !== "buildings" && layer.id !== "buildings-edge");
 	}
 	return style;
@@ -940,7 +952,32 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// geometry — not the map library's idea of a phone — decides what is drawn.
 	const band = matchMedia("(max-width: 1023px)").matches;
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-	const camera = cameraFor(payload, phone);
+	// A city chosen from the regional opening carries the overview's own camera. The live map
+	// starts exactly there (the still and the canvas share one view), then one ease continues
+	// the descent to the city. A direct link has no such attribute and opens at its target.
+	let descentView: { center: [number, number]; zoom: number; pitch?: number } | null = null;
+	try {
+		const rawDescent = root.dataset.atlasDescent;
+		if (rawDescent) {
+			const parsed = JSON.parse(rawDescent);
+			if (Array.isArray(parsed?.view?.center) && Number.isFinite(Number(parsed.view.zoom))) {
+				descentView = { center: parsed.view.center, zoom: Number(parsed.view.zoom), pitch: Number(parsed.view.pitch ?? 0) };
+			}
+			delete root.dataset.atlasDescent;
+			try {
+				sessionStorage.removeItem("atlas:descent");
+			} catch {
+				// no storage: nothing to clear
+			}
+		}
+	} catch {
+		descentView = null;
+	}
+	let pendingDescent = Boolean(descentView) && !reduced;
+	let descentRunning = false;
+	const camera = pendingDescent
+		? { center: descentView!.center, zoom: descentView!.zoom, pitch: descentView!.pitch ?? 0, bearing: 0 }
+		: cameraFor(payload, phone);
 
 	const map = new maplibregl.Map({
 		container: mount,
@@ -1126,7 +1163,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			}
 		}
 
-		frame();
+		if (!pendingDescent) frame();
 		markSelected();
 
 		(window as any).__atlasMap = {
@@ -1185,6 +1222,32 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		if (!map.areTilesLoaded()) return false;
 		return geographyPainted();
 	};
+	let descentFrame: any = null;
+	const startDescent = () => {
+		if (!pendingDescent || !revealed) return;
+		// The controller's first city frame may still be a microtask away; the payload already
+		// carries the same city bounds, so the descent need not wait for it.
+		const detail = descentFrame ?? (payload.bounds ? { bounds: payload.bounds, maxZoom: 12.4, pitch: payload.pitch ?? undefined } : null);
+		if (!detail) return;
+		const pitch = Number(detail.pitch ?? (band ? 42 : 46));
+		let target: any = null;
+		if (Array.isArray(detail.bounds)) {
+			const fitted = map.cameraForBounds(detail.bounds, { maxZoom: Number(detail.maxZoom ?? 12.4), pitch, bearing: 0 });
+			if (fitted) target = { center: fitted.center, zoom: fitted.zoom, pitch, bearing: 0 };
+		} else if (Array.isArray(detail.center)) {
+			target = { center: detail.center, zoom: Number(detail.zoom ?? 12.2), pitch, bearing: 0 };
+		}
+		if (!target) return;
+		pendingDescent = false;
+		let descentDone = false;
+		descentRunning = true;
+		const api = (window as any).__atlasMap;
+		if (api) api.descending = false;
+		performance.mark("atlas:descent-start");
+		// One continuous descent in the one live map, from the still's own camera to the city.
+		map.once("moveend", () => { descentDone = true; descentRunning = false; performance.mark("atlas:city-settled"); });
+		map.easeTo({ ...target, duration: 1000, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
+	};
 	const reveal = () => {
 		if (revealed) return;
 		revealed = true;
@@ -1193,12 +1256,15 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		if (api) {
 			api.liveAt = now;
 			api.usefulAt = now;
+			api.handoverAt = now;
 		}
+		performance.mark("atlas:handover");
 		root.classList.add("is-live");
 		root.dataset.atlasLive = "1";
 		// A discovery selection may have been made while the map was still a still; the page
 		// re-sends it now that there is a camera to move.
 		root.dispatchEvent(new CustomEvent("atlas:map-live"));
+		if (pendingDescent) startDescent();
 		requestAnimationFrame(() => map.resize());
 	};
 	const tryReveal = () => {
@@ -1335,6 +1401,19 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			}
 		});
 		map.on("moveend", reportFraming);
+		// A settled view is the only moment the subset may change: never per frame. The
+		// controller filters the already-loaded place layer by this box; it does not fetch.
+		map.on("moveend", () => {
+			const rect = safeRect();
+			if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+			const nw = map.unproject([rect.left, rect.top]);
+			const se = map.unproject([rect.right, rect.bottom]);
+			root.dispatchEvent(
+				new CustomEvent("atlas:workspace-view", {
+					detail: { bounds: [[Math.min(nw.lng, se.lng), Math.min(nw.lat, se.lat)], [Math.max(nw.lng, se.lng), Math.max(nw.lat, se.lat)]] },
+				}),
+			);
+		});
 		map.on("resize", () => markEdges());
 
 		const ripple = () => {
@@ -1444,6 +1523,15 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		root.addEventListener("atlas:workspace-frame", (event: any) => {
 			const detail = event.detail ?? {};
 			if (!allowCamera(detail)) return;
+			// The first city frame is the descent's destination, not an instruction to jump
+			// there: the map is still at the overview's camera. Once the live geography is
+			// painted, one ease continues from that matched view.
+			if (pendingDescent) {
+				descentFrame = detail;
+				if (revealed) startDescent();
+				return;
+			}
+			if (descentRunning) return;
 			const duration = reduced ? 0 : Number(detail.duration ?? 760);
 			const pitch = Number(detail.pitch ?? (band ? 38 : 44));
 			const bearing = 0;

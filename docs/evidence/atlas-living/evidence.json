@@ -1,0 +1,490 @@
+{
+  "lab": {
+    "base": "http://localhost:4336",
+    "browser": "145.0.7632.6",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "date": "2026-12-09T23:30:27.511Z"
+  },
+  "entry": {
+    "requests": 50,
+    "mapRequests": 0,
+    "resources": {
+      "other": {
+        "count": 7,
+        "bytes": 586087
+      },
+      "app-js-css": {
+        "count": 42,
+        "bytes": 118414
+      },
+      "overview": {
+        "count": 1,
+        "bytes": 75312
+      }
+    },
+    "first": {
+      "other": {
+        "count": 7,
+        "bytes": 586087
+      },
+      "app-js-css": {
+        "count": 42,
+        "bytes": 118414
+      },
+      "overview": {
+        "count": 1,
+        "bytes": 75312
+      }
+    },
+    "image": "http://localhost:4336/src/designs/atlas/fixtures/region-overview-1600.webp",
+    "entriesAfterIdle": 50,
+    "timing": {
+      "responseStart": 203,
+      "domContentLoaded": 332,
+      "imageResponseEnd": 295,
+      "imageTransfer": 75312
+    }
+  },
+  "journey": {
+    "marks": {
+      "atlas:city-intent": 2032,
+      "atlas:overview-transition-start": 2032,
+      "atlas:engine-start": 2076,
+      "atlas:handover": 5222,
+      "atlas:descent-start": 5223,
+      "atlas:city-settled": 6326
+    },
+    "resources": {
+      "other": {
+        "count": 6,
+        "bytes": 433331
+      },
+      "app-js-css": {
+        "count": 51,
+        "bytes": 824181
+      },
+      "overview": {
+        "count": 1,
+        "bytes": 75312
+      },
+      "html": {
+        "count": 1,
+        "bytes": 574482
+      },
+      "engine": {
+        "count": 1,
+        "bytes": 291906
+      },
+      "basemap": {
+        "count": 20,
+        "bytes": 136995
+      },
+      "heights": {
+        "count": 1,
+        "bytes": 16684
+      },
+      "landcover": {
+        "count": 8,
+        "bytes": 43027
+      },
+      "glyphs": {
+        "count": 1,
+        "bytes": 43531
+      }
+    },
+    "mapRequests": 32,
+    "feedbackMs": 228,
+    "city": {
+      "instance": true,
+      "canvas": 1,
+      "scope": "city",
+      "dev": null,
+      "rows": 0,
+      "preview": true,
+      "context": false
+    },
+    "hood": {
+      "scope": "neighbourhood",
+      "rows": 22,
+      "places": 20,
+      "categories": 14,
+      "placesVisible": true,
+      "zoom": 15.26,
+      "pitch": 50,
+      "heights": 36
+    },
+    "preview": {
+      "visible": true,
+      "reading": false,
+      "text": "Aldea ZamaThe Curve$101,865StalePrice list 7 Jul 2026Size882 ft²Bedrooms0–2Read the full recordOpen ",
+      "zoom": 16,
+      "pitch": 50
+    },
+    "reading": {
+      "open": true,
+      "preview": true,
+      "name": "The Curve",
+      "facts": 5
+    },
+    "pan": {
+      "before": 137,
+      "after": 93,
+      "changed": true
+    }
+  },
+  "deepLink": {
+    "elapsed": 10653,
+    "entry": false,
+    "scope": "neighbourhood",
+    "hood": "aldea zama",
+    "rows": 22,
+    "liveAt": 5710,
+    "marks": [
+      "atlas:engine-start",
+      "atlas:handover"
+    ]
+  },
+  "rapid": {
+    "city": "cancun",
+    "url": "cancun",
+    "sameMap": true,
+    "sameCanvas": true,
+    "canvases": 1,
+    "scope": "city",
+    "dev": null
+  },
+  "reduced": {
+    "entry": false,
+    "zoom": 12.4,
+    "pitch": 44,
+    "moving": false,
+    "descent": false,
+    "style": "1e-05s"
+  },
+  "phone": {
+    "city": {
+      "overflow": false,
+      "trail": "Destinations/Tulum/",
+      "rail": {
+        "x": 10,
+        "y": 504.25,
+        "width": 370,
+        "height": 329.75,
+        "top": 504.25,
+        "right": 380,
+        "bottom": 834,
+        "left": 10
+      }
+    },
+    "places": {
+      "open": true,
+      "visible": true
+    },
+    "home": {
+      "preview": true,
+      "reading": false,
+      "overflow": false
+    },
+    "read": {
+      "open": true,
+      "top": 101,
+      "overflow": false
+    }
+  },
+  "noJs": {
+    "entry": {
+      "cities": 14,
+      "images": 1,
+      "links": true
+    },
+    "area": {
+      "rows": 22,
+      "links": true,
+      "current": "Aldea Zama22"
+    }
+  },
+  "timing": {
+    "coldRuns": 20,
+    "warmRuns": 10,
+    "coldIntentToHandover": {
+      "p75": 3041,
+      "p95": 7507
+    },
+    "coldIntentToCity": {
+      "p75": 4343,
+      "p95": 9566,
+      "min": 3963,
+      "max": 10397
+    },
+    "warmIntentToCity": {
+      "p75": 4808,
+      "p95": 5991
+    },
+    "raw": {
+      "cold": [
+        {
+          "intent": 381,
+          "engine": 456,
+          "handover": 3422,
+          "settled": 4427
+        },
+        {
+          "intent": 449,
+          "engine": 523,
+          "handover": 3351,
+          "settled": 4447
+        },
+        {
+          "intent": 302,
+          "engine": 379,
+          "handover": 3300,
+          "settled": 4432
+        },
+        {
+          "intent": 477,
+          "engine": 515,
+          "handover": 3496,
+          "settled": 4745
+        },
+        {
+          "intent": 379,
+          "engine": 452,
+          "handover": 3332,
+          "settled": 4556
+        },
+        {
+          "intent": 674,
+          "engine": 777,
+          "handover": 4379,
+          "settled": 6004
+        },
+        {
+          "intent": 356,
+          "engine": 446,
+          "handover": 3196,
+          "settled": 4326
+        },
+        {
+          "intent": 382,
+          "engine": 451,
+          "handover": 3316,
+          "settled": 4547
+        },
+        {
+          "intent": 312,
+          "engine": 385,
+          "handover": 3243,
+          "settled": 4295
+        },
+        {
+          "intent": 536,
+          "engine": 614,
+          "handover": 3528,
+          "settled": 4655
+        },
+        {
+          "intent": 441,
+          "engine": 527,
+          "handover": 3377,
+          "settled": 4590
+        },
+        {
+          "intent": 484,
+          "engine": 568,
+          "handover": 3452,
+          "settled": 4505
+        },
+        {
+          "intent": 387,
+          "engine": 469,
+          "handover": 3401,
+          "settled": 4436
+        },
+        {
+          "intent": 479,
+          "engine": 555,
+          "handover": 3399,
+          "settled": 4528
+        },
+        {
+          "intent": 391,
+          "engine": 469,
+          "handover": 3410,
+          "settled": 6956
+        },
+        {
+          "intent": 481,
+          "engine": 561,
+          "handover": 9725,
+          "settled": 10878
+        },
+        {
+          "intent": 625,
+          "engine": 729,
+          "handover": 8132,
+          "settled": 10191
+        },
+        {
+          "intent": 416,
+          "engine": 462,
+          "handover": 3553,
+          "settled": 4766
+        },
+        {
+          "intent": 421,
+          "engine": 470,
+          "handover": 3515,
+          "settled": 4764
+        },
+        {
+          "intent": 530,
+          "engine": 603,
+          "handover": 3329,
+          "settled": 4493
+        }
+      ],
+      "warm": [
+        {
+          "intent": 545,
+          "handover": 3745,
+          "settled": 4805
+        },
+        {
+          "intent": 549,
+          "handover": 3945,
+          "settled": 5357
+        },
+        {
+          "intent": 433,
+          "handover": 3592,
+          "settled": 4597
+        },
+        {
+          "intent": 489,
+          "handover": 3527,
+          "settled": 4777
+        },
+        {
+          "intent": 599,
+          "handover": 3442,
+          "settled": 4588
+        },
+        {
+          "intent": 387,
+          "handover": 3304,
+          "settled": 4394
+        },
+        {
+          "intent": 346,
+          "handover": 3281,
+          "settled": 4463
+        },
+        {
+          "intent": 615,
+          "handover": 4499,
+          "settled": 6606
+        },
+        {
+          "intent": 485,
+          "handover": 4277,
+          "settled": 5570
+        },
+        {
+          "intent": 396,
+          "handover": 3409,
+          "settled": 4465
+        }
+      ]
+    }
+  },
+  "entryThroughCity": {
+    "bytes": 2439449,
+    "groups": {
+      "other": {
+        "count": 6,
+        "bytes": 433331
+      },
+      "app-js-css": {
+        "count": 51,
+        "bytes": 824181
+      },
+      "overview": {
+        "count": 1,
+        "bytes": 75312
+      },
+      "html": {
+        "count": 1,
+        "bytes": 574482
+      },
+      "engine": {
+        "count": 1,
+        "bytes": 291906
+      },
+      "basemap": {
+        "count": 20,
+        "bytes": 136995
+      },
+      "heights": {
+        "count": 1,
+        "bytes": 16684
+      },
+      "landcover": {
+        "count": 8,
+        "bytes": 43027
+      },
+      "glyphs": {
+        "count": 1,
+        "bytes": 43531
+      }
+    },
+    "mapRequests": 32,
+    "archiveBytes": 136995,
+    "heightsRequests": 1,
+    "poiRequests": 0
+  },
+  "checks": [
+    {
+      "label": "entry: 30 s idle, zero map-engine/live-map requests",
+      "detail": "50 requests, map 0"
+    },
+    {
+      "label": "journey: region → city → neighbourhood → home → reading → back",
+      "detail": "{\"atlas:city-intent\":2032,\"atlas:overview-transition-start\":2032,\"atlas:engine-start\":2076,\"atlas:handover\":5222,\"atlas:descent-start\":5223,\"atlas:city-settled\":6326}"
+    },
+    {
+      "label": "deep link: area opens at the area, no opening screen",
+      "detail": ""
+    },
+    {
+      "label": "rapid city changes: coalesced, one map, last choice",
+      "detail": "playa-del-carmen → puerto-morelos → cancun"
+    },
+    {
+      "label": "reduced motion: straight to the city, no descent",
+      "detail": ""
+    },
+    {
+      "label": "phone 390: entry, city, neighbourhood, places, home, reading",
+      "detail": ""
+    },
+    {
+      "label": "no-JS: opening and area deep link are complete",
+      "detail": ""
+    },
+    {
+      "label": "timing: cold intent → city",
+      "detail": "p75 4343 ms, p95 9566 ms, n=20"
+    },
+    {
+      "label": "timing: warm intent → city",
+      "detail": "p75 4808 ms, n=10"
+    },
+    {
+      "label": "bytes: entry through first city",
+      "detail": "2382 KB, 32 map requests, 1 heights requests"
+    }
+  ]
+}

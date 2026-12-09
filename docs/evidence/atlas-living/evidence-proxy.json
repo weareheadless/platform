@@ -1,0 +1,50 @@
+{
+  "base": "http://localhost:4341",
+  "coldRuns": 10,
+  "warmRuns": 5,
+  "coldIntentToHandover": 2988,
+  "coldIntentToCity": {
+    "p75": 4103,
+    "p95": 4346
+  },
+  "warmIntentToCity": {
+    "p75": 4211,
+    "p95": 4405
+  },
+  "groups": {
+    "other": {
+      "count": 56,
+      "bytes": 422691
+    },
+    "overview": {
+      "count": 1,
+      "bytes": 75312
+    },
+    "html": {
+      "count": 1,
+      "bytes": 77386
+    },
+    "glyphs": {
+      "count": 2,
+      "bytes": 2891
+    },
+    "engine": {
+      "count": 1,
+      "bytes": 291906
+    },
+    "basemap": {
+      "count": 20,
+      "bytes": 136995
+    },
+    "heights": {
+      "count": 1,
+      "bytes": 16684
+    },
+    "landcover": {
+      "count": 8,
+      "bytes": 43027
+    }
+  },
+  "total": 1066892,
+  "mapRequests": 32
+}

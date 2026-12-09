@@ -20,6 +20,7 @@ interface Props {
 	poi?: PoiLayer | null;
 	caption?: string | null;
 	center?: [number, number] | null;
+	bounds?: [[number, number], [number, number]] | null;
 	zoom?: number | null;
 	pitch?: number | null;
 	/** The still: the pre-rendered plate of the same place, shown until the map is asked for. */
@@ -53,6 +54,7 @@ const {
 	poi = null,
 	caption = null,
 	center = null,
+	bounds = null,
 	zoom = null,
 	pitch = null,
 	still = null,
@@ -89,6 +91,7 @@ const payload = {
 	variant,
 	hoods,
 	center,
+	bounds,
 	zoom,
 	pitch,
 	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0, point.neighbourhood ?? ""]),

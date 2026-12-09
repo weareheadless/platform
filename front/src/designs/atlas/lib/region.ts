@@ -1,0 +1,203 @@
+/**
+ * The living atlas entry: the coast at a distance, and one deliberate descent.
+ *
+ * The opening is server-rendered and still: no map engine, no tiles, no place layer. This
+ * controller is the only JavaScript on that screen. A city choice is the moment the visit
+ * becomes a map: it starts the engine download, reads the city's own server-rendered fragment
+ * and the live map in parallel, keeps the (already decoded) coast in place while both arrive,
+ * and hands over at the coast's own camera. The live map then continues the descent from that
+ * matched view to the city. The still is never stretched into street detail.
+ *
+ * Reduced motion skips the transform and the approach: the city view is simply the next view.
+ */
+
+export const REGION_VIEW = {
+	center: [-87.54, 20.52] as [number, number],
+	zoom: 9.1,
+	pitch: 0,
+	bearing: 0,
+};
+
+/** Web Mercator, the map's own projection, on a 1600 × 900 overview. */
+export function regionPercent(lng: number, lat: number, width = 1600, height = 900) {
+	const world = 512 * Math.pow(2, REGION_VIEW.zoom);
+	const project = (lon: number, latitude: number) => {
+		const x = ((lon + 180) / 360) * world;
+		const clamped = Math.max(-85.0511, Math.min(85.0511, latitude));
+		const y = (0.5 - Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360)) / (2 * Math.PI)) * world;
+		return { x, y };
+	};
+	const center = project(REGION_VIEW.center[0], REGION_VIEW.center[1]);
+	const point = project(lng, lat);
+	return {
+		x: ((width / 2 + point.x - center.x) / width) * 100,
+		y: ((height / 2 + point.y - center.y) / height) * 100,
+	};
+}
+
+type WorkspaceModule = typeof import("./workspace");
+
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function initRegion() {
+	const root = document.querySelector<HTMLElement>("[data-atlas-entry]");
+	if (!root) return;
+	const status = root.querySelector<HTMLElement>("[data-entry-status]");
+	const media = root.querySelector<HTMLElement>("[data-entry-media]");
+	const eyebrow = root.querySelector<HTMLElement>("[data-entry-eyebrow]");
+	const main = root.closest("main") ?? document.body;
+	let busy = false;
+	let slowTimer = 0;
+
+	const announce = (text: string) => {
+		if (status) status.textContent = text;
+	};
+	const restore = (url: URL) => {
+		window.location.assign(url.toString());
+	};
+
+	let finish = () => {};
+	const startSlow = (url: URL, map: HTMLElement | null, name: string) => {
+		if (!root.isConnected) return;
+		root.classList.add("is-slow");
+		announce(`${name} · ${status?.dataset.slow ?? ""}`.trim());
+		if (!root.querySelector("[data-entry-slow-actions]")) {
+			const actions = document.createElement("div");
+			actions.className = "atlas-entry__slow-actions";
+			actions.dataset.entrySlowActions = "1";
+			const cont = document.createElement("button");
+			cont.type = "button";
+			cont.className = "atlas-entry__button";
+			cont.textContent = status?.dataset.continue ?? "Continue";
+			cont.addEventListener("click", () => finish());
+			const retry = document.createElement("button");
+			retry.type = "button";
+			retry.className = "atlas-entry__button atlas-entry__button--quiet";
+			retry.textContent = status?.dataset.retry ?? "Retry";
+			retry.addEventListener("click", () => {
+				announce(`${name} · ${status?.dataset.preparing ?? ""}`.trim());
+				map?.dispatchEvent(new CustomEvent("atlas:map-retry"));
+				armSlow(url, map, name);
+			});
+			actions.append(cont, retry);
+			root.append(actions);
+		}
+	};
+	const armSlow = (url: URL, map: HTMLElement | null, name: string) => {
+		clearTimeout(slowTimer);
+		slowTimer = window.setTimeout(() => startSlow(url, map, name), 9000);
+	};
+
+	const activate = async (event: MouseEvent) => {
+		const target = event.target as HTMLElement | null;
+		const link = target?.closest<HTMLAnchorElement>("[data-entry-city]");
+		if (!link) return;
+		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		const url = new URL(link.href, window.location.href);
+		event.preventDefault();
+		if (busy) return;
+		busy = true;
+		const name = link.dataset.cityName ?? link.textContent?.trim() ?? "";
+		root.setAttribute("aria-busy", "true");
+		root.classList.add("is-approaching");
+		announce(`${status?.dataset.loading ?? "Opening"} ${name}…`);
+		// The synchronous feedback the 100 ms budget refers to: class, status, selected name.
+		performance.mark("atlas:city-feedback");
+		// Immediate, measured feedback: the intent mark is the clock the rest is compared to.
+		performance.mark("atlas:city-intent");
+		performance.mark("atlas:overview-transition-start");
+		if (eyebrow) eyebrow.textContent = name;
+		if (media && !reduced()) {
+			const lng = Number(link.dataset.lng);
+			const lat = Number(link.dataset.lat);
+			if (Number.isFinite(lng) && Number.isFinite(lat)) {
+				const point = regionPercent(lng, lat);
+				media.style.setProperty("--entry-origin-x", `${point.x.toFixed(2)}%`);
+				media.style.setProperty("--entry-origin-y", `${point.y.toFixed(2)}%`);
+			}
+		}
+		// One visit can carry the descent: the workspace reads this and clears it. Direct links
+		// never set it, so a shared city/area/home URL opens at its destination without an intro.
+		try {
+			sessionStorage.setItem("atlas:descent", url.searchParams.get("city") ?? "");
+		} catch {
+			// no storage: the city simply opens at its destination view
+		}
+
+		const html = fetch(url.toString(), { headers: { accept: "text/html" }, credentials: "same-origin" }).then((response) => {
+			if (!response.ok) throw new Error(`city ${response.status}`);
+			return response.text();
+		});
+		// Both start now, not after the HTML arrives: the engine and the city fragment are one
+		// intent. `preloadMapEngine` begins the MapLibre download; the workspace call below
+		// reuses that same promise and never creates a second engine.
+		const workspace = import("./workspace") as Promise<WorkspaceModule>;
+		void import("./map-client").then((module) => module.preloadMapEngine()).catch(() => {});
+		try {
+			const [body, module] = await Promise.all([html, workspace]);
+			if (document.querySelector("[data-workspace]")) return;
+			const page = new DOMParser().parseFromString(body, "text/html");
+			const next = page.querySelector<HTMLElement>("[data-workspace]");
+			if (!next || next.dataset.city !== url.searchParams.get("city")) throw new Error("city fragment is not this city");
+			const nextMap = next.querySelector<HTMLElement>("[data-map]");
+			if (!nextMap) throw new Error("city fragment has no map");
+			// The city page's own stylesheet arrives with its fragment. The opening carries only
+			// the entry CSS; this is the first moment the workspace CSS is needed, so it is
+			// added now rather than paid for by every visitor who never chooses a city.
+			const workspaceStyle = [...page.querySelectorAll("style")].find((style) => style.textContent?.includes("cw__rail"));
+			if (workspaceStyle && !document.querySelector("style[data-atlas-workspace-css]")) {
+				const style = document.createElement("style");
+				style.dataset.atlasWorkspaceCss = "1";
+				style.textContent = workspaceStyle.textContent;
+				document.head.append(style);
+			}
+			nextMap.dataset.atlasDescent = JSON.stringify({ view: REGION_VIEW });
+			document.title = page.title || document.title;
+			const description = page.querySelector('meta[name="description"]')?.getAttribute("content");
+			if (description) document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+			history.pushState({ city: url.searchParams.get("city") }, "", `${url.pathname}${url.search}`);
+			// The language switch follows the new view without a reload.
+			const lang = document.querySelector<HTMLAnchorElement>(".ca-lang");
+			if (lang) {
+				const other = lang.getAttribute("hreflang");
+				if (other) lang.href = `${other === "es" ? "/es" : ""}${url.pathname.replace(/^\/es(?=\/)/, "")}${url.search}`;
+			}
+			root.classList.add("is-handover");
+			main.append(next);
+			root.inert = true;
+			root.setAttribute("aria-hidden", "true");
+			module.initWorkspace();
+			const mapLive = new Promise<void>((resolve) => {
+				if (nextMap.dataset.atlasLive === "1") resolve();
+				else nextMap.addEventListener("atlas:map-live", () => resolve(), { once: true });
+			});
+			armSlow(url, nextMap, name);
+			finish = () => {
+				clearTimeout(slowTimer);
+				root.classList.add("is-live");
+				window.setTimeout(() => root.remove(), reduced() ? 0 : 460);
+			};
+			await Promise.race([mapLive, new Promise((resolve) => window.setTimeout(resolve, 12000))]);
+			if (nextMap.dataset.atlasLive === "1") {
+				finish();
+				if (event.detail === 0) next.querySelector<HTMLElement>("[data-trail-city]")?.focus({ preventScroll: true });
+			} else {
+				startSlow(url, nextMap, name);
+			}
+		} catch (error) {
+			console.warn("[atlas] city descent failed", error);
+			restore(url);
+		}
+	};
+
+	root.addEventListener("click", (event) => void activate(event));
+	// Back from the fragment view is the regional page again. The city controller handles
+	// city → area; only leaving the swapped page needs the original document.
+	window.addEventListener("popstate", () => {
+		const hasWorkspace = Boolean(document.querySelector("[data-workspace]"));
+		const hasCity = Boolean(new URL(window.location.href).searchParams.get("city"));
+		// Back to the opening, or forward into a city from a page that never swapped, needs the
+		// original document. City → city and city → area are the workspace controller's.
+		if (!hasWorkspace || !hasCity) window.location.reload();
+	});
+}

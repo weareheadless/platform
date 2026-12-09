@@ -1,0 +1,100 @@
+---
+/**
+ * The atlas at a distance: real geography, the published destinations, and one invitation.
+ *
+ * This is the loading window, not a dashboard. It carries no map engine, no tiles, no place
+ * feed and no home: a single still of the coast (rendered once from the project's own map
+ * assets) and ordinary links. Choosing one starts the descent.
+ */
+import type { RegionCity } from "../lib/explorer";
+import type { Locale } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+import { localeHref } from "../../router";
+import overview1600 from "../fixtures/region-overview-1600.webp?url";
+import overview960 from "../fixtures/region-overview-960.webp?url";
+
+interface Props {
+	cities: RegionCity[];
+	locale: Locale;
+	siteTitle: string;
+	tagline: string;
+}
+
+const { cities, locale, siteTitle, tagline } = Astro.props;
+const t = copyFor(locale);
+const homeHref = localeHref("/explore", locale);
+const number = (value: number) => new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US").format(value);
+---
+
+<section class="atlas-entry" data-atlas-entry aria-labelledby="atlas-entry-title">
+	<div class="atlas-entry__media" data-entry-media aria-hidden="true">
+		<img
+			class="atlas-entry__still"
+			src={overview1600}
+			srcset={`${overview960} 960w, ${overview1600} 1600w`}
+			sizes="100vw"
+			width="1600"
+			height="900"
+			alt=""
+			fetchpriority="high"
+			decoding="async"
+		/>
+		<span class="atlas-entry__shade"></span>
+		<span class="atlas-entry__grain"></span>
+	</div>
+
+	<header class="atlas-entry__intro">
+		<p class="atlas-entry__kicker" data-entry-eyebrow>{t.workspace.entryKicker} · {number(cities.length)} {t.workspace.destinations}</p>
+		<h1 class="atlas-entry__title" id="atlas-entry-title">{t.workspace.entryTitle}</h1>
+		<p class="atlas-entry__lead">{t.workspace.entryLead}</p>
+		<p class="atlas-entry__brand">{siteTitle} <span aria-hidden="true">·</span> <span>{tagline}</span></p>
+	</header>
+
+	<p
+		class="atlas-entry__status"
+		data-entry-status
+		role="status"
+		aria-live="polite"
+		data-loading={t.workspace.entryLoading}
+		data-slow={t.workspace.entrySlow}
+		data-continue={t.workspace.entryContinue}
+		data-retry={t.workspace.entryRetry}
+		data-preparing={t.workspace.mapPreparing}
+	></p>
+
+	<nav class="atlas-entry__cities" aria-label={t.workspace.entryChoose}>
+		<p class="atlas-entry__label">{t.workspace.entryChoose}</p>
+		<ol role="list">
+			{
+				cities.map((city) => (
+					<li>
+						<a
+							class="atlas-entry__city"
+							href={`${homeHref}?city=${encodeURIComponent(city.slug)}`}
+							data-entry-city
+							data-city-name={city.name}
+							data-lng={city.center?.[0] ?? ""}
+							data-lat={city.center?.[1] ?? ""}
+						>
+							<span class="atlas-entry__city-name">{city.name}</span>
+							<span class="atlas-entry__city-meta">
+								<span class="atlas-entry__num">{number(city.count)}</span> {t.workspace.entryHomes}
+								{city.hoods > 0 && <span class="atlas-entry__dot" aria-hidden="true">·</span>}
+								{city.hoods > 0 && <><span class="atlas-entry__num">{number(city.hoods)}</span> {t.workspace.entryHoods}</>}
+							</span>
+						</a>
+					</li>
+				))
+			}
+		</ol>
+	</nav>
+
+	<p class="atlas-entry__source">
+		{t.footer.attribution} · {locale === "es" ? "Vista regional estática" : "Static regional overview"}
+	</p>
+
+	<script>
+		import { initRegion } from "../lib/region";
+		initRegion();
+	</script>
+</section>

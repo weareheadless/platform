@@ -130,6 +130,9 @@ type Bootstrap = {
 		distanceHome: string;
 		priced: string;
 		source: string;
+		chooseHood: string;
+		openRead: string;
+		previewClose: string;
 	};
 };
 
@@ -165,8 +168,6 @@ export function initWorkspace() {
 	const rows = [...root.querySelectorAll<HTMLElement>("[data-row]")];
 	const live = root.querySelector<HTMLElement>("[data-live]");
 	const phone = () => matchMedia("(max-width: 1023px)").matches;
-	// Below the width where three columns keep the map at 50 %, the record is a drawer.
-	const drawerMode = () => matchMedia("(min-width: 1024px) and (max-width: 1231px)").matches;
 	const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const es = data.locale === "es";
 	const cityName = root.querySelector<HTMLElement>(".cw__city")?.textContent?.trim() || data.city;
@@ -178,10 +179,10 @@ export function initWorkspace() {
 		homeHood: Object.fromEntries(data.cards.map((card) => [card.slug, card.hoodKey])),
 	};
 	const bootScope = root.dataset.bootScope as Scope | undefined;
-	// An area page still carries the opening home so the page without JavaScript has a record
-	// to read. With JavaScript the area is the scope, and the same screen clicking its chip
-	// gives; only a URL that names a home keeps it, and then it opens that home.
-	const bootHome = bootScope === "neighbourhood" ? null : root.dataset.dev || data.selected || null;
+	// A city opens on its own overview; only a URL that names a home opens one. The old
+	// "opening home" picked a listing for the visitor, which is exactly what the living atlas
+	// must not do.
+	const bootHome = bootScope === "neighbourhood" ? null : root.dataset.dev || (bootScope === "home" ? data.selected : null) || null;
 	let state: WorkspaceState = bootState(
 		data.city,
 		data.hood && hoods.has(data.hood) ? data.hood : null,
@@ -212,47 +213,38 @@ export function initWorkspace() {
 	let safePad = { top: 56, right: 72, bottom: 64, left: 72 };
 
 	/**
-	 * The ground the panels leave free. Both columns are translucent overlays now, so the map
-	 * has to know where they actually are: a selected home centred under a column is not on
-	 * screen. Measured from the live rectangles on load, resize and sheet open/close, never
-	 * from a guess at the panel widths.
+	 * The ground the floating surfaces leave free. The map is the page now: the trail is a thin
+	 * strip at the top, the scope dock sits over the lower left and the reading surface over the
+	 * right only when it is explicitly open. Measured from the live rectangles, never guessed.
 	 */
 	let lastPad = "";
 	const measure = () => {
-		if (!stage) return null;
+		if (disposed || !stage) return null;
 		const stageRect = stage.getBoundingClientRect();
 		let pad: { top: number; right: number; bottom: number; left: number };
 		if (phone()) {
-			const sheet = context?.classList.contains("is-open") ? context.offsetHeight : 0;
-			const sheetTop = window.innerHeight - sheet;
-			const visible = Math.max(120, Math.min(stageRect.height - 10, sheetTop - stageRect.top));
-			pad = { top: 46, right: 12, bottom: Math.max(14, Math.round(stageRect.height - visible) + 10), left: 12 };
+			const reading = context?.classList.contains("is-open") ? context.offsetHeight : 0;
+			const sheet = reading || (homePreview && !homePreview.hidden ? homePreview.offsetHeight : 0);
+			pad = {
+				top: 62,
+				right: 10,
+				bottom: Math.min(Math.round(stageRect.height * 0.62), Math.max(20, sheet + 18)),
+				left: 10,
+			};
 			root.style.setProperty("--cw-safe-left", "10px");
 			root.style.setProperty("--cw-safe-right", "10px");
-			root.style.setProperty("--cw-band-lift", `${Math.max(0, Math.round(stageRect.height - visible))}px`);
-		} else if (drawerMode()) {
-			// The record is a drawer here. Closed, it reserves nothing; open, the camera's free
-			// ground ends at its left edge so the selected marker never sits under it.
-			const left = rail ? Math.round(rail.getBoundingClientRect().right - stageRect.left + 18) : 72;
-			const open = Boolean(context?.classList.contains("is-open"));
-			// The drawer's width, not its mid-transition rectangle: opening it and framing the
-			// selection happen in the same turn.
-			const right = open && context ? context.offsetWidth + 18 : 18;
-			pad = { top: 56, right, bottom: 64, left };
-			root.style.setProperty("--cw-safe-left", `${left}px`);
-			root.style.setProperty("--cw-safe-right", `${right}px`);
 			root.style.setProperty("--cw-band-lift", "0px");
 		} else {
-			const left = rail ? Math.round(rail.getBoundingClientRect().right - stageRect.left + 18) : 72;
-			const right = context ? Math.round(stageRect.right - context.getBoundingClientRect().left + 18) : 72;
-			pad = { top: 56, right, bottom: 64, left };
-			root.style.setProperty("--cw-safe-left", `${left}px`);
+			const open = Boolean(context?.classList.contains("is-open"));
+			const right = open && context ? context.offsetWidth + 18 : 18;
+			pad = { top: 76, right, bottom: 26, left: 18 };
+			root.style.setProperty("--cw-safe-left", "18px");
 			root.style.setProperty("--cw-safe-right", `${right}px`);
 			root.style.setProperty("--cw-band-lift", "0px");
 		}
 		safePad = pad;
 		// A padding write is a camera jump in MapLibre, and a jump cancels a frame in flight.
-		// The columns do not move on a city change, so only a real change is sent.
+		// The surfaces do not move on a city change, so only a real change is sent.
 		const key = `${pad.top}:${pad.right}:${pad.bottom}:${pad.left}`;
 		if (key !== lastPad) {
 			lastPad = key;
@@ -276,8 +268,8 @@ export function initWorkspace() {
 
 	const cameraHome = (card: Card) => ({
 		center: [card.lng, card.lat] as [number, number],
-		zoom: phone() ? 14.4 : 16,
-		pitch: phone() ? 40 : 50,
+		zoom: phone() ? 15.2 : 16,
+		pitch: phone() ? 46 : 50,
 		bearing: 0,
 		duration: reduced() ? 0 : 700,
 	});
@@ -325,6 +317,7 @@ export function initWorkspace() {
 		return homeLabels(cardList, { lng: hood.centroid[0], lat: hood.centroid[1] }, LABELS_AREA);
 	};
 	const sendSelection = (options: { camera?: boolean } = {}) => {
+		if (disposed) return;
 		const detail: any = { selected: state.home, scope: scopeOf(state), labels: labelsFor(), hood: state.hood, revision: state.revision };
 		const card = state.home ? cards.get(state.home) : null;
 		if (options.camera && card && card.lng !== null && card.lat !== null) detail.camera = cameraHome(card);
@@ -341,7 +334,10 @@ export function initWorkspace() {
 	});
 	on(root.querySelector("[data-overview]"), "click", () => {
 		if (recenter) recenter.hidden = true;
-		frameCity();
+		// City overview is outward navigation, like the city step in the trail: it clears the
+		// area/home detail instead of leaving a preview floating over an unrelated frame.
+		if (state.scope === "city") frameCity();
+		else commitCity({ history: "push" });
 	});
 	on(recenter, "click", () => {
 		if (!recenter) return;
@@ -369,6 +365,9 @@ export function initWorkspace() {
 	/* ---------- places ---------- */
 
 	let poiPoints: PoiPoint[] | null = null;
+	// The map's settled view, from the map itself. Loaded data is filtered by this box on a
+	// settled pan; a new area or home resets it so the scope, not a stale view, is the frame.
+	let viewBounds: [[number, number], [number, number]] | null = null;
 	let poiStatus: "idle" | "loading" | "ready" | "unavailable" = "idle";
 	let poiPending: Promise<PoiPoint[] | null> | null = null;
 	let placeShown = LIST_PAGE;
@@ -442,9 +441,10 @@ export function initWorkspace() {
 	const filteredPois = (all: PoiPoint[]) =>
 		state.categories === null ? all : all.filter((point) => state.categories!.includes(point.category));
 
-	const areaModel = () => {
+	const areaModel = (boundsOverride?: [[number, number], [number, number]] | null) => {
 		const hood = state.hood ? hoods.get(state.hood) : null;
-		const all = poiPoints && hood?.bounds ? poisInBounds(poiPoints, hood.bounds) : [];
+		const bounds = boundsOverride === undefined ? hood?.bounds ?? null : boundsOverride;
+		const all = poiPoints && bounds ? poisInBounds(poiPoints, bounds) : [];
 		const filtered = filteredPois(all);
 		const origin = originOf();
 		const sorted = origin
@@ -467,8 +467,8 @@ export function initWorkspace() {
 	};
 
 	const sendPois = () => {
-		if (!map) return;
-		const model = areaModel();
+		if (disposed || !map) return;
+		const model = areaModel(viewBounds ?? undefined);
 		map.dispatchEvent(
 			new CustomEvent("atlas:workspace-pois", {
 				detail: {
@@ -491,6 +491,28 @@ export function initWorkspace() {
 		);
 	};
 
+	const noteForView = () => {
+		if (!stageNote || state.scope !== "neighbourhood") return;
+		const visible = areaModel(viewBounds ?? undefined);
+		const area = areaModel();
+		stageNote.textContent =
+			poiStatus === "loading"
+				? data.strings.placesLoading
+				: poiStatus === "unavailable"
+					? data.strings.placesUnavailable
+					: `${formatNumber(visible.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(visible.labels.length, data.locale)} ${data.strings.placesLabelled} · ${formatNumber(area.filtered.length, data.locale)} ${data.strings.placesAll}`;
+	};
+
+	on(map, "atlas:workspace-view", (event: any) => {
+		const bounds = event.detail?.bounds;
+		if (!Array.isArray(bounds) || bounds.length !== 2) return;
+		viewBounds = bounds as [[number, number], [number, number]];
+		if (state.scope === "neighbourhood" || state.scope === "home") {
+			sendPois();
+			noteForView();
+		}
+	});
+
 	const focusPoiOnMap = (id: string | null) => {
 		if (!map) return;
 		const numeric = id === null ? null : Number(id);
@@ -502,16 +524,22 @@ export function initWorkspace() {
 	const aroundList = root.querySelector<HTMLElement>("[data-around]");
 	const aroundNote = root.querySelector<HTMLElement>("[data-around-note]");
 	const subject = root.querySelector<HTMLElement>("[data-subject]");
-	const recordScroll = root.querySelector<HTMLElement>(".cw__context-scroll:not([data-area-scroll])");
-	const areaScroll = root.querySelector<HTMLElement>("[data-area-scroll]");
+	const recordScroll = root.querySelector<HTMLElement>(".cw__context-scroll");
 	const areaBody = root.querySelector<HTMLElement>("[data-area]");
+	const placesCard = root.querySelector<HTMLElement>("[data-places-card]");
 	const recordEmpty = root.querySelector<HTMLElement>("[data-record-empty]");
 	const recordBack = root.querySelector<HTMLButtonElement>("[data-record-back]");
 	const stageNote = root.querySelector<HTMLElement>("[data-stage-note]");
 	const stageScope = root.querySelector<HTMLElement>("[data-stage-scope]");
 	const stageBack = root.querySelector<HTMLButtonElement>("[data-stage-back]");
-	const preview = root.querySelector<HTMLElement>("[data-hood-preview]");
+	const hoodPreview = root.querySelector<HTMLElement>("[data-hood-preview]");
+	const homePreview = root.querySelector<HTMLElement>("[data-home-preview]");
 	const poiCard = root.querySelector<HTMLElement>("[data-poi-card]");
+	const listBlock = root.querySelector<HTMLElement>("[data-list]");
+	const railHint = root.querySelector<HTMLElement>("[data-rail-hint]");
+	const trailCity = root.querySelector<HTMLButtonElement>("[data-trail-city]");
+	const trailHood = root.querySelector<HTMLButtonElement>("[data-trail-hood]");
+	const trailSep = root.querySelector<HTMLElement>("[data-trail-sep]");
 
 	const el = (tag: string, className?: string, text?: string) => {
 		const node = document.createElement(tag);
@@ -593,14 +621,69 @@ export function initWorkspace() {
 
 	const cssEscape = (value: string) => (window.CSS?.escape ? CSS.escape(value) : value.replace(/"/g, '\\"'));
 
+	/* ---------- the compact home preview ---------- */
+
+	// A selection is a small anchored reading, not a full column: photograph, name, price and
+	// two facts, with an explicit way into the record and an explicit way out. It is rebuilt
+	// from the same data the record uses, so both always say the same thing.
+	const renderPreview = (card: Card) => {
+		if (disposed || !homePreview) return;
+		homePreview.replaceChildren();
+		const figure = el("figure", "cw__preview-hero") as HTMLElement;
+		figure.dataset.previewHero = "1";
+		const rowImage = root.querySelector<HTMLImageElement>(`[data-row][data-slug="${cssEscape(card.slug)}"] img`);
+		if (rowImage) {
+			const image = rowImage.cloneNode(true) as HTMLImageElement;
+			image.sizes = "(max-width: 1023px) 40vw, 196px";
+			image.removeAttribute("loading");
+			figure.append(image);
+		} else {
+			figure.append(el("span", "cw__hero-empty"));
+		}
+		const body = el("div", "cw__preview-body");
+		body.append(el("p", "cw__preview-where", card.hood ?? data.strings.noHood));
+		body.append(el("h2", "cw__preview-name", card.name));
+		const price = el("p", "cw__preview-price");
+		price.append(el("strong", "cw__num", card.price));
+		if (card.stateNote) price.append(el("span", "cw__preview-state", card.stateNote));
+		body.append(price);
+		if (card.secondary) body.append(el("p", "cw__preview-source", card.secondary));
+		const facts = el("dl", "cw__preview-facts");
+		for (const fact of card.facts.slice(0, 2)) {
+			const row = el("div");
+			row.append(el("dt", undefined, fact.label), el("dd", undefined, fact.value));
+			facts.append(row);
+		}
+		body.append(facts);
+		const actions = el("div", "cw__preview-actions");
+		const read = el("button", "cw__action cw__action--solid", data.strings.openRead) as HTMLButtonElement;
+		read.type = "button";
+		read.dataset.read = "1";
+		const open = el("a", "cw__action", `${data.strings.openListing} ↗`) as HTMLAnchorElement;
+		open.href = card.href;
+		const add = el("button", "cw__action cw__preview-compare", "+") as HTMLButtonElement;
+		add.type = "button";
+		add.dataset.compareAdd = card.slug;
+		add.setAttribute("aria-label", data.strings.compareAdd);
+		add.setAttribute("aria-pressed", compare.includes(card.slug) ? "true" : "false");
+		const close = el("button", "cw__preview-close", "×") as HTMLButtonElement;
+		close.type = "button";
+		close.dataset.previewClose = "1";
+		close.setAttribute("aria-label", data.strings.previewClose);
+		actions.append(read, open, add, close);
+		body.append(actions);
+		homePreview.append(figure, body);
+		homePreview.hidden = false;
+	};
+
 	/* ---------- the area dossier ---------- */
 
 	const renderArea = () => {
-		if (!areaBody || !state.hood) return;
+		if (disposed || !areaBody || !state.hood) return;
 		const model = areaModel();
 		const hood = model.hood;
 		if (!hood) return;
-		const scrollTop = areaScroll?.scrollTop ?? 0;
+		const scrollTop = areaBody?.scrollTop ?? 0;
 		areaBody.replaceChildren();
 
 		const head = el("header", "cw__area-head");
@@ -706,7 +789,7 @@ export function initWorkspace() {
 		areaBody.append(back);
 		// A category toggle or a place selection rebuilds the dossier; keep the reader's place
 		// in the list rather than throwing them back to its top.
-		if (areaScroll) areaScroll.scrollTop = scrollTop;
+		if (areaBody) areaBody.scrollTop = scrollTop;
 	};
 
 	const renderPoiCard = () => {
@@ -749,17 +832,17 @@ export function initWorkspace() {
 
 	let previewKey: string | null = null;
 	const hidePreview = () => {
-		if (preview) preview.hidden = true;
+		if (hoodPreview) hoodPreview.hidden = true;
 		previewKey = null;
 	};
 	const showPreview = (key: string, point?: { x: number; y: number }) => {
 		const hood = hoods.get(key);
-		if (!preview || !hood || !stage) return;
+		if (!hoodPreview || !hood || !stage) return;
 		previewKey = key;
-		preview.replaceChildren();
-		preview.append(el("p", "cw__kicker", data.strings.area));
-		preview.append(el("p", "cw__preview-name", hood.label));
-		preview.append(
+		hoodPreview.replaceChildren();
+		hoodPreview.append(el("p", "cw__kicker", data.strings.area));
+		hoodPreview.append(el("p", "cw__preview-name", hood.label));
+		hoodPreview.append(
 			el(
 				"p",
 				"cw__preview-count cw__num",
@@ -767,24 +850,24 @@ export function initWorkspace() {
 			),
 		);
 		if (hood.rangeLabel) {
-			preview.append(el("p", "cw__preview-range cw__num", hood.rangeLabel));
-			if (hood.rangeNote) preview.append(el("p", "cw__preview-note", hood.rangeNote));
+			hoodPreview.append(el("p", "cw__preview-range cw__num", hood.rangeLabel));
+			if (hood.rangeNote) hoodPreview.append(el("p", "cw__preview-note", hood.rangeNote));
 		} else {
-			preview.append(el("p", "cw__preview-note", data.strings.areaNoRange));
+			hoodPreview.append(el("p", "cw__preview-note", data.strings.areaNoRange));
 		}
 		const open = el("button", "cw__preview-open", data.strings.openArea) as HTMLButtonElement;
 		open.type = "button";
 		open.dataset.previewOpen = key;
-		preview.append(open);
-		preview.hidden = false;
-		const width = preview.offsetWidth || 220;
-		const height = preview.offsetHeight || 120;
+		hoodPreview.append(open);
+		hoodPreview.hidden = false;
+		const width = hoodPreview.offsetWidth || 220;
+		const height = hoodPreview.offsetHeight || 120;
 		const maxX = Math.max(safePad.left + 8, stage!.clientWidth - safePad.right - width - 8);
 		const maxY = Math.max(safePad.top + 8, stage!.clientHeight - safePad.bottom - height - 8);
 		const x = point ? Math.min(Math.max(point.x + 16, safePad.left + 8), maxX) : safePad.left + 8;
 		const y = point ? Math.min(Math.max(point.y - 12, safePad.top + 8), maxY) : safePad.top + 64;
-		preview.style.left = `${Math.round(x)}px`;
-		preview.style.top = `${Math.round(y)}px`;
+		hoodPreview.style.left = `${Math.round(x)}px`;
+		hoodPreview.style.top = `${Math.round(y)}px`;
 	};
 
 	/* ---------- selection and scope ---------- */
@@ -813,14 +896,18 @@ export function initWorkspace() {
 	};
 
 	const syncChrome = () => {
+		if (disposed) return;
 		if (state.home) root.dataset.dev = state.home;
 		else delete root.dataset.dev;
 		if (state.hood) root.dataset.hood = state.hood;
 		else delete root.dataset.hood;
 		root.dataset.scope = state.scope;
 
+		// The list is the neighbourhood's information; a city opens with its places, not with
+		// its inventory, and a home is read through the preview and the record.
+		const showRows = state.scope === "neighbourhood" && Boolean(state.hood);
 		for (const row of rows) {
-			const show = !state.hood || row.dataset.hood === state.hood;
+			const show = showRows && row.dataset.hood === state.hood;
 			row.hidden = !show;
 			const isSelected = row.dataset.slug === state.home;
 			row.classList.toggle("is-selected", isSelected);
@@ -830,6 +917,8 @@ export function initWorkspace() {
 				else link.removeAttribute("aria-current");
 			}
 		}
+		if (listBlock) listBlock.hidden = !showRows;
+		if (railHint) railHint.hidden = state.scope !== "city";
 		const visible = rows.filter((row) => !row.hidden).length;
 		const head = root.querySelector<HTMLElement>(".cw__list-head");
 		if (head) {
@@ -847,19 +936,25 @@ export function initWorkspace() {
 			else chip.removeAttribute("aria-current");
 		}
 
-		const showArea = state.scope === "neighbourhood";
-		if (areaScroll) areaScroll.hidden = !showArea;
-		if (recordScroll) recordScroll.hidden = showArea || !state.home;
-		if (recordEmpty) recordEmpty.hidden = showArea || Boolean(state.home);
+		const hood = state.hood ? hoods.get(state.hood) : null;
+		const card = state.home ? cards.get(state.home) : null;
+		if (trailCity) trailCity.textContent = cityName;
+		if (trailHood) {
+			const showHood = Boolean(hood) && (state.scope === "neighbourhood" || state.scope === "home");
+			trailHood.hidden = !showHood;
+			if (showHood) trailHood.textContent = hood!.label;
+			if (trailSep) trailSep.hidden = !showHood;
+		}
+
+		if (recordScroll) recordScroll.hidden = !state.home;
+		if (recordEmpty) recordEmpty.hidden = Boolean(state.home) || Boolean(context?.classList.contains("is-open"));
 		if (recordBack) {
 			const showBack = state.scope === "home" && Boolean(state.home);
 			recordBack.hidden = !showBack;
-			if (showBack) recordBack.textContent = `← ${state.hood ? hoods.get(state.hood)?.label ?? state.hood : cityName}`;
+			if (showBack) recordBack.textContent = `← ${hood?.label ?? cityName}`;
 		}
 
 		if (stageScope) {
-			const hood = state.hood ? hoods.get(state.hood) : null;
-			const card = state.home ? cards.get(state.home) : null;
 			const homeArea = state.hood ? hood?.label : card?.hood;
 			stageScope.textContent =
 				state.scope === "home" && card
@@ -872,18 +967,19 @@ export function initWorkspace() {
 			const showBack = state.scope !== "city";
 			stageBack.hidden = !showBack;
 			if (showBack) {
-				stageBack.textContent = `← ${state.scope === "home" ? (state.hood ? hoods.get(state.hood)?.label ?? state.hood : cityName) : cityName}`;
+				stageBack.textContent = `← ${state.scope === "home" ? (hood?.label ?? cityName) : cityName}`;
 			}
 		}
 		if (stageNote) {
 			if (state.scope === "neighbourhood") {
-				const model = areaModel();
+				const model = areaModel(viewBounds ?? undefined);
+				const area = areaModel();
 				stageNote.textContent =
 					poiStatus === "loading"
 						? data.strings.placesLoading
 						: poiStatus === "unavailable"
 							? data.strings.placesUnavailable
-							: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.labels.length, data.locale)} ${data.strings.placesLabelled} · ${formatNumber(model.filtered.length, data.locale)} ${data.strings.placesAll}`;
+							: `${formatNumber(model.shown.length, data.locale)} ${data.strings.placesShown} · ${formatNumber(model.labels.length, data.locale)} ${data.strings.placesLabelled} · ${formatNumber(area.filtered.length, data.locale)} ${data.strings.placesAll}`;
 			} else if (state.scope === "home") {
 				stageNote.textContent = `${data.strings.nearbyLimit} · ${data.strings.straightLine}`;
 			} else {
@@ -891,22 +987,39 @@ export function initWorkspace() {
 			}
 		}
 
-		if (showArea) renderArea();
+		const placesOpen = root.classList.contains("is-places-open");
+		const showPlaces = state.scope === "neighbourhood" && Boolean(state.hood);
+		if (placesCard) {
+			const wasHidden = placesCard.hidden;
+			placesCard.hidden = !showPlaces || (phone() && !placesOpen);
+			// Opening a scrolling paper surface over a WebGL canvas can leave a compositing
+			// seam until the next frame; ask for that frame explicitly.
+			if (wasHidden && !placesCard.hidden) requestAnimationFrame(() => map?.dispatchEvent(new CustomEvent("atlas:map-retry")));
+		}
+		const placesButton = root.querySelector<HTMLButtonElement>("[data-places-open]");
+		if (placesButton) {
+			placesButton.hidden = !(state.scope === "neighbourhood" && Boolean(state.hood));
+			placesButton.setAttribute("aria-expanded", String(placesOpen));
+		}
+		if (showRows) renderArea();
+		if (card) renderPreview(card);
+		else if (homePreview) homePreview.hidden = true;
 		renderPoiCard();
 		renderTray();
-		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", String(Boolean(context?.classList.contains("is-open"))));
 	};
 
 	const commitHome = (slug: string, options: { history?: "push" | null } = {}) => {
 		const card = cards.get(slug);
 		if (!card) return;
 		state = selectHome(state, slug, card.hoodKey);
+		viewBounds = null;
+		root.classList.remove("is-places-open");
 		if (options.history === "push") commitUrl("push");
 		hidePreview();
 		placeShown = LIST_PAGE;
 		// The camera starts before the record is rebuilt: a selection's feedback should not
-		// wait for a hero image clone.
-		openRecord();
+		// wait for a hero image clone. A selection opens the compact preview; reading is the
+		// reader's explicit next step.
 		measure();
 		if (mapReady) sendSelection({ camera: true });
 		else sendSelection();
@@ -919,13 +1032,16 @@ export function initWorkspace() {
 		const hood = hoods.get(key);
 		if (!hood) return;
 		state = selectHood(state, key);
+		viewBounds = null;
 		if (options.history === "push") commitUrl("push");
+		root.classList.remove("is-places-open");
 		hidePreview();
+		closeReading();
+		if (homePreview) homePreview.hidden = true;
 		placeShown = LIST_PAGE;
-		openRecord();
 		measure();
 		syncChrome();
-		if (areaScroll) areaScroll.scrollTop = 0;
+		if (areaBody) areaBody.scrollTop = 0;
 		ensurePois();
 		if (mapReady) frameHood();
 		sendSelection();
@@ -934,9 +1050,13 @@ export function initWorkspace() {
 
 	const commitCity = (options: { history?: "push" | null } = {}) => {
 		state = goCity(state);
+		viewBounds = null;
 		if (options.history === "push") commitUrl("push");
+		root.classList.remove("is-places-open");
 		hidePreview();
-		closeRecord();
+		closeReading();
+		if (homePreview) homePreview.hidden = true;
+		measure();
 		syncChrome();
 		if (mapReady) frameCity();
 		sendSelection();
@@ -946,8 +1066,11 @@ export function initWorkspace() {
 	const commitCloseHome = (options: { history?: "push" | null } = {}) => {
 		if (!state.home) return;
 		state = closeHome(state);
+		viewBounds = null;
 		if (options.history === "push") commitUrl("push");
 		hidePreview();
+		closeReading();
+		measure();
 		syncChrome();
 		if (mapReady) {
 			if (state.hood) frameHood();
@@ -980,53 +1103,33 @@ export function initWorkspace() {
 		}
 	};
 
-	/* ---------- the sheet (phones) ---------- */
+	/* ---------- the reading surface ---------- */
 
-	// One record surface with two presentations: a sheet on a phone, a drawer on a narrow
-	// desktop. On a wide desktop the record is a column and neither opens.
-	const openRecord = () => {
-		if (!context) return;
-		const close = context.querySelector<HTMLButtonElement>("[data-sheet-close]");
-		if (phone()) {
-			context.classList.add("is-open");
-			root.classList.add("is-sheet");
-			close?.focus({ preventScroll: true });
-			return;
-		}
-		if (!drawerMode()) return;
+	// The preview is the selection; the record is the reading. Opening it is an explicit act
+	// and a layout change, not a navigation: the map is never rebuilt, and closing it puts the
+	// reader back on the same preview with the record's scroll position untouched.
+	const openReading = () => {
+		if (!context || !state.home) return;
 		context.classList.add("is-open");
-		root.classList.add("is-drawer");
-		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", "true");
+		root.classList.add("is-reading");
+		if (homePreview) homePreview.hidden = true;
 		measure();
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
-		close?.focus({ preventScroll: true });
+		context.querySelector<HTMLButtonElement>("[data-sheet-close]")?.focus({ preventScroll: true });
 	};
-	const closeRecord = () => {
+	const closeReading = () => {
 		if (!context) return;
 		const wasOpen = context.classList.contains("is-open");
 		const hadFocus = context.contains(document.activeElement);
 		context.classList.remove("is-open");
-		root.classList.remove("is-sheet", "is-drawer");
-		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", "false");
-		// The band or the map is whole again; the camera keeps its position, the safe area grows.
-		if (wasOpen) {
-			measure();
-			if (drawerMode()) map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
-		}
-		// A keyboard user who closed the drawer gets a focus target that is still on screen.
-		if (hadFocus && drawerMode()) root.querySelector<HTMLButtonElement>("[data-drawer]")?.focus({ preventScroll: true });
+		root.classList.remove("is-reading");
+		if (state.home && homePreview) homePreview.hidden = false;
+		if (!wasOpen) return;
+		measure();
+		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
+		if (hadFocus) requestAnimationFrame(() => homePreview?.querySelector<HTMLButtonElement>("[data-read]")?.focus({ preventScroll: true }));
 	};
-	on(root.querySelector("[data-sheet-close]"), "click", closeRecord);
-	on(root.querySelector("[data-drawer]"), "click", () => {
-		if (!context) return;
-		if (context.classList.contains("is-open")) {
-			closeRecord();
-			return;
-		}
-		// Opening or closing the record is a layout change, not a navigation: it sends the new
-		// safe area and nothing else. The map keeps its zoom, pitch, scope and target.
-		openRecord();
-	});
+	on(root.querySelector("[data-sheet-close]"), "click", () => closeReading());
 	on(document, "keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
 		if (previewKey) {
@@ -1037,7 +1140,11 @@ export function initWorkspace() {
 			commitClosePoi();
 			return;
 		}
-		if (root.classList.contains("is-sheet") || root.classList.contains("is-drawer")) closeRecord();
+		if (context?.classList.contains("is-open")) {
+			closeReading();
+			return;
+		}
+		if (state.home) commitCloseHome();
 	});
 
 	/* ---------- rows ---------- */
@@ -1136,6 +1243,40 @@ export function initWorkspace() {
 			commitHood(openPreview.dataset.previewOpen!, { history: "push" });
 			return;
 		}
+		if (target?.closest("[data-read]")) {
+			openReading();
+			return;
+		}
+		if (target?.closest("[data-preview-close]")) {
+			commitCloseHome({ history: "push" });
+			return;
+		}
+		if (target?.closest("[data-places-open]")) {
+			root.classList.add("is-places-open");
+			syncChrome();
+			placesCard?.querySelector<HTMLButtonElement>("[data-places-close]")?.focus({ preventScroll: true });
+			measure();
+			return;
+		}
+		if (target?.closest("[data-places-close]")) {
+			root.classList.remove("is-places-open");
+			if (phone()) {
+				syncChrome();
+				root.querySelector<HTMLButtonElement>("[data-places-open]")?.focus({ preventScroll: true });
+			} else commitCity({ history: "push" });
+			return;
+		}
+		if (target?.closest("[data-trail-city]")) {
+			if (state.scope === "city") {
+				if (mapReady) frameCity();
+			} else commitCity({ history: "push" });
+			return;
+		}
+		if (target?.closest("[data-trail-hood]")) {
+			if (state.scope === "home") commitCloseHome({ history: "push" });
+			else if (mapReady) frameHood();
+			return;
+		}
 	});
 
 	// The map's own hover/focus paths. Both are previews; only a click commits.
@@ -1170,10 +1311,10 @@ export function initWorkspace() {
 		});
 		on(chip, "pointerleave", hidePreview);
 		on(chip, "focusout", (event: FocusEvent) => {
-			if (!preview?.contains(event.relatedTarget as Node)) hidePreview();
+			if (!hoodPreview?.contains(event.relatedTarget as Node)) hidePreview();
 		});
 	}
-	on(preview, "pointerleave", hidePreview);
+	on(hoodPreview, "pointerleave", hidePreview);
 
 	/* ---------- tabs ---------- */
 
@@ -1325,7 +1466,9 @@ export function initWorkspace() {
 			camera: "following",
 			revision: state.revision + 1,
 		};
+		viewBounds = null;
 		hidePreview();
+		closeReading();
 		if (parsed.home) {
 			const card = cards.get(parsed.home);
 			if (card) renderRecord(card);
@@ -1474,6 +1617,9 @@ async function switchCity(url: URL, mode: "push" | "replace" | "none", keyboard:
 		// The rail's scope is a property of the page that was just adopted, not of the page
 		// that was left: a city page holds every card and can change area in place.
 		if (next.dataset.cardsScope) root.dataset.cardsScope = next.dataset.cardsScope;
+		// The adopted page also owns how deep it opens. Leaving an area page for the city must
+		// not carry the area's boot scope onto the city.
+		if (next.dataset.bootScope) root.dataset.bootScope = next.dataset.bootScope;
 		if (next.dataset.dev) root.dataset.dev = next.dataset.dev;
 		else delete root.dataset.dev;
 		if (next.dataset.hood) root.dataset.hood = next.dataset.hood;
@@ -1532,18 +1678,8 @@ document.addEventListener("click", (event) => {
 	void switchCity(url, "push", event.detail === 0);
 });
 
-// The page is server-rendered, so a hover or a keyboard move over the city list can have the
-// next page already read by the time it is chosen. A miss is silent. Areas are read on the
-// click only: one rest over a list of eight would fetch eight pages.
-const chipTarget = (event: Event) => (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(".cw__city-chip") ?? null;
-const prefetchCity = (link: HTMLAnchorElement | null) => {
-	if (!link) return;
-	const url = new URL(link.href, window.location.href);
-	if (!sameCityPage(url) || viewKey(url) === currentView()) return;
-	void cityPage(url.toString()).catch(() => {});
-};
-document.addEventListener("pointerover", (event) => prefetchCity(chipTarget(event)));
-document.addEventListener("focusin", (event) => prefetchCity(chipTarget(event)));
+// No speculative city page is fetched on hover. A city switch reads the page the click names,
+// then coalesces rapid choices; on Save-Data there is nothing extra to suppress.
 
 // Back and forward: the history entry names the city and area it returns to. An area change
 // on a page that holds every city card is applied in place by the controller; a server-filtered

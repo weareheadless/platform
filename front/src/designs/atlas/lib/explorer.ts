@@ -182,6 +182,39 @@ function cityOf(slug: string, name: string, cards: ExplorerCard[]): ExplorerCity
 	return { slug, name, count: cards.length, center, bounds, hoods, cards };
 }
 
+/**
+ * The entry list: every destination with a published home, without building a card for each
+ * home. The regional opening needs a name, a count, a position and a place to go — not the
+ * 145 photographs and nearby lists a city page needs. Same catalogue, same rules.
+ */
+export type RegionCity = {
+	slug: string;
+	name: string;
+	count: number;
+	hoods: number;
+	center: [number, number] | null;
+};
+
+export function regionCityList(bundle: Bundle, locale: Locale): RegionCity[] {
+	return townsWithListings(bundle).map((town) => {
+		const mapped = town.listings.filter((listing) => listing.lng !== null && listing.lat !== null);
+		const center: [number, number] | null = mapped.length
+			? [
+					mapped.reduce((sum, listing) => sum + listing.lng!, 0) / mapped.length,
+					mapped.reduce((sum, listing) => sum + listing.lat!, 0) / mapped.length,
+				]
+			: null;
+		const hoods = new Set(town.listings.map((listing) => hoodKey(listing.neighbourhood, listing.town)).filter(Boolean));
+		return {
+			slug: town.slug,
+			name: town.place?.title ?? town.name,
+			count: town.listings.length,
+			hoods: hoods.size,
+			center,
+		};
+	});
+}
+
 export function explorerCities(bundle: Bundle, options: { fx: Fx | null; units: Units; locale: Locale }): ExplorerCity[] {
 	const cities = townsWithListings(bundle).map((town) => {
 		const cards = town.listings.map((listing) => cardOf(bundle, listing, options));

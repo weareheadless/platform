@@ -1,9 +1,11 @@
 ---
 /**
- * The city workspace: one destination, its homes and everything published about it.
+ * The living atlas: the coast at a distance, then one place at depth.
  *
- * This is a candidate surface, kept beside the existing homepage (`/`) rather than replacing
- * it: the baseline stays as it is while this direction is judged.
+ * `/explore` with no city is the regional opening: a still of the published coast, accessible
+ * destination links and no map engine. A city URL is the workspace, server-rendered as before
+ * (so a shared link, a reload and a visitor without JavaScript all land on the same place), and
+ * a link from the opening descends into it without a page load.
  */
 import Base from "../../../layouts/Base.astro";
 import { bundle, placeOf, poiOf, townsWithListings } from "../lib/data";
@@ -11,15 +13,17 @@ import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { fxOf, mapPoints } from "../lib/model";
 import { localeHref } from "../../router";
-import { explorerCities } from "../lib/explorer";
+import { explorerCities, regionCityList } from "../lib/explorer";
 import { hoodSummaries } from "../lib/workspace-state";
 import Workspace from "../components/Workspace.astro";
+import Region from "../components/Region.astro";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
 // Inlined rather than imported as a side effect: a page-level `import "./x.css"` is split into
 // the middleware chunk by the production build and never linked from the HTML, so the page
 // arrives unstyled. The design's own stylesheet takes the same route (see Base.astro).
 import workspaceCss from "../design-workspace.css?raw";
+import entryCss from "../design-entry.css?raw";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
@@ -30,18 +34,28 @@ const settings = await getSiteSettings();
 const { siteTitle, siteTagline: rawTagline } = resolveSiteIdentity(settings);
 const siteTagline = t.chrome(rawTagline);
 const homeHref = localeHref("/explore", locale);
-const cities = explorerCities(data, { fx, units, locale });
 const params = Astro.url.searchParams;
 const citySlug = params.get("city");
 const devParam = params.get("dev");
 const hoodParam = params.get("hood");
-const city = cities.find((entry) => entry.slug === citySlug) ?? cities[0] ?? null;
-const hood = city && hoodParam && city.hoods.some((entry) => entry.key === hoodParam) ? hoodParam : null;
+
+const sites = citySlug ? explorerCities(data, { fx, units, locale }) : [];
+const city = citySlug ? (sites.find((entry) => entry.slug === citySlug) ?? null) : null;
+const missingCity = Boolean(citySlug && !city);
+const regionCities = city ? [] : regionCityList(data, locale);
+
+const wanted = city && devParam ? (city.cards.find((card) => card.slug === devParam) ?? null) : null;
+// A home owns its neighbourhood: a URL that names a home opens that home's area, not a
+// contradictory pair. An area URL opens that area. Nothing is selected for the visitor.
+const hood = city
+	? wanted?.hoodKey
+		? wanted.hoodKey
+		: hoodParam && city.hoods.some((entry) => entry.key === hoodParam)
+			? hoodParam
+			: null
+	: null;
 const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
-const wanted = devParam ? cards.find((card) => card.slug === devParam) : null;
-// A first screen shows a home with something to say: a current price and a photograph.
-const opening = cards.find((card) => card.state === "fresh" && card.hero) ?? cards.find((card) => card.hero) ?? cards[0] ?? null;
-const selected = wanted ?? opening;
+const selected = wanted;
 const listings = new Map(data.listings.map((listing) => [listing.slug, listing]));
 const points = city ? mapPoints(data.listings.filter((listing) => listing.townSlug === city.slug), { units, fx, locale }) : [];
 const place = city ? placeOf(data, city.slug) : null;
@@ -49,8 +63,6 @@ const signals = city ? data.signals.filter((signal) => signal.townSlug === city.
 
 // The neighbourhood names are the catalogue's own; their position is the centroid of that
 // area's published homes. An area with no mapped home has no label, rather than a guess.
-// The summary also carries the area's approximate box and its published price sample, so the
-// same rules serve every city.
 const hoodLabels = new Map((city?.hoods ?? []).map((entry) => [entry.key, entry.label]));
 const hoods = city
 	? hoodSummaries(
@@ -67,8 +79,8 @@ const hoods = city
 		)
 	: [];
 const hoodPoints = hoods
-	.filter((hood) => hood.centroid)
-	.map((hood) => ({ name: hood.label, key: hood.key, lng: hood.centroid![0], lat: hood.centroid![1], n: hood.count }));
+	.filter((summary) => summary.centroid)
+	.map((summary) => ({ name: summary.label, key: summary.key, lng: summary.centroid![0], lat: summary.centroid![1], n: summary.count }));
 const poiLayer = city ? poiOf(data, city.slug) : null;
 const poiUrl = poiLayer ? `/atlas-map/poi/${encodeURIComponent(city!.slug)}.json` : null;
 
@@ -106,26 +118,26 @@ const frameNote = city
 	: "";
 
 const meta = {
-	title: city ? `${city.name} — ${siteTitle}` : siteTitle,
+	title: city ? `${city.name} — ${siteTitle}` : `${t.workspace.entryChoose} — ${siteTitle}`,
 	description: city
 		? locale === "es"
 			? `${city.count} casas publicadas en ${city.name}, con su precio, sus colonias y lo que las rodea.`
 			: `${city.count} published homes in ${city.name}, with their prices, their neighbourhoods and what is around them.`
-		: t.home.lead,
+		: t.workspace.entryLead,
 };
 void siteTagline;
 void townsWithListings;
 ---
 
 <Base title={meta.title} pageTitle={city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
-	<style is:inline set:html={workspaceCss} />
+	<style is:inline set:html={city ? workspaceCss : entryCss} />
 	{city ? (
 		<Workspace
 			locale={locale}
 			units={units}
 			fx={fx}
 			t={t}
-			cities={cities}
+			cities={sites}
 			city={city}
 			hood={hood}
 			cards={cards}
@@ -142,18 +154,16 @@ void townsWithListings;
 			poiAttribution={poiLayer?.attribution ?? null}
 			poiAsOf={poiLayer?.as_of ?? null}
 			cardsScope={hood ? "hood" : "city"}
-			bootScope={wanted ? "home" : hood ? "neighbourhood" : "city"}
+			bootScope={selected ? "home" : hood ? "neighbourhood" : "city"}
 			origin={Astro.url.origin}
 			homeHref={homeHref}
 		/>
-	) : (
+	) : missingCity ? (
 		<div class="ca-wrap ca-section">
-			<h1 class="ca-h2">{locale === "es" ? "Todavía no hay destinos publicados." : "No destination is published yet."}</h1>
-			<p class="ca-lead"><a href={localeHref("/", locale)}>{locale === "es" ? "Volver al inicio" : "Back to the index"}</a></p>
+			<h1 class="ca-h2">{locale === "es" ? "Ese destino no está publicado." : "That destination is not published."}</h1>
+			<p class="ca-lead"><a href={homeHref}>{t.workspace.entryChoose}</a></p>
 		</div>
+	) : (
+		<Region cities={regionCities} locale={locale} siteTitle={siteTitle} tagline={siteTagline} />
 	)}
-	<script>
-		import { initWorkspace } from "../lib/workspace";
-		initWorkspace();
-	</script>
 </Base>
