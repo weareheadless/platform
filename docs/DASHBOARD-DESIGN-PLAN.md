@@ -701,3 +701,47 @@ Release record:
   renders 18 live recommendations with evidence, the preview is hidden at 390, and the
   recommendation page renders four cards. Local data is disposable sample data; real
   signed-in Clerk/customer acceptance remains outstanding.
+
+## 9. Speed of the working surface
+
+The owner reported that switching tabs took a long time and that the SEO tab often timed out.
+Measured on the assembled Worker, the tab render itself was 0.04–0.12s warm, but three things
+made a slow or briefly unreachable CrawlSEO the page's own latency:
+
+- Today read fifteen briefs and the four-week analytics before it could paint; each read waited
+  the full ten-second timeout, in batches, so one outage became twenty to thirty seconds.
+- The SEO board waited ten seconds for the board and again for the focused row's brief.
+- A tab switch left the previous screen in place until the whole render finished, so a second of
+  reading looked like a dead click.
+
+The changes:
+
+- **The cache serves a recent answer at once and refreshes it behind the response.** A row past
+  its reuse window but inside its stale window (board 6 hours, brief 1 hour, analytics 12 hours,
+  site profile 24 hours) is shown immediately and refreshed through the Worker's `waitUntil`.
+  A refusal (4xx that is not 429) deletes the stored answer instead, so a disconnected project
+  is not hidden behind old rows.
+- **Reads fail in five seconds, not ten.** CrawlSEO answers a board in about a quarter second.
+- **Today reads four briefs, not fifteen.** The three decisions it shows have their full brief;
+  the rest stand on `OpportunityRow.evidence`, which the board already carries. The Numbers view
+  asks for the full fifteen.
+- **Today skips the pulse when the board could not be read**, so one outage costs one five-second
+  failure, not two.
+- **The recommendation page reads customer, site and last decision in parallel** instead of one
+  after another.
+- **A loading outline at the customer route** (`app/c/[customerId]/loading.tsx`) paints the shape
+  of the next tab immediately; the content replaces its own outline.
+
+Measured on the assembled Worker, with CrawlSEO pointed at an unreachable address:
+
+| Case | Before | After |
+| --- | --- | --- |
+| SEO tab, warm cache | 10.0s | 0.05–0.15s |
+| Recommendation, warm cache | 5.0s+ | 0.04–0.11s |
+| Analytics, warm cache | 5.0s+ | 0.07–0.19s |
+| Today, warm cache | 10.0s+ | 0.09–0.70s |
+| SEO or Today, nothing cached | 10–30s, Worker killed | 5s, then a plain message |
+| Today, cold with CrawlSEO well | 1.25s | 0.96s |
+
+Warm tabs with CrawlSEO well are 0.04–0.12s server-side; the browser-side transition is now
+immediate because the outline paints first.

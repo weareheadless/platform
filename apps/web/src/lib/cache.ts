@@ -1,3 +1,5 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+
 import { db, nowIso } from "./db";
 
 /**
@@ -13,31 +15,31 @@ import { db, nowIso } from "./db";
  * site's profile may be ten. A cache that guessed would show the owner a decision that no
  * longer exists. On a miss the read is made and the answer stored; a failed store is not a
  * failed read.
+ *
+ * An answer just past its reuse window is served at once and refreshed behind the response.
+ * That is what keeps a slow or briefly unreachable service from being the page's latency:
+ * a quarter of a second of freshness is not worth four seconds of waiting.
  */
 const PRUNE_EVERY = 50;
 let writes = 0;
 
-export async function cached<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
-  const database = await db();
-  let body: string | null = null;
-  try {
-    const row = await database
-      .prepare("SELECT body, fetched_at FROM integration_cache WHERE key = ?1")
-      .bind(key)
-      .first<{ body: string; fetched_at: string }>();
-    if (row && Date.now() - Date.parse(row.fetched_at) < ttlSeconds * 1000) body = row.body;
-  } catch {
-    // A cache that cannot be read is a cache that is not there.
-  }
-  if (body !== null) {
-    try {
-      return JSON.parse(body) as T;
-    } catch {
-      // A corrupt row is a miss, not an error.
-    }
-  }
+type CacheRow = { body: string; fetched_at: string };
 
-  const value = await load();
+function parse<T>(body: string): T | null {
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the other end understood the request and refused it, so repeating changes nothing. */
+function refused(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 429;
+}
+
+async function remember<T>(database: Awaited<ReturnType<typeof db>>, key: string, value: T): Promise<void> {
   try {
     await database
       .prepare(
@@ -59,5 +61,69 @@ export async function cached<T>(key: string, ttlSeconds: number, load: () => Pro
   } catch {
     // Storing is best effort: the answer is already in hand.
   }
+}
+
+async function forget(database: Awaited<ReturnType<typeof db>>, key: string): Promise<void> {
+  // A refusal is a state that changed — the project is gone, or is not connected. The next
+  // reader must ask again instead of being served the rows that state replaced.
+  await database.prepare("DELETE FROM integration_cache WHERE key = ?1").bind(key).run().catch(() => undefined);
+}
+
+/**
+ * Let the work finish after the response. Without a Worker context — a test, a plain call —
+ * it is simply left to run; either way its failure never reaches the reader.
+ */
+async function afterResponse(work: Promise<unknown>): Promise<void> {
+  const settled = work.catch(() => undefined);
+  try {
+    const { ctx } = await getCloudflareContext({ async: true });
+    ctx.waitUntil(settled);
+  } catch {
+    void settled;
+  }
+}
+
+export async function cached<T>(
+  key: string,
+  ttlSeconds: number,
+  load: () => Promise<T>,
+  /**
+   * How much older than its TTL an answer may be. Past the TTL and inside this window it is
+   * shown at once and refreshed behind the response; past the window the caller's load decides.
+   * Zero means the caller would rather fail than show an older answer.
+   */
+  staleSeconds = 0,
+): Promise<T> {
+  const database = await db();
+  let row: CacheRow | null = null;
+  try {
+    row = await database
+      .prepare("SELECT body, fetched_at FROM integration_cache WHERE key = ?1")
+      .bind(key)
+      .first<CacheRow>();
+  } catch {
+    // A cache that cannot be read is a cache that is not there.
+  }
+  const age = row ? Date.now() - Date.parse(row.fetched_at) : Number.POSITIVE_INFINITY;
+  if (row && age < ttlSeconds * 1000) {
+    const fresh = parse<T>(row.body);
+    if (fresh !== null) return fresh;
+  }
+
+  if (row && staleSeconds > 0 && age < staleSeconds * 1000) {
+    const last = parse<T>(row.body);
+    if (last !== null) {
+      // Serve what was measured and bring it up to date behind the response.
+      await afterResponse(
+        load()
+          .then((value) => remember(database, key, value))
+          .catch((error) => (refused(error) ? forget(database, key) : undefined)),
+      );
+      return last;
+    }
+  }
+
+  const value = await load();
+  await remember(database, key, value);
   return value;
 }

@@ -2,14 +2,23 @@ import type { WorkBrief } from "@platform/contracts/brief";
 
 /**
  * The CrawlSEO client. Read-only, over the internal platform endpoints, with one bearer
- * token. Nothing is cached across requests: a stale brief is exactly the failure the
- * platform is supposed to make visible, not reproduce.
+ * token. Answers are reused for a minute because several readers on one page ask for the
+ * same board, and a short outage serves the last measured answer rather than an error page.
  */
 
 import { cached } from "./cache";
 import { setting } from "./env";
 
-const TIMEOUT_MS = 10_000;
+// CrawlSEO answers a board in about a quarter of a second. Five seconds is generous enough for
+// a cold page and short enough that a stalled service fails while the owner is still reading,
+// instead of holding the page for thirty seconds behind a Worker that then gets killed.
+const TIMEOUT_MS = 5_000;
+
+/** A day of an answer that is only ever measured facts, not state that changes on a click. */
+const STALE_BOARD = 6 * 60 * 60;
+const STALE_BRIEF = 60 * 60;
+const STALE_PROFILE = 24 * 60 * 60;
+const STALE_ANALYTICS = 12 * 60 * 60;
 
 /**
  * The strongest measured query behind a row, from CrawlSEO's stored Search Console rows.
@@ -240,14 +249,14 @@ export async function listOpportunities(
   const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities?${query.toString()}`;
   // The board is the same answer for every reader in a minute: the feed, the SEO tab and the
   // site workspace all ask for it on the way to one screen.
-  return cached(`crawlseo:${path}`, 60, () => get<OpportunityList>(path));
+  return cached(`crawlseo:${path}`, 60, () => get<OpportunityList>(path), STALE_BOARD);
 }
 
 export async function readBrief(projectId: string, opportunityId: string): Promise<WorkBrief> {
   const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities/${encodeURIComponent(opportunityId)}/brief`;
   // A brief is read once per decision on the feed and again on its own page; it changes when
   // the recommendation is rewritten, which is not within a minute.
-  return cached(`crawlseo:${path}`, 60, () => get<WorkBrief>(path));
+  return cached(`crawlseo:${path}`, 60, () => get<WorkBrief>(path), STALE_BRIEF);
 }
 
 export type SiteContext = {
@@ -266,7 +275,7 @@ export type SiteContext = {
 export async function readSiteContext(siteId: string): Promise<SiteContext> {
   const path = `/api/internal/platform/sites/${encodeURIComponent(siteId)}/context`;
   // A site's profile changes when the owner tells us something new, not between two renders.
-  return cached(`crawlseo:${path}`, 600, () => get<SiteContext>(path));
+  return cached(`crawlseo:${path}`, 600, () => get<SiteContext>(path), STALE_PROFILE);
 }
 
 export type AnalyticsMetrics = {
@@ -377,7 +386,7 @@ export async function readAnalytics(
   const query = new URLSearchParams({ startDate: range.startDate, endDate: range.endDate });
   const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/analytics?${query.toString()}`;
   // Measurements change when a sync finishes, not between two renders.
-  return cached(`crawlseo:${path}`, 300, () => get<SearchAnalytics>(path));
+  return cached(`crawlseo:${path}`, 300, () => get<SearchAnalytics>(path), STALE_ANALYTICS);
 }
 
 export function platformOf(bindings: { system: string; value: string }[]): "wix" | "payload_helloada" | "wordpress" | "webflow" | "repo" | "unknown" {

@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { readAnalytics } from "@/lib/crawlseo";
 import { countItems, readItems } from "@/lib/content";
 import { feedCounts, isFeedFilter, viewFeed } from "@/lib/feed";
-import { loadFeed } from "@/lib/feed-load";
+import { MAX_BRIEFS, TODAY_BRIEFS, loadFeed } from "@/lib/feed-load";
 import { readProfile } from "@/lib/profile";
 import { mattersPanel } from "@/lib/ratings";
 import { recordGaps } from "@/lib/record";
@@ -55,7 +55,7 @@ export default async function SiteFeedPage({
   const gaps = recordGaps(await readProfile(database, customerId));
 
   const [loaded, publishedItems, comingItems, tallies] = await Promise.all([
-    loadFeed(database, customerId, site),
+    loadFeed(database, customerId, site, { briefs: filter === "numbers" ? MAX_BRIEFS : TODAY_BRIEFS }),
     readItems(database, { customerId, states: ["published"], limit: 8 }),
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
     countItems(database, { customerId }),
@@ -65,9 +65,11 @@ export default async function SiteFeedPage({
   const matters = mattersPanel(loaded.ratings, loaded.research);
 
   // The pulse is the same measurement the Analytics tab reads, over the last four weeks.
-  // A failed read is null, never a zero that looks like a quiet site.
+  // A failed read is null, never a zero that looks like a quiet site. When the board could not
+  // be read, CrawlSEO is not answering, so the second read is left alone: one five-second
+  // failure is enough for one page.
   let pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null = null;
-  if (loaded.projectId) {
+  if (loaded.projectId && !loaded.crawlseoError) {
     const end = new Date();
     end.setUTCDate(end.getUTCDate() - 1);
     const start = new Date(end);

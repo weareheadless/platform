@@ -229,12 +229,28 @@ function totalClicks(brief: WorkBrief | undefined): number {
   return (brief?.pageQueries ?? []).reduce((sum, query) => sum + query.clicks, 0);
 }
 
-/** The three facts a search decision stands on, in the order the owner reads them. */
-function searchProof(brief: WorkBrief | undefined): FeedProof[] {
+/**
+ * The three facts a search decision stands on, in the order the owner reads them.
+ *
+ * A brief is read for the decisions that can be shown in full; the board row already carries
+ * its strongest measured query, so every decision behind those still stands on a measurement
+ * instead of going blank when its brief was not read this render.
+ */
+function searchProof(opportunity: OpportunityRow, brief: WorkBrief | undefined): FeedProof[] {
+  if (!brief) {
+    const evidence = opportunity.evidence;
+    if (!evidence) return [];
+    const source = `Google · last ${evidence.windowDays ?? 28} days`;
+    return [
+      ...(evidence.impressions > 0 ? [{ value: number(evidence.impressions), label: "impressions", source }] : []),
+      ...(evidence.clicks > 0 ? [{ value: number(evidence.clicks), label: "clicks", source }] : []),
+      ...(evidence.position != null ? [{ value: `#${Math.round(evidence.position)}`, label: "position", source }] : []),
+    ].slice(0, 3);
+  }
   const impressions = totalImpressions(brief);
   const clicks = totalClicks(brief);
-  const position = averagePosition(brief?.pageQueries ?? []);
-  const window = brief?.pageQueryWindowDays ? `Google · last ${brief.pageQueryWindowDays} days` : "Google Search Console";
+  const position = averagePosition(brief.pageQueries);
+  const window = brief.pageQueryWindowDays ? `Google · last ${brief.pageQueryWindowDays} days` : "Google Search Console";
   return [
     ...(impressions > 0 ? [{ value: number(impressions), label: "impressions", source: window }] : []),
     ...(clicks > 0 ? [{ value: number(clicks), label: "clicks", source: window }] : []),
@@ -251,9 +267,17 @@ function averagePosition(queries: PageQuery[]): number | null {
 }
 
 function opportunityWhy(opportunity: OpportunityRow, brief: WorkBrief | undefined): string {
-  const impressions = totalImpressions(brief);
-  const position = averagePosition(brief?.pageQueries ?? []);
   const action = brief?.action ?? opportunity.action ?? opportunity.title;
+  if (!brief) {
+    const evidence = opportunity.evidence;
+    if (!evidence) return action;
+    const rank = evidence.position != null ? ` and you're usually #${Math.round(evidence.position)}` : "";
+    return evidence.impressions > 0
+      ? `Seen ${number(evidence.impressions)} times in Google for “${evidence.query}”${rank}.`
+      : action;
+  }
+  const impressions = totalImpressions(brief);
+  const position = averagePosition(brief.pageQueries);
   // With a measurement, the reason is the measurement; the action is what the CTA does.
   if (impressions > 0 && position != null) {
     return `Seen ${number(impressions)} times in Google and you're usually #${Math.round(position)}.`;
@@ -276,7 +300,7 @@ function opportunityEntry(opportunity: OpportunityRow, brief: WorkBrief | undefi
       .filter(Boolean)
       .join(" · "),
     why: opportunityWhy(opportunity, brief),
-    proof: searchProof(brief),
+    proof: searchProof(opportunity, brief),
     what: "We make the change and measure what happens; you can undo it.",
     preview: { kind: "page-change", title: opportunity.title, after: brief?.action ?? opportunity.action ?? "", before: null },
     actions: [

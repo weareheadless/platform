@@ -64,13 +64,18 @@ export default async function IdeaPage({
     );
   }
 
-  const customer = (await database.prepare("SELECT name, domain FROM customers WHERE id = ?1").bind(customerId).first<{
-    name: string;
-    domain: string | null;
-  }>()) ?? { name: customerId, domain: null };
-  // The site the button would change, and what the autopilot decided last time this idea came up.
-  const site = await readSiteForPage(database, customerId, brief.pageUrl);
-  const run = await readAction(database, customerId, opportunityId);
+  // Three independent reads: which customer this is, which site the change would land on, and
+  // what the autopilot decided last time. Asking for them one after another made the page wait
+  // three times for facts that never depend on each other.
+  const [customerRow, site, run] = await Promise.all([
+    database.prepare("SELECT name, domain FROM customers WHERE id = ?1").bind(customerId).first<{
+      name: string;
+      domain: string | null;
+    }>(),
+    readSiteForPage(database, customerId, brief.pageUrl),
+    readAction(database, customerId, opportunityId),
+  ]);
+  const customer = customerRow ?? { name: customerId, domain: null };
   const prompt = renderAgentPrompt(brief, { domain: customer.domain ?? customer.name, platform: platformOf(bindings) });
   const searches = [...brief.pageQueries].sort((a, b) => b.impressions - a.impressions);
   const targetQueries = brief.queries ?? [];

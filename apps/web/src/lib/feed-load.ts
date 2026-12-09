@@ -14,8 +14,13 @@ import { readBindings } from "./views";
  * this only gathers them, so the page stays a page and `lib/feed.ts` stays pure.
  */
 
-/** How many decisions get their brief read (a brief is one HTTP call each). The rest still show. */
+/**
+ * How many decisions get their brief read (a brief is one HTTP call each). The Today screen
+ * shows three decisions, so four briefs cover it and its next row; the Numbers view asks for
+ * the whole board because every row there is a brief's queries.
+ */
 export const MAX_BRIEFS = 15;
+export const TODAY_BRIEFS = 4;
 
 export type LoadedFeed = {
   entries: FeedEntry[];
@@ -32,7 +37,12 @@ export type LoadedFeed = {
   crawlseoError: string | null;
 };
 
-export async function loadFeed(database: D1Database, customerId: string, site: SiteRow): Promise<LoadedFeed> {
+export async function loadFeed(
+  database: D1Database,
+  customerId: string,
+  site: SiteRow,
+  options: { briefs?: number } = {},
+): Promise<LoadedFeed> {
   const bindings = await readBindings(database, customerId);
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value ?? null;
   const researchSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value ?? null;
@@ -61,7 +71,8 @@ export async function loadFeed(database: D1Database, customerId: string, site: S
   // The brief is the only place the measured queries live; reading it enriches a decision's
   // "why" and builds the Numbers entries. It is one call per decision, so only the first
   // MAX_BRIEFS are read; every decision still appears, just without its numbers.
-  const withBrief = opportunities.slice(0, MAX_BRIEFS);
+  const budget = Math.max(0, options.briefs ?? TODAY_BRIEFS);
+  const withBrief = opportunities.slice(0, budget);
   const settled = await Promise.allSettled(withBrief.map(async (opportunity): Promise<OpportunityBrief> => ({ opportunity, brief: await readBrief(projectId!, opportunity.id) })));
   const briefs = settled
     .filter((result): result is PromiseFulfilledResult<OpportunityBrief> => result.status === "fulfilled")

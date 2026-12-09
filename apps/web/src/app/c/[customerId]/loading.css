@@ -1,0 +1,42 @@
+/* The outline of the page being read. Quiet, the same colour family as the surface it replaces. */
+.owner-workspace .tab-loading { display: grid; gap: 14px; padding-top: 4px; }
+.owner-workspace .tab-loading-head { display: flex; align-items: center; justify-content: space-between; min-height: 34px; }
+.owner-workspace .tab-loading-bar,
+.owner-workspace .tab-loading-chip,
+.owner-workspace .tab-loading-hero,
+.owner-workspace .tab-loading-row {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #ffffff08;
+  border: 1px solid #ffffff0a;
+}
+.owner-workspace .tab-loading-bar { width: clamp(120px, 18%, 220px); height: 22px; }
+.owner-workspace .tab-loading-chip { width: clamp(180px, 30%, 340px); height: 16px; border-radius: 8px; }
+.owner-workspace .tab-loading-hero { height: 196px; border-radius: 20px; background: #ffffff0b; }
+.owner-workspace .tab-loading-row { height: 76px; }
+.owner-workspace .tab-loading-bar::after,
+.owner-workspace .tab-loading-chip::after,
+.owner-workspace .tab-loading-hero::after,
+.owner-workspace .tab-loading-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, #ffffff10, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .owner-workspace .tab-loading-bar::after,
+  .owner-workspace .tab-loading-chip::after,
+  .owner-workspace .tab-loading-hero::after,
+  .owner-workspace .tab-loading-row::after {
+    animation: tab-loading-sweep 1.4s var(--ease, ease) infinite;
+  }
+}
+@keyframes tab-loading-sweep {
+  to { transform: translateX(100%); }
+}
+@media (max-width: 720px) {
+  .owner-workspace .tab-loading-hero { height: 150px; border-radius: 16px; }
+  .owner-workspace .tab-loading-row { height: 64px; }
+}

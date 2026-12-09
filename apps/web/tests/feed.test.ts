@@ -160,6 +160,21 @@ describe("assembling the feed", () => {
     expect(entry.why).toContain("1,000");
     expect(entry.why).toContain("#14");
   });
+
+  it("keeps a decision measured when its brief was not read this render", () => {
+    // Today reads briefs for the three decisions it shows; the rows behind them come from the
+    // board with their strongest query already attached, so a trim must not blank the proof.
+    const measured: OpportunityRow = {
+      ...opportunity,
+      evidenceClass: "measured",
+      evidence: { query: "delivery playa del carmen", impressions: 390, clicks: 4, position: 29, windowDays: 28 },
+    };
+    const entries = assembleFeed({ ...input(), opportunities: [measured], briefs: [] });
+    const entry = entries.find((candidate) => candidate.id === "opportunity:opp-1")!;
+    expect(entry.why).toContain("390");
+    expect(entry.why).toContain("#29");
+    expect(entry.proof?.map((chip) => chip.value)).toEqual(["390", "4", "#29"]);
+  });
 });
 
 describe("ordering the feed", () => {
