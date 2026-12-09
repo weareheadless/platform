@@ -31,5 +31,17 @@ describe("what the prompt says about a Wix site", () => {
   it("reports the capability, so a refusal and a write cannot disagree", () => {
     expect(WIX_CAPABILITIES.siteText).toBe(true);
     expect(WIX_CAPABILITIES.pageCopy).toBe("deploy");
+    expect(WIX_CAPABILITIES.codeRead).toBe(true);
+  });
+
+  it("tells the model it can read the code that draws the pages", () => {
+    /* The refusal that started this ("a header is code") is true, and useless. The model can read
+       the repository now, so the note must name the tools and demand the file and the lines
+       instead of a bare "I can't". */
+    expect(WIX_NOTE).toContain("code_tree");
+    expect(WIX_NOTE).toContain("code_read");
+    expect(WIX_NOTE).toMatch(/line numbers/i);
+    expect(WIX_NOTE).toMatch(/file and the lines/i);
+    expect(WIX_NOTE).toMatch(/no repository mapped/i);
   });
 });

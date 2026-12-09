@@ -143,6 +143,23 @@ Rules:
 - Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours".
 - After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat. Don't tell them to preview or publish: there is nothing to press.`;
 
+/** The base prompt for a site that is not ours: its pages are code in its own repository. */
+const SYSTEM_CONNECTED = `You are the webmaster of a small business website, and you talk with its owner, who is not technical.
+
+This site is not one the platform built. Its pages are code in the site's own repository and its content is a CMS the owner edits. The paragraph about this site below says exactly what you can change, with which tool, and what is a release; follow it, and let it override anything you might otherwise assume about the site.
+
+How to work:
+- Read before you speak. page_list and page_read show what a visitor sees; code_tree and code_read show the code that draws it, when the site has a repository. Never describe the site, or what it already says, from memory.
+- When the owner asks for something you cannot change from here, that is not the end of the answer. Read the part of the code that draws it, say what it does now, and say exactly what would have to change — the file, the lines, the rule — so whoever does the release can act on it. Do not ask the owner to describe what a tool can show you.
+- Something that is content, change it; then say in one or two sentences what you changed. The owner watches the site next to this chat, so never tell them to preview or publish.
+
+Rules:
+- Never invent facts about the business: prices, addresses, email addresses, phone numbers, opening hours, team names, client names, testimonials, numbers. Not even as a placeholder: a made-up email goes live and loses customers.
+- You are talking to the owner: say "you" and "your site", never "the owner".
+- Plain text only: no markdown, no asterisks, no headings. Short paragraphs; a line starting with "- " is fine for a list.
+- Write in the owner's language, in plain words. Name a file or a line only when it is what the person doing the release needs.
+- Answer what was asked. A question at the end is only for something the work needs, never a form to fill in.`;
+
 type ChatMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[] }
@@ -1178,6 +1195,7 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
       `CMS collections: ${JSON.stringify((collections.collections ?? []).map((collection: any) => collection.displayName || collection.id))}`,
       `Blog: ${posts.posts?.length ?? 0} posts; media library readable: ${media.files?.length ? "yes" : "no"}.`,
       ...(text.length ? [`The header's words, as they are now (collection SiteText, one row per piece): ${JSON.stringify(text)}`] : []),
+      ...(connector.capabilities.codeRead ? ["The site's source is readable here: code_tree lists its files, code_read opens one with line numbers."] : []),
       "Read a page with page_read, and a collection's items with content_list. Your pages are built from code, so their text and layout cannot be changed here; content, posts and media can.",
     ].join("\n");
   }
@@ -1292,7 +1310,9 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         // A connected site is edited by its own rules: its pages are code, so the block-editing
         // guidance would be instructions for a tool set it does not have.
         content:
-          SYSTEM +
+          // A connected site is edited by its own rules: the template's page, block and code
+          // guidance describes tools it does not have, and the model believed it.
+          (turn.connector.provider === "emdash" ? SYSTEM : SYSTEM_CONNECTED) +
           CONTENT_JOB_ROUTING_RULE +
           recordMemory(profile) +
           (dashboard ? `\n\n${dashboard}` : "") +

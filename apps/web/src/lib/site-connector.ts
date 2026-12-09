@@ -14,6 +14,7 @@
 import type { D1Database } from "./d1";
 import { mcp } from "./webmaster";
 import { siteMcpToken, type SiteRow } from "./sites";
+import { codeRead, codeTree } from "./site-code";
 import {
   WIX_CAPABILITIES,
   wixConnection,
@@ -44,6 +45,8 @@ export type Capabilities = {
   content: readonly string[];
   /** Per-item SEO (a blog post's title and description). */
   itemSeo: boolean;
+  /** The site's own source can be read (lib/site-code.ts): a layout answer, not a guess. */
+  codeRead: boolean;
   /** Site-wide words the owner sees everywhere: the header's name and tagline. */
   siteText: boolean;
   /** A static page's title and description. */
@@ -96,6 +99,7 @@ const EMDASH_CAPABILITIES: Capabilities = {
   content: ["pages", "products", "posts", "faqs", "testimonials"],
   itemSeo: true,
   siteText: true,
+  codeRead: false,
   pageSeo: true,
   publish: "api",
   verify: "http",
@@ -183,16 +187,42 @@ const WIX_TOOLS: ToolSpec[] = [
   },
 ];
 
-const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search"]);
+/** The repository's source, when this site has one mapped. Nothing here writes. */
+const CODE_TOOLS: ToolSpec[] = [
+  {
+    name: "code_tree",
+    description:
+      "List the files of the site's own source repository (read-only). The pages are drawn by this code, so it is where a layout, header or menu answers lives.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Only paths under this folder, e.g. src/components" },
+        limit: { type: "number" },
+      },
+    },
+  },
+  {
+    name: "code_read",
+    description:
+      "Read one file of the site's source, with line numbers (read-only). Read the file before saying how something is built, and name the lines in your answer.",
+    inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
+  },
+];
+
+const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search", "code_tree", "code_read"]);
 
 /** The one paragraph the model is given about this provider. Exported so a test can pin it. */
 export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS, and a change is live as soon as the site next reads it — within a minute:
 - The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header changed, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
 - Everything else in the CMS: items can be created, updated and published.
-What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release — say so plainly.
+The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, and say exactly what would change and why; an owner can hand that to whoever does the release.
+What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
 Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
 
 function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential): Connector {
+  /* The source is readable only when this site's repository is known. The tools and the words
+     are the same for every tenant; only the mapping differs. */
+  const codeTools = site.code_repo ? CODE_TOOLS : [];
   const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<void> => {
     await database
       .prepare("INSERT INTO site_writes (id, site_id, connector, kind, target, before_json, after_json, published, author, created_at) VALUES (?1, ?2, 'wix', ?3, ?4, ?5, ?6, ?7, 'webmaster', ?8)")
@@ -247,6 +277,14 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
         case "media_list": {
           return wixText({ files: await wixMedia(credential, Number(args.limit ?? 24)) });
         }
+        case "code_tree": {
+          if (!site.code_repo) throw new Error("this site has no repository mapped, so its code cannot be read");
+          return wixText(await codeTree(site.code_repo, String(args.path ?? ""), Number(args.limit ?? 250)));
+        }
+        case "code_read": {
+          if (!site.code_repo) throw new Error("this site has no repository mapped, so its code cannot be read");
+          return wixText(await codeRead(site.code_repo, String(args.path ?? "")));
+        }
         case "search": {
           const query = String(args.query ?? "").toLowerCase();
           if (!query) throw new Error("search needs a query");
@@ -276,7 +314,7 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
   return {
     provider: "wix",
     capabilities: WIX_CAPABILITIES as unknown as Capabilities,
-    tools: WIX_TOOLS,
+    tools: [...WIX_TOOLS, ...codeTools],
     readOnly: WIX_READ,
     call,
     pages: () => wixPages(site.url),

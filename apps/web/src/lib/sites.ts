@@ -57,6 +57,12 @@ export type SiteRow = {
   provider: "emdash" | "wix";
   /** The provider's own site id (a Wix metaSiteId), when it is not ours. */
   external_ref: string | null;
+  /**
+   * The repository that builds this site's pages (`owner/name`), when the platform has it. It is
+   * the tenant's identity, like its Worker or domain: the assistant reads the source through it
+   * (lib/site-code.ts) so a layout question is answered from the file, not from memory.
+   */
+  code_repo: string | null;
   updated_at: string;
 };
 
@@ -97,7 +103,7 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
   return designsCache.designs;
 }
 
-const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, provider, external_ref, updated_at";
+const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, provider, external_ref, code_repo, updated_at";
 
 /** A creation that stopped moving is shown as failed rather than left "creating" forever. */
 function stale(row: SiteRow | null): SiteRow | null {

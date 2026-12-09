@@ -27,6 +27,7 @@ export type WixCapabilities = {
   content: ["cms", "blog", "media"];
   itemSeo: true;
   siteText: true;
+  codeRead: true;
   pageSeo: false;
   publish: "release";
   verify: "http";
@@ -40,6 +41,7 @@ export const WIX_CAPABILITIES: WixCapabilities = {
   content: ["cms", "blog", "media"],
   itemSeo: true,
   siteText: true,
+  codeRead: true,
   pageSeo: false,
   publish: "release",
   verify: "http",
