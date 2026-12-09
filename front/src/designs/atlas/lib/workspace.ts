@@ -893,12 +893,14 @@ export function initWorkspace() {
 		if (options.history === "push") commitUrl("push");
 		hidePreview();
 		placeShown = LIST_PAGE;
-		renderRecord(card);
+		// The camera starts before the record is rebuilt: a selection's feedback should not
+		// wait for a hero image clone.
 		openRecord();
 		measure();
-		syncChrome();
 		if (mapReady) sendSelection({ camera: true });
 		else sendSelection();
+		renderRecord(card);
+		syncChrome();
 		sendPois();
 	};
 
@@ -985,6 +987,7 @@ export function initWorkspace() {
 		root.classList.add("is-drawer");
 		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", "true");
 		measure();
+		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
 		close?.focus({ preventScroll: true });
 	};
 	const closeRecord = () => {
@@ -995,7 +998,10 @@ export function initWorkspace() {
 		root.classList.remove("is-sheet", "is-drawer");
 		root.querySelector("[data-drawer]")?.setAttribute("aria-expanded", "false");
 		// The band or the map is whole again; the camera keeps its position, the safe area grows.
-		if (wasOpen) measure();
+		if (wasOpen) {
+			measure();
+			if (drawerMode()) map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
+		}
 		// A keyboard user who closed the drawer gets a focus target that is still on screen.
 		if (hadFocus && drawerMode()) root.querySelector<HTMLButtonElement>("[data-drawer]")?.focus({ preventScroll: true });
 	};
@@ -1006,12 +1012,9 @@ export function initWorkspace() {
 			closeRecord();
 			return;
 		}
+		// Opening or closing the record is a layout change, not a navigation: it sends the new
+		// safe area and nothing else. The map keeps its zoom, pitch, scope and target.
 		openRecord();
-		if (!mapReady) return;
-		// Opening the drawer changes the free ground; an explicit action may reframe.
-		if (state.home) sendSelection({ camera: true });
-		else if (state.hood) frameHood();
-		else frameCity();
 	});
 	on(document, "keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
@@ -1351,6 +1354,11 @@ export function initWorkspace() {
 		sendSelection();
 		frameCity();
 	};
+
+	// A city change keeps the live map and mounts this controller on it. The map is already
+	// ready, so the new city can be framed now rather than after the dynamic import's
+	// microtask: a slow frame must not leave the previous city's camera on screen.
+	if (map?.dataset.atlasReady === "1" || map?.dataset.atlasLive === "1") adopt();
 
 	import("./map-client").then(({ activateMap }) => {
 		if (!map) return;

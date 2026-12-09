@@ -423,3 +423,79 @@ composition.json               1440 / 1280 / 1024 closed+open / 900
 measurements.json              controller vs camera vs Playwright settle
 verification.log               the full suite after Round 2
 ```
+
+## Round 3 — the drawer is a layout change, not a navigation
+
+### 1. The scope jump: cause
+
+At 1024, opening the record flew the camera. The cause was the drawer toggle itself:
+
+```ts
+on(root.querySelector("[data-drawer]"), "click", () => {
+  ...
+  openRecord();
+  if (!mapReady) return;
+  // Opening the drawer changes the free ground; an explicit action may reframe.
+  if (state.home) sendSelection({ camera: true });
+  else if (state.hood) frameHood();
+  else frameCity();
+});
+```
+
+`sendSelection({ camera: true })` is the home camera (z16); `frameHood()` and `frameCity()`
+refit the scope. That block is removed. Opening and closing the drawer now call `measure()`
+only: padding for the changed safe area and nothing else.
+
+The padding path is deduplicated twice: the controller skips a padding write when the measured
+keys are unchanged (`lastPad`), and `map-client` skips `setPadding` when the values equal
+`map.getPadding()`. The drawer's reserved width is `context.offsetWidth`, not its
+mid-transition rectangle, so the open and close measure the final safe area in one write.
+
+Measured before → open → after close (`composition.json`):
+
+| Scope | Zoom | Pitch | Centre | Marker x |
+|---|---|---|---|---|
+| City | 12.4 → 12.4 → 12.4 | 44 → 44 → 44 | unchanged | 557.6 → 387.6 → 557.6 |
+| Area (deep link) | 14.26 → 14.26 → 14.26 | 50 → 50 → 50 | unchanged | 765.2 → 595.2 → 765.2 |
+
+The marker moves by exactly half the padding delta (170 px) because the map's centre does not
+move; it returns on close. No scope, zoom or target changes.
+
+Two related camera-path races surfaced while re-running the suite. A city change now adopts a
+ready map synchronously, so the new city is framed without waiting for the dynamic import's
+microtask; and a home selection starts the camera before the record rebuilds its hero image.
+Neither changes scope; both keep the camera's feedback ahead of slower DOM work.
+
+If a selected marker would sit under the open drawer, `map-client` runs `nudgeFocused`: it
+compares the projected marker with the measured safe rectangle (24 px margin) and pans by the
+smallest offset that clears it, keeping zoom, pitch and bearing. A focused test pans the marker
+to x 915, opens the drawer, and finds it at x 642 with the same z16 / pitch 50 (open safe right
+666); a recenter would have put it at 485.
+
+### 2. Overlay collision at 1024 open
+
+The top-left stack and the top-right buttons cannot share the 362 px free width. In drawer-open
+mode the tools now leave the head's row and stack under it on the left (`top: safe-top + 120px`),
+the scale control yields, and the attribution stays bottom-right. The disclosure
+"VOLUMES DRAWN TALLER THAN MEASURED" is unchanged. The test asserts no overlap between the head,
+tools, attribution, scale and tray at 1024 open, 1024 closed, 1280 and 900.
+
+### 3. Capture hygiene
+
+`captureSettled` now waits for the drawer transition, waits for `moveend`, calls `map.resize()`
+and `triggerRepaint()`, waits two frames, and asserts the canvas rectangle equals the map mount
+rectangle before any screenshot. The torn 1024 capture was a mid-resize frame; the refreshed
+`desktop-area-1024-en.jpg` is clean, and the closed and city pair are captured the same way.
+
+### Round 3 evidence
+
+```
+desktop-area-1024-en.jpg          open, clean
+desktop-area-1024-closed-en.jpg   closed, clean
+desktop-city-1024-closed-en.jpg   city, drawer closed
+desktop-city-1024-open-en.jpg     city, drawer open (camera unchanged)
+composition.json                  camera before/open/after close, city and area
+verification.log                  the full six-script suite after Round 3
+```
+
+The scale control is hidden only while the drawer is open at 1024; the attribution remains.

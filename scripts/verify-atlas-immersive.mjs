@@ -66,11 +66,70 @@ const waitSettled = async (page) => {
 	await page.waitForTimeout(350);
 };
 
+/**
+ * A screenshot is only evidence if the canvas is the size of its container and the map has
+ * painted after the last layout change. A capture taken mid-resize tears the map.
+ */
+const captureSettled = async (page) => {
+	await page.waitForTimeout(450);
+	await page.evaluate(async () => {
+		const map = window.__atlasMap.raw;
+		if (map.isMoving()) await new Promise((resolve) => map.once("moveend", resolve));
+		map.resize();
+		map.triggerRepaint();
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	});
+	await page.waitForTimeout(180);
+	const rects = await page.evaluate(() => {
+		const canvas = window.__atlasMap.raw.getCanvas();
+		const container = document.querySelector("[data-map-mount]");
+		const c = canvas.getBoundingClientRect();
+		const p = container.getBoundingClientRect();
+		return { canvas: { x: c.x, y: c.y, w: c.width, h: c.height }, container: { x: p.x, y: p.y, w: p.width, h: p.height } };
+	});
+	assert.ok(
+		Math.abs(rects.canvas.w - rects.container.w) < 1 && Math.abs(rects.canvas.h - rects.container.h) < 1,
+		`capture: canvas ${Math.round(rects.canvas.w)}x${Math.round(rects.canvas.h)} equals container ${Math.round(rects.container.w)}x${Math.round(rects.container.h)}`,
+	);
+};
+
 const poiSource = (page) =>
 	page.evaluate(() => {
 		const source = window.__atlasMap.raw.getSource("pois");
 		const data = source?.serialize?.().data;
 		return { count: data?.features?.length ?? 0, features: (data?.features ?? []).map((feature) => feature.properties) };
+	});
+
+const overlayCollisions = (page) =>
+	page.evaluate(() => {
+		const box = (selector) => {
+			const node = document.querySelector(selector);
+			if (!node || node.hidden) return null;
+			const rect = node.getBoundingClientRect();
+			if (!rect.width || !rect.height) return null;
+			return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+		};
+		const hit = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+		const items = {
+			head: box(".cw__stage-head"),
+			tools: box(".cw__stage-tools"),
+			attrib: box(".cw__stage .ca-map__attrib"),
+			scale: box(".cw__stage .maplibregl-ctrl-scale"),
+			tray: box(".cw__stage .cw__tray"),
+		};
+		const pairs = [];
+		for (const [a, b] of [
+			["tools", "head"],
+			["tools", "attrib"],
+			["tools", "scale"],
+			["tools", "tray"],
+			["attrib", "scale"],
+			["attrib", "tray"],
+			["scale", "tray"],
+		]) {
+			if (hit(items[a], items[b])) pairs.push(`${a}×${b}`);
+		}
+		return pairs;
 	});
 
 const composition = (page) =>
@@ -616,6 +675,22 @@ const pinInside = (page) =>
 	assert.equal(base.position, "absolute", "1024: the record is out of the grid");
 	assert.equal(base.visibility, "hidden", "1024: the closed drawer is not visible or focusable");
 	assert.equal(base.toggle, "flex", "1024: the drawer control is offered");
+	await captureSettled(page);
+	await page.screenshot({ path: `${shots}/desktop-city-1024-closed-en.jpg`, type: "jpeg", quality: 86 });
+
+	// City scope: opening the record must not change the camera or the scope.
+	const cityBefore = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(3), pitch: +window.__atlasMap.raw.getPitch().toFixed(2), center: window.__atlasMap.raw.getCenter().toArray(), scope: document.querySelector(".cw").dataset.scope }));
+	await page.locator("[data-drawer]").click();
+	await captureSettled(page);
+	const cityOpen = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(3), pitch: +window.__atlasMap.raw.getPitch().toFixed(2), center: window.__atlasMap.raw.getCenter().toArray(), scope: document.querySelector(".cw").dataset.scope }));
+	assert.equal(cityOpen.zoom, cityBefore.zoom, "1024: opening the record does not zoom the city");
+	assert.equal(cityOpen.pitch, cityBefore.pitch, "1024: opening the record does not change the city pitch");
+	assert.deepEqual(cityOpen.center, cityBefore.center, "1024: opening the record does not move the city target");
+	assert.equal(cityOpen.scope, cityBefore.scope, "1024: opening the record does not change the scope");
+	assert.deepEqual(await overlayCollisions(page), [], "1024: no overlay collides with the open drawer (city)");
+	await page.screenshot({ path: `${shots}/desktop-city-1024-open-en.jpg`, type: "jpeg", quality: 86 });
+	await page.locator("[data-sheet-close]").click();
+	await page.waitForTimeout(500);
 
 	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
 	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
@@ -627,7 +702,67 @@ const pinInside = (page) =>
 	assert.equal(await page.evaluate(() => document.querySelector("[data-drawer]").getAttribute("aria-expanded")), "true");
 	assert.ok(openDrawer.share < base.share, "1024: an open drawer reserves its ground");
 	assert.ok((await state(page)).areaText.includes("Aldea Zama"), "1024: the drawer carries the area dossier");
+	assert.deepEqual(await overlayCollisions(page), [], "1024: no overlay collides with the open drawer (area)");
+	await captureSettled(page);
 	await page.screenshot({ path: `${shots}/desktop-area-1024-en.jpg`, type: "jpeg", quality: 86 });
+
+	// Closing the drawer must leave the area camera where it was.
+	const areaBefore = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(3), pitch: +window.__atlasMap.raw.getPitch().toFixed(2), center: window.__atlasMap.raw.getCenter().toArray(), scope: document.querySelector(".cw").dataset.scope }));
+	await page.locator("[data-sheet-close]").click();
+	await captureSettled(page);
+	const areaClosed = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(3), pitch: +window.__atlasMap.raw.getPitch().toFixed(2), center: window.__atlasMap.raw.getCenter().toArray(), scope: document.querySelector(".cw").dataset.scope }));
+	assert.equal(areaClosed.zoom, areaBefore.zoom, "1024: closing the record does not zoom the area");
+	assert.equal(areaClosed.pitch, areaBefore.pitch, "1024: closing the record does not change the area pitch");
+	assert.deepEqual(areaClosed.center, areaBefore.center, "1024: closing the record does not move the area target");
+	assert.equal(areaClosed.scope, areaBefore.scope, "1024: closing the record does not change the scope");
+	assert.deepEqual(await overlayCollisions(page), [], "1024: no overlay collides with the closed drawer");
+	await page.screenshot({ path: `${shots}/desktop-area-1024-closed-en.jpg`, type: "jpeg", quality: 86 });
+
+	// Select a home, then close its record: the marker is the subject of the nudge test.
+	await page.locator("[data-row]:not([hidden]):not(.is-unmapped) a").first().click();
+	await waitSettled(page);
+	await page.locator("[data-sheet-close]").click();
+	await page.waitForTimeout(450);
+
+	// A marker that would sit under the drawer is nudged by the smallest pan, not by a zoom.
+	const nudgeBefore = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		map.panBy([-260, 0], { duration: 0 });
+		return { zoom: +map.getZoom().toFixed(3), pitch: +map.getPitch().toFixed(2) };
+	});
+	await page.waitForTimeout(350);
+	const markerBefore = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const data = JSON.parse(document.querySelector("[data-workspace-data]").textContent);
+		const card = data.cards.find((row) => row.slug === document.querySelector(".cw").dataset.dev);
+		const point = map.project([card.lng, card.lat]);
+		const padding = map.getPadding();
+		return { x: point.x, safeRight: map.getCanvas().clientWidth - padding.right };
+	});
+	// The open drawer is 340 px: the safe right loses that, and the centre shifts by half of it.
+	assert.ok(
+		markerBefore.x - 170 > markerBefore.safeRight - 340 - 24,
+		`1024 nudge: the marker starts under the drawer once padding is applied (marker ${Math.round(markerBefore.x)}, after padding ${Math.round(markerBefore.x - 170)}, clear at ${Math.round(markerBefore.safeRight - 340 - 24)})`,
+	);
+	await page.locator("[data-drawer]").click();
+	await page.waitForTimeout(700);
+	const nudged = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const data = JSON.parse(document.querySelector("[data-workspace-data]").textContent);
+		const card = data.cards.find((row) => row.slug === document.querySelector(".cw").dataset.dev);
+		const point = map.project([card.lng, card.lat]);
+		const padding = map.getPadding();
+		return {
+			zoom: +map.getZoom().toFixed(3),
+			pitch: +map.getPitch().toFixed(2),
+			x: point.x,
+			safeRight: map.getCanvas().clientWidth - padding.right,
+		};
+	});
+	assert.equal(nudged.zoom, nudgeBefore.zoom, "1024 nudge: the nudge does not zoom");
+	assert.equal(nudged.pitch, nudgeBefore.pitch, "1024 nudge: the nudge does not change the pitch");
+	assert.ok(nudged.x <= nudged.safeRight - 24 + 2, `1024 nudge: the marker clears the drawer (${Math.round(nudged.x)} <= ${Math.round(nudged.safeRight - 24)})`);
+	assert.ok(nudged.x > nudged.safeRight - 24 - 24, "1024 nudge: the offset is the smallest that clears it, not a recenter");
 
 	// With the drawer open, no label anchor may sit under it.
 	const panBox = await page.evaluate(() => {
@@ -674,7 +809,8 @@ const pinInside = (page) =>
 	assert.ok(pin && pin.x < drawerLeft, `1024: the selected marker is left of the drawer (${Math.round(pin?.x ?? -1)} < ${drawerLeft})`);
 
 	await page.locator("[data-sheet-close]").click();
-	await page.waitForTimeout(500);
+	await page.waitForFunction(() => getComputedStyle(document.querySelector(".cw__context")).visibility === "hidden", null, { timeout: 5000 });
+	await page.waitForTimeout(200);
 	const closed = await composition(page);
 	assert.ok(closed.share >= 0.5, `1024: closing the drawer restores ${Math.round(closed.share * 100)}%`);
 	assert.equal(closed.visibility, "hidden", "1024: the closed drawer is hidden");
@@ -704,6 +840,8 @@ const pinInside = (page) =>
 	assert.ok(base.share >= 0.5, `1280: three columns leave the map ${Math.round(base.share * 100)}%`);
 	assert.equal(base.position, "relative", "1280: the record is a column");
 	assert.equal(base.toggle, "none", "1280: no drawer control is shown");
+	assert.deepEqual(await overlayCollisions(page), [], "1280: no overlay collides");
+	await captureSettled(page);
 	await page.screenshot({ path: `${shots}/desktop-city-1280-en.jpg`, type: "jpeg", quality: 86 });
 	assert.deepEqual(errors, [], "1280: no page errors");
 	ok(`1280: ${Math.round(base.share * 100)}% unobscured, three columns`);
@@ -721,6 +859,7 @@ const pinInside = (page) =>
 	assert.ok(base.share >= 0.9, `900: the band is ${Math.round(base.share * 100)}% of the width`);
 	assert.ok(base.stageHeight >= 300, `900: the band has height (${base.stageHeight})`);
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, "900: no horizontal overflow");
+	assert.deepEqual(await overlayCollisions(page), [], "900: no overlay collides");
 	assert.deepEqual(errors, [], "900: no page errors");
 	ok(`900: band ${Math.round(base.share * 100)}% of width`);
 	await context.close();

@@ -1360,6 +1360,27 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			}
 		});
 		// "Show on map" is an explicit action: a POI never flies the camera as a side effect.
+		// A panel opening changes the free ground; if the selected home would sit under the
+		// drawer, pan by the smallest offset that clears it. Zoom, pitch and scope do not move.
+		const nudgeFocused = () => {
+			if (!focused || map.isMoving()) return;
+			const point = payload.points.find((entry) => entry[3] === focused);
+			if (!point) return;
+			const projected = map.project([point[0], point[1]]);
+			const rect = safeRect();
+			const margin = 24;
+			let dx = 0;
+			let dy = 0;
+			if (projected.x < rect.left + margin) dx = projected.x - (rect.left + margin);
+			else if (projected.x > rect.right - margin) dx = projected.x - (rect.right - margin);
+			if (projected.y < rect.top + margin) dy = projected.y - (rect.top + margin);
+			else if (projected.y > rect.bottom - margin) dy = projected.y - (rect.bottom - margin);
+			if (!dx && !dy) return;
+			// panBy moves the content: a positive x moves the marker left by that many pixels.
+			map.panBy([dx, dy], { duration: 0 });
+		};
+		root.addEventListener("atlas:workspace-nudge", () => requestAnimationFrame(nudgeFocused));
+
 		// The workspace's curated place subset: the controller ranks it, the map draws it.
 		root.addEventListener("atlas:workspace-pois", (event: any) => {
 			const detail = event.detail ?? {};

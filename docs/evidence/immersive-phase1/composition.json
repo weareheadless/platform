@@ -3,7 +3,7 @@
     "server": "http://localhost:4336",
     "webgl": "software (SwiftShader)",
     "browser": "145.0.7632.6",
-    "measuredAt": "2026-12-09T17:42:58.223Z"
+    "measuredAt": "2026-12-09T19:40:37.661Z"
   },
   "widths": {
     "900": {
@@ -30,6 +30,32 @@
         "drawer": "none",
         "stage": 420,
         "overflow": false
+      },
+      "cityCamera": {
+        "zoom": 12.4,
+        "pitch": 38,
+        "bearing": 0,
+        "center": [
+          -87.46533,
+          20.197536
+        ],
+        "padding": {
+          "top": 46,
+          "bottom": 20,
+          "left": 12,
+          "right": 12
+        },
+        "safe": {
+          "left": 12,
+          "right": 888
+        },
+        "marker": {
+          "x": 351.6,
+          "y": 327
+        },
+        "scope": "city",
+        "dev": "xacte",
+        "open": false
       }
     },
     "1024": {
@@ -57,41 +83,263 @@
         "stage": 932,
         "overflow": false
       },
-      "open": {
+      "cityCamera": {
+        "zoom": 12.4,
+        "pitch": 44,
+        "bearing": 0,
+        "center": [
+          -87.46533,
+          20.197536
+        ],
+        "padding": {
+          "top": 56,
+          "bottom": 64,
+          "left": 304,
+          "right": 18
+        },
+        "safe": {
+          "left": 304,
+          "right": 1006
+        },
+        "marker": {
+          "x": 557.6,
+          "y": 492.7
+        },
+        "scope": "city",
+        "dev": "xacte",
+        "open": false
+      },
+      "cityDrawer": {
+        "before": {
+          "zoom": 12.4,
+          "pitch": 44,
+          "bearing": 0,
+          "center": [
+            -87.46533,
+            20.197536
+          ],
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 18
+          },
+          "safe": {
+            "left": 304,
+            "right": 1006
+          },
+          "marker": {
+            "x": 557.6,
+            "y": 492.7
+          },
+          "scope": "city",
+          "dev": "xacte",
+          "open": false
+        },
+        "open": {
+          "zoom": 12.4,
+          "pitch": 44,
+          "bearing": 0,
+          "center": [
+            -87.46533,
+            20.197536
+          ],
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 358
+          },
+          "safe": {
+            "left": 304,
+            "right": 666
+          },
+          "marker": {
+            "x": 387.6,
+            "y": 492.7
+          },
+          "scope": "city",
+          "dev": "xacte",
+          "open": true
+        },
+        "openMeasure": {
+          "width": 1024,
+          "height": 1000,
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 358
+          },
+          "canvas": {
+            "width": 1024,
+            "height": 932
+          },
+          "safe": 362,
+          "share": 0.354,
+          "context": {
+            "position": "absolute",
+            "visibility": "visible",
+            "width": 340
+          },
+          "drawer": "flex",
+          "stage": 932,
+          "overflow": false
+        },
+        "afterClose": {
+          "zoom": 12.4,
+          "pitch": 44,
+          "bearing": 0,
+          "center": [
+            -87.46533,
+            20.197536
+          ],
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 18
+          },
+          "safe": {
+            "left": 304,
+            "right": 1006
+          },
+          "marker": {
+            "x": 557.6,
+            "y": 492.7
+          },
+          "scope": "city",
+          "dev": "xacte",
+          "open": false
+        }
+      },
+      "areaClosed": {
         "width": 1024,
         "height": 1000,
         "padding": {
           "top": 56,
           "bottom": 64,
           "left": 304,
-          "right": 358
+          "right": 18
         },
         "canvas": {
           "width": 1024,
           "height": 932
         },
-        "safe": 362,
-        "share": 0.354,
+        "safe": 702,
+        "share": 0.686,
         "context": {
           "position": "absolute",
-          "visibility": "visible",
+          "visibility": "hidden",
           "width": 340
         },
         "drawer": "flex",
         "stage": 932,
         "overflow": false
       },
-      "home": {
-        "pinX": 485,
-        "free": {
-          "left": 304,
-          "right": 666,
-          "top": 56,
-          "bottom": 868
+      "areaDrawer": {
+        "before": {
+          "zoom": 14.26,
+          "pitch": 50,
+          "bearing": 0,
+          "center": [
+            -87.463797,
+            20.198267
+          ],
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 18
+          },
+          "safe": {
+            "left": 304,
+            "right": 1006
+          },
+          "marker": {
+            "x": 765.2,
+            "y": 555.3
+          },
+          "scope": "neighbourhood",
+          "dev": "muwan",
+          "open": false
         },
-        "drawerLeft": 684,
-        "inside": true,
-        "leftOfDrawer": true
+        "open": {
+          "zoom": 14.26,
+          "pitch": 50,
+          "bearing": 0,
+          "center": [
+            -87.463797,
+            20.198267
+          ],
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 358
+          },
+          "safe": {
+            "left": 304,
+            "right": 666
+          },
+          "marker": {
+            "x": 595.2,
+            "y": 555.3
+          },
+          "scope": "neighbourhood",
+          "dev": "muwan",
+          "open": true
+        },
+        "openMeasure": {
+          "width": 1024,
+          "height": 1000,
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 358
+          },
+          "canvas": {
+            "width": 1024,
+            "height": 932
+          },
+          "safe": 362,
+          "share": 0.354,
+          "context": {
+            "position": "absolute",
+            "visibility": "visible",
+            "width": 340
+          },
+          "drawer": "flex",
+          "stage": 932,
+          "overflow": false
+        },
+        "afterClose": {
+          "zoom": 14.26,
+          "pitch": 50,
+          "bearing": 0,
+          "center": [
+            -87.463797,
+            20.198267
+          ],
+          "padding": {
+            "top": 56,
+            "bottom": 64,
+            "left": 304,
+            "right": 18
+          },
+          "safe": {
+            "left": 304,
+            "right": 1006
+          },
+          "marker": {
+            "x": 765.2,
+            "y": 555.3
+          },
+          "scope": "neighbourhood",
+          "dev": "muwan",
+          "open": false
+        }
       }
     },
     "1280": {
@@ -118,6 +366,32 @@
         "drawer": "none",
         "stage": 932,
         "overflow": false
+      },
+      "cityCamera": {
+        "zoom": 12.4,
+        "pitch": 44,
+        "bearing": 0,
+        "center": [
+          -87.46533,
+          20.197536
+        ],
+        "padding": {
+          "top": 56,
+          "bottom": 64,
+          "left": 298,
+          "right": 318
+        },
+        "safe": {
+          "left": 298,
+          "right": 962
+        },
+        "marker": {
+          "x": 532.6,
+          "y": 492.7
+        },
+        "scope": "city",
+        "dev": "xacte",
+        "open": false
       }
     },
     "1440": {
@@ -144,6 +418,32 @@
         "drawer": "none",
         "stage": 932,
         "overflow": false
+      },
+      "cityCamera": {
+        "zoom": 12.4,
+        "pitch": 44,
+        "bearing": 0,
+        "center": [
+          -87.46533,
+          20.197536
+        ],
+        "padding": {
+          "top": 56,
+          "bottom": 64,
+          "left": 314,
+          "right": 330
+        },
+        "safe": {
+          "left": 314,
+          "right": 1110
+        },
+        "marker": {
+          "x": 614.6,
+          "y": 492.7
+        },
+        "scope": "city",
+        "dev": "xacte",
+        "open": false
       }
     }
   }

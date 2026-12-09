@@ -1,0 +1,60 @@
+# Phase 1 verification — 2026-12-09T14:27:34-05:00
+
+$ node scripts/test-atlas-discovery-view.mjs  (attempt 1)
+discovery view: zoom for scale, hierarchy, clamps, reading line and boundary margins OK
+exit=0
+
+$ node scripts/test-atlas-workspace-state.mjs  (attempt 1)
+workspace state: scope, stale answers, area summaries, ranking and labels OK
+exit=0
+
+$ node scripts/verify-atlas-workspace.mjs http://localhost:4336  (attempt 1)
+ok   en 1440: layout, selection, camera, panes, comparison, history
+ok   es 1440: layout, selection, camera, panes, comparison, history
+ok   camera: ten rapid choices, manual pan, recenter, overview, approach again
+ok   reduced motion: immediate camera, no flight, no drift
+ok   no WebGL: fallback stays useful, selection and record intact
+ok   missing coordinates: readable, no invented pin
+ok   city: one map across a switch (cozumel, 6561ms)
+ok   phone 390: band, sheet, scroll handoff
+ok   no-JS: catalogue and record are complete
+
+9 workspace checks passed
+exit=0
+
+$ node scripts/verify-atlas-discovery.mjs http://localhost:4336  (attempt 1)
+en 1440: stage, scroll sequence, close framing, labels, pin click, filter, history OK
+es 1440: stage, scroll sequence, close framing, labels, pin click, filter, history OK
+en 390: stage, scroll sequence, close framing, labels, pin click, filter, history OK
+es 390: stage, scroll sequence, close framing, labels, pin click, filter, history OK
+missing location: honest note, no pin, full page offered OK
+missing location, reduced motion and no-JS OK
+exit=0
+
+$ node scripts/verify-atlas-background.mjs http://localhost:4336  (attempt 1)
+en 1440: still-first, travel, town scoping, reverse, no hijack OK
+es 1440: still-first, travel, town scoping, reverse, no hijack OK
+en 390: still-first, travel, town scoping, reverse, no hijack OK
+es 390: still-first, travel, town scoping, reverse, no hijack OK
+town: 10 neighbourhood rows, exact filter for Tulum OK
+reduced-motion and no-JS: still, content and links OK
+exit=0
+
+$ node scripts/verify-atlas-immersive.mjs http://localhost:4336  (attempt 1)
+ok   desktop EN: city, area, place, home, category filters, one map
+ok   camera: drag cancels, passive update is ignored, recenter resumes
+ok   reduced motion: immediate camera
+ok   keyboard: area and place are reachable without a pointer
+ok   es: the area dossier and the home record read in Spanish
+ok   phone 390: band, area sheet, place card, home sheet
+ok   phone 390 ES: area sheet
+ok   deep link: area page, All, then an area in place
+ok   1024: drawer composition, marker clearance, keyboard
+ok   1280: 52% unobscured, three columns
+ok   900: band 97% of width
+ok   no WebGL: area dossier and place list stay useful
+ok   no-JS: the area deep link remains useful
+
+13 immersive checks passed
+exit=0
+

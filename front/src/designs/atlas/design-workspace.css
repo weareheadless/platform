@@ -766,9 +766,11 @@ html[data-design="atlas"] .ca-map.is-live .ca-map__mount { pointer-events: auto;
 	}
 	html[data-design="atlas"] .cw.is-enhanced .cw__sheet-close { display: grid; }
 	html[data-design="atlas"] .cw.is-enhanced .cw__drawer { display: inline-flex; }
-	/* The free ground is narrow while the drawer is open: the tools sit under the breadcrumb
-	   rather than beside it. */
-	html[data-design="atlas"] .cw.is-drawer .cw__stage-tools { top: calc(var(--cw-safe-top) + 74px); }
+	/* The free ground is narrow while the drawer is open. The tools stack under the head on
+	   the left, where the head already is; the scale yields (the attribution stays). No overlay
+	   shares a row with another at this width. */
+	html[data-design="atlas"] .cw.is-drawer .cw__stage-tools { top: calc(var(--cw-safe-top) + 120px); bottom: auto; left: var(--cw-safe-left); right: auto; }
+	html[data-design="atlas"] .cw.is-drawer .cw__stage .maplibregl-ctrl-bottom-left { display: none; }
 	html[data-design="atlas"] .cw.is-enhanced .cw__stage::after { display: none; }
 	html[data-design="atlas"] .cw.is-enhanced .cw__hero { aspect-ratio: 340 / 210; }
 }
