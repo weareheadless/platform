@@ -1,10 +1,11 @@
 import { SignUp } from "@clerk/nextjs";
 import { Suspense } from "react";
+import "@/components/setup-workspace.css";
 
 export default function SignUpPage() {
   return (
-    <div className="auth-page">
-      <p className="auth-lead">Describe your business, get your website in two minutes. Free to build and preview.</p>
+    <div className="auth-page setup-workspace">
+      <p className="auth-lead">Create an account to set up your business and website.</p>
       <Suspense>
         <SignUp signInUrl="/sign-in" fallbackRedirectUrl="/start" />
       </Suspense>

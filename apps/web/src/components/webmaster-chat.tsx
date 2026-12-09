@@ -4,6 +4,7 @@ import { AutoStart } from "@/components/auto-start";
 import { ChatForm } from "@/components/chat-form";
 import { ScrollEnd } from "@/components/scroll-end";
 import { RefreshWhile } from "@/components/refresh-while";
+import { NativeSurface, RestoreAction, SurfaceTrigger } from "@/components/workspace-surfaces";
 import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
@@ -18,6 +19,24 @@ import { workingWindowMs } from "@/lib/webmaster";
 export function isWorking(site: SiteRow, messages: StoredMessage[]): boolean {
   const last = messages.at(-1);
   return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < workingWindowMs(site, messages));
+}
+
+export function ChangeReceipt({ cards }: { cards: StoredMessage["cards"] }) {
+  return (
+    <div className="chat-changes">
+      {cards.slice(0, 4).map((card) => (
+        <span key={`${card.collection}:${card.id}`} className="chat-change">✓ {card.title}</span>
+      ))}
+      {cards.length > 4 ? (
+        <details className="chat-change-details">
+          <summary>{cards.length - 4} more {cards.length - 4 === 1 ? "change" : "changes"}</summary>
+          <ul>
+            {cards.slice(4).map((card) => <li key={`${card.collection}:${card.id}`}>{card.title}</li>)}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -66,19 +85,10 @@ export function WebmasterChat({
           <li key={message.id} className="chat-msg" data-role={message.role}>
             <p className="chat-body">{message.body}</p>
             {message.role === "assistant" && message.cards.length ? (
-              <div className="chat-changes">
-                {message.cards.slice(0, 4).map((card) => (
-                  <span key={`${card.collection}:${card.id}`} className="chat-change">
-                    ✓ {card.title}
-                  </span>
-                ))}
-                {message.cards.length > 4 ? (
-                  <span className="chat-change" title={message.cards.slice(4).map((card) => card.title).join(", ")}>
-                    +{message.cards.length - 4} more
-                  </span>
-                ) : null}
+              <>
+                <ChangeReceipt cards={message.cards} />
                 {message === undoable && !working ? <ActionButton action={undoTurnAction.bind(null, customerId, site.id, message.id)} label="Undo" busy="Undoing…" variant="quiet" /> : null}
-              </div>
+              </>
             ) : null}
           </li>
         ))}
@@ -104,23 +114,36 @@ export function WebmasterChat({
       <ChatForm action={sendMessageAction.bind(null, customerId, site.id)} disabled={working} />
 
       {snapshots.length ? (
-        <details className="chat-history">
-          <summary>Saved versions ({snapshots.length})</summary>
-          <p className="muted small">Your whole site is saved before every change. Going back to a version saves the current one first.</p>
-          <ol className="history">
-            {snapshots.map((snapshot) => (
-              <li key={snapshot.id}>
-                <span>
-                  <strong>{new Date(snapshot.created_at).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC</strong> · {snapshot.reason}
-                </span>
-                <a className="btn-quiet" href={`/c/${customerId}/site/${site.id}/snapshots/${snapshot.id}`}>
-                  Download
-                </a>
-                <ActionButton action={restoreAction.bind(null, customerId, site.id, snapshot.id)} label="Go back to this" busy="Restoring…" variant="quiet" />
-              </li>
-            ))}
-          </ol>
-        </details>
+        <>
+          <div className="chat-history">
+            <SurfaceTrigger target={`saved-versions-${site.id}`} className="history-trigger">Saved versions <span>{snapshots.length}</span></SurfaceTrigger>
+          </div>
+          <NativeSurface id={`saved-versions-${site.id}`} title="Saved versions" description="A whole-site snapshot is saved before each change. Restoring saves the current site first.">
+            <ol className="workspaceHistory">
+              {snapshots.map((snapshot) => {
+                const restoreId = `restore-${snapshot.id}`;
+                const created = new Date(snapshot.created_at).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+                return (
+                  <li key={snapshot.id}>
+                    <span><strong>{created} UTC</strong><br />{snapshot.reason}</span>
+                    <div className="workspaceHistoryActions">
+                      <a className="workspaceHistoryDownload" href={`/c/${customerId}/site/${site.id}/snapshots/${snapshot.id}`}>Download version</a>
+                      <SurfaceTrigger id={`restore-trigger-${snapshot.id}`} target={restoreId} close={`saved-versions-${site.id}`}>Review restore</SurfaceTrigger>
+                    </div>
+                    <NativeSurface id={restoreId} title="Restore this version" kind="confirm" returnTo={{ dialogId: `saved-versions-${site.id}`, focusId: `restore-trigger-${snapshot.id}` }}>
+                      <div className="workspaceRestoreReview">
+                        <p><strong>{created} UTC</strong></p>
+                        <p>{snapshot.reason}</p>
+                        <p>This replaces the whole site. The current site is saved first so you can return to it.</p>
+                        <RestoreAction action={restoreAction.bind(null, customerId, site.id, snapshot.id)} />
+                      </div>
+                    </NativeSurface>
+                  </li>
+                );
+              })}
+            </ol>
+          </NativeSurface>
+        </>
       ) : null}
       </div>
       </div>

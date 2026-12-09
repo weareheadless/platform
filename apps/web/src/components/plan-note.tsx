@@ -21,14 +21,14 @@ export function planPrice(): Promise<string> {
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }) : "");
 
 /**
- * Where the plan stands, above the chat: free to build and preview; publishing needs the plan.
+ * The site is free to build and change. The plan pays for a custom domain, not publishing.
  */
 export async function PlanNote({ customerId, siteId, subscription, notice }: { customerId: string; siteId: string; subscription: Subscription | null; notice?: "done" | "cancelled" }) {
   const price = await planPrice().catch(() => null);
   if (isPaying(subscription)) {
     return (
       <section className="panel plan-note">
-        {notice === "done" ? <p className="plan-note__ok">Your plan is active. Press Publish on any change to put it live.</p> : null}
+        {notice === "done" ? <p className="plan-note__ok">Your plan is active. You can now connect your domain.</p> : null}
         <p>
           Your plan is active{subscription!.cancel_at_period_end ? `, and ends on ${date(subscription!.current_period_end)}` : subscription!.current_period_end ? `; it renews on ${date(subscription!.current_period_end)}` : ""}.
         </p>
@@ -40,7 +40,7 @@ export async function PlanNote({ customerId, siteId, subscription, notice }: { c
     <section className="panel plan-note">
       {notice === "cancelled" ? <p>No payment was taken. Your site and your changes are still here.</p> : null}
       <p>
-        Building and previewing your site are free. To put it live, start your plan{price ? `: ${price}` : ""}, cancel any time. Publish takes you there.
+        Your site is online and free to change. To use your own domain, start your plan{price ? `: ${price}` : ""}. Cancel any time.
       </p>
       <ActionButton action={subscribeAction.bind(null, customerId, siteId)} label="Start my plan" busy="Opening…" />
     </section>

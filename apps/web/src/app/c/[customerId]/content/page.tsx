@@ -5,9 +5,12 @@ import { requireAccess } from "@/lib/auth";
 import { countItems, readItems } from "@/lib/content";
 import { LANES, VIEWS } from "@/lib/plain";
 import { db } from "@/lib/db";
+import "../seo/evidence-workspace.css";
 
 const PER_PAGE = 24;
 const LANE_IDS = ["social", "articles", "newsletter"];
+/** The three an owner checks. Ideas and failures live under More until they are the question. */
+const PRIMARY_VIEWS = ["waiting", "next", "published"];
 /** Old links used one state each; they still land on the tab that holds it. */
 const STATE_TO_VIEW: Record<string, string> = {
   needs_you: "waiting",
@@ -29,7 +32,7 @@ export default async function ContentPage({
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
-  const view = VIEWS.find((entry) => entry.id === (query.view ?? STATE_TO_VIEW[query.state ?? ""])) ?? VIEWS[1]!;
+  const view = VIEWS.find((entry) => entry.id === (query.view ?? STATE_TO_VIEW[query.state ?? ""])) ?? VIEWS[0]!;
   const lane = LANE_IDS.includes(query.lane ?? "") ? query.lane : undefined;
   const page = Math.max(1, Number(query.page ?? "1") || 1);
   const scope = customerId === "all" ? null : customerId;
@@ -57,36 +60,43 @@ export default async function ContentPage({
 
   return (
     <>
-      <section className="hero hero-small">
-        <h1 className="display-sm">Posts &amp; emails</h1>
-        <p className="lede">Everything we made for you: what went out, what's next, and what needs your eyes.</p>
-      </section>
+      <header className="head evidence-heading">
+        <h1>Posts &amp; emails</h1>
+        <p className="meta">
+          {sum(["published"])} published · {sum(["needs_you"])} need you · {sum(["ready", "in_progress"])} coming up
+        </p>
+      </header>
 
-      <nav className="tabs" aria-label="Show">
-        {VIEWS.map((entry) => {
-          const count = sum(entry.states);
+      <nav className="filters" aria-label="Show">
+        {PRIMARY_VIEWS.map((id) => VIEWS.find((entry) => entry.id === id)).filter(Boolean).map((entry) => {
+          const count = sum(entry!.states);
           return (
-            <Link
-              key={entry.id}
-              href={href({ view: entry.id, page: undefined })}
-              aria-current={entry.id === view.id ? "page" : undefined}
-              data-tone={entry.id === "waiting" && count ? "act" : entry.id === "problems" && count ? "bad" : undefined}
-            >
-              {entry.label}
-              <span className="tab-count">{count}</span>
+            <Link key={entry!.id} href={href({ view: entry!.id, page: undefined })} aria-current={entry!.id === view.id ? "page" : undefined}>
+              {entry!.label}
+              <span className="filter-count">{count}</span>
             </Link>
           );
         })}
-      </nav>
-      <nav className="chips" aria-label="Channel">
-        <Link href={href({ lane: undefined, page: undefined })} aria-current={!lane ? "page" : undefined}>
-          Everything
-        </Link>
-        {LANE_IDS.map((value) => (
-          <Link key={value} href={href({ lane: value, page: undefined })} aria-current={value === lane ? "page" : undefined}>
-            {LANES[value]?.name}
-          </Link>
-        ))}
+        <details className="filters-more">
+          <summary>{PRIMARY_VIEWS.includes(view.id) ? "More" : view.label}</summary>
+          <div className="filters-more-menu">
+            {VIEWS.filter((entry) => !PRIMARY_VIEWS.includes(entry.id)).map((entry) => (
+              <Link key={entry.id} href={href({ view: entry.id, page: undefined })} aria-current={entry.id === view.id ? "page" : undefined}>
+                {entry.label}
+                <span className="filter-count">{sum(entry.states)}</span>
+              </Link>
+            ))}
+            <p className="filters-more-label">Channel</p>
+            <Link href={href({ lane: undefined, page: undefined })} aria-current={!lane ? "page" : undefined}>
+              Everything
+            </Link>
+            {LANE_IDS.map((value) => (
+              <Link key={value} href={href({ lane: value, page: undefined })} aria-current={value === lane ? "page" : undefined}>
+                {LANES[value]?.name}
+              </Link>
+            ))}
+          </div>
+        </details>
       </nav>
 
       {items.length === 0 ? <p className="empty big">{view.empty}</p> : null}

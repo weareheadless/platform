@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { startFirstBuildAction } from "@/app/c/[customerId]/opportunities/site-actions";
+
 /**
  * Starts the first build once, as soon as the site is ready, then shows the result.
  *
- * The build runs 90-150 s, so it is a request of its own (`POST /api/site/first-build`), never a
- * Server Action: Next serializes Server Actions per client, and an action held open that long
- * blocks every other button on the page until it finishes.
+ * The action enqueues it and returns at once: the build takes half a minute to a few minutes, and
+ * a request from a page is cut at about thirty seconds (measured — a half-built site and a chat
+ * waiting on an answer nobody would write). The queue runs it; the page polls while it works.
  */
 export function AutoStart({ customerId, siteId }: { customerId: string; siteId: string }) {
   const router = useRouter();
@@ -16,11 +18,7 @@ export function AutoStart({ customerId, siteId }: { customerId: string; siteId: 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void fetch("/api/site/first-build", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ customerId, siteId }),
-    })
+    void startFirstBuildAction(customerId, siteId)
       .catch(() => undefined)
       .then(() => router.refresh());
   }, [customerId, siteId, router]);

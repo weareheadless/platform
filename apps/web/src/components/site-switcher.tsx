@@ -46,7 +46,7 @@ export function SiteSwitcher({ sites, operator, fallbackCustomer }: { sites: Swi
     <details className="site-switch" ref={ref}>
       <summary className="rail-brand" aria-label="Your sites">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/favicon.svg" alt="" width="30" height="30" />
+        <img src="/brand/brand-mark.png" alt="" width="38" height="38" />
       </summary>
       <div className="pop site-switch-menu">
         <p className="pop-eyebrow">{operator ? "All sites" : "Your sites"}</p>

@@ -12,3 +12,6 @@ coverage
 .dev.vars
 .dump*
 *.sqlite
+apps/web/public/studio-character.js
+apps/web/public/brand/brand-mark-frame.png
+apps/web/public/brand/brand-mark-figure.png

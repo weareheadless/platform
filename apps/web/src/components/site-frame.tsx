@@ -42,15 +42,15 @@ export function SiteFrame({ url, version, working, actions }: { url: string; ver
           <span className="status-dot" aria-hidden="true" />
           {working ? "Updating" : flash ? "Just updated" : "Online"}
         </span>
-        <a className="address" href={url} target="_blank" rel="noreferrer" title="Open your site in a new tab">
+        <a className="address" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${url} in a new tab`}>
           <span>{url.replace(/^https:\/\//, "")}</span>
           <Icon name="external" size={14} />
         </a>
         <div className="seg" role="group" aria-label="View as">
-          <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)} title="Computer">
+          <button type="button" aria-pressed={!phone} aria-label="Desktop preview" onClick={() => setPhone(false)} title="Desktop preview">
             <Icon name="desktop" size={16} />
           </button>
-          <button type="button" aria-pressed={phone} onClick={() => setPhone(true)} title="Phone">
+          <button type="button" aria-pressed={phone} aria-label="Phone preview" onClick={() => setPhone(true)} title="Phone preview">
             <Icon name="phone" size={16} />
           </button>
         </div>

@@ -11,13 +11,14 @@ import { OrganizationList, SignOutButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import "@/components/setup-workspace.css";
 import { RefreshWhile } from "@/components/refresh-while";
 import { clerkSessionArriving, homeFor, readViewer } from "@/lib/auth";
 
 /** The screen a viewer gets while the app cannot place them yet; it re-asks every 1.5 s. */
 function SettingUp({ signedIn }: { signedIn: boolean }) {
   return (
-    <div className="auth-page" aria-live="polite">
+    <div className="auth-page setup-workspace" aria-live="polite">
       <RefreshWhile />
       <h1 className="auth-title">{signedIn ? "Setting up your account…" : "Signing you in…"}</h1>
       <p className="auth-lead">
@@ -62,9 +63,9 @@ export default async function StartPage() {
 
   // Signed in without a company: this is the step that names it.
   return (
-    <div className="auth-page">
-      <h1 className="auth-title">What is your business called?</h1>
-      <p className="auth-lead">Your website, your team and your plan belong to your business. You can invite people later.</p>
+    <div className="auth-page setup-workspace">
+      <h1 className="auth-title">Choose a business</h1>
+      <p className="auth-lead">Select an existing business or create one to continue.</p>
       <Suspense>
         <OrganizationList hidePersonal afterCreateOrganizationUrl="/start" afterSelectOrganizationUrl="/start" />
       </Suspense>

@@ -2,22 +2,33 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 import { Icon } from "@/components/icon";
 
 /**
- * The rail. Feed is the home: one stream of everything happening. Website is where the owner
- * changes the site; Pages is the content they write (pages, photos, products); Posts is what
- * we made for them (social, articles, the newsletter). Website, Pages and Feed belong to one
- * site; Posts and Settings belong to the account.
+ * The rail. Each place is one job: what happened today, the website itself, the search
+ * recommendations, the numbers, the posts we made, the jobs that make them, and settings. The
+ * autopilot's record, the pages inside the site and our activity log sit under More, so the rail
+ * stays a place to recognise rather than a list to read.
  */
-const SECTIONS = [
-  { key: "feed", label: "Feed", icon: "inbox", site: true },
+const PRIMARY = [
+  { key: "feed", label: "Today", icon: "inbox", site: true },
   { key: "website", label: "Website", icon: "website", site: true },
-  { key: "pages", label: "Pages", icon: "layers", site: true },
+  { key: "seo", label: "SEO", icon: "pulse", site: false },
+  { key: "analytics", label: "Analytics", icon: "pulse", site: false },
   { key: "content", label: "Posts", icon: "social", site: false },
+  { key: "jobs", label: "Jobs", icon: "clock", site: false },
   { key: "settings", label: "Settings", icon: "gear", site: false },
 ];
+
+const MORE = [
+  { key: "autopilot", label: "Autopilot", icon: "spark", site: false, operator: false },
+  { key: "pages", label: "Pages", icon: "layers", site: true, operator: false },
+  { key: "runs", label: "Activity", icon: "pulse", site: false, operator: true },
+];
+
+type Item = (typeof PRIMARY)[number] & { operator?: boolean };
 
 /** The section a path is in, and the site it names (when it is a site screen). */
 function sectionOf(pathname: string): { section: string; siteId: string | null } {
@@ -31,38 +42,97 @@ function sectionOf(pathname: string): { section: string; siteId: string | null }
     return { section: "feed", siteId };
   }
   const section = pathname.split("/")[3] ?? "";
-  if (section === "opportunities") return { section: "website", siteId: null };
+  // The recommendations were the Website tab once; their links still land on their tab.
+  if (section === "opportunities") return { section: "seo", siteId: null };
   return { section, siteId: null };
 }
 
-/** The rail: every section one click away, same place on every screen. */
+function hrefFor(item: Item, customerId: string, siteId: string | null): string {
+  if (item.key === "seo") return `/c/${customerId}/seo`;
+  if (!item.site) return `/c/${customerId}/${item.key}`;
+  // A site screen keeps its site; otherwise the account resolver finds the newest one.
+  if (item.key === "feed") return siteId ? `/c/${customerId}/site/${siteId}` : `/c/${customerId}/feed`;
+  if (item.key === "website") return siteId ? `/c/${customerId}/site/${siteId}/edit` : `/c/${customerId}/website`;
+  if (siteId) return `/c/${customerId}/site/${siteId}/${item.key === "pages" ? "cms" : "edit"}`;
+  return `/c/${customerId}/${item.key === "pages" ? "cms" : "opportunities"}`;
+}
+
+/** The rail: the places you use, and a quiet More for the rest. */
 export function SectionNav({ fallbackCustomer, operator }: { fallbackCustomer: string; operator: boolean }) {
   const pathname = usePathname();
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  const mobileRef = useRef<HTMLDetailsElement>(null);
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
   const { section: active, siteId } = sectionOf(pathname);
-  const items = operator ? [...SECTIONS, { key: "runs", label: "Activity", icon: "pulse", site: false }] : SECTIONS;
-  const hrefFor = (item: { key: string; site: boolean }) => {
-    if (!item.site) return `/c/${customerId}/${item.key}`;
-    // A site screen keeps its site; otherwise the account resolver finds the newest one.
-    if (item.key === "feed") return siteId ? `/c/${customerId}/site/${siteId}` : `/c/${customerId}/feed`;
-    if (siteId) return `/c/${customerId}/site/${siteId}/${item.key === "pages" ? "cms" : "edit"}`;
-    return `/c/${customerId}/${item.key === "pages" ? "cms" : "opportunities"}`;
-  };
+  const more = MORE.filter((item) => !item.operator || operator);
+  const moreActive = more.some((item) => item.key === active);
+
+  // A choice closes the menu; so does moving to another page.
+  useEffect(() => {
+    if (moreRef.current) moreRef.current.open = false;
+    if (mobileRef.current) mobileRef.current.open = false;
+  }, [pathname]);
+
   return (
-    <nav className="rail-nav" aria-label="Sections">
-      {items.map((item) => (
-        <Link key={item.key} href={hrefFor(item)} aria-current={active === item.key ? "page" : undefined} className="rail-link">
+    <>
+    <nav className="rail-nav desktop-sections" aria-label="Sections">
+      {PRIMARY.map((item) => (
+        <Link key={item.key} href={hrefFor(item, customerId, siteId)} aria-current={active === item.key ? "page" : undefined} className="rail-link">
           <span className="rail-icon">
-            <Icon name={item.icon} size={20} />
+            <Icon name={item.icon} size={21} />
           </span>
           <span className="rail-label">{item.label}</span>
         </Link>
       ))}
+
+      {more.length ? (
+        <details className="rail-more" ref={moreRef}>
+          <summary className="rail-link" data-active={moreActive ? "true" : undefined} aria-label="More">
+            <span className="rail-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.6" />
+                <circle cx="12" cy="12" r="1.6" />
+                <circle cx="19" cy="12" r="1.6" />
+              </svg>
+            </span>
+            <span className="rail-label">More</span>
+          </summary>
+          <div className="rail-more-menu">
+            {more.map((item) => (
+              <Link key={item.key} href={hrefFor(item, customerId, siteId)} aria-current={active === item.key ? "page" : undefined}>
+                <Icon name={item.icon} size={17} />
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </details>
+      ) : null}
     </nav>
+    <details className="mobile-sections" ref={mobileRef}>
+      <summary><span>{TITLES[active] ?? "Workspace"}</span><span className="mobile-sections-label">Sections <span aria-hidden="true">⌄</span></span></summary>
+      <nav aria-label="Mobile sections">
+        {[...PRIMARY, ...more].map(item => <Link key={item.key} href={hrefFor(item, customerId, siteId)} aria-current={active === item.key ? "page" : undefined}>
+          <Icon name={item.icon} size={18} /><span>{item.label}</span><span aria-hidden="true">{active === item.key ? "●" : "↗"}</span>
+        </Link>)}
+      </nav>
+    </details>
+    </>
   );
 }
 
-const TITLES: Record<string, string> = { feed: "Feed", website: "Website", pages: "Pages", content: "Posts", overview: "Today", settings: "Settings", runs: "Activity" };
+const TITLES: Record<string, string> = {
+  feed: "Today",
+  website: "Website",
+  seo: "SEO",
+  analytics: "Analytics",
+  autopilot: "Autopilot",
+  pages: "Pages",
+  content: "Posts",
+  jobs: "Jobs",
+  overview: "Today",
+  settings: "Settings",
+  runs: "Activity",
+};
 
 /** The section's name in the top strip. */
 export function SectionTitle() {

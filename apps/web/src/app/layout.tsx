@@ -1,20 +1,24 @@
 import { ClerkProvider, UserButton } from "@clerk/nextjs";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
-import { CustomerSwitcher } from "@/components/customer-switcher";
-import { SectionNav, SectionTitle } from "@/components/section-nav";
-import { SiteSwitcher } from "@/components/site-switcher";
+import { SectionNav } from "@/components/section-nav";
+import { WorkspaceContext } from "@/components/workspace-context";
+import { WorkspaceBehaviour } from "@/components/workspace-behaviour";
+import { StudioShell } from "@/components/studio-shell";
 import { readSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { listSitesForSwitcher } from "@/lib/sites";
 
 import "./globals.css";
+import "./workspace-system.css";
 
 export const metadata: Metadata = {
   title: "weareheadless",
   robots: { index: false, follow: false },
   icons: { icon: "/brand/favicon.svg", apple: "/brand/apple-icon.png" },
 };
+
+export const viewport: Viewport = { themeColor: "#0b0d12" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = await readSession();
@@ -29,33 +33,54 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const sites = placed && session ? await listSitesForSwitcher(await db(), session.role === "operator" ? null : session.customerId ?? null) : [];
 
   return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/sign-in">
+    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/sign-in"
+      appearance={{ variables: {
+        colorPrimary: "#70eef4",
+        colorPrimaryForeground: "#10151c",
+        colorBackground: "#141820",
+        colorForeground: "#eff1f5",
+        colorMuted: "#1d2330",
+        colorMutedForeground: "#adb5c3",
+        colorInput: "#0e121a",
+        colorInputForeground: "#eff1f5",
+        colorBorder: "#465164",
+        colorRing: "#70eef4",
+        colorDanger: "#ffb1a9",
+        colorSuccess: "#a8e4c4",
+        colorModalBackdrop: "rgba(5, 8, 14, 0.72)",
+        fontFamily: "StudioSans, sans-serif",
+        fontFamilyButtons: "StudioSans, sans-serif",
+        fontFamilyMono: "StudioMono, monospace",
+        fontSize: "0.9375rem",
+        borderRadius: "0.75rem",
+      } }}>
     <html lang="en">
+      <head><link rel="preload" href="/fonts/studio-sans.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /></head>
       <body>
         <div className="bg-mesh" aria-hidden="true" />
         <div className="bg-grain" aria-hidden="true" />
         {placed && session ? (
-          <div className="shell">
-            <aside className="rail">
-              <SiteSwitcher sites={sites} operator={session.role === "operator"} fallbackCustomer={session.customerId ?? "all"} />
+          <div className="shell owner-workspace">
+            <WorkspaceBehaviour />
+            <a href="#workspace-main" className="skip-workspace">Skip to workspace</a>
+            <StudioShell>
+              <WorkspaceContext customers={visible} sites={sites} operator={session.role === "operator"} fallbackCustomer={session.customerId ?? "all"} />
               <SectionNav fallbackCustomer={session.customerId ?? "all"} operator={session.role === "operator"} />
               <div className="rail-foot">
                 {session.role === "operator" ? (
                   <form action="/api/logout" method="post" className="signout">
-                    <button type="submit" title="Sign out">⏻</button>
+                    <button type="submit" title="Sign out" aria-label="Sign out">⏻</button>
                   </form>
                 ) : (
-                  <UserButton />
+                  <UserButton appearance={{ elements: {
+                    userButtonTrigger: { width: "44px", height: "44px" },
+                    avatarBox: { width: "32px", height: "32px" },
+                  } }} />
                 )}
               </div>
-            </aside>
+            </StudioShell>
             <div className="stage">
-              <header className="strip">
-                <CustomerSwitcher customers={visible} operator={session.role === "operator"} />
-                <span className="strip-sep" aria-hidden="true">/</span>
-                <SectionTitle />
-              </header>
-              <main>{children}</main>
+              <main id="workspace-main" tabIndex={-1}>{children}</main>
             </div>
           </div>
         ) : (

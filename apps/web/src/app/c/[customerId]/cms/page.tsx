@@ -19,7 +19,7 @@ export default async function ContentPage({ params }: { params: Promise<{ custom
     <div className="empty-state">
       <span className="empty-icon"><Icon name="layers" size={22} /></span>
       <p>{customerId === "all" ? "Choose a customer to see their content." : "Your pages, posts and photos appear here once your website is online."}</p>
-      {customerId !== "all" ? <Link className="btn btn-small" href={`/c/${customerId}/opportunities`}>Create my website</Link> : null}
+      {customerId !== "all" ? <Link className="btn btn-small" href={`/c/${customerId}/site/new`}>Tell us about your business</Link> : null}
     </div>
   );
 }
