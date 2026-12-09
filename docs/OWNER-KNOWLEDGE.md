@@ -48,6 +48,25 @@ push that failed while CrawlSEO was unreachable, and for exactly this kind of
 proof. A customer with no site bound fails the flat projection and still
 publishes the knowledge document — the two are independent.
 
+## The read route
+
+`GET /api/internal/owner-context?tenantId=…&projectId=…`
+(`Authorization: Bearer <PLATFORM_INTERNAL_TOKEN>`) is how the evidence provider
+composes a manifest without ever holding a `cseo_` token. One app-to-app token
+for every tenant; the tenant and the project are parameters, not credentials.
+
+- The project binding names the tenant. An unknown project and a project owned by
+  another tenant are the same 404; more than one project or site bound is a 409.
+- `declared` is the platform's record, each fact carrying the profile row as its
+  provenance, and `withdrawn` is read from `published_json`. `profileHash` is a
+  SHA-256 over the canonical declared map — the identity of the words, not of the
+  row, so a save that rewrites the same words hashes the same.
+- `document` is CrawlSEO's knowledge document, read with the project's credential
+  and returned verbatim; `documentHash` pins the body that was returned. When the
+  read cannot happen the document is null and `documentError` is one of
+  `not_credentialed`, `unreachable` or `refused` — never the other end's body and
+  never the token.
+
 ## Recorded: the round trip on a disposable tenant
 
 `2026-12-08`, tenant `cust_disposable_intake`, project

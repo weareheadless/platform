@@ -1,0 +1,339 @@
+import { createHash } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  serviceGet: vi.fn(),
+  credential: vi.fn(),
+  profile: vi.fn(),
+  setting: vi.fn(),
+  database: vi.fn(),
+}));
+
+// The refusals are reconstructed, as in owner-knowledge.test.ts: the route branches on the class,
+// so a plain Error would test the wrong path.
+vi.mock("@/lib/crawlseo", () => {
+  class CrawlSeoRefusal extends Error {
+    readonly status: number;
+    readonly code: string | null;
+    readonly currentRevision: number | null;
+    constructor(status: number, path: string, detail: string, code: string | null, currentRevision: number | null) {
+      super(`CrawlSEO ${path} returned ${status}${detail ? `: ${detail}` : ""}`);
+      this.name = "CrawlSeoRefusal";
+      this.status = status;
+      this.code = code;
+      this.currentRevision = currentRevision;
+    }
+  }
+  return { crawlseoServiceGet: mocks.serviceGet, CrawlSeoRefusal };
+});
+vi.mock("@/lib/autopilot-lane", () => ({
+  same: (a: string, b: string) => {
+    if (a.length !== b.length) return false;
+    let difference = 0;
+    for (let index = 0; index < a.length; index += 1) difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
+    return difference === 0;
+  },
+}));
+vi.mock("@/lib/db", () => ({ db: mocks.database }));
+vi.mock("@/lib/env", () => ({ requireSetting: mocks.setting }));
+vi.mock("@/lib/profile", () => ({ readProfile: mocks.profile }));
+vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.credential }));
+
+import { GET } from "@/app/api/internal/owner-context/route";
+import { CrawlSeoRefusal } from "@/lib/crawlseo";
+import { declarationHash } from "@/lib/owner-context";
+import { OWNER_CONTEXT_DOCUMENT } from "@/lib/owner-knowledge";
+import type { BusinessProfile } from "@/lib/profile";
+
+const TOKEN = "internal-token";
+const TENANT = "customer-1";
+const PROJECT = "project-1";
+
+const profile: BusinessProfile = {
+  id: "profile-1",
+  customer_id: TENANT,
+  site_id: "site-1",
+  status: "ready",
+  name: "Fern & Fig",
+  language: "en",
+  audience: "People in Ghent who live in flats",
+  market: "Ghent",
+  brand_voice: "Warm and plain",
+  services: ["houseplants", "repotting"],
+  topics: ["plant care"],
+  goals: ["be found for plant shop Ghent"],
+  competitors: ["a chain garden centre"],
+  facts: ["Open Tuesday to Saturday"],
+  brief: "A plant shop in Ghent.",
+  photos: [],
+  sync_state: null,
+  sync_detail: null,
+  synced_at: null,
+  revision: 3,
+  published_json: null,
+  knowledge_document_id: OWNER_CONTEXT_DOCUMENT,
+  knowledge_revision: 4,
+  knowledge_state: "published",
+  knowledge_detail: null,
+  knowledge_published_at: "2026-12-01T10:00:00Z",
+  created_at: "2026-01-01",
+  updated_at: "2026-12-01T10:00:00Z",
+};
+
+/** The knowledge document as CrawlSEO answers it. */
+const document = {
+  schemaVersion: "business-knowledge/1",
+  kind: "business_document",
+  workspaceId: "workspace-1",
+  projectId: PROJECT,
+  documentId: OWNER_CONTEXT_DOCUMENT,
+  revision: 4,
+  acceptedRevision: 3,
+  state: "working",
+  updatedAt: "2026-12-01T10:00:00Z",
+  fields: { businessName: { value: "Fern & Fig" } },
+};
+
+const credential = {
+  projectId: PROJECT,
+  workspaceId: "workspace-1",
+  token: "cseo_token",
+  scopes: ["document:read", "document:write"],
+  issuedAt: "2026-12-01",
+};
+
+const bindings = (...rows: { system: string; value: string }[]) =>
+  rows.map((row) => ({ ...row, note: null }));
+
+/**
+ * A D1 stand-in for the two reads the route makes: the project binding that names the customer and
+ * the customer's bindings. The profile row is read through `readProfile`, mocked separately.
+ */
+function database(input: { owner?: string | null; bindings?: { system: string; value: string; note: string | null }[] } = {}) {
+  const rows = input.bindings ?? [];
+  const prepare = vi.fn((sql: string) => {
+    if (sql.includes("SELECT customer_id FROM bindings")) {
+      return {
+        bind: () => ({
+          first: async () => (input.owner === null ? null : { customer_id: input.owner ?? TENANT }),
+        }),
+      };
+    }
+    return { bind: () => ({ all: async () => ({ results: rows, success: true, meta: {} }) }) };
+  });
+  mocks.database.mockResolvedValue({ prepare });
+  return prepare;
+}
+
+const request = (query = `tenantId=${TENANT}&projectId=${PROJECT}`, token: string | null = TOKEN) =>
+  new Request(`https://platform.test/api/internal/owner-context?${query}`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+
+const SHA = (value: unknown) => `sha256:${createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;
+
+describe("GET /api/internal/owner-context", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.setting.mockResolvedValue(TOKEN);
+    mocks.profile.mockResolvedValue(profile);
+    mocks.credential.mockResolvedValue(credential);
+    mocks.serviceGet.mockResolvedValue(document);
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: PROJECT },
+        { system: "crawlseo_site", value: "site-1" },
+      ),
+    });
+  });
+
+  it("refuses a request with no bearer", async () => {
+    const response = await GET(request(undefined, null));
+    expect(response.status).toBe(401);
+    expect(mocks.database).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request with the wrong bearer", async () => {
+    const response = await GET(request(undefined, "not-the-token"));
+    expect(response.status).toBe(403);
+    expect(mocks.database).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a project nobody owns", async () => {
+    database({ owner: null });
+    const response = await GET(request());
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 404 when the project belongs to another tenant, without saying which half was wrong", async () => {
+    database({ owner: "someone-else" });
+    const response = await GET(request());
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not found" });
+  });
+
+  it("answers 404 when the tenant has no business record", async () => {
+    mocks.profile.mockResolvedValue(null);
+    const response = await GET(request());
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 409 when the mapping cannot be resolved to one project and one site", async () => {
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: PROJECT },
+        { system: "crawlseo_project", value: "project-2" },
+        { system: "crawlseo_site", value: "site-1" },
+      ),
+    });
+    const response = await GET(request());
+    expect(response.status).toBe(409);
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when more than one site is bound", async () => {
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: PROJECT },
+        { system: "crawlseo_site", value: "site-1" },
+        { system: "crawlseo_site", value: "site-2" },
+      ),
+    });
+    const response = await GET(request());
+    expect(response.status).toBe(409);
+  });
+
+  it("still answers the declarations when no credential was issued", async () => {
+    mocks.credential.mockResolvedValue(null);
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+
+    const body = await response.json();
+    expect(Object.keys(body)).toEqual([
+      "schemaVersion",
+      "kind",
+      "tenantId",
+      "siteId",
+      "projectId",
+      "profile",
+      "document",
+      "documentHash",
+      "documentError",
+    ]);
+    expect(body).toMatchObject({
+      schemaVersion: "owner-context/1",
+      kind: "owner_context",
+      tenantId: TENANT,
+      siteId: "site-1",
+      projectId: PROJECT,
+      document: null,
+      documentHash: null,
+      documentError: "not_credentialed",
+    });
+    expect(Object.keys(body.profile.declared)).toEqual([
+      "businessName",
+      "services",
+      "market",
+      "voice",
+      "conversionGoals",
+      "audienceLanguages",
+    ]);
+    expect(body.profile.declared.businessName).toEqual({
+      value: "Fern & Fig",
+      status: "owner_confirmed",
+      provenance: "owner_input",
+      sourceId: "profile-1",
+      publicationUse: "approved",
+      observedAt: "2026-12-01T10:00:00Z",
+      evidenceUri: null,
+    });
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
+  });
+
+  it("does not use a credential that cannot read documents", async () => {
+    mocks.credential.mockResolvedValue({ ...credential, scopes: ["document:write"] });
+    const body = await (await GET(request())).json();
+    expect(body).toMatchObject({ document: null, documentError: "not_credentialed" });
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
+  });
+
+  it("returns the knowledge document verbatim and hashes the body it returned", async () => {
+    mocks.profile.mockResolvedValue({
+      ...profile,
+      market: "",
+      published_json: JSON.stringify({
+        revision: 2,
+        documentId: OWNER_CONTEXT_DOCUMENT,
+        values: { businessName: "Fern & Fig", services: ["houseplants"], market: "Ghent" },
+        withdrawn: ["market"],
+      }),
+    });
+
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(mocks.serviceGet).toHaveBeenCalledWith(
+      `/api/projects/knowledge?workspaceId=workspace-1&projectId=${PROJECT}&documentId=${OWNER_CONTEXT_DOCUMENT}&view=working`,
+      "cseo_token",
+    );
+    expect(body.document).toEqual(document);
+    expect(body.documentHash).toBe(SHA(document));
+    expect(body).not.toHaveProperty("documentError");
+    expect(body.profile.withdrawn).toEqual(["market"]);
+    expect(body.profile.declared.market).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("cseo_token");
+  });
+
+  it("answers with refused when CrawlSEO refuses the read, and never the other end's words", async () => {
+    mocks.serviceGet.mockRejectedValue(
+      new CrawlSeoRefusal(403, "/api/projects/knowledge", "token lacks document:read at workspace w1", "FORBIDDEN", null),
+    );
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ document: null, documentHash: null, documentError: "refused" });
+    expect(JSON.stringify(body)).not.toContain("workspace w1");
+  });
+
+  it("answers with unreachable when CrawlSEO does not answer", async () => {
+    mocks.serviceGet.mockRejectedValue(new TypeError("fetch failed"));
+    const body = await (await GET(request())).json();
+    expect(body).toMatchObject({ document: null, documentHash: null, documentError: "unreachable" });
+  });
+
+  it("reports siteId as null when no site is bound", async () => {
+    database({ owner: TENANT, bindings: bindings({ system: "crawlseo_project", value: PROJECT }) });
+    const body = await (await GET(request())).json();
+    expect(body.siteId).toBeNull();
+  });
+
+  it("hashes the declarations by content, so key order does not matter", async () => {
+    const body = await (await GET(request())).json();
+
+    // The same map, written in a different order: a stable identity, not a serialization.
+    const sameMap = await declarationHash({
+      audienceLanguages: ["en"],
+      conversionGoals: ["be found for plant shop Ghent"],
+      voice: "Warm and plain",
+      market: "Ghent",
+      services: ["houseplants", "repotting"],
+      businessName: "Fern & Fig",
+    });
+    expect(body.profile.profileHash).toBe(sameMap);
+    expect(body.profile.profileHash).toMatch(/^sha256:[0-9a-f]{64}$/);
+
+    const changed = await declarationHash({
+      audienceLanguages: ["en"],
+      conversionGoals: ["be found for plant shop Ghent"],
+      voice: "Warm and plain",
+      market: "Ghent",
+      services: ["houseplants", "repotting"],
+      businessName: "Fern and Fig",
+    });
+    expect(changed).not.toBe(sameMap);
+  });
+});

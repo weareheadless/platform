@@ -1,0 +1,40 @@
+/**
+ * The owner's context for one tenant, for the evidence provider to compose a manifest from.
+ *
+ *   GET /api/internal/owner-context?tenantId=<id>&projectId=<id>
+ *   Authorization: Bearer <PLATFORM_INTERNAL_TOKEN>
+ *
+ * One app-to-app token for every tenant, compared in constant time exactly as the ops routes
+ * compare `OPS_TOKEN`. The tenant and the project are parameters, not credentials: there is no
+ * per-tenant token and no enable flag, because the caller is the same app for every tenant.
+ *
+ * The provider never holds a CrawlSEO credential. This route reads the knowledge document with the
+ * project's own `cseo_` token and returns it verbatim; when that read cannot happen the document is
+ * null and `documentError` says why in one stable word.
+ *
+ * A project this tenant does not own and a project that does not exist are the same 404: the caller
+ * has no business learning which half of the pair was wrong. An unresolvable mapping (more than one
+ * project or site bound) is a 409, because that is an operator problem, not a missing record.
+ */
+import { same } from "@/lib/autopilot-lane";
+import { db } from "@/lib/db";
+import { requireSetting } from "@/lib/env";
+import { readOwnerContext } from "@/lib/owner-context";
+
+export async function GET(request: Request): Promise<Response> {
+  const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  if (!token) return new Response("Unauthorized", { status: 401 });
+  if (!same(token, await requireSetting("PLATFORM_INTERNAL_TOKEN"))) return new Response("Forbidden", { status: 403 });
+
+  const query = new URL(request.url).searchParams;
+  const tenantId = query.get("tenantId");
+  const projectId = query.get("projectId");
+  if (!tenantId || !projectId) {
+    return Response.json({ error: "tenantId and projectId are required" }, { status: 400 });
+  }
+
+  const result = await readOwnerContext(await db(), tenantId, projectId);
+  if (result.state === "not-found") return Response.json({ error: "not found" }, { status: 404 });
+  if (result.state === "conflict") return Response.json({ error: "conflict" }, { status: 409 });
+  return Response.json(result.body);
+}

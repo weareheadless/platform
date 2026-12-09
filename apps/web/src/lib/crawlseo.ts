@@ -163,6 +163,50 @@ export async function crawlseoServicePost<T>(path: string, body: unknown, token:
   throw new CrawlSeoRefusal(response.status, path, detail, code, currentRevision);
 }
 
+/**
+ * One authenticated read with a credential the caller supplies.
+ *
+ * The counterpart of `crawlseoServicePost` for the document GET: the `cseo_` token is the project's
+ * own, so this read needs neither the platform bearer nor any other setting. A refusal is the same
+ * `CrawlSeoRefusal` a write throws, which is what lets a caller answer with one stable code instead
+ * of relaying the other end's body.
+ */
+export async function crawlseoServiceGet<T>(path: string, token: string): Promise<T> {
+  const base = (await setting("CRAWLSEO_URL"))?.replace(/\/$/, "");
+  if (!base) throw new CrawlSeoNotConfigured("CRAWLSEO_URL is not configured");
+
+  // A network failure is left to throw as it is: it is not a refusal, and the caller has to be able
+  // to tell "CrawlSEO said no" from "CrawlSEO did not answer". The token is in the header, never in
+  // the path or the error.
+  const response = await fetch(`${base}${path}`, {
+    method: "GET",
+    headers: { authorization: `Bearer ${token}`, accept: "application/json", "cache-control": "no-store" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+
+  const raw = await response.text();
+  if (!response.ok) {
+    const refusal = (() => {
+      try {
+        return JSON.parse(raw) as { error?: unknown; code?: unknown; currentRevision?: unknown };
+      } catch {
+        return null;
+      }
+    })();
+    const detail = refusal && typeof refusal.error === "string" ? refusal.error.slice(0, 300) : "";
+    const code = refusal && typeof refusal.code === "string" ? refusal.code : null;
+    const currentRevision = refusal && typeof refusal.currentRevision === "number" ? refusal.currentRevision : null;
+    throw new CrawlSeoRefusal(response.status, path, detail, code, currentRevision);
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new CrawlSeoRefusal(502, path, "the response was not JSON", "BAD_RESPONSE", null);
+  }
+}
+
 export async function listOpportunities(
   projectId: string,
   filter: { cursor?: string; limit?: number; status?: string; type?: string; ready?: boolean; open?: boolean } = {},

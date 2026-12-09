@@ -275,7 +275,14 @@ export async function publishOwnerKnowledge(
   return finish(database, profile, { state: "failed", revision: null, detail: "The document kept moving." });
 }
 
-function parsePublished(json: string | null): PublishedContext | null {
+/**
+ * What the last publication recorded, or null when there is none.
+ *
+ * Exported because the owner context read (`owner-context.ts`) answers with the same
+ * `withdrawn` list: it is the platform's own record of a removal, and a second parser would be a
+ * second opinion on the same column.
+ */
+export function parsePublished(json: string | null): PublishedContext | null {
   if (!json) return null;
   try {
     const parsed = JSON.parse(json) as Partial<PublishedContext>;
