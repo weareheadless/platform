@@ -117,13 +117,13 @@ function artifact(overrides: Record<string, unknown> = {}) {
 }
 
 describe("locale mapping", () => {
-  it("narrows a region Editorial cannot spell and puts the platform spelling back", () => {
+  it("sends the tag lowercase and keeps its region, restoring the platform spelling on read", () => {
     expect(wireLocale("en-US")).toBe("en-us");
-    // Editorial's validator is `[a-z]{2}(-[a-z]{2})?`, so a three-digit region is not sendable.
-    expect(wireLocale("es-419")).toBe("es");
-    expect(wireLocale("zh-Hant")).toBe("zh");
+    // Editorial accepts the BCP 47 core, so a three-digit region is sendable as itself.
+    expect(wireLocale("es-419")).toBe("es-419");
+    expect(wireLocale("zh-Hant")).toBe("zh-hant");
     expect(displayLocale("en-us", ["en-US", "es-419"])).toBe("en-US");
-    expect(displayLocale("es", ["en-US", "es-419"])).toBe("es-419");
+    expect(displayLocale("es-419", ["en-US", "es-419"])).toBe("es-419");
     expect(displayLocale("fr", ["en-US"])).toBe("fr");
   });
 });
@@ -297,17 +297,21 @@ describe("submit", () => {
     }
   });
 
-  it("refuses a social job before the call, because the service verifies social copy rather than writing it", async () => {
+  it("sends a social job as a brief, because the service drafts copy it was not given", async () => {
     const stub = await stubFor(() => ({ status: 202, json: envelope() }));
     const result = await clientFor(stub).submit(submitInput({ contentKind: "social" as never }));
-    expect(result).toMatchObject({ state: "failed", postId: null, code: "social_copy_required" });
-    expect(stub.requests).toHaveLength(0);
+    expect(result).toMatchObject({ state: "running", postId: "post_8ccb201faba54e16" });
+    const body = stub.requests[0]!.body as Record<string, unknown>;
+    expect(body.format).toBe("social");
+    expect(body.deliverable).toBe("social_copy");
+    // Copy the platform did not commission is not sent: the writer drafts it from the manifest.
+    expect(body).not.toHaveProperty("social");
   });
 
-  it("refuses two locales that narrow to one Editorial locale instead of asking for it twice", async () => {
+  it("refuses the same locale asked for twice instead of generating it twice", async () => {
     const stub = await stubFor(() => ({ status: 202, json: envelope() }));
-    const result = await clientFor(stub).submit(submitInput({ locales: ["es", "es-419"] }));
-    expect(result).toMatchObject({ state: "failed", postId: null, code: "locale_not_expressible" });
+    const result = await clientFor(stub).submit(submitInput({ locales: ["ES-419", "es-419"] }));
+    expect(result).toMatchObject({ state: "failed", postId: null, code: "locale_duplicated" });
     expect(stub.requests).toHaveLength(0);
   });
 

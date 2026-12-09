@@ -98,16 +98,12 @@ function safe(value: unknown, max = 300): string {
 }
 
 /**
- * Editorial's locale validator is `[a-z]{2}(-[a-z]{2})?` — lowercase, and at most a two-letter
- * region. So lowercase is the wire form, and a region it cannot spell (the platform's `es-419`)
- * is narrowed to its language rather than sent as a value the service refuses. The canonical
- * spelling stays on the platform side; `displayLocale` puts it back on the way in.
+ * Lowercase is the wire form: every artifact path and stored locale Editorial keeps is built from
+ * it. The tag itself travels unchanged — Editorial accepts the BCP 47 core, so `es-419` stays
+ * `es-419` rather than being narrowed to a language and losing its region.
  */
 export function wireLocale(locale: string): string {
-  const lower = locale.trim().toLowerCase();
-  if (/^[a-z]{2}(-[a-z]{2})?$/.test(lower)) return lower;
-  const language = /^([a-z]{2})(-|$)/.exec(lower);
-  return language ? language[1]! : lower;
+  return locale.trim().toLowerCase();
 }
 
 /** Map a service locale back to the platform's canonical spelling, when one was requested. */
@@ -252,28 +248,16 @@ export class HttpEditorialClient implements EditorialClient {
       };
     }
 
-    // Two canonical locales can narrow to the same wire locale (es-419 and es-ES are both `es`).
-    // Sending them would ask for one locale twice, so it is refused here rather than after a
-    // paid draft comes back with fewer artifacts than the job promised.
+    // Two locales that are the same language tag after normalisation would ask the service for
+    // one locale twice. Editorial accepts the tag itself (es-419 and es-ES are distinct), so the
+    // only collision left is a spelling difference the caller sent twice.
     const wire = input.locales.map(wireLocale);
     if (new Set(wire).size !== wire.length) {
       return {
         state: "failed",
         postId: null,
-        code: "locale_not_expressible",
-        detail: `Two requested locales narrow to the same Editorial locale: ${wire.join(", ")}.`,
-      };
-    }
-
-    // Editorial verifies social copy; it does not write it. A job that has no copy to verify is
-    // refused before the call instead of being answered with an opaque 422, and nothing here
-    // invents a caption to make the request valid.
-    if (input.contentKind === "social") {
-      return {
-        state: "failed",
-        postId: null,
-        code: "social_copy_required",
-        detail: "Editorial verifies social copy rather than writing it; a social job needs copy_by_locale supplied by the social lane.",
+        code: "locale_duplicated",
+        detail: `The same Editorial locale was requested twice: ${wire.join(", ")}.`,
       };
     }
 
