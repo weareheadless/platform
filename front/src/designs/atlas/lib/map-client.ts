@@ -68,6 +68,9 @@ const PALETTE = {
 const COAST = {
 	background: "#e7efea",
 	earth: "#e9efe5",
+	// The corridor is jungle: open ground that OSM has not surveyed is still forest, not paper.
+	// The land base is therefore a canopy, and a mapped wood polygon only deepens it.
+	land: "#d5e2ca",
 	vegetation: "#b4cfb3",
 	vegDark: "#9dbfae",
 	vegMid: "#b4cfb3",
@@ -134,23 +137,21 @@ function dotPattern(background: string, dot: string, size: number, radius: numbe
 }
 
 /**
- * The canopy tile: the ground's own green, spotted with a deeper one, so jungle is canopy
- * rather than a flat polygon. Like the dot fields it is a picture of the ground rather than a
- * wash over it, so a fill-pattern can carry it alone. The scatter is fixed arithmetic, never
- * `Math.random()`: a plate is compared by the hash of its pixels, and even a still must land
- * on the same dots twice. The tile wraps, so the pattern has no seam.
+ * The ground's own canopy: soft overlapping blobs of two greens, so jungle reads as tonal
+ * variation rather than a lattice of dots. It carries the land base and every vegetation
+ * polygon, at a different tone. The scatter is fixed arithmetic, never `Math.random()`: a
+ * plate is compared by the hash of its pixels, and even a still must land on the same blobs
+ * twice. The tile wraps, so the pattern has no seam.
  */
-function canopyPattern(background: string, dot: string): ImageData {
-	const size = 64;
+function groundCanopy(background: string, dark: string, light: string, strength = 1): ImageData {
+	const size = 128;
 	const canvas = document.createElement("canvas");
 	canvas.width = size;
 	canvas.height = size;
 	const context = canvas.getContext("2d")!;
 	context.fillStyle = background;
 	context.fillRect(0, 0, size, size);
-	context.fillStyle = dot;
-	// A xorshift with a fixed seed: random-looking, and the same dots on every render.
-	let seed = 0x9e3779b9;
+	let seed = 0x6a09e667;
 	const next = () => {
 		seed ^= seed << 13;
 		seed ^= seed >>> 17;
@@ -158,18 +159,21 @@ function canopyPattern(background: string, dot: string): ImageData {
 		seed >>>= 0;
 		return seed / 4294967296;
 	};
-	for (let i = 0; i < 90; i += 1) {
-		const x = next() * size;
-		const y = next() * size;
-		const radius = 1 + next() * 0.8;
+	const blob = (x: number, y: number, radius: number, colour: string, alpha: number) => {
 		for (const ox of [-size, 0, size]) {
 			for (const oy of [-size, 0, size]) {
+				const gradient = context.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, radius);
+				gradient.addColorStop(0, colour.replace("ALPHA", String(alpha)));
+				gradient.addColorStop(1, colour.replace("ALPHA", "0"));
+				context.fillStyle = gradient;
 				context.beginPath();
 				context.arc(x + ox, y + oy, radius, 0, Math.PI * 2);
 				context.fill();
 			}
 		}
-	}
+	};
+	for (let i = 0; i < 90; i += 1) blob(next() * size, next() * size, 3 + next() * 11, dark, (0.07 + next() * 0.09) * strength);
+	for (let i = 0; i < 40; i += 1) blob(next() * size, next() * size, 3 + next() * 9, light, (0.06 + next() * 0.06) * strength);
 	return context.getImageData(0, 0, size, size);
 }
 
@@ -865,19 +869,20 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			map.setPaintProperty("water", "fill-pattern", "dots-sea");
 			map.setPaintProperty("beach", "fill-pattern", "dots-beach");
 		} else {
-			// The canopy is the workspace's texture: a tile of each green with a deeper green
-			// spotted over it, so jungle is canopy and pasture is open ground. Opacity does the
-			// grading — dense wood, thinner grass, a park almost bare. The images are added here,
-			// in the load handler, because setStyle clears anything added earlier.
-			map.addImage("canopy-dark", canopyPattern(COAST.vegDark, "rgba(52,92,74,150)"));
-			map.addImage("canopy-mid", canopyPattern(COAST.vegMid, "rgba(52,92,74,105)"));
-			map.addImage("canopy-park", canopyPattern(COAST.vegPark, "rgba(52,92,74,70)"));
+			// The canopy is the workspace's texture. The land base carries it — OSM maps a wood
+			// or a reserve only where someone drew it, and the Yucatán outside those polygons is
+			// jungle all the same, so a pale base read as blank paper between the towns. The
+			// three vegetation fills are the same canopy at a different tone: a mapped wood
+			// deepens the ground, grass and parks open it up. The images are added here, in the
+			// load handler, because setStyle clears anything added earlier.
+			map.addImage("canopy-land", groundCanopy(COAST.land, "rgba(38,84,62,ALPHA)", "rgba(238,246,232,ALPHA)", 1));
+			map.addImage("canopy-dark", groundCanopy(COAST.vegDark, "rgba(30,74,52,ALPHA)", "rgba(226,240,218,ALPHA)", 1.5));
+			map.addImage("canopy-mid", groundCanopy(COAST.vegMid, "rgba(52,92,74,ALPHA)", "rgba(238,246,232,ALPHA)", 1.1));
+			map.addImage("canopy-park", groundCanopy(COAST.vegPark, "rgba(52,92,74,ALPHA)", "rgba(245,250,238,ALPHA)", 0.8));
+			map.setPaintProperty("earth", "fill-pattern", "canopy-land");
 			map.setPaintProperty("vegetation-dark", "fill-pattern", "canopy-dark");
-			map.setPaintProperty("vegetation-dark", "fill-opacity", 0.75);
 			map.setPaintProperty("vegetation-mid", "fill-pattern", "canopy-mid");
-			map.setPaintProperty("vegetation-mid", "fill-opacity", 0.38);
 			map.setPaintProperty("vegetation-park", "fill-pattern", "canopy-park");
-			map.setPaintProperty("vegetation-park", "fill-opacity", 0.3);
 		}
 
 		frame();
@@ -893,7 +898,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			mode: payload.mode,
 			layers: map.getStyle().layers.map((layer: any) => layer.id),
 			patterns: (payload.variant === "coast"
-				? ["canopy-dark", "canopy-mid", "canopy-park"]
+				? ["canopy-land", "canopy-dark", "canopy-mid", "canopy-park"]
 				: ["dots-land", "dots-sea", "dots-jungle", "dots-beach"]
 			).every((name) => Boolean(map.getImage(name))),
 			liveAt: Math.round(performance.now()),
