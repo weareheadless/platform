@@ -26,21 +26,29 @@ export function nearbyPois(bundle: Bundle, subject: { lat: number; lng: number; 
 	if (!subject.townSlug) return [];
 	const layer = poiOf(bundle, subject.townSlug);
 	if (!layer) return [];
+	// Measure every point, but format only the few that are shown: formatting the whole town
+	// layer (thousands of places) to display twelve cost this page half a minute.
 	const seen = new Set<string>();
-	const rows: NearbyPoi[] = [];
+	const rows: { lng: number; lat: number; name: string | null; category: string; meters: number }[] = [];
 	for (const point of layer.points) {
 		const category = layer.categories[point[2]] ?? "other";
 		const name = text(point[4]);
 		const meters = distanceMeters(subject.lat, subject.lng, point[1], point[0]);
-		const key = name ? name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : `${category}:${Math.round(meters / 50)}`;
+		const normalized = name ? name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : null;
+		const key = normalized ?? `${category}:${Math.round(meters / 50)}`;
 		if (seen.has(key)) continue;
 		seen.add(key);
 		const categoryName = poiCategorySingular(category, locale);
-		const bare = !name || name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === categoryName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-		const distance = formatDistance(meters, locale);
-		rows.push({ lng: point[0], lat: point[1], name: bare ? null : name, category, meters, distance, label: bare ? distance : `${name} · ${distance}` });
+		const bare = !name || normalized === categoryName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+		rows.push({ lng: point[0], lat: point[1], name: bare ? null : name, category, meters });
 	}
-	return rows.sort((a, b) => a.meters - b.meters).slice(0, limit);
+	return rows
+		.sort((a, b) => a.meters - b.meters)
+		.slice(0, limit)
+		.map((row) => {
+			const distance = formatDistance(row.meters, locale);
+			return { ...row, distance, label: row.name ? `${row.name} · ${distance}` : distance };
+		});
 }
 
 export type ExplorerCard = {
@@ -121,7 +129,7 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 	const photo = images.find((media) => !isPlan(media)) ?? null;
 	const plan = images.find((media) => isPlan(media)) ?? null;
 	const key = hoodKey(listing.neighbourhood, listing.town);
-	return {
+	const card: ExplorerCard = {
 		slug: listing.slug,
 		name: listing.title,
 		town: listing.town,
@@ -144,6 +152,7 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 		pois,
 		nearby: listing.lat !== null && listing.lng !== null ? nearbyPois(bundle, { lat: listing.lat, lng: listing.lng, townSlug: listing.townSlug }, options.locale) : [],
 	};
+	return card;
 }
 
 function cityOf(slug: string, name: string, cards: ExplorerCard[]): ExplorerCity {

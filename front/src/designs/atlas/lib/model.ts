@@ -371,8 +371,18 @@ export function formatMoney(amount: number, currency: string, locale: Locale): s
 	}).format(amount);
 }
 
+// Constructing an Intl formatter is expensive (ICU): a page that formats a few thousand
+// distances spent half a minute doing it. One formatter per locale and precision, reused.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
 export function formatNumber(amount: number, locale: Locale, digits = 0): string {
-	return new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(amount);
+	const key = `${locale}:${digits}`;
+	let format = numberFormats.get(key);
+	if (!format) {
+		format = new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+		numberFormats.set(key, format);
+	}
+	return format.format(amount);
 }
 
 export function formatDate(value: string | null | undefined, locale: Locale): string {
