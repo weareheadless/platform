@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { FeedView } from "@/components/feed";
+import { RecordCta } from "@/components/record-cta";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -9,7 +10,9 @@ import { readAnalytics } from "@/lib/crawlseo";
 import { countItems, readItems } from "@/lib/content";
 import { feedCounts, isFeedFilter, viewFeed } from "@/lib/feed";
 import { loadFeed } from "@/lib/feed-load";
+import { readProfile } from "@/lib/profile";
 import { mattersPanel } from "@/lib/ratings";
+import { recordGaps } from "@/lib/record";
 import { readDesigns, readSiteForCustomer } from "@/lib/sites";
 
 /** Query keys that belong to the site workspace (billing, domain, tabs); old links keep working. */
@@ -47,6 +50,9 @@ export default async function SiteFeedPage({
 
   const filter = isFeedFilter(query.filter) ? query.filter : "all";
   const advanced = (await cookies()).get("wh_advanced")?.value === "1";
+  // Today is the owner's home, so this is where the record that is still empty says so. The call
+  // to action opens the assistant, which is where the record is filled.
+  const gaps = recordGaps(await readProfile(database, customerId));
 
   const [loaded, publishedItems, comingItems, tallies] = await Promise.all([
     loadFeed(database, customerId, site),
@@ -82,7 +88,9 @@ export default async function SiteFeedPage({
   }
 
   return (
-    <FeedView
+    <>
+      {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite /> : null}
+      <FeedView
       customerId={customerId}
       siteId={site.id}
       basePath={`/c/${customerId}/site/${site.id}`}
@@ -99,6 +107,7 @@ export default async function SiteFeedPage({
       publishedTotal={tallies.published ?? 0}
       board={loaded.counts}
       pulse={pulse}
-    />
+      />
+    </>
   );
 }

@@ -16,7 +16,8 @@ import { all, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
-import { readProfileForSite, saveProfile } from "./profile";
+import { readProfile, createProfile, saveProfile } from "./profile";
+import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { connectorFor, type Connector } from "./site-connector";
@@ -180,6 +181,20 @@ export function workingWindowMs(
   // The build stores the brief as its own message the moment the brief is claimed.
   const building = claimed !== null && last?.role === "user" && Math.abs(Date.parse(last.created_at) - claimed) < 60_000;
   return (building ? FIRST_BUILD_BUDGET_MS : TURN_BUDGET_MS) + GRACE_MS;
+}
+
+/**
+ * True while this site's last turn may still be running.
+ *
+ * The same rule the chat column uses, kept here as well so the assistant's dock can ask it
+ * without importing a component: a message the owner sent and a budget that has not run out.
+ */
+export function siteIsWorking(
+  site: { brief: string | null; brief_used_at: string | null },
+  messages: { role: "user" | "assistant"; created_at: string }[],
+): boolean {
+  const last = messages.at(-1);
+  return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < workingWindowMs(site, messages));
 }
 
 export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
@@ -1196,11 +1211,20 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string): Promise<void> {
   const started = Date.now();
   // The record the owner built up in the intake: the conversation's memory, read on every turn
-  // rather than re-derived from the brief it was handed at the build.
-  const profile = await readProfileForSite(database, site.id).catch((error) => {
+  // rather than re-derived from the brief it was handed at the build. It belongs to the business,
+  // not to one site, so it is read by customer — the same record the owner sees in Settings.
+  let profile = await readProfile(database, site.customer_id).catch((error) => {
     console.error(`[webmaster] ${site.id} could not read the business record`, error);
     return null;
   });
+  // What the dashboard shows, so "what changed this week?" is answered from the records rather
+  // than from the conversation.
+  const dashboard = await readDashboardFacts(database, site.customer_id)
+    .then(dashboardSnapshot)
+    .catch((error) => {
+      console.error(`[webmaster] ${site.id} could not read the dashboard`, error);
+      return "";
+    });
   await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
     const history = (await readMessages(database, site.id)).slice(-HISTORY_MESSAGES);
     asked.id = await saveMessage(database, site.id, "user", userText, [], author);
@@ -1218,6 +1242,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         content:
           SYSTEM +
           recordMemory(profile) +
+          (dashboard ? `\n\n${dashboard}` : "") +
           (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING : `\n\n${turn.connector.note}`) +
           (siteNow ? `\n\n${siteNow}` : ""),
       },
@@ -1241,11 +1266,14 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       // owner's latest words.
       local: {
         record_update: async (args: Record<string, unknown>) => {
-          if (!profile) return "Refused: this site has no business record yet, so there is nothing to correct here. Say the correction in the answer instead.";
           const read = recordPatch(args);
           if ("error" in read) return `Refused: ${read.error}`;
-          const saved = await saveProfile(database, profile.id, read.patch);
-          if (!saved) return "Refused: this site has no business record yet, so there is nothing to correct here.";
+          // The first answer is the owner telling us about their business: that is when the
+          // record is made, so the conversation and the record start together.
+          const record = profile ?? (await createProfile(database, site.customer_id));
+          const saved = await saveProfile(database, record.id, read.patch);
+          if (!saved) return "Refused: the record could not be saved just now. Say the correction in the answer instead.";
+          profile = saved;
           // The push to the other tools happens after the answer: a slow SEO call must never take
           // the owner's turn.
           await afterResponse(syncProfile(database, site.customer_id, saved));

@@ -17,6 +17,7 @@
  * Everything here is pure, so the rules above are pinned by tests rather than by a prompt.
  */
 import type { BusinessProfile, IntakeMessage, ProfilePatch } from "./profile";
+import { gapSentence, recordGaps } from "./record";
 
 /** One message of a conversation being carried from the intake into a site's chat. */
 export type CarriedMessage = { role: "user" | "assistant"; body: string; created_at: string };
@@ -38,25 +39,41 @@ const CARRY_CHARS = 24_000;
  * transcript: a conversation can grow without the prompt growing with it.
  */
 export function recordMemory(profile: BusinessProfile | null): string {
-  if (!profile) return "";
+  const gaps = recordGaps(profile);
   const lines: string[] = [];
-  if (profile.name) lines.push(`Business: ${profile.name}`);
-  if (profile.brief) lines.push(`The business, in the owner's words: ${profile.brief.trim().slice(0, MEMORY_BRIEF_CHARS)}`);
-  if (profile.market) lines.push(`Where: ${profile.market}`);
-  if (profile.audience) lines.push(`Who it is for: ${profile.audience}`);
-  if (profile.brand_voice) lines.push(`How it should sound: ${profile.brand_voice}`);
-  if (profile.services.length) lines.push(`What they offer: ${profile.services.join("; ")}`);
-  if (profile.topics.length) lines.push(`What customers ask: ${profile.topics.join("; ")}`);
-  if (profile.goals.length) lines.push(`What the site should do: ${profile.goals.join("; ")}`);
-  if (profile.facts.length) lines.push(`Facts the owner gave (the only ones you may use): ${profile.facts.join("; ")}`);
-  if (profile.language) lines.push(`The language the owner writes in: ${profile.language}`);
-  if (!lines.length) return "";
+  if (profile) {
+    if (profile.name) lines.push(`Business: ${profile.name}`);
+    if (profile.brief) lines.push(`The business, in the owner's words: ${profile.brief.trim().slice(0, MEMORY_BRIEF_CHARS)}`);
+    if (profile.market) lines.push(`Where: ${profile.market}`);
+    if (profile.audience) lines.push(`Who it is for: ${profile.audience}`);
+    if (profile.brand_voice) lines.push(`How it should sound: ${profile.brand_voice}`);
+    if (profile.services.length) lines.push(`What they offer: ${profile.services.join("; ")}`);
+    if (profile.topics.length) lines.push(`What customers ask: ${profile.topics.join("; ")}`);
+    if (profile.goals.length) lines.push(`What the site should do: ${profile.goals.join("; ")}`);
+    if (profile.facts.length) lines.push(`Facts the owner gave (the only ones you may use): ${profile.facts.join("; ")}`);
+    if (profile.language) lines.push(`The language the owner writes in: ${profile.language}`);
+  }
+  // A gap is not a fact about the business: it is something the owner has not told us yet, and
+  // the assistant asks for it rather than writing around it.
+  const missing = gaps.length
+    ? `\n\nYou do not yet know ${gapSentence(gaps)}. Ask for what is missing — one short question at a time, in the owner's language — and save each answer with record_update as soon as they give it. Never guess any of it, and never hold a whole answer back waiting for a better one.`
+    : "";
+  // Facts are optional for the owner but not for a writer: nothing may be stated that is not
+  // here, so an empty list is an invitation, never a question the chat keeps asking.
+  const noFacts = profile && !profile.facts.length
+    ? "\n\nNo facts are on record yet — hours, delivery, prices, anything they want said as it is. If the owner mentions one, save it with record_update; a writer may only state what is in the record."
+    : "";
+  if (!lines.length) {
+    return missing
+      ? `\n\nYou have no business record for this owner yet: what you know about the business is only what is in this conversation.${missing}${noFacts}`
+      : "";
+  }
   return `
 
 What this business is, from the owner's first conversation. This is your memory, not a summary you may rewrite:
 ${lines.join("\n")}
 
-These are the owner's own words: never contradict them, and never add a fact they did not give. When they correct one ("we're closed on Mondays now"), write it back with record_update before you answer, so every later turn, the writing and the SEO lane work from the corrected record.`;
+These are the owner's own words: never contradict them, and never add a fact they did not give. When they correct one ("we're closed on Mondays now"), write it back with record_update before you answer, so every later turn, the writing and the SEO lane work from the corrected record.${missing}${noFacts}`;
 }
 
 /**

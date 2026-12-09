@@ -1,10 +1,12 @@
 import { saveBusinessProfileAction } from "@/app/c/[customerId]/settings/actions";
 import { Icon } from "@/components/icon";
+import { RecordCta } from "@/components/record-cta";
 import { requireAccess } from "@/lib/auth";
 import { crawlseoConfigured, readSiteContext, type SiteContext } from "@/lib/crawlseo";
 import { db } from "@/lib/db";
 import { LANES, friendlySchedule } from "@/lib/plain";
 import { readProfile } from "@/lib/profile";
+import { recordGaps } from "@/lib/record";
 import { readBindings } from "@/lib/views";
 import "@/components/setup-workspace.css";
 import { ProfileForm } from "@/components/profile-form";
@@ -42,6 +44,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
   // The owner's own record is the one we write and the one the tools are given; the SEO copy is
   // only a fallback for an account that has not been through the intake.
   const profile = await readProfile(database, customerId);
+  const gaps = recordGaps(profile);
+  // Whether the assistant can talk at all: it continues a site's conversation, so an account
+  // with no site is sent to the intake instead. One existence check, not a site read.
+  const hasSite = (await database.prepare("SELECT id FROM sites WHERE customer_id = ?1 LIMIT 1").bind(customerId).all<{ id: string }>()).results.length > 0;
   const siteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
   let context: SiteContext | null = null;
   let contextError: string | null = null;
@@ -79,6 +85,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
           <h2>Business profile</h2>
           <p>Saved here first. Downstream sync status is shown after saving.</p>
         </header>
+        {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite={hasSite} compact /> : null}
         {profile ? (
           <ProfileForm
             action={saveBusinessProfileAction.bind(null, customerId)}
@@ -114,7 +121,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
             </section>
           </ProfileForm>
         ) : (
-          <p className="empty">No profile is saved yet. <a href={`/c/${customerId}/site/new`}>Start the site conversation</a> to add your business details.</p>
+          <p className="empty">Nothing is saved yet. The conversation above is the fastest way to give it — you can edit every field here afterwards.</p>
         )}
       </section>
 

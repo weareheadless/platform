@@ -58,11 +58,23 @@ describe("the record is the memory", () => {
   });
 
   it("is empty for a site with no record, never a made-up one", () => {
-    expect(recordMemory(null)).toBe("");
+    // A missing record is not silence: the assistant is told what it does not know, so it asks
+    // instead of writing around it.
+    expect(recordMemory(null)).toMatch(/no business record/i);
+    expect(recordMemory(null)).toMatch(/the business name, what you offer and who it is for/);
   });
 
   it("is empty for a record with nothing in it", () => {
-    expect(recordMemory({ ...profile, name: null, brief: null, market: null, audience: null, brand_voice: null, language: null, services: [], topics: [], goals: [], facts: [] })).toBe("");
+    const empty = recordMemory({ ...profile, name: null, brief: null, market: null, audience: null, brand_voice: null, language: null, services: [], topics: [], goals: [], facts: [] });
+    expect(empty).toMatch(/You do not yet know the business name/);
+    expect(empty).not.toContain("What this business is, from the owner's first conversation");
+  });
+
+  it("tells the assistant which fields are still missing, and to ask for them", () => {
+    const memory = recordMemory({ ...profile, services: [] });
+    expect(memory).toContain("You do not yet know what you offer");
+    expect(memory).toMatch(/save each answer with record_update/i);
+    expect(recordMemory(profile)).not.toMatch(/You do not yet know/);
   });
 });
 
