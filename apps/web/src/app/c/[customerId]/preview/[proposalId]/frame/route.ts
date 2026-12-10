@@ -1,6 +1,6 @@
 import { readViewer } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
-import { patchPage } from "@/lib/code-preview";
+import { drawable, patchPage } from "@/lib/code-preview";
 import { db } from "@/lib/db";
 import { canSee } from "@/lib/session";
 import { readSite } from "@/lib/sites";
@@ -53,10 +53,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     });
     if (!live.ok) return new Response("The site could not be reached", { status: 502 });
     const patched = patchPage(await live.text(), change.preview, site.url);
-    const swaps = change.preview.html?.length ?? 0;
-    /* Not one substitute landed: serving the untouched page under a "Preview" flag is the exact
-       thing the owner reported ("I still see the live site"). Say it cannot be drawn instead. */
-    if (swaps && patched.misses.length >= swaps) {
+    /* Not one substitution landed and there is no CSS to draw: serving the untouched page under a
+       "Preview" flag is the exact thing the owner reported ("I still see the live site"). Say it
+       cannot be drawn instead. A look change is drawn by its CSS, so it passes here. */
+    if (!drawable(change.preview, patched.applied)) {
       return new Response(undrawable(change.title), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
       });

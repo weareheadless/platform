@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
-import { patchPage } from "@/lib/code-preview";
+import { drawable, patchPage } from "@/lib/code-preview";
 import { db } from "@/lib/db";
 import { readSite } from "@/lib/sites";
 
@@ -41,6 +41,9 @@ export default async function PreviewPage({
   let sketch: string | null = null;
   let misses: string[] = [];
   let unreachable = false;
+  /* A change that lands nowhere on the page as it is served is said plainly, not drawn as the
+     live page under a "sketch" heading. See drawable(). */
+  let undrawable = false;
   if (change.preview) {
     try {
       const live = await fetch(new URL(path, site.url), {
@@ -50,7 +53,8 @@ export default async function PreviewPage({
       });
       if (live.ok) {
         const patched = patchPage(await live.text(), change.preview, site.url);
-        sketch = patched.html;
+        undrawable = !drawable(change.preview, patched.applied);
+        sketch = undrawable ? null : patched.html;
         misses = patched.misses;
       } else {
         unreachable = true;
@@ -101,6 +105,8 @@ export default async function PreviewPage({
         <p className="pv-miss">
           {unreachable
             ? "The site could not be reached just now, so the change could not be drawn. The change itself is below."
+            : undrawable
+              ? "This change cannot be drawn on the page as it is served today: the words it names are not on the live page in that form. The change itself is below."
             : !change.preview && pending
               ? "This change has nothing on the page to draw — it is a new item, or a change of state. The change itself is below."
               : "This change came without a sketch, so there is nothing to show until it is built. The change itself is below."}

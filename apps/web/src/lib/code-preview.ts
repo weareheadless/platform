@@ -41,7 +41,10 @@ export function readPreview(value: unknown): PreviewPatch | null {
       const swap = entry as { find?: unknown; replace?: unknown };
       const find = typeof swap.find === "string" ? swap.find.slice(0, MAX_TEXT) : "";
       const replace = typeof swap.replace === "string" ? swap.replace.slice(0, MAX_TEXT) : "";
-      if (!find) continue;
+      // A swap that changes nothing is not a change: it is the model naming where the change is.
+      // It used to count as a required swap, so a look change carried by CSS alone (the words are
+      // the same, the rule is not) reported a miss and the frame said it could not be drawn.
+      if (!find || find === replace) continue;
       html.push({ find, replace });
       if (html.length >= MAX_SWAPS) break;
     }
@@ -65,8 +68,13 @@ function withoutScripts(html: string): string {
  * `base` is the site's own origin, so the page's relative stylesheets, images and fonts resolve
  * while the document itself is served from our app.
  */
-export function patchPage(html: string, patch: PreviewPatch, base: string): { html: string; misses: string[] } {
+export function patchPage(
+  html: string,
+  patch: PreviewPatch,
+  base: string,
+): { html: string; misses: string[]; applied: number } {
   const misses: string[] = [];
+  let applied = 0;
   let page = withoutScripts(html);
 
   for (const swap of patch.html ?? []) {
@@ -76,6 +84,7 @@ export function patchPage(html: string, patch: PreviewPatch, base: string): { ht
       continue;
     }
     page = swap.all ? page.split(swap.find).join(swap.replace) : page.replace(swap.find, () => swap.replace);
+    applied += 1;
   }
 
   // Once more after the swaps: the model wrote those strings, and a proposal is not a script host.
@@ -85,5 +94,17 @@ export function patchPage(html: string, patch: PreviewPatch, base: string): { ht
   const head = `<base href="${origin}/"><meta name="robots" content="noindex">`;
   page = /<base\b[^>]*>/i.test(page) ? page.replace(/<base\b[^>]*>/i, head) : page.replace(/<head\b[^>]*>/i, (tag) => `${tag}${head}`);
   if (patch.css) page = page.replace(/<\/head>/i, `<style>${patch.css}</style></head>`);
-  return { html: page, misses };
+  return { html: page, misses, applied };
+}
+
+/**
+ * Whether the change is on the page at all.
+ *
+ * A look change is drawn by its CSS: the words it names are the same words, only set differently,
+ * so a swap that changes nothing is not a requirement. A change with no CSS needs one of its swaps
+ * to land. Nothing landing means the honest answer is "this cannot be drawn", never the untouched
+ * live page under a Preview flag.
+ */
+export function drawable(patch: PreviewPatch, applied: number): boolean {
+  return Boolean(patch.css?.trim()) || applied > 0;
 }

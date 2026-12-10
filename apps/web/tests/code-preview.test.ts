@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { patchPage, readPreview } from "@/lib/code-preview";
+import { drawable, patchPage, readPreview } from "@/lib/code-preview";
 
 /**
  * The sketch, without a build.
@@ -91,6 +91,34 @@ describe("the sketch of a proposed change", () => {
     expect(html).not.toContain("onerror=");
     expect(html).not.toContain("onclick=");
     expect(html).not.toContain("window.x");
+  });
+});
+
+describe("a look change, drawn by its CSS", () => {
+  /* The owner's header request, as the model actually sent it: the line's words are unchanged, so
+     the swap names the same string twice and only the rule differs. That swap was counted as a
+     required substitution, missed (the page holds the two halves in separate spans), and the frame
+     said the change could not be drawn — the "preview is broken" she reported. */
+  const look = { html: [{ find: "Susi MacDonald Riviera Maya Real Estate", replace: "Susi MacDonald Riviera Maya Real Estate" }], css: ".brand__tag{letter-spacing:.4em}" };
+
+  it("treats a swap that changes nothing as an anchor, not a change", () => {
+    expect(readPreview(look)).toEqual({ html: [], css: ".brand__tag{letter-spacing:.4em}" });
+  });
+
+  it("draws it even though its anchor is not on the page in that form", () => {
+    const patch = readPreview(look)!;
+    const drawn = patchPage(PAGE, patch, "https://www.example.com");
+    expect(drawn.misses).toEqual([]);
+    expect(drawn.applied).toBe(0);
+    expect(drawn.html).toContain(".brand__tag{letter-spacing:.4em}");
+    expect(drawable(patch, drawn.applied)).toBe(true);
+  });
+
+  it("says a change lands nowhere when there is no CSS and no swap", () => {
+    const patch = readPreview({ html: [{ find: "Attractions and activities", replace: "Attractions and activities" }] })!;
+    expect(patch).toBeNull();
+    expect(drawable({ html: [{ find: "<h1>Not here</h1>", replace: "x" }] }, 0)).toBe(false);
+    expect(drawable({ html: [{ find: "<h1>Not here</h1>", replace: "x" }] }, 1)).toBe(true);
   });
 });
 

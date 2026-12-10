@@ -7,8 +7,8 @@
  */
 import type { D1Database } from "./d1";
 
+import { readPreview, type PreviewPatch } from "./code-preview";
 import { first, nowIso } from "./db";
-import type { PreviewPatch } from "./code-preview";
 
 export type ProposedFile = { path: string; find: string; replace: string };
 
@@ -50,7 +50,9 @@ function show(row: Row): CodeProposal {
     ...row,
     pull_request: Boolean(row.pull_request),
     files: JSON.parse(row.files_json) as ProposedFile[],
-    preview: row.preview_json ? (JSON.parse(row.preview_json) as PreviewPatch) : null,
+    /* Normalised on the way out as well as in: a row written before a swap that changed nothing
+       stopped counting as a change is otherwise a preview that lands nowhere. */
+    preview: row.preview_json ? readPreview(JSON.parse(row.preview_json)) : null,
   };
 }
 
@@ -95,12 +97,15 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
  */
 export async function latestProposal(database: D1Database, customerId: string): Promise<CodeProposal | null> {
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-  const row = await first<Row>(
-    database
-      .prepare(
-        "SELECT * FROM code_proposals WHERE customer_id = ?1 AND status = 'proposed' AND created_at > ?2 ORDER BY created_at DESC LIMIT 1",
-      )
-      .bind(customerId, since),
-  );
-  return row ? show(row) : null;
+  const { results } = await database
+    .prepare(
+      "SELECT * FROM code_proposals WHERE customer_id = ?1 AND status = 'proposed' AND created_at > ?2 ORDER BY created_at DESC LIMIT 8",
+    )
+    .bind(customerId, since)
+    .all<Row>();
+  const shown = (results ?? []).map(show);
+  /* The newest change the page can actually be shown with. A change carried by a CSS rule is
+     drawn; one that only moves something behind a click is not, and opening the frame on it
+     would show the live page under a Preview flag — the thing the owner called broken. */
+  return shown.find((proposal) => proposal.preview) ?? shown[0] ?? null;
 }

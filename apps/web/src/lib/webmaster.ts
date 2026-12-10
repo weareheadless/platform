@@ -195,6 +195,8 @@ export type StoredMessage = {
   snapshot_id: string | null;
   /** A connected site's turn: the writes Undo reverses, when there is no whole-site snapshot. */
   undo_writes: string[];
+  /** What a running turn is doing, in the owner's words. Only the last one is ever shown. */
+  progress?: string | null;
   created_at: string;
 };
 
@@ -245,8 +247,8 @@ export function siteIsWorking(
 }
 
 export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
-  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; created_at: string }>(
-    database.prepare("SELECT id, role, body, cards_json, snapshot_id, undo_writes, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
+  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; progress: string | null; created_at: string }>(
+    database.prepare("SELECT id, role, body, cards_json, snapshot_id, undo_writes, progress, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
   );
   const answered = await answerCutOffTurn(database, siteId, rows);
   return (answered ?? rows).map((row) => ({
@@ -600,6 +602,8 @@ type Loop = {
   maxRounds: number;
   /** Returns an error text when this loop may not make this call. */
   guard?: (name: string, args: Record<string, unknown>) => string | null;
+  /** Where the turn says, in the owner's words, what it is doing right now. */
+  progress?: (text: string) => void;
   /** Tools answered here instead of by the site. */
   local?: Record<string, (args: Record<string, unknown>) => string | Promise<string>>;
   /**
@@ -747,6 +751,44 @@ function checkDeadline(turn: Turn, what: string) {
 }
 
 /**
+ * What a turn is doing, in the owner's words.
+ *
+ * The owner watched a three-minute turn sit on one still line ("Working on your site") and asked
+ * why it was slow. Nothing in the turn sleeps — the model thinks — but what it is *doing* was
+ * invisible, so the wait read as a hang. Each tool call now names its own work as it starts, and
+ * the sentence stays while the model reads the result, which is the whole time it is true.
+ */
+export function stageText(tool: string, args: Record<string, unknown> = {}): string {
+  if (tool === "code_propose") return "Writing the change up so you can see it";
+  if (tool.startsWith("code_")) return "Reading your site's own code";
+  if (tool.startsWith("content_job_")) return "Handing that to the content schedule";
+  if (tool.includes("publish")) return "Putting the change on the site";
+  if (tool === "content_get" || tool === "content_list" || tool === "page_read" || tool === "page_list") return "Looking at your site's content";
+  if (tool === "content_create" || tool === "content_duplicate") return "Adding to your site's content";
+  if (tool === "content_discard_draft") return "Throwing that draft away";
+  if (tool.startsWith("content_")) return "Editing the words on your site";
+  if (PHOTO_TOOL_NAMES.has(tool)) return "Looking for a photo";
+  if (tool === "record_update") return "Saving that to your business record";
+  if (tool === "ledger_read") return "Checking what changed before";
+  if (tool === "read_site" || tool === "site_read" || tool === "page_read") return "Looking at your site";
+  const name = String(args.collection ?? args.page ?? args.id ?? "").trim();
+  return name ? `Opening ${name}` : "Working on it";
+}
+
+/**
+ * Store what the running turn is doing, for the chat column to show.
+ *
+ * Best effort on purpose: a stage that cannot be written must never be the reason a turn stops.
+ */
+export async function setProgress(database: D1Database, messageId: string, text: string): Promise<void> {
+  if (!messageId) return;
+  await database
+    .prepare("UPDATE chat_messages SET progress = ?1 WHERE id = ?2")
+    .bind(text.slice(0, 120), messageId)
+    .run();
+}
+
+/**
  * A round that came back with no tool call and nothing worth showing the owner.
  *
  * A cut-off answer (the model stopped mid-thought) is not an answer: the owner asked for
@@ -776,6 +818,9 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
   const { messages } = loop;
   for (let round = 0; round < loop.maxRounds; round += 1) {
     checkDeadline(turn, `${loop.label} round ${round + 1}`);
+    // The first round is the model working out what the request needs; later rounds keep the
+    // name of the work they are reading the result of, which is still true while it thinks.
+    if (round === 0) loop.progress?.("Working out what to change");
     const started = Date.now();
     const answer = await modelCall<{ content: string | null; tool_calls?: ToolCall[] }>(
       turn,
@@ -818,6 +863,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
           }
 
+          loop.progress?.(stageText(call.function.name, args));
           keepDesign(site, call.function.name, args);
           const refused = loop.guard?.(call.function.name, args);
           if (refused) throw new Error(refused);
@@ -1499,6 +1545,10 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       allowed,
       maxRounds: CHAT_MAX_ROUNDS,
       editBlocks: turn.connector.provider === "emdash",
+      progress: (text) => {
+        if (!asked.id) return;
+        void setProgress(database, asked.id, text).catch(() => {});
+      },
       // A correction to the business itself is written where every other tool reads it, not just
       // into this conversation: the next turn, the SEO lane and Editorial then work from the
       // owner's latest words.

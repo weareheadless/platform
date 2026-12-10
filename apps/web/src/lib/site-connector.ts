@@ -228,7 +228,7 @@ const CODE_TOOLS: ToolSpec[] = [
         preview: {
           type: "object",
           description:
-            "How the live page will look after the change, so the owner can see it at once. State only what the source edit renders: the exact strings on the page now and what they become, plus any CSS the change needs.",
+            "How the live page will look after the change, so the owner can see it at once, without a build. That preview is drawn by substituting strings in the page the site serves today, so it needs the words that actually differ: for a change to how something looks, put the new rule in `css` and give no html swap at all (the words are the same, only set differently — a swap that changes nothing draws nothing). Give an html swap only when words change, and each `find` must appear exactly once in the served page.",
           properties: {
             html: {
               type: "array",
@@ -241,7 +241,7 @@ const CODE_TOOLS: ToolSpec[] = [
                 required: ["find", "replace"],
               },
             },
-            css: { type: "string", description: "CSS to add, only when the change needs it" },
+            css: { type: "string", description: "The CSS the change adds or replaces, e.g. the one rule that sets the spacing. This is what draws a look change." },
           },
         },
       },
@@ -257,7 +257,7 @@ export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from 
 - The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header change, drawn at once and applied when she approves it, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
 - Everything else in the CMS: items can be created, updated and published.
 The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, then write the change itself with code_propose: one exact replacement per file, as a pull request. Include its preview: the words the page shows now and what they become, so the owner can look at the change at once — a proposal without one shows her only the code. That is a proposal and you must say so — the site changes only when the change is released, and you must never say it is live.
-A design ask — "space the letters out", "the line under the name should fill the width", "the menu is too small on an iPad" — is one CSS rule in the file that draws it. Read that file, change the rule itself with code_propose (one exact replacement: the rule, never the whole file or the whole component), and put the words the page shows now and what they become in the preview, plus the CSS if the change adds any. Say in one sentence what will look different. Do not deliberate over how it should look: propose the smallest change that answers her words, and she will see it at once.
+A design ask — "space the letters out", "the line under the name should fill the width", "the menu is too small on an iPad" — is one CSS rule in the file that draws it. Read that file, change the rule itself with code_propose (one exact replacement: the rule, never the whole file or the whole component), and in the preview put the new rule in \`css\` — the same words set differently is a CSS change, so an html swap that changes nothing draws nothing and the frame then says it cannot be shown. Say in one sentence what will look different. Do not deliberate over how it should look: propose the smallest change that answers her words, and she will see it at once.
 What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
 Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
 

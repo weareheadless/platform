@@ -64,6 +64,9 @@ export function WebmasterChat({
 }) {
   const needsFirstBuild = Boolean(site.brief && !site.brief_used_at);
   const working = isWorking(site, messages);
+  /* What the turn is doing, written by the turn itself (lib/webmaster.ts, setProgress). A long
+     wait with no name on it was what made a three-minute turn read as a hang. */
+  const stage = messages.at(-1)?.progress ?? null;
   const undoable = [...messages].reverse().find((m) => m.role === "assistant" && (m.snapshot_id || m.undo_writes.length));
   // Changes made before changes went live by themselves: offer to put them on the site.
   const published = new Set(publishes.map((event) => event.entry_id));
@@ -105,7 +108,9 @@ export function WebmasterChat({
         {working ? (
           <li className="chat-msg" data-role="assistant">
             <p className="chat-body chat-working">
-              {needsFirstBuild || messages.length <= 1 ? "Writing your pages and choosing your look. Watch your site change on the right; each page appears as soon as it's ready." : "Working on it…"}
+              {needsFirstBuild || messages.length <= 1
+                ? "Writing your pages and choosing your look. Watch your site change on the right; each page appears as soon as it's ready."
+                : stage ?? "Working on it…"}
             </p>
           </li>
         ) : null}
