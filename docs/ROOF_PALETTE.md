@@ -275,3 +275,35 @@ and paints both the flat roofs and the volume tops. It changed no tile and no as
   plain extrusion. The map credit names INEGI, and `/method` (EN and ES) states the Cancún
   measurement, the inference for the other towns, and that the palette is not an INEGI
   product.
+
+## 10. Look C: values, not creams
+
+The first style round used the file's `palette_hex` set (`#eae4d4` … `#b3a7ad`) and the warm
+coast light, and the result was one beige surface: measured on the live home frame, the brightest
+12% of the map was 222/208/186, a warm cream with 36 levels between R and B. The eight hexes
+span Lab L 69.6-92.4 with b* 3.7-8.5 — eight creams inside 23 L levels, then the extrusion light
+warms them again. It cannot read as a palette.
+
+Look C paints the same measurement's **neutral** reading, solved against the coast light so the
+rendered top faces are neutral, not the hex strings:
+
+| band | hex on the volume | flat fill (unlit) |
+|---|---|---|
+| white | `#edf0ff` | `#e9e9e9` |
+| pale | `#d4d4e2` | `#d4d4d4` |
+| light grey | `#c0c0ce` | `#c0c0c0` |
+| mid grey | `#adadbb` | `#adadad` |
+| dark | `#9e9eac` | `#9e9e9e` |
+
+Tone assignment is the one drawable ramp: tone 1/5 white, 2 pale, 3 light (3 dominates in
+Tulum), 4 dark, 6 mid, 7 dark. At Tulum z15 the drawn shares are 28% white / 16% pale / 22%
+light / 15% mid / 19% dark — the archive's seven unequal families cannot reproduce the measured
+29/28/18/16/7 exactly, and this assignment favours separation at the dark tail. Terracotta
+stays 0; the wall grade and the casing stay.
+
+Rendered acceptance at the home camera (5-means in Lab on roof-like pixels) is in
+`docs/evidence/atlas-looks/README.md`. In summary: with the **60°** volume light the palette
+passes — L 91.3 / 83.5 / 77.1 / 66.2, |a*| 2.1-2.5, |b*| 1.4-2.7. With Look C's **35°** sun it
+does not: white caps at L 80.7 (neutral) because a horizontal roof receives `sin 35°` instead of
+`sin 60°`, and a neutral white above L ~80 is not reachable at 35° without a hex brighter than
+255. The look keeps the 35° shadows; the shortfall is stated, not papered over.

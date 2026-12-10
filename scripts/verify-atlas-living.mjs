@@ -258,15 +258,19 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 			baked: style.sources["baked-light"] ?? null,
 			layer: style.layers.find((entry) => entry.id === "baked-light") ?? null,
 			shadow: style.layers.some((entry) => entry.id === "buildings-shadow"),
-			palette: ["#efe9d9", "#e2dacd", "#d2c8bf", "#c1b8b3", "#b3a7ad"].filter((hex) => roof.includes(hex)),
+			palette: ["#e9e9e9", "#d4d4d4", "#c0c0c0", "#9e9e9e", "#adadad"].filter((hex) => roof.includes(hex)),
+			grain: style.sources["canopy-grain"] ?? null,
+			grainLayer: style.layers.find((entry) => entry.id === "canopy-grain") ?? null,
 			credit: document.querySelector(".ca-map__attrib")?.textContent?.trim() ?? "",
 		};
 	});
 	assert.equal(art.baked?.minzoom, 14, "art: the baked light starts where the volumes do");
-	assert.ok(String(art.baked?.url ?? "").includes("b9a7388bf6a8/baked-light.pmtiles"), "art: the bake is the recorded asset");
+	assert.ok(String(art.baked?.url ?? "").includes("a8a6f97f1fe5/baked-light.pmtiles"), "art: the bake is the recorded 35° asset");
 	assert.equal(art.layer?.minzoom, 14, "art: the baked layer is declared at the same floor");
 	assert.equal(art.shadow, false, "art: one shadow, not two");
-	assert.equal(art.palette.length, 5, "art: the measured roof bands are inline");
+	assert.equal(art.palette.length, 5, "art: the measured roof values are inline");
+	assert.equal(art.grain?.minzoom, 14, "art: the canopy grain covers the town zooms");
+	assert.equal(art.grainLayer?.source, "canopy-grain", "art: the canopy grain is an explicit layer");
 	assert.ok(art.credit.includes("INEGI"), "art: the map credit names INEGI");
 	evidence.art = art;
 	evidence.journey = { marks: journeyMarks, resources: groupResources(journeyResources), mapRequests: mapRequestCount(journeyResources), feedbackMs, progress: progressState, city: maps, hood, home, collapsed, pan: { before: beforePan.length, after: afterPan.length, changed: beforePan.join() !== afterPan.join() } };

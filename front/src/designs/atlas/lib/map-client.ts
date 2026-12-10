@@ -73,9 +73,11 @@ const COAST = {
 	// WorldCover's 10 m classes (tree, shrub, grass, built, bare, wetland, mangrove, water).
 	// `land` is only the fallback outside that raster's corridor, so it matches its tree class.
 	land: "#a9c69b",
-	water: "#8ecbd0",
-	shallow: "#d3ece7",
-	beach: "#f0e2c4",
+	// The Caribbean is turquoise over sand, not a pale grey-blue. This is a stated stylistic
+	// choice, not bathymetry: one flat sea colour plus the existing shallow line, no depth map.
+	water: "#2fb7c2",
+	shallow: "#9fe4dc",
+	beach: "#f2e6c8",
 	// The three greens the workspace's vector vegetation draws under the canopy. The coast
 	// keeps its cooler family; `land` is the fallback outside the WorldCover corridor and
 	// matches the middle green so the split does not band at its edge.
@@ -88,8 +90,9 @@ const COAST = {
 	// the real roofs by z14.
 	fabric: "#cf9068",
 	// The workspace's own ink, not the reading pages' warm brown: the same structure, the
-	// cooler argument. A tint is shade, so it stays under a tenth.
-	urban: "rgba(18,49,59,0.10)",
+	// cooler argument. A tint is shade, so it stays under a fifth; 0.17 is what gives the
+	// blocks mass at the landing without turning the streets black.
+	urban: "rgba(18,49,59,0.17)",
 	// The casing is the darker edge, the carriageway the lighter line inside it. The cool ink
 	// family keeps the road in the map's own argument rather than importing the warm one.
 	roadCasing: "rgba(18,49,59,0.30)",
@@ -108,12 +111,12 @@ const COAST = {
  * The baked light: the shade the footprints cast and the shade their lanes hold, computed from
  * the same archive the volumes are drawn from (`docs/BAKED_LIGHT.md`). It is its own
  * content-addressed asset, not a member of the map asset set, so its URL moves only when the
- * bake is republished. The bake is one straight-alpha layer already encoded in `COAST.ink`
- * (azimuth 140°, 60° up, shadow toward 320°); `strength` is the one knob — 1 is the strength
- * the proof crops in `docs/evidence/baked-light/` were rendered at.
+ * bake is republished. This round rebakes it for the look C sun: azimuth 140° (unchanged),
+ * **35° above the horizon**, so the shadow is `h / tan 35° = 1.43 h` and reads at area and home
+ * zoom. The old 60° bake (`b9a7388bf6a8`) is untouched; this is a new fingerprint.
  */
 const BAKED_LIGHT = {
-	url: "/atlas-map/b9a7388bf6a8/baked-light.pmtiles",
+	url: "/atlas-map/a8a6f97f1fe5/baked-light.pmtiles",
 	attribution:
 		"Shadow and street shade computed from OpenStreetMap, Overture, Google Open Buildings and Microsoft ML Buildings",
 	strength: 1,
@@ -125,33 +128,53 @@ const BAKED_LIGHT = {
 };
 
 /**
- * Roofs: the measured palette, not a chosen one.
- *
- * `docs/ROOF_PALETTE.md` measured 14,100 Cancún roofs on INEGI's 20 cm orthophoto: 29% white,
- * 28% pale stucco, 18% light grey, 16% mid grey, 7% shade, and a 0.4% terracotta tail. The
- * hexes are the palette file's band values (`docs/research/roof-palette.json`, tone slots and
- * their measured p10/p90 variants), inline here — the palette is text, not an asset, and it
- * changes no tile.
- *
- * The archive carries one `tone` (0-7) per footprint, keyed on its centroid, so a house keeps
- * its roof between visits and at every zoom. Tone is a hash family, not a lightness, and the
- * families are not equally frequent (z14 counts: 4.3, 11.5, 16.0, 16.5, 16.7, 19.1, 10.0,
- * 6.0 %). This table assigns each family to a measured band so the mix drawn on screen is the
- * measured mix — 30% white, 28% pale, 19% light, 16% mid, 6% shade — instead of the 16% white
- * a straight tone-to-band lookup would paint. Whole cells keep their family: a block still
- * shares a roof.
- *
- * Terracotta is the measured 0.4% tail and is deliberately not drawn. The only per-building
- * key is the eight-way family; a 0.4% rule would need a second property in `heights.pmtiles`
- * (a rebuild, out of scope for this round), and painting a family or two warm — the old 25%
- * — is the postcard this palette exists to replace. `region.accent` in the palette file says
- * the same thing: use a separate accent rule or accept 0%.
- *
- * The wall's height grade is kept inside the same expression: each roof family starts at its
- * measured colour and reaches `COAST.wallClay` at 80 m, the ramp the walls were proved with.
- * The flat fill and the volume therefore carry one colour for one house at every zoom.
+ * Canopy grain: a mottle drawn only on ESA WorldCover class 10 (tree), built from the same
+ * classification `landcover.pmtiles` paints (`docs/canopy-grain.md`). It is a separate
+ * content-addressed raster, not a member of the map asset set: the set hash stays
+ * `a07d87a4219a`. Zero alpha on every other class means grass, sand, road, roof and sea can
+ * never receive it; it is not a hand-painted wash over the jungle.
  */
-const ROOF = ["#eae4d4", "#e2dacd", "#efe9d9", "#c1b8b3", "#dbd2c5", "#d2c8bf", "#faf4e4", "#b3a7ad"];
+const CANOPY_GRAIN = {
+	url: "/atlas-map/6a74f6eb53d9/canopy-grain.pmtiles",
+	attribution: "Canopy texture derived from ESA WorldCover 2021 v200 tree cover (CC BY 4.0)",
+	opacity: 0.8,
+};
+
+/**
+ * Roofs: VALUES, not creams.
+ *
+ * `docs/ROOF_PALETTE.md` measures 29% white, 28% pale stucco, 18% light grey, 16% mid grey and
+ * 7% shade. The old inline `palette_hex` set was eight warm creams inside 23 L* levels, and the
+ * coastline light (#fff6ea at 0.56) warmed them again: rendered roofs measured L 83 / b +14,
+ * one beige surface, not a palette. The values here are the same measurement's *neutral*
+ * reading (|a*|, |b*| after the mosaic's cast and the light are removed), spread out so a
+ * neighbourhood has visibly different roofs.
+ *
+ * The hexes are **cooler than the rendered result on purpose**: the extrusion is lit by
+ * #fff6ea, so a neutral hex renders warm. They were solved against the 60° light so the
+ * rendered top faces are neutral (the acceptance run in `docs/evidence/atlas-looks/` measures
+ * the pixels, not these strings): white L* 91, pale 83, light 77, dark 66.
+ *
+ * Look C lowers the sun to 35°, and that is the one thing the hexes cannot compensate: a
+ * horizontal roof receives sin 35° of the light, so the same values render L* 81 / 74 / 69 / 59
+ * and the white target of L* 96 is unreachable at any hex (a pure white top is L* ~84). The
+ * look keeps the long shadows and states the shortfall; the measurement is in the evidence.
+ *
+ * Tone is a hash family in the archive, not a lightness. This assignment draws a value ramp:
+ * tone 1/5 white, 2 pale, 3 light (3 dominates in Tulum, so the light grey is the common roof),
+ * 4 dark, 6 mid, 7 dark. The measured shares at Tulum z15 are 28% white / 16% pale / 22% light /
+ * 15% mid / 19% dark; the archive cannot hit 29/28/18/16/7 exactly from seven unequal families,
+ * and this mapping favours separation over matching the tail.
+ *
+ * Terracotta stays 0: the 0.4% tail needs a second per-building key in the archive.
+ *
+ * The wall's height grade is kept: each roof starts at its value and reaches `COAST.wallClay`
+ * at 80 m, so a tower still reads as a wall (and its roof warms as it rises, by design). The
+ * flat fill below z14.6 is unlit, so it uses the same values without the light compensation and
+ * without the extra blue the extrusion needs.
+ */
+const ROOF = ["#edf0ff", "#edf0ff", "#d4d4e2", "#c0c0ce", "#9e9eac", "#edf0ff", "#adadbb", "#9e9eac"];
+const ROOF_FLAT = ["#e9e9e9", "#e9e9e9", "#d4d4d4", "#c0c0c0", "#9e9e9e", "#e9e9e9", "#adadad", "#9e9e9e"];
 const roofAt = (hex: string) => ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, hex, 80, COAST.wallClay];
 const roofColor = [
 	"match",
@@ -165,6 +188,19 @@ const roofColor = [
 	6, roofAt(ROOF[6]),
 	7, roofAt(ROOF[7]),
 	roofAt(ROOF[0]),
+];
+const roofFlatColor = [
+	"match",
+	["get", "tone"],
+	0, roofAt(ROOF_FLAT[0]),
+	1, roofAt(ROOF_FLAT[1]),
+	2, roofAt(ROOF_FLAT[2]),
+	3, roofAt(ROOF_FLAT[3]),
+	4, roofAt(ROOF_FLAT[4]),
+	5, roofAt(ROOF_FLAT[5]),
+	6, roofAt(ROOF_FLAT[6]),
+	7, roofAt(ROOF_FLAT[7]),
+	roofAt(ROOF_FLAT[0]),
 ];
 
 const POI_COLORS = ["#d97757", "#b98a5e", "#8a6a9a", "#d9b36a", "#4f8f8a", "#7d8f5a", "#b05a5a", "#8a5a5a", "#6a7f9a", "#5f7f6a", "#7a7a7a", "#9a8a5a"];
@@ -282,8 +318,10 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		glyphs: `${MAP_BASE}glyphs/{fontstack}/{range}.pbf`,
 		// A warm, low sun on the volumes. The workspace wants a lower sun and more contrast than
 		// the reading pages, because there the volumes are the point of the camera: the light is
-		// what separates a roof from its wall. `/` keeps the light it was proved with.
-		light: coast ? { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 30] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
+		// what separates a roof from its wall. Polar 55° is elevation 35° (MapLibre packs
+		// position as [radial, azimuth, polar]), the same vector the 35° bake uses. `/` keeps the
+		// light it was proved with.
+		light: coast ? { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 55] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
 			// The archive starts at z12 and the style asks for footprints from the city view, so
@@ -302,6 +340,18 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				? {
 						"landcover-coarse": { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 9, maxzoom: 9 },
 						landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 13, maxzoom: 13 },
+						// Tree-only canopy grain, its own content-addressed raster. z14 only: at
+						// the city landing one source pixel is ~1.5 screen px; the style overzooms
+						// it at area and home. Declared minzoom 14 so it never asks for a tile the
+						// archive does not have.
+						"canopy-grain": {
+							type: "raster",
+							url: `pmtiles://${CANOPY_GRAIN.url}`,
+							tileSize: 256,
+							minzoom: 14,
+							maxzoom: 14,
+							attribution: CANOPY_GRAIN.attribution,
+						},
 						// The bake draws no footprint the style does not draw a roof for: its floor is
 						// z14, exactly where `heights` begins. Declared as its manifest entry is
 						// (`docs/research/baked-light.asset.json`), and excluded from the handover
@@ -365,6 +415,18 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						{ id: "vegetation-dark", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationDark, paint: { "fill-color": COAST.vegDark, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.26, 12.4, 0.38, 13.6, 0.62, 14.4, 0.75] } },
 						{ id: "vegetation-mid", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationMid, paint: { "fill-color": COAST.vegMid, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.16, 13.6, 0.28, 14.4, 0.38] } },
 						{ id: "vegetation-park", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationPark, paint: { "fill-color": COAST.vegPark, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.12, 13.6, 0.22, 14.4, 0.30] } },
+						{
+							// A canopy mottle on WorldCover's tree class only, over the greens.
+							// Its alpha is zero everywhere else, so this cannot tint a field, a
+							// road, a beach or the sea — the invented canopy the earlier round
+							// rejected. The alpha is already a soft clump field; opacity is the
+							// one knob.
+							id: "canopy-grain",
+							type: "raster",
+							source: "canopy-grain",
+							minzoom: 14,
+							paint: { "raster-opacity": CANOPY_GRAIN.opacity, "raster-fade-duration": 0 },
+						},
 					]
 				: []),
 			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": coast ? COAST.beach : PALETTE.beach } },
@@ -512,7 +574,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							"source-layer": "buildings",
 							minzoom: 14,
 							paint: {
-								"fill-color": roofColor,
+								"fill-color": roofFlatColor,
 								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 12.6, 0.82, 13.4, 0.94, 14.6, 0],
 							},
 						},

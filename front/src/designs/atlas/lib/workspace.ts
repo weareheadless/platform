@@ -269,6 +269,18 @@ export function initWorkspace() {
 		stageObserver.observe(stage);
 	}
 
+	/**
+	 * The city landing is reframed east so the Caribbean and the beach sit in shot with the
+	 * town. The offset is a design constant in metres, applied to every city's own catalogue
+	 * centre: the Riviera Maya coast runs north-south, so the sea is east of every town here.
+	 * Nothing is moved in the data and no bound is invented; the town stays in the frame.
+	 */
+	const CITY_VIEW_EAST_M = 1550;
+	const cityViewCenter = (center: [number, number]): [number, number] => {
+		const metresPerDegree = 111320 * Math.cos((center[1] * Math.PI) / 180);
+		return [center[0] + CITY_VIEW_EAST_M / metresPerDegree, center[1]];
+	};
+
 	const cameraHome = (card: Card, duration = 850) => ({
 		center: [card.lng, card.lat] as [number, number],
 		zoom: phone() ? 15.9 : 16.4,
@@ -286,7 +298,9 @@ export function initWorkspace() {
 			map?.dispatchEvent(
 				new CustomEvent("atlas:workspace-frame", {
 					detail: {
-						center: data.center,
+						// The phone frame is ~2.3 km wide: a 1.55 km shift east would leave the
+						// town off the left edge, so the phone keeps its town-centred landing.
+						center: phone() ? data.center : cityViewCenter(data.center),
 						zoom: phone() ? 14.35 : 14.6,
 						pitch: phone() ? 50 : 54,
 						duration: cameraDuration(900),

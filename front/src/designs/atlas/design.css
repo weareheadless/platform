@@ -251,6 +251,28 @@ html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group { border-radius:
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group button { width: 30px; height: 30px; }
 html[data-design="atlas"] .ca-map__mount .maplibregl-canvas { outline: none; }
 html[data-design="atlas"] .ca-map__fog { display: none; }
+/* Aerial perspective, screen-space and tied to the canvas: the top of the frame is the far
+   ground, so a warm haze there and none at the bottom is distance, not a vignette. The bundled
+   engine is MapLibre 5.24.1 and does parse `sky`, but at the landing pitch (54-56 deg) the
+   horizon is above the frame and its fog does not tint the map plane, so a style sky would be
+   invisible here. CSS only: no asset, no script, no effect on first paint or `.is-live`. */
+html[data-design="atlas"] .ca-map--home .ca-map__fog {
+	display: block;
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	pointer-events: none;
+	background: linear-gradient(
+		180deg,
+		rgba(255, 236, 207, 0.50) 0%,
+		rgba(247, 226, 197, 0.42) 8%,
+		rgba(246, 231, 211, 0.22) 26%,
+		rgba(246, 236, 223, 0.06) 44%,
+		rgba(246, 241, 231, 0) 58%
+	);
+}
+html[data-design="atlas"] .cw[data-scope="neighbourhood"] .ca-map__fog { opacity: 0.38; }
+html[data-design="atlas"] .cw[data-scope="home"] .ca-map__fog { opacity: 0.16; }
 html[data-design="atlas"] .ca-map__hud { position: absolute; z-index: 7; pointer-events: none; }
 html[data-design="atlas"] .ca-map__hud--tl { top: 16px; left: 16px; }
 html[data-design="atlas"] .ca-map__hud--info { top: 54px; left: 16px; }

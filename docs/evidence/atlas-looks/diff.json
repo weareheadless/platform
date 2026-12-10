@@ -1,0 +1,44 @@
+[
+ {
+  "name": "city",
+  "width": 1440,
+  "height": 1000,
+  "meanDelta": [
+   25.39,
+   13.93,
+   13.57
+  ],
+  "meanDeltaAll": 17.63,
+  "over12": 60.55,
+  "over32": 31.31,
+  "meanLuminanceDelta": -2.24
+ },
+ {
+  "name": "area",
+  "width": 1440,
+  "height": 1000,
+  "meanDelta": [
+   16.11,
+   15.04,
+   12.28
+  ],
+  "meanDeltaAll": 14.48,
+  "over12": 52.32,
+  "over32": 20.64,
+  "meanLuminanceDelta": -4.54
+ },
+ {
+  "name": "home",
+  "width": 1440,
+  "height": 1000,
+  "meanDelta": [
+   19.96,
+   17.82,
+   13.2
+  ],
+  "meanDeltaAll": 16.99,
+  "over12": 58.32,
+  "over32": 24.34,
+  "meanLuminanceDelta": -12.01
+ }
+]

@@ -148,3 +148,28 @@ rotates further would otherwise see the ground shade on the wrong side of its ow
 
 The layer is coast-only: `/explore` draws the volumes and their ground; `/`, `/map` and
 `/towns` keep their plain ground.
+
+## The 35° bake (look C)
+
+The living workspace now draws a second bake, `a8a6f97f1fe5`, with **elevation 35°** and the
+same azimuth 140° (shadow toward 320°, length `h / tan 35° = 1.43 h`). The old 60° archive
+(`b9a7388bf6a8`) is untouched and still served; a page that names it keeps it.
+
+| | 60° (old) | 35° (look C) |
+|---|---|---|
+| fingerprint | `b9a7388bf6a8` | `a8a6f97f1fe5` |
+| zooms | z11-15 | **z14-15** (the only zooms the style asks for) |
+| archive | 4,134,974 B | 4,862,132 B |
+| tiles | 2,756 | 2,450 (729 z14 + 1,721 z15) |
+| z15 p95 / max | 10.5 / 17.3 KB | 12.7 / 19.7 KB |
+| z14 p95 / max | 6.4 / 13.7 KB | 8.1 / 17.1 KB |
+
+Longer shadows overlap more ground, so the alpha plane carries more entropy; the z15 p95 rises
+from 10.5 to 12.7 KB. The style's light is `position [1.3, 140, 55]` (polar 55° = 35° above the
+horizon), the same vector the bake uses. A style that keeps the 60° light must not draw this
+bake, or the ground shade runs to the wrong length; the two are one decision.
+
+The one consequence that is not fixable in the hexes: a horizontal roof receives `sin 35°` of
+the directional light, so a pure-white top renders L ~84 (b* ~+8) and a neutral top caps at
+L ~80. The white-roof target of L 96 belongs to a higher sun. See
+`docs/evidence/atlas-looks/README.md` for the measured numbers.
