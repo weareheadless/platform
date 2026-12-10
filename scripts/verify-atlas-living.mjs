@@ -38,9 +38,7 @@ const live = async (page, timeout = 120000) => {
 	await page.waitForFunction(() => {
 		const map = window.__atlasMap;
 		if (!map) return false;
-		const filmStarted = performance.getEntriesByName("atlas:descent-start").length > 0;
-		if (filmStarted) return performance.getEntriesByName("atlas:arrival-settled").length > 0;
-		return !map.raw.isMoving() && !map.travelling?.();
+		return map.descending !== true && !map.raw.isMoving() && !map.travelling?.();
 	}, null, { timeout });
 	await page.waitForTimeout(500);
 };
@@ -382,7 +380,7 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 		style: getComputedStyle(document.querySelector("[data-atlas-entry]") ?? document.body).transitionDuration,
 	}));
 	assert.equal(state.entry, false, "reduced motion: the opening is gone");
-	assert.ok(state.zoom >= 14.2 && state.zoom < 15.2, `reduced motion: the volumetric city view is immediate (z ${state.zoom}, pitch ${state.pitch})`);
+	assert.ok(Math.abs(state.zoom - 15.35) < 0.05 && state.pitch >= 50, `reduced motion: the same close city destination is immediate (z ${state.zoom}, pitch ${state.pitch})`);
 	assert.ok(state.pitch >= 48, `reduced motion: the city arrives pitched (pitch ${state.pitch})`);
 	assert.equal(state.moving, false, "reduced motion: nothing is travelling");
 	assert.equal(state.descent, false, "reduced motion: no descent is played");
@@ -511,12 +509,14 @@ const percentile = (values, p) => {
 	const coldFilm = cold.map((run) => run.settled - run.descent);
 	// Each number owns one thing, and only that thing is gated:
 	//   intent → handover   everything before the film: page swap, engine, still's camera
-	//   descent → settled   the film's own length, which is a design decision (drop + fly + land)
+	//   descent → settled   the authored continuous shot, not the rejected three-stop film
 	//   intent → volumes    the heights tiles arriving: 8.7 MB of buildings, not the film
 	//   intent → settled    the whole opening, reported because it is the sum of all three
 	assert.ok(percentile(coldHandover, 0.75) <= 3500, `timing: cold intent → handover p75 is within 3.5 s (${percentile(coldHandover, 0.75)} ms)`);
 	const coldFilmP75 = percentile(coldFilm, 0.75);
-	assert.ok(coldFilmP75 <= 11500, `timing: the film itself is at most 11.5 s (drop 1.8 + fly 6.2 + land 1.5) (${coldFilmP75} ms)`);
+	const { FLIGHT_SECONDS } = await import("../front/src/designs/atlas/lib/arrival.ts");
+	assert.ok(coldFilmP75 >= FLIGHT_SECONDS * 1000 - 100, `timing: the shot must not be truncated (${coldFilmP75} ms)`);
+	assert.ok(coldFilmP75 <= FLIGHT_SECONDS * 1000 + 1500, `timing: the authored ${FLIGHT_SECONDS} s shot has no appended landing (${coldFilmP75} ms)`);
 	evidence.timing = {
 		coldRuns: cold.length,
 		coldFilm: { p75: percentile(coldFilm, 0.75), p95: percentile(coldFilm, 0.95) },

@@ -34,9 +34,7 @@ const live = async (page) => {
 	await page.waitForFunction(() => {
 		const map = window.__atlasMap;
 		if (!map) return false;
-		if (performance.getEntriesByName("atlas:descent-start").length > 0) {
-			return performance.getEntriesByName("atlas:arrival-settled").length > 0;
-		}
+		if (map.descending === true) return false;
 		return map.descending !== true && !map.raw.isMoving() && !map.travelling?.();
 	}, null, { timeout: 120000 });
 	await page.waitForTimeout(400);
@@ -135,7 +133,14 @@ const poiSource = (page) =>
 		if (!feature) return null;
 		const point = map.project(feature.geometry.coordinates);
 		const targetX = canvas.clientWidth - pad.right - 18;
-		map.panBy([point.x - targetX, 0], { duration: 0 });
+		// Under pitch, a world translation is not a rigid screen translation: a point away
+		// from the centre moves by more pixels than the pan. Correct the residual instead of
+		// assuming one pan lands exactly, which would put the label off-canvas at close zoom.
+		for (let attempt = 0; attempt < 3; attempt += 1) {
+			const at = map.project(feature.geometry.coordinates);
+			if (Math.abs(at.x - targetX) < 6) break;
+			map.panBy([at.x - targetX, 0], { duration: 0 });
+		}
 		return { id: Number(feature.id), slug: feature.properties.slug, from: Math.round(point.x), targetX };
 	});
 	assert.ok(edgeCase, "edge: a price label is available to push to the edge");
@@ -214,7 +219,9 @@ const poiSource = (page) =>
 	await page.locator("[data-poi-close]").click();
 	await live(page);
 	const restored = await camera(page);
-	assert.ok(restored.zoom >= 14.2 && restored.zoom <= 15.5, "place: closing restores the area view");
+	// Closing returns to the area's own framing: wider than the place, and the volumetric
+	// area zoom (15.8 desktop since the camera hierarchy moved closer), not the old 15.2.
+	assert.ok(restored.zoom < flown.zoom && restored.zoom >= 15.6, `place: closing restores the area view (z ${restored.zoom}, place ${flown.zoom})`);
 	assert.deepEqual(errors, [], "desktop: no page errors");
 	ok("desktop: area, categories, place card, deliberate flight");
 	await context.close();

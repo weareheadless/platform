@@ -13,3 +13,7 @@ and the user's authorized scope for implementation and test-site deployment.
 - Unknown is shown, never dropped or guessed. No silent truncation.
 - Build under `/home/admin` (`/tmp` is noexec). Never print or commit secrets.
 - State the acceptance checks you ran and what they showed.
+- For Atlas camera work, read `docs/ATLAS_FLIGHT_DIRECTION.md` first. "Cinematic"
+  means a directed continuous shot, not independently eased moves. Endpoint
+  suites cannot approve motion: record the whole shot and check continuity,
+  actual pin visibility, and early/late destination changes.

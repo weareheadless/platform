@@ -10,6 +10,7 @@
 import { MAP_BASE } from "./map-assets";
 import { initPoiOverlay } from "./poi-overlay";
 import { createJourneyPins, type PinView } from "./journey-pins";
+import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -1780,17 +1781,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	};
 	let descentFrame: any = null;
 	let descentToken = 0;
-	// The opening film. It is three phases written as poses per frame, not an ease per leg:
-	// a high drop onto the town, a banked flyover while the reader may pick a neighbourhood,
-	// and a landing that bends wherever the reader pointed it. A gesture cuts straight to the
-	// landing; a neighbourhood chosen during the flyover only changes where the arc ends.
-	const ARRIVAL_DROP = 1500;
-	const ARRIVAL_FLY = 5200;
-	const ARRIVAL_LAND = 1300;
+	// A single velocity-continuous shot. Its waypoints are not stops. A choice redirects
+	// from the current pose AND velocity; no post-flight landing command is appended.
 	const ARRIVAL_CUT = 420;
-	/** The longest the descent will wait for the volumes before flying over a flat town. */
-	const ARRIVAL_WAIT = 8500;
-	const easeInOut = (t: number) => t * t * (3 - 2 * t);
 	const easeOut = (t: number) => 1 - Math.pow(1 - t, 2);
 	const lerpPose = (a: any, b: any, t: number) => ({
 		center: [a.center[0] + (b.center[0] - a.center[0]) * t, a.center[1] + (b.center[1] - a.center[1]) * t] as [number, number],
@@ -1810,7 +1803,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const pitch = Number(detail.pitch ?? (band ? 42 : 46));
 		if (Array.isArray(detail.bounds)) {
 			const fitted = map.cameraForBounds(detail.bounds, { maxZoom: Number(detail.maxZoom ?? 12.4), pitch, bearing: 0 });
-			return fitted ? { center: fitted.center, zoom: fitted.zoom, pitch, bearing: 0 } : null;
+			return fitted ? { center: Array.isArray(fitted.center) ? fitted.center : [fitted.center.lng, fitted.center.lat], zoom: fitted.zoom, pitch, bearing: 0 } : null;
 		}
 		if (Array.isArray(detail.center)) {
 			return { center: detail.center as [number, number], zoom: Number(detail.zoom ?? 12.2), pitch, bearing: 0 };
@@ -1829,161 +1822,79 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	/** The pose the film lands on: the latest city frame, else the town's own volumetric frame. */
 	const landingPose = (): any => {
 		const named = poseOf(descentFrame);
-		if (named && named.zoom >= 13.9) return named;
+		if (named && named.zoom >= 13.9 && scope !== "city") return named;
 		const town = townCentre();
 		if (!town) return named;
-		return { center: town, zoom: phone ? 14.35 : 14.6, pitch: phone ? 50 : 54, bearing: 0 };
+		return { center: town, zoom: phone ? 15.05 : 15.35, pitch: phone ? 52 : 56, bearing: 0 };
 	};
-	/** Metres east/north of a coordinate, for the flyover's arc. */
-	const offsetFrom = (centre: [number, number], east: number, north: number): [number, number] => {
-		const mLng = 111320 * Math.cos((centre[1] * Math.PI) / 180);
-		return [centre[0] + east / mLng, centre[1] + north / 110574];
+	let flight: FlightKnot[] = [];
+	let flightStart = 0;
+	let flightTarget: any = null;
+	let arrivalPins: PinView[] = [];
+	const arrivalPinBirth = new Map<string, number>();
+	const paintArrivalPins = (zoom: number) => {
+		const now = performance.now();
+		const canvas = map.getCanvas();
+		const padding = map.getPadding();
+		const candidates = payload.points.map((point) => ({ point, screen: map.project([point[0], point[1]]) }))
+			.filter(({ screen }) => screen.x > padding.left + 32 && screen.x < canvas.clientWidth - padding.right - 32 && screen.y > padding.top + 60 && screen.y < canvas.clientHeight - padding.bottom - 32)
+			.sort((a, b) => Number(arrivalPinBirth.has(b.point[3])) - Number(arrivalPinBirth.has(a.point[3])) || Math.hypot(a.screen.x - canvas.clientWidth * 0.5, a.screen.y - canvas.clientHeight * 0.5) - Math.hypot(b.screen.x - canvas.clientWidth * 0.5, b.screen.y - canvas.clientHeight * 0.5))
+			.slice(0, 3);
+		const keep = new Set(candidates.map(({ point }) => point[3]));
+		for (const slug of arrivalPinBirth.keys()) if (!keep.has(slug)) arrivalPinBirth.delete(slug);
+		arrivalPins = candidates.map(({ point }, index) => {
+			if (zoom >= 15.25 && !arrivalPinBirth.has(point[3])) arrivalPinBirth.set(point[3], now + index * 100);
+			const age = reduced ? 1 : Math.max(0, Math.min(1, (now - (arrivalPinBirth.get(point[3]) ?? now)) / 850));
+			return {
+				lng: point[0], lat: point[1], slug: point[3], name: point[4], price: point[6],
+				rise: Math.min(age * age * (3 - 2 * age), Math.max(0, Math.min(1, (zoom - 15.25) / 0.4))),
+				active: false,
+			};
+		});
+		journeyPinsLayer.render(arrivalPins, (lng, lat) => map.project([lng, lat]), { width: canvas.clientWidth, height: canvas.clientHeight });
 	};
 	const startDescent = () => {
 		if (!pendingDescent) return;
 		const town = townCentre();
 		if (!town) return;
 		pendingDescent = false;
-		let descentDone = false;
 		descentRunning = true;
 		const api = (window as any).__atlasMap;
 		if (api) api.descending = true;
 		performance.mark("atlas:descent-start");
 		const token = ++descentToken;
-		const from = currentPose();
-		// The film ends where it lands, so the arc is built backwards from the landing pose: its
-		// last point IS that pose's centre. The landing then only closes the height and the tilt;
-		// it never has to carry the camera sideways at the very end, which is what a
-		// centre-anchored arc would do.
-		const land = landingPose() ?? { center: town, zoom: phone ? 14.35 : 14.6, pitch: phone ? 50 : 54, bearing: 0 };
-		// A flyover has to travel: a 180 m arc is a swivel, not a bird. This sweeps ~1.4 km of
-		// ground through the frame, which at city scale is a pass over the town rather than a
-		// turn on the spot.
-		const radius = phone ? 820 : 1150;
-		const a0 = -1.55;
-		const a1 = -0.12;
-		const sweep = a1 - a0;
-		const bank = phone ? 18 : 32;
-		const arc = (s: number): [number, number] => {
-			const a = a0 + sweep * s;
-			return offsetFrom(land.center as [number, number], radius * (Math.cos(a) - Math.cos(a1)), radius * (Math.sin(a) - Math.sin(a1)));
-		};
-		// The drop ends at the arc's first point, so the film descends into its own flight path
-		// instead of arriving somewhere it then has to leave.
-		// The heights source declares minzoom 14: below that the town is extruded nothing at all,
-		// so a flyover at 13.x would be a pass over a flat wash. The flight therefore happens
-		// where the volumes exist, and climbs a little as it crosses the town.
-		const over = { center: arc(0), zoom: phone ? 14.0 : 14.05, pitch: 52, bearing: 0 };
-		const flyIn = { zoom: phone ? 0.35 : 0.5, pitch: 2 };
-		const t0 = performance.now();
-		let last = currentPose();
-		const settle = (pose: any, duration: number) => {
-			// A neighbourhood chosen while the landing is already under way cannot bend it any
-			// more; it is applied after, as the frame it is, so the reader is never left on the
-			// city frame they did not ask for.
-			const used = descentFrame;
-			const after = () => {
-				const late = descentFrame;
-				finish();
-				if (late && late !== used) {
-					const next = poseOf(late);
-					if (next) {
-						const ms = reduced ? 0 : Number(late.duration ?? 760);
-						if (ms === 0) map.jumpTo({ ...next, bearing: 0 });
-						else map.easeTo({ ...next, bearing: 0, duration: ms, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
-					}
-				}
-			};
-			if (duration <= 0) {
-				map.jumpTo({ ...pose, bearing: 0 });
-				return after();
-			}
-			const began = performance.now();
-			const fromPose = currentPose();
-			const step = () => {
-				if (token !== descentToken) return;
-				const t = Math.min(1, (performance.now() - began) / duration);
-				const p = lerpPose(fromPose, pose, easeOut(t));
-				map.jumpTo(p);
-				if (t < 1) requestAnimationFrame(step);
-				else after();
-			};
-			requestAnimationFrame(step);
-		};
-		const finish = () => {
-			if (token !== descentToken) return;
-			descentDone = true;
-			descentRunning = false;
-			if (api) api.descending = false;
-			descentFrame = null;
-			performance.mark("atlas:city-settled");
-			performance.mark("atlas:arrival-settled");
-			root.dispatchEvent(new CustomEvent("atlas:arrival-settled"));
-		};
-		let dropEnd = ARRIVAL_DROP;
-		// The flyover is only worth watching once the volumes stand up: a banked pass over a flat
-		// wash is a map sliding, not a bird over a town. The descent therefore stretches until the
-		// buildings layer has painted (capped, so a failed height tile never holds the reader in
-		// the air). A drop that keeps descending while the tiles arrive is not a freeze.
-		let ready = false;
-		let nextCheck = 0;
-		// Rendered features, not `isSourceLoaded`: a source that has not been asked for a tile
-		// yet reports itself loaded, so the film would fly before anything had arrived. The
-		// flight is at z14 and up, where the buildings layer draws, so a rendered query is the
-		// honest "the volumes are on the ground" test.
-		const volumesUp = () => {
-			if (!map.getLayer("buildings")) return true;
-			return map.queryRenderedFeatures({ layers: ["buildings"] }).length > 0;
-		};
-		let flying = false;
-		let flyAt = 0;
-		let flyStart = { center: over.center as [number, number], zoom: over.zoom, pitch: over.pitch, bearing: 0 };
-		// The flight may begin partway along the arc, because the creep below has already
-		// travelled some of it; the rest of the arc is then walked from there.
-		let creep = 0;
+		flightStart = performance.now();
+		flightTarget = landingPose();
+		flight = flightPlan(currentPose(), flightTarget, phone ? PHONE_FLIGHT : DESKTOP_FLIGHT);
+		map.stop();
 		const tick = () => {
 			if (token !== descentToken) return;
-			const t = performance.now() - t0;
-			// Asking for rendered features is not free and this runs at 60 fps: four times a
-			// second is enough to notice the volumes arriving.
-			if (!flying && !ready && t >= nextCheck) {
-				nextCheck = t + 220;
-				ready = volumesUp();
+			const seconds = (performance.now() - flightStart) / 1000;
+			const target = landingPose();
+			if (JSON.stringify(target) !== JSON.stringify(flightTarget)) {
+				flight = redirectFlight(flight, seconds, target);
+				flightTarget = target;
 			}
-			if (t < dropEnd) {
-				last = lerpPose(from, over, easeInOut(Math.min(1, t / dropEnd)));
-			} else if (!flying && !ready && t < ARRIVAL_WAIT) {
-				// Waiting for the heights, but never parked: the descent keeps creeping into
-				// the arc, so the picture is moving the whole time the tiles are still coming.
-				// The creep is a tenth of the arc at most, which is where the flight continues.
-				const span = Math.max(1, ARRIVAL_WAIT - dropEnd);
-				creep = 0.1 * easeInOut(Math.min(1, (t - dropEnd) / span));
-				last = { center: arc(creep), zoom: over.zoom + flyIn.zoom * creep, pitch: over.pitch + flyIn.pitch * creep, bearing: -bank * 0.25 * Math.sin(Math.PI * Math.min(1, (t - dropEnd) / span)) };
-				if (creep > 0) flyStart = last;
-			} else if (!flying) {
-				flying = true;
-				flyAt = t;
-				flyStart = last;
-			} else if (t - flyAt < ARRIVAL_FLY) {
-				const k = (t - flyAt) / ARRIVAL_FLY;
-				const eased = easeInOut(k);
-				// From wherever the creep left the camera to the arc's end, which is the landing.
-				last = {
-					center: arc(creep + (1 - creep) * eased),
-					zoom: flyStart.zoom + (over.zoom + flyIn.zoom - flyStart.zoom) * eased,
-					pitch: flyStart.pitch + (over.pitch + flyIn.pitch - flyStart.pitch) * eased,
-					// A bird banks into the turn and levels off: the bank peaks mid-flight and is
-					// exactly zero at both ends, so it meets the drop and the landing north-up.
-					// The arc runs anticlockwise, so the map turns with it (negative bearing).
-					bearing: flyStart.bearing * (1 - eased) - bank * Math.sin(Math.PI * k),
+			const { pose } = sampleFlight(flight, seconds);
+			map.jumpTo(pose);
+			paintArrivalPins(pose.zoom);
+			if (seconds < flight.at(-1)!.at) requestAnimationFrame(tick);
+			else {
+				descentRunning = false;
+				if (api) api.descending = false;
+				descentFrame = null;
+				performance.mark("atlas:city-settled");
+				performance.mark("atlas:arrival-settled");
+				root.dispatchEvent(new CustomEvent("atlas:arrival-settled"));
+				// Finish the last pin's compositor-only rise, not another camera move.
+				const until = performance.now() + 1100;
+				const finishPins = () => {
+					if (token !== descentToken || !arrivalPins.length) return;
+					paintArrivalPins(map.getZoom());
+					if (performance.now() < until) requestAnimationFrame(finishPins);
 				};
-			} else if (descentDone === false) {
-				map.jumpTo(last);
-				settle(landingPose(), ARRIVAL_LAND);
-				return;
+				requestAnimationFrame(finishPins);
 			}
-			map.jumpTo(last);
-			requestAnimationFrame(tick);
 		};
 		requestAnimationFrame(tick);
 	};
@@ -2029,6 +1940,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// re-sends it now that there is a camera to move.
 		root.dispatchEvent(new CustomEvent("atlas:map-live"));
 		if (pendingDescent) startDescent();
+		else if (reduced && descentView) paintArrivalPins(map.getZoom());
 		requestAnimationFrame(() => map.resize());
 	};
 	const tryReveal = () => {
@@ -2125,8 +2037,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// frame.
 		let capsuleHidden: boolean | null = null;
 		const drawPins = () => {
+			if (descentRunning) return;
 			const canvas = map.getCanvas();
-			journeyPinsLayer.render(lastPins, (lng, lat) => map.project([lng, lat]), { width: canvas.clientWidth, height: canvas.clientHeight });
+			journeyPinsLayer.render(lastPins.length ? lastPins : arrivalPins, (lng, lat) => map.project([lng, lat]), { width: canvas.clientWidth, height: canvas.clientHeight });
 			// The DOM pin states the active home's name and price. The map's own capsule would
 			// print the same two lines a few pixels away.
 			const capsule = lastPins.some((pin) => pin.active);
@@ -2140,7 +2053,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			if (pinFrame || travelling) return;
 			pinFrame = requestAnimationFrame(() => {
 				pinFrame = 0;
-				if (lastPins.length) drawPins();
+				if (lastPins.length || arrivalPins.length) drawPins();
 			});
 		};
 		const colourOf = (category: string) => {
@@ -2230,7 +2143,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// Whether the home being read is actually inside the ground the panels leave free. Only
 		// asked when a camera move ends or the layout changes — never per frame.
 		const reportFraming = () => {
-			if (!focused || travelling) return;
+			if (!focused || travelling || descentRunning) return;
 			const point = payload.points.find((entry) => entry[3] === focused);
 			if (!point) return;
 			const projected = map.project([point[0], point[1]]);
@@ -2261,7 +2174,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const reportView = () => {
 			// The journey writes the camera frame by frame; the settled answer is asked for once,
 			// when it stops, not on every frame's `moveend`.
-			if (travelling) return;
+			if (travelling || descentRunning) return;
 			const rect = safeRect();
 			if (rect.right <= rect.left || rect.bottom <= rect.top) return;
 			const nw = map.unproject([rect.left, rect.top]);
@@ -2288,6 +2201,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		});
 		root.addEventListener("atlas:workspace-pose", (event: any) => {
 			const detail = event.detail ?? {};
+			// Scope adoption also emits a journey pose. During the shot it is a
+			// destination update, never a second writer allowed to jump the camera.
+			if (descentRunning || pendingDescent) {
+				if (detail.camera !== false && Array.isArray(detail.center)) descentFrame = detail;
+				return;
+			}
+			arrivalPins = [];
 			travelling = Boolean(detail.travelling);
 			lastProgress = Number(detail.progress ?? -1);
 			lastPins = Array.isArray(detail.pins) ? (detail.pins as PinView[]) : [];
@@ -2395,6 +2315,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			}
 			markEdges();
 			if (!detail.camera || !Array.isArray(detail.camera.center)) return;
+			if (descentRunning || pendingDescent) {
+				descentFrame = detail.camera;
+				return;
+			}
 			// One transition, one owner: a newer target replaces the one in flight rather than
 			// queueing behind it, so ten quick choices settle on the tenth.
 			// `map.setPadding` already holds the safe area, and MapLibre's camera maths takes
@@ -2461,6 +2385,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// A panel opening changes the free ground; if the selected home would sit under the
 		// drawer, pan by the smallest offset that clears it. Zoom, pitch and scope do not move.
 		const nudgeFocused = () => {
+			if (descentRunning || pendingDescent) return;
 			// The journey already frames its home inside the padded ground; a pan here would
 			// fight the pose that was just written.
 			if (!focused || map.isMoving() || travelling) return;
@@ -2522,6 +2447,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			if (!allowCamera(detail)) return;
 			if (!Array.isArray(detail.center)) return;
 			const target = { center: detail.center as [number, number], zoom: Number(detail.zoom ?? 16), pitch: Number(detail.pitch ?? (band ? 40 : 50)), bearing: 0 };
+			if (descentRunning || pendingDescent) {
+				descentFrame = target;
+				return;
+			}
 			if (reduced) map.jumpTo(target);
 			else map.easeTo({ ...target, duration: Number(detail.duration ?? 650), easing: (t: number) => 1 - Math.pow(1 - t, 3) });
 		});

@@ -28,9 +28,7 @@ const live = async (page) => {
 	await page.waitForFunction(() => {
 		const map = window.__atlasMap;
 		if (!map) return false;
-		if (performance.getEntriesByName("atlas:descent-start").length > 0) {
-			return performance.getEntriesByName("atlas:arrival-settled").length > 0;
-		}
+		if (map.descending === true) return false;
 		return map.descending !== true && !map.raw.isMoving() && !map.travelling?.();
 	}, null, { timeout: 120000 });
 	await page.waitForTimeout(400);
@@ -55,6 +53,16 @@ const open = async (context, path) => {
 	page.on("pageerror", (error) => errors.push(String(error).slice(0, 200)));
 	page.on("console", (message) => {
 		if (message.type() === "error" && !/favicon|404/i.test(message.text())) errors.push(message.text().slice(0, 200));
+	});
+	// A "Failed to load resource" console line names no URL; record the response as
+	// well, so a failure says which request actually broke.
+	page.on("response", (response) => {
+		if (response.status() >= 400 && !/favicon/i.test(response.url())) {
+			page.__failed = page.__failed ?? [];
+			const line = `${response.status()} ${response.request().method()} ${response.url().replace(base, "")}`;
+			page.__failed.push(line);
+			console.log(`     request failed: ${line}`);
+		}
 	});
 	await page.goto(`${base}${path}`, { waitUntil: "networkidle", timeout: 120000 });
 	await page.waitForFunction(() => document.querySelector(".cw .ca-map.is-live"), null, { timeout: 120000 });
