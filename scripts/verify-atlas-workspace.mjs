@@ -321,6 +321,8 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	await page.locator('[data-tab="home"]').click();
 	await page.locator("[data-context] .cw__context-scroll").evaluate((node) => { node.scrollTop = 220; });
 	const beforeCollapse = await page.locator("[data-context] .cw__context-scroll").evaluate((node) => node.scrollTop);
+	const readingHome = await page.evaluate(() => document.querySelector(".cw").dataset.dev);
+	assert.equal(readingHome, stepDetails.dev, `${locale}: the close/reopen check follows the currently stepped home`);
 	// Close returns to the area list, not to an intermediate card.
 	await page.locator("[data-sheet-close]").click();
 	await live(page);
@@ -329,7 +331,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(closed.dev, null, `${locale}: close leaves the home selection`);
 	assert.equal(closed.scope, "neighbourhood", `${locale}: close returns to the area list`);
 	// Selecting the same home again opens the record directly and restores its reading position.
-	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
+	await page.locator(`[data-row][data-slug="${readingHome}"] a`).click();
 	await live(page);
 	const reopened = await state(page);
 	assert.equal(reopened.reading, true, `${locale}: re-selection opens the record immediately`);
@@ -351,6 +353,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(back.scope, "neighbourhood", `${locale}: Back returns to the area`);
 
 	// Comparison is still capped at three, with an honest refusal for the fourth.
+	while (await page.locator(".cw__tray-remove").count()) await page.locator(".cw__tray-remove").first().click();
 	const compareButtons = page.locator("[data-row]:not([hidden]) [data-compare-add]");
 	await compareButtons.nth(0).click({ force: true });
 	await compareButtons.nth(1).click({ force: true });
