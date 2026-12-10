@@ -165,6 +165,12 @@ const ok = (label) => console.log(`ok   ${label}`);
 	assert.ok(Math.abs(right) > 3, `bearing: a right turn banks (${right.toFixed(2)}°)`);
 	assert.ok(Math.abs(left) > 3, `bearing: a left turn banks (${left.toFixed(2)}°)`);
 	assert.ok(Math.sign(right) === -Math.sign(left), "bearing: the two turns bank opposite ways");
+	// The leg from the area frame into the first home turns like any other: it must bank, and it
+	// must leave the area frame and arrive at the home north-up.
+	const approach = { area: at(-87.46, 20.19, "a"), homes: [at(-87.4594, 20.19, "p0"), at(-87.4588, 20.1906, "p1")] };
+	assert.ok(Math.abs(journeyBearing(approach, -1)) < 1e-9, "bearing: the area frame is north-up");
+	assert.ok(Math.abs(journeyBearing(approach, 0)) < 1e-9, "bearing: the first home is north-up");
+	assert.ok(Math.abs(journeyBearing(approach, -0.55)) > 1, `bearing: the approach into the first home banks (${journeyBearing(approach, -0.55).toFixed(2)}°)`);
 	ok(`bearing: cap ${JOURNEY_BANK_DEG}°, max ${maxBearing.toFixed(2)}°, step ${maxStep.toFixed(3)}°/0.001, frame ${maxPerFrame.toFixed(3)}°`);
 }
 

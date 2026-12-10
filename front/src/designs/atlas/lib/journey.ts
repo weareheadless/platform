@@ -230,8 +230,11 @@ function bankTable(path: JourneyPath): { step: number; from: number; values: Flo
 	const count = path.homes.length;
 	if (!count) return null;
 	const last = count - 1;
-	const steps = Math.max(1, Math.round(last / BANK_STEP));
-	const step = last / steps;
+	// The table covers the approach as well as the homes: p = -1 is the area frame, and the
+	// leg from there into the first home turns like any other.
+	const from = -1;
+	const steps = Math.max(1, Math.round((last - from) / BANK_STEP));
+	const step = (last - from) / steps;
 	// The heading of the path over a window wide enough to span a bend...
 	const heading = (at: number) => {
 		const a = journeyCenter(path, at - BANK_CHORD);
@@ -242,12 +245,12 @@ function bankTable(path: JourneyPath): { step: number; from: number; values: Flo
 	const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 	const raw = new Float32Array(steps + 1);
 	for (let i = 0; i <= steps; i += 1) {
-		const p = i * step;
+		const p = from + i * step;
 		// ...and the turn is how much that heading has changed by the time the window has
 		// travelled one home: a corner banks, a straight leg does not.
 		const angle = wrap(heading(p + BANK_CHORD) - heading(p - BANK_CHORD));
 		const fade = 1 - smoothstep((Math.abs(angle) - BANK_REVERSAL) / 0.6);
-		const end = Math.min(smoothstep(p / BANK_END), smoothstep((last - p) / BANK_END));
+		const end = Math.min(smoothstep((p + 1) / BANK_END), smoothstep((last - p) / BANK_END));
 		raw[i] = JOURNEY_BANK_DEG * Math.tanh(angle * BANK_SCALE) * fade * end;
 	}
 	// Blur along the path, twice, with a box wide enough to erase the corner of one leg.
@@ -271,7 +274,7 @@ function bankTable(path: JourneyPath): { step: number; from: number; values: Flo
 	// camera can actually do.
 	const values = new Float32Array(blurred.length);
 	for (let i = 0; i <= steps; i += 1) {
-		const p = i * step;
+		const p = from + i * step;
 		const gate = Math.sin(Math.PI * p) ** 2;
 		values[i] = blurred[i]! * gate * end0(p, last);
 	}
@@ -286,12 +289,12 @@ function bankTable(path: JourneyPath): { step: number; from: number; values: Flo
 		if (delta > limit) values[i] = values[i + 1]! - limit;
 		else if (delta < -limit) values[i] = values[i + 1]! + limit;
 	}
-	const table = { step, from: 0, values };
+	const table = { step, from, values };
 	BANKS.set(path, table);
 	return table;
 }
 
-const end0 = (p: number, last: number) => Math.min(smoothstep(p / BANK_END), smoothstep((last - p) / BANK_END));
+const end0 = (p: number, last: number) => Math.min(smoothstep((p + 1) / BANK_END), smoothstep((last - p) / BANK_END));
 
 /**
  * The camera's bank at progress p: a bird turning, settled north-up at every home. Zero before
@@ -300,10 +303,10 @@ const end0 = (p: number, last: number) => Math.min(smoothstep(p / BANK_END), smo
  */
 export function journeyBearing(path: JourneyPath, p: number): number {
 	const count = path.homes.length;
-	if (!Number.isFinite(p) || p < 0 || !count) return 0;
+	if (!Number.isFinite(p) || p < -1 || !count) return 0;
 	const table = bankTable(path);
 	if (!table) return 0;
-	const exact = p / table.step;
+	const exact = (p - table.from) / table.step;
 	const i = Math.min(table.values.length - 2, Math.floor(exact));
 	const t = exact - i;
 	return table.values[i]! * (1 - t) + table.values[i + 1]! * t;
