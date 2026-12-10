@@ -24,11 +24,14 @@ import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
-import { createProposal, latestProposal, latestWorkspaceProposal, readProposal } from "./code-proposals";
+import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
+import { appOrigin } from "./preview-assets";
+import { frameToken } from "./preview-frame-token";
+import { readRevision, shortIdentity } from "./preview-revision";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
@@ -775,13 +778,24 @@ const LOOK_TOOL = {
 /**
  * The rendered picture of the change the turn just proposed.
  *
- * The live page, the same swap the preview page draws, and a browser: see lib/preview-shot.ts.
- * Bounded and best-effort — a page that cannot be photographed is not a failed turn.
+ * For a change with a prepared revision, the picture is of **the same document the owner's window
+ * is drawing**: the frame's own URL, in the same route, with the frame's own capability — so the
+ * picture and the window name one revision instead of two that are assumed to agree. Only a change
+ * with no revision falls back to the older lane: the live page, the same swap the sketch draws, and
+ * a browser. Bounded and best-effort — a page that cannot be photographed is not a failed turn.
  */
 async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
   const { database, site } = turn;
   const proposal = await latestProposal(database, site.customer_id);
-  if (!proposal?.preview) return [];
+  if (!proposal) return [];
+
+  const revision = proposal.revision;
+  if (revision?.identity) {
+    const shots = await shotsOfFrame(site, proposal.id, revision.identity).catch(() => []);
+    if (shots.length) return shots;
+  }
+
+  if (!proposal.preview) return [];
   const live = await fetch(site.url, {
     headers: { "user-agent": "WeAreHeadless/preview" },
     signal: AbortSignal.timeout(5_000),
@@ -790,6 +804,26 @@ async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
   if (!live.ok) return [];
   const patched = patchPage(await live.text(), proposal.preview, site.url);
   return shootPreview(new URL(site.url).toString(), patched.html, selectorsOf(proposal.preview.css ?? ""));
+}
+
+/**
+ * The frame the owner is looking at, photographed.
+ *
+ * The document is not replaced with anything: the browser follows the frame's own URL, so what is
+ * photographed is the revision, the route and the assets the window itself is served. The revision
+ * identity is in the picture's own words, which is what makes a disagreement visible rather than
+ * plausible.
+ */
+async function shotsOfFrame(site: SiteRow, proposalId: string, identity: string): Promise<PreviewShot[]> {
+  const origin = await appOrigin();
+  if (!origin) return [];
+  const token = await frameToken(site.customer_id, proposalId);
+  const url = `${origin}/c/${encodeURIComponent(site.customer_id)}/preview/${encodeURIComponent(proposalId)}/frame?k=${encodeURIComponent(token)}&path=%2F`;
+  const shots = await shootPreview(url, null, []);
+  return shots.map((shot) => ({
+    ...shot,
+    label: `${shot.label} — the design window itself: revision ${identity} (${shortIdentity(identity)})`,
+  }));
 }
 
 /**
@@ -1673,11 +1707,11 @@ function businessBlock(profile: BusinessProfile | null): string {
 /**
  * The change a workspace turn left in the checkout, recorded where the design window looks.
  *
- * The turn edits a repository; the owner looks at a page built from it. Nothing used to record
- * the edit, so the frame kept drawing the last content change or the live site beside an answer
- * that said "done" — her report, and there was nothing wrong with her reading of it. The row is
- * the change's own patch, so the frame shows the page the site serves today with the working copy
- * applied. It carries no branch: nothing here is staged, so it is not offered for release.
+ * The turn edits a repository; the owner looks at a page built from it — so what is recorded is
+ * the **revision** the workspace prepared from the working copy (the site's own source, served by
+ * the site's own runtime), together with its identity. The sketch is still stored beside it, a
+ * labelled approximation for the case where no revision could be prepared. Nothing here is staged:
+ * the row carries no branch, so it is not offered for release.
  */
 export async function recordWorkingCopy(
   database: D1Database,
@@ -1689,12 +1723,19 @@ export async function recordWorkingCopy(
 ): Promise<void> {
   if (!working?.dirty) return;
   const patch = working.patch;
-  const drew = Boolean(patch?.css?.trim()) || Boolean(patch?.html?.length);
+  const revision = readRevision(working.revision);
+  const preview = patch ? { css: patch.css ?? undefined, html: patch.html ?? [] } : null;
+  const drew = Boolean(preview?.css?.trim()) || Boolean(preview?.html?.length);
   const diff = (working.diff || "").slice(0, 8_000);
   /* Asked to look at the change it already made, the turn leaves the same working copy behind.
-     That is the same change, not a second one: it keeps its row and its place in the list. */
+     That is the same change, not a second one: it keeps its row and its place in the list, and the
+     row is pointed at whatever has been prepared since — a revision recorded while it was still
+     preparing must not stay "preparing" for the window. */
   const previous = await latestWorkspaceProposal(database, site.id).catch(() => null);
-  if (previous && previous.files[0]?.replace === diff) return;
+  if (previous && previous.files[0]?.replace === diff) {
+    await setProposalRevision(database, previous.id, drew ? preview : previous.preview, revision ?? previous.revision);
+    return;
+  }
   await createProposal(database, {
     site_id: site.id,
     customer_id: site.customer_id,
@@ -1709,7 +1750,8 @@ export async function recordWorkingCopy(
         replace: diff,
       },
     ],
-    preview: drew && patch ? { css: patch.css ?? undefined, html: patch.html ?? [] } : null,
+    preview: drew ? preview : null,
+    revision,
     author,
   });
 }

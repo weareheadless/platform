@@ -45,6 +45,17 @@ describe("the site frame", () => {
     expect(html).not.toContain("Open the pull request");
   });
 
+  it("carries the revision the workspace prepared, so the window and a picture name one revision", () => {
+    const html = renderToStaticMarkup(
+      <SiteFrame {...live} preview={{ ...change, preparedRevision: "rev-1a2b3c4d5e6f7a8b" }} />,
+    );
+    expect(html).toContain('data-revision="rev-1a2b3c4d5e6f7a8b"');
+    expect(html).toContain("Revision rev-1a2b3c4d5e6f7a8b of your site");
+    // A change with no revision of its own — an approximation, or a held content change — names
+    // none, and the window must not invent one.
+    expect(renderToStaticMarkup(<SiteFrame {...live} preview={change} />)).not.toContain("data-revision=");
+  });
+
   it("sweeps while the site is being edited, over an already-shown change too", () => {
     const overChange = renderToStaticMarkup(<SiteFrame {...live} working preview={change} />);
     // The sweep is visible, the working state is what the bar says, and the change is still drawn.

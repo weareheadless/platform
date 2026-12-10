@@ -103,17 +103,28 @@ const POLL_MS = 3_000;
 const TURN_MS = 10 * 60_000;
 
 /**
- * What the turn left in the checkout: the diff, and the patch that draws it on the live page.
+ * What the turn left in the checkout: the diff, the revision prepared from it, and the patch that
+ * approximates it on the live page.
  *
- * The turn edits a repository; the owner looks at a page built from that repository. Without
- * this the frame had nothing to draw and kept showing the live site next to an answer that said
- * the change was done - the owner's "she says this, but the preview hasn't changed".
+ * The turn edits a repository; the owner looks at a page built from that repository. The revision
+ * is that build — the site's own source, served by the site's own runtime — and it is what the
+ * frame draws. The patch is the older approximation, kept and labelled for the case where no
+ * revision can be prepared. Without either, the frame had nothing to draw and kept showing the
+ * live site next to an answer that said the change was done - the owner's "she says this, but the
+ * preview hasn't changed".
  */
 export type WorkingCopy = {
   dirty: boolean;
   files: string[];
   diff: string;
   patch: { css?: string | null; html?: { find: string; replace: string }[] } | null;
+  /** The real revision of the site's source, when one was prepared or is being prepared, in the
+   *  workspace's own shape: `lib/preview-revision.ts` normalises it into `PreviewRevision`. */
+  revision?: unknown;
+  /** Whether what is on offer here is only an approximation. Never publish-ready. */
+  approximation?: boolean;
+  verified?: boolean;
+  publishReady?: boolean;
 };
 
 /** One message into the site's workspace, and the answer out of it. */

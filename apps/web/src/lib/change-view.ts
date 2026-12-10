@@ -8,6 +8,7 @@ import type { D1Database } from "./d1";
 import { readProposal } from "./code-proposals";
 import { pendingSketch, readPending } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
+import type { PreviewRevision } from "./preview-revision";
 
 export type ShownChange = {
   id: string;
@@ -17,6 +18,12 @@ export type ShownChange = {
   title: string;
   /** The sketch, when the change substitutes words that are on the page. */
   preview: PreviewPatch | null;
+  /**
+   * The prepared revision of the site's own source, when there is one: what the frame draws.
+   * `null` for a content change, and for a source change whose revision could not be prepared —
+   * in which case the sketch is the labelled approximation and nothing claims more.
+   */
+  revision: PreviewRevision | null;
   status: string;
   /** code: one replacement per file. */
   files: { path: string; find: string; replace: string }[];
@@ -44,6 +51,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       customerId: proposal.customer_id,
       title: proposal.message,
       preview: proposal.preview,
+      revision: proposal.revision,
       status: proposal.status,
       files: proposal.files,
       url: proposal.url,
@@ -85,6 +93,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     customerId: pending.customer_id,
     title: pending.message,
     preview: pendingSketch(pending),
+    revision: null,
     status: pending.status,
     files: [],
     url: null,

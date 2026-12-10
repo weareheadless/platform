@@ -96,4 +96,70 @@ describe("recording what a turn left behind", () => {
     expect(rows[0]!.message).toBe("make the gap 12");
     expect(rows[0]!.branch).toBe("");
   });
+
+  it("records the revision the workspace prepared, and points the same row at it when it is ready", async () => {
+    const { recordWorkingCopy } = await import("@/lib/webmaster");
+    const { latestProposal } = await import("@/lib/code-proposals");
+    const site = { id: "site-a", customer_id: "tenant-a", url: "https://www.example.com" } as unknown as Parameters<typeof recordWorkingCopy>[1];
+    const preparing = {
+      dirty: true,
+      files: ["src/components/Header.astro"],
+      diff: "- the name\n+ the name, with the place",
+      patch: null,
+      revision: { identity: "rev-aaaaaaaabbbbcccc", state: "preparing", base_commit: "db6e951" },
+    };
+    await recordWorkingCopy(state.database, site, "put the place on the name's line", "Done.", preparing as unknown as Parameters<typeof recordWorkingCopy>[4], "owner");
+
+    // A change carried only by a revision is still the change the window opens on: it has no
+    // sketch at all, and the live page under a Preview flag is what must not be shown instead.
+    const shown = await latestProposal(state.database, "tenant-a");
+    expect(shown?.revision?.identity).toBe("rev-aaaaaaaabbbbcccc");
+    expect(shown?.preview).toBeNull();
+
+    await recordWorkingCopy(
+      state.database,
+      site,
+      "does it look right?",
+      "It looks right.",
+      { ...preparing, revision: { ...preparing.revision, state: "prepared" } } as unknown as Parameters<typeof recordWorkingCopy>[4],
+      "owner",
+    );
+    const { all } = await import("@/lib/db");
+    const rows = await all<{ id: string; preview_json: string }>(state.database.prepare("SELECT id, preview_json FROM code_proposals"));
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0]!.preview_json).revision.state).toBe("prepared");
+  });
+
+  it("hands the frame the revision's identity, and never the live page", async () => {
+    const { recordWorkingCopy } = await import("@/lib/webmaster");
+    const site = { id: "site-a", customer_id: "tenant-a", url: "https://www.example.com" } as unknown as Parameters<typeof recordWorkingCopy>[1];
+    await recordWorkingCopy(
+      state.database,
+      site,
+      "narrow the header",
+      "Done.",
+      {
+        dirty: true,
+        files: ["src/components/Header.astro"],
+        diff: "- gap: 14px;\n+ gap: 12px;",
+        patch: null,
+        revision: { identity: "rev-0102030405060708", state: "prepared", base_commit: "db6e951" },
+      } as unknown as Parameters<typeof recordWorkingCopy>[4],
+      "owner",
+    );
+    const { all } = await import("@/lib/db");
+    const row = (await all<{ id: string }>(state.database.prepare("SELECT id FROM code_proposals")))[0]!;
+    vi.stubGlobal("fetch", async () => new Response("gone", { status: 503 }));
+
+    const { frameToken } = await import("@/lib/preview-frame-token");
+    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/frame/route");
+    const token = await frameToken("tenant-a", row.id);
+    const answer = await GET(new Request(`https://app.test/c/tenant-a/preview/${row.id}/frame?k=${token}`), {
+      params: Promise.resolve({ customerId: "tenant-a", proposalId: row.id }),
+    });
+    // No sketch to draw and the workspace unreachable: the frame says the change cannot be drawn
+    // rather than serving the live page under a Preview flag.
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain("cannot be drawn");
+  });
 });

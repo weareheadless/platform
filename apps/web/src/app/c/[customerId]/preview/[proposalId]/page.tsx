@@ -7,6 +7,8 @@ import { headers } from "next/headers";
 
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
+import { frameToken } from "@/lib/preview-frame-token";
+import { stateNote } from "@/lib/preview-revision";
 import { readSite } from "@/lib/sites";
 import { refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
@@ -88,6 +90,15 @@ export default async function PreviewPage({
   const open = change.status === "pending";
   const applied = change.status === "applied";
   const released = change.kind === "code" ? (release?.state ?? null) : null;
+  /* A change the workspace prepared a revision of is shown as that revision: the frame's own
+     document — the site's source, served by its own runtime — under this change's capability. */
+  const revision = change.revision;
+  const revisionUrl = revision?.identity
+    ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
+        await frameToken(customerId, change.id),
+      )}&path=${encodeURIComponent(path)}`
+    : null;
+  const revisionNote = stateNote(revision);
   const badge = pending
     ? applied
       ? "Live now"
@@ -120,14 +131,30 @@ export default async function PreviewPage({
               ? "You released this and the site's build published it. What you see above was the sketch before it went out."
               : change.staged
                 ? "Nothing on your site changes until this is released. What you see below is a sketch of the change."
-                : "This is your site's working copy, drawn on the page it serves today. Nothing on your site has changed: the edit is in the code and goes live only when a release is built from it."}
+                : revision
+                  ? "This is your site's own code, prepared as one revision and served by its own runtime. Nothing on your site has changed: the edit is in the code and goes live only when a release is built from it."
+                  : "This is your site's working copy, drawn on the page it serves today. Nothing on your site has changed: the edit is in the code and goes live only when a release is built from it."}
         </p>
       </header>
 
-      {sketch ? (
+      {revisionUrl ? (
         <div className="pv-frame">
           <div className="pv-bar">
-            <span>{pending ? "What it will look like" : "Sketch of the change"}</span>
+            <span>{revision ? `Your site's own code, revision ${revision.identity}` : "Your site's own code"}</span>
+            <a href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
+              Open the live page
+            </a>
+          </div>
+          {revisionNote ? <p className="pv-miss">{revisionNote}</p> : null}
+          {/* The revision's own document, served by the site's own runtime, under this change's
+              capability. Scripts run in an opaque origin, so the site's own client scripts build
+              the page (her hero is a custom element) and nothing can reach the app. */}
+          <iframe title="Your site's own code, as a revision" src={revisionUrl} sandbox="allow-scripts" />
+        </div>
+      ) : sketch ? (
+        <div className="pv-frame">
+          <div className="pv-bar">
+            <span>{pending ? "What it will look like" : "Sketch of the change (an approximation)"}</span>
             <a href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
               Open the live page
             </a>

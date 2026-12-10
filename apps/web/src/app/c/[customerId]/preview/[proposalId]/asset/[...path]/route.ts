@@ -1,29 +1,36 @@
 import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
-import { assetPrefix, assetType, proxied, rewriteStylesheet } from "@/lib/preview-assets";
+import { assetPrefix, assetType, bounded, proxied, rewriteStylesheet } from "@/lib/preview-assets";
+import { readSiteAgent } from "@/lib/site-agent-api";
 import { readSite } from "@/lib/sites";
 
 /**
  * The site's own files, through our origin, so the preview is the site and not a facsimile.
  *
- * The sketch is framed with `sandbox="allow-scripts"`, which gives it an opaque origin: scripts run
- * (her hero is a custom element with a shadow root), and the document cannot touch the app. An
- * opaque origin is cross-origin to everything, so her self-hosted faces were refused and the header
- * fell back to another family — the owner read that as "she changed the font". This route answers
- * with `Access-Control-Allow-Origin: *` and keeps the site's directory structure, so both the
- * page's references and a stylesheet's relative `url()`s land here.
+ * The framed document has an opaque origin (`sandbox="allow-scripts"`), which is cross-origin to
+ * everything: an opaque origin is refused a font without CORS, so her self-hosted faces fell back
+ * to another family and the owner read that as "she changed the font". This route answers with
+ * `Access-Control-Allow-Origin: *` and keeps the site's directory structure, so both the page's
+ * references and a stylesheet's relative `url()`s land here.
  *
- * It carries no session: a sandboxed document makes its subresource requests without cookies, so a
- * session check would 404 every asset. What is served is bounded instead — one site, one of the
- * mapped customer's changes, page assets only by extension, no `..`, no absolute URL, and a size
- * cap. These are the site's public files; the change id only says which site.
+ * Two lanes, matching the frame's:
+ *
+ * - **A prepared revision**: the file is fetched from the workspace's own preview of that revision
+ *   — the site's source served by the site's own runtime, on loopback, with the workspace's
+ *   credential held here and never in the browser. Its paths are not a production build's, so the
+ *   bound is the one that matters: nothing that escapes this change, an authority or the size cap.
+ * - **The approximation**: the file is fetched from the live site, where only what a page is built
+ *   from is proxied by extension.
+ *
+ * It carries no session either way: a sandboxed document makes its subresource requests without
+ * cookies, so a session check would 404 every asset.
  */
 const CAP = 8 * 1024 * 1024;
 
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string; path: string[] }> }) {
   const { customerId, proposalId, path } = await params;
   const rest = (path ?? []).join("/");
-  if (!rest || !proxied(rest)) return new Response("Not found", { status: 404 });
+  if (!rest) return new Response("Not found", { status: 404 });
 
   const database = await db();
   const change = await readChange(database, proposalId);
@@ -32,6 +39,33 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   if (!site) return new Response("Not found", { status: 404 });
 
   const asked = new URL(request.url).search;
+  const prefix = assetPrefix(new URL(request.url).origin, customerId, proposalId);
+
+  if (change.revision?.identity) {
+    if (!bounded(rest)) return new Response("Not found", { status: 404 });
+    const agent = await readSiteAgent(database, site.id).catch(() => null);
+    if (agent) {
+      const target = `${agent.baseUrl}/preview/${encodeURIComponent(change.revision.identity)}/${rest}${asked}`;
+      let upstream: Response;
+      try {
+        upstream = await fetch(target, {
+          headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
+          signal: AbortSignal.timeout(20_000),
+          cache: "no-store",
+        });
+      } catch {
+        return new Response("The prepared revision could not be reached", { status: 502 });
+      }
+      if (upstream.ok) return passThrough(upstream, prefix, rest, true);
+      if (upstream.status >= 500) return new Response("The prepared revision could not be reached", { status: 502 });
+      // A path the revision does not have is the revision's own answer; nothing falls back to the
+      // live site, which would put a file from production inside a preview of the source.
+      return new Response("Not found", { status: 404 });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+
+  if (!proxied(rest)) return new Response("Not found", { status: 404 });
   const target = `${site.url.replace(/\/+$/, "")}/${rest.replace(/^\/+/, "")}${asked}`;
   let upstream: Response;
   try {
@@ -44,12 +78,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     return new Response("The site could not be reached", { status: 502 });
   }
   if (!upstream.ok) return new Response("Not found", { status: 404 });
+  return passThrough(upstream, prefix, rest);
+}
 
+/**
+ * The file, bounded, CORS-open, never sniffed into something else.
+ *
+ * `ownRuntime` says the file came from the site's own runtime serving this revision, which is the
+ * authority on what its own bytes are: in dev a component's styles are a *JavaScript* module whose
+ * URL happens to end in `.css`, and rewriting that to `text/css` would make the browser refuse it.
+ * The live lane keeps the extension heuristic, where a host is what answers.
+ */
+async function passThrough(upstream: Response, prefix: string, rest: string, ownRuntime = false): Promise<Response> {
   const length = Number(upstream.headers.get("content-length") ?? "0");
   if (length > CAP) return new Response("That file is too large to preview", { status: 413 });
 
-  const type = assetType(rest) ?? upstream.headers.get("content-type") ?? "application/octet-stream";
-  const prefix = assetPrefix(new URL(request.url).origin, customerId, proposalId);
+  const upstreamType = upstream.headers.get("content-type");
+  const type = (ownRuntime && upstreamType) || assetType(rest) || upstreamType || "application/octet-stream";
   const body = type.startsWith("text/css") ? rewriteStylesheet(await upstream.text(), prefix) : await upstream.arrayBuffer();
   if (body instanceof ArrayBuffer && body.byteLength > CAP) return new Response("That file is too large to preview", { status: 413 });
 

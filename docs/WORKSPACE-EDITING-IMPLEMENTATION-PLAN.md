@@ -198,6 +198,11 @@ Acceptance:
 - Failed preparation leaves the last good preview displayed with an error.
 - Preparing preview never changes the active checkout or production.
 
+Design and measured evidence: `docs/PREVIEW-REVISION.md`. The chosen integration is the
+repository's own SSR runtime (`astro dev`, the repo's `npm run dev`) over a snapshot of the working
+copy, on a port of its own per revision; the site's own app environment comes from the tenant's
+credential store (`<checkout parent>/preview.env`).
+
 ## 6. Slice D — Publish from the editor, exact revision only
 
 Primary files:

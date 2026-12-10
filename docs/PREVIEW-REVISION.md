@@ -1,0 +1,228 @@
+# Slice C — one real, immutable preview revision
+
+Status: implemented and measured. No deployment, no publish, no release. This file is the design
+note Slice C asked for in `docs/WORKSPACE-EDITING-IMPLEMENTATION-PLAN.md` §5; the plan's own text is
+unchanged except for the pointer at the end of §5.
+
+The owner's two reports govern it:
+
+- *"she changed the font that wasnt asked, hero isnt showing on preview"*
+- *"no it's not, I still see the live site"*
+
+Both came from the same cause: the preview was a **patch** — the live page fetched from her host,
+with the change's CSS appended and the words it replaces swapped in
+(`apps/platform-workspace/platform_workspace/preview.py`). Anything structural (an added element, a
+deleted rule, a changed script, a new route, a CMS-driven block) either could not appear or appeared
+wrong, and the iframe the owner looked at and the pictures the assistant took were two different
+documents that were only assumed to agree.
+
+## 1. The integration chosen, from her repository
+
+Checked, not assumed. Her checkout is `instances/platform/data/websites/susimacdonald/site`:
+
+| What | Evidence |
+|---|---|
+| Framework | `astro` `^7.4.13`, `package.json`; `astro.config.mjs` |
+| Rendering | `output: 'server'` — on-demand rendering, there is no static HTML to patch |
+| Adapter | `@wix/astro-wix-hosting-adapter` `3.0.5` (`astro.config.mjs`), which wraps `@astrojs/cloudflare` |
+| Data | `src/lib/cms.ts` reads `data/snapshot/` at request time; a Wix credential merges the live CMS over it |
+| The repo's own build | `npm run build` = `node scripts/inject-registry.mjs && wix build` (measured: **27.7 s** on this host, snapshot of her tree) |
+| The repo's own local runtime | `npm run dev` = `astro dev --host 127.0.0.1 --port 4321` |
+| Site env the runtime needs | `@wix/astro` refuses to start without `WIX_CLIENT_ID`, then `WIX_CLIENT_INSTANCE_ID`, then `WIX_CLIENT_SECRET` (each measured as a hard failure at `astro:config:setup`). The repository's own CI writes exactly this set into `.env.local` from the `SITE_ENV` secret before building |
+| Output of a release build | `dist/client`, `dist/server/entry.mjs` (a Workers module), `dist/_wix` — and its asset URLs are the **release placeholders** `http://_wix_statics_url_placeholder_` / `_wix_server_url_placeholder_`, substituted only by `wix release` |
+
+So a build of the source is available and cheap, but **serving it** locally would mean running the
+Workers module under a workerd host and substituting the hosting placeholders ourselves — a
+hand-rolled imitation of Wix hosting. The repository's own answer to "look at this source" is
+`astro dev`, its SSR runtime, which renders every route per request from the same code and the same
+`data/snapshot/` the deployed site reads. That is what a revision is served with:
+
+- **snapshot**: `git archive HEAD` + the working-copy diff applied + untracked files, in
+  `<checkout parent>/agent-revisions/<identity>` (beside the checkout, like `agent-runs` and
+  `agent-opencode`);
+- **dependencies**: one `npm ci` per tenant from the snapshot's own `package-lock.json`, in
+  `<checkout parent>/agent-node-modules`, reached by every snapshot through one `node_modules`
+  symlink (`--prefer-offline`; the repository's own lockfile decides the toolchain);
+- **runtime**: `astro dev` (the repo's `npm run dev` command, on its own port, with node 24 the way
+  the repo's scripts use it) started per revision;
+- **not** a patch of the live page, and not static HTML.
+
+The dev server's own chrome — the Vite client and the Astro dev toolbar — is removed from every
+document the preview serves; the site's own scripts, styles, fonts and elements are untouched, which
+is what makes a changed client script visible.
+
+## 2. Snapshot rules
+
+Read-only git commands only: `rev-parse HEAD`, `status --porcelain`, `diff HEAD --name-status -z`,
+`diff HEAD --binary`, `ls-files --others --exclude-standard -z`. Nothing stashes, resets, checks out
+or rewrites the active editing checkout, and no "before" picture is taken by moving her tree: the
+HEAD side comes from `git archive HEAD`, the changed side from the diff.
+
+| Taken | How |
+|---|---|
+| Every tracked file | `git archive HEAD`, then `git apply -p1` of the working-copy diff on top (modifications, additions and deletions all carried by that one diff) |
+| Untracked files | Only when git itself does not ignore them **and** they pass the explicit allowlist: a known source suffix (`.ts .js .astro .css .json .md .svg .png .woff2 …`), not one of `.env*`/`.dev.vars`, not inside `node_modules dist .astro .wix .wrangler media-backup agent-* …`, and at most 8 MB each |
+| The site's own app environment | `<checkout parent>/preview.env` (the tenant's credential store, one file per tenant, mode 600) copied into the snapshot as `.env.local`, exactly as the repository's CI does. Key **names** are recorded in the revision; values never are |
+
+Everything refused is **named** in the revision record (`refused: [{path, why}]`) — never silently
+dropped: `git status --porcelain` and a content digest of the checkout are identical before and
+after every preparation.
+
+## 3. Revision identity and reuse
+
+```
+identity = "rev-" + sha256(base_commit + "\0" + content_id)[:16]
+content_id = sha256(base commit, sha256(`git diff HEAD --binary`), each changed path with its
+                      per-file diff digest, each taken untracked file's bytes, the snapshot rules)
+```
+
+Content, not the clock: a `touch` of every file leaves the identity alone (measured in
+`tests/test_revisions.py`), so several edits in one turn are one revision and a second look is not a
+second build. The artifact (`<identity>/revision.json` + the tree) is reused by identity; the
+revision record carries **base commit**, **content identity**, **changed-file manifest**
+(`path`, `change` = `modified`/`added`/`deleted`/`untracked`, with the total and a truncation flag),
+**artifact location**, **status** and, when it fails, the **reason**.
+
+Serving is per tenant: the last good revision stays up while the next is prepared, and older
+servers and snapshots are stopped and pruned (the serving one and the newest few are kept).
+
+## 4. Routes and what each returns
+
+| Route | Returns |
+|---|---|
+| `GET {prefix}/working-copy` | the diff and the approximation patch (`approximation: true, verified: false, publish_ready: false`) **and** `revision` (identity, state, base commit, manifest, reason). It starts a preparation in the background when the checkout holds a revision that is not prepared yet — never in a request the owner waits for |
+| `GET {prefix}/preview` | `{attempt, serving}`: what is being prepared, and which revision is actually being served |
+| `GET {prefix}/preview/{identity}/{route}` | that route of the resolved revision, as the site's own runtime answered it. Headers: `x-preview-revision` (what was **served**), `x-preview-requested`, `x-preview-state`, `x-preview-note`, `x-preview-mount`. The document carries `<meta name="preview-revision">`, `<meta name="preview-route">` and any note, and its root-relative references are pointed at this service's own preview prefix |
+| `POST {prefix}/render` (`bin/render`) | `source: revision` with `revision`, `route` and the pictures, taken from **the frame's own URL and route**; `source: approximation` (labelled, never verified) only when no revision can be served |
+| Dashboard `…/preview/{id}/frame?k=…&path=…` | the revision's own document, re-served under this change's asset proxy, with `x-preview-revision` and `x-preview-source: revision \| state \| approximation` |
+| Dashboard `…/preview/{id}/asset/{path}` | the revision's files through our own origin (CORS open, bounded, size-capped), fetched from the workspace's preview with the tenant credential held server-side. The browser never sees a workspace credential |
+| `bin/render --help` | usage, exit 0, **no request to the service at all** |
+
+## 5. Failure states
+
+| State | What the owner sees |
+|---|---|
+| preparing (first revision) | the workspace's own state document, in the document's own words, refreshing itself every 3s — the window keeps its URL and the revision appears in it without the frame navigating. Never the live page |
+| a preparation failed, a last good revision exists | **the last good revision**, with a note naming which revision failed and why (`x-preview-note`, `<meta name="preview-note">`, and a visible note element) |
+| a preview revision is not serving and none ever was | the state document (preparing / failed with the reason). Never the live page under a Preview flag |
+| the workspace cannot be reached at all | the frame falls back to the **labelled approximation** — the live page with the change applied, marked `x-preview-source: approximation`, `x-preview-verified: false`, with the label in the document. When nothing of the change lands, it says it cannot be drawn instead |
+| a preparation failed | `attempt.state = "failed"` with the reason; `serving` still names the last good revision. A failed preparation never claims a change landed |
+
+The approximation is never marked verified and never publish-ready; a change in the workspace carries
+no branch, so nothing offers it for release (Slice D's concern).
+
+## 6. Measured
+
+Measured on a **disposable tenant**, never on her checkout: the repository cloned from her checkout
+at `db6e951` into a scratch tenant with its own revision directory, dependency store, service
+instance, data directory and port, and its `site_url` pointed at a dead loopback port so production
+could not be reached even by accident. Her checkout was read only; before and after,
+`git status --porcelain` is the same two lines and HEAD is unchanged.
+
+One turn's edit was made in the disposable checkout, of exactly the three kinds the acceptance
+names: a **new element** (`src/components/ProbeBanner.astro`, a new file, included in `Base.astro`),
+a **removed CSS declaration** (`.phones { gap: 34px }`, a flex row of two phone links), and a
+**changed client script** (`document.documentElement.dataset.probeScript = "changed"` added to the
+inline script in `WhatsAppLauncher.astro`).
+
+### Preparation and reuse
+
+| | |
+|---|---|
+| The tenant's own dependencies (`npm ci` from the snapshot's lockfile) | **29.7 s** (warm npm cache) |
+| Snapshot (`git archive HEAD` + the diff + untracked files) | **0.7 s** — identity `rev-5eac4cabeb4f5d09`, base `db6e9511475f`, 4 files: `Header.astro` modified, `WhatsAppLauncher.astro` modified, `Base.astro` modified, `ProbeBanner.astro` untracked |
+| The site's own runtime up (`astro dev`, the repository's `npm run dev`) | **38.4 s** on its own port (first start of that snapshot; it compiles pages on demand) |
+| One route proxied after that | **0.60 s**, 1 338 307 bytes |
+| A second look at the same content | the artifact's own `prepared_at` unchanged (**no second build**), and the service's `working-copy.revision.identity` is the same identity |
+| `working-copy` | `approximation: true, verified: false, publish_ready: false` **beside** the revision, so nothing can mistake the patch for the build |
+
+### The served revision, in a real browser
+
+Six loads — `/`, `/es/`, and the CMS-backed `/real-estate-listings`, at 1280 px and 390 px — all
+`200`, all carrying `preview-revision` = the identity, and all showing:
+
+- `banner='Added by the probe'` — **the added element appears**, on a page that had no such element;
+- `client-script='changed'` — **the changed client script ran**;
+- `phones-gap=0px` on every load with the declaration removed, and **34 px** on the listings page at
+  1280 px with the declaration put back — **the removed CSS appears**, both ways, measured;
+- `sheets=8, rules=307` (6/203 on the listings page) with the site's own `--night` band
+  (`rgb(15, 18, 17)`) and its self-hosted face (`Poppins, …`) — the revision's own stylesheets and
+  fonts arrived, so what the browser drew is the site and not an unstyled skeleton;
+- the site's own real titles in both languages (`Susi MacDonald | Riviera Maya Real Estate`,
+  `Susi MacDonald | Bienes raíces en la Riviera Maya`).
+
+### One revision, named by both readers
+
+`bin/render` (`POST /render`, route `/es/`) answered `source: revision, approximation: False` with
+`revision.identity = rev-5eac4cabeb4f5d09`, `route: /es/` and four pictures, and the document served
+for that same route carried `x-preview-revision: rev-5eac4cabeb4f5d09` — the window and the picture
+name one revision on one route.
+
+### A preparation that fails
+
+The lockfile the tenant's dependencies are installed from was taken away, and the revision that
+followed failed to prepare:
+
+| | |
+|---|---|
+| `attempt.state` | `failed`, with the reason (`the checkout has no package-lock.json to install a preview from`) |
+| `serving.identity` | **still the last good revision** |
+| the document served for the failed revision | `x-preview-revision` = the last good identity, a visible note and `<meta name="preview-note">` saying which revision failed and why, and the last good revision's own content (`Added by the probe`) in the body |
+| the live site | never fetched and never served: the disposable tenant's `site_url` is a dead loopback port |
+
+### The checkout, and production
+
+| | |
+|---|---|
+| `git status --porcelain` + content digest of the checkout, before and after preparing a revision | **identical**, every time (measured around the first, the second and the failed preparation) |
+| anything new inside the checkout | none: revisions, dependencies and state live beside it (`agent-revisions/`, `agent-node-modules/`) |
+| her checkout | read only: `M docs/DESIGN.md`, `M src/components/Header.astro` and HEAD `db6e9511475f4061130c57ca453a1ae959652e14` before and after |
+| production | never addressed by the probe (its tenant's site address is loopback); nothing is deployed, published or released by this slice |
+
+### What the site's own runtime cost us, and what the code does about it
+
+Three measured fragilities, all in the repository's own dev runtime, all now handled rather than
+hoped away:
+
+- **A request before its integrations exist kills `astro dev`**: `@wix/astro` asserts on the first
+  request that arrives before its model is set up (`AssertionError: null == true`, then an unhandled
+  rejection and the server exits). The readiness check therefore waits on the port **without** a
+  request, then on the server's own "ready" line, then a settle, and only then requests a path; a
+  server that dies while starting is started again once on a fresh port.
+- **The runtime takes host-global ports** (Vite's HMR socket and the integration's own dev server).
+  A stray preview server from an earlier run made a later start crash. One preview runtime at a time
+  per host is the safe assumption; the service stops every other revision's server when it starts a
+  new one.
+- **A revision server does not die with its parent** (it is started in its own session, so a turn's
+  process-group kill can never reach it): measured, a plain SIGTERM left an `astro dev` orphaned
+  with its port and its memory. The service now stops them on the signal (in its own lifespan
+  handler, delegating to uvicorn's) and at interpreter exit.
+
+The site's app environment is required to boot it at all (measured: `@wix/astro` refuses without
+`WIX_CLIENT_ID`, then `WIX_CLIENT_INSTANCE_ID`, then `WIX_CLIENT_SECRET`), which is why it comes from
+the tenant's credential store and is copied into the snapshot the way the repository's own CI does.
+
+
+## 7. What is deliberately not done here
+
+- **Publishing** (Slice D): a revision is not staged, committed or pushed; nothing is released.
+- **The dashboard's `site-agent-api` timing payload** stays as Slice B left it.
+- **The approximation** is kept, labelled, as the fallback the plan allows; it is retired from the
+  truth path whenever a revision serves.
+- **Evidence split.** The platform side above is live: a real service, a real browser, a real
+  failure, her repository's own code. The dashboard side is fixture-level — the frame and asset
+  routes, the recorded revision and the window's own rendering are covered by
+  `apps/web/tests/preview-revision.test.ts` and the files it extends, which drive the real route
+  handlers against a real SQLite database and a stubbed workspace. Signed-in acceptance through the
+  deployed dashboard is `docs/WORKSPACE-EDITING-IMPLEMENTATION-PLAN.md` §7's own step and was not
+  run here.
+- **The first preparation is slow** (dependencies 30 s, runtime 38 s): the owner's first look after
+  an edit waits, with the workspace saying "preparing". Later revisions reuse the tenant's
+  dependencies and the artifact is not rebuilt for the same content, but each changed revision does
+  start the runtime afresh (that is what makes a revision immutable), which costs ~35 s on this host.
+- **Dev-mode chrome is removed by name** (the Vite client and the Astro dev toolbar). If the runtime
+  grows another injected script, the preview would show it; the removal list is explicit so that is
+  visible in review rather than silent.
+- **One preview runtime per host.** The site's runtime takes host-global ports; two tenants'
+  revisions serving at the same second on one host can collide. The service serialises within a
+  tenant; cross-tenant collision is unhandled (and unmeasured).

@@ -19,6 +19,12 @@ export type PreviewFrame = {
    * re-mints the frame's token leaves this alone, so the window stays still.
    */
   revision: string;
+  /**
+   * The workspace's own revision identity of the source being drawn, when there is one. It is the
+   * name the frame's document carries as well, so the window and a picture the assistant took of
+   * the same URL can be shown to be the same revision rather than assumed to be.
+   */
+  preparedRevision?: string | null;
   label: string;
 };
 
@@ -102,9 +108,9 @@ export function SiteFrame({
   const state = working ? "working" : showing ? "preview" : flash ? "fresh" : "preview";
 
   return (
-    <div className="viewer" data-phone={phone ? "true" : undefined} data-preview="true">
+    <div className="viewer" data-phone={phone ? "true" : undefined} data-preview="true" data-revision={preview?.preparedRevision ?? undefined}>
       <div className="toolbar">
-        <span className="status" data-state={state}>
+        <span className="status" data-state={state} title={preview?.preparedRevision ? `Revision ${preview.preparedRevision} of your site's own source` : undefined}>
           <span className="status-dot" aria-hidden="true" />
           {label}
         </span>

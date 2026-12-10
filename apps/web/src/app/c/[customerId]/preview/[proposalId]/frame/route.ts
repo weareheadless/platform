@@ -1,18 +1,33 @@
 import { readChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
+import type { D1Database } from "@/lib/d1";
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
+import { readSiteAgent } from "@/lib/site-agent-api";
 import { readSite } from "@/lib/sites";
+import { APPROXIMATION_LABEL } from "@/lib/preview-revision";
 
 /**
- * The sketch, on its own, for the frame in the editor.
+ * The design window's document, on its own, for the frame in the editor.
  *
- * The document has to be the site's own page with the change applied — not our page around it —
- * so it can sit inside the same frame the live site uses. Same rules as the proposal page: the
- * live page is fetched, scripts are stripped from it and from the replacement, and nothing here
- * can write.
+ * Two lanes, and the window says which one it is in.
+ *
+ * **A prepared revision.** The workspace prepares the site's own repository as one immutable
+ * revision and serves it from the site's own runtime; this route fetches that revision's own
+ * document — the real page, not our page around it — and re-serves it under this change's asset
+ * proxy, so its CSS, scripts, fonts and CMS blocks arrive as the site serves them. The revision
+ * identity is carried in the response header *and* in the document the workspace wrote, so the
+ * owner's window and a picture the assistant took of the same URL name one revision instead of two
+ * that are assumed to agree.
+ *
+ * **The labelled approximation.** A change with no revision (an older row, a content change, a
+ * workspace that cannot be reached) is drawn the old way: the live page with the change's words and
+ * CSS applied. It is marked as an approximation in the document, in its own words, and it is never
+ * verified and never publish-ready. When nothing of the change lands on the page, this says it
+ * cannot be drawn rather than showing the live page under a Preview flag.
  */
+
 /**
  * What the frame shows when the change cannot be drawn on the page as it is served: not the live
  * page pretending to be a preview, but a plain statement and where to see the change itself.
@@ -29,6 +44,77 @@ function undrawable(title: string): string {
   </div></body></html>`;
 }
 
+/** The one note style both lanes use, so "this is an approximation" cannot be missed. */
+function noteStyle(id: string, text: string): string {
+  const safe = text.replace(/[<>&"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[char] ?? char);
+  return (
+    `<div id="${id}" role="status" style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;` +
+    "font:14px/1.5 ui-sans-serif,system-ui,sans-serif;background:#1b242c;color:#f2f6f9;padding:10px 14px\">" +
+    `${safe}</div>`
+  );
+}
+
+function withNote(html: string, note: string): string {
+  const element = noteStyle("preview-note", note);
+  return /<\/body\s*>/i.test(html) ? html.replace(/<\/body\s*>/i, (tag) => `${element}${tag}`) : `${html}${element}`;
+}
+
+/**
+ * The prepared revision's own document, re-served here.
+ *
+ * `null` means the workspace could not answer for this revision at all — and then the approximation
+ * is what is left, labelled. A workspace that answers with a state (preparing, or failed) is passed
+ * through as it answered: it says what is happening, and it is never the live page.
+ */
+async function fromRevision(input: {
+  database: D1Database;
+  site: { id: string };
+  customerId: string;
+  proposalId: string;
+  identity: string;
+  route: string;
+  query: string;
+  origin: string;
+}): Promise<Response | null> {
+  const agent = await readSiteAgent(input.database, input.site.id).catch(() => null);
+  if (!agent) return null;
+  const target = `${agent.baseUrl}/preview/${encodeURIComponent(input.identity)}${input.route}${input.query ? `?${input.query}` : ""}`;
+  let answer: Response;
+  try {
+    answer = await fetch(target, {
+      headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
+      signal: AbortSignal.timeout(30_000),
+      cache: "no-store",
+    });
+  } catch (error) {
+    console.error(`[preview] ${input.proposalId} could not reach the prepared revision`, error);
+    return null;
+  }
+  if (!answer.ok) return null;
+
+  const served = answer.headers.get("x-preview-revision") || input.identity;
+  const state = answer.headers.get("x-preview-state") || "";
+  const mount = answer.headers.get("x-preview-mount");
+  const note = answer.headers.get("x-preview-note");
+  let html = await answer.text();
+  /* The document's own references name the workspace's preview prefix — the one URL that serves
+     this revision. Pointed at this change's asset proxy, they reach the same revision through our
+     own origin, without the workspace's own credential ever entering the browser. */
+  if (mount) html = html.split(mount).join(assetPrefix(input.origin, input.customerId, input.proposalId));
+
+  return new Response(html, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-frame-options": "SAMEORIGIN",
+      "x-preview-revision": served,
+      "x-preview-source": state === "prepared" ? "revision" : "state",
+      ...(state ? { "x-preview-state": state } : {}),
+      ...(note ? { "x-preview-note": note.slice(0, 300) } : {}),
+    },
+  });
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
   const { customerId, proposalId } = await params;
   /* No session: a sandboxed frame sends no cookies. The URL's signature is what says this change
@@ -40,16 +126,38 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const database = await db();
   const change = await readChange(database, proposalId);
   const showable = change ? (change.kind === "pending" ? change.status === "pending" : change.status === "proposed") : false;
-  if (!change || change.customerId !== customerId || !change.preview || !showable) {
+  if (!change || change.customerId !== customerId || (!change.preview && !change.revision) || !showable) {
     return new Response("There is no sketch for this change", { status: 404 });
   }
   const site = await readSite(database, customerId);
   if (!site) return new Response("Not found", { status: 404 });
 
   const asked = new URL(request.url).searchParams.get("path") ?? "/";
-  const path = asked.startsWith("/") && !asked.startsWith("//") ? asked : "/";
+  const split = asked.split("?");
+  const route = (split[0] ?? "/").startsWith("/") && !(split[0] ?? "").startsWith("//") ? (split[0] ?? "/") : "/";
+  const query = split.slice(1).join("?");
+
+  if (change.revision?.identity) {
+    const served = await fromRevision({
+      database,
+      site,
+      customerId,
+      proposalId,
+      identity: change.revision.identity,
+      route,
+      query,
+      origin: new URL(request.url).origin,
+    });
+    if (served) return served;
+  }
+
+  if (!change.preview) {
+    return new Response(undrawable(change.title), {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+    });
+  }
   try {
-    const live = await fetch(new URL(path, site.url), {
+    const live = await fetch(new URL(route, site.url), {
       headers: { "user-agent": "WeAreHeadless/preview" },
       signal: AbortSignal.timeout(5_000),
       cache: "no-store",
@@ -64,8 +172,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
       });
     }
-    return new Response(patched.html, {
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+    /* Drawn, and said to be an approximation: the live page with the change's own words and rules
+       applied, not a build. Nothing here is verified and nothing may offer it for release. */
+    return new Response(withNote(patched.html, APPROXIMATION_LABEL), {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-frame-options": "SAMEORIGIN",
+        "x-preview-source": "approximation",
+        "x-preview-verified": "false",
+        "x-preview-publish-ready": "false",
+      },
     });
   } catch {
     return new Response("The site could not be reached", { status: 502 });

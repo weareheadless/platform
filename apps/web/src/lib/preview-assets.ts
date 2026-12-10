@@ -29,6 +29,39 @@ export function proxied(path: string): boolean {
 }
 
 /**
+ * Whether a path may be proxied from a *prepared revision*.
+ *
+ * The extension allowlist above exists because the source is a third party's live site: only files
+ * a page is built from belong through our origin. A prepared revision is not third-party — it is
+ * one tenant's snapshot served by its own runtime on loopback — and its document asks for paths a
+ * production build does not have. The bounds that matter are kept: no escaping the root, no
+ * authority, nothing empty, and a size cap further down.
+ */
+export function bounded(path: string): boolean {
+  const text = path.replace(/^\/+/, "");
+  return Boolean(text) && text.length <= 400 && !text.includes("..") && !text.startsWith("//") && !/^https?:/i.test(text);
+}
+
+/**
+ * Where the app itself is reachable, for a URL a browser (or Cloudflare's renderer) must follow.
+ *
+ * The request's own host is the truthful answer where there is a request; outside one — a queued
+ * job, a test — there is no address, and this says so rather than inventing one. A caller that
+ * cannot get an absolute URL does not take a picture; it does not photograph the wrong thing.
+ */
+export async function appOrigin(): Promise<string> {
+  try {
+    const { headers } = await import("next/headers");
+    const host = (await headers()).get("host");
+    if (host) return `https://${host}`;
+  } catch {
+    // Outside a request: there is no address to give.
+  }
+  return "";
+}
+
+
+/**
  * Where one change's proxied assets live, as an absolute URL.
  *
  * It has to be absolute: the preview document carries `<base href="https://the site/">`, so a

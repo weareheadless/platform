@@ -7,6 +7,7 @@ import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSur
 import { isPaying, type Subscription } from "@/lib/billing";
 import { latestProposal } from "@/lib/code-proposals";
 import { frameToken } from "@/lib/preview-frame-token";
+import { stateNote } from "@/lib/preview-revision";
 import { lastChange } from "@/lib/site-history";
 import { latestPending, pendingSketch } from "@/lib/site-pending";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -73,9 +74,12 @@ export async function Workspace({
     latestProposal(database, customerId).catch(() => null),
     latestPending(database, customerId).catch(() => null),
   ]);
+  /* A change is shown by the window when there is something to show: a prepared revision of the
+     site's own source (what the frame draws now) or, failing that, a sketch. A change that can be
+     shown neither way does not take the window over: the live site stays. */
   const waiting = [
-    offer?.preview ? { id: offer.id, at: offer.created_at } : null,
-    held && pendingSketch(held) ? { id: held.id, at: held.created_at } : null,
+    offer && (offer.revision || offer.preview) ? { id: offer.id, at: offer.created_at, revision: offer.revision } : null,
+    held && pendingSketch(held) ? { id: held.id, at: held.created_at, revision: null } : null,
   ]
     .flatMap((entry) => (entry ? [entry] : []))
     .sort((a, b) => b.at.localeCompare(a.at));
@@ -85,14 +89,18 @@ export async function Workspace({
   const preview = newest
     ? {
         /* Three identities, kept apart: what the conversation is doing, which prepared change the
-           frame draws, and the credential that lets it in. The revision is the change itself — its
-           row and when it was prepared — so a re-minted token or a new message never moves the
+           frame draws, and the credential that lets it in. The revision here is the change itself —
+           its row and when it was prepared — so a re-minted token or a new message never moves the
            window; only a different prepared change does. */
         revision: `${newest.id}:${newest.at}`,
+        /* The workspace's own revision identity, which the frame's document carries too: the window
+           and a picture the assistant took of the same URL name one revision between them. */
+        preparedRevision: newest.revision?.identity ?? null,
         src: `/c/${customerId}/preview/${newest.id}/frame?k=${encodeURIComponent(await frameToken(customerId, newest.id))}`,
         label: `${site.url.replace(/^https?:\/\//, "")}`,
       }
     : null;
+  const previewNote = stateNote(newest?.revision ?? null);
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
      The most recent change is offered as one click, whichever turn made it. */
   const last = site.provider !== "emdash" ? await lastChange(database, site.id).catch(() => null) : null;
@@ -103,6 +111,7 @@ export async function Workspace({
     return (
       <section className="workspace">
         <h1 className="sr-only">Website editor</h1>
+        {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
         <WorkspaceSurfaces
           site={
             <SiteFrame
@@ -305,6 +314,7 @@ export async function Workspace({
       <h1 className="sr-only">Website editor</h1>
       {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
       {notice === "cancelled" ? <p className="notice">Checkout was cancelled. Your site stays online for free.</p> : null}
+      {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
       <WorkspaceSurfaces
         site={<SiteFrame url={site.url} version={version} working={working} preview={preview} actions={
           <div className="workspaceToolbarActions">

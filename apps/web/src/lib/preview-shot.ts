@@ -71,7 +71,12 @@ function report(boxes: Box[], viewport: { width: number }): string {
 }
 
 /**
- * Photograph the page at `pageUrl`, with `html` served as that address's document.
+ * Photograph the page at `pageUrl`.
+ *
+ * `html` is the document to answer that address with, when the caller has one — the older lane,
+ * where the live page is fetched and a change's swap applied to it. `null` means the address is the
+ * document: the browser follows the URL itself, which is how the frame the owner is looking at is
+ * photographed, assets and all.
  *
  * `focus` is the CSS the change added: its selectors are measured, and the picture is their
  * region at 2×. Without focus the viewport is photographed, which is still better than no picture.
@@ -79,26 +84,34 @@ function report(boxes: Box[], viewport: { width: number }): string {
  * `[]` on any failure: a picture that could not be taken is not a reason to fail a turn that has
  * already made a change.
  */
-export async function shootPreview(pageUrl: string, html: string, focus: string[] = []): Promise<PreviewShot[]> {
+export async function shootPreview(
+  pageUrl: string,
+  html: string | null,
+  focus: string[] = [],
+  options: { settleMs?: number } = {},
+): Promise<PreviewShot[]> {
   const browser = await browserBinding();
   if (!browser) return [];
+  const settle = options.settleMs ?? (html === null ? 3_500 : SETTLE_MS);
   const shots: PreviewShot[] = [];
   try {
     for (const view of VIEWS) {
       const page = await browser.newPage();
       try {
         await page.setViewport({ width: view.width, height: view.height, deviceScaleFactor: 2, isMobile: view.phone, hasTouch: view.phone });
-        // The document is ours; everything it asks for is the site's own, unchanged.
-        await page.setRequestInterception(true);
-        page.on("request", (request) => {
-          if (request.isNavigationRequest() && request.url() === pageUrl) {
-            void request.respond({ status: 200, contentType: "text/html; charset=utf-8", body: html });
-            return;
-          }
-          void request.continue();
-        });
+        if (html !== null) {
+          // The document is ours; everything it asks for is the site's own, unchanged.
+          await page.setRequestInterception(true);
+          page.on("request", (request) => {
+            if (request.isNavigationRequest() && request.url() === pageUrl) {
+              void request.respond({ status: 200, contentType: "text/html; charset=utf-8", body: html });
+              return;
+            }
+            void request.continue();
+          });
+        }
         await page.goto(pageUrl, { waitUntil: "domcontentloaded", timeout: 20_000 });
-        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+        await new Promise((resolve) => setTimeout(resolve, settle));
 
         const boxes = focus.length
           ? ((await page.evaluate((wanted: string[]) => {
