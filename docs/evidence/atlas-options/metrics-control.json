@@ -1,0 +1,688 @@
+{
+	"label": "control",
+	"base": "http://[::1]:4339",
+	"viewport": {
+		"width": 1440,
+		"height": 1000
+	},
+	"browser": "145.0.7632.6",
+	"views": {
+		"city": {
+			"zoom": 14.6,
+			"pitch": 54,
+			"bearing": 0,
+			"center": [
+				-87.451528,
+				20.197748
+			],
+			"extrusions": [
+				"buildings"
+			],
+			"roofs": {
+				"samples": 5584,
+				"topSwatch": "26:25:24",
+				"topShare": 0.203,
+				"topExactShare": 0.011,
+				"swatchesOver5pct": 5,
+				"clusters": [
+					{
+						"L": 82.9,
+						"a": 1.9,
+						"b": 5.7,
+						"share": 0.155
+					},
+					{
+						"L": 81.9,
+						"a": 1.9,
+						"b": 3.6,
+						"share": 0.152
+					},
+					{
+						"L": 78.2,
+						"a": 2.2,
+						"b": 6,
+						"share": 0.079
+					},
+					{
+						"L": 74.5,
+						"a": 2.1,
+						"b": 2.7,
+						"share": 0.044
+					},
+					{
+						"L": 73.3,
+						"a": 2.3,
+						"b": 5.5,
+						"share": 0.079
+					},
+					{
+						"L": 72.5,
+						"a": 2.5,
+						"b": 4,
+						"share": 0.152
+					},
+					{
+						"L": 71,
+						"a": 2.1,
+						"b": 2.8,
+						"share": 0.072
+					},
+					{
+						"L": 70.6,
+						"a": 2.3,
+						"b": 5.7,
+						"share": 0.108
+					},
+					{
+						"L": 68,
+						"a": 2.1,
+						"b": 5.7,
+						"share": 0.044
+					},
+					{
+						"L": 60.2,
+						"a": 2.2,
+						"b": 6.1,
+						"share": 0.051
+					},
+					{
+						"L": 59.4,
+						"a": 1.8,
+						"b": 2.4,
+						"share": 0.032
+					},
+					{
+						"L": 57.2,
+						"a": 2.1,
+						"b": 5.2,
+						"share": 0.032
+					}
+				],
+				"clusterLSpan": 25.7,
+				"meanL": 74.1,
+				"meanB": 4.7
+			},
+			"pixels": {
+				"footprints": 6692,
+				"sampled": 6678,
+				"roofs": 5584,
+				"terracotta": 0
+			}
+		},
+		"cityRoofs": {
+			"zoom": 14.6,
+			"pitch": 0,
+			"footprints": 8865,
+			"bbox": {
+				"minX": 0,
+				"maxX": 1440,
+				"minY": 123,
+				"maxY": 1000
+			},
+			"roofs": {
+				"samples": 103425,
+				"topSwatch": "18:17:16",
+				"topShare": 0.072,
+				"topExactShare": 0.002,
+				"swatchesOver5pct": 2,
+				"clusters": [
+					{
+						"L": 85.3,
+						"a": -3,
+						"b": 5,
+						"share": 0.016
+					},
+					{
+						"L": 83.1,
+						"a": 2,
+						"b": 6.5,
+						"share": 0.058
+					},
+					{
+						"L": 76.1,
+						"a": 1.9,
+						"b": 5.5,
+						"share": 0.143
+					},
+					{
+						"L": 70.9,
+						"a": 2.1,
+						"b": 5.7,
+						"share": 0.102
+					},
+					{
+						"L": 69.2,
+						"a": -4.3,
+						"b": 1.8,
+						"share": 0.019
+					},
+					{
+						"L": 64.9,
+						"a": 1.8,
+						"b": 3,
+						"share": 0.081
+					},
+					{
+						"L": 61.7,
+						"a": 2.3,
+						"b": 6.5,
+						"share": 0.138
+					},
+					{
+						"L": 58.4,
+						"a": 2,
+						"b": 4.2,
+						"share": 0.121
+					},
+					{
+						"L": 58,
+						"a": -2.5,
+						"b": 6.9,
+						"share": 0.081
+					},
+					{
+						"L": 53.1,
+						"a": -1.7,
+						"b": 5.7,
+						"share": 0.094
+					},
+					{
+						"L": 48.3,
+						"a": -4.3,
+						"b": 4.4,
+						"share": 0.059
+					},
+					{
+						"L": 48.1,
+						"a": 0.4,
+						"b": 4.8,
+						"share": 0.087
+					}
+				],
+				"clusterLSpan": 37.2,
+				"meanL": 63.2,
+				"meanB": 5.3
+			},
+			"pixels": {
+				"sampled": 1262880,
+				"roofs": 103425,
+				"terracotta": 142
+			}
+		},
+		"area": {
+			"zoom": 15.2,
+			"pitch": 54,
+			"bearing": 0,
+			"center": [
+				-87.461947,
+				20.198614
+			],
+			"extrusions": [
+				"buildings"
+			]
+		},
+		"home": {
+			"zoom": 16.4,
+			"pitch": 56,
+			"bearing": 0,
+			"center": [
+				-87.460756,
+				20.198724
+			],
+			"extrusions": [
+				"buildings"
+			],
+			"roofs": {
+				"samples": 3460,
+				"topSwatch": "21:20:20",
+				"topShare": 0.299,
+				"topExactShare": 0.021,
+				"swatchesOver5pct": 3,
+				"clusters": [
+					{
+						"L": 80.2,
+						"a": 2,
+						"b": 3,
+						"share": 0.079
+					},
+					{
+						"L": 73.3,
+						"a": 1.8,
+						"b": 2.3,
+						"share": 0.057
+					},
+					{
+						"L": 69,
+						"a": 1.6,
+						"b": 2.2,
+						"share": 0.196
+					},
+					{
+						"L": 68.4,
+						"a": 2.4,
+						"b": 1.9,
+						"share": 0.195
+					},
+					{
+						"L": 68.1,
+						"a": 2.4,
+						"b": 6,
+						"share": 0.023
+					},
+					{
+						"L": 65,
+						"a": 2.3,
+						"b": 6.2,
+						"share": 0.032
+					},
+					{
+						"L": 64.9,
+						"a": 1.7,
+						"b": 2.4,
+						"share": 0.045
+					},
+					{
+						"L": 59.4,
+						"a": 2.2,
+						"b": 6.2,
+						"share": 0.031
+					},
+					{
+						"L": 59.2,
+						"a": 1.7,
+						"b": 0.9,
+						"share": 0.223
+					},
+					{
+						"L": 57.2,
+						"a": 2.1,
+						"b": 3.9,
+						"share": 0.049
+					},
+					{
+						"L": 56.1,
+						"a": 1.7,
+						"b": 1.6,
+						"share": 0.062
+					}
+				],
+				"clusterLSpan": 24.1,
+				"meanL": 65.6,
+				"meanB": 2.3
+			}
+		}
+	},
+	"walls": {
+		"home": {
+			"samples": 4154,
+			"roofMeanL": 65.6,
+			"roofMeanB": 2.3,
+			"wallMeanL": 57.4,
+			"wallMeanB": 3.6,
+			"wallMedianL": 58.8,
+			"wallMedianB": 2.4,
+			"wallFoootprints": 6914
+		}
+	},
+	"wallsBlocks": {
+		"boxes": 13,
+		"layers": [
+			"buildings"
+		],
+		"paint": [
+			{
+				"id": "buildings",
+				"color": [
+					"match",
+					[
+						"get",
+						"tone"
+					],
+					0,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#edf0ff",
+						80,
+						"#c9a878"
+					],
+					1,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#edf0ff",
+						80,
+						"#c9a878"
+					],
+					2,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#d4d4e2",
+						80,
+						"#c9a878"
+					],
+					3,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#c0c0ce",
+						80,
+						"#c9a878"
+					],
+					4,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#9e9eac",
+						80,
+						"#c9a878"
+					],
+					5,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#edf0ff",
+						80,
+						"#c9a878"
+					],
+					6,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#adadbb",
+						80,
+						"#c9a878"
+					],
+					7,
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#9e9eac",
+						80,
+						"#c9a878"
+					],
+					[
+						"interpolate",
+						[
+							"linear"
+						],
+						[
+							"coalesce",
+							[
+								"get",
+								"height"
+							],
+							6
+						],
+						0,
+						"#edf0ff",
+						80,
+						"#c9a878"
+					]
+				],
+				"base": null
+			}
+		],
+		"roofMeanL": 63.7,
+		"roofMeanB": 6.2,
+		"wallMeanL": 65.4,
+		"wallMeanB": 6.9,
+		"deltaL": 1.7,
+		"deltaB": 0.7,
+		"roofs": [
+			[
+				64,
+				2.8,
+				9.2
+			],
+			[
+				65.6,
+				1.5,
+				7.6
+			],
+			[
+				66.8,
+				2,
+				6
+			],
+			[
+				64.4,
+				0.9,
+				9.7
+			],
+			[
+				67.1,
+				3,
+				8.1
+			],
+			[
+				67.9,
+				1.9,
+				6.5
+			],
+			[
+				67.9,
+				1.9,
+				6.5
+			],
+			[
+				69.2,
+				1.1,
+				5
+			],
+			[
+				25.4,
+				-7.8,
+				-7.4
+			],
+			[
+				64,
+				2.4,
+				9.1
+			],
+			[
+				67.5,
+				1.6,
+				8.7
+			],
+			[
+				68.8,
+				2.4,
+				7.2
+			],
+			[
+				68.8,
+				0.9,
+				4.4
+			]
+		],
+		"walls": [
+			[
+				62.8,
+				2.2,
+				8.4
+			],
+			[
+				64.6,
+				2.1,
+				7.2
+			],
+			[
+				58.1,
+				2.1,
+				4.9
+			],
+			[
+				65,
+				1.8,
+				9.4
+			],
+			[
+				66.8,
+				1.7,
+				8.2
+			],
+			[
+				68,
+				2.2,
+				6.6
+			],
+			[
+				68,
+				2.2,
+				6.6
+			],
+			[
+				58,
+				1.6,
+				6.6
+			],
+			[
+				69.6,
+				1.1,
+				5
+			],
+			[
+				65.7,
+				1.8,
+				9.4
+			],
+			[
+				66.3,
+				2.8,
+				7.4
+			],
+			[
+				67.6,
+				2,
+				6
+			],
+			[
+				69.3,
+				1.4,
+				4
+			]
+		]
+	},
+	"terracotta": {
+		"city": {
+			"roofs": 5584,
+			"terracotta": 0,
+			"share": 0
+		},
+		"cityRoofs": {
+			"roofs": 103425,
+			"terracotta": 142,
+			"share": 0.0014
+		},
+		"home": {
+			"houses": 3615,
+			"terracotta": 0,
+			"share": 0
+		}
+	},
+	"cost": {
+		"medianFrameMs": 602.5,
+		"p75FrameMs": 671.8,
+		"extrusions": [
+			"buildings"
+		],
+		"rendered": 6914
+	},
+	"capture": {
+		"city": "/home/admin/hp-atlas-living/docs/evidence/atlas-roofs-living/raw-control/city.png",
+		"cityRoofs": "/home/admin/hp-atlas-living/docs/evidence/atlas-roofs-living/raw-control/city-roofs.png",
+		"area": "/home/admin/hp-atlas-living/docs/evidence/atlas-roofs-living/raw-control/area.png",
+		"home": "/home/admin/hp-atlas-living/docs/evidence/atlas-roofs-living/raw-control/home.png",
+		"blocks": "/home/admin/hp-atlas-living/docs/evidence/atlas-roofs-living/raw-control/blocks.png"
+	}
+}

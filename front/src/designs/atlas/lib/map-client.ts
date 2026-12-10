@@ -99,10 +99,6 @@ const COAST = {
 	roadMinor: "rgba(18,49,59,0.20)",
 	roadMajor: "rgba(18,49,59,0.28)",
 	edge: "rgba(18,49,59,0.34)",
-	// The wall ramp's top: the clay the taller blocks graded to in the round that introduced
-	// the height-graded wall. The eaves now take the measured roof colour instead of chalk, and
-	// the wall grades to this clay at 80 m, so a tower still reads as a wall and not a cube.
-	wallClay: "#c9a878",
 	ink: "#12313b",
 	coral: "#e0644a",
 };
@@ -141,67 +137,55 @@ const CANOPY_GRAIN = {
 };
 
 /**
- * Roofs: VALUES, not creams.
+ * One roof value per house, and a wall that is never the roof's colour.
  *
- * `docs/ROOF_PALETTE.md` measures 29% white, 28% pale stucco, 18% light grey, 16% mid grey and
- * 7% shade. The old inline `palette_hex` set was eight warm creams inside 23 L* levels, and the
- * coastline light (#fff6ea at 0.56) warmed them again: rendered roofs measured L 83 / b +14,
- * one beige surface, not a palette. The values here are the same measurement's *neutral*
- * reading (|a*|, |b*| after the mosaic's cast and the light are removed), spread out so a
- * neighbourhood has visibly different roofs.
+ * The archive carries two per-footprint keys now (`roof` and `wall`, 0-255, hashed from the
+ * footprint's own centroid; `docs/BUILDING_FOOTPRINTS.md`). These are drawn as a value ramp,
+ * not as families: a town is not a patchwork of blocks, it is a distribution of roofs, and each
+ * house takes its own point on it. The stops follow the measured shares from
+ * `docs/ROOF_PALETTE.md` — 29% white, 28% pale stucco, 18% light grey, 16% mid grey, 7% shade —
+ * as cumulative positions on `roof / 255`, so the ramp draws the measurement and not an
+ * assignment of families. Six stops span the measured L* range.
  *
  * The hexes are **cooler than the rendered result on purpose**: the extrusion is lit by
- * #fff6ea, so a neutral hex renders warm. They were solved against the 60° light so the
- * rendered top faces are neutral (the acceptance run in `docs/evidence/atlas-looks/` measures
- * the pixels, not these strings): white L* 91, pale 83, light 77, dark 66.
+ * #fff6ea, so a neutral hex renders warm. They were solved by measuring the engine: every stop
+ * was painted flat, the roof pixels sampled, and the hex corrected until the rendered top was
+ * neutral (|a*| ≤ 0.5, |b*| 1.2-3.2 across the six stops). The acceptance run in
+ * `docs/evidence/atlas-options/` measures the pixels, not these strings.
  *
- * Look C lowers the sun to 35°, and that is the one thing the hexes cannot compensate: a
- * horizontal roof receives sin 35° of the light, so the same values render L* 81 / 74 / 69 / 59
- * and the white target of L* 96 is unreachable at any hex (a pure white top is L* ~84). The
- * look keeps the long shadows and states the shortfall; the measurement is in the evidence.
+ * Look C's 35° sun has a ceiling: with the paint forced to #ffffff the top face measures
+ * L* 86.8, not the palette's 93, so the top stop renders L 84.6 and the ramp spans 84.6 → 59.8.
+ * The flat fill still draws 93 → 60 because it is unlit. The look keeps the long shadows and
+ * this states the shortfall; the measurement is in the evidence.
  *
- * Tone is a hash family in the archive, not a lightness. This assignment draws a value ramp:
- * tone 1/5 white, 2 pale, 3 light (3 dominates in Tulum, so the light grey is the common roof),
- * 4 dark, 6 mid, 7 dark. The measured shares at Tulum z15 are 28% white / 16% pale / 22% light /
- * 15% mid / 19% dark; the archive cannot hit 29/28/18/16/7 exactly from seven unequal families,
- * and this mapping favours separation over matching the tail.
+ * `roof == 255` is the measured 0.4% terracotta tail, drawn as its own case rather than as a
+ * stop (1/256 is 0.39%, and it must not consume a share of the ramp).
  *
- * Terracotta stays 0: the 0.4% tail needs a second per-building key in the archive.
- *
- * The wall's height grade is kept: each roof starts at its value and reaches `COAST.wallClay`
- * at 80 m, so a tower still reads as a wall (and its roof warms as it rises, by design). The
- * flat fill below z14.6 is unlit, so it uses the same values without the light compensation and
- * without the extra blue the extrusion needs.
+ * Walls are a separate fill-extrusion in a warm stucco family — cream, sand, ochre, clay. They
+ * are not a height grade of the roof any more: the grade existed only because walls had no
+ * colour of their own. A wall's side face takes the stucco and the roof cap takes the roof, so
+ * no house has a wall the colour of its roof.
  */
-const ROOF = ["#edf0ff", "#edf0ff", "#d4d4e2", "#c0c0ce", "#9e9eac", "#edf0ff", "#adadbb", "#9e9eac"];
-const ROOF_FLAT = ["#e9e9e9", "#e9e9e9", "#d4d4d4", "#c0c0c0", "#9e9e9e", "#e9e9e9", "#adadad", "#9e9e9e"];
-const roofAt = (hex: string) => ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, hex, 80, COAST.wallClay];
-const roofColor = [
-	"match",
-	["get", "tone"],
-	0, roofAt(ROOF[0]),
-	1, roofAt(ROOF[1]),
-	2, roofAt(ROOF[2]),
-	3, roofAt(ROOF[3]),
-	4, roofAt(ROOF[4]),
-	5, roofAt(ROOF[5]),
-	6, roofAt(ROOF[6]),
-	7, roofAt(ROOF[7]),
-	roofAt(ROOF[0]),
+const ROOF_STOPS = [0, 0.294, 0.577, 0.76, 0.924, 1];
+const ROOF_HEX = ["#f0f8ff", "#e5ebf6", "#d4dae5", "#c4cad4", "#b4bac4", "#a1a6b1"];
+// The flat fill is unlit, so it takes the palette's own values without the light compensation:
+// the measured 93 down to 60.
+const ROOF_FLAT_HEX = ["#eff0f1", "#dedfe0", "#cacbcc", "#b6b7b8", "#a2a3a4", "#8f9091"];
+// A town's stucco is mostly light: warm white and cream hold the first 45% of the ramp, so the
+// sand, ochre and clay are a minority (as they are on the street) instead of an even spread.
+const WALL_STOPS = [0, 0.45, 0.72, 0.89, 1];
+const WALL_HEX = ["#f4ead7", "#e9d6b6", "#dcc39c", "#c9a170", "#b07f52"];
+const TERRACOTTA = { volume: "#dd7448", flat: "#c4643c" };
+
+const ramp = (value: any, stops: number[], hexes: string[]) => [
+	"interpolate",
+	["linear"],
+	["/", value, 255],
+	...stops.flatMap((at, index) => [at, hexes[index]]),
 ];
-const roofFlatColor = [
-	"match",
-	["get", "tone"],
-	0, roofAt(ROOF_FLAT[0]),
-	1, roofAt(ROOF_FLAT[1]),
-	2, roofAt(ROOF_FLAT[2]),
-	3, roofAt(ROOF_FLAT[3]),
-	4, roofAt(ROOF_FLAT[4]),
-	5, roofAt(ROOF_FLAT[5]),
-	6, roofAt(ROOF_FLAT[6]),
-	7, roofAt(ROOF_FLAT[7]),
-	roofAt(ROOF_FLAT[0]),
-];
+const roofColor = ["case", ["==", ["get", "roof"], 255], TERRACOTTA.volume, ramp(["get", "roof"], ROOF_STOPS, ROOF_HEX)];
+const roofFlatColor = ["case", ["==", ["get", "roof"], 255], TERRACOTTA.flat, ramp(["get", "roof"], ROOF_STOPS, ROOF_FLAT_HEX)];
+const wallColor = ramp(["get", "wall"], WALL_STOPS, WALL_HEX);
 
 const POI_COLORS = ["#d97757", "#b98a5e", "#8a6a9a", "#d9b36a", "#4f8f8a", "#7d8f5a", "#b05a5a", "#8a5a5a", "#6a7f9a", "#5f7f6a", "#7a7a7a", "#9a8a5a"];
 
@@ -312,6 +296,31 @@ function styleFor(payload: MapPayload, phone: boolean) {
 	const vegetationDark = ["in", ["get", "kind"], ["literal", ["forest", "wood", "scrub", "nature_reserve", "national_park", "wetland", "marsh", "swamp"]]];
 	const vegetationMid = ["in", ["get", "kind"], ["literal", ["grassland", "grass", "golf_course", "meadow", "garden"]]];
 	const vegetationPark = ["in", ["get", "kind"], ["literal", ["park", "recreation_ground"]]];
+	// The workspace draws volumes taller than measured, so a 5.6 m house is not a smear at the
+	// scale the camera settles on; it is an illustration of massing, never a figure, it is
+	// uniform (relative height is untouched), and it falls back to 1× by z17 where the true
+	// height reads on its own. The stage says so. `zoom` must be the input of a top-level
+	// interpolate, so the multiplier lives in each stop rather than wrapping the whole
+	// expression — and the roof cap is that same interpolation with its 0.25 m of eave added in
+	// each stop, so the cap sits exactly on the wall prism at every zoom.
+	const volumeHeight = [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		14, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 2.6],
+		15.5, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.9],
+		16.6, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.3],
+		17.4, ["max", ["coalesce", ["get", "height"], 6], 3],
+	];
+	const roofCapHeight = [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		14, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 2.6], 0.25],
+		15.5, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.9], 0.25],
+		16.6, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.3], 0.25],
+		17.4, ["+", ["max", ["coalesce", ["get", "height"], 6], 3], 0.25],
+	];
 	const style: any = {
 		version: 8,
 		name: "Atlas",
@@ -566,8 +575,8 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							// and a pixel of roof colour is what turns a pale built-up area into streets of
 							// houses. It hands over to the extrusion at 14.6; the extrusion is opaque and
 							// drawn after it, so the two never both paint a building at full strength.
-							// It carries the same measured palette (and the same height grade) as the
-							// volumes, so the handover never changes a house's roof.
+							// It carries the same per-house value ramp as the volumes — flat, so unlit —
+							// so the handover never changes a house's roof.
 							id: "buildings-flat",
 							type: "fill",
 							source: "heights",
@@ -590,42 +599,63 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						},
 					]
 				: []),
-			{
-				// The one 3D layer: volumes where the catalogue is read. In the workspace each one
-				// takes its own measured roof colour, graded to the wall clay with height, so the
-				// street is a street of houses rather than a field of white cubes, and it waits
-				// until the roofs are close enough to read.
-				id: "buildings",
-				type: "fill-extrusion",
-				source: "heights",
-				"source-layer": "buildings",
-				minzoom: coast ? 14.2 : 13.6,
-				paint: {
-					"fill-extrusion-color": coast
-						? roofColor
-						: ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
-					// The workspace draws volumes taller than measured, so a 5.6 m house is not a
-					// smear at the scale the camera settles on; it is an illustration of massing,
-					// never a figure, it is uniform (relative height is untouched), and it falls
-					// back to 1× by z17 where the true height reads on its own. The stage says so.
-					// `/` keeps the plain measured extrusion it was proved with.
-					// `zoom` must be the input of a top-level interpolate, so the multiplier lives
-					// in each stop rather than wrapping the whole expression.
-					"fill-extrusion-height": coast
-						? [
-								"interpolate",
-								["linear"],
-								["zoom"],
-								14, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 2.6],
-								15.5, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.9],
-								16.6, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.3],
-								17.4, ["max", ["coalesce", ["get", "height"], 6], 3],
-							]
-						: ["coalesce", ["get", "height"], 6],
-					"fill-extrusion-opacity": coast ? 0.94 : 0.92,
-					"fill-extrusion-vertical-gradient": true,
-				},
-			},
+			...(coast
+				? [
+						{
+							// The volume: the whole prism in the wall's own colour. MapLibre paints one
+							// colour per solid, so a wall cannot take a different colour from its roof
+							// inside one layer; this is the lower solid and the cap below is the upper.
+							// The wall is not graded to clay by height any more — that grade existed
+							// only because a wall had no colour of its own.
+							id: "buildings-wall",
+							type: "fill-extrusion",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 14.2,
+							paint: {
+								"fill-extrusion-color": wallColor,
+								"fill-extrusion-height": volumeHeight,
+								"fill-extrusion-opacity": 0.94,
+								"fill-extrusion-vertical-gradient": true,
+							},
+						},
+						{
+							// The roof cap: the same footprint, based at the wall's top, 0.25 m thick.
+							// Its top face is the roof and its 0.25 m side band is the eave, so a house
+							// reads as a wall with a roof rather than as one extruded block. Two
+							// extrusions of one source is the only way to give the two faces two
+							// colours in this engine; the cost is measured in the evidence.
+							id: "buildings",
+							type: "fill-extrusion",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 14.2,
+							paint: {
+								"fill-extrusion-color": roofColor,
+								"fill-extrusion-base": volumeHeight,
+								"fill-extrusion-height": roofCapHeight,
+								"fill-extrusion-opacity": 0.94,
+								"fill-extrusion-vertical-gradient": true,
+							},
+						},
+					]
+				: [
+						{
+							// The reading pages' single volume: a measured cream, graded with height, as
+							// proved; this round changed the workspace's town only.
+							id: "buildings",
+							type: "fill-extrusion",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 13.6,
+							paint: {
+								"fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
+								"fill-extrusion-height": ["coalesce", ["get", "height"], 6],
+								"fill-extrusion-opacity": 0.92,
+								"fill-extrusion-vertical-gradient": true,
+							},
+						},
+					]),
 			{
 				id: "places",
 				type: "symbol",
@@ -945,7 +975,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 	if (phone && payload.variant !== "coast") {
 		// The reading pages keep their flat still on a phone. The workspace does not: the
 		// neighbourhood is explored at close range on a phone too, so its measured volumes stay.
-		style.layers = style.layers.filter((layer: any) => layer.id !== "buildings" && layer.id !== "buildings-edge");
+		style.layers = style.layers.filter(
+			(layer: any) => layer.id !== "buildings" && layer.id !== "buildings-wall" && layer.id !== "buildings-edge",
+		);
 	}
 	return style;
 }

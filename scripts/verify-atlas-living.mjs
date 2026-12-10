@@ -249,16 +249,23 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	assert.equal(await page.evaluate(() => Boolean(window.__atlasMap?.raw === window.__atlasMap?.raw)), true, "journey: the same map");
 	assert.deepEqual(errors, [], "journey: no page errors");
 	// The art round's floor: the bake is the recorded asset, no screen-space shadow pass, the
-	// measured palette is inline on the volumes, and the credit names INEGI.
+	// measured roof/wall ramps are inline on the volumes, and the credit names INEGI.
 	const art = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
 		const style = map.getStyle();
 		const roof = JSON.stringify(style.layers.find((entry) => entry.id === "buildings-flat")?.paint?.["fill-color"] ?? null);
+		const wall = JSON.stringify(style.layers.find((entry) => entry.id === "buildings-wall")?.paint?.["fill-extrusion-color"] ?? null);
 		return {
 			baked: style.sources["baked-light"] ?? null,
 			layer: style.layers.find((entry) => entry.id === "baked-light") ?? null,
 			shadow: style.layers.some((entry) => entry.id === "buildings-shadow"),
-			palette: ["#e9e9e9", "#d4d4d4", "#c0c0c0", "#9e9e9e", "#adadad"].filter((hex) => roof.includes(hex)),
+			palette: {
+				perHouse: roof.includes('"roof"') && roof.includes('"interpolate"'),
+				stops: (roof.match(/#[0-9a-f]{6}/g) ?? []).length,
+				terracotta: roof.includes("#c4643c"),
+				wall: wall.includes('"wall"') && wall.includes("#c9a170"),
+				wallHeightGrade: wall.includes('"height"'),
+			},
 			grain: style.sources["canopy-grain"] ?? null,
 			grainLayer: style.layers.find((entry) => entry.id === "canopy-grain") ?? null,
 			credit: document.querySelector(".ca-map__attrib")?.textContent?.trim() ?? "",
@@ -268,7 +275,11 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	assert.ok(String(art.baked?.url ?? "").includes("a8a6f97f1fe5/baked-light.pmtiles"), "art: the bake is the recorded 35° asset");
 	assert.equal(art.layer?.minzoom, 14, "art: the baked layer is declared at the same floor");
 	assert.equal(art.shadow, false, "art: one shadow, not two");
-	assert.equal(art.palette.length, 5, "art: the measured roof values are inline");
+	assert.equal(art.palette.perHouse, true, "art: the roof colour is a per-house value ramp");
+	assert.ok(art.palette.stops >= 7, `art: the six measured roof stops and the terracotta case are inline (${art.palette.stops})`);
+	assert.equal(art.palette.terracotta, true, "art: the 0.4% terracotta tail has its own case");
+	assert.equal(art.palette.wall, true, "art: the wall is its own warm stucco ramp");
+	assert.equal(art.palette.wallHeightGrade, false, "art: the wall is not a height grade of the roof");
 	assert.equal(art.grain?.minzoom, 14, "art: the canopy grain covers the town zooms");
 	assert.equal(art.grainLayer?.source, "canopy-grain", "art: the canopy grain is an explicit layer");
 	assert.ok(art.credit.includes("INEGI"), "art: the map credit names INEGI");

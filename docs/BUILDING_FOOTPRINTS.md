@@ -84,15 +84,55 @@ The build scripts and the full report live outside the repository, in
 - `out2/REPORT.md` — query counts, per-town source mix, budgets
 - `out2/heights.csv` — audit table for every feature
 
+## Per-footprint roof and wall keys (2026-12-10)
+
+The style cannot hash a per-building key out of a tile: every feature `id` is 0 and the heights
+are quantised (most houses are exactly 2.9 m), so any runtime hash collides. Two integer
+properties are written into the archive instead, on every feature of the `buildings` layer:
+
+| Property | Range | Meaning |
+|---|---|---|
+| `roof` | 0-255 | this house's point on the measured roof ramp; **255 is the terracotta tail** |
+| `wall` | 0-255 | this house's point on the warm stucco wall ramp (independent seed) |
+
+Both come from a hash of the footprint's **own centroid in absolute lon/lat**, rounded to
+1e-6° (~0.11 m), with two seeds. `roof` is flat over 0-249 and the top 0.4% is 255: the measured
+share of genuinely orange roofs is 0.4% and 1/256 is 0.39%, so the tail is reserved rather than
+taken out of the ramp.
+
+The archive is not rebuilt: `roofwall.py` post-processes each MVT tile at the protobuf level and
+re-emits the geometry bytes, the feature order and `height`/`source`/`tone` unchanged, adding two
+tags plus their key/value entries. A footprint that a tile edge clips into two fragments has two
+different clipped centroids, and the same building is stored again at every zoom with a different
+simplification, so the key is taken per *building*: fragments are merged across the shared tile
+edge (their clip intervals, height, source and tone have to agree), the merged footprint's
+centroid is hashed once, and z12-z14 inherit the z15 footprint's value by bbox + height match.
+The check pass reopens the written archive and verifies every feature has both keys, the ramp is
+flat (χ² 267 on 249 dof over 389,554 z15 footprints), the 255 tail is 0.397%, no footprint has
+fragments with different values, feature count / geometry / `height` / `source` / `tone` are
+unchanged from the source, and `roof`/`wall` are uncorrelated (r = -0.003).
+
+```sh
+python3 roofwall.py --in out5/heights.pmtiles --out out6/heights.pmtiles
+python3 roofwall.py --check out5/heights.pmtiles out6/heights.pmtiles
+```
+
+The archive grew from 11.38 MB to 15.47 MB (two properties on every one of 742,950 tile
+features). `out5/` is untouched; the round that introduced the keys published `out6/` as the new
+set `85525619c70a`.
+
 The archive is a shared map asset, not a debt: replacing it changes the asset set hash, which
 must be regenerated and uploaded before the front that names it is released:
 
 ```sh
-ln -sfn /home/admin/costa-atlas-spikes/heights/out5/heights.pmtiles /home/admin/hp-atlas/.map-assets/heights.pmtiles
+ln -sfn /home/admin/costa-atlas-spikes/heights/out6/heights.pmtiles /home/admin/hp-atlas/.map-assets/heights.pmtiles
 node front/scripts/atlas-map/manifest.mjs --write --assets /home/admin/hp-atlas/.map-assets
-# upload the printed set to R2 bucket wh-atlas-map under /<hash>/
+sh /home/admin/costa-atlas-spikes/heights/upload_set.sh <hash> /home/admin/hp-atlas/.map-assets \
+  front/src/designs/atlas/map-assets.json     # put + read back + sha256 per file
 ```
 
-The set in production carries the roofs, the land-cover ground (`LAND_COVER.md`) and this
-archive: `a07d87a4219a`. Anything that changes the tiles changes that hash, so a page can never
-mix an old style with new heights or the reverse.
+`upload_set.sh` uploads every file of the set under `/atlas-map/<hash>/` with immutable caching
+and reads each one back to compare its sha256. It never rewrites an older prefix. The set in
+production is `a07d87a4219a` and is untouched; the round that added `roof`/`wall` published
+`85525619c70a` beside it. Anything that changes the tiles changes the set hash, so a page can
+never mix an old style with new heights or the reverse.

@@ -20,3 +20,6 @@ shots
 # Pre-rendered plate sets are served from the deployed asset root (R2), never committed:
 # a set under front/public would otherwise be copied into the front dist.
 front/public/atlas-plates/
+
+# Raw capture frames for the roof/wall round (large, local); the montages beside them are committed.
+docs/evidence/atlas-roofs-living/raw-*/

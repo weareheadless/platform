@@ -307,3 +307,32 @@ passes — L 91.3 / 83.5 / 77.1 / 66.2, |a*| 2.1-2.5, |b*| 1.4-2.7. With Look C'
 does not: white caps at L 80.7 (neutral) because a horizontal roof receives `sin 35°` instead of
 `sin 60°`, and a neutral white above L ~80 is not reachable at 35° without a hex brighter than
 255. The look keeps the 35° shadows; the shortfall is stated, not papered over.
+
+## 10. What shipped after the per-footprint key (2026-12-10)
+
+The limit in §1 and §4 — "the archive cannot hit 29/28/18/16/7 from eight unequal families, and
+terracotta stays 0" — is gone. The archive now carries a per-footprint `roof` value 0-255
+(`BUILDING_FOOTPRINTS.md`), drawn as a continuous ramp over `roof / 255` with six stops at the
+measured cumulative shares (0.294, 0.577, 0.760, 0.924, 1.0) and a separate `case` for
+`roof == 255`, which is the 0.4% terracotta tail. Walls are a second extrusion with their own
+warm stucco ramp over `wall`; no house has a wall the colour of its roof.
+
+| stop | position | hex on the volume | rendered top (measured) |
+|---|---|---|---|
+| white | 0 | `#f0f8ff` | L 84.6, b +3.2 |
+| pale | 0.294 | `#e5ebf6` | L 81.1, b +1.4 |
+| light | 0.577 | `#d4dae5` | L 76.3, b +1.2 |
+| mid | 0.760 | `#c4cad4` | L 71.6, b +1.3 |
+| dark | 0.924 | `#b4bac4` | L 65.6, b +1.3 |
+| shade | 1.0 | `#a1a6b1` | L 59.8, b -0.5 |
+
+Terracotta renders through `#dd7448` on the volume (≈ L 57, a +30, b +31) and `#c4643c` on the
+flat fill. Walls: `#f4ead7`, `#e9d6b6`, `#dcc39c`, `#c9a170`, `#b07f52` between 0 and 1, weighted
+so warm white and cream hold the first 45%.
+
+The rendered ceiling is still look C's: with the paint forced to `#ffffff` the top face measures
+L* 86.8 / b +6.5, so the ramp's top stop renders L 84.6 rather than the palette's 93. The 93-60
+span is what the **unlit** flat fill draws (it is not lit, so it takes the palette's own values).
+The hexes are cooler than the rendered result on purpose (renderings measured |a*| ≤ 0.5 and
+|b*| ≤ 3.2 at every stop). Acceptance on rendered pixels is in
+`docs/evidence/atlas-roofs-living/README.md`.
