@@ -483,13 +483,20 @@ function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Conne
 
 /** A write the model wanted to make, kept until the owner approves it. */
 export type HeldCall = {
-  tool: "content_create" | "content_update" | "content_publish" | "content_unpublish";
+  /**
+   * `publish_draft` is the hosted site's case: the turn already saved a new version in the CMS,
+   * and a publish is what would put it on the live site. The rest are a connected site's calls,
+   * which replay through its connector.
+   */
+  tool: "content_create" | "content_update" | "content_publish" | "content_unpublish" | "publish_draft";
   /** What the connector would be called with, exactly. */
   args: Record<string, unknown>;
   /** Strings on the page now and what they become: the sketch, derived from the item itself. */
   swaps: { find: string; replace: string; all?: boolean }[];
   /** The values those fields held when it was prepared; applying refuses if they have moved. */
   expect?: Record<string, unknown>;
+  /** One row per field the change would set, in the owner's words. */
+  edits?: { label: string; before: string; after: string }[];
 };
 
 /** The connector that serves this site. Throws when the site's connection is not usable. */

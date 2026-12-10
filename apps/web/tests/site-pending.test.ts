@@ -104,9 +104,17 @@ describe("a prepared change", () => {
 
   it("cannot be applied twice", async () => {
     const { applyPending, createPending } = await import("@/lib/site-pending");
-    const { database } = world("emdash");
-    const site = { id: "site-a", customer_id: "tenant-a", provider: "emdash" } as never;
-    const change = await createPending(database, site, "once", [posted], "owner");
+    const { database } = world();
+    const site = { id: "site-a", customer_id: "tenant-a", provider: "wix" } as never;
+    calls.made.length = 0;
+    // Prepared from the value the site holds now, so the first approval goes through.
+    const change = await createPending(
+      database,
+      site,
+      "once",
+      [{ ...posted, expect: { en: "As changed later" } }],
+      "owner",
+    );
     await applyPending(database, site, change.id, "owner");
     await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/nothing to approve/i);
   });

@@ -61,6 +61,9 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       for (const [field, after] of Object.entries(data)) {
         edits.push({ label: `${collection} · new item · ${field}`, before: "", after: text(after) });
       }
+    } else if (call.tool === "publish_draft") {
+      // A site we host: the draft already holds the change, so it is listed as the words it sets.
+      edits.push(...(call.edits ?? [{ label: collection, before: "the page as it is now", after: "the page with your change" }]));
     } else {
       edits.push({
         label: collection,

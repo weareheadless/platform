@@ -34,6 +34,39 @@ async function readEntry(site: SiteRow, key: SigningJwk, collection: string, id:
   return got.item ?? (got as unknown as Entry);
 }
 
+/** An entry as the CMS holds it: the words the site serves now, and the draft waiting behind them. */
+export type EntryView = {
+  /** What the live site shows (null when this item has never been published). */
+  live: Record<string, unknown> | null;
+  /** The version a publish would put live. */
+  draft: Record<string, unknown> | null;
+  liveRevision: string | null;
+  draftRevision: string | null;
+  title: string | null;
+};
+
+export async function readEntryView(site: SiteRow, collection: string, id: string): Promise<EntryView> {
+  const key = await jwk();
+  const got = await siteApi<{ item?: Entry & { data?: Record<string, unknown> | null; liveData?: Record<string, unknown> | null; title?: string | null } }>(
+    site.id,
+    key,
+    path(collection, id),
+  );
+  const item = (got.item ?? got) as Entry & { data?: Record<string, unknown> | null; liveData?: Record<string, unknown> | null; title?: string | null };
+  /* EmDash sends liveData only while a draft is pending; otherwise data is the live version and
+     there is nothing waiting to publish. */
+  const draft = item.data ?? null;
+  const live = item.status === "published" ? (item.liveData ?? (item.draftRevisionId ? null : draft)) : null;
+  const name = (draft?.title ?? item.title) as unknown;
+  return {
+    live,
+    draft,
+    liveRevision: item.liveRevisionId ?? null,
+    draftRevision: item.draftRevisionId ?? null,
+    title: typeof name === "string" ? name : null,
+  };
+}
+
 async function record(database: D1Database, site: SiteRow, event: Omit<PublishEvent, "id" | "created_at"> & { live_after: string | null }) {
   const id = crypto.randomUUID();
   await database

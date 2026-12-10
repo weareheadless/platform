@@ -44,7 +44,7 @@ function parse(value: string | null): Record<string, unknown> | null {
 }
 
 /** The first sentence of a reply, trimmed: the change in the words the owner already read. */
-function firstSentence(body: string): string {
+export function firstSentence(body: string): string {
   const line = body.replace(/\s+/g, " ").trim();
   const end = line.search(/(?<!\.)\.(\s|$)/);
   const text = end > 20 ? line.slice(0, end + 1) : line;

@@ -7,6 +7,7 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { applyPending, readPending, withdrawPending } from "@/lib/site-pending";
 import { readSiteForCustomer } from "@/lib/sites";
+import { takeSnapshot } from "@/lib/snapshots";
 
 /**
  * The owner's approval, and only the owner's: a change prepared on a connected site is applied
@@ -34,9 +35,17 @@ export async function approvePendingAction(customerId: string, siteId: string, c
 
   const change = await readPending(database, changeId);
   try {
+    /* A site we host is undone by restoring the whole site as it was just before this publish,
+       so the state it replaces is saved first; a connected site's writes are the undo record. */
+    const snapshotId =
+      site.provider === "emdash"
+        ? await takeSnapshot(database, site, `Before: ${change?.message ?? "an approved change"}`, session.sub)
+            .then((saved) => saved.snapshotId)
+            .catch(() => null)
+        : null;
     const { writes } = await applyPending(database, site, changeId, session.sub);
     await database
-      .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at, undo_writes) VALUES (?1, ?2, 'assistant', ?3, ?4, ?5, ?6)")
+      .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at, undo_writes, snapshot_id) VALUES (?1, ?2, 'assistant', ?3, ?4, ?5, ?6, ?7)")
       .bind(
         crypto.randomUUID(),
         site.id,
@@ -44,6 +53,7 @@ export async function approvePendingAction(customerId: string, siteId: string, c
         "webmaster",
         new Date().toISOString(),
         writes.length ? JSON.stringify(writes) : null,
+        snapshotId,
       )
       .run();
   } catch (error) {

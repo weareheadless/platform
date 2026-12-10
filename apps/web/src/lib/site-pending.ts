@@ -15,6 +15,7 @@ import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { connectorFor, type HeldCall } from "./site-connector";
 import { wixConnection, wixGet } from "./connectors/wix-headless";
+import { discardDraft, publishEntry, readEntryView } from "./site-publish";
 import type { PreviewPatch } from "./code-preview";
 import type { SiteRow } from "./sites";
 
@@ -60,7 +61,10 @@ export function describeCalls(calls: HeldCall[]): string {
   const parts: string[] = [];
   for (const call of calls) {
     const collection = String(call.args.collection ?? "");
-    if (call.tool === "content_update") {
+    if (call.tool === "publish_draft") {
+      const title = String(call.args.title ?? "");
+      parts.push(title ? `The new version of ${title}` : `The new version of ${collection}`);
+    } else if (call.tool === "content_update") {
       const data = (call.args.data ?? {}) as Record<string, unknown>;
       const expect = call.expect ?? {};
       const fields = Object.keys(data);
@@ -90,6 +94,209 @@ export function describeCalls(calls: HeldCall[]): string {
 export function pendingSketch(change: PendingChange): PreviewPatch | null {
   const html = change.calls.flatMap((call) => call.swaps ?? []).slice(0, 12);
   return html.length ? { html } : null;
+}
+
+// --- A site we host: the draft is the change, the publish is the approval -------------------
+//
+// Here the assistant's edits already sit in the CMS as a draft — the site serves the published
+// revision, so nothing is live until it is published. The turn used to publish every entry it
+// touched the moment it finished, which is the owner's word going live without her seeing it.
+// A publish is now recorded as the change, and pressing Approve is what publishes it.
+
+/** An entry as the CMS holds it. Injected so a test can hold a change without a live site. */
+export type DraftView = {
+  /** What the live site serves now (null when this item has never been published). */
+  live: Record<string, unknown> | null;
+  /** The version a publish would put live. */
+  draft: Record<string, unknown> | null;
+  liveRevision: string | null;
+  draftRevision: string | null;
+  title: string | null;
+};
+
+export type DraftGateway = {
+  view(database: D1Database, site: SiteRow, collection: string, id: string): Promise<DraftView>;
+  publish(database: D1Database, site: SiteRow, collection: string, id: string, title: string, author: string): Promise<unknown>;
+  discard(database: D1Database, site: SiteRow, collection: string, id: string, title: string, author: string): Promise<unknown>;
+};
+
+export const defaultDraftGateway: DraftGateway = {
+  view: (_database, site, collection, id) => readEntryView(site, collection, id),
+  publish: (database, site, collection, id, title, author) => publishEntry(database, site, collection, id, title, author),
+  discard: (database, site, collection, id, title, author) => discardDraft(database, site, collection, id, title, author),
+};
+
+/** Keys that say where an entry is, never what it says. */
+const NOT_WORDS = /^_|^(id|slug|status|createdAt|updatedAt|publishedAt|publishedBy|author|revision)$/;
+
+/** Every string in an entry, by the path that reaches it. */
+function words(value: unknown, at = "", out = new Map<string, string>()): Map<string, string> {
+  if (typeof value === "string") {
+    out.set(at, value);
+    return out;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((child, index) => words(child, `${at}[${index}]`, out));
+    return out;
+  }
+  if (value && typeof value === "object") {
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (NOT_WORDS.test(key)) continue;
+      words(child, at ? `${at}.${key}` : key, out);
+    }
+  }
+  return out;
+}
+
+const leaf = (at: string): string => {
+  const last = at.split(".").at(-1) ?? at;
+  return last.replace(/\[\d+\]$/, "").replace(/_\d+$/, "");
+};
+
+const short = (text: string, cap = 140): string => (text.length > cap ? `${text.slice(0, cap - 1)}…` : text);
+
+/** Whether a string is worth substituting in a page: words a visitor reads, not a URL or a date. */
+function substitutable(text: string): boolean {
+  return text.trim().length >= 6 && !/^(https?:|\/|#|data:|mailto:)/i.test(text) && !/^\d{4}-\d{2}-\d{2}/.test(text);
+}
+
+/**
+ * What the owner would see: the words the live page shows now and what the draft says instead.
+ * The sketch is a substitution on the page the site serves today, so only words that are both on
+ * that page and changed are drawn; everything else is listed underneath.
+ */
+export function draftEdits(view: DraftView): {
+  swaps: HeldCall["swaps"];
+  edits: NonNullable<HeldCall["edits"]>;
+} {
+  const now = words(view.live);
+  const next = words(view.draft);
+  const edits: NonNullable<HeldCall["edits"]> = [];
+  /* The same words going to two different values would draw a guess: substituting one of them
+     everywhere would put the wrong words in the other place too. So a find is only drawn when
+     every place it occurs goes to the same replacement. */
+  const targets = new Map<string, Set<string>>();
+  for (const [at, before] of now) {
+    const after = next.get(at);
+    if (typeof after !== "string" || after === before) continue;
+    edits.push({ label: leaf(at), before: short(before), after: short(after) });
+    if (!substitutable(before)) continue;
+    const seen = targets.get(before) ?? new Set<string>();
+    seen.add(after);
+    targets.set(before, seen);
+  }
+  const swaps: HeldCall["swaps"] = [...targets]
+    .filter(([, replacements]) => replacements.size === 1)
+    .slice(0, 12)
+    .map(([find, replacements]) => ({ find, replace: [...replacements][0]!, all: true }));
+  if (!edits.length) {
+    edits.push({
+      label: String(view.title ?? "the page"),
+      before: view.live ? "the page as it is now" : "not on the site",
+      after: view.draft ? "the page with your change" : "removed",
+    });
+  }
+  return { swaps, edits: edits.slice(0, 8) };
+}
+
+/**
+ * Hold this turn's drafts as one change for the owner.
+ *
+ * Every entry the turn touched is a draft waiting to be published. Nothing is sent to the live
+ * site: the record names the entry, what it would change, and the two revisions it was prepared
+ * from, so approving it publishes exactly that version and refuses if either has moved.
+ */
+export async function holdDrafts(
+  database: D1Database,
+  site: SiteRow,
+  entries: { collection: string; id: string }[],
+  author: string | null,
+  message: string | null = null,
+  gateway: DraftGateway = defaultDraftGateway,
+): Promise<PendingChange | null> {
+  const calls: HeldCall[] = [];
+  for (const entry of entries) {
+    let view: DraftView;
+    try {
+      view = await gateway.view(database, site, entry.collection, entry.id);
+    } catch (error) {
+      /* The draft exists whether or not it can be read right now. Record the publish without a
+         check rather than publish it to the live site without the owner: that is the rule. */
+      console.warn(`[pending] ${site.id} could not read ${entry.collection}/${entry.id}`, error);
+      calls.push({
+        tool: "publish_draft",
+        args: { collection: entry.collection, id: entry.id, title: entry.id },
+        swaps: [],
+      });
+      continue;
+    }
+    // No draft, or a draft already published: there is nothing here to approve.
+    if (!view.draftRevision || view.draftRevision === view.liveRevision) continue;
+    const title = view.title ?? entry.id;
+    const { swaps, edits } = draftEdits(view);
+    calls.push({
+      tool: "publish_draft",
+      args: { collection: entry.collection, id: entry.id, title },
+      swaps,
+      edits,
+      expect: { live_revision: view.liveRevision, draft_revision: view.draftRevision },
+    });
+  }
+  if (!calls.length) return null;
+  return createPending(database, site, message ?? describeCalls(calls), calls, author);
+}
+
+/** The owner approved a held change on a site we host: publish exactly the versions she was shown. */
+export async function applyDrafts(
+  database: D1Database,
+  site: SiteRow,
+  change: PendingChange,
+  author: string,
+  gateway: DraftGateway = defaultDraftGateway,
+): Promise<{ writes: string[] }> {
+  for (const call of change.calls) {
+    if (call.tool !== "publish_draft") throw new Error("This change cannot be applied to a site we host");
+    const expect = call.expect;
+    if (!expect) continue;
+    const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
+    if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
+      await setStatus(database, change.id, "stale");
+      throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+    }
+  }
+  for (const call of change.calls) {
+    await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+  }
+  await setStatus(database, change.id, "applied", true);
+  return { writes: [] };
+}
+
+/**
+ * The owner said no. The draft it was prepared from is discarded too, but only while it is still
+ * that draft: if a later turn has built on it, throwing it away would destroy work she has not
+ * seen either.
+ */
+export async function discardDrafts(
+  database: D1Database,
+  site: SiteRow,
+  change: PendingChange,
+  author: string,
+  gateway: DraftGateway = defaultDraftGateway,
+): Promise<void> {
+  for (const call of change.calls) {
+    if (call.tool !== "publish_draft") continue;
+    const expect = call.expect;
+    const title = String(call.args.title ?? "");
+    const collection = String(call.args.collection);
+    const id = String(call.args.id);
+    try {
+      const view = await gateway.view(database, site, collection, id);
+      if (!expect || view.draftRevision !== expect.draft_revision || view.draftRevision === view.liveRevision) continue;
+      await gateway.discard(database, site, collection, id, title, author);
+    } catch (error) {
+      console.warn(`[pending] ${site.id} could not discard the draft of ${collection}/${id}`, error);
+    }
+  }
 }
 
 /**
@@ -151,10 +358,16 @@ export async function applyPending(
   site: SiteRow,
   id: string,
   author: string,
+  /** Where a hosted site's drafts are read and published; a test passes its own. */
+  drafts: DraftGateway = defaultDraftGateway,
 ): Promise<{ writes: string[] }> {
   const change = await readPending(database, id);
   if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
   if (change.status !== "pending") throw new Error(`That change is ${change.status}, so there is nothing to approve`);
+
+  // A site we host: the turn saved a draft and the publish is what the owner is approving, so
+  // approving it publishes exactly the version she was shown.
+  if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts);
 
   const connection = site.provider === "wix" ? await wixConnection(database, site.id) : null;
   for (const call of change.calls) {
@@ -182,11 +395,20 @@ export async function applyPending(
   return { writes };
 }
 
-/** Nothing was sent to the provider, so withdrawing is only a status. */
-export async function withdrawPending(database: D1Database, site: SiteRow, id: string): Promise<void> {
+/**
+ * The owner said no. A connected site's change never reached the provider, so withdrawing is only
+ * a status; a site we host already holds the draft, and that is thrown away too.
+ */
+export async function withdrawPending(
+  database: D1Database,
+  site: SiteRow,
+  id: string,
+  drafts: DraftGateway = defaultDraftGateway,
+): Promise<void> {
   const change = await readPending(database, id);
   if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
   if (change.status !== "pending") return;
+  if (site.provider !== "wix") await discardDrafts(database, site, change, change.author ?? "webmaster", drafts);
   await setStatus(database, id, "withdrawn");
 }
 

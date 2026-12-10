@@ -23,7 +23,8 @@ import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
-import { createPending, describeCalls } from "./site-pending";
+import { createPending, describeCalls, holdDrafts } from "./site-pending";
+import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
 import { mcp } from "./site-mcp";
 import { takeSnapshot } from "./snapshots";
@@ -1056,7 +1057,18 @@ async function afterResponse(work: Promise<unknown>): Promise<void> {
   }
 }
 
-async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, reply: string, author: string, snapshot: Promise<string | null>, askedId: string | null = null) {
+async function finishTurn(
+  database: D1Database,
+  site: SiteRow,
+  jwk: SigningJwk,
+  turn: Turn,
+  reply: string,
+  author: string,
+  snapshot: Promise<string | null>,
+  askedId: string | null = null,
+  /** A site we host: the turn's drafts are held for the owner instead of published. */
+  hold = false,
+) {
   // The reply must be stored even if publishing or the snapshot fails: a stored user message
   // with no answer is the one thing that leaves the chat stuck. So it is saved first, without
   // the cards, and updated with them once putting this turn's changes live worked. Every step
@@ -1073,12 +1085,24 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
       return null;
     });
     const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
-    for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
-    await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
+    /* A site we host serves its published revision, and a turn writes drafts. Publishing them
+       here is what put the owner's change live before she had seen it, so on an ordinary turn
+       they are held instead: the page shows the new words, and approving is the publish.
+       A first build still publishes as it goes — there the owner is watching the site appear. */
+    const held = hold && site.provider === "emdash" && entries.length
+      ? await holdDrafts(database, site, entries, author, firstSentence(reply) || null).catch((error) => {
+          console.error(`[webmaster] ${site.id} could not hold this turn's change`, error);
+          return null;
+        })
+      : null;
+    if (!held) {
+      for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
+      await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
+    }
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
-    const changed = entries.length
+    const changed = entries.length && !held
       ? await withTimeout(
           Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
           SITE_CALL_MS,
@@ -1105,24 +1129,26 @@ async function finishTurn(database: D1Database, site: SiteRow, jwk: SigningJwk, 
         : [],
     );
     const cards = [...changed, ...proposed];
-    // A content write is held, not made: the row is what the preview page reads, and the card is
+    // A change is held, not made live: the row is what the preview page reads, and the card is
     // how the owner finds it. Nothing about it is live, so no Undo is offered yet.
-    if (turn.holds.length) {
-      const pending = await createPending(database, site, describeCalls(turn.holds), turn.holds, author).catch((error) => {
-        console.error(`[webmaster] ${site.id} pending`, error);
-        return null;
+    const pending =
+      held ??
+      (turn.holds.length
+        ? await createPending(database, site, firstSentence(reply) || describeCalls(turn.holds), turn.holds, author).catch((error) => {
+            console.error(`[webmaster] ${site.id} pending`, error);
+            return null;
+          })
+        : null);
+    if (pending) {
+      cards.push({
+        collection: "content",
+        id: pending.id,
+        title: pending.message,
+        previewUrl: `/c/${site.customer_id}/preview/${pending.id}`,
+        status: "awaiting approval",
+        href: `/c/${site.customer_id}/preview/${pending.id}`,
+        kind: "pending" as const,
       });
-      if (pending) {
-        cards.push({
-          collection: "content",
-          id: pending.id,
-          title: pending.message,
-          previewUrl: `/c/${site.customer_id}/preview/${pending.id}`,
-          status: "awaiting approval",
-          href: `/c/${site.customer_id}/preview/${pending.id}`,
-          kind: "pending" as const,
-        });
-      }
     }
     // What this turn wrote on a connected site, in order: Undo puts exactly these back. It is
     // kept even when the turn produced no card, because a publish is a change too.
@@ -1195,7 +1221,7 @@ async function answerTurn(
   try {
     const deadline = started + budget;
     const { turn, jwk, reply, author, snapshot } = await run(deadline, asked);
-    await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked.id);
+    await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked.id, true);
   } catch (error) {
     console.error(`[webmaster] ${site.id} turn`, error);
     // Changes already put live stay, so the message says what the site is now rather than
@@ -1244,7 +1270,13 @@ Changing one thing on a page:
 
 A page the owner cannot find is not done:
 - When you make a page, put it where a visitor reaches it: the menu at the top of the site (menu_list shows the menus; menu_get one, then menu_set_items with its whole list back plus one item for the new page, labelled with the page's title) or a link from a page that leads there. Send every existing item back exactly as it is, in the same order: you are adding one item, not rewriting the menu.
+
 - Say in your answer where you linked it.`;
+
+/** Said on an ordinary turn of a site we host: its changes wait for the owner's approval. */
+const HOLD_NOTE = `
+
+What you change now does not go on the live site when you finish. It is saved as a new version and held for the owner: the page next to this chat already shows it with her words changed, and it goes live when she approves it. So in one or two sentences say what you changed and that it is ready for her to look at. Never say it is done or live, and never tell her to publish: the approval is one button on the change beside the chat.`;
 
 /**
  * The site as it is, read in code before the model's first round.
@@ -1307,10 +1339,13 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
   // Only what a page is called and where it lives: its blocks (with the "_key" an edit needs) are
   // one content_get away, and putting every page's whole content in the prompt costs far more
   // than it saves.
-  const pages = ((list.items ?? []) as { id: string; slug?: string; data?: { title?: string } }[]).map((page) => ({
+  /* A draft is what the owner has not approved: the site as it is now is what is live. */
+  const pages = (
+    (list.items ?? []) as { id: string; slug?: string; data?: { title?: string }; liveData?: { title?: string } | null }[]
+  ).map((page) => ({
     id: page.id,
     slug: page.slug,
-    title: page.data?.title,
+    title: (page.liveData ?? page.data)?.title,
   }));
   const menus = await Promise.all(
     ((menuList ?? []) as { name: string }[]).map((menu) => json("menu_get", { name: menu.name }).catch(() => null)),
@@ -1403,7 +1438,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
           CONTENT_JOB_ROUTING_RULE +
           recordMemory(profile) +
           (dashboard ? `\n\n${dashboard}` : "") +
-          (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING : `\n\n${turn.connector.note}`) +
+          (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING + HOLD_NOTE : `\n\n${turn.connector.note}`) +
           (siteNow ? `\n\n${siteNow}` : ""),
       },
       ...history.map((m) => ({

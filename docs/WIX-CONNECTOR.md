@@ -582,6 +582,18 @@ named, and each entry lists before -> after. `/c/<customer>/site/<site>/history`
 reversal writes its own ledger rows and the chat gets a message whose undo point is that reversal,
 so a rollback can be rolled back.
 
+**The approval is one behaviour, for both kinds of site (2026-12-09).** A site we host serves its
+published revision and a turn writes drafts, so publishing at the end of the turn is what put the
+owner's change live before she had seen it. A turn now holds those drafts instead: `holdDrafts`
+reads the entry (the live words and the draft's), records a `publish_draft` call with the
+substitutions that draw it, and the two revisions it was prepared from. The same page shows it and
+the same **Approve and put it live** publishes exactly that version; if either revision moved since
+it was prepared the approval refuses and sends nothing. Discarding throws the draft away too, but
+only while it is still the draft the change was prepared from — a later turn may have built on it.
+The chat's Undo for a hosted site is the whole-site snapshot saved just before the publish. A first
+build still publishes as it goes: there the owner is watching the site appear. This is
+`lib/site-pending.ts`, `holdDrafts`/`applyDrafts`/`discardDrafts`, with tests in `site-drafts`.
+
 ## Sources
 
 Wix documentation (read 2026-12-08; `.md` variants of the same URLs):
