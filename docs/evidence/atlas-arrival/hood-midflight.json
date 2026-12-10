@@ -1,0 +1,113 @@
+{
+  "name": "hood-midflight",
+  "frames": [
+    {
+      "frame": 0,
+      "elapsed": 1984,
+      "file": "hood-midflight-00.png",
+      "map": true,
+      "ms": 5283,
+      "zoom": 13.92,
+      "pitch": 50.6,
+      "bearing": 0,
+      "center": [
+        -87.46428,
+        20.19735
+      ],
+      "volumes": 0,
+      "descending": true,
+      "hood": null
+    },
+    {
+      "frame": 1,
+      "elapsed": 5313,
+      "file": "hood-midflight-01.png",
+      "map": true,
+      "ms": 7427,
+      "zoom": 14.09,
+      "pitch": 51.5,
+      "bearing": -28.1,
+      "center": [
+        -87.45811,
+        20.18944
+      ],
+      "volumes": 0,
+      "descending": true,
+      "hood": null
+    },
+    {
+      "frame": 2,
+      "elapsed": 15638,
+      "file": "hood-midflight-02.png",
+      "map": true,
+      "ms": 16619,
+      "zoom": 15.2,
+      "pitch": 54,
+      "bearing": 0,
+      "center": [
+        -87.46195,
+        20.19861
+      ],
+      "volumes": 8041,
+      "descending": false,
+      "hood": "aldea zama"
+    },
+    {
+      "frame": 3,
+      "elapsed": 17422,
+      "file": "hood-midflight-03.png",
+      "map": true,
+      "ms": 21431,
+      "zoom": 15.2,
+      "pitch": 54,
+      "bearing": 0,
+      "center": [
+        -87.46195,
+        20.19861
+      ],
+      "volumes": 18001,
+      "descending": false,
+      "hood": "aldea zama"
+    }
+  ],
+  "errors": [],
+  "settled": {
+    "map": true,
+    "ms": 22230,
+    "zoom": 15.2,
+    "pitch": 54,
+    "bearing": 0,
+    "center": [
+      -87.46195,
+      20.19861
+    ],
+    "volumes": 18001,
+    "descending": false
+  },
+  "settleMark": 13021.300000190735,
+  "marks": {
+    "atlas:city-feedback": 901,
+    "atlas:city-intent": 901,
+    "atlas:overview-transition-start": 901,
+    "atlas:fragment-request": 906,
+    "atlas:workspace-module": 988,
+    "atlas:map-client-module": 995,
+    "atlas:engine-start": 995,
+    "atlas:engine-loaded": 1109,
+    "atlas:fragment-response": 2559,
+    "atlas:fragment-body": 2568,
+    "atlas:fragment-parsed": 2586,
+    "atlas:fragment-styled": 2588,
+    "atlas:fragment-appended": 2591,
+    "atlas:fragment-init": 2616,
+    "atlas:map-created": 2680,
+    "atlas:tiles-requested": 2712,
+    "atlas:style-loaded": 2727,
+    "atlas:tiles-loaded": 2802,
+    "atlas:tile-first": 2883,
+    "atlas:geography-painted": 3208,
+    "atlas:handover": 3297,
+    "atlas:descent-start": 3297,
+    "atlas:city-settled": 13021
+  }
+}

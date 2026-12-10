@@ -1,0 +1,131 @@
+{
+  "name": "wheel-midflight",
+  "frames": [
+    {
+      "frame": 0,
+      "elapsed": 1223,
+      "file": "wheel-midflight-00.png",
+      "map": true,
+      "ms": 4750,
+      "zoom": 13.05,
+      "pitch": 41.4,
+      "bearing": 0,
+      "center": [
+        -87.47801,
+        20.25586
+      ],
+      "volumes": 0,
+      "descending": true,
+      "hood": null
+    },
+    {
+      "frame": 1,
+      "elapsed": 4080,
+      "file": "wheel-midflight-01.png",
+      "map": true,
+      "ms": 6173,
+      "zoom": 14.05,
+      "pitch": 51.8,
+      "bearing": -11.3,
+      "center": [
+        -87.46165,
+        20.18862
+      ],
+      "volumes": 0,
+      "descending": true,
+      "hood": null
+    },
+    {
+      "frame": 2,
+      "elapsed": 9332,
+      "file": "wheel-midflight-02.png",
+      "map": true,
+      "ms": 10712,
+      "zoom": 14.49,
+      "pitch": 53.7,
+      "bearing": -19.4,
+      "center": [
+        -87.45199,
+        20.19587
+      ],
+      "volumes": 9579,
+      "descending": true,
+      "hood": null
+    },
+    {
+      "frame": 3,
+      "elapsed": 12114,
+      "file": "wheel-midflight-03.png",
+      "map": true,
+      "ms": 14651,
+      "zoom": 14.27,
+      "pitch": 54,
+      "bearing": 0,
+      "center": [
+        -87.4532,
+        20.20005
+      ],
+      "volumes": 9105,
+      "descending": false,
+      "hood": null
+    },
+    {
+      "frame": 4,
+      "elapsed": 13043,
+      "file": "wheel-midflight-04.png",
+      "map": true,
+      "ms": 16861,
+      "zoom": 14.27,
+      "pitch": 54,
+      "bearing": 0,
+      "center": [
+        -87.4532,
+        20.20005
+      ],
+      "volumes": 9105,
+      "descending": false,
+      "hood": null
+    }
+  ],
+  "errors": [],
+  "settled": {
+    "map": true,
+    "ms": 17490,
+    "zoom": 14.27,
+    "pitch": 54,
+    "bearing": 0,
+    "center": [
+      -87.4532,
+      20.20005
+    ],
+    "volumes": 9105,
+    "descending": false
+  },
+  "settleMark": 10951.400000572205,
+  "marks": {
+    "atlas:city-feedback": 1350,
+    "atlas:city-intent": 1350,
+    "atlas:overview-transition-start": 1350,
+    "atlas:fragment-request": 1352,
+    "atlas:workspace-module": 1406,
+    "atlas:map-client-module": 1421,
+    "atlas:engine-start": 1421,
+    "atlas:engine-loaded": 1548,
+    "atlas:fragment-response": 2472,
+    "atlas:fragment-body": 2483,
+    "atlas:fragment-parsed": 2502,
+    "atlas:fragment-styled": 2505,
+    "atlas:fragment-appended": 2508,
+    "atlas:fragment-init": 2534,
+    "atlas:map-created": 2599,
+    "atlas:tiles-requested": 2640,
+    "atlas:style-loaded": 2658,
+    "atlas:tiles-loaded": 2762,
+    "atlas:tile-first": 2778,
+    "atlas:geography-painted": 3124,
+    "atlas:handover": 3278,
+    "atlas:descent-start": 3279,
+    "atlas:city-settled": 10951,
+    "atlas:arrival-cut-settled": 10952
+  }
+}
