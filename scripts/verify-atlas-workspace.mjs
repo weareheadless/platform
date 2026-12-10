@@ -21,10 +21,27 @@ const ok = (label) => {
 	console.log(`ok   ${label}`);
 };
 
+// A settled camera is both: MapLibre is not in an ease, and the journey is not walking the
+// path. The journey writes the camera with `jumpTo` per frame, so `isMoving()` alone is true
+// of a camera that is moving through the neighbourhood.
 const live = async (page) => {
-	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving(), null, { timeout: 60000 });
+	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 60000 });
 	await page.waitForTimeout(400);
 };
+const pins = (page) =>
+	page.evaluate(() =>
+		[...document.querySelectorAll("[data-pin]")].map((node) => ({
+			slug: node.dataset.pin,
+			active: node.classList.contains("cw__pin--active"),
+			label: node.querySelector(".cw__pin__label")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+			shown: node.querySelector(".cw__pin__label")?.classList.contains("is-shown") ?? false,
+			scale: (() => {
+				const match = /scale\(([\d.]+)\)/.exec(node.querySelector(".cw__pin__marker")?.style.transform ?? "");
+				return match ? Number(match[1]) : 0;
+			})(),
+			shadow: Number(node.querySelector(".cw__pin__shadow")?.style.opacity ?? 0),
+		})),
+	);
 const open = async (context, path) => {
 	const page = await context.newPage();
 	const errors = [];
@@ -229,13 +246,18 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	});
 	assert.ok(mapBefore);
 	const beforeHome = await camera(page);
+	const beforeProgress = await page.evaluate(() => window.__atlasMap.progress());
 	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
 	await page.waitForTimeout(220);
 	const homeMid = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
 		return {
 			moving: map.isMoving(),
-			grow: Number(map.getPaintProperty("listing-grow", "circle-radius")),
+			travelling: window.__atlasMap.travelling(),
+			progress: window.__atlasMap.progress(),
+			zoom: +map.getZoom().toFixed(3),
+			// The map's own paint never animates for a selection any more: the rise is the pin.
+			grow: Number(map.getPaintProperty("listing-grow", "circle-opacity")),
 			ripple: Number(map.getPaintProperty("listing-ripple", "circle-opacity")),
 			reading: document.querySelector(".cw__context").classList.contains("is-open"),
 		};
@@ -249,14 +271,37 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.ok((await page.locator("[data-facts] > div").count()) >= 3, `${locale}: the record carries its facts`);
 	assert.equal(await page.evaluate(() => window.__atlasMap.raw === window.__probeMap && document.querySelector(".maplibregl-canvas") === window.__probeCanvas), true, `${locale}: one map across the selection`);
 	const homeCamera = await camera(page);
-	assert.ok(homeCamera.zoom >= 16 && homeCamera.pitch >= 52, `${locale}: the camera travels and settles close (z ${homeCamera.zoom}, pitch ${homeCamera.pitch})`);
-	assert.equal(homeMid.moving, true, `${locale}: the home selection visibly travels`);
+	assert.ok(homeCamera.zoom >= 16 && homeCamera.pitch >= 52, `${locale}: the camera arrives at the home framing (z ${homeCamera.zoom}, pitch ${homeCamera.pitch})`);
+	assert.equal(homeMid.travelling, true, `${locale}: the home selection visibly travels`);
+	// The journey walks the path: 220 ms in, the camera has moved but has not arrived.
+	assert.ok(homeMid.progress > beforeProgress && homeMid.progress !== Math.round(homeMid.progress), `${locale}: the camera is between two homes, not snapped to one (${beforeProgress} → ${homeMid.progress.toFixed(2)})`);
+	assert.ok(Math.abs(homeMid.zoom - homeCamera.zoom) > 0.02, `${locale}: the zoom is still moving (${homeMid.zoom} vs ${homeCamera.zoom})`);
 	assert.ok(Math.abs(homeCamera.zoom - beforeHome.zoom) >= 0.4, `${locale}: the home camera settles deeper (${beforeHome.zoom} → ${homeCamera.zoom})`);
 	assert.equal(homeMid.reading, true, `${locale}: the record opens during the travel, not after a second click`);
-	assert.ok(homeMid.grow >= 8 && homeMid.ripple > 0, `${locale}: the selected pin grows and ripples (${homeMid.grow.toFixed(1)}px, ${homeMid.ripple.toFixed(2)})`);
+	assert.equal(homeMid.grow, 0, `${locale}: no map-side pin animation is started (paint stays at rest)`);
+	assert.equal(homeMid.ripple, 0, `${locale}: and no paint ripple`);
+	const resting = await pins(page);
+	assert.equal(resting.length, 1, `${locale}: one pin stands at the current home (${resting.map((pin) => pin.slug).join(", ")})`);
+	assert.equal(resting[0].slug, slug, `${locale}: and it is the selected home`);
+	assert.equal(resting[0].active && resting[0].shown, true, `${locale}: the coral pin carries its name and price`);
+	assert.ok(resting[0].label.length > 4 && /\$/.test(resting[0].label), `${locale}: the pin states both (${resting[0].label})`);
+	assert.ok(Math.abs(resting[0].scale - 1) < 0.001, `${locale}: a pin at its home is exactly its own size (${resting[0].scale})`);
+	assert.ok(resting[0].shadow > 0.2, `${locale}: and it stands on its own contact shadow (${resting[0].shadow.toFixed(2)})`);
 	const homeGround = await selectedGround(page);
-	assert.equal(homeGround.capsule, 1, `${locale}: the selected capsule is rendered`);
-	assert.ok(homeGround.x > homeGround.free.left + 20 && homeGround.x < homeGround.free.right - 20 && homeGround.y > homeGround.free.top + 20 && homeGround.y < homeGround.free.bottom - 20, `${locale}: the capsule sits in the uncovered ground under the record (${Math.round(homeGround.x)}, ${Math.round(homeGround.y)})`);
+	assert.equal(homeGround.capsule, 0, `${locale}: the map's own capsule is not drawn under the pin`);
+	const pinGround = await page.evaluate(() => {
+		const node = document.querySelector("[data-pin]");
+		const map = window.__atlasMap.raw;
+		const box = node.getBoundingClientRect();
+		const canvas = map.getCanvas().getBoundingClientRect();
+		const pad = map.getPadding();
+		return {
+			x: box.left - canvas.left,
+			y: box.bottom - canvas.top,
+			free: { left: pad.left, right: canvas.width - pad.right, top: pad.top, bottom: canvas.height - pad.bottom },
+		};
+	});
+	assert.ok(pinGround.x > pinGround.free.left + 20 && pinGround.x < pinGround.free.right - 20 && pinGround.y > pinGround.free.top + 20 && pinGround.y < pinGround.free.bottom - 20, `${locale}: the pin sits in the ground the record leaves uncovered (${Math.round(pinGround.x)}, ${Math.round(pinGround.y)})`);
 
 	// The selected state keeps all three surfaces live: a slim list, the record, the map.
 	const selectedLayout = await page.evaluate(() => {
@@ -447,12 +492,23 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 		zoom: +window.__atlasMap.raw.getZoom().toFixed(2),
 		pitch: +window.__atlasMap.raw.getPitch().toFixed(1),
 		moving: window.__atlasMap.raw.isMoving(),
+		travelling: window.__atlasMap.travelling(),
+		progress: window.__atlasMap.progress(),
+		home: window.__atlasMap.progress() - Math.round(window.__atlasMap.progress()),
 		grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")),
 		ripple: Number(window.__atlasMap.raw.getPaintProperty("listing-ripple", "circle-opacity")),
+		pins: [...document.querySelectorAll("[data-pin]")].map((node) => ({
+			active: node.classList.contains("cw__pin--active"),
+			scale: Number(/scale\(([\d.]+)\)/.exec(node.querySelector(".cw__pin__marker")?.style.transform ?? "")?.[1] ?? 0),
+		})),
 		reading: document.querySelector(".cw__context").classList.contains("is-open"),
 	}));
 	assert.ok(immediate.zoom >= 16 && immediate.pitch >= 52, `reduced motion: the home is framed immediately (z ${immediate.zoom}, pitch ${immediate.pitch})`);
 	assert.equal(immediate.moving, false, "reduced motion: nothing is travelling");
+	assert.equal(immediate.travelling, false, "reduced motion: the journey jumps instead of walking");
+	assert.equal(immediate.home, 0, "reduced motion: the position is exactly the home, not a fraction of a path");
+	assert.equal(immediate.pins.length, 1, "reduced motion: only the current pin is drawn");
+	assert.equal(immediate.pins[0].scale, 1, "reduced motion: the pin is already at its full size — no rise");
 	assert.equal(immediate.grow, 0, "reduced motion: no pin grow animation");
 	assert.equal(immediate.ripple, 0, "reduced motion: no ripple");
 	assert.equal(immediate.reading, true, "reduced motion: the complete record is already open");
@@ -569,22 +625,29 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	const pin = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
 		const canvas = map.getCanvas().getBoundingClientRect();
+		const hood = document.querySelector(".cw").dataset.hood;
+		// A pin of *this* area: the map draws every city home, and only the area's homes are on
+		// the journey's path (a home outside it is framed by one move, as before).
+		const data = JSON.parse(document.querySelector("[data-workspace-data]").textContent);
+		const here = new Set(data.cards.filter((card) => card.hoodKey === hood).map((card) => card.slug));
 		const feature = map
 			.queryRenderedFeatures({ layers: ["listing-dot"] })
 			.map((entry) => ({ entry, point: map.project(entry.geometry.coordinates) }))
-			.find(({ point }) => point.x > 520 && point.x < canvas.width - 420 && point.y > 160 && point.y < canvas.height - 220);
+			.find(({ entry, point }) => here.has(entry.properties.slug) && point.x > 520 && point.x < canvas.width - 420 && point.y > 160 && point.y < canvas.height - 220);
 		return feature ? { x: canvas.left + feature.point.x, y: canvas.top + feature.point.y, slug: feature.entry.properties.slug, zoom: +map.getZoom().toFixed(2) } : null;
 	});
 	if (pin) {
 		await page.mouse.click(pin.x, pin.y);
 		await page.waitForTimeout(220);
-		const mid = await page.evaluate(() => ({ moving: window.__atlasMap.raw.isMoving(), reading: document.querySelector(".cw__context").classList.contains("is-open"), dev: document.querySelector(".cw").dataset.dev ?? null, grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-radius")), ripple: Number(window.__atlasMap.raw.getPaintProperty("listing-ripple", "circle-opacity")) }));
+		const mid = await page.evaluate(() => ({ travelling: window.__atlasMap.travelling(), progress: window.__atlasMap.progress(), reading: document.querySelector(".cw__context").classList.contains("is-open"), dev: document.querySelector(".cw").dataset.dev ?? null, grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")), ripple: Number(window.__atlasMap.raw.getPaintProperty("listing-ripple", "circle-opacity")) }));
 		await live(page);
-		const settled = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "" }));
+		const settled = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "", pins: [...document.querySelectorAll("[data-pin]")].map((node) => node.dataset.pin) }));
 		assert.equal(mid.dev, pin.slug, "map pin: the clicked pin owns the selection");
 		assert.equal(mid.reading, true, "map pin: the complete record opens immediately");
-		assert.equal(mid.moving, true, "map pin: the camera visibly travels");
-		assert.ok(mid.grow > 0 && mid.ripple > 0, `map pin: the pin acts (grow ${mid.grow.toFixed(1)}px, ripple ${mid.ripple.toFixed(2)})`);
+		assert.equal(mid.travelling, true, "map pin: the camera visibly travels");
+		assert.equal(mid.grow, 0, "map pin: no paint-side pin animation");
+		assert.equal(mid.ripple, 0, "map pin: no ripple");
+		assert.deepEqual(settled.pins, [pin.slug], "map pin: the journey's pin stands on the clicked home");
 		assert.ok(settled.zoom - pin.zoom >= 0.5, `map pin: the camera settles closer (${pin.zoom} → ${settled.zoom})`);
 		assert.ok(settled.name.length > 0, "map pin: the record names the clicked home");
 		await page.locator("[data-sheet-close]").click();
@@ -628,12 +691,16 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	const beforePhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
 	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
 	await page.waitForTimeout(220);
-	const phoneMid = await page.evaluate(() => ({ moving: window.__atlasMap.raw.isMoving(), grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-radius")), reading: document.querySelector(".cw__context").classList.contains("is-open") }));
+	const phoneMid = await page.evaluate(() => ({ travelling: window.__atlasMap.travelling(), progress: window.__atlasMap.progress(), grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")), reading: document.querySelector(".cw__context").classList.contains("is-open") }));
 	await live(page);
 	const afterPhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
-	assert.equal(phoneMid.moving, true, "phone: the home selection visibly travels");
+	assert.equal(phoneMid.travelling, true, "phone: the home selection visibly travels");
+	assert.ok(phoneMid.progress !== Math.round(phoneMid.progress), "phone: the camera is on the path, between stops, while it travels");
 	assert.equal(phoneMid.reading, true, "phone: the complete record opens immediately");
-	assert.ok(phoneMid.grow >= 8, `phone: the pin grows (${phoneMid.grow.toFixed(1)}px)`);
+	assert.equal(phoneMid.grow, 0, "phone: the pin rise is not a map-side animation");
+	const phonePins = await pins(page);
+	assert.equal(phonePins.length, 1, "phone: one pin stands at the current home");
+	assert.equal(phonePins[0].active, true, "phone: it is the coral pin");
 	assert.ok(afterPhoneHome - beforePhoneHome >= 0.4, `phone: the camera settles deeper (${beforePhoneHome} → ${afterPhoneHome})`);
 	const home = await state(page);
 	assert.equal(home.reading, true, "phone: a home opens the complete record sheet directly");

@@ -1,5 +1,12 @@
 # Living atlas — local evidence
 
+> **Recaptured on `cam/choreography`.** The plates in this folder were taken again by
+> `verify-atlas-living.mjs` after the scroll-camera round: the selected home is now marked by
+> the DOM pin that rises out of the ground, not by the paint-side ripple, and the record
+> follows the home the journey is passing. That round's own proof — the filmstrip, the pin
+> close-ups, the timings and the render counts — is in
+> [`../camera-journey/`](../camera-journey/README.md).
+
 Local prototype on `design/atlas-living`, 2026-12-09. The preview is the workspace
 prototype, not a deployment. Screenshots are Chromium 145 under Xvfb with software WebGL
 (`--use-gl=swiftshader`) at deviceScaleFactor 1; that is the lab profile, not a device claim.

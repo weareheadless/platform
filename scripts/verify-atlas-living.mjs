@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admin/shot/");
 const { chromium } = require("playwright");
 const base = (process.argv[2] ?? "http://localhost:4336").replace(/\/$/, "");
-const out = "/home/admin/hp-atlas-living/docs/evidence/atlas-living";
+const out = process.env.ATLAS_SHOTS ?? new URL("../docs/evidence/atlas-living", import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
@@ -35,7 +35,7 @@ const shot = async (page, name, width, height) => {
 
 const live = async (page, timeout = 120000) => {
 	await page.waitForFunction(() => document.querySelector(".cw .ca-map.is-live"), null, { timeout });
-	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving(), null, { timeout: 60000 });
+	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 60000 });
 	await page.waitForTimeout(500);
 };
 
@@ -338,7 +338,7 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 		for (const slug of slugs) document.querySelector(`.cw__city-chip[href*="city=${slug}"]`)?.click();
 	}, cities);
 	await page.waitForFunction((last) => new URL(location.href).searchParams.get("city") === last, cities.at(-1), { timeout: 60000 });
-	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving(), null, { timeout: 120000 });
+	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 120000 });
 	await page.waitForTimeout(1200);
 	const final = await page.evaluate(() => ({
 		city: document.querySelector(".cw").dataset.city,

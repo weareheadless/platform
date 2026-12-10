@@ -12,11 +12,14 @@
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admin/shot/");
 const { chromium } = require("playwright");
 const base = (process.argv[2] ?? "http://localhost:4336").replace(/\/$/, "");
-const shots = "/home/admin/hp-atlas-living/docs/evidence/atlas-living";
+// Evidence belongs to the checkout this script is running in, not to a hard-coded one: a
+// worktree round must be able to prove itself without writing into another round's tree.
+const shots = process.env.ATLAS_SHOTS ?? fileURLToPath(new URL("../docs/evidence/atlas-living", import.meta.url));
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch({ args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -25,8 +28,10 @@ const ok = (label) => {
 	results.push(label);
 	console.log(`ok   ${label}`);
 };
+// Settled means both: no MapLibre ease, and no journey walking the path (the journey writes the
+// camera with `jumpTo` per frame, so `isMoving()` is false while it travels).
 const live = async (page) => {
-	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving(), null, { timeout: 60000 });
+	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 60000 });
 	await page.waitForTimeout(400);
 };
 const open = async (context, path) => {
@@ -149,7 +154,7 @@ const poiSource = (page) =>
 	// Put the area camera back where it was before exercising the edge; the rest of the
 	// journey (place list, selected label, map flight) assumes the area view.
 	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
-	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving(), null, { timeout: 30000 });
+	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 30000 });
 	await page.waitForTimeout(500);
 
 	// Category toggles are real, with counts and an explicit empty state.
@@ -325,12 +330,20 @@ const poiSource = (page) =>
 	const beforeHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
 	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
 	await page.waitForTimeout(220);
-	const mid = await page.evaluate(() => ({ moving: window.__atlasMap.raw.isMoving(), grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-radius")), reading: document.querySelector(".cw__context").classList.contains("is-open") }));
+	const mid = await page.evaluate(() => ({ travelling: window.__atlasMap.travelling(), progress: window.__atlasMap.progress(), grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")), reading: document.querySelector(".cw__context").classList.contains("is-open"), pins: document.querySelectorAll("[data-pin]").length }));
+	// The pin rises as the journey approaches its home, so it is asked for while travelling,
+	// not at one arbitrary millisecond of the walk.
+	const pinsDuringTravel = await page
+		.waitForFunction(() => (window.__atlasMap.travelling() ? document.querySelectorAll("[data-pin]").length : 0) > 0, null, { timeout: 15000 })
+		.then(() => true)
+		.catch(() => false);
 	await live(page);
 	const afterHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
-	assert.equal(mid.moving, true, "1024: the home selection visibly travels");
+	assert.equal(mid.travelling, true, "1024: the home selection visibly travels");
+	assert.ok(mid.progress > -1, `1024: it is somewhere on the journey's path (${mid.progress.toFixed(2)})`);
 	assert.equal(mid.reading, true, "1024: the record opens immediately during the travel");
-	assert.ok(mid.grow >= 8, `1024: the pin grows (${mid.grow.toFixed(1)}px)`);
+	assert.equal(mid.grow, 0, "1024: the rise is a compositor transform, not a map paint");
+	assert.equal(pinsDuringTravel, true, "1024: a pin rises on the map while the camera travels");
 	assert.ok(afterHome - beforeHome >= 0.4, `1024: the camera settles deeper (${beforeHome} → ${afterHome})`);
 	const home = await state(page);
 	assert.equal(home.reading, true, "1024: one selection opens the complete record");

@@ -72,10 +72,28 @@ and scroll position; no two competing scroll regions or undiscoverable handle-on
 - Camera is part of the information hierarchy. City selection descends; neighbourhood
   selection approaches; nearby-home selection makes only a small, purposeful move.
   Depth must remain convincing after motion stops.
-- Prototype a single optional scroll-led neighbourhood sequence using the existing
-  committed-selection logic: reading the next place/home advances to its viewpoint.
-  Do not attach camera updates to every wheel delta, hijack page scrolling, or force a
-  linear tour. Map/list clicks and accessible next/previous controls remain equivalent.
+- **Scroll is the camera (implemented).** Inside a neighbourhood, scroll progress along the
+  area's homes *is* the camera: one continuous path from the area frame through every home
+  with a pin, in list order. There is no transition per selection to stop and restart, so
+  there are no steps. See `docs/evidence/camera-journey/` for the filmstrip, the timings and
+  the render counts, and `front/src/designs/atlas/lib/journey.ts` for the geometry.
+  - Progress is a pure function → pose (centripetal Catmull-Rom centre; `1 + cos` zoom and
+    pitch that breathe between homes), so the same progress always produces the same camera,
+    and reversing the wheel reverses the travel exactly.
+  - The reading surface, the list and the record follow the home the journey is *passing*; a
+    scroll replaces the URL, a click pushes it.
+  - A jump (a flicked scrollbar, a distant row, Next, Back) is **walked at a capped rate**
+    (2.2 homes/s) instead of cut. Deep links and area changes open at their own stop.
+  - Pins are DOM, anchored by `map.project()` and moved with `transform`/`opacity`: the rise
+    from the ground costs the compositor, not a map render, and at most three ever exist.
+  - Reading inside the record or the places card is not navigation: their wheel belongs to
+    them. A manual map drag suspends the journey; the next scroll re-anchors into the path
+    with a short decaying offset rather than snapping back onto it.
+  - Reduced motion takes the position and skips the walk: no rise, one pin, instant framing.
+  - This supersedes the earlier caution against driving the camera from the wheel: the wheel
+    is the choreography, and it is a single bounded path rather than a free-running tour.
+- Map/list clicks and accessible next/previous controls remain equivalent to scrolling to
+  that home.
 - Scrolling expanded listing/news content is reading, not navigation. Manual map movement
   suspends passive following until explicit selection/recenter. Pointer/touch interrupts
   the approach immediately; Back does not replay the opening.

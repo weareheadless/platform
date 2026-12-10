@@ -814,6 +814,114 @@ html[data-design="atlas"] .cw__stage .ca-map { position: absolute; inset: 0; hei
 html[data-design="atlas"] .cw__stage::before,
 html[data-design="atlas"] .cw__stage::after { display: none; }
 
+/* ---------- the journey's pins ---------- */
+
+/* A pin is DOM, not a map layer: the rise is a transform and an opacity on a composited layer,
+   so the map renders once per *camera* frame and never once per pin frame. The tip of the
+   teardrop sits exactly on the projected point; the contact shadow is what makes it read as
+   standing on the ground rather than floating over it. */
+html[data-design="atlas"] .cw__pins {
+	position: absolute;
+	inset: 0;
+	z-index: 8;
+	overflow: hidden;
+	pointer-events: none;
+}
+html[data-design="atlas"] .cw__pin {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 0;
+	height: 0;
+	transform: translate3d(0, 0, 0);
+	will-change: transform;
+	transition: none;
+}
+html[data-design="atlas"] .cw__pin[hidden] { display: none; }
+html[data-design="atlas"] .cw__pin__shadow {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 30px;
+	height: 12px;
+	margin: 0;
+	border-radius: 50%;
+	background: radial-gradient(ellipse at center, rgba(9, 22, 27, 0.5) 0%, rgba(9, 22, 27, 0.22) 46%, rgba(9, 22, 27, 0) 72%);
+	transform-origin: 50% 50%;
+	will-change: transform, opacity;
+}
+html[data-design="atlas"] .cw__pin__marker {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 26px;
+	height: 34px;
+	transform-origin: 50% 100%;
+	will-change: transform, opacity;
+}
+html[data-design="atlas"] .cw__pin__body {
+	position: absolute;
+	left: 50%;
+	bottom: 0;
+	width: 26px;
+	height: 26px;
+	margin-left: -13px;
+	background: var(--cw-ink);
+	border: 2px solid #f6f1e7;
+	border-radius: 50% 50% 50% 0;
+	transform: rotate(-45deg);
+	box-shadow: 0 2px 5px rgba(9, 22, 27, 0.32);
+}
+html[data-design="atlas"] .cw__pin__dot {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 7px;
+	height: 7px;
+	margin: -3.5px 0 0 -3.5px;
+	border-radius: 50%;
+	background: #f6f1e7;
+}
+html[data-design="atlas"] .cw__pin--active .cw__pin__body { background: var(--cw-coral); }
+html[data-design="atlas"] .cw__pin--active .cw__pin__dot { background: #fdf8ef; }
+html[data-design="atlas"] .cw__pin__label {
+	position: absolute;
+	left: 0;
+	bottom: 40px;
+	display: grid;
+	gap: 1px;
+	justify-items: center;
+	padding: 5px 9px 6px;
+	white-space: nowrap;
+	background: rgba(9, 22, 27, 0.92);
+	border: 1px solid rgba(233, 240, 236, 0.26);
+	box-shadow: 0 8px 20px rgba(9, 22, 27, 0.26);
+	transform: translate(-50%, 4px);
+	opacity: 0;
+	transition: opacity 0.18s var(--ca-ease), transform 0.18s var(--ca-ease);
+	pointer-events: none;
+}
+html[data-design="atlas"] .cw__pin__label.is-shown { opacity: 1; transform: translate(-50%, 0); }
+html[data-design="atlas"] .cw__pin__name {
+	font-size: 12px;
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+	color: var(--cw-text-ink);
+}
+html[data-design="atlas"] .cw__pin__price {
+	font-family: var(--ca-mono);
+	font-size: 10px;
+	line-height: 1.2;
+	color: var(--cw-coral);
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .cw__pin__label { transition: none; }
+}
+@media (max-width: 1023px) {
+	html[data-design="atlas"] .cw__pin__label { bottom: 36px; padding: 4px 7px 5px; }
+	html[data-design="atlas"] .cw__pin__name { font-size: 11px; }
+}
+
 /* ---------- the trail ---------- */
 
 html[data-design="atlas"] .cw__stage-top {

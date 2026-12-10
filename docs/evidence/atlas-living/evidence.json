@@ -1,12 +1,12 @@
 {
   "lab": {
-    "base": "http://[::1]:4336",
+    "base": "http://localhost:4337",
     "browser": "145.0.7632.6",
     "viewport": [
       1440,
       1000
     ],
-    "date": "2026-12-10T16:09:57.050Z"
+    "date": "2026-12-10T14:42:39.382Z"
   },
   "entry": {
     "requests": 50,
@@ -14,11 +14,11 @@
     "resources": {
       "other": {
         "count": 7,
-        "bytes": 586520
+        "bytes": 586319
       },
       "app-js-css": {
         "count": 42,
-        "bytes": 125431
+        "bytes": 125692
       },
       "overview": {
         "count": 1,
@@ -28,30 +28,30 @@
     "first": {
       "other": {
         "count": 7,
-        "bytes": 586520
+        "bytes": 586319
       },
       "app-js-css": {
         "count": 42,
-        "bytes": 125431
+        "bytes": 125692
       },
       "overview": {
         "count": 1,
         "bytes": 65092
       }
     },
-    "image": "http://[::1]:4336/src/designs/atlas/fixtures/region-overview-1600.webp",
+    "image": "http://localhost:4337/src/designs/atlas/fixtures/region-overview-1600.webp",
     "entriesAfterIdle": 50,
     "timing": {
-      "responseStart": 1668,
-      "domContentLoaded": 11185,
-      "imageResponseEnd": 2603,
+      "responseStart": 748,
+      "domContentLoaded": 1160,
+      "imageResponseEnd": 1006,
       "imageTransfer": 65092
     }
   },
   "art": {
     "baked": {
       "type": "raster",
-      "url": "pmtiles:///atlas-map/a8a6f97f1fe5/baked-light.pmtiles",
+      "url": "pmtiles:///atlas-map/b9a7388bf6a8/baked-light.pmtiles",
       "tileSize": 256,
       "minzoom": 14,
       "maxzoom": 15,
@@ -68,67 +68,49 @@
       }
     },
     "shadow": false,
-    "palette": {
-      "perHouse": true,
-      "stops": 7,
-      "terracotta": true,
-      "wall": true,
-      "wallHeightGrade": false
-    },
-    "grain": {
-      "type": "raster",
-      "url": "pmtiles:///atlas-map/6a74f6eb53d9/canopy-grain.pmtiles",
-      "tileSize": 256,
-      "minzoom": 14,
-      "maxzoom": 14,
-      "attribution": "Canopy texture derived from ESA WorldCover 2021 v200 tree cover (CC BY 4.0)"
-    },
-    "grainLayer": {
-      "id": "canopy-grain",
-      "type": "raster",
-      "source": "canopy-grain",
-      "minzoom": 14,
-      "paint": {
-        "raster-opacity": 0.8,
-        "raster-fade-duration": 0
-      }
-    },
+    "palette": [
+      "#efe9d9",
+      "#e2dacd",
+      "#d2c8bf",
+      "#c1b8b3",
+      "#b3a7ad"
+    ],
     "credit": "© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI"
   },
   "journey": {
     "marks": {
-      "atlas:city-feedback": 3100,
-      "atlas:city-intent": 3100,
-      "atlas:overview-transition-start": 3100,
-      "atlas:fragment-request": 3106,
-      "atlas:workspace-module": 3188,
-      "atlas:map-client-module": 3196,
-      "atlas:engine-start": 3196,
-      "atlas:engine-loaded": 3380,
-      "atlas:fragment-response": 9191,
-      "atlas:fragment-body": 9217,
-      "atlas:fragment-parsed": 9237,
-      "atlas:fragment-styled": 9241,
-      "atlas:fragment-appended": 9262,
-      "atlas:fragment-init": 9330,
-      "atlas:map-created": 9519,
-      "atlas:tiles-requested": 9582,
-      "atlas:style-loaded": 9611,
-      "atlas:tiles-loaded": 9793,
-      "atlas:tile-first": 9867,
-      "atlas:geography-painted": 10441,
-      "atlas:handover": 10529,
-      "atlas:descent-start": 10530,
-      "atlas:city-settled": 12411
+      "atlas:city-feedback": 2470,
+      "atlas:city-intent": 2471,
+      "atlas:overview-transition-start": 2471,
+      "atlas:fragment-request": 2472,
+      "atlas:workspace-module": 2588,
+      "atlas:map-client-module": 2592,
+      "atlas:engine-start": 2592,
+      "atlas:engine-loaded": 2757,
+      "atlas:fragment-response": 3540,
+      "atlas:fragment-body": 3551,
+      "atlas:fragment-parsed": 3570,
+      "atlas:fragment-styled": 3573,
+      "atlas:fragment-appended": 3577,
+      "atlas:fragment-init": 3614,
+      "atlas:map-created": 3742,
+      "atlas:tiles-requested": 3786,
+      "atlas:style-loaded": 3821,
+      "atlas:tiles-loaded": 4044,
+      "atlas:tile-first": 4109,
+      "atlas:geography-painted": 4519,
+      "atlas:handover": 4651,
+      "atlas:descent-start": 4652,
+      "atlas:city-settled": 6122
     },
     "resources": {
       "other": {
-        "count": 51,
-        "bytes": 661389
+        "count": 43,
+        "bytes": 598971
       },
       "app-js-css": {
-        "count": 51,
-        "bytes": 887321
+        "count": 53,
+        "bytes": 972025
       },
       "overview": {
         "count": 1,
@@ -136,31 +118,31 @@
       },
       "html": {
         "count": 1,
-        "bytes": 629958
+        "bytes": 629758
       },
       "engine": {
         "count": 1,
         "bytes": 291906
       },
       "basemap": {
-        "count": 19,
-        "bytes": 174559
+        "count": 23,
+        "bytes": 182864
       },
       "heights": {
-        "count": 13,
-        "bytes": 210938
+        "count": 14,
+        "bytes": 228466
       },
       "landcover": {
-        "count": 12,
-        "bytes": 62291
+        "count": 14,
+        "bytes": 70565
       },
       "glyphs": {
         "count": 1,
         "bytes": 43531
       }
     },
-    "mapRequests": 92,
-    "feedbackMs": 201,
+    "mapRequests": 91,
+    "feedbackMs": 246,
     "progress": {
       "hidden": false,
       "value": 65,
@@ -176,7 +158,7 @@
       "context": false,
       "zoom": 14.6,
       "pitch": 54,
-      "buildings": 7952
+      "buildings": 9455
     },
     "hood": {
       "scope": "neighbourhood",
@@ -186,14 +168,14 @@
       "placesVisible": true,
       "zoom": 15.2,
       "pitch": 54,
-      "heights": 37
+      "heights": 36
     },
     "home": {
       "reading": true,
       "preview": false,
       "name": "The Curve",
       "facts": 5,
-      "zoom": 16.4,
+      "zoom": 16.2,
       "pitch": 56
     },
     "collapsed": {
@@ -208,12 +190,12 @@
     }
   },
   "deepLink": {
-    "elapsed": 20027,
+    "elapsed": 12312,
     "entry": false,
     "scope": "neighbourhood",
     "hood": "aldea zama",
     "rows": 22,
-    "liveAt": 5411,
+    "liveAt": 3740,
     "marks": [
       "atlas:engine-start",
       "atlas:engine-loaded",
@@ -289,206 +271,206 @@
     "coldRuns": 20,
     "warmRuns": 10,
     "coldIntentToHandover": {
-      "p75": 3926,
-      "p95": 6356
+      "p75": 2113,
+      "p95": 3877
     },
     "coldIntentToCity": {
-      "p75": 5793,
-      "p95": 8505,
-      "min": 3799,
-      "max": 10948
+      "p75": 3908,
+      "p95": 5528,
+      "min": 2971,
+      "max": 8787
     },
     "warmIntentToCity": {
-      "p75": 6643,
-      "p95": 7065
+      "p75": 3569,
+      "p95": 18476
     },
     "raw": {
       "cold": [
         {
-          "intent": 3799,
-          "engine": 4971,
-          "handover": 7946,
-          "settled": 9592
+          "intent": 769,
+          "engine": 846,
+          "handover": 2411,
+          "settled": 3891
         },
         {
-          "intent": 1037,
-          "engine": 1154,
-          "handover": 4433,
-          "settled": 6531
+          "intent": 476,
+          "engine": 566,
+          "handover": 2344,
+          "settled": 4222
         },
         {
-          "intent": 1008,
-          "engine": 1329,
-          "handover": 7364,
-          "settled": 8962
+          "intent": 407,
+          "engine": 490,
+          "handover": 1844,
+          "settled": 3378
         },
         {
-          "intent": 5137,
-          "engine": 5235,
-          "handover": 14318,
-          "settled": 16085
+          "intent": 1643,
+          "engine": 1788,
+          "handover": 3416,
+          "settled": 4927
         },
         {
-          "intent": 1728,
-          "engine": 1795,
-          "handover": 4252,
-          "settled": 6438
+          "intent": 547,
+          "engine": 629,
+          "handover": 2259,
+          "settled": 3948
         },
         {
-          "intent": 1384,
-          "engine": 1568,
-          "handover": 5757,
-          "settled": 7257
+          "intent": 430,
+          "engine": 521,
+          "handover": 2994,
+          "settled": 4932
         },
         {
-          "intent": 1155,
-          "engine": 1302,
-          "handover": 3505,
-          "settled": 5211
+          "intent": 605,
+          "engine": 746,
+          "handover": 3464,
+          "settled": 5110
         },
         {
-          "intent": 986,
-          "engine": 1146,
-          "handover": 3712,
-          "settled": 5162
+          "intent": 648,
+          "engine": 740,
+          "handover": 4525,
+          "settled": 6176
         },
         {
-          "intent": 862,
-          "engine": 917,
-          "handover": 3534,
-          "settled": 5481
+          "intent": 3766,
+          "engine": 3851,
+          "handover": 5879,
+          "settled": 7674
         },
         {
-          "intent": 923,
-          "engine": 1037,
-          "handover": 3770,
-          "settled": 5379
+          "intent": 654,
+          "engine": 739,
+          "handover": 4208,
+          "settled": 6028
         },
         {
-          "intent": 701,
-          "engine": 1050,
-          "handover": 3893,
-          "settled": 5671
+          "intent": 496,
+          "engine": 551,
+          "handover": 7697,
+          "settled": 9283
         },
         {
-          "intent": 1001,
-          "engine": 1096,
-          "handover": 2914,
-          "settled": 4800
+          "intent": 780,
+          "engine": 892,
+          "handover": 2507,
+          "settled": 4098
         },
         {
-          "intent": 1353,
-          "engine": 1527,
-          "handover": 3679,
-          "settled": 5482
+          "intent": 594,
+          "engine": 660,
+          "handover": 2259,
+          "settled": 3804
         },
         {
-          "intent": 901,
-          "engine": 987,
-          "handover": 3323,
-          "settled": 4782
+          "intent": 548,
+          "engine": 640,
+          "handover": 2019,
+          "settled": 3635
         },
         {
-          "intent": 2187,
-          "engine": 2293,
-          "handover": 7413,
-          "settled": 10692
+          "intent": 681,
+          "engine": 764,
+          "handover": 2262,
+          "settled": 4431
         },
         {
-          "intent": 902,
-          "engine": 1079,
-          "handover": 4828,
-          "settled": 6893
+          "intent": 3837,
+          "engine": 3946,
+          "handover": 5621,
+          "settled": 7603
         },
         {
-          "intent": 1349,
-          "engine": 1439,
-          "handover": 4015,
-          "settled": 5705
+          "intent": 587,
+          "engine": 681,
+          "handover": 2160,
+          "settled": 3732
         },
         {
-          "intent": 695,
-          "engine": 790,
-          "handover": 3048,
-          "settled": 4632
+          "intent": 412,
+          "engine": 505,
+          "handover": 1850,
+          "settled": 3427
         },
         {
-          "intent": 1173,
-          "engine": 1388,
-          "handover": 4243,
-          "settled": 6381
+          "intent": 624,
+          "engine": 678,
+          "handover": 2225,
+          "settled": 4252
         },
         {
-          "intent": 1144,
-          "engine": 1280,
-          "handover": 4820,
-          "settled": 6580
+          "intent": 1845,
+          "engine": 1916,
+          "handover": 3617,
+          "settled": 5292
         }
       ],
       "warm": [
         {
-          "intent": 1500,
-          "handover": 4942,
-          "settled": 6985
+          "intent": 4803,
+          "handover": 6453,
+          "settled": 8372
         },
         {
-          "intent": 687,
-          "handover": 3129,
-          "settled": 4734
+          "intent": 482,
+          "handover": 4130,
+          "settled": 5645
         },
         {
-          "intent": 611,
-          "handover": 5487,
-          "settled": 7676
+          "intent": 2888,
+          "handover": 19685,
+          "settled": 21364
         },
         {
-          "intent": 1197,
-          "handover": 3807,
-          "settled": 6024
+          "intent": 568,
+          "handover": 2113,
+          "settled": 3849
         },
         {
-          "intent": 520,
-          "handover": 2765,
-          "settled": 4504
+          "intent": 438,
+          "handover": 1847,
+          "settled": 3328
         },
         {
-          "intent": 621,
-          "handover": 2837,
-          "settled": 4611
+          "intent": 501,
+          "handover": 2041,
+          "settled": 3649
         },
         {
-          "intent": 718,
-          "handover": 3531,
-          "settled": 5300
+          "intent": 437,
+          "handover": 2090,
+          "settled": 3745
         },
         {
-          "intent": 708,
-          "handover": 4494,
-          "settled": 7351
+          "intent": 474,
+          "handover": 1957,
+          "settled": 3456
         },
         {
-          "intent": 1849,
-          "handover": 4309,
-          "settled": 6790
+          "intent": 525,
+          "handover": 1898,
+          "settled": 3484
         },
         {
-          "intent": 838,
-          "handover": 4124,
-          "settled": 7517
+          "intent": 427,
+          "handover": 1754,
+          "settled": 3378
         }
       ]
     }
   },
   "entryThroughCity": {
-    "bytes": 2935851,
+    "bytes": 3067582,
     "groups": {
       "other": {
-        "count": 28,
-        "bytes": 570255
+        "count": 31,
+        "bytes": 589279
       },
       "app-js-css": {
-        "count": 51,
-        "bytes": 887321
+        "count": 53,
+        "bytes": 972025
       },
       "overview": {
         "count": 1,
@@ -496,32 +478,32 @@
       },
       "html": {
         "count": 1,
-        "bytes": 629958
+        "bytes": 629758
       },
       "engine": {
         "count": 1,
         "bytes": 291906
       },
       "basemap": {
-        "count": 19,
-        "bytes": 174559
+        "count": 23,
+        "bytes": 182864
       },
       "heights": {
-        "count": 13,
-        "bytes": 210938
+        "count": 14,
+        "bytes": 228466
       },
       "landcover": {
-        "count": 12,
-        "bytes": 62291
+        "count": 13,
+        "bytes": 64661
       },
       "glyphs": {
         "count": 1,
         "bytes": 43531
       }
     },
-    "mapRequests": 69,
-    "archiveBytes": 174559,
-    "heightsRequests": 13,
+    "mapRequests": 78,
+    "archiveBytes": 182864,
+    "heightsRequests": 14,
     "poiRequests": 0
   },
   "checks": [
@@ -531,7 +513,7 @@
     },
     {
       "label": "journey: region → city → neighbourhood → home record → close",
-      "detail": "{\"atlas:city-feedback\":3100,\"atlas:city-intent\":3100,\"atlas:overview-transition-start\":3100,\"atlas:fragment-request\":3106,\"atlas:workspace-module\":3188,\"atlas:map-client-module\":3196,\"atlas:engine-start\":3196,\"atlas:engine-loaded\":3380,\"atlas:fragment-response\":9191,\"atlas:fragment-body\":9217,\"atlas:fragment-parsed\":9237,\"atlas:fragment-styled\":9241,\"atlas:fragment-appended\":9262,\"atlas:fragment-init\":9330,\"atlas:map-created\":9519,\"atlas:tiles-requested\":9582,\"atlas:style-loaded\":9611,\"atlas:tiles-loaded\":9793,\"atlas:tile-first\":9867,\"atlas:geography-painted\":10441,\"atlas:handover\":10529,\"atlas:descent-start\":10530,\"atlas:city-settled\":12411}"
+      "detail": "{\"atlas:city-feedback\":2470,\"atlas:city-intent\":2471,\"atlas:overview-transition-start\":2471,\"atlas:fragment-request\":2472,\"atlas:workspace-module\":2588,\"atlas:map-client-module\":2592,\"atlas:engine-start\":2592,\"atlas:engine-loaded\":2757,\"atlas:fragment-response\":3540,\"atlas:fragment-body\":3551,\"atlas:fragment-parsed\":3570,\"atlas:fragment-styled\":3573,\"atlas:fragment-appended\":3577,\"atlas:fragment-init\":3614,\"atlas:map-created\":3742,\"atlas:tiles-requested\":3786,\"atlas:style-loaded\":3821,\"atlas:tiles-loaded\":4044,\"atlas:tile-first\":4109,\"atlas:geography-painted\":4519,\"atlas:handover\":4651,\"atlas:descent-start\":4652,\"atlas:city-settled\":6122}"
     },
     {
       "label": "deep link: area opens at the area, no opening screen",
@@ -555,15 +537,15 @@
     },
     {
       "label": "timing: cold intent → city",
-      "detail": "p75 5793 ms, p95 8505 ms, n=20"
+      "detail": "p75 3908 ms, p95 5528 ms, n=20"
     },
     {
       "label": "timing: warm intent → city",
-      "detail": "p75 6643 ms, n=10"
+      "detail": "p75 3569 ms, n=10"
     },
     {
       "label": "bytes: entry through first city",
-      "detail": "2867 KB, 69 map requests, 13 heights requests"
+      "detail": "2996 KB, 78 map requests, 14 heights requests"
     }
   ]
 }

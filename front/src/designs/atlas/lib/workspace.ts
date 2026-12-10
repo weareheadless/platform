@@ -22,6 +22,7 @@ import {
 	metresBetween,
 	poisInBounds,
 	rankPois,
+	resumeFollowing,
 	scopeOf,
 	selectHome,
 	selectHood,
@@ -33,6 +34,19 @@ import {
 	type WorkspaceState,
 } from "./workspace-state";
 import { formatDistance, formatNumber, poiCategorySingular } from "./model";
+import {
+	JOURNEY_SETTLE,
+	clampProgress,
+	journeyIndex,
+	journeyPins,
+	journeyPose,
+	propagate,
+	smoothstep,
+	wheelTravel,
+	type JourneyFraming,
+	type JourneyPath,
+	type JourneyPose,
+} from "./journey";
 
 type NearbyRow = { label: string; name: string | null; category: string; distance: string };
 type Card = {
@@ -401,13 +415,23 @@ export function initWorkspace() {
 	on(recenter, "click", () => {
 		if (!recenter) return;
 		recenter.hidden = true;
-		if (state.home) sendSelection({ camera: true });
-		else if (state.hood) frameHood();
+		// The way back into the journey: re-anchor and walk to the home being read, with the
+		// offset from wherever the reader dragged the map decaying into the path.
+		if (state.home) {
+			state = resumeFollowing(state);
+			const index = indexOfHome(state.home);
+			if (index >= 0) {
+				captureBlend(performance.now());
+				travelTo(index, { follow: false });
+			} else sendSelection({ camera: true });
+		} else if (state.hood) frameHood();
 		else frameCity();
 	});
 	on(map, "atlas:workspace-manual", () => {
 		state = markManual(state);
 		if (recenter) recenter.hidden = false;
+		// The gesture is the reader's: the journey stops where it is and does not keep walking.
+		stopJourney();
 	});
 	on(map, "atlas:map-degraded", () => {
 		const delay = root.querySelector<HTMLElement>("[data-map-delay]");
@@ -577,6 +601,361 @@ export function initWorkspace() {
 		const numeric = id === null ? null : Number(id);
 		map.dispatchEvent(new CustomEvent("atlas:poi-focus", { detail: { id: Number.isFinite(numeric as number) ? numeric : null } }));
 	};
+
+	/* ---------- the journey ---------- */
+
+	/**
+	 * Scroll is the camera. Progress along the area's homes is the only thing the wheel, a
+	 * finger, a row, Next or a deep link change; the camera is a pure function of it. That is
+	 * what removes the step: there is no per-selection transition to interrupt, so nothing can
+	 * ease to a stop at a home and start again at the next one.
+	 *
+	 * Progress runs from -1 (the area frame the neighbourhood was framed with) through 0…n-1
+	 * (its homes, in list order; a home without a pin has no destination and is not a stop).
+	 */
+	type Blend = { dlng: number; dlat: number; dzoom: number; dpitch: number; start: number; ms: number };
+	let path: JourneyPath | null = null;
+	let progress = -1;
+	let goal = -1;
+	/** `follow` moves the record with the journey; `hold` walks to the chosen home only. */
+	let mode: "follow" | "hold" = "follow";
+	let journeyFrame = 0;
+	let journeyClock = 0;
+	let blend: Blend | null = null;
+	let lastPass = -2;
+
+	const framing = (): JourneyFraming =>
+		phone()
+			? { area: { zoom: 14.9, pitch: 50 }, home: { zoom: 15.9, pitch: 52 } }
+			: { area: { zoom: 15.2, pitch: 54 }, home: { zoom: 16.2, pitch: 56 } };
+
+	/**
+	 * The path is the list: the homes of this area that have a pin, in the order the rows state
+	 * them, entered from the centroid the area frame used. One source for both, so the row the
+	 * list marks and the home the camera is passing cannot drift apart.
+	 */
+	const buildPath = (): JourneyPath | null => {
+		if (state.scope === "city" || !state.hood) return null;
+		const hood = hoods.get(state.hood);
+		if (!hood?.centroid) return null;
+		const homes = rows
+			.filter((row) => !row.hidden && row.dataset.hood === state.hood)
+			.map((row) => {
+				const card = row.dataset.slug ? cards.get(row.dataset.slug) : null;
+				if (!card || card.lng === null || card.lat === null) return null;
+				return { slug: card.slug, lng: card.lng, lat: card.lat };
+			})
+			.filter((home): home is { slug: string; lng: number; lat: number } => home !== null);
+		if (!homes.length) return null;
+		return { area: { lng: hood.centroid[0], lat: hood.centroid[1] }, homes };
+	};
+
+	const indexOfHome = (slug: string | null) => (slug && path ? path.homes.findIndex((home) => home.slug === slug) : -1);
+
+	const pinViews = (at: number) => {
+		if (!path) return [];
+		// Reduced motion gets the fact, not the rise: the current home's pin, already up, and
+		// no neighbours mid-flight.
+		const current = journeyIndex(path, at);
+		const views = reduced() ? (current < 0 ? [] : [{ index: current, rise: 1, active: true }]) : journeyPins(path, at);
+		return views.map((row) => {
+			const home = path!.homes[row.index]!;
+			const card = cards.get(home.slug!);
+			return {
+				slug: home.slug!,
+				lng: home.lng,
+				lat: home.lat,
+				rise: row.rise,
+				active: row.active,
+				name: card?.name ?? "",
+				price: card?.price ?? data.strings.statusUnknown,
+			};
+		});
+	};
+
+	const poseAt = (at: number): JourneyPose => (path ? journeyPose(path, framing(), at) : { center: data.center ?? [0, 0], zoom: 14.6, pitch: 54, bearing: 0 });
+
+	/** The pose the map should have right now, including the tail of a re-anchor after a gesture. */
+	const livePose = (now: number): JourneyPose => {
+		const pose = poseAt(progress);
+		if (!blend) return pose;
+		const t = blend.ms <= 0 ? 1 : smoothstep((now - blend.start) / blend.ms);
+		const k = 1 - t;
+		if (k <= 0.001) {
+			blend = null;
+			return pose;
+		}
+		return {
+			center: [pose.center[0] + blend.dlng * k, pose.center[1] + blend.dlat * k],
+			zoom: pose.zoom + blend.dzoom * k,
+			pitch: pose.pitch + blend.dpitch * k,
+			bearing: 0,
+		};
+	};
+
+	const sendPose = (pose: JourneyPose, options: { travelling: boolean; final?: boolean; camera?: boolean }) => {
+		if (!map) return;
+		map.dispatchEvent(
+			new CustomEvent("atlas:workspace-pose", {
+				detail: {
+					...pose,
+					progress,
+					travelling: options.travelling,
+					final: options.final === true,
+					camera: options.camera !== false,
+					pins: pinViews(progress),
+				},
+				bubbles: false,
+			}),
+		);
+	};
+
+	/**
+	 * A manual gesture leaves the camera where the reader put it. The next scroll re-anchors in
+	 * the same motion instead of cutting: the offset between that camera and the path is
+	 * captured once and decays over the first moments of travel.
+	 */
+	const captureBlend = (now: number) => {
+		if (!map || !path) return;
+		const detail: any = {};
+		map.dispatchEvent(new CustomEvent("atlas:workspace-read-camera", { detail, bubbles: false }));
+		const camera = detail.camera;
+		if (!camera || !Array.isArray(camera.center)) return;
+		const pose = poseAt(progress);
+		const next = {
+			dlng: pose.center[0] - camera.center[0],
+			dlat: pose.center[1] - camera.center[1],
+			dzoom: pose.zoom - camera.zoom,
+			dpitch: pose.pitch - camera.pitch,
+		};
+		const far = Math.abs(next.dlng) + Math.abs(next.dlat) > 1e-7 || Math.abs(next.dzoom) > 0.01 || Math.abs(next.dpitch) > 0.3;
+		blend = far ? { ...next, start: now, ms: reduced() ? 0 : 720 } : null;
+	};
+
+	/**
+	 * The record follows the home the journey is passing: the pin rises, the row marks, the
+	 * record names it. A scroll is passive navigation, so the URL is replaced rather than
+	 * pushed; a scope change or a click is what a history entry is for.
+	 */
+	const passTo = (index: number) => {
+		if (!path) return;
+		if (index < 0) {
+			if (!state.home) return;
+			if (recordScroll) readingPositions.set(state.home, recordScroll.scrollTop);
+			state = closeHome(state);
+			hidePreview();
+			closeReading();
+			syncChrome();
+			commitUrl("replace");
+			sendSelection();
+			sendPois();
+			return;
+		}
+		const home = path.homes[index];
+		const card = home?.slug ? cards.get(home.slug) : null;
+		if (!card || state.home === card.slug) return;
+		if (state.home && recordScroll) readingPositions.set(state.home, recordScroll.scrollTop);
+		state = selectHome(state, card.slug, card.hoodKey);
+		viewBounds = null;
+		root.classList.remove("is-places-open");
+		hidePreview();
+		placeShown = LIST_PAGE;
+		renderRecord(card);
+		syncChrome();
+		openReading();
+		commitUrl("replace");
+		sendSelection();
+		sendPois();
+	};
+
+	/** The record and the list follow the home the journey is passing. */
+	const followPass = () => {
+		if (!path || mode !== "follow") return;
+		const index = journeyIndex(path, progress);
+		if (index === lastPass) return;
+		lastPass = index;
+		passTo(index);
+	};
+
+	const rest = () => {
+		if (mode === "hold") mode = "follow";
+		if (path) lastPass = journeyIndex(path, progress);
+		journeyClock = 0;
+		// The pose that says `final` is what tells the map to read its settled view and the frame
+		// it leaves free; `moveend` is no use for that here, because the journey's `jumpTo`
+		// reports one on every frame it travels.
+		root.dataset.journey = path ? "rest" : "";
+	};
+
+	const stepJourney = (now: number) => {
+		journeyFrame = 0;
+		if (disposed || !path) return;
+		// The real elapsed time, not a frame assumption: the rate cap is a velocity, so a slow
+		// frame is allowed a longer step (up to a quarter second, so a stalled tab does not
+		// teleport the camera across the neighbourhood).
+		const dt = journeyClock ? Math.min(0.25, Math.max(0, (now - journeyClock) / 1000)) : 1 / 60;
+		journeyClock = now;
+		progress = reduced() ? goal : propagate(progress, goal, dt);
+		if (Math.abs(goal - progress) < JOURNEY_SETTLE) progress = goal;
+		followPass();
+		const pose = livePose(now);
+		// A re-anchor still in flight is movement too, even when progress has arrived.
+		if (progress !== goal || blend) {
+			root.dataset.journey = "moving";
+			sendPose(pose, { travelling: true });
+			journeyFrame = requestAnimationFrame(stepJourney);
+			return;
+		}
+		sendPose(pose, { travelling: false, final: true });
+		rest();
+	};
+
+	const startJourney = () => {
+		if (journeyFrame || disposed || !path) return;
+		journeyClock = 0;
+		if (reduced()) {
+			// Reduced motion: the position is the destination, nothing travels and no pin rises.
+			progress = goal;
+			blend = null;
+			followPass();
+			sendPose(poseAt(progress), { travelling: false, final: true });
+			rest();
+			return;
+		}
+		root.dataset.journey = "moving";
+		journeyFrame = requestAnimationFrame(stepJourney);
+	};
+
+	const stopJourney = () => {
+		if (journeyFrame) cancelAnimationFrame(journeyFrame);
+		journeyFrame = 0;
+		journeyClock = 0;
+		goal = progress;
+		root.dataset.journey = path ? "rest" : "";
+	};
+
+	/** Point the journey at a home (or at the area frame with -1) and let it walk there. */
+	const travelTo = (index: number, options: { follow?: boolean } = {}) => {
+		if (!path) return false;
+		const next = clampProgress(path, index);
+		goal = next;
+		mode = options.follow ? "follow" : "hold";
+		if (next === progress && !journeyFrame && !blend) {
+			lastPass = journeyIndex(path, progress);
+			sendPose(poseAt(progress), { travelling: false, final: true });
+			return true;
+		}
+		startJourney();
+		return true;
+	};
+
+	/** Re-derive the path from the state and the list, without moving the camera. */
+	const syncJourney = (options: { at?: "area" | "home" | "keep" } = {}) => {
+		if (journeyFrame) cancelAnimationFrame(journeyFrame);
+		journeyFrame = 0;
+		journeyClock = 0;
+		blend = null;
+		const next = buildPath();
+		const sameHood = Boolean(
+			next &&
+				path &&
+				next.homes.length === path.homes.length &&
+				next.homes.every((home, index) => home.slug === path!.homes[index]?.slug),
+		);
+		path = next;
+		if (!path) {
+			progress = -1;
+			goal = -1;
+			lastPass = -2;
+			root.dataset.journey = "";
+			return false;
+		}
+		const at = options.at ?? "keep";
+		if (at === "area") progress = goal = -1;
+		else if (at === "home") {
+			const index = indexOfHome(state.home);
+			progress = goal = index >= 0 ? index : -1;
+		} else if (!sameHood) {
+			progress = goal = indexOfHome(state.home);
+		} else {
+			progress = clampProgress(path, progress);
+			goal = clampProgress(path, goal);
+		}
+		lastPass = journeyIndex(path, progress);
+		root.dataset.journey = "rest";
+		return true;
+	};
+
+	/** The pins are the only thing that changes while the camera rests at a home. */
+	const clearPins = () => {
+		map?.dispatchEvent(new CustomEvent("atlas:workspace-pose", { detail: { camera: false, final: true, pins: [], progress }, bubbles: false }));
+	};
+
+	const scrollBy = (deltaY: number, deltaMode: number) => {
+		if (!path) return;
+		// Only a camera the reader took by hand is re-anchored. While the journey is following,
+		// the follow's own lag is not an offset and must not be corrected per wheel tick: that
+		// would be a small wobble on every notch.
+		if (state.camera === "manual") {
+			state = resumeFollowing(state);
+			captureBlend(performance.now());
+		}
+		goal = clampProgress(path, goal + wheelTravel(deltaY, deltaMode, window.innerHeight));
+		mode = "follow";
+		startJourney();
+	};
+
+	// The journey owns the wheel while it is armed. Capture, because the map's own zoom handler
+	// is on the canvas and a bubble-phase listener would be too late to stop it. A panel that
+	// scrolls its own text keeps its wheel: reading is not navigation.
+	const journeyArmed = () => Boolean(path) && state.scope !== "city";
+	on(
+		stage,
+		"wheel",
+		(event: WheelEvent) => {
+			if (!journeyArmed() || event.ctrlKey) return;
+			const target = event.target as HTMLElement | null;
+			if (target?.closest(".cw__rail, .cw__context, [data-places-card], [data-compare-dialog], .cw__hood-preview")) return;
+			event.preventDefault();
+			event.stopPropagation();
+			scrollBy(event.deltaY, event.deltaMode);
+		},
+		{ passive: false, capture: true },
+	);
+
+	// A finger drag is the same journey. It is only claimed once it is clearly vertical: a tap
+	// still selects a pin and a horizontal drag is still the map's own pan.
+	let touchAnchor: { x: number; y: number; id: number } | null = null;
+	on(
+		stage,
+		"touchstart",
+		(event: TouchEvent) => {
+			touchAnchor = journeyArmed() && event.touches.length === 1 ? { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY, id: event.touches[0]!.identifier } : null;
+		},
+		{ passive: true, capture: true },
+	);
+	on(
+		stage,
+		"touchmove",
+		(event: TouchEvent) => {
+			if (!journeyArmed() || !touchAnchor || event.touches.length !== 1) return;
+			const touch = event.touches[0]!;
+			if (touch.identifier !== touchAnchor.id) return;
+			const dy = touchAnchor.y - touch.clientY;
+			const dx = touchAnchor.x - touch.clientX;
+			if (Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			// A finger covers more ground per pixel than a wheel notch; 2.4 keeps a full-height
+			// swipe at roughly one home.
+			scrollBy(dy * 2.4, 0);
+			touchAnchor = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
+		},
+		{ passive: false, capture: true },
+	);
+	on(stage, "touchend", () => {
+		touchAnchor = null;
+	});
 
 	/* ---------- the record ---------- */
 
@@ -1012,15 +1391,18 @@ export function initWorkspace() {
 			placesButton.hidden = !(state.scope === "neighbourhood" && Boolean(state.hood));
 			placesButton.setAttribute("aria-expanded", String(placesOpen));
 		}
-		if (showRows) renderArea();
+		// The dossier is only rebuilt when the surface that holds it is on screen: a journey
+		// pass re-renders the record, not a hidden copy of the area's paper.
+		if (showRows && !placesCard?.hidden) renderArea();
 		renderPoiCard();
 		renderTray();
 	};
 
-	const commitHome = (slug: string, options: { history?: "push" | null; step?: boolean; preservePosition?: boolean } = {}) => {
+	const commitHome = (slug: string, options: { history?: "push" | null; preservePosition?: boolean } = {}) => {
 		const card = cards.get(slug);
 		if (!card) return;
 		const previous = state.home;
+		const wasManual = state.camera === "manual";
 		const wasReading = Boolean(context?.classList.contains("is-open"));
 		const keepScroll = options.preservePosition && recordScroll ? recordScroll.scrollTop : null;
 		state = selectHome(state, slug, card.hoodKey);
@@ -1044,8 +1426,28 @@ export function initWorkspace() {
 		// The camera is commanded after the reading surface has measured its ground, so the
 		// selected pin is framed against the free map rather than the old full width.
 		measure();
-		if (mapReady) sendSelection({ camera: true, duration: options.step ? 620 : 850 });
-		else sendSelection();
+		if (!mapReady) {
+			sendSelection();
+			sendPois();
+			return;
+		}
+		// Inside a neighbourhood the journey is the camera: a click, Next or a deep link points
+		// the path at that home and the camera walks to it at the same slow rate a scroll does —
+		// it never cuts across the area and never restarts an ease per step. The record already
+		// names the chosen home; the homes passed on the way do not steal it.
+		const index = indexOfHome(slug);
+		if (index >= 0) {
+			// The map is told what is selected before the camera moves: the focused home, the
+			// labels around it and the record are one selection, and a pose that arrives first
+			// would have the map still reading the previous one.
+			sendSelection();
+			if (wasManual) captureBlend(performance.now());
+			travelTo(index, { follow: false });
+		} else {
+			// A home chosen outside a journey (from the city list, or one from another area)
+			// has no path to walk: one purposeful move, as before.
+			sendSelection({ camera: true, duration: 850 });
+		}
 		sendPois();
 	};
 
@@ -1056,7 +1458,8 @@ export function initWorkspace() {
 		if (visible.length < 2) return;
 		const at = visible.findIndex((row) => row.dataset.slug === state.home);
 		const next = visible[(at + delta + visible.length) % visible.length];
-		if (next?.dataset.slug) commitHome(next.dataset.slug, { history: "push", step: true, preservePosition: true });
+		// Next and Previous are the same slow travel a scroll is: the journey walks to the home.
+		if (next?.dataset.slug) commitHome(next.dataset.slug, { history: "push", preservePosition: true });
 	};
 
 	const commitHood = (key: string, options: { history?: "push" | null } = {}) => {
@@ -1074,6 +1477,10 @@ export function initWorkspace() {
 		syncChrome();
 		if (areaBody) areaBody.scrollTop = 0;
 		ensurePois();
+		// The neighbourhood arrives at its own frame, and the journey is armed there: the first
+		// scroll is what starts the adventure, so selecting an area never chooses a home.
+		syncJourney({ at: "area" });
+		clearPins();
 		if (mapReady) frameHood();
 		sendSelection();
 		sendPois();
@@ -1089,6 +1496,8 @@ export function initWorkspace() {
 		closeReading();
 		measure();
 		syncChrome();
+		syncJourney({ at: "area" });
+		clearPins();
 		if (mapReady) frameCity();
 		sendSelection();
 		sendPois();
@@ -1106,6 +1515,8 @@ export function initWorkspace() {
 		closeReading();
 		measure();
 		syncChrome();
+		syncJourney({ at: "area" });
+		clearPins();
 		if (mapReady) {
 			if (state.hood) frameHood();
 			else frameCity();
@@ -1513,8 +1924,15 @@ export function initWorkspace() {
 		if (parsed.home) openReading();
 		else closeReading();
 		if (parsed.hood) ensurePois();
+		// A history step is a jump through the journey, not a cut: the path is rebuilt, and a
+		// home is walked to at the same capped rate a scroll uses — unless the step changes the
+		// area, which is a new scope and starts at its own frame.
+		const walked = parsed.home ? syncJourney() : syncJourney({ at: "area" });
 		if (mapReady) {
-			if (parsed.home) sendSelection({ camera: true });
+			if (parsed.home && walked) {
+				captureBlend(performance.now());
+				travelTo(indexOfHome(parsed.home), { follow: false });
+			} else if (parsed.home) sendSelection({ camera: true });
 			else if (parsed.hood) frameHood();
 			else frameCity();
 		}
@@ -1533,11 +1951,19 @@ export function initWorkspace() {
 		syncChrome();
 		if (scopeOf(state) === "neighbourhood") {
 			ensurePois();
+			syncJourney({ at: "area" });
 			frameHood();
 			sendSelection();
 			return;
 		}
 		if (scopeOf(state) === "home" && state.home) {
+			// A home link opens at its own stop on the path: the journey is armed there, so the
+			// first scroll in either direction continues from that home.
+			if (syncJourney()) {
+				sendPose(poseAt(progress), { travelling: false, final: true });
+				sendSelection();
+				return;
+			}
 			sendSelection({ camera: true });
 			return;
 		}
@@ -1583,6 +2009,8 @@ export function initWorkspace() {
 
 	(window as any).__atlasWorkspace = () => {
 		disposed = true;
+		if (journeyFrame) cancelAnimationFrame(journeyFrame);
+		journeyFrame = 0;
 		for (const cleanup of cleanups.splice(0)) cleanup();
 		stageObserver?.disconnect();
 	};

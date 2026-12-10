@@ -9,6 +9,7 @@
  */
 import { MAP_BASE } from "./map-assets";
 import { initPoiOverlay } from "./poi-overlay";
+import { createJourneyPins, type PinView } from "./journey-pins";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -1476,11 +1477,20 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const api = (window as any).__atlasMap;
 		if (api) api.bloom = { count: bloomCards.length, slugs: bloomCards.map((entry) => entry.slug), buildMs: Math.round(performance.now() - buildStart) };
 	};
-	// A settled view is the only time cards are created; any movement clears them.
-	map.on("movestart", clearBloom);
-	map.on("moveend", () => {
+	// A settled view is the only time cards are created; any movement clears them. The journey
+	// writes the camera with `jumpTo` per frame, and MapLibre reports that as a move: the pose
+	// tells us when it is travelling, so a scroll never rebuilds these cards.
+	map.on("movestart", () => {
+		if (travelling) return;
 		clearBloom();
-		if (reduced || scope === "city") return;
+	});
+	map.on("moveend", () => {
+		if (travelling) return;
+		clearBloom();
+		// The photo cards are the area's "where to look next" cue. Once a home is being read,
+		// the reading surface already shows its photograph and a card over the map would be a
+		// second subject.
+		if (reduced || scope === "city" || selectedSlug) return;
 		bloomTimer = window.setTimeout(bloom, 140);
 	});
 	const showInfo = (feature: any) => {
@@ -1605,6 +1615,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// Following is the camera's contract with the reader: an explicit selection or recenter
 	// resumes it, a gesture cancels it, and a passive update never overrides it.
 	let following = true;
+	// The journey's own state, read by the page through `__atlasMap` and written by the pose
+	// listener in the workspace block below. Declared here because the map's API is built
+	// before that block runs. The pin layer is the workspace stage's, not the map figure's.
+	const journeyPinsLayer = createJourneyPins(root.closest(".cw")?.querySelector<HTMLElement>("[data-pins]") ?? null);
+	let travelling = false;
+	let lastPose: { center: [number, number]; zoom: number; pitch: number; bearing: number } | null = null;
+	let lastProgress = -1;
 
 	// The map is *ready to command* when its style is parsed. That is not the same as useful
 	// geography being painted, so readiness and reveal are two separate moments.
@@ -1665,6 +1682,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
 			moving: () => map.isMoving(),
+			// The journey writes `jumpTo` per frame, so `isMoving()` is false while the camera is
+			// travelling; this is the honest settle signal for the page and the harness.
+			travelling: () => travelling,
+			progress: () => lastProgress,
+			pose: () => (lastPose ? { ...lastPose } : null),
+			pins: () => journeyPinsLayer.count(),
 			following: () => following,
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
@@ -1870,7 +1893,32 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		let poiPoints: { id: number; lng: number; lat: number }[] = [];
 		let poiFeatures: any[] = [];
 		let hoodPoints: { id: number; lng: number; lat: number }[] = (payload.hoods ?? []).map((hood, index) => ({ id: index, lng: hood.lng, lat: hood.lat }));
-		let rippleFrame = 0;
+		// The journey: the controller owns the progress, the map owns the ground it is written
+		// into. `travelling` is what the page (and the harness) reads instead of `isMoving()`:
+		// the path is written with `jumpTo` per frame, so the map is never in an ease.
+		let lastPins: PinView[] = [];
+		// Writing a layout property is a style change; it is written when it changes, never per
+		// frame.
+		let capsuleHidden: boolean | null = null;
+		const drawPins = () => {
+			const canvas = map.getCanvas();
+			journeyPinsLayer.render(lastPins, (lng, lat) => map.project([lng, lat]), { width: canvas.clientWidth, height: canvas.clientHeight });
+			// The DOM pin states the active home's name and price. The map's own capsule would
+			// print the same two lines a few pixels away.
+			const capsule = lastPins.some((pin) => pin.active);
+			if (capsule !== capsuleHidden && map.getLayer("listing-name")) {
+				capsuleHidden = capsule;
+				map.setLayoutProperty("listing-name", "visibility", capsule ? "none" : "visible");
+			}
+		};
+		let pinFrame = 0;
+		const schedulePins = () => {
+			if (pinFrame || travelling) return;
+			pinFrame = requestAnimationFrame(() => {
+				pinFrame = 0;
+				if (lastPins.length) drawPins();
+			});
+		};
 		const colourOf = (category: string) => {
 			let hash = 0;
 			for (let i = 0; i < category.length; i += 1) hash = (hash * 31 + category.charCodeAt(i)) % 9973;
@@ -1945,7 +1993,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// Whether the home being read is actually inside the ground the panels leave free. Only
 		// asked when a camera move ends or the layout changes — never per frame.
 		const reportFraming = () => {
-			if (!focused) return;
+			if (!focused || travelling) return;
 			const point = payload.points.find((entry) => entry[3] === focused);
 			if (!point) return;
 			const projected = map.project([point[0], point[1]]);
@@ -1973,7 +2021,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		map.on("moveend", reportFraming);
 		// A settled view is the only moment the subset may change: never per frame. The
 		// controller filters the already-loaded place layer by this box; it does not fetch.
-		map.on("moveend", () => {
+		const reportView = () => {
+			// The journey writes the camera frame by frame; the settled answer is asked for once,
+			// when it stops, not on every frame's `moveend`.
+			if (travelling) return;
 			const rect = safeRect();
 			if (rect.right <= rect.left || rect.bottom <= rect.top) return;
 			const nw = map.unproject([rect.left, rect.top]);
@@ -1983,27 +2034,60 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					detail: { bounds: [[Math.min(nw.lng, se.lng), Math.min(nw.lat, se.lat)], [Math.max(nw.lng, se.lng), Math.max(nw.lat, se.lat)]] },
 				}),
 			);
-		});
-		map.on("resize", () => markEdges());
-
-		const ripple = () => {
-			if (reduced || !map.getLayer("listing-ripple")) return;
-			cancelAnimationFrame(rippleFrame);
-			const grow = map.getLayer("listing-grow");
-			const start = performance.now();
-			const step = (now: number) => {
-				const t = Math.min(1, (now - start) / 950);
-				const eased = 1 - Math.pow(1 - t, 2);
-				map.setPaintProperty("listing-ripple", "circle-radius", 12 + eased * 36);
-				map.setPaintProperty("listing-ripple", "circle-opacity", 0.46 * (1 - eased));
-				if (grow) {
-					map.setPaintProperty("listing-grow", "circle-radius", 9 + eased * 15);
-					map.setPaintProperty("listing-grow", "circle-opacity", 0.94 * (1 - eased));
-				}
-				if (t < 1) rippleFrame = requestAnimationFrame(step);
-			};
-			rippleFrame = requestAnimationFrame(step);
 		};
+		map.on("moveend", reportView);
+		map.on("resize", () => markEdges());
+		map.on("move", schedulePins);
+		map.on("resize", schedulePins);
+
+		// The journey's camera, written by the controller once per frame it is moving.
+		// `jumpTo` is the only honest way to interpolate continuously: an `easeTo` per segment
+		// is exactly the stop-and-restart this replaces. The pins are DOM and are positioned
+		// from the same pose, in the same frame, so the marker never lags the ground.
+		root.addEventListener("atlas:workspace-read-camera", (event: any) => {
+			if (!event.detail) return;
+			const center = map.getCenter();
+			event.detail.camera = { center: [center.lng, center.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+		});
+		root.addEventListener("atlas:workspace-pose", (event: any) => {
+			const detail = event.detail ?? {};
+			travelling = Boolean(detail.travelling);
+			lastProgress = Number(detail.progress ?? -1);
+			lastPins = Array.isArray(detail.pins) ? (detail.pins as PinView[]) : [];
+			if (detail.camera !== false && Array.isArray(detail.center)) {
+				const target = {
+					center: detail.center as [number, number],
+					zoom: Number(detail.zoom),
+					pitch: Number(detail.pitch),
+					bearing: Number(detail.bearing ?? 0),
+				};
+				following = true;
+				map.jumpTo(target);
+				lastPose = target;
+			}
+			if (lastPins.length) drawPins();
+			else {
+				journeyPinsLayer.clear();
+				if (capsuleHidden && map.getLayer("listing-name")) {
+					capsuleHidden = false;
+					map.setLayoutProperty("listing-name", "visibility", "visible");
+				}
+			}
+			if (detail.final) {
+				travelling = false;
+				drawPins();
+				reportFraming();
+				reportView();
+				if (edgesReady) markEdges();
+			}
+		});
+
+
+		// The selected home's pin used to bloom here with a paint-side ripple. A paint-side
+		// animation makes the map render every frame of the cue, which is the cost the journey's
+		// rise exists to avoid; the DOM pin's rise is the same cue on the compositor. The
+		// `listing-ripple` and `listing-grow` layers stay in the style because the region map
+		// still uses them for its own selection.
 		// A camera command is explicit when the reader asked for it (a selection, recenter,
 		// overview, "Show on map"). A passive update is never allowed to pull a manual camera.
 		const allowCamera = (detail: any) => {
@@ -2065,9 +2149,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				nearIds = focusSelection(data.features, selected);
 			}
 			map.getSource("listings")?.setData(data);
-			const previous = focused;
 			focused = selected;
-			if (selected && selected !== previous) ripple();
 			// In an area or at a home the breadcrumb names the place; the other areas and the
 			// city's own place label must not compete with it.
 			const cityScope = detail.scope === "city";
@@ -2137,7 +2219,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// A panel opening changes the free ground; if the selected home would sit under the
 		// drawer, pan by the smallest offset that clears it. Zoom, pitch and scope do not move.
 		const nudgeFocused = () => {
-			if (!focused || map.isMoving()) return;
+			// The journey already frames its home inside the padded ground; a pan here would
+			// fight the pose that was just written.
+			if (!focused || map.isMoving() || travelling) return;
 			const point = payload.points.find((entry) => entry[3] === focused);
 			if (!point) return;
 			const projected = map.project([point[0], point[1]]);

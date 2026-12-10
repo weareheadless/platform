@@ -1,0 +1,381 @@
+{
+ "lab": {
+  "base": "http://localhost:4337",
+  "browser": "145.0.7632.6",
+  "viewport": [
+   1440,
+   900
+  ],
+  "date": "2026-12-10T15:28:19.128Z"
+ },
+ "film": {
+  "frames": 15,
+  "seconds": 24.786,
+  "px": 4500,
+  "start": -1,
+  "end": 2.913043478260869,
+  "shots": [
+   {
+    "at": 2.97,
+    "progress": -0.505,
+    "zoom": 15.692,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.559,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 3.38,
+    "progress": -0.481,
+    "zoom": 15.7284,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.653,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 5.6,
+    "progress": -0.442,
+    "zoom": 15.7872,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.791,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 6.06,
+    "progress": -0.24,
+    "zoom": 16.0543,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1.001,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 6.56,
+    "progress": -0.22,
+    "zoom": 16.0763,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 7.14,
+    "progress": 0.016,
+    "zoom": 16.1972,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 7.62,
+    "progress": 0.041,
+    "zoom": 16.1828,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 8.74,
+    "progress": 0.08,
+    "zoom": 16.1342,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 9.37,
+    "progress": 0.281,
+    "zoom": 15.5666,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1.004,
+      "active": true
+     },
+     {
+      "slug": "santos",
+      "scale": 0.03,
+      "active": false
+     }
+    ]
+   },
+   {
+    "at": 9.94,
+    "progress": 0.302,
+    "zoom": 15.5,
+    "name": "The Curve",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 1.003,
+      "active": true
+     },
+     {
+      "slug": "santos",
+      "scale": 0.042,
+      "active": false
+     }
+    ]
+   },
+   {
+    "at": 10.77,
+    "progress": 0.538,
+    "zoom": 15.1551,
+    "name": "Santos",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.429,
+      "active": false
+     },
+     {
+      "slug": "santos",
+      "scale": 0.724,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 11.42,
+    "progress": 0.562,
+    "zoom": 15.1802,
+    "name": "Santos",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.338,
+      "active": false
+     },
+     {
+      "slug": "santos",
+      "scale": 0.804,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 12.13,
+    "progress": 0.565,
+    "zoom": 15.1839,
+    "name": "Santos",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.328,
+      "active": false
+     },
+     {
+      "slug": "santos",
+      "scale": 0.812,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 12.72,
+    "progress": 0.602,
+    "zoom": 15.2449,
+    "name": "Santos",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.209,
+      "active": false
+     },
+     {
+      "slug": "santos",
+      "scale": 0.906,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 13.34,
+    "progress": 0.803,
+    "zoom": 15.8432,
+    "name": "Santos",
+    "pins": [
+     {
+      "slug": "santos",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   }
+  ]
+ },
+ "timing": {
+  "rows": [
+   {
+    "at": 19.763,
+    "px": 1080,
+    "p": -0.1505465941796707,
+    "homes": 0.8494534058203294
+   },
+   {
+    "at": 39.422,
+    "px": 2160,
+    "p": 0.788583840602938,
+    "homes": 1.788583840602938
+   },
+   {
+    "at": 57.843,
+    "px": 3240,
+    "p": 1.727714275385547,
+    "homes": 2.727714275385547
+   },
+   {
+    "at": 76.374,
+    "px": 4320,
+    "p": 2.6668447101681547,
+    "homes": 3.6668447101681547
+   },
+   {
+    "at": 94.654,
+    "px": 5400,
+    "p": 3.605975144950762,
+    "homes": 4.6059751449507615
+   }
+  ],
+  "seconds": 96.236,
+  "px": 5400,
+  "passed": 4.695652173913041,
+  "perHome": 20.494703703703713,
+  "path": [
+   "the-curve",
+   "santos",
+   "muwan",
+   "mareah",
+   "mar-y-miel",
+   "magnolia",
+   "itza-selva-2",
+   "hermitage-keej-tulum",
+   "distrito-arte",
+   "dejavu",
+   "cheen-luum",
+   "casa-libre-airena",
+   "casa-chichil",
+   "bodhi",
+   "baktun",
+   "ardeh",
+   "adhonai"
+  ]
+ },
+ "reverse": {
+  "outbound": 2.756521739130435,
+  "back": -0.9999999999999999,
+  "outboundSamples": [
+   -0.9456056631817954,
+   -0.7619627535767324,
+   -0.5532671014028193,
+   -0.34457144922890626,
+   -0.1358757970549932,
+   0.07281985511891982,
+   0.43917132358524125,
+   0.49021115946674587,
+   0.6989068116406589,
+   0.907602463814572,
+   1.116298115988485,
+   1.3249937681623978,
+   1.533689420336311,
+   1.7423850725102237,
+   1.9510807246841368,
+   2.15977637685805,
+   2.368472029031963,
+   2.5771676812058764
+  ],
+  "returning": [
+   2.72718014488108,
+   2.518484492707167,
+   2.309788840533254,
+   2.1010931883593407,
+   1.892397536185428,
+   1.6837018840115148,
+   1.475006231837602,
+   1.2663105796636889,
+   1.057614927489776,
+   0.6912634590234545,
+   0.6402236231419499,
+   0.43152797096803686,
+   0.2228323187941238,
+   0.01413666662021075,
+   -0.19455898555370227,
+   -0.4032546377276153,
+   -0.6119502899015283,
+   -0.8206459420754414
+  ],
+  "worst": 8
+ },
+ "jump": {
+  "before": -1,
+  "after": 4,
+  "seconds": 6.5,
+  "seen": [
+   "the-curve",
+   "santos",
+   "muwan",
+   "mareah",
+   "mar-y-miel"
+  ]
+ },
+ "cost": {
+  "withPins": {
+   "frames": 41,
+   "renders": 39,
+   "mean": 305.8,
+   "p95": 433.3,
+   "worst": 433.4,
+   "long": 39,
+   "progress": -0.21739130434782616
+  },
+  "withoutPins": {
+   "frames": 41,
+   "renders": 43,
+   "mean": 301.2,
+   "p95": 400,
+   "worst": 450.1,
+   "long": 42,
+   "progress": 0.5652173913043478
+  },
+  "idleRenders": 0,
+  "restingPins": 2
+ }
+}
