@@ -439,6 +439,31 @@ describe("observe", () => {
     expect(stub.paths()).toEqual(["/v1/generations/post_2"]);
   });
 
+  it("reads artifacts keyed by locale, the shape the post document uses", async () => {
+    // The same service sends a list on the generation envelope and an object on the post
+    // document. A key is a locale here, so it cannot be dropped as an unreadable envelope.
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({
+        requestId: "post_keyed",
+        state: "ready",
+        outcome: "completed",
+        artifactsAvailable: true,
+        artifacts: {
+          "en-us": artifact({ locale: "en-us", hash: "sha256:keyed-en" }),
+          "es-419": artifact({ locale: "es-419", hash: "sha256:keyed-es" }),
+        },
+        evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+      }),
+    }));
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_keyed", locales: ["en-US", "es-419"] });
+    expect(result).toMatchObject({
+      state: "settled",
+      artifactHash: "sha256:keyed-en",
+      outputs: [{ locale: "en-US", hash: "sha256:keyed-en" }, { locale: "es-419", hash: "sha256:keyed-es" }],
+    });
+  });
+
   it("keeps a collection entry's slot fields as structure, not only flattened body text", async () => {
     const stub = await stubFor(() => ({
       status: 200,

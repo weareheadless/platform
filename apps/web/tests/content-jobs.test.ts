@@ -12,6 +12,7 @@ import {
   readContentJob,
   readContentJobRun,
   readContentJobRunForCustomer,
+  recoverExpiredExecutions,
   resumeGenerationObservation,
   retryContentJobDelivery,
   runContentJob,
@@ -766,5 +767,37 @@ describe("waiting on Editorial", () => {
     expect(result.run!.editorialPostId).toBe("post-slow");
     // One submission only: the whole wait observed the post Editorial already had.
     expect(editorial.submitCalls).toHaveLength(1);
+  });
+});
+
+describe("recovering an execution whose lease expired", () => {
+  it("picks up a wait on an existing post instead of calling it exhausted", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id, "request-polls");
+    // Many polls are a wait, not a crash loop: the post exists and reading it costs nothing.
+    sqlite
+      .prepare(
+        "UPDATE content_job_runs SET stage = 'generation_submitted', editorial_post_id = 'post_9', attempt = 9, lease_expires_at = ? WHERE id = ?",
+      )
+      .run(new Date(FIXED_NOW - 1_000).toISOString(), run.id);
+
+    const recovered = await recoverExpiredExecutions(database, FIXED_NOW);
+    expect(recovered.map((item) => item.run.id)).toContain(run.id);
+    expect(recovered[0]!.leaseOwner).toMatch(/^recover:/);
+  });
+
+  it("still ends an execution that keeps stopping before it finishes", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id, "request-crashes");
+    sqlite
+      .prepare("UPDATE content_job_runs SET stage = 'manifest_pinned', attempt = 9, lease_expires_at = ? WHERE id = ?")
+      .run(new Date(FIXED_NOW - 1_000).toISOString(), run.id);
+
+    expect(await recoverExpiredExecutions(database, FIXED_NOW)).toEqual([]);
+    const after = (await readContentJobRun(database, run.id))!;
+    expect(after.outcome).toBe("failed");
+    expect(after.reasonCode).toBe("attempts_exhausted");
   });
 });

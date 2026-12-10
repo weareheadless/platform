@@ -144,6 +144,23 @@ function fieldsText(value: unknown): string {
 }
 
 /**
+ * One artifact per language. The live post document keys them by locale
+ * (`"artifacts": {"en": {...}}`) while an older envelope sent a list; both are the same thing, so
+ * the locale from the key is the artifact's locale when the artifact itself does not carry one.
+ */
+function artifactsOf(value: unknown): EnvelopeArtifact[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is EnvelopeArtifact => Boolean(item) && typeof item === "object");
+  }
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value as Record<string, unknown>).flatMap(([locale, entry]) => {
+    if (!entry || typeof entry !== "object") return [];
+    const artifact = entry as EnvelopeArtifact;
+    return [{ ...artifact, locale: typeof artifact.locale === "string" && artifact.locale ? artifact.locale : locale }];
+  });
+}
+
+/**
  * The document's own slot list, still structured. A `collection_entry` (and a `site_copy`) carries
  * `fields[{slot,value}]`; flattening it into body text is what made a collection entry
  * undeliverable, so it is kept here and copied through to the artifact unchanged.
@@ -564,7 +581,7 @@ export class HttpEditorialClient implements EditorialClient {
       return { state: "running", postId };
     }
 
-    const artifacts = Array.isArray(envelope.artifacts) ? (envelope.artifacts as EnvelopeArtifact[]) : [];
+    const artifacts = artifactsOf(envelope.artifacts);
     if (!artifacts.length) {
       return {
         state: "failed",

@@ -917,14 +917,18 @@ export async function recoverExpiredExecutions(database: D1Database, nowMs: numb
   );
   const recovered: { job: ContentJob; run: ContentJobRun; leaseOwner: string }[] = [];
   for (const run of rows) {
-    if (run.attempt >= MAX_ATTEMPTS) {
+    // Waiting on Editorial is not a crash loop: the post already exists, so picking an execution
+    // up again only reads it and can neither spend nor write a second draft. Those executions are
+    // recovered however many polls they have made; the generation window is what ends the wait.
+    const observingEditorial = run.stage === "generation_submitted" && Boolean(run.editorialPostId);
+    if (run.attempt >= MAX_ATTEMPTS && !observingEditorial) {
       await database
         .prepare(
           `UPDATE content_job_runs SET outcome = 'failed', reason_code = 'attempts_exhausted',
              reason_detail = 'The job kept stopping before it finished.', finished_at = ?2, lease_owner = NULL,
-             lease_expires_at = NULL, updated_at = ?2 WHERE id = ?1 AND outcome = 'running'`,
+             lease_expires_at = NULL, updated_at = ?2 WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?3`,
         )
-        .bind(run.id, now)
+        .bind(run.id, now, run.leaseOwner)
         .run();
       continue;
     }
@@ -934,7 +938,7 @@ export async function recoverExpiredExecutions(database: D1Database, nowMs: numb
     const result = await database
       .prepare(
         `UPDATE content_job_runs SET lease_owner = ?2, lease_expires_at = ?3, attempt = attempt + 1, updated_at = ?4
-          WHERE id = ?1 AND outcome = 'running' AND lease_owner IS NOT ?5 AND (lease_expires_at IS NULL OR lease_expires_at <= ?4)`,
+          WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?5 AND (lease_expires_at IS NULL OR lease_expires_at <= ?4)`,
       )
       .bind(run.id, owner, isoInstant(nowMs + LEASE_MS), now, run.leaseOwner)
       .run();
