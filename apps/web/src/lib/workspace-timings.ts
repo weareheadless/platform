@@ -105,3 +105,50 @@ export function jobToolCount(timings: JobTimings | null | undefined): number | n
   const spans = timings["turn.tools"];
   return Array.isArray(spans) ? spans.length : null;
 }
+
+/**
+ * The turn as its answer carries it: the measured span, how many tool calls, and the phases.
+ *
+ * This is what is stored beside the reply (migrations/0041) rather than the raw marks — the chat
+ * asks three questions of it ("how long", "how much work", "where did it go"), and the spans and
+ * epoch stamps behind those answers are the workspace's, not the page's.
+ */
+export type TurnTiming = { ms: number; tools: number | null; phases: DelayPhase[] };
+
+/**
+ * The workspace's own span for the answer: from accepting the request to the turn's answer
+ * existing. The preview's preparation is deliberately outside it — that keeps going after the
+ * reply is written, and a duration that grows while the owner reads would not be the turn's.
+ */
+export function answerSpanMs(timings: JobTimings | null | undefined): number | null {
+  if (!timings || typeof timings !== "object") return null;
+  const accepted = mark(timings, "accepted_at");
+  const exit = mark(timings, "turn.final_answer") ?? mark(timings, "turn.opencode_exit");
+  if (accepted === null || exit === null) return null;
+  return (mark(timings, "queue_start_at") ?? accepted) + exit - accepted;
+}
+
+/**
+ * A turn's timing ready to be shown, or null when the workspace recorded nothing to show.
+ *
+ * Null matters: an older job, or a turn that ran somewhere that does not measure (a connector
+ * lane), must produce no line at all rather than "0 s" — a duration nobody measured is a lie.
+ */
+export function turnTiming(timings: JobTimings | null | undefined): TurnTiming | null {
+  const phases = jobPhases(timings);
+  const ms = answerSpanMs(timings) ?? jobElapsedMs(timings);
+  const tools = jobToolCount(timings);
+  if (ms === null && !phases.length && tools === null) return null;
+  return { ms: ms ?? phases.reduce((sum, phase) => sum + phase.ms, 0), tools, phases };
+}
+
+/** A duration in the owner's words: whole seconds below a minute, minutes and seconds above it. */
+export function formatDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "0 s";
+  if (ms < 1_000) return `${Math.round(ms)} ms`;
+  const seconds = Math.round(ms / 1_000);
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
+}

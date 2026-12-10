@@ -601,6 +601,16 @@ summary.btn::-webkit-details-marker { display: none; }
 .chat-change[data-kind="proposal"]:hover, .chat-change[data-kind="proposal"]:focus-visible,
 .chat-change[data-kind="pending"]:hover, .chat-change[data-kind="pending"]:focus-visible { text-decoration: underline; }
 .chat-changes .btn-quiet { font-size: 0.78rem; padding: 0.2rem 0.55rem; }
+/* Where a turn's time went: a measured line under its answer, opened when she asks why. */
+.chat-timing { margin-top: 0.6rem; font-size: 0.72rem; color: var(--muted); }
+.chat-timing > summary { cursor: pointer; width: fit-content; list-style: none; font: 0.68rem var(--mono); letter-spacing: 0.03em; color: var(--muted); padding: 0.15rem 0; }
+.chat-timing > summary::-webkit-details-marker { display: none; }
+.chat-timing > summary::before { content: "+"; display: inline-block; width: 1em; color: var(--hair-2); }
+.chat-timing[open] > summary::before { content: "−"; }
+.chat-timing[open] > summary { color: var(--body); }
+.chat-timing > ul { list-style: none; margin: 0.35rem 0 0; padding: 0 0 0 1em; display: grid; gap: 0.2rem; max-width: 22rem; }
+.chat-timing li { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.chat-timing li > span:last-child { color: var(--body); }
 .chat-working { color: var(--muted); }
 .chat-pending { margin: 0 1rem 0.6rem; padding: 0.75rem; border-radius: 14px; background: rgba(242, 194, 123, 0.08); box-shadow: inset 0 0 0 1px rgba(242, 194, 123, 0.2); display: grid; gap: 0.5rem; font-size: 0.85rem; }
 .dock .chat-form { position: relative; margin: 0; padding: 0.9rem; padding-bottom: calc(0.9rem + env(safe-area-inset-bottom)); display: block; }

@@ -27,7 +27,7 @@ import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, readAgentTurn, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
-import { jobElapsedMs, jobPhases, jobToolCount } from "./workspace-timings";
+import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
@@ -210,6 +210,8 @@ export type StoredMessage = {
   undo_writes: string[];
   /** What a running turn is doing, in the owner's words. Only the last one is ever shown. */
   progress?: string | null;
+  /** Where this answer's turn spent its time, measured by the workspace that ran it. */
+  turn_timing?: TurnTiming | null;
   created_at: string;
 };
 
@@ -290,14 +292,15 @@ export function siteIsWorking(
 }
 
 export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
-  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; progress: string | null; created_at: string }>(
-    database.prepare("SELECT id, role, body, cards_json, snapshot_id, undo_writes, progress, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
+  const rows = await all<{ id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; progress: string | null; turn_timings: string | null; created_at: string }>(
+    database.prepare("SELECT id, role, body, cards_json, snapshot_id, undo_writes, progress, turn_timings, created_at FROM chat_messages WHERE site_id = ?1 ORDER BY created_at, rowid").bind(siteId),
   );
   const answered = await answerCutOffTurn(database, siteId, rows);
   return (answered ?? rows).map((row) => ({
     ...row,
     cards: row.cards_json ? (JSON.parse(row.cards_json) as Card[]) : [],
     undo_writes: row.undo_writes ? (JSON.parse(row.undo_writes) as string[]) : [],
+    turn_timing: row.turn_timings ? (JSON.parse(row.turn_timings) as TurnTiming) : null,
   }));
 }
 
@@ -340,11 +343,24 @@ async function answerCutOffTurn<T extends { id: string; role: "user" | "assistan
   }
 }
 
-async function saveMessage(database: D1Database, siteId: string, role: "user" | "assistant", body: string, cards: Card[], author: string, snapshotId: string | null = null): Promise<string> {
+async function saveMessage(
+  database: D1Database,
+  siteId: string,
+  role: "user" | "assistant",
+  body: string,
+  cards: Card[],
+  author: string,
+  snapshotId: string | null = null,
+  timings: JobTimings | null = null,
+): Promise<string> {
   const id = crypto.randomUUID();
+  /* The turn's own measurement is stored with its answer: the owner asks "why did that take nine
+     minutes?" in the chat, so the answer there carries where the time went. A lane that measures
+     nothing stores NULL and the chat shows no line. */
+  const timing = role === "assistant" ? turnTiming(timings) : null;
   await database
-    .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
-    .bind(id, siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString(), snapshotId)
+    .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id, turn_timings) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
+    .bind(id, siteId, role, body, cards.length ? JSON.stringify(cards) : null, author, new Date().toISOString(), snapshotId, timing ? JSON.stringify(timing) : null)
     .run();
   return id;
 }
@@ -1836,7 +1852,7 @@ async function agentTurn(
           phases.map((phase) => `${phase.label} ${phase.ms}ms`).join(", "),
       );
     }
-    await saveMessage(database, site.id, "assistant", answer.reply, [], author);
+    await saveMessage(database, site.id, "assistant", answer.reply, [], author, null, answer.timings);
     await recordWorkingCopy(database, site, userText, answer.reply, answer.working, author).catch((error) => {
       console.error(`[webmaster] ${site.id} could not record what its workspace changed`, error);
     });
@@ -1909,7 +1925,7 @@ export async function collectChatTurn(
         phases.map((phase) => `${phase.label} ${phase.ms}ms`).join(", "),
     );
   }
-  await saveMessage(database, site.id, "assistant", answer.reply, [], author);
+  await saveMessage(database, site.id, "assistant", answer.reply, [], author, null, answer.timings);
   await recordWorkingCopy(database, site, asked, answer.reply, answer.working, author).catch((error) => {
     console.error(`[webmaster] ${site.id} could not record what its workspace changed`, error);
   });

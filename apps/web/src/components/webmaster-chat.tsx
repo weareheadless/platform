@@ -3,6 +3,7 @@ import { ActionButton } from "@/components/action-button";
 import { AutoStart } from "@/components/auto-start";
 import { ChatForm } from "@/components/chat-form";
 import { ScrollEnd } from "@/components/scroll-end";
+import { TurnTimingLine } from "@/components/turn-timing";
 import { RefreshWhile } from "@/components/refresh-while";
 import { NativeSurface, RestoreAction, SurfaceTrigger } from "@/components/workspace-surfaces";
 import type { PublishEvent } from "@/lib/site-publish";
@@ -81,6 +82,8 @@ export function WebmasterChat({
       m.cards.some((card) => card.kind !== "proposal" && card.kind !== "pending" && !published.has(card.id)),
   );
   const lastWaiting = waiting.at(-1);
+  /* What she sent that a reply answers: its timestamp is the start of the wait she felt. */
+  const askedBefore = (index: number) => [...messages.slice(0, index)].reverse().find((m) => m.role === "user")?.created_at ?? null;
 
   return (
     <aside className="dock">
@@ -99,10 +102,13 @@ export function WebmasterChat({
             <p className="chat-body">Your site is online. Tell me what to change: words, photos, colours, a new page. You&apos;ll see the change on the right before it goes live.</p>
           </li>
         ) : null}
-        {messages.map((message) => (
+        {messages.map((message, index) => (
           <li key={message.id} className="chat-msg" data-role={message.role}>
             <p className="chat-body">{message.body}</p>
             {message.role === "assistant" && message.cards.length ? <ChangeReceipt cards={message.cards} /> : null}
+            {message.role === "assistant" ? (
+              <TurnTimingLine timing={message.turn_timing} askedAt={askedBefore(index)} answeredAt={message.created_at} />
+            ) : null}
             {message === undoable && !working ? (
               <ActionButton action={undoTurnAction.bind(null, customerId, site.id, message.id)} label="Undo" busy="Undoing…" variant="quiet" />
             ) : null}

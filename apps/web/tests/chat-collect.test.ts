@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   error: null as string | null,
   reply: "I widened the tracking on the line under your name; it ends where the name ends.",
   calls: [] as string[],
+  timings: { started_at: 0 } as Record<string, unknown>,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -45,7 +46,7 @@ function workspace() {
         JSON.stringify({
           conversation: { id: 7 },
           messages: state.status === "done" ? [{ role: "assistant", text: state.reply }] : [],
-          jobs: [{ id: 3, status: state.status, error: state.error, timings: { started_at: 0 } }],
+          jobs: [{ id: 3, status: state.status, error: state.error, timings: state.timings }],
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
@@ -59,6 +60,7 @@ beforeEach(async () => {
   state.status = "running";
   state.error = null;
   state.calls = [];
+  state.timings = { started_at: 0 };
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
   sqlite
@@ -116,6 +118,47 @@ describe("a turn that outlives the job that sent it", () => {
     // The line on the message is cleared once the turn stops working.
     const row = await database.prepare("SELECT progress FROM chat_messages WHERE id = ?1").bind(id).first<{ progress: string | null }>();
     expect(row?.progress ?? "").toBe("");
+  });
+
+  it("keeps the turn's measured timing beside its answer, so the chat can say where the time went", async () => {
+    const { database, site, id } = await ready();
+    const followUp = await runChatTurn(database, site, id, "owner", { waitMs: 40, pollMs: 10 });
+
+    // Nine minutes of a real turn, in the shape the workspace stores: accepted, queued, then the
+    // turn's own relative marks, with most of the turn inside tool calls.
+    state.timings = {
+      accepted_at: 1_000_000,
+      queue_start_at: 1_000_200,
+      "turn.opencode_start": 30,
+      "turn.first_event": 1_030,
+      "turn.opencode_exit": 520_000,
+      "turn.final_answer": 520_200,
+      "turn.tools": [{ tool: "shell", start: 2_000, end: 300_000 }],
+      "turn.tool_ms": 298_000,
+    };
+    state.status = "done";
+    await expect(collectChatTurn(database, site, id, "owner", followUp!)).resolves.toBe("stored");
+
+    const row = await database
+      .prepare("SELECT turn_timings FROM chat_messages WHERE site_id = 'site-a' AND role = 'assistant' ORDER BY created_at DESC LIMIT 1")
+      .first<{ turn_timings: string | null }>();
+    const timing = JSON.parse(row?.turn_timings ?? "null");
+    expect(timing.ms).toBe(1_000_200 + 520_200 - 1_000_000);
+    expect(timing.tools).toBe(1);
+    expect(timing.phases.map((phase: { label: string }) => phase.label)).toContain("the turn's own work");
+  });
+
+  it("stores no timing for a turn that measured nothing, so the chat shows no line", async () => {
+    const { database, site, id } = await ready();
+    const followUp = await runChatTurn(database, site, id, "owner", { waitMs: 40, pollMs: 10 });
+    state.timings = { started_at: 0 };
+    state.status = "done";
+    await expect(collectChatTurn(database, site, id, "owner", followUp!)).resolves.toBe("stored");
+
+    const row = await database
+      .prepare("SELECT turn_timings FROM chat_messages WHERE site_id = 'site-a' AND role = 'assistant' ORDER BY created_at DESC LIMIT 1")
+      .first<{ turn_timings: string | null }>();
+    expect(row?.turn_timings).toBeNull();
   });
 
   it("keeps saying it is still working while the workspace is still working", async () => {

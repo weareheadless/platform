@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { askAssistantAction, readAssistantAction } from "@/app/c/[customerId]/assistant-actions";
 import { ChatForm } from "@/components/chat-form";
 import { ScrollEnd } from "@/components/scroll-end";
+import { TurnTimingLine } from "@/components/turn-timing";
 
 type Conversation = NonNullable<Awaited<ReturnType<typeof readAssistantAction>>>;
 
@@ -153,7 +154,7 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
               </p>
             </li>
           ) : null}
-          {data?.messages.map((message) => (
+          {data?.messages.map((message, index) => (
             <li key={message.id} className="chat-msg" data-role={message.role}>
               <p className="chat-body">{message.body}</p>
               {message.role === "assistant" && message.cards.length ? (
@@ -168,6 +169,13 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
                     )
                   ))}
                 </div>
+              ) : null}
+              {message.role === "assistant" ? (
+                <TurnTimingLine
+                  timing={message.turn_timing}
+                  askedAt={[...(data?.messages ?? [])].slice(0, index).reverse().find((m) => m.role === "user")?.created_at ?? null}
+                  answeredAt={message.created_at}
+                />
               ) : null}
             </li>
           ))}
