@@ -60,16 +60,18 @@ const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplic
 
 /**
  * A chat turn is a request to change something, not a page to write. The site's pages, menus and
- * collections are read for it before the first round (readSiteNow), so the rounds are for the work:
- * eight is room for reading the one page it changes, writing it, and linking it from where the
- * owner will see it. The first build's loops each set their own (3 or 4), because they write a
- * page rather than answer a request.
+ * collections are read for it before the first round (readSiteNow), so the rounds are for the work.
+ *
+ * This is a guard against a loop that never ends, not a budget for the work: the turn's deadline is
+ * the budget. The owner asked twice to space out her header and both turns stopped early — the
+ * model is the same one that does that work on the box, so a tight round count is what broke it,
+ * not the model. The first build's loops each set their own (3 or 4), because they write a page
+ * rather than answer a request.
  */
-const CHAT_MAX_ROUNDS = 10;
-/** A tool call larger than this is a whole file or page pasted back, not a change. */
-const MAX_CALL_CHARS = 40_000;
-/** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
-const MAX_TOOL_RESULT_CHARS = 24_000;
+const CHAT_MAX_ROUNDS = 24;
+/** A tool result longer than this is cut, and the cut is stated in the result the model reads.
+ *  The model reads a 1M-token context: a source file has to arrive whole. */
+const MAX_TOOL_RESULT_CHARS = 120_000;
 const HISTORY_MESSAGES = 20;
 /** The model gateway accepts at most this many new images in one turn. */
 const MAX_IMAGES_PER_TURN = 8;
@@ -78,12 +80,14 @@ const MAX_IMAGES_PER_TURN = 8;
 // once the owner's request was cut off (Worker limits, a closed tab, a network drop) nothing else
 // will ever write that reply. So each turn carries a deadline and each call inside it a timeout:
 // a hung provider becomes an assistant message saying so, never silence.
-/** The whole chat turn, plus GRACE_MS for storing its answer: the chat waits 5 min. */
-const TURN_BUDGET_MS = 4 * 60_000;
+/** The whole chat turn, plus GRACE_MS for storing its answer: the chat waits 11 min.
+ *  A queue consumer may run 15 min, so this leaves room for the answer to be stored. */
+const TURN_BUDGET_MS = 10 * 60_000;
 /** The first build writes every page at once; it gets longer, and its own message either way. */
 const FIRST_BUILD_BUDGET_MS = 12 * 60_000;
-/** One model call: a long page took 99 s, so this leaves a call room, and a hang an answer. */
-const MODEL_CALL_MS = 120_000;
+/** One model call: a page took 99 s at the old ceiling, and a model that thinks before it answers
+ *  is not hanging. A call may use up to five minutes of what is left of the turn. */
+const MODEL_CALL_MS = 5 * 60_000;
 /** One call to the site's MCP server. */
 const SITE_CALL_MS = 30_000;
 /** Reading the site's token, tools and design before the first round. */
@@ -745,10 +749,13 @@ function checkDeadline(turn: Turn, what: string) {
 /**
  * A round that came back with no tool call and nothing worth showing the owner.
  *
- * A cut-off answer (the model spent the whole ceiling and stopped mid-thought) is not an answer:
- * the owner asked for something and would get "I ran out of steps". It is asked again, once, for
- * a short one — and that only once, because a loop of cut-off answers must still end in words she
- * can act on.
+ * A cut-off answer (the model stopped mid-thought) is not an answer: the owner asked for
+ * something and would get "I ran out of steps". It is asked again, once, for a short one — and
+ * that only once, because a loop of cut-off answers must still end in words she can act on.
+ *
+ * The ceiling itself is the model's own (131,072 of the 393,216 it can return), not a budget:
+ * the same model does this work on the box, and a tight number was the whole failure. This
+ * catches the remaining case, a model that stops mid-thought for its own reasons.
  */
 export function afterSilentRound(
   finishReason: string | null | undefined,
@@ -767,12 +774,6 @@ export function afterSilentRound(
 async function runLoop(turn: Turn, loop: Loop): Promise<string> {
   const { database, site, token, complete, runPhoto, touched } = turn;
   const { messages } = loop;
-  /**
-   * A round the model spent the whole ceiling thinking and sent nothing. The turn must not end
-   * there: the owner asked for something and got "I ran out of steps". The next round is asked to
-   * answer briefly, with a ceiling too small for another wall of reasoning.
-   */
-  let cutOff = false;
   for (let round = 0; round < loop.maxRounds; round += 1) {
     checkDeadline(turn, `${loop.label} round ${round + 1}`);
     const started = Date.now();
@@ -781,13 +782,14 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
       {
         messages,
         tools: loop.tools,
-        // The model reasons at its own default; this ceiling covers the thinking and the answer
-        // together, and it is the same for every loop.
-        max_tokens: cutOff ? 2500 : 16000,
+        // The thinking and the answer come out of this one number, and this model can return
+        // 393,216 tokens. 16,000 was not a ceiling, it was a guillotine: her header turn spent the
+        // whole of it thinking and had nothing left to answer with. This is the model's own room,
+        // cut where the turn's budget already bounds it.
+        max_tokens: 131_072,
       },
       `${loop.label} round ${round + 1}`,
     );
-    cutOff = false;
     console.log(`[webmaster] ${site.id} ${loop.label} round ${round + 1}: ${Date.now() - started} ms, ${answer.usage?.completion_tokens ?? "?"} tokens out`);
     await recordUsage(database, site, answer);
     const message = answer.message;
@@ -795,7 +797,6 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
     if (!message.tool_calls?.length) {
       const outcome = afterSilentRound(answer.finishReason, message.content, round, loop.maxRounds);
       if (outcome.retry) {
-        cutOff = true;
         messages.push({ role: "user", content: outcome.text });
         continue;
       }
@@ -816,14 +817,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
           } catch {
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
           }
-          /* A call big enough to fill the answer is the sign the model is pasting a whole file or
-             a whole page back. It costs the round and usually arrives truncated, so it is refused
-             here with the size, and the model is told how to send less. */
-          if (call.function.arguments.length > MAX_CALL_CHARS) {
-            throw new Error(
-              `That call was ${call.function.arguments.length} characters, too big to send in one go. Send the shortest change that does it: the lines that differ, not the whole file or page.`,
-            );
-          }
+
           keepDesign(site, call.function.name, args);
           const refused = loop.guard?.(call.function.name, args);
           if (refused) throw new Error(refused);

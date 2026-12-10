@@ -111,7 +111,7 @@ const EMDASH_CAPABILITIES: Capabilities = {
 const EMDASH_NOTE = "";
 
 /** A Wix tool result is text; keep it in the same size band as the site's own answers. */
-const WIX_RESULT_CAP = 24_000;
+const WIX_RESULT_CAP = 120_000;
 
 const wixText = (value: unknown): string => {
   const text = typeof value === "string" ? value : JSON.stringify(value);

@@ -18,7 +18,7 @@ import { requireSetting, setting } from "./env";
 
 const API = "https://api.github.com";
 const TREE_MS = 5 * 60_000;
-const FILE_CAP = 24_000;
+const FILE_CAP = 120_000;
 
 export type CodeFile = { path: string; type: "blob" | "tree"; size: number | null };
 
