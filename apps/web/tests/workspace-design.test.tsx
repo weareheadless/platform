@@ -9,7 +9,11 @@ import { SectionNav } from "../src/components/section-nav";
 import type { FeedEntry } from "../src/lib/feed";
 
 const route = vi.hoisted(() => ({ pathname: "/c/fixture-account/site/fixture-site" }));
-vi.mock("@/app/c/[customerId]/site/[siteId]/feed-actions", () => ({ rateFindingAction: vi.fn() }));
+vi.mock("@/app/c/[customerId]/site/[siteId]/feed-actions", () => ({
+  rateFindingAction: vi.fn(),
+  writeFindingAction: vi.fn(),
+  writeTopicAction: vi.fn(),
+}));
 vi.mock("@/components/advanced-toggle", () => ({ AdvancedToggle: () => <button>Advanced data</button> }));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
@@ -46,8 +50,7 @@ describe("owner workspace design", () => {
     vi.stubGlobal("React", React);
     route.pathname = "/c/fixture-account/site/fixture-site";
   });
-  it("keeps real actions without brochure headings or duplicated labels", () => {
-    const html = renderToStaticMarkup(feed([decision]));
+  it("keeps real actions without brochure headings or duplicated labels", () => {    const html = renderToStaticMarkup(feed([decision]));
     expect(html).toContain("Review change");
     expect(html).toContain("Your new service page is ready.");
     expect(html).toContain("decision-hero");
@@ -91,6 +94,41 @@ describe("owner workspace design", () => {
     expect(html).toContain("0 clicked");
     expect(html).not.toContain("seen 0 times");
   });
+  it("shows what was researched, with the source, and the two ways to act on it", () => {
+    const finding: FeedEntry = {
+      ...decision,
+      id: "fixture-research",
+      source: "research",
+      needsYou: false,
+      title: "Delivery times worry people",
+      eyebrow: "Research · A concern",
+      why: "A concern · 72% confidence · 1 source.",
+      what: "Tell us if it's relevant, and we'll chase it; if not, we'll stop.",
+      preview: {
+        kind: "research",
+        title: "Delivery times worry people",
+        lines: "Several people asked how long delivery takes.",
+        query: "delivery playa del carmen",
+        sources: [{ title: "How long is delivery?", url: "https://reddit.example/1", provider: "reddit" }],
+      },
+      actions: [],
+      rating: { findingId: "find-1", rating: null, reason: null },
+      advanced: [],
+    };
+    const html = renderToStaticMarkup(<FeedView customerId="fixture-account" siteId="fixture-site"
+      basePath="/c/fixture-account/site/fixture-site" filter="research" pinned={[]}
+      stream={[finding]} needsCount={0} matters={{ matters: [], ignored: [] }} advanced={false}
+      researchNotConfigured={false} crawlseoError={null} briefsSkipped={0} items={[]} publishedTotal={0} board={null} pulse={null} />);
+    expect(html).toContain("Is this useful to you?");
+    expect(html).toContain("Write about this");
+    expect(html).toContain("Have a topic or a news story we should write about?");
+    expect(html).toContain("How long is delivery?");
+    expect(html).toContain("https://reddit.example/1");
+    expect(html).toContain("delivery playa del carmen");
+    // A draft is what the button makes; publishing is a different decision and is not claimed.
+    expect(html).toContain("Nothing is published");
+  });
+
   it("renders the front-site character mount without requiring browser APIs on the server", () => {
     const html = renderToStaticMarkup(<StudioShell><span>Navigation</span></StudioShell>);
     expect(html).toContain('data-studio-egg-frame="/brand/brand-mark-frame.png"');

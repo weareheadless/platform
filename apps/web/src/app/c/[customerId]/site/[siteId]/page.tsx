@@ -50,6 +50,14 @@ export default async function SiteFeedPage({
 
   const filter = isFeedFilter(query.filter) ? query.filter : "all";
   const advanced = (await cookies()).get("wh_advanced")?.value === "1";
+  /* A request to the writer that was refused says which, in words; the code stays in the URL so
+     a support question has the same record the job layer wrote. */
+  const writeFailure =
+    query.write === "unavailable"
+      ? query.code === "finding-missing"
+        ? "That piece of research is no longer here, so there is nothing to write from."
+        : "The writer could not start that draft just now. Nothing was created; try again in a minute."
+      : null;
   // Today is the owner's home, so this is where the record that is still empty says so. The call
   // to action opens the assistant, which is where the record is filled.
   const gaps = recordGaps(await readProfile(database, customerId));
@@ -103,6 +111,7 @@ export default async function SiteFeedPage({
       matters={matters}
       advanced={advanced}
       researchNotConfigured={loaded.researchNotConfigured}
+      writeFailure={writeFailure}
       crawlseoError={loaded.crawlseoError}
       briefsSkipped={loaded.briefsSkipped}
       items={[...publishedItems, ...comingItems]}

@@ -153,6 +153,19 @@ describe("assembling the feed", () => {
     }
     const researchEntry = entries.find((entry) => entry.source === "research")!;
     expect(researchEntry.rating).toMatchObject({ findingId: "find-1", rating: "relevant" });
+    // What was researched is checkable: the search behind it and the page it was read from.
+    expect(researchEntry.preview.query).toBe("delivery playa del carmen");
+    expect(researchEntry.preview.sources).toEqual([{ title: null, url: "https://reddit.example/1", provider: "reddit" }]);
+  });
+
+  it("never presents a mis-scaled confidence as a measured percentage", () => {
+    // One scheduled run stored `1` for findings it considered certain. "1% confidence" would be a
+    // fabricated metric; the sources are still shown because they were really read.
+    const certain = { ...research, id: "find-2", confidence: 1 };
+    const entry = assembleFeed({ ...input(), research: [certain] }).find((candidate) => candidate.source === "research")!;
+    expect(entry.why).not.toContain("1%");
+    expect(entry.proof?.some((proof) => proof.label === "confidence")).toBe(false);
+    expect(entry.proof?.some((proof) => proof.label === "source")).toBe(true);
   });
 
   it("gives an opportunity a why with the measured number when the brief has it", () => {

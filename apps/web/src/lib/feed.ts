@@ -55,6 +55,8 @@ export type FeedPreview = {
   clicks?: number;
   collection?: string;
   action?: string;
+  /** Research only: the pages the finding was built from, so the owner can check it. */
+  sources?: { title: string | null; url: string; provider: string | null }[];
 };
 
 export type FeedAction = { label: string; href: string; external?: boolean; variant?: "primary" | "quiet" };
@@ -367,6 +369,10 @@ function numbersEntries(briefs: OpportunityBrief[], customerId: string): FeedEnt
 function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined): FeedEntry {
   const typeLabel = RESEARCH_TYPE_LABEL[finding.type] ?? "A research finding";
   const sources = finding.sources.length;
+  /* The engine stores confidence as a whole percentage; a run that wrote `1` meant "certain", not
+     "1%", and presenting that as a measured number would be a fabricated metric. Below 5 it is
+     left out rather than shown at face value. */
+  const confidence = finding.confidence >= 5 ? finding.confidence : null;
   return {
     id: `research:${finding.id}`,
     source: "research",
@@ -377,12 +383,19 @@ function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined):
     title: finding.theme,
     eyebrow: `Research · ${typeLabel}`,
     proof: [
-      { value: `${finding.confidence}%`, label: "confidence", source: "Research" },
+      ...(confidence !== null ? [{ value: `${confidence}%`, label: "confidence", source: "Research" }] : []),
       ...(sources ? [{ value: number(sources), label: sources === 1 ? "source" : "sources", source: "Research" }] : []),
     ],
-    why: `${typeLabel} · ${finding.confidence}% confidence${sources ? ` · ${number(sources)} ${sources === 1 ? "source" : "sources"}` : ""}.`,
+    why: `${typeLabel}${confidence !== null ? ` · ${confidence}% confidence` : ""}${sources ? ` · ${number(sources)} ${sources === 1 ? "source" : "sources"}` : ""}.`,
     what: "Tell us if it's relevant, and we'll chase it; if not, we'll stop.",
-    preview: { kind: "research", title: finding.theme, lines: clamp(firstSentence(finding.summary), 260), query: finding.primaryQuery ?? undefined },
+    preview: {
+      kind: "research",
+      title: finding.theme,
+      lines: clamp(firstSentence(finding.summary), 260),
+      query: finding.primaryQuery ?? undefined,
+      // The evidence, not a repetition of the summary: what was read to reach this finding.
+      sources: finding.sources.slice(0, 3).map((source) => ({ title: source.title, url: source.url, provider: source.provider })),
+    },
     actions: [],
     advanced: [
       { label: "Finding", value: finding.id },

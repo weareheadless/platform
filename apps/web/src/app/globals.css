@@ -734,6 +734,23 @@ summary.btn::-webkit-details-marker { display: none; }
 .rate-why summary { cursor: pointer; }
 .rate-why input { display: block; margin-top: 0.35rem; font: inherit; font-size: 0.85rem; color: var(--ink); background: #05070c; border: 1px solid var(--hair); border-radius: 10px; padding: 0.45rem 0.6rem; min-width: 16rem; }
 .rate-done { font-size: 0.8rem; color: var(--good); }
+/* The evidence under a research finding: the pages it was read from, not another summary. */
+.feed-sources { list-style: none; margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.2rem; }
+.feed-sources li { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.82rem; overflow-wrap: anywhere; }
+.feed-sources a { color: var(--body); text-decoration-color: var(--hair-2); }
+.feed-sources a:hover { color: var(--ink); }
+.feed-source-from { color: var(--muted); font: 0.68rem var(--mono); letter-spacing: 0.03em; white-space: nowrap; }
+/* The step after the judgement: the writer turns what was found into a draft. */
+.rate-write { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.35rem; border-top: 1px solid var(--hair); }
+.rate-write-note { font-size: 0.78rem; color: var(--muted); }
+/* Research's own ask: a topic the engine did not find, in the owner's words. */
+.research-tools { margin: 0 0 1rem; }
+.research-write { display: grid; gap: 0.45rem; padding: 0.85rem 0.95rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.research-write label { font-size: 0.88rem; color: var(--body); }
+.research-write-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.research-write-row input { flex: 1 1 16rem; font: inherit; font-size: 0.9rem; color: var(--ink); background: #05070c; border: 1px solid var(--hair); border-radius: 10px; padding: 0.5rem 0.65rem; }
+.research-write-row input:focus { outline: 2px solid rgba(34, 230, 240, 0.35); }
+.research-write-note { margin: 0; font-size: 0.76rem; color: var(--muted); }
 
 .matters { margin-top: 2rem; padding: 1.1rem 1.25rem; border-radius: var(--radius); background: var(--glass); box-shadow: var(--hi), 0 0 0 1px var(--hair); }
 .matters h2 { font-size: 0.95rem; font-weight: 600; margin: 0 0 0.75rem; }

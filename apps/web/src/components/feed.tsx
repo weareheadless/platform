@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { rateFindingAction } from "@/app/c/[customerId]/site/[siteId]/feed-actions";
+import { rateFindingAction, writeFindingAction, writeTopicAction } from "@/app/c/[customerId]/site/[siteId]/feed-actions";
 import { AdvancedToggle } from "@/components/advanced-toggle";
 import { DecisionHero, decisionTarget } from "@/components/decision-hero";
 import { DecisionQueue } from "@/components/decision-queue";
@@ -98,6 +98,18 @@ function EntryPreview({ entry }: { entry: FeedEntry }) {
     <>
       {preview.lines ? <p className="feed-lines">{preview.lines}</p> : null}
       {preview.query ? <p className="feed-lines feed-query">People search: “{preview.query}”</p> : null}
+      {preview.sources?.length ? (
+        <ul className="feed-sources">
+          {preview.sources.map((source) => (
+            <li key={source.url}>
+              <a href={source.url} target="_blank" rel="noreferrer">
+                {source.title ?? source.provider ?? source.url}
+              </a>
+              {source.provider ? <span className="feed-source-from">{source.provider.replace(/_/g, " ")}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </>
   );
 }
@@ -106,20 +118,30 @@ function RatingForm({ entry, customerId, siteId }: { entry: FeedEntry; customerI
   const rating = entry.rating;
   if (!rating) return null;
   return (
-    <form action={rateFindingAction.bind(null, customerId, siteId, rating.findingId)} className="rate">
-      <span className="rate-q">Is this useful to you?</span>
-      <button type="submit" name="rating" value="relevant" className="btn-quiet" aria-pressed={rating.rating === "relevant"}>
-        Relevant
-      </button>
-      <button type="submit" name="rating" value="ignored" className="btn-quiet" aria-pressed={rating.rating === "ignored"}>
-        Not for us
-      </button>
-      <details className="rate-why">
-        <summary>{rating.reason ? "Your note" : "Add a note"}</summary>
-        <input name="reason" defaultValue={rating.reason ?? ""} placeholder="Why? (optional)" maxLength={300} />
-      </details>
-      {rating.rating ? <span className="rate-done">You said: {rating.rating === "relevant" ? "relevant" : "not for us"}</span> : null}
-    </form>
+    <>
+      <form action={rateFindingAction.bind(null, customerId, siteId, rating.findingId)} className="rate">
+        <span className="rate-q">Is this useful to you?</span>
+        <button type="submit" name="rating" value="relevant" className="btn-quiet" aria-pressed={rating.rating === "relevant"}>
+          Relevant
+        </button>
+        <button type="submit" name="rating" value="ignored" className="btn-quiet" aria-pressed={rating.rating === "ignored"}>
+          Not for us
+        </button>
+        <details className="rate-why">
+          <summary>{rating.reason ? "Your note" : "Add a note"}</summary>
+          <input name="reason" defaultValue={rating.reason ?? ""} placeholder="Why? (optional)" maxLength={300} />
+        </details>
+        {rating.rating ? <span className="rate-done">You said: {rating.rating === "relevant" ? "relevant" : "not for us"}</span> : null}
+      </form>
+      {/* The point of the judgement is the next step: a finding the owner says is relevant can
+          become a draft the writer writes, without them having to retype the research. */}
+      <form action={writeFindingAction.bind(null, customerId, siteId, rating.findingId)} className="rate-write">
+        <button type="submit" className="btn-quiet">
+          Write about this
+        </button>
+        <span className="rate-write-note">A draft for you to read — nothing is published.</span>
+      </form>
+    </>
   );
 }
 
@@ -339,6 +361,7 @@ export function FeedView({
   matters,
   advanced,
   researchNotConfigured,
+  writeFailure = null,
   crawlseoError,
   briefsSkipped,
   items,
@@ -356,6 +379,8 @@ export function FeedView({
   matters: MattersPanel;
   advanced: boolean;
   researchNotConfigured: boolean;
+  /** A refused request to the writer, already in words; null when there is nothing to say. */
+  writeFailure?: string | null;
   crawlseoError: string | null;
   briefsSkipped: number;
   items: Item[];
@@ -396,6 +421,30 @@ export function FeedView({
       ) : null}
       {filter === "research" && researchNotConfigured ? (
         <p className="empty">Research isn&apos;t connected for this site yet. When it is, findings appear here.</p>
+      ) : null}
+      {writeFailure ? <p className="heads-up">{writeFailure}</p> : null}
+      {filter === "research" && siteId ? (
+        <section className="research-tools" aria-label="Ask the writer">
+          <form action={writeTopicAction.bind(null, customerId, siteId)} className="research-write">
+            <label htmlFor="research-topic">Have a topic or a news story we should write about?</label>
+            <div className="research-write-row">
+              <input
+                id="research-topic"
+                name="topic"
+                placeholder="A topic, or the news you saw"
+                maxLength={300}
+                required
+              />
+              <button type="submit" className="btn btn-small">
+                Ask the writer
+                <span className="btn-arrow">
+                  <Icon name="arrow" size={12} />
+                </span>
+              </button>
+            </div>
+            <p className="research-write-note">A draft for you to read. Nothing is published.</p>
+          </form>
+        </section>
       ) : null}
 
       {filter === "all" ? (
