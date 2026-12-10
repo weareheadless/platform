@@ -288,7 +288,8 @@ itself (`recordWorkingCopy`).
 
 ## 8. What is deliberately not done here
 
-- **Publishing** (Slice D): a revision is not staged, committed or pushed; nothing is released.
+- **Publishing** is Slice D's own note now (`docs/PUBLISH-FROM-THE-EDITOR.md`): a revision is
+  committed on its own branch and released only on a press. This note stops at the revision.
 - **The dashboard's `site-agent-api` timing payload** stays as Slice B left it.
 - **The approximation** is kept, labelled, as the fallback the plan allows; it is retired from the
   truth path whenever a revision serves.
@@ -299,7 +300,7 @@ itself (`recordWorkingCopy`).
   handlers against a real SQLite database and a stubbed workspace. Signed-in acceptance through the
   deployed dashboard is `docs/WORKSPACE-EDITING-IMPLEMENTATION-PLAN.md` §7's own step and was not
   run here.
-- **The resolution is pinned offline.** `tests/test_revisions.py` (part of the service's 46-test
+- **The resolution is pinned offline.** `tests/test_revisions.py` (part of the service's 50-test
   suite) covers the states the live probe exercised: the requested revision served when it is the one
   serving; the last good revision with its honest note while the newest is preparing or prepared and
   still starting; a self-refresh in those two states and none after a failure; secrets and generated
