@@ -216,6 +216,11 @@ export async function startRelease(
   const repo = site.code_repo;
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
   if (proposal.status === "released") return { release: await releaseOfProposal(database, proposal.id), error: null };
+  /* A workspace turn edits the checkout and stops there: the change has no branch, so a release
+     would build the code the site already has and report it as the owner's change. */
+  if (!proposal.branch) {
+    return { release: null, error: "This change is in your site's working copy and has not been staged, so there is nothing to build yet." };
+  }
 
   const workflow = await github(`/repos/${repo}/actions/workflows/${WORKFLOW}`);
   if (!workflow.ok) {

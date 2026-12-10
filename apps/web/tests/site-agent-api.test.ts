@@ -23,31 +23,103 @@ describe("the site's own workspace", () => {
     const calls = stub((url) => {
       if (url.endsWith("/chat")) return { job_id: 4, conversation_id: 7 };
       if (url.includes("/chat/status")) return { active_job: null };
+      if (url.endsWith("/working-copy")) return { dirty: false, files: [], diff: "", patch: { css: null, html: [] } };
       return { messages: [{ role: "user", text: "hi" }, { role: "assistant", text: "The header says Susi MacDonald." }], jobs: [{ status: "done" }] };
     });
-    const answer = await askSiteAgent(agent, "what does the header say?", undefined, 1);
-    expect(answer).toEqual({ reply: "The header says Susi MacDonald.", steps: [], conversationId: 7 });
+    const answer = await askSiteAgent(agent, "what does the header say?", undefined, { pollMs: 1 });
+    expect(answer).toMatchObject({
+      reply: "The header says Susi MacDonald.",
+      steps: [],
+      conversationId: 7,
+      working: { dirty: false, files: [], diff: "", patch: { css: null, html: [] } },
+      jobId: 4,
+    });
     const sent = JSON.parse(String(calls[0]!.init!.body));
-    expect(sent).toEqual({ message: "what does the header say?", conversation_id: 7 });
+    expect(sent).toMatchObject({ message: "what does the header say?", conversation_id: 7 });
+    // One id per attempt, so the workspace can answer a repeat with the same turn instead of running it again.
+    expect(sent.request_id).toMatch(/^w-/);
     expect(String(calls[0]!.init!.headers)).toBeTruthy();
+  });
+
+  it("hands the workspace what the dashboard already knows", async () => {
+    const calls = stub((url) => {
+      if (url.endsWith("/chat")) return { job_id: 1, conversation_id: 7 };
+      if (url.includes("/chat/status")) return { active_job: null };
+      return { messages: [{ role: "assistant", text: "Done." }], jobs: [{ status: "done" }] };
+    });
+    await askSiteAgent(agent, "go", undefined, { pollMs: 1, context: "Traffic: 812 sessions, up 12%." });
+    expect(JSON.parse(String(calls[0]!.init!.body))).toMatchObject({
+      message: "go",
+      context: "Traffic: 812 sessions, up 12%.",
+      conversation_id: 7,
+    });
+  });
+
+  it("brings back what the turn left in the checkout, so the page can draw it", async () => {
+    stub((url) => {
+      if (url.endsWith("/chat")) return { job_id: 1, conversation_id: 7 };
+      if (url.includes("/chat/status")) return { active_job: null };
+      if (url.endsWith("/working-copy")) {
+        return {
+          dirty: true,
+          files: ["src/components/Header.astro"],
+          diff: "@@ -1 +1 @@",
+          patch: { css: ".brand__tag { width: 0 !important; }", html: [] },
+        };
+      }
+      return { messages: [{ role: "assistant", text: "Done." }], jobs: [{ status: "done" }] };
+    });
+    const answer = await askSiteAgent(agent, "go", undefined, { pollMs: 1 });
+    expect(answer.working?.patch?.css).toContain(".brand__tag");
+    expect(answer.working?.files).toEqual(["src/components/Header.astro"]);
   });
 
   it("shows the steps while it works, without repeating one", async () => {
     let polls = 0;
     const steps: string[] = [];
     stub((url) => {
-      if (url.endsWith("/chat")) return { conversation_id: 9 };
+      if (url.endsWith("/chat")) return { conversation_id: 9, job_id: 1 };
       if (url.includes("/chat/status")) {
         polls += 1;
         return polls < 3
           ? { active_job: { id: 1, status: "running", steps: [{ text: "syncing with GitHub" }, ...(polls > 1 ? [{ text: "reading the header" }] : [])] } }
           : { active_job: null };
       }
-      return { messages: [{ role: "assistant", text: "Done." }], jobs: [{ status: "done" }] };
+      // The conversation's own row is what ends the wait; it must not end while the turn runs.
+      return {
+        messages: polls < 3 ? [] : [{ role: "assistant", text: "Done." }],
+        jobs: [{ id: 1, status: polls < 3 ? "running" : "done" }],
+      };
     });
-    const answer = await askSiteAgent(agent, "go", (text) => steps.push(text), 1);
+    const answer = await askSiteAgent(agent, "go", (text) => steps.push(text), { pollMs: 1 });
     expect(steps).toEqual(["syncing with GitHub", "reading the header"]);
     expect(answer.conversationId).toBe(9);
+  });
+
+  it("never hands back another turn's answer, and says when its own turn did not finish", async () => {
+    stub((url) => {
+      if (url.endsWith("/chat")) return { conversation_id: 7, job_id: 9 };
+      if (url.includes("/chat/status")) return { active_job: null };
+      // A newer turn sits on top and is done; this message's own job (9) is still running.
+      return {
+        messages: [{ role: "assistant", text: "The header is wider now." }],
+        jobs: [{ id: 8, status: "done" }, { id: 9, status: "running" }],
+      };
+    });
+    await expect(askSiteAgent(agent, "go", undefined, { pollMs: 1, turnMs: 20 })).rejects.toThrow(/did not finish/);
+  });
+
+  it("reports where the turn's time went, and nothing it did not record", async () => {
+    const timings = { accepted_at: 1_000, queue_start_at: 1_400, "turn.opencode_start": 12, "turn.final_answer": 5_400 };
+    stub((url) => {
+      if (url.endsWith("/chat")) return { conversation_id: 7, job_id: 4 };
+      if (url.includes("/chat/status")) return { active_job: null };
+      if (url.endsWith("/working-copy")) return { dirty: false, files: [], diff: "", patch: null };
+      return { messages: [{ role: "assistant", text: "Done." }], jobs: [{ id: 4, status: "done", timings }] };
+    });
+    const answer = await askSiteAgent(agent, "go", undefined, { pollMs: 1 });
+    expect(answer.timings).toEqual(timings);
+    expect(answer.jobId).toBe(4);
   });
 
   it("says why it stopped, so the owner can be told something true", async () => {
@@ -56,12 +128,12 @@ describe("the site's own workspace", () => {
       if (url.includes("/chat/status")) return { active_job: null };
       return { messages: [], jobs: [{ status: "error", error: "clone missing at /srv/site" }] };
     });
-    await expect(askSiteAgent(agent, "go", undefined, 1)).rejects.toBeInstanceOf(SiteAgentError);
-    await expect(askSiteAgent(agent, "go", undefined, 1)).rejects.toThrow(/clone missing/);
+    await expect(askSiteAgent(agent, "go", undefined, { pollMs: 1 })).rejects.toBeInstanceOf(SiteAgentError);
+    await expect(askSiteAgent(agent, "go", undefined, { pollMs: 1 })).rejects.toThrow(/clone missing/);
   });
 
   it("refuses a message the workspace will not take", async () => {
     vi.stubGlobal("fetch", async () => new Response("no", { status: 401 }));
-    await expect(askSiteAgent(agent, "go", undefined, 1)).rejects.toThrow(/401/);
+    await expect(askSiteAgent(agent, "go", undefined, { pollMs: 1 })).rejects.toThrow(/401/);
   });
 });

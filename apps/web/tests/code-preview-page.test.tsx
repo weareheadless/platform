@@ -78,6 +78,22 @@ describe("the proposal page", () => {
     expect(html).toContain("This change came without a sketch");
   });
 
+  it("shows a change that lives only in the working copy, and offers no release", async () => {
+    const html = await render({
+      ...base,
+      branch: "",
+      url: "",
+      pull_request: false,
+      preview: { css: ".brand__tag { width: 0 !important; }" },
+    });
+    expect(html).toContain("In your workspace · not live");
+    expect(html).toContain("drawn on the page it serves today");
+    expect(html).not.toContain("Release this change");
+    expect(html).toContain("has not been staged");
+    // The rule the change sets is on the page: the working copy is drawn, not described.
+    expect(html).toContain("width: 0 !important");
+  });
+
   it("offers the release, and says the build is what publishes it", async () => {
     const html = await render({ ...base, preview: null });
     expect(html).toContain("Release this change");

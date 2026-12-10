@@ -23,6 +23,12 @@ export type ShownChange = {
   /** code: the pull request, or the comparison when one could not be opened. */
   url: string | null;
   pullRequest: boolean;
+  /**
+   * code: whether the change is committed to a branch a release can build. A turn in the owner's
+   * workspace edits the checkout and stops there, so its change has nothing to release yet and the
+   * page must not offer a button that cannot work.
+   */
+  staged: boolean;
   /** pending: one row per field the change would set, with what it holds now. */
   edits: { label: string; before: string; after: string }[];
 };
@@ -42,6 +48,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       files: proposal.files,
       url: proposal.url,
       pullRequest: proposal.pull_request,
+      staged: Boolean(proposal.branch),
       edits: [],
     };
   }
@@ -82,6 +89,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     files: [],
     url: null,
     pullRequest: false,
+    staged: true,
     edits,
   };
 }

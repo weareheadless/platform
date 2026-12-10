@@ -17,15 +17,16 @@ import { all, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
-import { readProfile, createProfile, saveProfile } from "./profile";
+import { readProfile, createProfile, saveProfile, type BusinessProfile } from "./profile";
 import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
-import { latestProposal, readProposal } from "./code-proposals";
-import { askSiteAgent, readSiteAgent, saveSiteAgent, type SiteAgent } from "./site-agent-api";
+import { createProposal, latestProposal, latestWorkspaceProposal, readProposal } from "./code-proposals";
+import { askSiteAgent, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
+import { jobElapsedMs, jobPhases, jobToolCount } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
@@ -1612,6 +1613,108 @@ export async function runChatTurn(database: D1Database, site: SiteRow, messageId
 }
 
 /**
+ * What the owner's dashboard knows, read for the workspace turn.
+ *
+ * The workspace has the repository and nothing else, so it used to answer from the code alone.
+ * These are the same four records the dashboard shows her — the business she declared, what the
+ * search board and the traffic say, and whether the last change went live — read beside each other
+ * and handed over with the message. Context, not a plan: each read is bounded and cached, and one
+ * that fails says so rather than turning into a zero.
+ */
+async function turnContext(database: D1Database, site: SiteRow): Promise<string> {
+  const [profile, dashboard, briefing, released] = await Promise.all([
+    readProfile(database, site.customer_id).catch((error) => {
+      console.error(`[webmaster] ${site.id} could not read the business record for its workspace`, error);
+      return null;
+    }),
+    readDashboardFacts(database, site.customer_id)
+      .then(dashboardSnapshot)
+      .catch((error) => {
+        console.error(`[webmaster] ${site.id} could not read the dashboard for its workspace`, error);
+        return "";
+      }),
+    readBriefing(database, site.customer_id).catch((error) => {
+      console.error(`[webmaster] ${site.id} could not read the briefing for its workspace`, error);
+      return "";
+    }),
+    readLastRelease(database, site.id).catch(() => null),
+  ]);
+  const release = released
+    ? [
+        "--- The last change to this site's code ---",
+        `${released.title}: ${releaseLine(released.release)}.`,
+        released.release.state === "succeeded"
+          ? "It is live now: never describe it as proposed or waiting."
+          : released.release.state === "failed"
+            ? "It did not go live and the site is unchanged; if the owner asks, say what the build said."
+            : "It is still building: the change is not live yet.",
+      ].join("\n")
+    : "";
+  return [businessBlock(profile), dashboard, briefing, release].filter((part) => part.trim()).join("\n\n");
+}
+
+/** The record in facts, without the dashboard turn's instructions to save or ask. */
+function businessBlock(profile: BusinessProfile | null): string {
+  if (!profile) return "";
+  const lines: string[] = [];
+  if (profile.name) lines.push(`Business: ${profile.name}`);
+  if (profile.brief) lines.push(`The business, in the owner's words: ${profile.brief.trim().slice(0, 1_200)}`);
+  if (profile.market) lines.push(`Where: ${profile.market}`);
+  if (profile.audience) lines.push(`Who it is for: ${profile.audience}`);
+  if (profile.brand_voice) lines.push(`How it should sound: ${profile.brand_voice}`);
+  if (profile.services.length) lines.push(`What they offer: ${profile.services.join("; ")}`);
+  if (profile.topics.length) lines.push(`What customers ask: ${profile.topics.join("; ")}`);
+  if (profile.goals.length) lines.push(`What the site should do: ${profile.goals.join("; ")}`);
+  if (profile.facts.length) lines.push(`Facts the owner gave (the only ones to state): ${profile.facts.join("; ")}`);
+  if (profile.language) lines.push(`The language the owner writes in: ${profile.language}`);
+  return lines.join("\n");
+}
+
+/**
+ * The change a workspace turn left in the checkout, recorded where the design window looks.
+ *
+ * The turn edits a repository; the owner looks at a page built from it. Nothing used to record
+ * the edit, so the frame kept drawing the last content change or the live site beside an answer
+ * that said "done" — her report, and there was nothing wrong with her reading of it. The row is
+ * the change's own patch, so the frame shows the page the site serves today with the working copy
+ * applied. It carries no branch: nothing here is staged, so it is not offered for release.
+ */
+export async function recordWorkingCopy(
+  database: D1Database,
+  site: SiteRow,
+  asked: string,
+  reply: string,
+  working: WorkingCopy | null,
+  author: string,
+): Promise<void> {
+  if (!working?.dirty) return;
+  const patch = working.patch;
+  const drew = Boolean(patch?.css?.trim()) || Boolean(patch?.html?.length);
+  const diff = (working.diff || "").slice(0, 8_000);
+  /* Asked to look at the change it already made, the turn leaves the same working copy behind.
+     That is the same change, not a second one: it keeps its row and its place in the list. */
+  const previous = await latestWorkspaceProposal(database, site.id).catch(() => null);
+  if (previous && previous.files[0]?.replace === diff) return;
+  await createProposal(database, {
+    site_id: site.id,
+    customer_id: site.customer_id,
+    message: (asked.trim() || firstSentence(reply) || "A change to your site's code").slice(0, 160),
+    branch: "",
+    url: "",
+    pull_request: false,
+    files: [
+      {
+        path: working.files.join("\n") || "the working copy",
+        find: "",
+        replace: diff,
+      },
+    ],
+    preview: drew && patch ? { css: patch.css ?? undefined, html: patch.html ?? [] } : null,
+    author,
+  });
+}
+
+/**
  * The turn answered by the site's own workspace.
  *
  * Steps are written to the message as they arrive, so the owner watches the same work the
@@ -1628,16 +1731,35 @@ async function agentTurn(
 ): Promise<void> {
   let step = 0;
   try {
-    const answer = await askSiteAgent(agent, userText, (text) => {
-      step += 1;
-      void setProgress(database, askedId, text).catch(() => {});
-    });
+    const context = await turnContext(database, site);
+    const answer = await askSiteAgent(
+      agent,
+      userText,
+      (text) => {
+        step += 1;
+        void setProgress(database, askedId, text).catch(() => {});
+      },
+      { context },
+    );
     if (answer.conversationId !== agent.conversationId) {
       await saveSiteAgent(database, { ...agent, conversationId: answer.conversationId }).catch((error) => {
         console.error(`[webmaster] ${site.id} could not keep its workspace conversation`, error);
       });
     }
+    /* Where the turn's time went, from the marks the workspace stored, so "why was that slow?" is
+       answered from a measurement instead of an impression. A phase nobody recorded is absent. */
+    const phases = jobPhases(answer.timings);
+    if (phases.length) {
+      const tools = jobToolCount(answer.timings);
+      console.log(
+        `[webmaster] ${site.id} turn ${jobElapsedMs(answer.timings) ?? "?"} ms in ${tools ?? "?"} tool calls: ` +
+          phases.map((phase) => `${phase.label} ${phase.ms}ms`).join(", "),
+      );
+    }
     await saveMessage(database, site.id, "assistant", answer.reply, [], author);
+    await recordWorkingCopy(database, site, userText, answer.reply, answer.working, author).catch((error) => {
+      console.error(`[webmaster] ${site.id} could not record what its workspace changed`, error);
+    });
   } catch (error) {
     console.error(`[webmaster] ${site.id} workspace turn failed after ${step} steps`, error);
     const detail = error instanceof Error ? error.message : String(error);

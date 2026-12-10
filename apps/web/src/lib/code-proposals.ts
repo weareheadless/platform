@@ -95,6 +95,21 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
  * the merge — so an old proposal would otherwise open the editor on a sketch forever. Two weeks
  * is long enough to look at a change and short enough that the frame returns to the live site.
  */
+/**
+ * The change the owner's workspace is holding right now, if the last one recorded is still it.
+ *
+ * A workspace turn edits the checkout; the change it leaves is not a new proposal each time the
+ * turn is asked to look at it. This is the row to refresh rather than a second copy of the same
+ * change beside it in the list.
+ */
+export async function latestWorkspaceProposal(database: D1Database, siteId: string): Promise<CodeProposal | null> {
+  const row = await database
+    .prepare("SELECT * FROM code_proposals WHERE site_id = ?1 AND branch = '' AND status = 'proposed' ORDER BY created_at DESC LIMIT 1")
+    .bind(siteId)
+    .first<Row>();
+  return row ? show(row) : null;
+}
+
 export async function latestProposal(database: D1Database, customerId: string): Promise<CodeProposal | null> {
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const { results } = await database

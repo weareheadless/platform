@@ -100,7 +100,9 @@ export default async function PreviewPage({
         ? "Release failed · not live"
         : released
           ? "Releasing · not live yet"
-          : "Proposed · not live";
+          : change.staged
+            ? "Proposed · not live"
+            : "In your workspace · not live";
 
   return (
     <main className="pv">
@@ -116,7 +118,9 @@ export default async function PreviewPage({
                 : "This change was not applied, so your site is exactly as it was."
             : released === "succeeded"
               ? "You released this and the site's build published it. What you see above was the sketch before it went out."
-              : "Nothing on your site changes until this is released. What you see below is a sketch of the change."}
+              : change.staged
+                ? "Nothing on your site changes until this is released. What you see below is a sketch of the change."
+                : "This is your site's working copy, drawn on the page it serves today. Nothing on your site has changed: the edit is in the code and goes live only when a release is built from it."}
         </p>
       </header>
 
@@ -200,13 +204,13 @@ export default async function PreviewPage({
               <a className="btn" href={`/c/${customerId}/preview/${change.id}`}>
                 Check again
               </a>
-            ) : (
+            ) : change.staged ? (
               <form action={releaseProposalAction.bind(null, customerId, site.id, change.id)}>
                 <button className="btn" type="submit">
                   Release this change
                 </button>
               </form>
-            )}
+            ) : null}
             <a className="pv-ghost" href={change.url ?? "#"} target="_blank" rel="noreferrer">
               {change.pullRequest ? "Open the pull request" : "Open the comparison"}
             </a>
@@ -217,7 +221,9 @@ export default async function PreviewPage({
                   ? `${release?.detail ?? "The build failed."} Nothing on your site changed.`
                   : released
                     ? "Your site's build is running. Its result lands here and in the chat."
-                    : "Releasing merges this change and runs your site's own build. It takes a few minutes; your site is unchanged until it finishes."}
+                    : change.staged
+                      ? "Releasing merges this change and runs your site's own build. It takes a few minutes; your site is unchanged until it finishes."
+                      : "This change is in your site's working copy and has not been staged, so there is nothing to build yet."}
             </span>
             {release?.runUrl ? (
               <a className="pv-ghost" href={release.runUrl} target="_blank" rel="noreferrer">

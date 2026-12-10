@@ -14,6 +14,7 @@
  * log. The API's own words are written for whoever reads them, not for her.
  */
 import type { D1Database } from "./d1";
+import type { JobTimings } from "./workspace-timings";
 
 export type SiteAgent = {
   siteId: string;
@@ -69,21 +70,63 @@ export async function forgetSiteAgent(database: D1Database, siteId: string): Pro
 
 /** The API's job view: what it has done so far, in the words it shows its own owner. */
 type JobStatus = {
-  active_job: { id: number; status: string; steps?: { text: string }[] } | null;
+  active_job: { id: number; status: string; steps?: { text: string }[]; timings?: JobTimings } | null;
 };
 
 type Conversation = {
   messages: { role: string; text: string | null }[];
-  jobs: { status: string; error?: string | null; result?: { reply?: string } | null; steps?: { text: string }[] }[];
+  jobs: {
+    id?: number;
+    status: string;
+    error?: string | null;
+    result?: { reply?: string } | null;
+    steps?: { text: string }[];
+    timings?: JobTimings;
+  }[];
 };
+
+/**
+ * One id per attempt, so a retry is the same turn rather than a second one.
+ *
+ * A turn is submitted once and the request that submitted it can fail on the way back — the
+ * platform stores the id on the job and answers a repeat with that job instead of running the
+ * message again. A new attempt means the owner sent the message again, so a new id.
+ */
+function requestId(): string {
+  const random = globalThis.crypto?.randomUUID?.();
+  return random ? `w-${random}` : `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 const ENQUEUE_MS = 30_000;
 const POLL_MS = 3_000;
 /** A workspace turn reads the repo and runs a build toolchain; ten minutes is the job's own room. */
 const TURN_MS = 10 * 60_000;
 
+/**
+ * What the turn left in the checkout: the diff, and the patch that draws it on the live page.
+ *
+ * The turn edits a repository; the owner looks at a page built from that repository. Without
+ * this the frame had nothing to draw and kept showing the live site next to an answer that said
+ * the change was done - the owner's "she says this, but the preview hasn't changed".
+ */
+export type WorkingCopy = {
+  dirty: boolean;
+  files: string[];
+  diff: string;
+  patch: { css?: string | null; html?: { find: string; replace: string }[] } | null;
+};
+
 /** One message into the site's workspace, and the answer out of it. */
-export type AgentAnswer = { reply: string; steps: string[]; conversationId: number };
+export type AgentAnswer = {
+  reply: string;
+  steps: string[];
+  conversationId: number;
+  working: WorkingCopy | null;
+  /** The turn's own row, so a later read can name this job rather than the newest one. */
+  jobId: number | null;
+  /** Where the turn's time went, as the workspace recorded it: no mark, no phase. */
+  timings: JobTimings | null;
+};
 
 export class SiteAgentError extends Error {}
 
@@ -100,47 +143,88 @@ export async function askSiteAgent(
   agent: SiteAgent,
   message: string,
   onStep?: (text: string) => void,
-  /** The poll gap, so a test does not wait out a real one. */
-  pollMs: number = POLL_MS,
+  /** The poll gap, so a test does not wait out a real one; the context handed to the turn; the
+      turn's own room, for the same reason. */
+  options: { pollMs?: number; context?: string; turnMs?: number } = {},
 ): Promise<AgentAnswer> {
+  const pollMs = options.pollMs ?? POLL_MS;
+  /* The workspace has the repository and nothing else: the business, the search board and the
+     traffic live in this database. They travel with the message, so the turn starts from what the
+     owner's dashboard already knows instead of re-deriving it from the code. */
+  const context = options.context?.slice(0, 24_000) ?? "";
   const base = `${agent.baseUrl}/chat`;
   const asked = await call(base, agent.token, {
     method: "POST",
-    body: { message: message.slice(0, 4000), ...(agent.conversationId ? { conversation_id: agent.conversationId } : {}) },
+    body: {
+      message: message.slice(0, 4000),
+      request_id: requestId(),
+      ...(context ? { context } : {}),
+      ...(agent.conversationId ? { conversation_id: agent.conversationId } : {}),
+    },
     timeout: ENQUEUE_MS,
   });
   if (!asked.ok) throw new SiteAgentError(`the workspace would not take the message (${asked.status})`);
-  const queued = (await asked.json().catch(() => ({}))) as { conversation_id?: number };
+  const queued = (await asked.json().catch(() => ({}))) as { conversation_id?: number; job_id?: number };
   const conversationId = Number(queued.conversation_id);
   if (!Number.isFinite(conversationId) || !conversationId) throw new SiteAgentError("the workspace did not open a conversation");
+  // The job this message became. Older workspaces do not say, so it stays unknown rather than
+  // guessed: a job read back by position could be another turn's.
+  const askedJob = Number(queued.job_id);
+  const jobId = Number.isFinite(askedJob) && askedJob ? askedJob : null;
 
-  const deadline = Date.now() + TURN_MS;
+  const deadline = Date.now() + (options.turnMs ?? TURN_MS);
   let seen = 0;
   let steps: string[] = [];
+  let conversation: Conversation | null = null;
+  /* This turn's own row, not whatever happens to be newest: a retried request or a second tab can
+     leave a different job on top, and its answer or failure is not this message's. */
+  const ownJob = (view: Conversation): Conversation["jobs"][number] | undefined =>
+    (jobId !== null ? view.jobs?.find((entry) => entry.id === jobId) : undefined) ?? view.jobs?.[0];
+  const settled = (status?: string) => status === "done" || status === "error";
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, pollMs));
+    /* Steps while it runs: the status route is the cheap view of the tenant's active job. */
     const status = await call(`${base}/status?conversation_id=${conversationId}`, agent.token, { timeout: 15_000 }).catch(() => null);
-    if (!status?.ok) continue;
-    const view = (await status.json().catch(() => ({}))) as JobStatus;
-    const running = view.active_job;
-    if (running?.steps && running.steps.length > seen) {
-      steps = running.steps.map((step) => step.text);
-      for (const text of steps.slice(seen)) onStep?.(text);
-      seen = steps.length;
+    if (status?.ok) {
+      const view = (await status.json().catch(() => ({}))) as JobStatus;
+      /* Two tabs, or a turn queued behind another, can make the active job a different turn's, and
+         its steps are not this message's progress. */
+      const running = view.active_job && (jobId === null || view.active_job.id === jobId) ? view.active_job : null;
+      if (running?.steps && running.steps.length > seen) {
+        steps = running.steps.map((step) => step.text);
+        for (const text of steps.slice(seen)) onStep?.(text);
+        seen = steps.length;
+      }
     }
-    if (!running) break;
+    /* The conversation's own row decides when this turn stops. A turn waiting behind another one is
+       not the active job, so the status route alone would end the wait early and read a reply that
+       does not exist yet. */
+    const read = await call(`${base}/conversations/${conversationId}`, agent.token, { timeout: 20_000 }).catch(() => null);
+    if (!read?.ok) continue;
+    conversation = (await read.json().catch(() => null)) as Conversation | null;
+    const own = conversation ? ownJob(conversation) : undefined;
+    if (own && settled(own.status)) break;
   }
 
-  const read = await call(`${base}/conversations/${conversationId}`, agent.token, { timeout: 20_000 });
-  if (!read.ok) throw new SiteAgentError(`the workspace could not be read (${read.status})`);
-  const conversation = (await read.json().catch(() => null)) as Conversation | null;
-  if (!conversation) throw new SiteAgentError("the workspace answered with nothing readable");
-  const job = conversation.jobs?.[0];
+  if (!conversation) throw new SiteAgentError("the workspace could not be read before the turn was over");
+  const job = ownJob(conversation);
+  /* Out of time with the turn still running is its own failure. The newest assistant message at that
+     moment can belong to the turn before, and handing it back as this one's answer is the worst
+     thing the bridge could do. */
+  if (!settled(job?.status)) throw new SiteAgentError("the workspace did not finish this turn in time");
   if (job?.status === "error") {
     // The API says why in its own words; they are kept for the log, not shown to the owner.
     throw new SiteAgentError(job.error ? `the workspace stopped: ${job.error.slice(0, 300)}` : "the workspace stopped before finishing");
   }
   const reply = [...conversation.messages].reverse().find((entry) => entry.role === "assistant" && entry.text?.trim())?.text?.trim();
   if (!reply) throw new SiteAgentError("the workspace finished without an answer");
-  return { reply, steps, conversationId };
+  /* What the checkout holds now, read from the workspace rather than taken from the answer: a
+     turn that says "done" still has to be drawn from the files it actually wrote. */
+  const working = await call(`${agent.baseUrl}/working-copy`, agent.token, { timeout: 20_000 })
+    .then(async (answer) => (answer.ok ? ((await answer.json().catch(() => null)) as WorkingCopy | null) : null))
+    .catch((error) => {
+      console.error(`[site-agent] ${agent.siteId} could not read the working copy`, error);
+      return null;
+    });
+  return { reply, steps, conversationId, working, jobId, timings: job?.timings ?? null };
 }
