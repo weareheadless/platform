@@ -1,4 +1,4 @@
-import { CrawlSeoNotConfigured, crawlseoGet, crawlseoPost } from "./crawlseo";
+import { CrawlSeoHttpError, CrawlSeoNotConfigured, crawlseoGet, crawlseoPost } from "./crawlseo";
 
 /**
  * Research findings, as CrawlSEO holds them, read for the owner's feed.
@@ -8,18 +8,17 @@ import { CrawlSeoNotConfigured, crawlseoGet, crawlseoPost } from "./crawlseo";
  * (offer positioning gap). CrawlSEO stores it on a `research_finding` row; the shape below is
  * the projection the app reads.
  *
- * The endpoint this expects (to be built in CrawlSEO):
+ * What it reads (CrawlSEO, commit 2069d94):
  *
  *   GET  /api/internal/platform/sites/:siteId/research/findings?limit=50&cursor=<cursor>&type=<TYPE>
  *   200  { "total": number, "items": ResearchFinding[], "nextCursor": string | null }
  *
- *   POST /api/internal/platform/sites/:siteId/research/findings/:findingId/rating
- *   body { "rating": "relevant" | "ignored", "reason": string | null }
- *   200  { "ok": true, "findingId": string, "rating": "relevant" | "ignored" }
+ * The rating is the app's own record (`research_ratings`, lib/ratings.ts) and is forwarded to
+ * CrawlSEO best effort. The engine has no rating store yet; a failed forward changes nothing the
+ * owner decided, and the next rating tries again.
  *
- * Until that endpoint answers, the adapter returns an empty list (never a fabricated finding)
- * and the feed renders its empty state; the rating is still stored locally, so nothing the
- * owner decided is lost while the engine catches up.
+ * A 404 (no endpoint, or a site with no mapping) is an honest empty list. Any other failure is
+ * the engine being away, which `failed` says instead of pretending research is not configured.
  */
 
 export type ResearchSource = {
@@ -46,7 +45,15 @@ export type ResearchFinding = {
   createdAt: string | null;
 };
 
-export type ResearchList = { total: number; items: ResearchFinding[]; nextCursor: string | null };
+export type ResearchList = {
+  total: number;
+  items: ResearchFinding[];
+  nextCursor: string | null;
+  /** The endpoint is not built or not mapped: there is nothing to show and nothing is wrong. */
+  notConfigured: boolean;
+  /** The engine was asked and did not answer: an empty list is not "nothing found". */
+  failed: boolean;
+};
 
 export const RESEARCH_TYPE_LABEL: Record<string, string> = {
   THEME: "A theme people raise",
@@ -112,21 +119,24 @@ export function parseFinding(raw: unknown): ResearchFinding | null {
 export async function listResearchFindings(
   siteId: string,
   filter: { limit?: number; cursor?: string; type?: string } = {},
-): Promise<ResearchList & { notConfigured: boolean }> {
+): Promise<ResearchList> {
   const query = new URLSearchParams();
   query.set("limit", String(filter.limit ?? 30));
   if (filter.cursor) query.set("cursor", filter.cursor);
   if (filter.type) query.set("type", filter.type);
+  const empty = { total: 0, items: [] as ResearchFinding[], nextCursor: null };
   try {
     const body = await crawlseoGet<{ total?: number; items?: unknown[]; nextCursor?: string | null }>(
       `/api/internal/platform/sites/${encodeURIComponent(siteId)}/research/findings?${query.toString()}`,
     );
     const items = (body.items ?? []).map(parseFinding).filter((entry): entry is ResearchFinding => Boolean(entry));
-    return { total: body.total ?? items.length, items, nextCursor: body.nextCursor ?? null, notConfigured: false };
+    return { total: body.total ?? items.length, items, nextCursor: body.nextCursor ?? null, notConfigured: false, failed: false };
   } catch (error) {
-    if (error instanceof CrawlSeoNotConfigured) return { total: 0, items: [], nextCursor: null, notConfigured: true };
-    // A 404 means the endpoint is not built yet; any other failure is the engine being away.
-    return { total: 0, items: [], nextCursor: null, notConfigured: true };
+    /* A 404 means the endpoint is not built or this site is not mapped: an empty state that is
+       true. Anything else — a 500, a timeout — is the engine failing to answer, and saying
+       "not connected" there would hide an outage behind a configuration statement. */
+    const missing = error instanceof CrawlSeoNotConfigured || (error instanceof CrawlSeoHttpError && error.status === 404);
+    return { ...empty, notConfigured: missing, failed: !missing };
   }
 }
 

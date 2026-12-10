@@ -34,6 +34,8 @@ export type LoadedFeed = {
   /** Decisions whose brief was not read (over MAX_BRIEFS); their measured queries are absent. */
   briefsSkipped: number;
   researchNotConfigured: boolean;
+  /** The engine was asked and failed to answer; not the same as no research being configured. */
+  researchFailed: boolean;
   crawlseoError: string | null;
 };
 
@@ -49,7 +51,9 @@ export async function loadFeed(
 
   const [items, researchList, ratings, messages, publishes] = await Promise.all([
     readItems(database, { customerId, limit: 60 }),
-    researchSiteId ? listResearchFindings(researchSiteId, { limit: 30 }) : Promise.resolve({ total: 0, items: [], nextCursor: null, notConfigured: true }),
+    researchSiteId
+      ? listResearchFindings(researchSiteId, { limit: 30 })
+      : Promise.resolve({ total: 0, items: [], nextCursor: null, notConfigured: true, failed: false }),
     readRatings(database, site.id),
     readFeedMessages(database, site),
     readPublishes(database, site.id),
@@ -100,6 +104,7 @@ export async function loadFeed(
     counts,
     briefsSkipped: Math.max(0, opportunities.length - withBrief.length),
     researchNotConfigured: researchList.notConfigured,
+    researchFailed: researchList.failed,
     crawlseoError,
   };
 }

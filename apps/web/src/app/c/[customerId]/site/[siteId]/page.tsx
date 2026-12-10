@@ -108,9 +108,11 @@ export default async function SiteFeedPage({
       pinned={pinned}
       stream={stream}
       needsCount={counts.needs}
+      counts={counts}
       matters={matters}
       advanced={advanced}
       researchNotConfigured={loaded.researchNotConfigured}
+      researchFailed={loaded.researchFailed}
       writeFailure={writeFailure}
       crawlseoError={loaded.crawlseoError}
       briefsSkipped={loaded.briefsSkipped}

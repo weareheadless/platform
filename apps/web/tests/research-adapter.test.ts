@@ -95,6 +95,13 @@ describe("research findings, as the engine serves them", () => {
   it("says it is not connected when the engine answers 404, rather than pretending it was read", async () => {
     vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
     const list = await listResearchFindings("cmx0ppf6d00mhoytsoslsbmd0");
-    expect(list).toMatchObject({ total: 0, items: [], notConfigured: true });
+    expect(list).toMatchObject({ total: 0, items: [], notConfigured: true, failed: false });
+  });
+
+  it("says the engine failed, rather than that research is not configured", async () => {
+    // An outage is not a configuration fact: "not connected yet" would hide it.
+    vi.stubGlobal("fetch", async () => new Response("boom", { status: 500 }));
+    const list = await listResearchFindings("cmx0ppf6d00mhoytsoslsbmd0");
+    expect(list).toMatchObject({ total: 0, items: [], notConfigured: false, failed: true });
   });
 });

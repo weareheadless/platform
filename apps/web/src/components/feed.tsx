@@ -6,7 +6,7 @@ import { DecisionHero, decisionTarget } from "@/components/decision-hero";
 import { DecisionQueue } from "@/components/decision-queue";
 import { Icon } from "@/components/icon";
 import { PulseBar } from "@/components/pulse-bar";
-import { type FeedEntry, type FeedFilter } from "@/lib/feed";
+import { FEED_FILTERS, type FeedEntry, type FeedFilter } from "@/lib/feed";
 import { entryIcon } from "@/lib/feed-icon";
 import type { Item } from "@/lib/content";
 import type { OpportunityCounts } from "@/lib/crawlseo";
@@ -358,9 +358,11 @@ export function FeedView({
   pinned,
   stream,
   needsCount,
+  counts = {},
   matters,
   advanced,
   researchNotConfigured,
+  researchFailed = false,
   writeFailure = null,
   crawlseoError,
   briefsSkipped,
@@ -376,9 +378,13 @@ export function FeedView({
   pinned: FeedEntry[];
   stream: FeedEntry[];
   needsCount: number;
+  /** How many entries each part of the feed holds, so the tabs say what is behind them. */
+  counts?: Partial<Record<FeedFilter, number>>;
   matters: MattersPanel;
   advanced: boolean;
   researchNotConfigured: boolean;
+  /** The research engine was asked and failed to answer (not the same as not configured). */
+  researchFailed?: boolean;
   /** A refused request to the writer, already in words; null when there is nothing to say. */
   writeFailure?: string | null;
   crawlseoError: string | null;
@@ -410,17 +416,32 @@ export function FeedView({
         </p>
       </header>
 
-      {filter !== "all" ? (
-        <p className="filter-note">
-          Showing one part of the feed. <Link href={basePath}>See everything</Link>
-        </p>
-      ) : null}
+      {/* The parts of the feed are reachable by clicking, not only by knowing the URL: research
+          in particular is a surface the owner is meant to read and answer. */}
+      <nav className="feed-filters" aria-label="Parts of the feed">
+        {FEED_FILTERS.map((part) => {
+          const count = part.id === "all" ? total : counts[part.id];
+          return (
+            <Link
+              key={part.id}
+              href={part.id === "all" ? basePath : `${basePath}?filter=${part.id}`}
+              aria-current={filter === part.id ? "page" : undefined}
+            >
+              {part.label}
+              {count ? <span className="feed-filter-count">{count}</span> : null}
+            </Link>
+          );
+        })}
+      </nav>
 
       {crawlseoError ? (
         <p className="heads-up">We couldn&apos;t load your website ideas just now. Try again in a minute.</p>
       ) : null}
       {filter === "research" && researchNotConfigured ? (
         <p className="empty">Research isn&apos;t connected for this site yet. When it is, findings appear here.</p>
+      ) : null}
+      {filter === "research" && researchFailed ? (
+        <p className="heads-up">We couldn&apos;t read your research just now. Nothing is lost; try again in a minute.</p>
       ) : null}
       {writeFailure ? <p className="heads-up">{writeFailure}</p> : null}
       {filter === "research" && siteId ? (

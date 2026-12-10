@@ -382,6 +382,12 @@ h2 { font-size: 1.3rem; margin-top: 2.5rem; margin-bottom: 0.9rem; }
 .chat-form { display: grid; gap: 0.6rem; justify-items: start; }
 .chat-input { width: 100%; resize: vertical; font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem 0.85rem; }
 .chat-input:focus { outline: 2px solid rgba(34, 230, 240, 0.4); }
+/* The parts of the feed, as tabs that say what is behind them. */
+.feed-filters { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 1rem; }
+.feed-filters a { display: inline-flex; align-items: baseline; gap: 0.35rem; padding: 0.28rem 0.6rem; border-radius: 999px; border: 1px solid var(--hair); color: var(--muted); font: 0.76rem var(--mono); letter-spacing: 0.02em; text-decoration: none; }
+.feed-filters a:hover { color: var(--ink); border-color: var(--hair-2); }
+.feed-filters a[aria-current="page"] { color: #04121a; background: var(--cyan); border-color: var(--cyan); }
+.feed-filter-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
 .chat-working { color: var(--muted); font-size: 0.9rem; }
 /* A running turn's own duration, ticking: the same measurement the answer will carry. */
 .chat-elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
