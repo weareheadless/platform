@@ -54,17 +54,27 @@ const profiles = new Map<string, { at: number; name: string; emails: UserEmail[]
 export async function userProfile(userId: string): Promise<{ name: string; emails: UserEmail[] }> {
   const cached = profiles.get(userId);
   if (cached && Date.now() - cached.at < PROFILE_TTL_MS) return cached;
-  const user = await (await clerkClient()).users.getUser(userId);
-  const emails = user.emailAddresses.map((address) => ({
-    email: address.emailAddress,
-    verified: address.verification?.status === "verified",
-    primary: address.id === user.primaryEmailAddressId,
-  }));
-  const profile = {
-    at: Date.now(),
-    name: user.fullName ?? user.username ?? user.primaryEmailAddress?.emailAddress ?? emails[0]?.email ?? userId,
-    emails,
-  };
+  let profile: { at: number; name: string; emails: UserEmail[] };
+  try {
+    const user = await (await clerkClient()).users.getUser(userId);
+    const emails = user.emailAddresses.map((address) => ({
+      email: address.emailAddress,
+      verified: address.verification?.status === "verified",
+      primary: address.id === user.primaryEmailAddressId,
+    }));
+    profile = {
+      at: Date.now(),
+      name: user.fullName ?? user.username ?? user.primaryEmailAddress?.emailAddress ?? emails[0]?.email ?? userId,
+      emails,
+    };
+  } catch (error) {
+    /* A stale profile is the better answer: the caller asks for a name and verified addresses,
+       which do not change between one Clerk call and the next, and an empty answer here reads as
+       "this person has no verified address" and can demote an administrator for a request. */
+    if (!cached) throw error;
+    console.error("[accounts] profile lookup, serving the remembered one", error instanceof Error ? error.message : error);
+    return cached;
+  }
   profiles.set(userId, profile);
   return profile;
 }

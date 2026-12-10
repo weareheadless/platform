@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { customerForOrganization, userProfile } from "./accounts";
@@ -8,6 +8,15 @@ import { SESSION_COOKIE, canSee as canSeeCustomer, verifySessionValue, type Sess
 
 export async function sessionSecret(): Promise<string> {
   return requireSetting("SESSION_SECRET");
+}
+
+/** How long this isolate remembers an administrator decision, and how long a retry waits. */
+const DECISION_TTL_MS = 30 * 60_000;
+const RETRY_MS = 120;
+const decisions = new Map<string, { at: number; decision: { email: string; name: string } | null }>();
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -30,8 +39,13 @@ export type Viewer = {
  * is on PLATFORM_ADMIN_EMAILS (case-insensitive). An address they have not proven is never
  * trusted, so signing up with an administrator's address is not enough. The addresses come from
  * Clerk, cached per isolate (see userProfile), so this is not one API call per request.
+ *
+ * `"unknown"` is not `null`: null is a real answer ("this user is a customer"), while unknown
+ * means the lookup failed and nothing is remembered. The two must not be collapsed — a Clerk call
+ * that times out once would otherwise turn the operator into a customer for that one request, and
+ * the pages, seeing a customer where the owner of the app was, send them somewhere else entirely.
  */
-async function platformAdmin(userId: string): Promise<{ email: string; name: string } | null> {
+async function platformAdmin(userId: string): Promise<{ email: string; name: string } | null | "unknown"> {
   const allowed = new Set(
     ((await setting("PLATFORM_ADMIN_EMAILS")) ?? "")
       .split(",")
@@ -39,16 +53,22 @@ async function platformAdmin(userId: string): Promise<{ email: string; name: str
       .filter(Boolean),
   );
   if (!allowed.size) return null;
+  const held = decisions.get(userId);
+  if (held && Date.now() - held.at < DECISION_TTL_MS) return held.decision;
   let profile: Awaited<ReturnType<typeof userProfile>>;
   try {
     profile = await userProfile(userId);
   } catch (error) {
-    // Clerk unreachable: an ordinary customer for this request, never an administrator by default.
+    // Clerk unreachable. An ordinary customer for a request that has never resolved this user
+    // before would be a guess, and it is the guess that moves an operator off the page they were
+    // working on; what this isolate already answered is the better answer.
     console.error("[auth] platform administrator lookup", error instanceof Error ? error.message : error);
-    return null;
+    return held ? held.decision : "unknown";
   }
   const match = profile.emails.find((entry) => entry.verified && allowed.has(entry.email.toLowerCase()));
-  return match ? { email: match.email, name: profile.name } : null;
+  const decision = match ? { email: match.email, name: profile.name } : null;
+  decisions.set(userId, { at: Date.now(), decision });
+  return decision;
 }
 
 /**
@@ -71,7 +91,19 @@ export async function readViewer(): Promise<Viewer> {
   const { userId, orgId } = await auth();
   if (!userId) return { session: null, userId: null, orgId: null };
   // An administrator by verified email sees every customer, whatever organisation is active.
-  const admin = await platformAdmin(userId);
+  let admin = await platformAdmin(userId);
+  if (admin === "unknown") {
+    // One more look before saying so: the miss is Clerk's, not the person's, and a single retry
+    // is most of the difference between "the owner is a customer now" and "the role is not known
+    // yet". Never a customer by default.
+    await pause(RETRY_MS);
+    admin = await platformAdmin(userId);
+  }
+  if (admin === "unknown") {
+    /* Signed in, role unresolved: no session, so the pages wait on /start and retry, rather than
+       sending this person into a customer lane that is not theirs. */
+    return { session: null, userId, orgId: orgId ?? null };
+  }
   if (admin) {
     return {
       session: { sub: userId, role: "operator", email: admin.email, name: admin.name, exp: Math.floor(Date.now() / 1000) + 60 },
@@ -126,8 +158,16 @@ export function homeFor(session: Session): string {
 
 /** A page calls this, not a wrapper around every query. */
 export async function requireSession(): Promise<Session> {
-  const viewer = await readViewer();
-  if (viewer.session) return viewer.session;
+  /* One unreadable request must not take a signed-in person off the page they were working on.
+     The reported failure: while a turn was running, the page's own poll was read as signed out,
+     the poll sent the owner to /start, and /start resolved the session on its next look and sent
+     them to the feed — mid-edit, with the design window reloaded. The read is retried once, and
+     only a session that is really not there is redirected. */
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const viewer = await readViewer();
+    if (viewer.session) return viewer.session;
+    if (attempt === 0) await pause(RETRY_MS);
+  }
   // /start is the only page that can absorb every state this request may still turn out to be in.
   redirect((await clerkSessionArriving()) ? "/start" : "/sign-in");
 }
@@ -140,8 +180,15 @@ export async function requireAccess(customerId: string): Promise<Session> {
   if (!canSeeCustomer(session, customerId)) {
     /* Said out loud because this redirect takes a signed-in person off the page they were on: if
        it happens while they are working, the log is the only record of which request did it. */
+    let path = "";
+    try {
+      const list = await headers();
+      path = `${list.get("x-forwarded-proto") ?? "https"}://${list.get("host") ?? ""}${list.get("x-forwarded-uri") ?? ""}`;
+    } catch {
+      // A page that cannot say where it was still logs the person and the target.
+    }
     console.warn(
-      `[auth] ${customerId} not visible to ${session.role}${session.customerId ? `:${session.customerId}` : ""} — redirected to ${homeFor(session)}`,
+      `[auth] ${customerId} not visible to ${session.role}${session.customerId ? `:${session.customerId}` : ""} on ${path || "(unknown request)"} — redirected to ${homeFor(session)}`,
     );
     redirect(homeFor(session));
   }
