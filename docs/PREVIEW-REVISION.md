@@ -228,7 +228,65 @@ The site's app environment is required to boot it at all (measured: `@wix/astro`
 the tenant's credential store and is copied into the snapshot the way the repository's own CI does.
 
 
-## 7. What is deliberately not done here
+## 7. The first preview of the real tenant, measured
+
+Everything above was measured on a disposable tenant. The first time the same code ran for the
+owner's own tenant, it failed, and the failures were real:
+
+- **The install came up without the platform's native binary.** `npm ci --prefer-offline` finished
+  successfully against a cold cache and left the tree with no `@rolldown/binding-linux-x64-gnu`
+  (npm's optional-dependency bug, npm/cli#4828). `astro dev` then died instantly with `Cannot find
+  native binding`. A warm re-install produced a good tree, so the fix is a check and one retry: after
+  installing, if the lock names a native optional package for this platform and **none** of the
+  variants landed, the tree is thrown away and installed once more **without** `--prefer-offline`;
+  if it is still missing the failure is named. (A lock may legitimately hold glibc and musl variants,
+  so the question is whether any platform-matching optional package landed, not whether all did.)
+- **The first revision after a service restart was never served.** `serve` was only reached from the
+  resolution when a revision was *already* serving, so with nothing up a prepared revision answered
+  "This change could not be prepared as a revision — the workspace did not say why" forever. A
+  prepared revision with no runtime is now started behind the answer (`start_in_background`, one
+  thread per tenant and identity), the frame is told it is *starting* and looks again in 3 s, and a
+  runtime that fails is recorded (`serve_error`) and named once instead of being retried on every
+  look. Three new tests in `tests/test_revisions.py` hold the three states apart: prepared and
+  starting, prepared with a runtime that would not start, and an install that came up without the
+  native binary.
+
+Measured on her tenant, through the real service (`/v1/workspace/preview/rev-3bb2f8d53327c10b/`,
+base `db6e951`):
+
+| | |
+|---|---|
+| first look, runtime not up | `200`, `x-preview-state: starting`, 888 bytes, `http-equiv="refresh"` — never the live site |
+| the same URL 28.6 s later | `200`, `x-preview-state: prepared`, 1 391 920 bytes, `<title>Susi MacDonald \| Riviera Maya Real Estate</title>`, `<meta name="preview-revision" content="rev-3bb2f8d53327c10b">` |
+| her working copy in that document | her uncommitted `Header.astro` is in it: `class="brand__tag-part"` (2 in the markup), `.brand` `gap: 12px`, `.brand__type` `padding-left: 12px`, none of which is on the live page |
+| the document's own asset references | pointed at `/v1/workspace/preview/rev-3bb2f8d53327c10b/…`; its fonts (`allura-wordmark-latin.woff2`), images (`brand/lotus-128.webp`) and client elements (`elements/home-about-v1.js`) resolve |
+| prepared is not served | the `starting` answer, the 3 s refresh and the 28.6 s wait are the probe's own numbers, on her repository, not a fixture |
+
+### Through the deployed dashboard
+
+The dashboard half was deployed (`23bffb5b` at 100%) and probed from outside, with no session, on the
+route the frame uses for the site's own files — the one lane that can be read without the signed
+frame capability:
+
+| | |
+|---|---|
+| `…/preview/<change>/asset/fonts/allura-wordmark-latin.woff2` | `200`, 13 952 bytes, `Access-Control-Allow-Origin: *`, `Content-Type: font/woff2` |
+| `…/asset/brand/lotus-128.webp` | `200`, 9 460 bytes |
+| `…/asset/elements/home-about-v1.js` | `200`, 15 951 bytes |
+
+Those bytes come from the revision's own runtime, through the Worker and the platform service with
+the tenant credential held server-side: the production path from the dashboard to her source is
+live, not a fixture. The frame route itself is unchanged in how it is authorised, and it was **not**
+probed through a signed-in session (Clerk cannot be driven from this host) — the same gap §7 above
+already named.
+
+One repair went with it: the change row for her current header edit had been written before this
+slice existed, so it carried the approximation and no revision. Its `preview_json` now names
+`rev-3bb2f8d53327c10b` — exactly what the next turn under this code would have written — which is
+what let the deployed asset route be probed above. Every turn from now on records the revision
+itself (`recordWorkingCopy`).
+
+## 8. What is deliberately not done here
 
 - **Publishing** (Slice D): a revision is not staged, committed or pushed; nothing is released.
 - **The dashboard's `site-agent-api` timing payload** stays as Slice B left it.
