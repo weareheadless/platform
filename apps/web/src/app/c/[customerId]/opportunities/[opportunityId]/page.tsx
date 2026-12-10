@@ -14,6 +14,7 @@ import { ActionButton } from "@/components/action-button";
 
 import { CopyPrompt } from "./copy-prompt";
 import { implementIdeaAction } from "../implement-action";
+import { writeArticleAction } from "../write-article-action";
 import "../../seo/evidence-workspace.css";
 
 /**
@@ -29,7 +30,7 @@ export default async function IdeaPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; opportunityId: string }>;
-  searchParams: Promise<{ kind?: string; evidence?: string }>;
+  searchParams: Promise<{ kind?: string; evidence?: string; write?: string; code?: string }>;
 }) {
   const { customerId, opportunityId } = await params;
   await requireAccess(customerId);
@@ -144,7 +145,20 @@ export default async function IdeaPage({
               <a className="btn-quiet" href="#developer-instructions">
                 Copy instructions
               </a>
+              <ActionButton
+                action={writeArticleAction.bind(null, customerId, opportunityId)}
+                label="Write the article"
+                busy="Writing the article…"
+                variant="quiet"
+              />
             </div>
+            {from.write === "unavailable" ? (
+              <p className="rec-note" role="status">
+                {from.code === "editorial_tenant_unmapped"
+                  ? "No Editorial tenant is issued to this account yet, so nothing can be written. That is a setup step, not something to retry."
+                  : `The article could not be started (${from.code || "unknown reason"}).`}
+              </p>
+            ) : null}
             {!site ? (
               <p className="rec-note">This site is managed elsewhere. Copy the instructions for your editor.</p>
             ) : site.status !== "ready" ? (
