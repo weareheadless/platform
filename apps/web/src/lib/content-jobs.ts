@@ -1792,6 +1792,7 @@ const REASON_COPY: Record<string, string> = {
   evidence_timeout: "The research provider did not answer in time.",
   evidence_unreachable: "The research provider could not be reached.",
   evidence_bad_response: "The research provider answered with an evidence set the platform could not read.",
+  research_list_unavailable: "The research provider cannot say which finished research exists, so nothing was written.",
   destination_schema_unsupported: "The destination does not support this content kind's fields.",
   destination_draft_unsupported: "This destination cannot hold a draft.",
   destination_cannot_hold_draft: "This destination has no unpublished surface, so the entry was not written.",

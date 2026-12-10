@@ -135,6 +135,10 @@ function manifestDocument(purpose: string) {
 
 function recordedService(overrides: { collectionEntryRejects?: boolean } = {}) {
   return async (request: { method: string; pathname: string; body: unknown }) => {
+    if (request.method === "GET" && request.pathname === "/v1/research-runs") {
+      // Nothing finished for this fixture: the manifest is composed without pinned research.
+      return { status: 200, json: { schemaVersion: "research-runs/1", items: [] } };
+    }
     if (request.method === "POST" && request.pathname === "/v1/manifests") {
       return { status: 201, json: { id: "m_7afbdf4a80e6a60f952a9014", hash: MANIFEST_HASH } };
     }
@@ -317,6 +321,9 @@ describe("the executor with the real clients", () => {
       nextActions: ["wait", "cancel"],
     };
     const stub = await startStub((request) => {
+      if (request.method === "GET" && request.pathname === "/v1/research-runs") {
+        return { status: 200, json: { schemaVersion: "research-runs/1", items: [] } };
+      }
       if (request.method === "POST" && request.pathname === "/v1/manifests") {
         return { status: 201, json: { id: "m_7afbdf4a80e6a60f952a9014", hash: MANIFEST_HASH } };
       }

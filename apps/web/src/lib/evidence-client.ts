@@ -9,8 +9,10 @@
  * The provider has no idempotency key on compose. It is content-addressed: the same inputs
  * compose the same `(id, hash)`, so a retry is safe without one.
  *
- * No research is started here. A job that needs a fresh evidence run gets no route in this
- * client; the provider's own `research_unavailable` gap is what the manifest reports.
+ * No research is started here: a job that needs a fresh evidence run gets no route in this
+ * client. What it does do is ask the provider which finished runs exist for this brief and name
+ * them, so a manifest pins evidence instead of reporting `research_unavailable` for work that was
+ * never requested — and a provider that cannot answer that is a coded failure, not an empty set.
  */
 import type {
   ContentKind,
@@ -126,6 +128,11 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     }
 
     const languages = providerLanguages(input.locales);
+    // Which finished runs may the manifest pin? The provider's own ledger answers that; a
+    // platform that guessed would either cite nothing or cite a run it never had. A provider
+    // that does not answer the question is a failure, not an empty evidence set.
+    const research = await this.finishedResearch(settings, input);
+    if (research.state === "failed") return research.result;
     const body = {
       schemaVersion: "manifest/1",
       kind: "manifest_request",
@@ -133,6 +140,8 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
       siteId: input.mapping.siteId,
       projectId: input.mapping.projectId,
       purpose: PURPOSE[input.contentKind],
+      // Named, never inferred: the compose request pins exactly these runs.
+      ...(research.runIds.length ? { researchRunIds: research.runIds } : {}),
       scope: {
         // The owner record has a market and no city. An absent fact is null, which is what the
         // frozen scope allows; the provider's `city`-shaped gaps speak for themselves.
@@ -240,6 +249,78 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     // Zero passages is an empty-evidence result, not a crash: the executor holds it with
     // `evidence_empty`. Gaps with passages are carried and the generation proceeds.
     return { state: "ok", manifest };
+  }
+
+  /**
+   * The finished runs this brief may pin, newest first.
+   *
+   * The provider's own ledger is the only honest answer: a run id the platform guessed would
+   * name evidence it never received. A provider without the list is a coded failure — treating
+   * it as "no research" would put `research_unavailable` in a manifest that was never asked.
+   */
+  private async finishedResearch(
+    settings: ProviderSettings,
+    input: Parameters<EvidenceProviderClient["compose"]>[0],
+  ): Promise<{ state: "ok"; runIds: string[] } | { state: "failed"; result: ManifestResult }> {
+    const query = new URLSearchParams({
+      tenantId: input.mapping.tenantId,
+      siteId: input.mapping.siteId,
+      purpose: PURPOSE[input.contentKind],
+      limit: "5",
+    });
+    const listed = await this.call(settings, `/v1/research-runs?${query.toString()}`, { method: "GET" });
+    if (listed.state !== "response") {
+      return { state: "failed", result: this.transportFailure(listed) };
+    }
+    if (listed.status === 401 || listed.status === 403) {
+      return {
+        state: "failed",
+        result: {
+          state: "failed",
+          code: "provider_auth",
+          detail: providerError(listed.body).message || "The evidence provider refused the platform credential.",
+        },
+      };
+    }
+    if (listed.status === 404) {
+      return {
+        state: "failed",
+        result: {
+          state: "failed",
+          code: "research_list_unavailable",
+          detail: "This evidence provider cannot list finished research, so no run could be named for the manifest.",
+        },
+      };
+    }
+    if (listed.status < 200 || listed.status > 299) {
+      return {
+        state: "failed",
+        result: {
+          state: "failed",
+          code: "evidence_provider_failed",
+          detail: providerError(listed.body).message || `The evidence provider returned ${listed.status} listing research.`,
+        },
+      };
+    }
+    const items = (listed.body as { items?: unknown } | null)?.items;
+    if (!Array.isArray(items)) {
+      return {
+        state: "failed",
+        result: {
+          state: "failed",
+          code: "evidence_bad_response",
+          detail: "The research list answer carried no items array.",
+        },
+      };
+    }
+    // The list is capped by the provider too; a manifest pins at most 20.
+    const runIds = items
+      .flatMap((item) => {
+        const runId = item && typeof item === "object" ? (item as { runId?: unknown }).runId : null;
+        return typeof runId === "string" && runId ? [runId] : [];
+      })
+      .slice(0, 20);
+    return { state: "ok", runIds };
   }
 
   private ownerContext(customerId: string): Promise<OwnerContextRead> {

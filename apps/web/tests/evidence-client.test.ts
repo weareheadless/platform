@@ -4,7 +4,7 @@ import { HttpEvidenceProviderClient, providerLanguages } from "@/lib/evidence-cl
 import type { ContentJobMapping } from "@/lib/content-job-mapping";
 import type { OwnerContentContext } from "@/lib/content-job-context";
 import type { ContentKind } from "@/lib/content-jobs";
-import { startStub, type Stub } from "./fixtures/http-stub";
+import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 
 /**
  * The evidence provider client against recorded `manifest/1` bodies.
@@ -42,8 +42,16 @@ afterEach(async () => {
   await Promise.all(other.splice(0).map((stub) => stub.close()));
 });
 
-async function stubFor(handler: Parameters<typeof startStub>[0]): Promise<Stub> {
-  const stub = await startStub(handler);
+async function stubFor(
+  handler: Parameters<typeof startStub>[0],
+  research: StubReply = { status: 200, json: { schemaVersion: "research-runs/1", items: [] } },
+): Promise<Stub> {
+  // Every compose asks which finished runs exist first. A test that cares answers for itself;
+  // one that does not gets the honest empty ledger, so its handler only sees the compose calls.
+  const stub = await startStub(async (request) => {
+    if (request.method === "GET" && request.pathname === "/v1/research-runs") return research;
+    return handler(request);
+  });
   other.push(stub);
   return stub;
 }
@@ -140,7 +148,7 @@ describe("compose", () => {
     ]);
     expect(result.manifest.document?.passages).toHaveLength(2);
 
-    const body = stub.requests[0]!.body as Record<string, unknown>;
+    const body = stub.requests.find((request) => request.method === "POST")!.body as Record<string, unknown>;
     expect(body).toEqual({
       schemaVersion: "manifest/1",
       kind: "manifest_request",
@@ -171,7 +179,7 @@ describe("compose", () => {
       );
       const result = await clientFor(stub).compose(composeInput({ contentKind: kind as ContentKind }));
       expect(result.state).toBe("ok");
-      expect((stub.requests[0]!.body as { purpose?: string }).purpose).toBe(purpose);
+      expect((stub.requests.find((request) => request.method === "POST")!.body as { purpose?: string }).purpose).toBe(purpose);
     }
   });
 
@@ -196,7 +204,7 @@ describe("compose", () => {
       owner: { ...OWNER, market: null, audience: null, topics: [] },
     }).compose(composeInput({ subject: null }));
     expect(result.state).toBe("ok");
-    const scope = (stub.requests[0]!.body as { scope: Record<string, unknown> }).scope;
+    const scope = (stub.requests.find((request) => request.method === "POST")!.body as { scope: Record<string, unknown> }).scope;
     expect(scope.market).toBeNull();
     expect(scope.city).toBeNull();
     expect(scope.topics).toEqual([]);
@@ -211,7 +219,7 @@ describe("compose", () => {
     );
     expect(result.state).toBe("ok");
     if (result.state !== "ok") return;
-    const scope = (stub.requests[0]!.body as { scope: { languages: string[] } }).scope;
+    const scope = (stub.requests.find((request) => request.method === "POST")!.body as { scope: { languages: string[] } }).scope;
     expect(scope.languages).toEqual(["en-us", "fr", "de", "es-419"]);
     expect(result.manifest.gaps).toContainEqual(expect.objectContaining({ field: "locale_limit" }));
     expect(result.manifest.gaps.find((gap) => gap.field === "locale_limit")!.why).toContain("pt-br");
@@ -289,5 +297,52 @@ describe("compose", () => {
     }).compose(composeInput());
     expect(result).toMatchObject({ state: "gap", code: "owner_facts_missing" });
     expect(stub.requests).toHaveLength(0);
+  });
+});
+
+describe("research runs named in the manifest request", () => {
+  it("sends the ids the provider lists, and only those", async () => {
+    const stub = await stubFor(
+      (request) => {
+        if (request.method === "POST") {
+          return { status: 201, json: { id: "m_7afbdf4a80e6a60f952a9014", hash: HASH } };
+        }
+        return { status: 200, json: manifestDocument() };
+      },
+      {
+        status: 200,
+        json: {
+          schemaVersion: "research-runs/1",
+          items: [{ runId: "run_new" }, { runId: "run_old" }, { runId: "" }],
+        },
+      },
+    );
+
+    const result = await clientFor(stub).compose(composeInput());
+    expect(result.state).toBe("ok");
+    const list = stub.requests.find((request) => request.pathname === "/v1/research-runs")!;
+    expect(list.query.get("tenantId")).toBe("cust_fixture");
+    expect(list.query.get("siteId")).toBe("crawl-site-1");
+    expect(list.query.get("purpose")).toBe("article");
+    const body = stub.requests.find((request) => request.method === "POST")!.body as {
+      researchRunIds?: string[];
+    };
+    // An empty id is not a run: the client drops it instead of naming nothing.
+    expect(body.researchRunIds).toEqual(["run_new", "run_old"]);
+  });
+
+  it("fails with a coded reason when the provider cannot list research", async () => {
+    const stub = await stubFor(
+      () => ({ status: 500, json: {} }),
+      { status: 404, json: {} },
+    );
+
+    const result = await clientFor(stub).compose(composeInput());
+    expect(result).toEqual({
+      state: "failed",
+      code: "research_list_unavailable",
+      detail: expect.any(String),
+    });
+    expect(stub.requests.some((request) => request.method === "POST")).toBe(false);
   });
 });
