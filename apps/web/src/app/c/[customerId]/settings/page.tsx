@@ -171,7 +171,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
         {!siteId ? (
           <p className="empty">No CrawlSEO site is connected.</p>
         ) : contextError ? (
-          <p className="heads-up">We couldn't load this just now. Try again in a minute.</p>
+          <p className="heads-up">We couldn&apos;t load this just now. Try again in a minute.</p>
         ) : context ? (
           <dl className="about">
             {about.map((row) => (
@@ -205,7 +205,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
               ))}
             </tbody>
           </table>
-          <p className="muted small">More than one value for a system means this customer's history arrives under more than one name.</p>
+          <p className="muted small">More than one value for a system means this customer&apos;s history arrives under more than one name.</p>
         </details>
       ) : null}
     </>

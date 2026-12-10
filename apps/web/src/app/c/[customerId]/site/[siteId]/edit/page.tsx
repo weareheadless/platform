@@ -99,9 +99,8 @@ export default async function SiteEditPage({
     ) : (
       <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={site} />
     );
-  const Shell_ = ({ children }: { children: React.ReactNode }) => <Shell site={siteView}>{children}</Shell>;
   if (!projectId) {
-    return <Shell_>{null}</Shell_>;
+    return <Shell site={siteView}>{null}</Shell>;
   }
 
   // The ideas are the Website tab's own board now; this page is the site itself. The count is
@@ -116,7 +115,7 @@ export default async function SiteEditPage({
   }
 
   return (
-    <Shell_>
+    <Shell site={siteView}>
       <section className="block ideas-link">
         <header className="block-head">
           <h2>SEO recommendations</h2>
@@ -130,6 +129,6 @@ export default async function SiteEditPage({
           See the recommendations
         </Link>
       </section>
-    </Shell_>
+    </Shell>
   );
 }

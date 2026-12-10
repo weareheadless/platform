@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +31,10 @@ export function WorkspaceContext({ customers, sites, operator, fallbackCustomer 
 
   useEffect(() => {
     if (menu.current) menu.current.open = false;
+    // The filter belongs to the page you are on: a navigation is an external event, and this is
+    // the point where this component hears about it. There is no render-time equivalent that
+    // would not re-run on every unrelated render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting a local filter on navigation
     setSearch("");
   }, [pathname]);
 
@@ -40,7 +45,7 @@ export function WorkspaceContext({ customers, sites, operator, fallbackCustomer 
         // Preserve this disclosure's native toggle; the character still starts on its own.
         onClickCapture={event => event.stopPropagation()}
         aria-label={`Switch business or site. ${customerId === "all" ? "All customers" : customer?.name ?? "Choose business"}${site ? `, ${site.domain ?? site.name ?? "selected site"}` : ""}`}>
-        <img src="/brand/brand-mark.png" alt="" width="32" height="32" />
+        <Image src="/brand/brand-mark.png" alt="" width={32} height={32} />
         <span className="context-label"><strong>{customerId === "all" ? "All customers" : customer?.name ?? "Choose business"}</strong>
           <small>{site ? site.domain ?? site.name ?? "Selected site" : "Workspace"}</small></span>
         <span aria-hidden="true" className="context-chevron">⌄</span>

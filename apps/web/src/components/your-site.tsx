@@ -53,7 +53,7 @@ export function YourSite({
     return (
       <section className="panel">
         <h2 className="panel-title">
-          <Icon name="website" size={18} /> Your site didn't finish
+          <Icon name="website" size={18} /> Your site didn&apos;t finish
         </h2>
         <p className="heads-up">Something went wrong while building it. Trying again starts over cleanly.</p>
         {site.error ? <p className="note" style={{ marginTop: "0.5rem" }}>{site.error}</p> : null}

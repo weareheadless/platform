@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </button>
       </form>
       {error === "too_many" ? <p className="error">Too many tries. Wait a few minutes, then try again.</p> : null}
-      {error === "1" ? <p className="error">That password didn't work. Check it and try again.</p> : null}
+      {error === "1" ? <p className="error">That password didn&apos;t work. Check it and try again.</p> : null}
     </div>
   );
 }

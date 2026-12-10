@@ -24,7 +24,8 @@ import { runWithCloudflareRequestContext } from "./.open-next/cloudflare/init.js
 
 const SYNTHETIC_REQUEST = "https://app.weareheadless.com/_jobs";
 
-export default {
+/** The Worker's default export: OpenNext's handler plus the queue and the sweep. */
+const worker = {
   ...openNext,
 
   /** One job per message, run to the end. */
@@ -87,3 +88,5 @@ export default {
     });
   },
 };
+
+export default worker;

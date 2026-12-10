@@ -8,6 +8,7 @@
  * sends them back, or the two make a redirect loop.
  */
 import { OrganizationList, SignOutButton } from "@clerk/nextjs";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -35,9 +36,9 @@ function SettingUp({ signedIn }: { signedIn: boolean }) {
           </button>
         </SignOutButton>
       ) : (
-        <a className="btn-quiet" href="/sign-in">
+        <Link className="btn-quiet" href="/sign-in">
           Sign in instead
-        </a>
+        </Link>
       )}
     </div>
   );
