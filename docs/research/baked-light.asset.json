@@ -1,0 +1,54 @@
+{
+	"base": "/atlas-map/",
+	"fingerprint": "b9a7388bf6a8",
+	"url": "/atlas-map/b9a7388bf6a8/baked-light.pmtiles",
+	"files": {
+		"baked-light.pmtiles": {
+			"size": 4134974,
+			"sha256": "b9a7388bf6a8067e8411d077892fc89abafe3aa89800145b16a40daa0228c56e",
+			"contentType": "application/octet-stream"
+		}
+	},
+	"source": {
+		"type": "raster",
+		"url": "/atlas-map/b9a7388bf6a8/baked-light.pmtiles",
+		"tileSize": 256,
+		"minzoom": 14,
+		"maxzoom": 15
+	},
+	"sun": {
+		"azimuth_deg": 140,
+		"elevation_deg": 60,
+		"shadow_azimuth_deg": 320,
+		"anchor": "viewport (bearing 0)"
+	},
+	"zooms": [
+		11,
+		15
+	],
+	"tiles": [
+		[
+			11,
+			2
+		],
+		[
+			12,
+			7
+		],
+		[
+			13,
+			301
+		],
+		[
+			14,
+			728
+		],
+		[
+			15,
+			1718
+		]
+	],
+	"bytes": 4134974,
+	"built": "2026-12-09",
+	"attribution": "Derived from OpenStreetMap (ODbL), Google Open Buildings 2.5D (CC BY 4.0), GHSL (CC BY 4.0) and Overture Maps footprints"
+}

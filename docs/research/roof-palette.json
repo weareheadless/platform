@@ -1,0 +1,360 @@
+{
+ "schema": "atlas.roof-palette/1",
+ "generated": "2026-12-09",
+ "units": "sRGB hex, 0-255",
+ "source": {
+  "product": "Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán",
+  "publisher": "INEGI",
+  "service": "Biblioteca digital de Mapas — catalogue query + per-sheet GeoTIFF download (no WMS/WMTS serves this product)",
+  "catalogue_endpoint": "https://www.inegi.org.mx/app/api/productos/interna_v2/mapas/lista/resultados",
+  "record_endpoint": "https://www.inegi.org.mx/app/api/productos/interna_v2/ficha/datos?upc=<upc>",
+  "download_pattern": "https://www.inegi.org.mx/contenidos/productos/prod_serv/contenidos/espanol/bvinegi/productos/geografia/ortoimagenes/<upc>_t.zip",
+  "sheets": [
+   {
+    "upc": "794551097328",
+    "key": "f16d41b3b",
+    "flight": "2020-12-16",
+    "zip_bytes": 442932221
+   },
+   {
+    "upc": "794551097601",
+    "key": "f16d41e1b",
+    "flight": "2021-01-26",
+    "zip_bytes": 579675042
+   }
+  ],
+  "edition": 2024,
+  "resolution_m": 0.2,
+  "datum": "ITRF08 época 2010.0 (GRS80), geographic coordinates in degrees",
+  "accessed": "2026-12-09",
+  "licence": "INEGI Términos de Libre Uso de la Información",
+  "licence_url": "https://www.inegi.org.mx/inegi/terminos.html",
+  "attribution": "Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024). Paleta derivada por Costa Atlas; transformación no realizada por INEGI."
+ },
+ "method": {
+  "roofs_sampled": 14100,
+  "footprints": "Overture/OSM polygons from heights.pmtiles z15, 55-520 m2 and 2-14 m height, interiors eroded 0.5 m",
+  "colour": "per-roof p90 of interior pixels = sunlit surface (per-roof medians are contaminated by cast shadow)",
+  "transfer": "8-bit RGB with no ICC or gamma tag; values are treated as sRGB exactly as stored. If the file is in fact linear light, absolute L* rises about 9 points; band membership and shares shift accordingly, ordering does not.",
+  "cast_removed": {
+   "lab": [
+    78.2,
+    -9.2,
+    19.5
+   ],
+   "note": "white patch: median Lab of the sunlit top decile, subtracted from every roof"
+  },
+  "exposure_lift": {
+   "L_from": [
+    21.2,
+    82.8
+   ],
+   "L_to": [
+    68,
+    97
+   ],
+   "note": "single monotone map of the measured p2-p98 lightness onto the map's roof band; preserves ordering and relative spacing"
+  },
+  "chroma_treatment": {
+   "scale": 0.5,
+   "warm_add": [
+    3.0,
+    7.0
+   ],
+   "note": "residual chroma halved, then +3 a* +7 b* to sit on the paper token #f4ead7"
+  },
+  "prevalence_basis": "count of roofs, one vote per roof; band cuts are fixed at palette L* 90/84/78/72"
+ },
+ "measurement": {
+  "bands": [
+   {
+    "key": "white",
+    "label": "white membrane",
+    "share": 0.2938,
+    "n": 4142,
+    "measured_L_p10": 69.1,
+    "measured_L_p50": 73.0,
+    "measured_L_p90": 81.4,
+    "raw_rgb_p50": [
+     165,
+     187,
+     138
+    ],
+    "neutral_hex": "#e3ebe6",
+    "palette_hex": "#efe9d9",
+    "variants": [
+     "#eae4d4",
+     "#efe9d9",
+     "#faf4e4"
+    ]
+   },
+   {
+    "key": "pale",
+    "label": "pale stucco",
+    "share": 0.283,
+    "n": 3990,
+    "measured_L_p10": 56.7,
+    "measured_L_p50": 62.2,
+    "measured_L_p90": 66.8,
+    "raw_rgb_p50": [
+     141,
+     156,
+     114
+    ],
+    "neutral_hex": "#d7dcda",
+    "palette_hex": "#e2dacd",
+    "variants": [
+     "#dbd2c5",
+     "#e2dacd",
+     "#e9e0d3"
+    ]
+   },
+   {
+    "key": "light",
+    "label": "light grey concrete",
+    "share": 0.1828,
+    "n": 2578,
+    "measured_L_p10": 43.7,
+    "measured_L_p50": 49.0,
+    "measured_L_p90": 54.1,
+    "raw_rgb_p50": [
+     109,
+     121,
+     89
+    ],
+    "neutral_hex": "#c6cacc",
+    "palette_hex": "#d2c8bf",
+    "variants": [
+     "#cbc1b8",
+     "#d2c8bf",
+     "#d9cec5"
+    ]
+   },
+   {
+    "key": "mid",
+    "label": "mid grey concrete",
+    "share": 0.1637,
+    "n": 2308,
+    "measured_L_p10": 31.3,
+    "measured_L_p50": 36.5,
+    "measured_L_p90": 41.2,
+    "raw_rgb_p50": [
+     76,
+     90,
+     65
+    ],
+    "neutral_hex": "#b5babf",
+    "palette_hex": "#c1b8b3",
+    "variants": [
+     "#bab1ac",
+     "#c1b8b3",
+     "#c7bdb8"
+    ]
+   },
+   {
+    "key": "dark",
+    "label": "shade / metal",
+    "share": 0.0731,
+    "n": 1031,
+    "measured_L_p10": 16.4,
+    "measured_L_p50": 25.0,
+    "measured_L_p90": 28.9,
+    "raw_rgb_p50": [
+     52,
+     61,
+     51
+    ],
+    "neutral_hex": "#a7aaba",
+    "palette_hex": "#b3a7ad",
+    "variants": [
+     "#a89da2",
+     "#b3a7ad",
+     "#b8acb2"
+    ]
+   }
+  ],
+  "terracotta": {
+   "share": 0.0036,
+   "n": 51,
+   "raw_rgb_p50": [
+    169,
+    142,
+    107
+   ],
+   "measured_L": 60.1,
+   "palette_hex": "#a88a83",
+   "variants": [
+    "#9c837b",
+    "#a88a83"
+   ]
+  },
+  "note": "Roofs form a continuous lightness ramp, not five materials: after cast removal the bands sit within a few chroma units of neutral. Labels name the lightness band in the map's vocabulary, not a classifier."
+ },
+ "region": {
+  "id": "riviera-maya",
+  "measured_in": "cancun",
+  "coverage": "measured in Cancún only; applied to the whole region as a stated stand-in",
+  "tone_slots": [
+   {
+    "tone": 0,
+    "family": "white",
+    "hex": "#eae4d4",
+    "variants": [
+     "#eae4d4",
+     "#efe9d9",
+     "#faf4e4"
+    ]
+   },
+   {
+    "tone": 1,
+    "family": "white",
+    "hex": "#efe9d9",
+    "variants": [
+     "#eae4d4",
+     "#efe9d9",
+     "#faf4e4"
+    ]
+   },
+   {
+    "tone": 2,
+    "family": "pale",
+    "hex": "#dbd2c5",
+    "variants": [
+     "#dbd2c5",
+     "#e2dacd",
+     "#e9e0d3"
+    ]
+   },
+   {
+    "tone": 3,
+    "family": "pale",
+    "hex": "#e2dacd",
+    "variants": [
+     "#dbd2c5",
+     "#e2dacd",
+     "#e9e0d3"
+    ]
+   },
+   {
+    "tone": 4,
+    "family": "light",
+    "hex": "#cbc1b8",
+    "variants": [
+     "#cbc1b8",
+     "#d2c8bf",
+     "#d9cec5"
+    ]
+   },
+   {
+    "tone": 5,
+    "family": "light",
+    "hex": "#d2c8bf",
+    "variants": [
+     "#cbc1b8",
+     "#d2c8bf",
+     "#d9cec5"
+    ]
+   },
+   {
+    "tone": 6,
+    "family": "mid",
+    "hex": "#c1b8b3",
+    "variants": [
+     "#bab1ac",
+     "#c1b8b3",
+     "#c7bdb8"
+    ]
+   },
+   {
+    "tone": 7,
+    "family": "dark",
+    "hex": "#b3a7ad",
+    "variants": [
+     "#a89da2",
+     "#b3a7ad",
+     "#b8acb2"
+    ]
+   }
+  ],
+  "slot_weights_measured": {
+   "white": 0.2938,
+   "pale": 0.283,
+   "light": 0.1828,
+   "mid": 0.1637,
+   "dark": 0.0731
+  },
+  "accent": {
+   "family": "terracotta",
+   "hex": "#a88a83",
+   "share": 0.0036,
+   "note": "below the 12.5% floor of 8 uniform tone slots; use as a separate accent rule or accept 0%"
+  }
+ },
+ "coverage": {
+  "cancun": {
+   "status": "measured_20cm",
+   "sheets_used": [
+    "f16d41b3b",
+    "f16d41e1b"
+   ],
+   "flights": [
+    "2020-12-16",
+    "2021-01-26"
+   ],
+   "nearest_sheet_km": 0.0
+  },
+  "puerto-morelos": {
+   "status": "not_covered",
+   "nearest_sheet_km": 18.1,
+   "applied": "regional_cancun_measured"
+  },
+  "playa-del-carmen": {
+   "status": "not_covered",
+   "nearest_sheet_km": 43.3,
+   "applied": "regional_cancun_measured"
+  },
+  "puerto-aventuras": {
+   "status": "not_covered",
+   "nearest_sheet_km": 61.4,
+   "applied": "regional_cancun_measured"
+  },
+  "tulum": {
+   "status": "not_covered",
+   "nearest_sheet_km": 101.5,
+   "applied": "regional_cancun_measured"
+  },
+  "bacalar": {
+   "status": "not_covered",
+   "nearest_sheet_km": 233.1,
+   "applied": "regional_cancun_measured"
+  },
+  "mahahual": {
+   "status": "not_covered",
+   "nearest_sheet_km": 265.4,
+   "applied": "regional_cancun_measured"
+  },
+  "cozumel": {
+   "status": "not_covered",
+   "nearest_sheet_km": 55.8,
+   "applied": "regional_cancun_measured"
+  },
+  "isla-mujeres": {
+   "status": "not_covered",
+   "nearest_sheet_km": 7.1,
+   "applied": "regional_cancun_measured"
+  },
+  "holbox": {
+   "status": "not_covered",
+   "nearest_sheet_km": 47.8,
+   "applied": "regional_cancun_measured"
+  }
+ },
+ "limits": [
+  "Only Cancún has published 20 cm coverage (88 of 377 sheets in the 2024 release); the other nine listing towns are 7-265 km from the nearest sheet.",
+  "Vintage is 2020-12 to 2021-01, five to six years before this palette; roofs built since are not represented.",
+  "The mosaic is dark and green-yellow cast; the producer's own metadata warns of radiometric differences between images. Colour is corrected by a white-patch gain and an exposure lift, not measured against a reflectance panel.",
+  "Roof polygons come from Overture/OSM; courtyards, water tanks, awnings and shade inside a footprint bias a minority of samples.",
+  "The palette is lifted to the map's roof band (L* 68-97). Measured sunlit values run L* 21-83; the lift is stated in method, not hidden.",
+  "Terracotta is 0.4% of Cancún roofs. Tulum/Playa roof stock is not measurable from this product and may well differ; that gap is not modelled here."
+ ]
+}
