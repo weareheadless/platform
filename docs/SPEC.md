@@ -70,7 +70,7 @@ tokens or enable flags.
 | Interface | One interface for everyone. A user sees the customers they may see; the operator also has an "All customers" entry. There is no `/admin` vs `/app` split |
 | Auth, phase 1 | One operator password (§9). Clerk replaces it in phase 2 |
 | Auth, phase 2 | Clerk. One Clerk organization per customer, plus the weareheadless organization for operators |
-| Getting data | Pull. A VPS collector reads each lane's own records read-only and pushes normalized runs to the Worker. The Worker never calls editorial, Cicero or the VPS databases |
+| Getting data | Lane records are **pulled**: a VPS collector reads each lane's own records read-only and pushes normalized runs to the Worker. Two services are **called** app-to-app instead, never read through a filesystem or database: the evidence provider (research, crawl and the owner's context, composed into a pinned manifest — §7.8) and Editorial (writing and assessment — §7.8). Cicero and the VPS databases stay uncalled |
 | CrawlSEO access | New read-only internal endpoints on CrawlSEO `main` (§7), called by the Worker with one bearer token |
 | Agent prompt | A fixed template filled from CrawlSEO's `WorkBrief` (§8.4). No model call in phase 1 |
 
@@ -551,6 +551,42 @@ only its hash, so it is recorded once, at issuance, through `POST /api/ops/proje
 names. A tenant with no row publishes nothing and says `not-credentialed` in Settings; nothing is
 guessed.
 
+### 7.8 The evidence provider and Editorial (called, not read)
+
+A content job is the platform's own workflow: the Worker asks the evidence provider for one pinned
+manifest, submits that evidence to Editorial as a brief, and stores Editorial's artifact against
+the job. Both are app-to-app calls with one credential each; the Worker never reads either
+service's filesystem, database or a local path it returns. The tenant is a parameter of the call,
+never a second endpoint or a per-tenant token.
+
+**The evidence provider** (`EVIDENCE_PROVIDER_URL`, `EVIDENCE_PROVIDER_TOKEN`) composes a
+`manifest/1` from the owner's context, the site's live crawl and research findings. Compose is a
+`POST` that answers with the manifest's id, then a `GET` returns the document the job pins — the
+compose answer carries no item count, so the Worker does not read one there. The id is a
+deterministic hash of what the manifest contains, so a job records the exact evidence its draft
+was written from, and two jobs over unchanged evidence name the same manifest. Composing spends
+money, so the budget is checked before every paid call. Gaps are named and travel in the manifest
+— `site_unmapped` for a tenant with no site, `research_unavailable` for a project with no research,
+`crawl_unavailable` for a crawl that could not be read — and a 5xx answer is a coded failure
+(`502`), never an empty evidence set.
+
+**Editorial** (`EDITORIAL_URL`, `EDITORIAL_TOKEN`) writes and assesses. Only its `/v1/` surface and
+`/healthz` are reachable; its operator console stays internal. The platform holds one app
+credential (`tenant: platform`, `tenants: ["*"]`, `read` + `write`) because it writes for whichever
+tenant it is orchestrating; it cannot publish or approve. A brief carries an `idempotency_key`:
+replaying it returns the same request id — a post id — with `200`, and a different payload under
+the same key is `409`, so a retried job cannot produce a second article. The artifact is read by
+post id through the artifact route; its assessment is Editorial's own artifact status plus the
+evidence counts it was judged against, not a claim the platform makes. Wire locales are lowercase
+BCP-47 (`es-419` travels whole). A `collection_entry` brief also carries the collection schema the
+destination resolved — id, revision, its writable slots — and a `schemaRevision` string that is
+stamped from the brief, never from the model.
+
+**Generation ends at an artifact.** Delivery — approval, a CMS write, a receipt — is a separate
+milestone with its own gates: approval names one exact artifact hash, a delivery attempt reuses one
+operation key so a retry cannot create a second entry, and an attempt whose outcome is unknown is
+reconciled before it is retried.
+
 ## 8. Interface
 
 Next.js App Router, server components and Tailwind. Tables and lists over cards. No
@@ -707,7 +743,7 @@ The autopilot's own record, in the rail for every account (an account without a
 - The idea page shows the same outcome in short form (verified, corrected, or unresolved) and
   links here.
 
-### 8.5 Settings — `/c/:id/settings` (read-only in phase 1)
+### 8.5 Settings — `/c/:id/settings`
 - Lanes: enabled, schedule text, adapter.
 - Business context from §7.5 as plain fields. The business facts are owned by the
   platform's intake and Settings; CrawlSEO holds a projection. The operator also gets a link
@@ -715,6 +751,36 @@ The autopilot's own record, in the rail for every account (an account without a
 - Bindings (operator only): every system and value, with the warnings from §8.2.
 - A disabled "Guidance prompt" box per lane, with the note "editable in the next release".
   This fixes where it will be.
+
+### 8.6 Jobs and schedules — `/c/:id/jobs`
+
+Jobs sits beside Posts in the rail. A job is a request, not a writer: its kind (article,
+collection_entry, social, newsletter), the instruction in the owner's words, an optional subject,
+its locales, one destination with the target it names (collection, entry id, the revision the
+owner saw), a schedule (manual, once, or a five-field cron with its timezone) and delivery
+(`draft` by default; `publish` still needs the approval in §7.8).
+
+- A tenant with no mapping for the destination is refused before anything is recorded, with the
+  missing piece named (`destination_not_mapped`, `editorial_tenant_unmapped`) — never a partial
+  job that fails later.
+- The list shows each job's kind, destination, next run and latest outcome. A row can be paused or
+  resumed, which stops future runs and does not cancel an execution already running.
+- The detail view is the record: the definition and its revision; what the last run needs from a
+  person; every execution with its trigger, stage, outcome and coded reason in plain words; then
+  the artifact — generation key, pinned evidence manifest, Editorial post id, artifact hash,
+  assessment, approval and delivery receipt, with each locale's output.
+- Controls appear only when a run actually needs a decision: approve this exact artifact, or check
+  whether an ambiguous write reached the site.
+- The schedule editor shows the next runs it would produce before it is saved, and the sweep is
+  due-slot based: a slot missed while nothing was running is reported as missed, never replayed.
+
+**One assistant, two operations.** The platform's assistant edits the website with the site tools
+— a hero, an About page, a service page, a paragraph — and makes no Editorial call for that. When
+the owner asks for an identifiable content item (a new article or a new edition, a collection
+entry, a social post, a newsletter), it calls `content_job_create`, which records the request and
+writes, delivers and publishes nothing. The boundary is pinned by a test table
+(`content-job-routing.ts`) and stated to the model, so it does not depend on which tool happens to
+be available in a turn.
 
 ## 9. Auth, phase 1
 
