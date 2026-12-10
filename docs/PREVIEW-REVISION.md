@@ -259,7 +259,7 @@ base `db6e951`):
 | first look, runtime not up | `200`, `x-preview-state: starting`, 888 bytes, `http-equiv="refresh"` — never the live site |
 | the same URL 28.6 s later | `200`, `x-preview-state: prepared`, 1 391 920 bytes, `<title>Susi MacDonald \| Riviera Maya Real Estate</title>`, `<meta name="preview-revision" content="rev-3bb2f8d53327c10b">` |
 | her working copy in that document | her uncommitted `Header.astro` is in it: `class="brand__tag-part"` (2 in the markup), `.brand` `gap: 12px`, `.brand__type` `padding-left: 12px`, none of which is on the live page |
-| the document's own asset references | pointed at `/v1/workspace/preview/rev-3bb2f8d53327c10b/…`; its fonts (`allura-wordmark-latin.woff2`), images (`brand/lotus-128.webp`) and client elements (`elements/home-about-v1.js`) resolve |
+| the document's own asset references | pointed at `/v1/workspace/preview/rev-3bb2f8d53327c10b/…`; its fonts (`allura-wordmark-latin.woff2`), images (`brand/lotus-128.webp`) and client elements (`elements/home-about-v1.js`) resolve when asked for — the logo was still not drawn until the `srcset` rewrite below |
 | prepared is not served | the `starting` answer, the 3 s refresh and the 28.6 s wait are the probe's own numbers, on her repository, not a fixture |
 
 ### Through the deployed dashboard
@@ -279,6 +279,21 @@ the tenant credential held server-side: the production path from the dashboard t
 live, not a fixture. The frame route itself is unchanged in how it is authorised, and it was **not**
 probed through a signed-in session (Clerk cannot be driven from this host) — the same gap §8 below
 already names.
+
+That probe asked for the files and they answered, and the page still showed a broken logo — a
+lesson about what a file probe proves. Her header's golden lotus is the only image on the site with
+a `srcset` (`/brand/lotus-128.webp 2x, /brand/lotus-192.webp 3x`), and the document rewrite pointed
+`src`, `poster` and `href` at the preview prefix but not `srcset`. A browser that is given a
+`srcset` chooses from it and never asks for `src`, and the candidates were still root-relative, so
+they resolved against the dashboard's own root — `https://app.weareheadless.com/brand/lotus-128.webp`,
+`404` — and the mark drew as a broken image in an otherwise correct preview. The same gap was in the
+labelled approximation lane (`lib/preview-assets.ts`, the live page's `srcset`).
+
+Both now rewrite the candidate list: the platform's `_root_relative` (per revision) and
+`rewriteUrls` (the sketch), leaving absolute and protocol-relative candidates alone, so a CDN image
+in the same list keeps its own address. Proved by
+`tests/test_revisions.py::test_a_srcset_is_pointed_at_the_preview_prefix_like_src` on her document's
+own markup, and by `tests/code-preview.test.ts` for the sketch.
 
 One repair went with it: the change row for her current header edit had been written before this
 slice existed, so it carried the approximation and no revision. Its `preview_json` now names

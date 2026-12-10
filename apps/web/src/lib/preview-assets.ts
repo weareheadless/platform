@@ -81,15 +81,37 @@ function local(url: string): boolean {
  *
  * `href` is rewritten on `<link>` only. An `<a>` is a link the reader clicks, not a file the page
  * is built from: sending it through the proxy would 404 a page under a preview's asset path.
+ *
+ * `srcset` is rewritten candidate by candidate, and it is not optional: when an image has one the
+ * browser chooses from it and ignores `src`, so a root-relative candidate resolves against whoever
+ * serves the document and the picture is a broken image in an otherwise perfect preview. Her site
+ * carries exactly one such image — the golden lotus in the header.
  */
 export function rewriteUrls(text: string, prefix: string): string {
   const map = (url: string) => (local(url) ? `${prefix}${url}` : url);
   return text
     .replace(/(\s(?:src|poster)=["'])([^"']+)(["'])/gi, (_m, before: string, url: string, after: string) => `${before}${map(url)}${after}`)
+    .replace(/(\ssrcset=["'])([^"']*)(["'])/gi, (_m, before: string, value: string, after: string) => `${before}${srcset(value, map)}${after}`)
     .replace(/<link\b[^>]*>/gi, (tag) =>
       tag.replace(/(\shref=["'])([^"']+)(["'])/i, (_m, before: string, url: string, after: string) => `${before}${map(url)}${after}`),
     )
     .replace(/url\((["']?)([^)"']+)\1\)/gi, (_m, quote: string, url: string) => `url(${quote}${map(url)}${quote})`);
+}
+
+/** One `srcset` list: each candidate is a URL and an optional descriptor, the list split by commas. */
+function srcset(value: string, map: (url: string) => string): string {
+  // A data URI carries its own commas, and splitting one would corrupt it. Nothing in it can be
+  // root-relative anyway, so a value that holds one is left exactly as it is.
+  if (value.includes("data:")) return value;
+  return value
+    .split(",")
+    .map((candidate) => candidate.trim())
+    .filter(Boolean)
+    .map((candidate) => {
+      const [url = "", ...descriptor] = candidate.split(/\s+/);
+      return [map(url), ...descriptor].join(" ");
+    })
+    .join(", ");
 }
 
 /**

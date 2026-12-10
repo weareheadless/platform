@@ -116,6 +116,16 @@ describe("the page's own files, through our origin", () => {
     expect(rewriteUrls('src="//cdn.example.com/x.js"', PREFIX)).toContain("//cdn.example.com/x.js");
   });
 
+  it("points a srcset's own candidates at the proxy, since a browser ignores src when there is one", () => {
+    // Her header's mark is the one image on the site with a srcset, and it is root-relative.
+    const page =
+      '<img src="/brand/lotus-128.webp" srcset="/brand/lotus-128.webp 2x, /brand/lotus-192.webp 3x" alt=""><img src="/x.webp" srcset="https://cdn.example.com/a.webp 1x, https://cdn.example.com/b.webp 2x">';
+    const { html } = patchPage(page, {}, "https://www.example.com", PREFIX);
+    expect(html).toContain(`srcset="${PREFIX}/brand/lotus-128.webp 2x, ${PREFIX}/brand/lotus-192.webp 3x"`);
+    // A candidate that is already absolute keeps its own address.
+    expect(html).toContain('srcset="https://cdn.example.com/a.webp 1x, https://cdn.example.com/b.webp 2x"');
+  });
+
   it("rewrites a stylesheet's own url() on the way through, since it resolves against its path", () => {
     const css = '@font-face{src:url(/fonts/allura.woff2) format("woff2")} .x{background:url("../img/a.png")} .y{background:url(https://cdn/x.png)}';
     const out = rewriteStylesheet(css, PREFIX);
