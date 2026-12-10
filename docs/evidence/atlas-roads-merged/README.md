@@ -162,3 +162,16 @@ two ribbons that ran into it are one band. A broader sweep for junctions where t
 carriageways end at different points (a merged line that keeps one arm's tail and stops short of
 the other) was not measured; those ends are visible as a road that stops a few metres short of a
 T, and none was found in the cameras captured here.
+
+## Landed
+
+Rebased onto the camera-journey round (`0567305`) and released as one front: the archive is
+`roads.pmtiles` in the shared set **`bbc7fe3cb5c4`** (14 files, 55.9 MB, uploaded to R2
+`wh-atlas-map` and read back by sha256), and front **`8cdd1dfc6b35`** carries it on
+`wh-test-adapter-emdash`. Live smoke 19/19 on that front. The same front also carries the
+per-house roof/wall palette (set `85525619c70a`) and the scroll journey, so the only way to see
+this round alone is the layer toggle described above.
+
+Live at the Aldea Zama home camera, `/home/admin/atlas-live-check/street-live/home.png`: the pairs
+are gone from the roundabout above The Curve and from the Avenida Coba corridor, and the roads
+that were two ribbons are one.
