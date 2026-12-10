@@ -32,7 +32,7 @@ const LIVE = `<!doctype html><html><head><link rel="stylesheet" href="/_astro/si
 const REVISION_DOCUMENT = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="preview-revision" content="${IDENTITY}"><meta name="preview-route" content="/">
 <link rel="stylesheet" href="/v1/workspace/preview/${IDENTITY}/src/Header.astro?astro&type=style&lang.css">
-</head><body><header><span class="brand__name">Susi MacDonald</span></header><p>the revision</p>
+</head><body><header><img class="brand__mark" src="/v1/workspace/preview/${IDENTITY}/brand/lotus-128.webp" srcset="/v1/workspace/preview/${IDENTITY}/brand/lotus-128.webp 2x, /v1/workspace/preview/${IDENTITY}/brand/lotus-192.webp 3x" alt=""><span class="brand__name">Susi MacDonald</span></header><p>the revision</p>
 <script type="module" src="/v1/workspace/preview/${IDENTITY}/src/scripts/city-walk.js"></script></body></html>`;
 
 beforeEach(async () => {
@@ -154,6 +154,11 @@ describe("the frame draws the prepared revision", () => {
     // The revision's files come through this change's asset proxy, on our own origin.
     expect(html).toContain(`src="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/scripts/city-walk.js"`);
     expect(html).toContain(`href="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/Header.astro?astro&type=style&lang.css"`);
+    /* Both candidates, not just src: a browser given a srcset never asks for src, so a candidate
+       left on the site's mount would be fetched from the dashboard's own root and 404. */
+    expect(html).toContain(
+      `srcset="https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-128.webp 2x, https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-192.webp 3x"`,
+    );
     // The live site was never asked for anything.
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
     // The workspace was asked for this revision, with the tenant's own credential.
