@@ -1,31 +1,39 @@
 import { describe, expect, it } from "vitest";
 
-import { saveOwnerMessage, setProgress, stageText } from "@/lib/webmaster";
+import { saveOwnerMessage, setProgress } from "@/lib/webmaster";
+import { WORKING_LINES, workingLine } from "@/lib/working-lines";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
  * What the chat says while a turn runs.
  *
- * The owner watched her own request sit on "Working on your site" for three minutes and asked why
- * it was slow. Nothing in the turn sleeps — the model thinks — but none of the work was visible.
- * Each tool call now names its work, and the name stays while the model reads the result, which is
- * the whole time it is true.
+ * The owner watched her own request sit on a still line and asked why it was slow, so the turn
+ * started naming its work from the tool it was calling. On the workspace lane that name is the
+ * command itself, and her chat filled with the scripts — `sed -n '320,350p' src/components/Header.astro`.
+ * She asked for the opposite: a vague line of developer humour that says someone is at work. The
+ * rule that has to hold is that the line never carries a file, a command or a tool name, and that
+ * it moves on as the work does, so the wait never reads as a hang.
  */
 
 describe("what a running turn says it is doing", () => {
-  it("names the work in the owner's words, not the tool's", () => {
-    expect(stageText("code_read")).toBe("Reading your site's own code");
-    expect(stageText("code_propose")).toBe("Writing the change up so you can see it");
-    expect(stageText("content_update", { collection: "SiteText" })).toBe("Editing the words on your site");
-    expect(stageText("photo_search")).toBe("Looking for a photo");
-    expect(stageText("record_update")).toBe("Saving that to your business record");
-    // An unknown tool still reads like a sentence rather than a function name.
-    expect(stageText("something_new")).toBe("Working on it");
-    expect(stageText("content_get")).toBe("Looking at your site's content");
-    expect(stageText("blog_create", { id: "abc" })).toBe("Opening abc");
+  it("never carries a script, a path or a tool name", () => {
+    for (const line of WORKING_LINES) {
+      expect(line).not.toMatch(/[\\/]/);
+      expect(line).not.toMatch(/\.(ts|tsx|astro|css|json|md|js|webp|woff2)\b/);
+      expect(line).not.toMatch(/\b(sed|bash|npm|npx|git|curl|grep|opencode|tool|src)\b/i);
+    }
   });
 
-  it("writes the stage on the owner's own message, shortened to fit", async () => {
+  it("moves on with the work instead of repeating one line", () => {
+    expect(workingLine(0)).toBe(WORKING_LINES[0]);
+    expect(workingLine(1)).toBe(WORKING_LINES[1]);
+    // A long turn wraps rather than running out of things to say.
+    expect(workingLine(WORKING_LINES.length)).toBe(WORKING_LINES[0]);
+    // A counter that starts below zero still lands on a line.
+    expect(WORKING_LINES).toContain(workingLine(-3));
+  });
+
+  it("writes the line on the owner's own message, shortened to fit", async () => {
     const { database, sqlite } = testDatabase();
     seedTenant(sqlite, "tenant-a");
     sqlite
@@ -33,10 +41,10 @@ describe("what a running turn says it is doing", () => {
       .run();
     const id = await saveOwnerMessage(database, "site-a", "space the letters out", "owner");
 
-    await setProgress(database, id, "Reading your site's own code");
+    await setProgress(database, id, workingLine(1));
 
     const row = sqlite.prepare("SELECT progress FROM chat_messages WHERE id = ?").get(id) as { progress: string | null };
-    expect(row.progress).toBe("Reading your site's own code");
+    expect(row.progress).toBe(workingLine(1));
 
     await setProgress(database, id, "x".repeat(400));
     const long = sqlite.prepare("SELECT progress FROM chat_messages WHERE id = ?").get(id) as { progress: string | null };

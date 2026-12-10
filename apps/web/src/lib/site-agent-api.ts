@@ -99,8 +99,9 @@ function requestId(): string {
 
 const ENQUEUE_MS = 30_000;
 const POLL_MS = 3_000;
-/** A workspace turn reads the repo and runs a build toolchain; ten minutes is the job's own room. */
-const TURN_MS = 10 * 60_000;
+/** How long one request waits inside the turn before handing the rest to a collecting job. The
+ *  turn's own room is the workspace's, not this one's: see `readAgentTurn`. */
+const TURN_MS = 3 * 60_000;
 
 /**
  * What the turn left in the checkout: the diff, the revision prepared from it, and the patch that
@@ -136,6 +137,10 @@ export type WorkingCopy = {
   jobId: number | null;
   /** Where the turn's time went, as the workspace recorded it: no mark, no phase. */
   timings: JobTimings | null;
+  /** Still running when this request's room ran out. The answer is read back by `readAgentTurn`. */
+  unsettled?: boolean;
+  /** The workspace's own sentence for a job that failed, when it failed. */
+  error?: string | null;
 };
 
 /**
@@ -253,23 +258,59 @@ export async function askSiteAgent(
 
   if (!conversation) throw new SiteAgentError("the workspace could not be read before the turn was over");
   const job = ownJob(conversation);
-  /* Out of time with the turn still running is its own failure. The newest assistant message at that
-     moment can belong to the turn before, and handing it back as this one's answer is the worst
-     thing the bridge could do. */
-  if (!settled(job?.status)) throw new SiteAgentError("the workspace did not finish this turn in time");
+  /* Out of this request's room with the turn still running is not a failure and must never be
+     turned into one: the turn goes on in the workspace, which has its own budget for it, and the
+     answer is read back later by `readAgentTurn`. Reporting it here is what cut the owner's
+     longest turns — hers needed ten minutes and twenty-eight seconds against a ten-minute room,
+     and the chat said "the workspace did not finish this turn in time. Nothing was changed."
+     while the turn had in fact changed the working copy and written a whole answer. */
+  if (!settled(job?.status)) {
+    return { reply: "", steps, conversationId, working: null, jobId, timings: job?.timings ?? null, unsettled: true };
+  }
   if (job?.status === "error") {
     // The API says why in its own words; they are kept for the log, not shown to the owner.
     throw new SiteAgentError(job.error ? `the workspace stopped: ${job.error.slice(0, 300)}` : "the workspace stopped before finishing");
   }
   const reply = [...conversation.messages].reverse().find((entry) => entry.role === "assistant" && entry.text?.trim())?.text?.trim();
   if (!reply) throw new SiteAgentError("the workspace finished without an answer");
-  /* What the checkout holds now, read from the workspace rather than taken from the answer: a
-     turn that says "done" still has to be drawn from the files it actually wrote. */
-  const working = await call(`${agent.baseUrl}/working-copy`, agent.token, { timeout: 20_000 })
+  return { reply, steps, conversationId, working: await readWorkingCopy(agent), jobId, timings: job?.timings ?? null };
+}
+
+/**
+ * One turn read back later: what the workspace's conversation and job say about it now.
+ *
+ * The request that submitted a turn does not have to be the one that collects it. This is the
+ * collecting half — the same conversation and job, asked again after the workspace has had its
+ * own time. A job still running says so (`unsettled`), and one that failed carries the API's own
+ * sentence, so the chat can answer in its words instead of inventing a ceiling.
+ */
+export async function readAgentTurn(agent: SiteAgent, conversationId: number, jobId: number | null): Promise<AgentAnswer> {
+  const read = await call(`${agent.baseUrl}/chat/conversations/${conversationId}`, agent.token, { timeout: 20_000 });
+  if (!read.ok) throw new SiteAgentError(`the workspace could not be read (${read.status})`);
+  const conversation = (await read.json().catch(() => null)) as Conversation | null;
+  if (!conversation) throw new SiteAgentError("the workspace did not describe that conversation");
+  const job = (jobId !== null ? conversation.jobs?.find((entry) => entry.id === jobId) : undefined) ?? conversation.jobs?.[0];
+  const done = job?.status === "done";
+  const failed = job?.status === "error";
+  return {
+    reply: done ? [...conversation.messages].reverse().find((entry) => entry.role === "assistant" && entry.text?.trim())?.text?.trim() ?? "" : "",
+    steps: [],
+    conversationId,
+    working: done ? await readWorkingCopy(agent) : null,
+    jobId,
+    timings: job?.timings ?? null,
+    unsettled: !done && !failed,
+    error: failed ? job?.error ?? "the workspace stopped before finishing" : null,
+  };
+}
+
+/** What the checkout holds now, read from the workspace rather than taken from the answer: a turn
+ *  that says "done" still has to be drawn from the files it actually wrote. */
+async function readWorkingCopy(agent: SiteAgent): Promise<WorkingCopy | null> {
+  return call(`${agent.baseUrl}/working-copy`, agent.token, { timeout: 20_000 })
     .then(async (answer) => (answer.ok ? ((await answer.json().catch(() => null)) as WorkingCopy | null) : null))
     .catch((error) => {
       console.error(`[site-agent] ${agent.siteId} could not read the working copy`, error);
       return null;
     });
-  return { reply, steps, conversationId, working, jobId, timings: job?.timings ?? null };
 }

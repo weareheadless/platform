@@ -19,7 +19,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,
 }));
-vi.mock("@/lib/webmaster", () => ({ runChatTurn: state.chat, firstBuildTurn: state.build }));
+vi.mock("@/lib/webmaster", () => ({ runChatTurn: state.chat, firstBuildTurn: state.build, collectChatTurn: vi.fn(async () => "waiting") }));
 vi.mock("@/lib/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/sites")>()),
   claimBrief: state.claim,

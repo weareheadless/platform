@@ -25,13 +25,14 @@ import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
-import { askSiteAgent, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
+import { askSiteAgent, readAgentTurn, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
+import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
@@ -244,6 +245,35 @@ export function workingWindowMs(
 }
 
 /**
+ * The long stop, for a turn that says it is still working.
+ *
+ * A workspace turn is not run by the job that took the owner's click: that job hands the rest to a
+ * collecting job (`chat-collect`, lib/site-jobs.ts) which reads the same conversation back every
+ * few seconds and writes a line on the owner's message while it waits. So the clock alone cannot
+ * say when a turn is over — the workspace's own budget can, and a turn it has not finished is still
+ * running however long the wait looks. This is the crash net above that: nothing has written a line
+ * for this long, so nothing is working any more.
+ */
+export const WORKING_CEILING_MS = 40 * 60_000;
+
+/**
+ * True while a message may still be answered: inside the turn's own window, or still being worked
+ * on by a turn that keeps saying so.
+ */
+export function turnStillRunning(
+  site: { brief_used_at: string | null },
+  messages: { role: "user" | "assistant"; created_at: string }[],
+  progress: string | null | undefined,
+): boolean {
+  const last = messages.at(-1);
+  if (!last) return false;
+  const elapsed = Date.now() - Date.parse(last.created_at);
+  if (!(elapsed >= 0)) return false;
+  if (elapsed < workingWindowMs(site, messages)) return true;
+  return Boolean(progress) && elapsed < WORKING_CEILING_MS;
+}
+
+/**
  * True while this site's last turn may still be running.
  *
  * The same rule the chat column uses, kept here as well so the assistant's dock can ask it
@@ -251,10 +281,11 @@ export function workingWindowMs(
  */
 export function siteIsWorking(
   site: { brief: string | null; brief_used_at: string | null },
-  messages: { role: "user" | "assistant"; created_at: string }[],
+  messages: { role: "user" | "assistant"; created_at: string; progress?: string | null }[],
 ): boolean {
   const last = messages.at(-1);
-  return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < workingWindowMs(site, messages));
+  if (Boolean(site.brief && !site.brief_used_at)) return true;
+  return last?.role === "user" && turnStillRunning(site, messages, last.progress);
 }
 
 export async function readMessages(database: D1Database, siteId: string): Promise<StoredMessage[]> {
@@ -279,7 +310,7 @@ export async function readMessages(database: D1Database, siteId: string): Promis
  * It is a write during a render, but the alternative is a conversation that lies about itself:
  * this message also becomes history for the next turn, so both sides of the chat agree.
  */
-async function answerCutOffTurn<T extends { id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; created_at: string }>(
+async function answerCutOffTurn<T extends { id: string; role: "user" | "assistant"; body: string; cards_json: string | null; snapshot_id: string | null; undo_writes: string | null; created_at: string; progress?: string | null }>(
   database: D1Database,
   siteId: string,
   rows: T[],
@@ -287,11 +318,12 @@ async function answerCutOffTurn<T extends { id: string; role: "user" | "assistan
   const last = rows.at(-1);
   if (!last || last.role !== "user") return null;
   // A turn inside its own budget is running: the chat waits for it, and it answers by itself.
-  // Past the budget nothing is running that can answer, and the chat has stopped showing
-  // "working", so this is where the conversation is made honest again.
+  // A turn that keeps writing a line is still running past that budget — the collecting jobs
+  // refresh it while the workspace works, and the workspace's own time is the turn's time. Past
+  // both, nothing is running that can answer, and the chat has stopped showing "working", so this
+  // is where the conversation is made honest again.
   const site = await first<{ brief_used_at: string | null }>(database.prepare("SELECT brief_used_at FROM sites WHERE id = ?1").bind(siteId));
-  const window = workingWindowMs({ brief_used_at: site?.brief_used_at ?? null }, rows);
-  if (Date.now() - Date.parse(last.created_at) < window) return null;
+  if (turnStillRunning({ brief_used_at: site?.brief_used_at ?? null }, rows, last.progress)) return null;
   try {
     const published = await changedSince(database, siteId, Date.parse(last.created_at));
     const body = published
@@ -864,35 +896,11 @@ async function readLastRelease(database: D1Database, siteId: string): Promise<{ 
 }
 
 /**
- * What a turn is doing, in the owner's words.
- *
- * The owner watched a three-minute turn sit on one still line ("Working on your site") and asked
- * why it was slow. Nothing in the turn sleeps — the model thinks — but what it is *doing* was
- * invisible, so the wait read as a hang. Each tool call now names its own work as it starts, and
- * the sentence stays while the model reads the result, which is the whole time it is true.
- */
-export function stageText(tool: string, args: Record<string, unknown> = {}): string {
-  if (tool === "code_propose") return "Writing the change up so you can see it";
-  if (tool === "look") return "Looking at the page";
-  if (tool.startsWith("code_")) return "Reading your site's own code";
-  if (tool.startsWith("content_job_")) return "Handing that to the content schedule";
-  if (tool.includes("publish")) return "Putting the change on the site";
-  if (tool === "content_get" || tool === "content_list" || tool === "page_read" || tool === "page_list") return "Looking at your site's content";
-  if (tool === "content_create" || tool === "content_duplicate") return "Adding to your site's content";
-  if (tool === "content_discard_draft") return "Throwing that draft away";
-  if (tool.startsWith("content_")) return "Editing the words on your site";
-  if (PHOTO_TOOL_NAMES.has(tool)) return "Looking for a photo";
-  if (tool === "record_update") return "Saving that to your business record";
-  if (tool === "ledger_read") return "Checking what changed before";
-  if (tool === "read_site" || tool === "site_read" || tool === "page_read") return "Looking at your site";
-  const name = String(args.collection ?? args.page ?? args.id ?? "").trim();
-  return name ? `Opening ${name}` : "Working on it";
-}
-
-/**
  * Store what the running turn is doing, for the chat column to show.
  *
  * Best effort on purpose: a stage that cannot be written must never be the reason a turn stops.
+ * The text is one of `WORKING_LINES` (lib/working-lines), never the workspace's own step: the owner
+ * asked not to watch the scripts her assistant runs, only to see that it is working.
  */
 export async function setProgress(database: D1Database, messageId: string, text: string): Promise<void> {
   if (!messageId) return;
@@ -934,7 +942,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
     checkDeadline(turn, `${loop.label} round ${round + 1}`);
     // The first round is the model working out what the request needs; later rounds keep the
     // name of the work they are reading the result of, which is still true while it thinks.
-    if (round === 0) loop.progress?.("Working out what to change");
+    if (round === 0) loop.progress?.(workingLine(0));
     const started = Date.now();
     const answer = await modelCall<{ content: string | null; tool_calls?: ToolCall[] }>(
       turn,
@@ -977,7 +985,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
           }
 
-          loop.progress?.(stageText(call.function.name, args));
+          loop.progress?.(workingLine(round));
           keepDesign(site, call.function.name, args);
           const refused = loop.guard?.(call.function.name, args);
           if (refused) throw new Error(refused);
@@ -1632,19 +1640,37 @@ export async function pendingChatTurn(database: D1Database, siteId: string, mess
  * has the repository checked out and can look. Otherwise the worker's own turn answers. The
  * owner's chat is the same either way - same conversation, same steps, same answer row.
  */
-export async function runChatTurn(database: D1Database, site: SiteRow, messageId: string, author: string): Promise<void> {
+export async function runChatTurn(
+  database: D1Database,
+  site: SiteRow,
+  messageId: string,
+  author: string,
+  /** How long this job waits inside a workspace turn before handing the rest to a collecting job,
+   *  and the gap between its reads (a test does not wait out a real one). */
+  options: { waitMs?: number; pollMs?: number } = {},
+): Promise<ChatFollowUp | null> {
   const body = await pendingChatTurn(database, site.id, messageId);
-  if (body === null) return;
+  if (body === null) return null;
   const agent = await readSiteAgent(database, site.id).catch((error) => {
     console.error(`[webmaster] ${site.id} could not read its workspace`, error);
     return null;
   });
-  if (agent) {
-    await agentTurn(database, site, body, author, messageId, agent);
-    return;
-  }
+  if (agent) return agentTurn(database, site, body, author, messageId, agent, options);
   await webmasterTurn(database, site, body, author, messageId);
+  return null;
 }
+
+/**
+ * A turn still running when the wait inside its own job ended: what the collecting job needs.
+ *
+ * The submission and the collection are deliberately two messages on the queue. One job waited for
+ * the whole turn, and a queue message has fifteen minutes; the owner's longest real turn took ten
+ * minutes and twenty-eight seconds and was cut at ten, then reported as "the workspace did not
+ * finish this turn in time. Nothing was changed." while the turn had in fact finished and written
+ * its answer. A wait inside one job is a ceiling on the work; a second job that reads the same
+ * conversation is not.
+ */
+export type ChatFollowUp = { conversationId: number; jobId: number | null; shippedAt: number };
 
 /**
  * What the owner's dashboard knows, read for the workspace turn.
@@ -1763,6 +1789,11 @@ export async function recordWorkingCopy(
  * workspace is doing rather than a spinner. A failure is one sentence she can act on: the
  * workspace's own reasons (a missing checkout, a branch) go to the log, not into her chat.
  */
+/** How long the job that took the click waits inside the turn. A short change lands in that job, so
+ *  the chat reads its answer without a second round trip; a longer one hands the rest to a
+ *  collecting job rather than failing at this job's deadline. */
+const INLINE_TURN_MS = 150_000;
+
 async function agentTurn(
   database: D1Database,
   site: SiteRow,
@@ -1770,23 +1801,29 @@ async function agentTurn(
   author: string,
   askedId: string,
   agent: SiteAgent,
-): Promise<void> {
-  let step = 0;
+  wait: { waitMs?: number; pollMs?: number } = {},
+): Promise<ChatFollowUp | null> {
   try {
     const context = await turnContext(database, site);
-    const answer = await askSiteAgent(
-      agent,
-      userText,
-      (text) => {
-        step += 1;
-        void setProgress(database, askedId, text).catch(() => {});
-      },
-      { context },
-    );
+    /* No step text: the workspace's steps are the commands it runs — `sed -n '320,350p' …`,
+       `npm run build` — and the owner asked not to watch those. One line of its own goes on the
+       message instead (lib/working-lines), and the collecting job advances it while it waits. */
+    await setProgress(database, askedId, workingLine(0)).catch(() => {});
+    const answer = await askSiteAgent(agent, userText, undefined, {
+      context,
+      turnMs: wait.waitMs ?? INLINE_TURN_MS,
+      pollMs: wait.pollMs,
+    });
     if (answer.conversationId !== agent.conversationId) {
       await saveSiteAgent(database, { ...agent, conversationId: answer.conversationId }).catch((error) => {
         console.error(`[webmaster] ${site.id} could not keep its workspace conversation`, error);
       });
+    }
+    if (answer.unsettled) {
+      /* Still working, and the workspace's own budget — not this job's room — decides whether it
+         finishes. Nothing is written here: a collecting job reads the same conversation back and
+         stores the answer when it arrives. */
+      return { conversationId: answer.conversationId, jobId: answer.jobId, shippedAt: Date.now() };
     }
     /* Where the turn's time went, from the marks the workspace stored, so "why was that slow?" is
        answered from a measurement instead of an impression. A phase nobody recorded is absent. */
@@ -1803,15 +1840,80 @@ async function agentTurn(
       console.error(`[webmaster] ${site.id} could not record what its workspace changed`, error);
     });
   } catch (error) {
-    console.error(`[webmaster] ${site.id} workspace turn failed after ${step} steps`, error);
+    console.error(`[webmaster] ${site.id} workspace turn failed`, error);
     const detail = error instanceof Error ? error.message : String(error);
     const body = detail.startsWith("the workspace")
-      ? `I could not finish that one: ${detail}. Nothing was changed. Ask me again, or ask for something smaller.`
-      : "I could not finish that one, and nothing was changed. Ask me again, or ask for something smaller.";
+      ? `I could not finish that one: ${detail}. Nothing has gone live. Ask me again, or ask for something smaller.`
+      : "I could not finish that one, and nothing has gone live. Ask me again, or ask for something smaller.";
     await saveMessage(database, site.id, "assistant", body, [], author);
   } finally {
     await setProgress(database, askedId, "").catch(() => {});
   }
+  return null;
+}
+
+/**
+ * Read a turn back after the job that sent it has let go.
+ *
+ * The workspace owns the turn's budget; this reads the same conversation and job and writes the
+ * answer into the owner's chat when there is one. It is called repeatedly by a queue job (see
+ * `chat-collect`, lib/site-jobs.ts) and returns `waiting` while the turn is still running, so
+ * nothing here decides the turn is over: that was the cap. A failure is one plain sentence — the
+ * workspace's own text is the command line it ran, and that is not for her chat.
+ */
+export async function collectChatTurn(
+  database: D1Database,
+  site: SiteRow,
+  messageId: string,
+  author: string,
+  followUp: ChatFollowUp,
+  attempt = 0,
+): Promise<"stored" | "waiting" | "lost"> {
+  const asked = await pendingChatTurn(database, site.id, messageId);
+  if (asked === null) return "stored";
+  const agent = await readSiteAgent(database, site.id).catch((error) => {
+    console.error(`[webmaster] ${site.id} could not read its workspace`, error);
+    return null;
+  });
+  if (!agent) return "lost";
+  let answer;
+  try {
+    answer = await readAgentTurn(agent, followUp.conversationId, followUp.jobId);
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} could not read its turn back`, error);
+    await setProgress(database, messageId, workingLine(attempt + 1)).catch(() => {});
+    return "waiting";
+  }
+  if (answer.unsettled) {
+    await setProgress(database, messageId, workingLine(attempt + 1)).catch(() => {});
+    return "waiting";
+  }
+  if (answer.error || !answer.reply.trim()) {
+    if (answer.error) console.error(`[webmaster] ${site.id} workspace turn stopped: ${answer.error.slice(0, 300)}`);
+    await saveMessage(
+      database,
+      site.id,
+      "assistant",
+      "I stopped before I could finish that one. Nothing has gone live; if the preview does not show what you asked for, say it again.",
+      [],
+      author,
+    );
+    await setProgress(database, messageId, "").catch(() => {});
+    return "stored";
+  }
+  const phases = jobPhases(answer.timings);
+  if (phases.length) {
+    console.log(
+      `[webmaster] ${site.id} turn collected after ${Math.round((Date.now() - followUp.shippedAt) / 1000)} s: ` +
+        phases.map((phase) => `${phase.label} ${phase.ms}ms`).join(", "),
+    );
+  }
+  await saveMessage(database, site.id, "assistant", answer.reply, [], author);
+  await recordWorkingCopy(database, site, asked, answer.reply, answer.working, author).catch((error) => {
+    console.error(`[webmaster] ${site.id} could not record what its workspace changed`, error);
+  });
+  await setProgress(database, messageId, "").catch(() => {});
+  return "stored";
 }
 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string, askedId?: string): Promise<void> {

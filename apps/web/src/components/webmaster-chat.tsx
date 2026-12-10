@@ -9,7 +9,8 @@ import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
 import type { StoredMessage } from "@/lib/webmaster";
-import { workingWindowMs } from "@/lib/webmaster";
+import { turnStillRunning } from "@/lib/webmaster";
+import { workingLine } from "@/lib/working-lines";
 
 /**
  * True while a turn (or the first build) is running, here or in another tab. The window is the
@@ -18,7 +19,9 @@ import { workingWindowMs } from "@/lib/webmaster";
  */
 export function isWorking(site: SiteRow, messages: StoredMessage[]): boolean {
   const last = messages.at(-1);
-  return Boolean(site.brief && !site.brief_used_at) || (last?.role === "user" && Date.now() - Date.parse(last.created_at) < workingWindowMs(site, messages));
+  if (Boolean(site.brief && !site.brief_used_at)) return true;
+  if (!last || last.role !== "user") return false;
+  return turnStillRunning(site, messages, last.progress);
 }
 
 export function ChangeReceipt({ cards }: { cards: StoredMessage["cards"] }) {
@@ -110,7 +113,7 @@ export function WebmasterChat({
             <p className="chat-body chat-working">
               {needsFirstBuild || messages.length <= 1
                 ? "Writing your pages and choosing your look. Watch your site change on the right; each page appears as soon as it's ready."
-                : stage ?? "Working on it…"}
+                : stage ?? workingLine()}
             </p>
           </li>
         ) : null}

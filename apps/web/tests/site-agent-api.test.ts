@@ -96,7 +96,7 @@ describe("the site's own workspace", () => {
     expect(answer.conversationId).toBe(9);
   });
 
-  it("never hands back another turn's answer, and says when its own turn did not finish", async () => {
+  it("never hands back another turn's answer, and says its own turn is still running", async () => {
     stub((url) => {
       if (url.endsWith("/chat")) return { conversation_id: 7, job_id: 9 };
       if (url.includes("/chat/status")) return { active_job: null };
@@ -106,7 +106,13 @@ describe("the site's own workspace", () => {
         jobs: [{ id: 8, status: "done" }, { id: 9, status: "running" }],
       };
     });
-    await expect(askSiteAgent(agent, "go", undefined, { pollMs: 1, turnMs: 20 })).rejects.toThrow(/did not finish/);
+    /* Out of the sending request's room is not a failure to hand back: the turn is still running in
+       the workspace, and a collecting job reads its own job 9 back later. The other turn's answer
+       is never offered as this one's. */
+    const answer = await askSiteAgent(agent, "go", undefined, { pollMs: 1, turnMs: 20 });
+    expect(answer.unsettled).toBe(true);
+    expect(answer.reply).toBe("");
+    expect(answer.jobId).toBe(9);
   });
 
   it("reports where the turn's time went, and nothing it did not record", async () => {

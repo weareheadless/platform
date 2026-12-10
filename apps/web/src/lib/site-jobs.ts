@@ -23,12 +23,23 @@ import { readProposal } from "./code-proposals";
 import { readRelease, refreshRelease } from "./site-release";
 import { claimBrief, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
-import { firstBuildTurn, runChatTurn } from "./webmaster";
+import { collectChatTurn, firstBuildTurn, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
 
 export type SiteJob =
   | { kind: "site-create"; siteId: string }
   | { kind: "first-build"; siteId: string; author: string }
   | { kind: "chat-turn"; siteId: string; author: string; messageId: string }
+  /** The turn outlived the job that sent it: read its answer back from the workspace. */
+  | {
+      kind: "chat-collect";
+      siteId: string;
+      author: string;
+      messageId: string;
+      conversationId: number;
+      jobId: number | null;
+      shippedAt: number;
+      attempt: number;
+    }
   /** A release was started; wait for the site's build to answer and say so in the chat. */
   | { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string };
 
@@ -49,6 +60,19 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
     /* A rollback restores a release rather than publishing a change, so it watches a release with
        no proposal; an empty proposal id is a shape, not a missing field. */
     return typeof value.releaseId === "string" && Boolean(value.releaseId) && typeof value.proposalId === "string";
+  }
+  if (value.kind === "chat-collect") {
+    return (
+      typeof value.author === "string" &&
+      Boolean(value.author) &&
+      typeof value.messageId === "string" &&
+      Boolean(value.messageId) &&
+      typeof value.conversationId === "number" &&
+      Number.isFinite(value.conversationId) &&
+      (value.jobId === null || typeof value.jobId === "number") &&
+      typeof value.shippedAt === "number" &&
+      typeof value.attempt === "number"
+    );
   }
   return false;
 }
@@ -90,6 +114,53 @@ async function watchRelease(database: D1Database, siteId: string, releaseId: str
     .run();
 }
 
+/**
+ * How long the collecting jobs keep asking for a turn that outlived the job that sent it. The
+ * workspace's own budget for a turn is `turn_timeout_seconds` (instances/platform/workspace.yaml,
+ * 30 min), and `shippedAt` is when the sending job stopped waiting — a couple of minutes in — so
+ * this covers the whole of it with room to read the answer back. It is not a budget for the work:
+ * past it the workspace has already answered or failed in its own words, and the read path makes
+ * the conversation honest (lib/webmaster.ts).
+ */
+const COLLECT_UNTIL_MS = 35 * 60_000;
+/** How long a collecting job waits before asking again. The workspace stores its job as it runs,
+ *  so this is the gap between the answer existing and the chat showing it. */
+const COLLECT_DELAY_S = 15;
+
+/** The binding the queue is reached through. `delaySeconds` is how a collecting job waits its turn. */
+type SiteQueue = { send(body: SiteJob, options?: { delaySeconds?: number }): Promise<unknown> };
+
+/** Hand the rest of a turn to its own queue message: no request waits for a whole turn. */
+async function scheduleChatCollect(
+  turn: { siteId: string; author: string; messageId: string; followUp: ChatFollowUp },
+  attempt: number,
+  delaySeconds: number,
+): Promise<void> {
+  let queue: SiteQueue | undefined;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    queue = (env as unknown as { SITE_JOBS?: SiteQueue }).SITE_JOBS;
+  } catch (error) {
+    /* No Worker context (a plain call): nothing to schedule. The conversation is made honest by the
+       read path once the turn's own window is gone, rather than by a loop here. */
+    console.error("[jobs] no queue to hand the rest of the turn to", error);
+  }
+  /* Without a queue (a test, a plain call) the message was sent and read inline; there is nothing
+     to schedule, and looping here would be the infinite turn this replaced. */
+  if (!queue) return;
+  const next: SiteJob = {
+    kind: "chat-collect",
+    siteId: turn.siteId,
+    author: turn.author,
+    messageId: turn.messageId,
+    conversationId: turn.followUp.conversationId,
+    jobId: turn.followUp.jobId,
+    shippedAt: turn.followUp.shippedAt,
+    attempt,
+  };
+  await queue.send(next, { delaySeconds });
+}
+
 type QueueBinding = { send(body: SiteJob): Promise<unknown> };
 
 /** Send one job, or — with no queue configured — do it now. */
@@ -124,7 +195,40 @@ export async function runSiteJob(job: SiteJob): Promise<void> {
   if (job.kind === "chat-turn") {
     // The message and its answer are the claim: an answered message is left alone. A turn needs
     // the conversation, not the brief the first build was handed.
-    await runChatTurn(database, site, job.messageId, job.author);
+    const followUp = await runChatTurn(database, site, job.messageId, job.author);
+    /* The workspace is still working on it. The job that took the click gives the turn to its own
+       message, so nothing here waits on a turn that may run for as long as the workspace allows:
+       the collecting job reads the answer and writes it into the conversation. */
+    if (followUp) await scheduleChatCollect({ siteId: site.id, author: job.author, messageId: job.messageId, followUp }, 0, COLLECT_DELAY_S);
+    return;
+  }
+  if (job.kind === "chat-collect") {
+    const outcome = await collectChatTurn(
+      database,
+      site,
+      job.messageId,
+      job.author,
+      { conversationId: job.conversationId, jobId: job.jobId, shippedAt: job.shippedAt },
+      job.attempt,
+    );
+    if (outcome !== "waiting") return;
+    if (Date.now() < job.shippedAt + COLLECT_UNTIL_MS) {
+      await scheduleChatCollect(
+        {
+          siteId: site.id,
+          author: job.author,
+          messageId: job.messageId,
+          followUp: { conversationId: job.conversationId, jobId: job.jobId, shippedAt: job.shippedAt },
+        },
+        job.attempt + 1,
+        COLLECT_DELAY_S,
+      );
+      return;
+    }
+    /* The workspace has had its whole budget and the conversation still says "running". Nothing is
+       waiting on it any more, so the line comes off: the read path then answers the owner's message
+       in words (lib/webmaster.ts, answerCutOffTurn) instead of the chat showing a spinner for good. */
+    await setProgress(database, job.messageId, "").catch(() => {});
     return;
   }
   if (!site.brief) return;
