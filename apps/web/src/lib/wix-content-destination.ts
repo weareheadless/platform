@@ -218,11 +218,21 @@ function deliveredFields(artifact: DestinationArtifact, schema: DestinationSchem
     { slot: "title", value: artifact.title },
     { slot: "body", value: artifact.body },
   ];
-  for (const output of artifact.locales) {
+  // The primary locale is delivered as title/body. Every other locale in the artifact is a locale
+  // the job asked for; if the collection has no slot for it, skipping it would deliver one
+  // language and report success. The write is refused instead, naming the locale.
+  for (const output of artifact.locales.slice(1)) {
     const title = `title_${output.locale}`;
     const body = `body_${output.locale}`;
-    if (slots.has(title)) fields.push({ slot: title, value: output.title });
-    if (slots.has(body)) fields.push({ slot: body, value: output.body });
+    const absent = [title, body].filter((slot) => !slots.has(slot));
+    if (absent.length) {
+      return {
+        ok: false,
+        code: "destination_locale_unmapped",
+        detail: `${output.locale} has no ${absent.join(" or ")} slot in ${schema.schemaId}, so it would not be delivered.`,
+      };
+    }
+    fields.push({ slot: title, value: output.title }, { slot: body, value: output.body });
   }
   return { ok: true, fields };
 }

@@ -529,6 +529,147 @@ describe("schedule dispatch", () => {
   });
 });
 
+describe("validating a job's inputs", () => {
+  function jobCount(sqlite: ReturnType<typeof setup>["sqlite"]): number {
+    return (sqlite.prepare("SELECT COUNT(*) AS n FROM content_jobs").get() as { n: number }).n;
+  }
+
+  it("refuses an overlong instruction instead of shortening it, and writes no job", async () => {
+    const { database, sqlite } = setup();
+    await expect(makeJob(database, { instruction: "x".repeat(4_001) }))
+      .rejects.toMatchObject({ code: "invalid_instruction" });
+    expect(jobCount(sqlite)).toBe(0);
+  });
+
+  it("refuses an overlong destination reference, and writes no job", async () => {
+    const { database, sqlite } = setup();
+    await expect(makeJob(database, { destinationRef: "d".repeat(201) }))
+      .rejects.toMatchObject({ code: "invalid_destination" });
+    expect(jobCount(sqlite)).toBe(0);
+  });
+
+  it("refuses an overlong subject and an overlong entry id, and writes no job", async () => {
+    const { database, sqlite } = setup();
+    await expect(makeJob(database, { subject: "s".repeat(301) }))
+      .rejects.toMatchObject({ code: "invalid_subject" });
+    await expect(makeJob(database, { target: { collection: "posts", entryId: "e".repeat(201) } }))
+      .rejects.toMatchObject({ code: "invalid_target" });
+    expect(jobCount(sqlite)).toBe(0);
+  });
+
+  it("keeps a field exactly at its limit, with whitespace normalised and nothing dropped", async () => {
+    const { database } = setup();
+    const atLimit = "a".repeat(3_999) + "b";
+    const job = await makeJob(database, { instruction: atLimit });
+    expect(job.instruction).toHaveLength(4_000);
+    expect(job.instruction).toBe(atLimit);
+    const spaced = await makeJob(database, { instruction: "  Write\n\nabout\ttea.  ", subject: "  Winter   menu " });
+    expect(spaced.instruction).toBe("Write about tea.");
+    expect(spaced.subject).toBe("Winter menu");
+  });
+});
+
+describe("the destination mapping", () => {
+  it("carries a drafts collection and visibility slot through create, read, the frozen definition and the adapter", async () => {
+    const { database } = setup();
+    const target = { collection: "posts", draftsCollection: "posts__drafts", visibilitySlot: "published" };
+    const job = await makeJob(database, { contentKind: "collection_entry", delivery: "publish", target });
+
+    expect(job.target).toEqual({ collection: "posts", entryId: null, baseRevision: null, draftsCollection: "posts__drafts", visibilitySlot: "published" });
+    const reread = await readContentJob(database, "tenant-a", job.id);
+    expect(reread!.target).toEqual(job.target);
+
+    const run = await claim(database, job.id);
+    const frozen = JSON.parse(run.definitionJson) as { target: unknown };
+    expect(frozen.target).toEqual(job.target);
+
+    const cms = new CmsDestination();
+    const deps = mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified"));
+    await drive(database, run.id, deps);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    if ("error" in approved) throw new Error(approved.error);
+    const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
+
+    expect(result.state).toBe("succeeded");
+    expect(cms.writes).toHaveLength(1);
+    expect(cms.writes[0]!.target.draftsCollection).toBe("posts__drafts");
+    expect(cms.writes[0]!.target.visibilitySlot).toBe("published");
+  });
+
+  it("refuses an overlong drafts collection or visibility slot rather than clipping it", async () => {
+    const { database, sqlite } = setup();
+    await expect(makeJob(database, { target: { collection: "posts", draftsCollection: "d".repeat(121) } }))
+      .rejects.toMatchObject({ code: "invalid_target" });
+    await expect(makeJob(database, { target: { collection: "posts", visibilitySlot: "v".repeat(121) } }))
+      .rejects.toMatchObject({ code: "invalid_target" });
+    expect((sqlite.prepare("SELECT COUNT(*) AS n FROM content_jobs").get() as { n: number }).n).toBe(0);
+  });
+});
+
+describe("locale delivery", () => {
+  it("holds a two-locale job whose second language was never generated, instead of succeeding", async () => {
+    const { database } = setup();
+    // The fake Editorial answers for the first requested locale only, as a real service can.
+    const job = await makeJob(database, { delivery: "publish", locales: ["en", "es"] });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    const result = await drive(database, run.id, mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified")));
+
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("locale_not_delivered");
+    expect(result.run!.reasonDetail).toContain("es");
+    expect(cms.writeCalls).toBe(0);
+    // Approving it does not turn one language into two: the run holds again, and still nothing
+    // is written.
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    if ("error" in approved) throw new Error(approved.error);
+    const retried = await runContentJob(database, message(approved.run), mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified")), FIXED_NOW);
+    expect(retried.state).toBe("held");
+    expect(retried.run!.reasonCode).toBe("locale_not_delivered");
+    expect(cms.writeCalls).toBe(0);
+  });
+
+  it("does not call a two-locale draft 'made' when one language is missing", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "draft", locales: ["en", "es"] });
+    const run = await claim(database, job.id);
+    const result = await drive(database, run.id, mappedDeps(database, new CmsDestination(), new FakeProvider(), new FakeEditorial("verified")));
+
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("locale_not_delivered");
+    expect(result.run!.reasonDetail).toContain("es");
+  });
+
+  it("holds rather than delivering one language when the destination has no slots for the other", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "publish", locales: ["en", "es"] });
+    const run = await claim(database, job.id);
+    const editorial = new FakeEditorial("verified");
+    editorial.submitResult = {
+      state: "settled",
+      postId: "post-two-locales",
+      artifactHash: "sha256:artifact-two",
+      assessment: "verified",
+      outputs: [
+        { locale: "en", title: "Winter menu", body: "Soup is on the menu.", hash: "sha256:artifact-two" },
+        { locale: "es", title: "Menú de invierno", body: "La sopa está en el menú.", hash: "sha256:artifact-two-es" },
+      ],
+    };
+    const cms = new CmsDestination();
+    cms.unmappedLocales = ["es"];
+    const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
+    await drive(database, run.id, deps);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    if ("error" in approved) throw new Error(approved.error);
+    const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
+
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_locale_unmapped");
+    expect(result.run!.reasonDetail).toContain("es");
+    expect(cms.entries.size).toBe(0);
+  });
+});
+
 describe("listing", () => {
   it("counts the whole filtered set, not one page", async () => {
     const { database } = setup();

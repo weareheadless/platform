@@ -186,13 +186,24 @@ no per-tenant token and no per-tenant enable flag.
 - No real Wix, EmDash, Editorial, evidence-provider or model call is made by the tests: the
   client tests use a local 127.0.0.1 stub that answers recorded bodies. No live service is
   contacted, and no production write or publish exists.
-- The per-destination `draftsCollection`/`visibilitySlot` mapping is accepted on
-  `DestinationTarget`, but this repository stores neither yet; issuing it is an external setup
-  step. A collection's Draft Items pair is read from its live plugin. Editorial's
-  `publish`/`approve` are not reachable from the client.
+- The per-destination `draftsCollection`/`visibilitySlot` mapping is carried on `ContentTarget`
+  (inside the existing `target_json` column, so no migration), through `normalizeTarget`, the
+  frozen definition and `targetOf`, and reaches the adapter's `DestinationTarget`. Issuing the
+  values is an external setup step. A collection's Draft Items pair is read from its live plugin.
+  Editorial's `publish`/`approve` are not reachable from the client.
 - The artifact carries generic title/body text unless it names the destination's slots in
   `fields`; the adapter never invents a slot name. A collection that requires another slot (such as
   `slug`) needs that slot named by the artifact.
+- Every requested locale must be expressed in the delivery. A locale with no artifact output holds
+  the run (`locale_not_delivered`); a collection entry that names slots for one requested locale and
+  not another, or where two locales claim the same slot with different values, holds the same way.
+  The Wix adapter's conventional `title_<locale>`/`body_<locale>` fallback refuses a second locale
+  whose slots the collection does not have (`destination_locale_unmapped`) instead of skipping it,
+  so no run reports success for a language that was never written.
+- No job input is clipped. An overlong instruction, subject, destination reference or target part
+  is a coded `ContentJobError` before anything is stored (`invalid_instruction`, `invalid_subject`,
+  `invalid_destination`, `invalid_target`, `invalid_schedule`); whitespace normalisation is
+  unchanged.
 - No cron trigger in `wrangler.jsonc`; no queue configuration added. `scheduled()` is present but
   inert until approved.
 - No production schedule activation, deployment, publication or send.
@@ -202,7 +213,9 @@ no per-tenant token and no per-tenant enable flag.
 ## Proof commands
 
 ```bash
-cd /home/admin/headless-platform/apps/web
+cd /home/admin/headless-platform
+npm run lint                                   # ESLint CLI (next lint is gone in Next 16)
+cd apps/web
 npx tsc --noEmit --incremental false
 npx vitest run                                 # full suite
 npx vitest run tests/content-jobs.test.ts tests/content-job-schedule.test.ts \

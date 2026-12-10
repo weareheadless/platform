@@ -62,6 +62,17 @@ export type ContentTarget = {
   collection: string | null;
   entryId: string | null;
   baseRevision: string | null;
+  /**
+   * The paired drafts collection this destination's mapping names, when it names one. It is the
+   * externally issued mapping's value, carried here so a job can express it; the adapter never
+   * derives one from a tenant id.
+   */
+  draftsCollection?: string | null;
+  /**
+   * A BOOLEAN slot the site renders behind (for example `published`), when the mapping names one.
+   * Whether it is a real BOOLEAN slot is checked against the destination's schema, not assumed.
+   */
+  visibilitySlot?: string | null;
 };
 
 export type ContentJob = {
@@ -515,16 +526,26 @@ export type CreateContentJobInput = {
 const MAX_INSTRUCTION = 4_000;
 const MAX_LOCALES = 8;
 
-function text(value: unknown, max: number, field: string): string {
-  const cleaned = String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-  if (!cleaned) throw new ContentJobError(`invalid_${field}`, `${field} is required`);
+/**
+ * The normalised input, never a shortened one. An owner's instruction or an externally issued
+ * destination id that is longer than the practical limit is refused with a coded error: clipping
+ * it would store a job that quietly describes something the owner did not ask for.
+ */
+function bounded(cleaned: string, max: number, code: string, field: string): string {
+  if (cleaned.length > max) throw new ContentJobError(code, `${field} is longer than ${max} characters`);
   return cleaned;
 }
 
-function optionalText(value: unknown, max: number): string | null {
+function text(value: unknown, max: number, field: string): string {
+  const cleaned = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!cleaned) throw new ContentJobError(`invalid_${field}`, `${field} is required`);
+  return bounded(cleaned, max, `invalid_${field}`, field);
+}
+
+function optionalText(value: unknown, max: number, field: string, code = `invalid_${field}`): string | null {
   if (value === null || value === undefined) return null;
-  const cleaned = String(value).replace(/\s+/g, " ").trim().slice(0, max);
-  return cleaned || null;
+  const cleaned = String(value).replace(/\s+/g, " ").trim();
+  return cleaned ? bounded(cleaned, max, code, field) : null;
 }
 
 export function validateLocales(values: unknown): string[] {
@@ -547,12 +568,14 @@ export function validateLocales(values: unknown): string[] {
 
 export function normalizeTarget(value: Partial<ContentTarget> | null | undefined): ContentTarget | null {
   if (!value) return null;
-  const collection = optionalText(value.collection, 120);
-  const entryId = optionalText(value.entryId, 200);
-  const baseRevision = optionalText(value.baseRevision, 200);
-  if (!collection && !entryId && !baseRevision) return null;
+  const collection = optionalText(value.collection, 120, "collection", "invalid_target");
+  const entryId = optionalText(value.entryId, 200, "entry id", "invalid_target");
+  const baseRevision = optionalText(value.baseRevision, 200, "base revision", "invalid_target");
+  const draftsCollection = optionalText(value.draftsCollection, 120, "drafts collection", "invalid_target");
+  const visibilitySlot = optionalText(value.visibilitySlot, 120, "visibility slot", "invalid_target");
+  if (!collection && !entryId && !baseRevision && !draftsCollection && !visibilitySlot) return null;
   if (entryId && !collection) throw new ContentJobError("invalid_target", "an existing entry needs its collection");
-  return { collection, entryId, baseRevision };
+  return { collection, entryId, baseRevision, draftsCollection, visibilitySlot };
 }
 
 export function normalizeSchedule(input: Partial<ContentSchedule> | null | undefined, nowMs: number): { schedule: ContentSchedule; nextDueAt: string | null } {
@@ -560,8 +583,8 @@ export function normalizeSchedule(input: Partial<ContentSchedule> | null | undef
   if (!SCHEDULE_KINDS.includes(kind)) throw new ContentJobError("invalid_schedule", `unknown schedule kind ${String(kind)}`);
   const timezone = String(input?.timezone ?? "UTC").trim();
   if (!isTimezone(timezone)) throw new ContentJobError("invalid_timezone", `${timezone} is not a timezone name`);
-  const cron = optionalText(input?.cron, 120);
-  const onceAt = optionalText(input?.onceAt, 40);
+  const cron = optionalText(input?.cron, 120, "cron expression", "invalid_schedule");
+  const onceAt = optionalText(input?.onceAt, 40, "date and time", "invalid_schedule");
   if (kind === "manual") {
     if (cron || onceAt) throw new ContentJobError("invalid_schedule", "a manual job has no due time");
     return { schedule: { kind, timezone, cron: null, onceAt: null }, nextDueAt: null };
@@ -602,7 +625,7 @@ export async function createContentJob(
   if (!customer) throw new ContentJobError("unknown_customer", "that account does not exist");
   if (!CONTENT_KINDS.includes(input.contentKind)) throw new ContentJobError("invalid_content_kind", "that content kind is not supported");
   const instruction = text(input.instruction, MAX_INSTRUCTION, "instruction");
-  const subject = optionalText(input.subject, 300);
+  const subject = optionalText(input.subject, 300, "subject");
   const locales = validateLocales(input.locales);
   const destinationRef = text(input.destinationRef, 200, "destination");
   const target = normalizeTarget(input.target);
@@ -771,6 +794,8 @@ const BLOCKING_HOLDS = new Set([
   "destination_revision_conflict",
   "artifact_unassessed",
   "artifact_held",
+  "locale_not_delivered",
+  "destination_locale_unmapped",
   "approval_required",
   "approval_stale",
   "blocked_by_open_hold",
@@ -1113,32 +1138,88 @@ function targetOf(definition: FrozenDefinition): DestinationTarget {
     collection: definition.target?.collection ?? null,
     entryId: definition.target?.entryId ?? null,
     baseRevision: definition.target?.baseRevision ?? null,
+    draftsCollection: definition.target?.draftsCollection ?? null,
+    visibilitySlot: definition.target?.visibilitySlot ?? null,
   };
 }
 
-function artifactOf(run: ContentJobRun, definition: FrozenDefinition): DestinationArtifact {
+/** Editorial's locale tags are the platform's own spelling, but a comparison never depends on it. */
+function sameLocale(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+type ArtifactPlan =
+  | { state: "ready"; artifact: DestinationArtifact }
+  | { state: "held"; code: string; detail: string };
+
+/**
+ * The artifact a destination write carries. Every locale the job asked for must be expressed in
+ * it: an entry holds one value per slot, so a locale with no output, or one whose own slots were
+ * never named, cannot be delivered by guessing. Each case is a hold naming the locale — never a
+ * write that leaves one requested language out and still reports success.
+ */
+function artifactOf(run: ContentJobRun, definition: FrozenDefinition): ArtifactPlan {
   const outputs = parseJson<EditorialOutput[]>(run.localeOutputsJson, []);
-  const primary = outputs[0];
-  // A collection entry is delivered by the destination's own slot names. The primary locale's
-  // fields are the artifact's fields, exactly as observed: nothing is added, and a field the
-  // document did not yield stays missing so the adapter's own refusal can name it.
-  const fields = definition.contentKind === "collection_entry" ? primary?.fields ?? [] : [];
-  return {
-    title: primary?.title ?? definition.subject ?? definition.instruction.slice(0, 120),
-    body: primary?.body ?? "",
-    locale: primary?.locale ?? definition.locales[0] ?? "en",
-    locales: outputs,
-    hash: run.artifactHash ?? "",
-    ...(fields.length ? { fields } : {}),
-    ...(run.providerManifestHash
-      ? {
-          evidence: {
-            manifestId: run.providerManifestId ?? "",
-            manifestHash: run.providerManifestHash,
-            gaps: parseJson<EvidenceGap[]>(run.providerGapsJson, []),
-          },
+  const requested = definition.locales;
+  const missing = requested.filter((locale) => !outputs.some((output) => sameLocale(output.locale, locale)));
+  if (missing.length) {
+    return { state: "held", code: "locale_not_delivered", detail: `The generation has no output for ${missing.join(", ")}.` };
+  }
+  const requestedOutputs = requested.map((locale) => outputs.find((output) => sameLocale(output.locale, locale))!);
+  const fields: { slot: string; value: string }[] = [];
+  // A collection entry is delivered by the destination's own slot names, exactly as observed.
+  // When a document names slots for one requested locale and not another, the two cannot both be
+  // written into one entry, so the run stops rather than delivering only the first.
+  if (definition.contentKind === "collection_entry") {
+    const named = requestedOutputs.filter((output) => (output.fields ?? []).length > 0);
+    const unnamed = requestedOutputs.filter((output) => !(output.fields ?? []).length);
+    if (named.length && unnamed.length) {
+      return {
+        state: "held",
+        code: "locale_not_delivered",
+        detail: `The entry names destination slots for ${named.map((output) => output.locale).join(", ")} but not for ${unnamed.map((output) => output.locale).join(", ")}.`,
+      };
+    }
+    const claimed = new Map<string, { locale: string; value: string }>();
+    for (const output of requestedOutputs) {
+      for (const field of output.fields ?? []) {
+        const slot = String(field.slot ?? "").trim();
+        const value = String(field.value ?? "");
+        const prior = claimed.get(slot);
+        if (prior && prior.value !== value) {
+          return {
+            state: "held",
+            code: "locale_not_delivered",
+            detail: `"${slot}" holds one value in a CMS entry, and ${prior.locale} and ${output.locale} each wrote a different one.`,
+          };
         }
-      : {}),
+        if (!prior) fields.push({ slot, value });
+        claimed.set(slot, { locale: output.locale, value });
+      }
+    }
+  }
+  const primary = requestedOutputs[0] ?? outputs[0];
+  return {
+    state: "ready",
+    artifact: {
+      title: primary?.title ?? definition.subject ?? definition.instruction.slice(0, 120),
+      body: primary?.body ?? "",
+      locale: primary?.locale ?? requested[0] ?? "en",
+      // Exactly the locales the job asked for, in its order: an extra artifact the service
+      // returned is not something this delivery promised, and is not one it must map.
+      locales: requestedOutputs,
+      hash: run.artifactHash ?? "",
+      ...(fields.length ? { fields } : {}),
+      ...(run.providerManifestHash
+        ? {
+            evidence: {
+              manifestId: run.providerManifestId ?? "",
+              manifestHash: run.providerManifestHash,
+              gaps: parseJson<EvidenceGap[]>(run.providerGapsJson, []),
+            },
+          }
+        : {}),
+    },
   };
 }
 
@@ -1438,6 +1519,24 @@ export async function runContentJob(
       if (generation.assessment === "held") {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", generation.code ?? "artifact_held", generation.detail ?? null, nowMs, deps) };
       }
+      // A job that asked for two languages and got one was not delivered in two. This is a hold
+      // naming the missing one, not a draft or a success that quietly drops it.
+      const missingLocales = definition.locales.filter((locale) => !generation.outputs.some((output) => sameLocale(output.locale, locale)));
+      if (missingLocales.length) {
+        return {
+          state: "held",
+          run: await finish(
+            database,
+            run,
+            input.leaseOwner,
+            "held",
+            "locale_not_delivered",
+            `The generation has no output for ${missingLocales.join(", ")}.`,
+            nowMs,
+            deps,
+          ),
+        };
+      }
     }
 
     // 5. Show the draft or hold in the existing content ledger.
@@ -1482,6 +1581,10 @@ export async function runContentJob(
         await markItemDelivered(database, run, readBack, nowMs);
         return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Delivered and read back.", nowMs, deps, { delivery_receipt: JSON.stringify(receipt), external_revision: readBack.revision }) };
       }
+      const plan = artifactOf(run, definition);
+      if (plan.state === "held") {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", plan.code, plan.detail, nowMs, deps) };
+      }
       const operationKey = run.deliveryOperationKey ?? operationKeyFor(run);
       if (!run.deliveryOperationKey) {
         run = await updateRun(database, run, input.leaseOwner, { delivery_operation_key: operationKey }, nowMs, deps, false);
@@ -1490,7 +1593,7 @@ export async function runContentJob(
       try {
         written = await adapter.write({
           target,
-          artifact: artifactOf(run, definition),
+          artifact: plan.artifact,
           kind: definition.contentKind,
           operationKey,
           expectedBaseRevision: target.baseRevision,
@@ -1716,6 +1819,8 @@ const REASON_COPY: Record<string, string> = {
   editorial_failed: "Editorial could not produce this content.",
   editorial_held: "Editorial held this content for a person to review.",
   artifact_held: "The written content was held and cannot be delivered.",
+  locale_not_delivered: "A language this job asked for was never written, so nothing was delivered.",
+  destination_locale_unmapped: "This destination has no field for one of the requested languages, so nothing was written.",
   artifact_unassessed: "The draft has not been assessed yet, so it cannot be delivered.",
   approval_required: "The draft is ready; approve it before it goes to the site.",
   approval_stale: "The draft changed after approval, so approve it again.",

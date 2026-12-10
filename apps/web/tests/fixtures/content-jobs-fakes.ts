@@ -50,6 +50,8 @@ export class CmsDestination implements DestinationAdapter {
   schemaUnsupported = false;
   /** A destination with no unpublished surface: the decision's `draft: false` case. */
   draftCapability = true;
+  /** Locales this destination has no slot for: a write that would omit one is refused. */
+  unmappedLocales: string[] = [];
   private counter = 0;
 
   capabilities(): DestinationCapabilities {
@@ -85,6 +87,18 @@ export class CmsDestination implements DestinationAdapter {
     }
     const existingForOperation = this.written.get(input.operationKey);
     if (existingForOperation) return existingForOperation;
+    // One entry holds one value per slot. A locale with no slot of its own cannot be written
+    // beside the primary, so the write is refused rather than delivering half the artifact.
+    const unmapped = input.artifact.locales.slice(1).find((output) => this.unmappedLocales.includes(output.locale));
+    if (unmapped) {
+      const result: DestinationWriteResult = {
+        state: "unsupported",
+        code: "destination_locale_unmapped",
+        detail: `${unmapped.locale} has no slot in this destination.`,
+      };
+      this.written.set(input.operationKey, result);
+      return result;
+    }
     const key = input.target.entryId ? `${input.target.collection ?? "entry"}:${input.target.entryId}` : null;
     const current = key ? this.entries.get(key) : null;
     if (current && input.expectedBaseRevision !== null && current.revision !== input.expectedBaseRevision) {

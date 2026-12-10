@@ -834,6 +834,55 @@ describe("field validation", () => {
     expect(result).toMatchObject({ state: "unsupported", code: "destination_slots_unmapped" });
     expect(cms.writes()).toEqual([]);
   });
+
+  it("refuses a second language the collection has no slots for, instead of skipping it", async () => {
+    const cms = await startCms([{ id: "News", fields: NEWS_FIELDS }]);
+    const result = await adapter(cms).write({
+      target: target(),
+      artifact: entry([], { title: "A winter menu", body: "Soup is on the winter menu." }),
+      kind: "collection_entry",
+      operationKey: "op-locale-unmapped",
+      expectedBaseRevision: null,
+      action: "publish",
+    });
+
+    expect(result).toMatchObject({ state: "unsupported", code: "destination_locale_unmapped" });
+    if (result.state !== "unsupported") return;
+    expect(result.detail).toContain("es");
+    expect(result.detail).toContain("title_es");
+    expect(cms.writes()).toEqual([]);
+    expect(cms.live("News", "item-1")).toBeUndefined();
+  });
+
+  it("writes the alternate language into the collection's own locale slots when it has them", async () => {
+    const cms = await startCms([
+      {
+        id: "Bilingual",
+        fields: [
+          { key: "title", type: "TEXT" },
+          { key: "body", type: "RICH_TEXT" },
+          { key: "title_es", type: "TEXT" },
+          { key: "body_es", type: "RICH_TEXT" },
+        ],
+      },
+    ]);
+    const destination = adapter(cms, { collectionId: "Bilingual" });
+    const result = written(
+      await destination.write({
+        target: target({ collection: "Bilingual" }),
+        artifact: entry([], { title: "A winter menu", body: "Soup is on the winter menu." }),
+        kind: "collection_entry",
+        operationKey: "op-locale-mapped",
+        expectedBaseRevision: null,
+        action: "publish",
+      }),
+    );
+
+    expect(cms.live("Bilingual", result.entryId)).toMatchObject({
+      title_es: "Un menú de invierno",
+      body_es: "La sopa está en el menú de invierno.",
+    });
+  });
 });
 
 describe("tenancy and the registry", () => {
