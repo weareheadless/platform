@@ -103,7 +103,8 @@ servers and snapshots are stopped and pruned (the serving one and the newest few
 | State | What the owner sees |
 |---|---|
 | preparing (first revision) | the workspace's own state document, in the document's own words, refreshing itself every 3s — the window keeps its URL and the revision appears in it without the frame navigating. Never the live page |
-| a preparation failed, a last good revision exists | **the last good revision**, with a note naming which revision failed and why (`x-preview-note`, `<meta name="preview-note">`, and a visible note element) |
+| prepared, its own runtime still starting | **the last good revision**, with a note saying the newest change is not ready and, in its own words, that it is *ready and its preview is starting*; the document looks at itself again every 3s, so the window reaches the change without the owner reloading |
+| a preparation failed, a last good revision exists | **the last good revision**, with a note naming which revision failed and why (`x-preview-note`, `<meta name="preview-note">`, and a visible note element); the window stops looking at itself — the reason stays until the owner acts |
 | a preview revision is not serving and none ever was | the state document (preparing / failed with the reason). Never the live page under a Preview flag |
 | the workspace cannot be reached at all | the frame falls back to the **labelled approximation** — the live page with the change applied, marked `x-preview-source: approximation`, `x-preview-verified: false`, with the label in the document. When nothing of the change lands, it says it cannot be drawn instead |
 | a preparation failed | `attempt.state = "failed"` with the reason; `serving` still names the last good revision. A failed preparation never claims a change landed |
@@ -129,11 +130,12 @@ inline script in `WhatsAppLauncher.astro`).
 
 | | |
 |---|---|
-| The tenant's own dependencies (`npm ci` from the snapshot's lockfile) | **29.7 s** (warm npm cache) |
-| Snapshot (`git archive HEAD` + the diff + untracked files) | **0.7 s** — identity `rev-5eac4cabeb4f5d09`, base `db6e9511475f`, 4 files: `Header.astro` modified, `WhatsAppLauncher.astro` modified, `Base.astro` modified, `ProbeBanner.astro` untracked |
-| The site's own runtime up (`astro dev`, the repository's `npm run dev`) | **38.4 s** on its own port (first start of that snapshot; it compiles pages on demand) |
-| One route proxied after that | **0.60 s**, 1 338 307 bytes |
+| The tenant's own dependencies (`npm ci` from the snapshot's lockfile) | **25.7 s** (warm npm cache) |
+| Snapshot (`git archive HEAD` + the diff + untracked files) | **0.3 s** — identity `rev-5eac4cabeb4f5d09`, base `db6e9511475f`, 4 files: `Header.astro` modified, `WhatsAppLauncher.astro` modified, `Base.astro` modified, `ProbeBanner.astro` untracked |
+| The site's own runtime up (`astro dev`, the repository's `npm run dev`) | **30.6 s** on its own port (first start of that snapshot; it compiles pages on demand) |
+| One route proxied after that | **0.61 s**, 1 338 242 bytes |
 | A second look at the same content | the artifact's own `prepared_at` unchanged (**no second build**), and the service's `working-copy.revision.identity` is the same identity |
+| A second revision (the removed declaration put back) | identity `rev-065dc22524e884af`, 3 files: `Header.astro` back to its committed content is not a change, so the manifest names `WhatsAppLauncher.astro`, `Base.astro` and `ProbeBanner.astro` |
 | `working-copy` | `approximation: true, verified: false, publish_ready: false` **beside** the revision, so nothing can mistake the patch for the build |
 
 ### The served revision, in a real browser
@@ -143,13 +145,34 @@ Six loads — `/`, `/es/`, and the CMS-backed `/real-estate-listings`, at 1280 p
 
 - `banner='Added by the probe'` — **the added element appears**, on a page that had no such element;
 - `client-script='changed'` — **the changed client script ran**;
-- `phones-gap=0px` on every load with the declaration removed, and **34 px** on the listings page at
-  1280 px with the declaration put back — **the removed CSS appears**, both ways, measured;
+- `phones-gap=0px` on every load at 1280 px with the declaration removed, and **34 px at 1280 px on
+  all three routes** with it put back, in the second revision, whose document named itself
+  (`rev-065dc22524e884af`) on every load — **the removed CSS appears, both ways, measured**. At
+  390 px the row is hidden by the site's **own** `@media (max-width: 1020px) { .phones, .social {
+  display: none } }`, so there is no distance to measure there; the site's own CSS, recorded rather
+  than smoothed over;
 - `sheets=8, rules=307` (6/203 on the listings page) with the site's own `--night` band
   (`rgb(15, 18, 17)`) and its self-hosted face (`Poppins, …`) — the revision's own stylesheets and
   fonts arrived, so what the browser drew is the site and not an unstyled skeleton;
 - the site's own real titles in both languages (`Susi MacDonald | Riviera Maya Real Estate`,
   `Susi MacDonald | Bienes raíces en la Riviera Maya`).
+
+### Prepared is not yet served
+
+The state has two steps, and the frame says which one it is in: `attempt.state = prepared` means the
+tree is ready, while `serving` moves only once the new revision's own runtime answers on its own port.
+
+| | |
+|---|---|
+| the frame's URL for the prepared revision, before its runtime answers | **the last good revision** — `x-preview-revision: rev-5eac4cabeb4f5d09` — with the note *"The newest change is not ready, so this is the last good preview (rev-5eac4cabeb4f5d09). the newest change is ready and its preview is starting"*, and a 3 s self-refresh |
+| the same URL once it answers | `x-preview-revision: rev-065dc22524e884af`, **no note** |
+| the browser on it | the restored `gap: 34px` in force at 1280 px on all three routes — the change is served, not the revision before it |
+
+The probe learned this the hard way and the note keeps the lesson: its first attempt measured the
+*previous* revision's CSS (0 px) because it asked for the new revision's document the moment
+`attempt.state` said `prepared` — which is before its own runtime answers. Prepared is not served.
+The probe now waits for the revision the service says it is **serving**, and the owner's window is
+told which of the two it is while it waits, without a reload.
 
 ### One revision, named by both readers
 
@@ -190,9 +213,11 @@ hoped away:
   request, then on the server's own "ready" line, then a settle, and only then requests a path; a
   server that dies while starting is started again once on a fresh port.
 - **The runtime takes host-global ports** (Vite's HMR socket and the integration's own dev server).
-  A stray preview server from an earlier run made a later start crash. One preview runtime at a time
-  per host is the safe assumption; the service stops every other revision's server when it starts a
-  new one.
+  With one revision already serving, the next one's start was measured to survive it — `WebSocket
+  server error: Port 24678 is already in use`, then `Port 6002 is in use, trying another one…`: HMR
+  off, the revision still answered. A stray preview server from an *earlier* run made a later start
+  crash. One preview runtime at a time per host is the safe assumption; the service stops every other
+  revision's server when it starts a new one.
 - **A revision server does not die with its parent** (it is started in its own session, so a turn's
   process-group kill can never reach it): measured, a plain SIGTERM left an `astro dev` orphaned
   with its port and its memory. The service now stops them on the signal (in its own lifespan
@@ -216,10 +241,17 @@ the tenant's credential store and is copied into the snapshot the way the reposi
   handlers against a real SQLite database and a stubbed workspace. Signed-in acceptance through the
   deployed dashboard is `docs/WORKSPACE-EDITING-IMPLEMENTATION-PLAN.md` §7's own step and was not
   run here.
-- **The first preparation is slow** (dependencies 30 s, runtime 38 s): the owner's first look after
-  an edit waits, with the workspace saying "preparing". Later revisions reuse the tenant's
+- **The resolution is pinned offline.** `tests/test_revisions.py` (part of the service's 42-test
+  suite) covers the states the live probe exercised: the requested revision served when it is the one
+  serving; the last good revision with its honest note while the newest is preparing or prepared and
+  still starting; a self-refresh in those two states and none after a failure; secrets and generated
+  output never taken; and the checkout byte-identical around every preparation.
+- **The first preparation is slow** (dependencies 25.7 s, runtime 30.6 s): the owner's first look
+  after an edit waits, with the workspace saying "preparing". Later revisions reuse the tenant's
   dependencies and the artifact is not rebuilt for the same content, but each changed revision does
-  start the runtime afresh (that is what makes a revision immutable), which costs ~35 s on this host.
+  start the runtime afresh (that is what makes a revision immutable), which costs ~31 s on this host.
+  Until it answers, the frame keeps the last good revision and says which of the two it is; the
+  change's own words and CSS are then served without the owner reloading.
 - **Dev-mode chrome is removed by name** (the Vite client and the Astro dev toolbar). If the runtime
   grows another injected script, the preview would show it; the removal list is explicit so that is
   visible in review rather than silent.
