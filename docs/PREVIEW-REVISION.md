@@ -277,8 +277,8 @@ frame capability:
 Those bytes come from the revision's own runtime, through the Worker and the platform service with
 the tenant credential held server-side: the production path from the dashboard to her source is
 live, not a fixture. The frame route itself is unchanged in how it is authorised, and it was **not**
-probed through a signed-in session (Clerk cannot be driven from this host) — the same gap §7 above
-already named.
+probed through a signed-in session (Clerk cannot be driven from this host) — the same gap §8 below
+already names.
 
 One repair went with it: the change row for her current header edit had been written before this
 slice existed, so it carried the approximation and no revision. Its `preview_json` now names
@@ -299,7 +299,7 @@ itself (`recordWorkingCopy`).
   handlers against a real SQLite database and a stubbed workspace. Signed-in acceptance through the
   deployed dashboard is `docs/WORKSPACE-EDITING-IMPLEMENTATION-PLAN.md` §7's own step and was not
   run here.
-- **The resolution is pinned offline.** `tests/test_revisions.py` (part of the service's 42-test
+- **The resolution is pinned offline.** `tests/test_revisions.py` (part of the service's 46-test
   suite) covers the states the live probe exercised: the requested revision served when it is the one
   serving; the last good revision with its honest note while the newest is preparing or prepared and
   still starting; a self-refresh in those two states and none after a failure; secrets and generated
