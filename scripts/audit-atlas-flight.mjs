@@ -161,6 +161,127 @@ try {
 		assert.ok(flying.some((s) => s.pins > 0), "property pins rise while the camera is still flying");
 	}
 	assert.ok(result.idleRenders <= 2, `the settled map renders nothing (${result.idleRenders} renders in 2 s)`);
+
+	// The glide and the climb-out, measured on the camera the recording actually sampled rather
+	// than on the authored spline. This is the whole point of recording: the owner does not
+	// accept endpoint checks for motion.
+	const startS = start / 1000;
+	const endS = end / 1000;
+	const trace = [];
+	for (const sample of result.samples) {
+		if (!sample.flight) continue;
+		const t = sample.t / 1000;
+		if (trace.length && t - trace.at(-1).t < 0.005) trace[trace.length - 1] = { ...sample, t };
+		else trace.push({ ...sample, t });
+	}
+	const interpolate = (t) => {
+		if (!trace.length) return null;
+		if (t < trace[0].t - 0.001 || t > trace.at(-1).t + 0.001) return null;
+		let i = 1;
+		while (i < trace.length && trace[i].t < t) i += 1;
+		const a = trace[i - 1];
+		const b = trace[i] ?? a;
+		const u = b.t - a.t ? (t - a.t) / (b.t - a.t) : 0;
+		return {
+			lng: a.lng + (b.lng - a.lng) * u,
+			lat: a.lat + (b.lat - a.lat) * u,
+			z: a.z + (b.z - a.z) * u,
+			pitch: a.pitch + (b.pitch - a.pitch) * u,
+			bearing: a.bearing + (b.bearing - a.bearing) * u,
+		};
+	};
+	const moved = (a, b) => Math.hypot((b.lng - a.lng) * 98_040, (b.lat - a.lat) * 110_574);
+	/**
+	 * A window is only measurable if the renderer was actually painting through it. On this
+	 * software stack a tile load can freeze the map for a second or more: `jumpTo` stops being
+	 * called, so the recorded pose stands still while the shot would not have. That window is
+	 * unmeasurable rather than slow, and it is counted, not quietly dropped.
+	 */
+	const measured = (a, b) => {
+		const inside = trace.filter((sample) => sample.t >= a - 0.01 && sample.t <= b + 0.01);
+		if (inside.length < 3) return false;
+		for (let i = 1; i < inside.length; i += 1) if (inside[i].t - inside[i - 1].t > 0.4) return false;
+		return true;
+	};
+	let glideLeast = Infinity;
+	let glideWindows = 0;
+	let glideSkipped = 0;
+	for (let t = trace[0]?.t ?? 0; t + 0.5 <= startS + 5.01; t += 0.5) {
+		const a = interpolate(t);
+		const b = interpolate(t + 0.5);
+		if (!a || !b || !measured(t, t + 0.5)) {
+			if (a && b) glideSkipped += 1;
+			continue;
+		}
+		glideLeast = Math.min(glideLeast, moved(a, b));
+		glideWindows += 1;
+	}
+	// The climb-out is measured between the real samples and as a total, not in half-second
+	// windows: at roof height this software renderer emits a `move` about twice a second, so a
+	// half-second window holds one pose and the pose can lag its own timestamp by most of a
+	// frame. The fine-grained half-second gates live in scripts/test-atlas-arrival.mjs, where
+	// the spline is sampled analytically; here the question is whether the recorded camera
+	// betrayed them.
+	let climbTravel = 0;
+	let climbSlowest = Infinity;
+	let climbSlowestAt = null;
+	let widening = true;
+	let widenedWindows = 0;
+	let climbWindows = 0;
+	for (let t = endS - 4.8; t + 0.5 <= endS + 0.01; t += 0.5) {
+		const a = interpolate(t);
+		const b = interpolate(t + 0.5);
+		if (!a || !b) continue;
+		climbWindows += 1;
+		if (b.z < a.z - 0.01) widenedWindows += 1;
+		else widening = false;
+	}
+	for (let i = 1; i < trace.length; i += 1) {
+		const a = trace[i - 1];
+		const b = trace[i];
+		if (b.t < endS - 4.8) continue;
+		const dt = b.t - a.t;
+		if (dt < 0.2) continue;
+		const step = moved(a, b);
+		climbTravel += step;
+		if (b.t < endS - 1) {
+			if (step / dt < climbSlowest) [climbSlowest, climbSlowestAt] = [step / dt, b.t - startS];
+		}
+	}
+	const early = interpolate(startS + 4.4);
+	// The zoom's pace over whole seconds, not over single samples: on a software renderer the
+	// pose a `move` handler reads can lag its timestamp by most of a frame, so a per-sample rate
+	// reports the renderer's jitter rather than the shot's.
+	let zoomLeast = 0;
+	{
+		const from = Math.max(trace[0]?.t ?? 0, startS);
+		const to = Math.min(trace.at(-1)?.t ?? 0, endS);
+		for (let t = from; t + 1 <= to; t += 1) {
+			const a = interpolate(t);
+			const b = interpolate(t + 1);
+			if (!a || !b) continue;
+			zoomLeast = Math.max(zoomLeast, Math.abs(b.z - a.z));
+		}
+	}
+	if (!reduced) {
+		assert.ok(glideWindows >= 4, `the recording covers the glide (${glideWindows} half-second windows)`);
+		assert.ok(glideLeast >= 40, `the glide travels on screen from the start: ${glideLeast.toFixed(0)} m of ground per half second, least of ${glideWindows} windows`);
+		assert.ok(early && early.pitch < 32, `the opening stays shallow on screen (pitch ${early ? early.pitch.toFixed(1) : "?"} deg at 4.4 s)`);
+		assert.ok(zoomLeast < 1.1, `no step in the zoom on screen (${zoomLeast.toFixed(2)} levels in the busiest second)`);
+		// Over the final 4.8 s the camera has to cover real ground, at real speed, and it may not
+		// stand still under a moving lens. The plan flies 1.1 km at 180-380 m/s and flares to a
+		// stop; the sampled recording has to show that flight, not a widening.
+		assert.ok(climbTravel >= 600, `the climb-out flies across the ground (${Math.round(climbTravel)} m travelled in the last 4.8 s)`);
+		assert.ok(climbSlowest >= 50, `and never hovers under a moving lens (slowest ${climbSlowest.toFixed(0)} m/s at ${climbSlowestAt?.toFixed(1)}s)`);
+		// The widening is the shot's own pull-back, so it is asserted where the shot lands on a
+		// frame wider than its orbit. A reader who chose an area mid-flight names a closer frame
+		// instead: then the ground still has to keep travelling (above), but the lens direction
+		// belongs to the reader's choice.
+		const before = interpolate(endS - 3);
+		const landedWide = Boolean(before) && result.camera.zoom < before.z - 0.1;
+		assert.ok(widening || !landedWide, `the view widens through every half second of the climb-out (${widenedWindows} of ${climbWindows})`);
+		assert.ok(!landedWide || interpolate(endS - 4.8).z - result.camera.zoom >= 0.5, "and it is a real widening, not a step");
+	}
 	console.log(
 		JSON.stringify({
 			scenario,
@@ -169,6 +290,14 @@ try {
 			flyingSamples: flying.length,
 			samplesWithPins: flying.filter((s) => s.pins > 0).length,
 			idleRenders: result.idleRenders,
+			glide: { windows: glideWindows, skipped: glideSkipped, leastGround: Math.round(glideLeast), pitchAt44: early ? Number(early.pitch.toFixed(1)) : null },
+			climb: {
+				travel: Math.round(climbTravel),
+				slowest: Math.round(climbSlowest),
+				widening,
+				landedWide: Boolean(interpolate(endS - 3)) && result.camera.zoom < interpolate(endS - 3).z - 0.1,
+			},
+			zoomPeak: Number(zoomLeast.toFixed(2)),
 			action,
 			video: `${out}/${scenario}.webm`,
 		}),
