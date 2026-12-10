@@ -1,3 +1,4 @@
+import { cached } from "./cache";
 import { CrawlSeoHttpError, CrawlSeoNotConfigured, crawlseoGet, crawlseoPost } from "./crawlseo";
 
 /**
@@ -20,6 +21,9 @@ import { CrawlSeoHttpError, CrawlSeoNotConfigured, crawlseoGet, crawlseoPost } f
  * A 404 (no endpoint, or a site with no mapping) is an honest empty list. Any other failure is
  * the engine being away, which `failed` says instead of pretending research is not configured.
  */
+
+/** How long a page of findings may be reused when the engine is slow to answer. */
+const STALE_RESEARCH = 6 * 60 * 60;
 
 export type ResearchSource = {
   provider: string | null;
@@ -126,9 +130,11 @@ export async function listResearchFindings(
   if (filter.type) query.set("type", filter.type);
   const empty = { total: 0, items: [] as ResearchFinding[], nextCursor: null };
   try {
-    const body = await crawlseoGet<{ total?: number; items?: unknown[]; nextCursor?: string | null }>(
-      `/api/internal/platform/sites/${encodeURIComponent(siteId)}/research/findings?${query.toString()}`,
-    );
+    const path = `/api/internal/platform/sites/${encodeURIComponent(siteId)}/research/findings?${query.toString()}`;
+    /* A research run lands weekly, so the same findings are read on every page view for days.
+       Reuse them like the board (a minute fresh, six hours at worst), so the engine's half second
+       is not added to every Today. */
+    const body = await cached(`crawlseo:${path}`, 60, () => crawlseoGet<{ total?: number; items?: unknown[]; nextCursor?: string | null }>(path), STALE_RESEARCH);
     const items = (body.items ?? []).map(parseFinding).filter((entry): entry is ResearchFinding => Boolean(entry));
     return { total: body.total ?? items.length, items, nextCursor: body.nextCursor ?? null, notConfigured: false, failed: false };
   } catch (error) {
