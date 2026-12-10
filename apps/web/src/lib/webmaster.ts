@@ -20,6 +20,7 @@ import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { readProfile, createProfile, saveProfile } from "./profile";
 import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
+import { readBriefing } from "./turn-briefing";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
@@ -1495,12 +1496,21 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
   });
   // What the dashboard shows, so "what changed this week?" is answered from the records rather
   // than from the conversation.
-  const dashboard = await readDashboardFacts(database, site.customer_id)
-    .then(dashboardSnapshot)
-    .catch((error) => {
-      console.error(`[webmaster] ${site.id} could not read the dashboard`, error);
+  /* What the owner's other channels say — the search board, the traffic window, what has been
+     delivered — read beside the dashboard, not after it: two bounded reads in sequence would put
+     their latency in front of the turn. */
+  const [dashboard, briefing] = await Promise.all([
+    readDashboardFacts(database, site.customer_id)
+      .then(dashboardSnapshot)
+      .catch((error) => {
+        console.error(`[webmaster] ${site.id} could not read the dashboard`, error);
+        return "";
+      }),
+    readBriefing(database, site.customer_id).catch((error) => {
+      console.error(`[webmaster] ${site.id} could not read the briefing`, error);
       return "";
-    });
+    }),
+  ]);
   await answerTurn(database, site, started, TURN_BUDGET_MS, async (deadline, asked) => {
     // A queued turn's message was stored by the request that took the owner's click; the turn
     // that runs on the queue must not store it a second time. Either way it is kept out of the
@@ -1525,6 +1535,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
           CONTENT_JOB_ROUTING_RULE +
           recordMemory(profile) +
           (dashboard ? `\n\n${dashboard}` : "") +
+          briefing +
           (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING + HOLD_NOTE : `\n\n${turn.connector.note}`) +
           (siteNow ? `\n\n${siteNow}` : ""),
       },
