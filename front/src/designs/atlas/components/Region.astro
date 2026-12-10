@@ -47,6 +47,18 @@ const number = (value: number) => new Intl.NumberFormat(locale === "es" ? "es-MX
 		<p class="atlas-entry__kicker" data-entry-eyebrow>{t.workspace.entryKicker} · {number(cities.length)} {t.workspace.destinations}</p>
 		<h1 class="atlas-entry__title" id="atlas-entry-title">{t.workspace.entryTitle}</h1>
 		<p class="atlas-entry__lead">{t.workspace.entryLead}</p>
+		<div
+			class="atlas-entry__progress"
+			data-entry-progress
+			role="progressbar"
+			aria-label={t.workspace.entryProgress}
+			aria-valuemin="0"
+			aria-valuemax="100"
+			aria-valuenow="0"
+			hidden
+		>
+			<span class="atlas-entry__progress-fill" data-entry-progress-fill></span>
+		</div>
 		<p class="atlas-entry__brand">{siteTitle} <span aria-hidden="true">·</span> <span>{tagline}</span></p>
 	</header>
 

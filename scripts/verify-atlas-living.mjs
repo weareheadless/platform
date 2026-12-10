@@ -134,6 +134,10 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	}));
 	const feedbackMs = Date.now() - clickAt;
 	await page.waitForTimeout(150);
+	const progressState = await page.evaluate(() => {
+		const bar = document.querySelector("[data-entry-progress]");
+		return bar ? { hidden: bar.hidden, value: Number(bar.getAttribute("aria-valuenow")), width: document.querySelector("[data-entry-progress-fill]")?.style.width ?? "" } : null;
+	});
 	await shot(page, "film-02-intent", 1440, 1000);
 	await page.waitForTimeout(450);
 	await shot(page, "film-03-approach", 1440, 1000);
@@ -149,17 +153,23 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 		scope: document.querySelector(".cw").dataset.scope,
 		dev: document.querySelector(".cw").dataset.dev ?? null,
 		rows: [...document.querySelectorAll("[data-row]")].filter((row) => !row.hidden).length,
-		preview: document.querySelector("[data-home-preview]").hidden,
+		preview: Boolean(document.querySelector("[data-home-preview]") && !document.querySelector("[data-home-preview]").hidden),
 		context: document.querySelector(".cw__context").classList.contains("is-open"),
+		zoom: +window.__atlasMap.raw.getZoom().toFixed(2),
+		pitch: +window.__atlasMap.raw.getPitch().toFixed(1),
+		buildings: window.__atlasMap.raw.queryRenderedFeatures({ layers: ["buildings"] }).length,
 	}));
+	assert.ok(progressState && !progressState.hidden && progressState.value > 0 && progressState.value < 100, `intent: the progress line is visible and milestone-driven (${progressState?.value}%)`);
 	assert.equal(feedback.approaching, true, "intent: immediate visual feedback");
 	assert.ok(feedback.status.toLowerCase().includes("tulum"), "intent: the chosen city is named");
 	assert.ok(feedbackMs <= 250, `intent: feedback within the harness gesture (${feedbackMs} ms)`);
 	assert.equal(maps.scope, "city", "city: opens on the city");
 	assert.equal(maps.dev, null, "city: no home is chosen for the visitor");
 	assert.equal(maps.rows, 0, "city: no listing inventory before a neighbourhood");
-	assert.equal(maps.preview, true, "city: no preview before a home");
+	assert.equal(maps.preview, false, "city: no preview before a home");
 	assert.equal(maps.context, false, "city: no reading surface before a home");
+	assert.ok(maps.zoom >= 14.2 && maps.pitch >= 50, `city: the descent settles at the volumetric city (z ${maps.zoom}, pitch ${maps.pitch})`);
+	assert.ok(maps.buildings > 100, `city: the extruded built core is on screen (${maps.buildings} rendered volumes)`);
 
 	// Neighbourhood
 	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
@@ -195,7 +205,7 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	assert.notDeepEqual(afterPan, beforePan, "pan: the settled view re-reads the loaded places");
 	await shot(page, "film-06b-pan", 1440, 1000);
 
-	// A mapped home, its preview, and the explicit reading surface
+	// A mapped home opens the complete record in one selection.
 	const slug = await page.evaluate(() => {
 		const card = JSON.parse(document.querySelector("[data-workspace-data]").textContent).cards.find((entry) => {
 			const row = document.querySelector(`[data-row][data-slug="${entry.slug}"]`);
@@ -206,44 +216,40 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	assert.ok(slug, "home: a mapped home is available");
 	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
 	await live(page);
-	await shot(page, "film-07-home-preview", 1440, 1000);
-	const preview = await page.evaluate(() => ({
-		visible: !document.querySelector("[data-home-preview]").hidden,
+	await shot(page, "film-07-home-record", 1440, 1000);
+	const home = await page.evaluate(() => ({
 		reading: document.querySelector(".cw__context").classList.contains("is-open"),
-		text: document.querySelector("[data-home-preview]").textContent.replace(/\s+/g, " ").trim().slice(0, 100),
+		preview: Boolean(document.querySelector("[data-home-preview]") && !document.querySelector("[data-home-preview]").hidden),
+		name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "",
+		facts: document.querySelectorAll("[data-facts] > div").length,
 		zoom: +window.__atlasMap.raw.getZoom().toFixed(2),
 		pitch: +window.__atlasMap.raw.getPitch().toFixed(1),
 	}));
-	assert.equal(preview.visible, true, "home: a compact preview opens");
-	assert.equal(preview.reading, false, "home: the full record is not forced open");
-	assert.ok(preview.text.length > 20, "home: the preview has photo/price/facts");
-	assert.ok(preview.zoom >= 15.6 && preview.pitch >= 48, `home: a short close move (z ${preview.zoom}, pitch ${preview.pitch})`);
-	await page.locator("[data-read]").click();
-	await page.waitForTimeout(500);
-	await shot(page, "film-08-reading", 1440, 1000);
-	const reading = await page.evaluate(() => ({
-		open: document.querySelector(".cw__context").classList.contains("is-open"),
-		preview: document.querySelector("[data-home-preview]").hidden,
-		name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "",
-		facts: document.querySelectorAll("[data-facts] > div").length,
-	}));
-	assert.equal(reading.open, true, "reading: the record opens");
-	assert.ok(reading.name, "reading: the record names the home");
-	assert.ok(reading.facts >= 3, "reading: the facts are present");
+	assert.equal(home.reading, true, "home: one selection opens the complete record");
+	assert.equal(home.preview, false, "home: there is no preview step");
+	assert.ok(home.name, "home: the record names the home");
+	assert.ok(home.facts >= 3, "home: the facts are present");
+	assert.ok(home.zoom >= 16 && home.pitch >= 52, `home: the camera travels and settles (z ${home.zoom}, pitch ${home.pitch})`);
+	await page.locator('[data-tab="place"]').click();
+	await page.waitForTimeout(250);
+	await shot(page, "film-08-record-detail", 1440, 1000);
+	await page.locator('[data-tab="home"]').click();
 	await page.locator("[data-sheet-close]").click();
-	await page.waitForTimeout(400);
+	await page.waitForTimeout(500);
 	const collapsed = await page.evaluate(() => ({
 		open: document.querySelector(".cw__context").classList.contains("is-open"),
-		preview: !document.querySelector("[data-home-preview]").hidden,
+		dev: document.querySelector(".cw").dataset.dev ?? null,
+		scope: document.querySelector(".cw").dataset.scope,
 	}));
-	assert.equal(collapsed.open, false, "reading: collapse closes the surface");
-	assert.equal(collapsed.preview, true, "reading: collapse restores the preview");
+	assert.equal(collapsed.open, false, "record: close collapses the surface");
+	assert.equal(collapsed.dev, null, "record: close returns to the area/city");
+	assert.equal(collapsed.scope, "neighbourhood", "record: close returns to the area list");
 	await shot(page, "film-09-back", 1440, 1000);
 	assert.equal(await page.evaluate(() => document.querySelectorAll(".maplibregl-canvas").length), 1, "journey: one canvas");
 	assert.equal(await page.evaluate(() => Boolean(window.__atlasMap?.raw === window.__atlasMap?.raw)), true, "journey: the same map");
 	assert.deepEqual(errors, [], "journey: no page errors");
-	evidence.journey = { marks: journeyMarks, resources: groupResources(journeyResources), mapRequests: mapRequestCount(journeyResources), feedbackMs, city: maps, hood, preview, reading, pan: { before: beforePan.length, after: afterPan.length, changed: beforePan.join() !== afterPan.join() } };
-	ok("journey: region → city → neighbourhood → home → reading → back", JSON.stringify(journeyMarks));
+	evidence.journey = { marks: journeyMarks, resources: groupResources(journeyResources), mapRequests: mapRequestCount(journeyResources), feedbackMs, progress: progressState, city: maps, hood, home, collapsed, pan: { before: beforePan.length, after: afterPan.length, changed: beforePan.join() !== afterPan.join() } };
+	ok("journey: region → city → neighbourhood → home record → close", JSON.stringify(journeyMarks));
 	await context.close();
 }
 
@@ -334,7 +340,8 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 		style: getComputedStyle(document.querySelector("[data-atlas-entry]") ?? document.body).transitionDuration,
 	}));
 	assert.equal(state.entry, false, "reduced motion: the opening is gone");
-	assert.ok(state.zoom >= 12 && state.zoom < 13.4, `reduced motion: the city view is immediate (z ${state.zoom})`);
+	assert.ok(state.zoom >= 14.2 && state.zoom < 15.2, `reduced motion: the volumetric city view is immediate (z ${state.zoom}, pitch ${state.pitch})`);
+	assert.ok(state.pitch >= 48, `reduced motion: the city arrives pitched (pitch ${state.pitch})`);
 	assert.equal(state.moving, false, "reduced motion: nothing is travelling");
 	assert.equal(state.descent, false, "reduced motion: no descent is played");
 	evidence.reduced = state;
@@ -373,12 +380,12 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
 	await live(page);
 	await shot(page, "after-home-phone", 390, 844);
-	const home = await page.evaluate(() => ({ preview: !document.querySelector("[data-home-preview]").hidden, reading: document.querySelector(".cw__context").classList.contains("is-open"), overflow: document.documentElement.scrollWidth > innerWidth + 1 }));
-	assert.equal(home.preview, true, "phone: the home opens as a compact sheet");
-	assert.equal(home.reading, false, "phone: the reading sheet is not forced");
+	const home = await page.evaluate(() => ({ preview: Boolean(document.querySelector("[data-home-preview]") && !document.querySelector("[data-home-preview]").hidden), reading: document.querySelector(".cw__context").classList.contains("is-open"), overflow: document.documentElement.scrollWidth > innerWidth + 1 }));
+	assert.equal(home.reading, true, "phone: one selection opens the complete record sheet");
+	assert.equal(home.preview, false, "phone: there is no preview step");
 	assert.equal(home.overflow, false, "phone home: no horizontal overflow");
-	await page.locator("[data-read]").click();
-	await page.waitForTimeout(500);
+	await page.locator('[data-tab="place"]').click();
+	await page.waitForTimeout(250);
 	await shot(page, "after-reading-phone", 390, 844);
 	const read = await page.evaluate(() => ({ open: document.querySelector(".cw__context").classList.contains("is-open"), top: Math.round(document.querySelector(".cw__context").getBoundingClientRect().top), overflow: document.documentElement.scrollWidth > innerWidth + 1 }));
 	assert.equal(read.open, true, "phone: reading is one closeable sheet");

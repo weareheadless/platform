@@ -48,7 +48,7 @@ const state = (page) =>
 		dev: document.querySelector(".cw").dataset.dev ?? null,
 		rows: [...document.querySelectorAll("[data-row]")].filter((row) => !row.hidden).length,
 		places: !document.querySelector("[data-places-card]").hidden,
-		preview: !document.querySelector("[data-home-preview]").hidden,
+		preview: Boolean(document.querySelector("[data-home-preview]") && !document.querySelector("[data-home-preview]").hidden),
 		reading: document.querySelector(".cw__context").classList.contains("is-open"),
 		areaText: document.querySelector("[data-area]")?.textContent ?? "",
 		trail: document.querySelector(".cw__trail")?.textContent.replace(/\s+/g, " ").trim() ?? "",
@@ -294,16 +294,29 @@ const poiSource = (page) =>
 	assert.equal(closed.position, "absolute", "1024: the reading surface floats");
 	assert.equal(closed.visibility, "hidden", "1024: the closed reading surface is hidden");
 	assert.ok(closed.rail < closed.width * 0.45, `1024: the dock leaves the map dominant (${closed.rail}px)`);
+	const compactCity = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), pitch: +window.__atlasMap.raw.getPitch().toFixed(1) }));
+	assert.ok(compactCity.zoom >= 14.2 && compactCity.pitch >= 50, `1024: the city lands volumetric (z ${compactCity.zoom}, pitch ${compactCity.pitch})`);
 	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
 	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
 	await live(page);
 	const hood = await state(page);
+	const compactHood = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	assert.ok(compactHood - compactCity.zoom >= 0.4, `1024: the area selection travels deeper (${compactCity.zoom} → ${compactHood})`);
 	assert.ok(hood.places, "1024: the places card appears at the area");
 	const slug = await page.evaluate(() => [...document.querySelectorAll("[data-row]")].find((row) => !row.hidden && !row.classList.contains("is-unmapped"))?.dataset.slug);
-	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
+	const beforeHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
+	await page.waitForTimeout(220);
+	const mid = await page.evaluate(() => ({ moving: window.__atlasMap.raw.isMoving(), grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-radius")), reading: document.querySelector(".cw__context").classList.contains("is-open") }));
 	await live(page);
-	assert.equal((await state(page)).preview, true, "1024: the preview opens");
-	await page.locator("[data-read]").click();
+	const afterHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	assert.equal(mid.moving, true, "1024: the home selection visibly travels");
+	assert.equal(mid.reading, true, "1024: the record opens immediately during the travel");
+	assert.ok(mid.grow > 9, `1024: the pin grows (${mid.grow.toFixed(1)}px)`);
+	assert.ok(afterHome - beforeHome >= 0.4, `1024: the camera settles deeper (${beforeHome} → ${afterHome})`);
+	const home = await state(page);
+	assert.equal(home.reading, true, "1024: one selection opens the complete record");
+	assert.equal(home.preview, false, "1024: there is no preview step");
 	await page.waitForTimeout(400);
 	const openReading = await page.evaluate(() => {
 		const node = document.querySelector(".cw__context");

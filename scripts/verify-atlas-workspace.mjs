@@ -45,7 +45,7 @@ const state = (page) =>
 		scope: document.querySelector(".cw").dataset.scope ?? null,
 		url: location.search,
 		rows: [...document.querySelectorAll("[data-row]")].filter((row) => !row.hidden).length,
-		preview: !document.querySelector("[data-home-preview]").hidden,
+		preview: Boolean(document.querySelector("[data-home-preview]") && !document.querySelector("[data-home-preview]").hidden),
 		reading: document.querySelector(".cw__context").classList.contains("is-open"),
 		places: !document.querySelector("[data-places-card]").hidden,
 		trail: document.querySelector(".cw__trail").textContent.replace(/\s+/g, " ").trim(),
@@ -72,7 +72,7 @@ const selectedGround = (page) =>
 			y: point ? point.y : null,
 			free: { left: padding.left, right: canvas.clientWidth - padding.right, top: padding.top, bottom: canvas.clientHeight - padding.bottom },
 			capsule: capsules.length,
-			preview: !document.querySelector("[data-home-preview]").hidden,
+			preview: Boolean(document.querySelector("[data-home-preview]") && !document.querySelector("[data-home-preview]").hidden),
 			reading: document.querySelector(".cw__context").classList.contains("is-open"),
 		};
 	});
@@ -115,10 +115,17 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(city.scope, "city", `${locale}: opens on the city`);
 	assert.equal(city.dev, null, `${locale}: no home is chosen for the visitor`);
 	assert.equal(city.rows, 0, `${locale}: no listing inventory at the city`);
-	assert.equal(city.preview, false || city.preview, `${locale}: no home preview at the city`);
+	assert.equal(city.preview, false, `${locale}: no home preview at the city`);
 	assert.equal(city.reading, false, `${locale}: no record column at the city`);
 	assert.equal(city.places, false, `${locale}: places appear only at a neighbourhood`);
 	assert.ok(city.trail.includes("Destinations") || city.trail.includes("Destinos"), `${locale}: the trail starts at the destinations`);
+	const citySettle = await page.evaluate(() => ({
+		zoom: +window.__atlasMap.raw.getZoom().toFixed(2),
+		pitch: +window.__atlasMap.raw.getPitch().toFixed(1),
+		volumes: window.__atlasMap.raw.queryRenderedFeatures({ layers: ["buildings"] }).length,
+	}));
+	assert.ok(citySettle.zoom >= 14.2 && citySettle.pitch >= 50, `${locale}: the city lands at the volumetric view (z ${citySettle.zoom}, pitch ${citySettle.pitch})`);
+	assert.ok(citySettle.volumes > 100, `${locale}: the extruded city mass is in the frame (${citySettle.volumes})`);
 	const cityLabels = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
 		return {
@@ -172,8 +179,12 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	const afterMapHover = await camera(page);
 	assert.ok(Math.abs(afterMapHover.zoom - beforeHover.zoom) < 1e-9 && Math.abs(afterMapHover.center[0] - beforeHover.center[0]) < 1e-9 && Math.abs(afterMapHover.pitch - beforeHover.pitch) < 1e-9, `${locale}: label hover does not move the camera`);
 
-	// A neighbourhood reveals the homes, the categories and the places.
-	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
+	// A neighbourhood reveals the homes, the categories and the places. Selecting it is a
+	// visible camera move from the city, not just a state change.
+	const beforeHood = await camera(page);
+	await page.evaluate(() => document.querySelector('.cw__hood[href*="hood=aldea"]')?.click());
+	await page.waitForTimeout(220);
+	const hoodMid = await camera(page);
 	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
 	await live(page);
 	await page.waitForFunction(() => document.querySelectorAll("[data-place]").length > 0, null, { timeout: 30000 }).catch(() => {});
@@ -185,6 +196,8 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.ok(hood.trail.includes("Aldea Zama"), `${locale}: the trail names the area`);
 	const hoodCamera = await camera(page);
 	assert.ok(hoodCamera.zoom >= 14.2 && hoodCamera.pitch >= 45, `${locale}: streets and volumes at rest (z ${hoodCamera.zoom}, pitch ${hoodCamera.pitch})`);
+	assert.equal(hoodMid.moving, true, `${locale}: the area selection visibly travels`);
+	assert.ok(Math.abs(hoodCamera.zoom - beforeHood.zoom) >= 0.4, `${locale}: the area camera settles deeper (${beforeHood.zoom} → ${hoodCamera.zoom})`);
 	const quiet = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
 		return {
@@ -200,7 +213,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(quiet.renderedPlaces, 0, `${locale}: no city place label is rendered`);
 	await page.screenshot({ path: `${shots}/workspace-${locale}-hood.png` });
 
-	// A mapped home opens the compact preview, not a full column.
+	// A mapped home opens the complete record immediately: no preview gate.
 	const slug = await page.evaluate(() => {
 		const card = JSON.parse(document.querySelector("[data-workspace-data]").textContent).cards.find((entry) => {
 			const row = document.querySelector(`[data-row][data-slug="${entry.slug}"]`);
@@ -209,36 +222,42 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 		return card?.slug ?? null;
 	});
 	assert.ok(slug, `${locale}: a mapped home is available`);
-	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
-	await live(page);
-	const home = await state(page);
-	assert.equal(home.dev, slug, `${locale}: the selection is in state and the URL`);
-	assert.equal(home.preview, true, `${locale}: the compact preview opens`);
-	assert.equal(home.reading, false, `${locale}: reading is an explicit next step`);
-	const homeCamera = await camera(page);
-	assert.ok(homeCamera.zoom >= 15.6 && homeCamera.pitch >= 48, `${locale}: a short close move (z ${homeCamera.zoom}, pitch ${homeCamera.pitch})`);
-	const homeGround = await selectedGround(page);
-	assert.equal(homeGround.capsule, 1, `${locale}: the selected capsule is rendered`);
-	assert.ok(homeGround.x > homeGround.free.left + 20 && homeGround.x < homeGround.free.right - 20 && homeGround.y > homeGround.free.top + 20 && homeGround.y < homeGround.free.bottom - 20, `${locale}: the capsule sits in the uncovered ground with the preview (${Math.round(homeGround.x)}, ${Math.round(homeGround.y)})`);
-
-	// Expand: the map is not rebuilt, the record is complete, collapse restores the preview.
 	const mapBefore = await page.evaluate(() => {
 		window.__probeMap = window.__atlasMap.raw;
 		window.__probeCanvas = document.querySelector(".maplibregl-canvas");
 		return true;
 	});
 	assert.ok(mapBefore);
-	await page.locator("[data-read]").click();
-	await page.waitForTimeout(450);
-	const reading = await state(page);
-	assert.equal(reading.reading, true, `${locale}: the reading surface opens`);
-	assert.equal(reading.preview, false, `${locale}: the preview yields to it`);
+	const beforeHome = await camera(page);
+	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
+	await page.waitForTimeout(220);
+	const homeMid = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		return {
+			moving: map.isMoving(),
+			grow: Number(map.getPaintProperty("listing-grow", "circle-radius")),
+			ripple: Number(map.getPaintProperty("listing-ripple", "circle-opacity")),
+			reading: document.querySelector(".cw__context").classList.contains("is-open"),
+		};
+	});
+	await live(page);
+	const home = await state(page);
+	assert.equal(home.dev, slug, `${locale}: the selection is in state and the URL`);
+	assert.equal(home.reading, true, `${locale}: one selection opens the complete record`);
+	assert.equal(home.preview, false, `${locale}: there is no preview step`);
 	assert.ok((await page.locator("[data-subject] .cw__subject-name").textContent()).length > 2, `${locale}: the record names the home`);
-	assert.equal(await page.evaluate(() => window.__atlasMap.raw === window.__probeMap && document.querySelector(".maplibregl-canvas") === window.__probeCanvas), true, `${locale}: one map across the expansion`);
-	await page.waitForTimeout(450);
-	const readingGround = await selectedGround(page);
-	assert.equal(readingGround.reading, true, `${locale}: the reading surface is open for the ground check`);
-	assert.ok(readingGround.x > readingGround.free.left + 20 && readingGround.x < readingGround.free.right - 20 && readingGround.y > readingGround.free.top + 20 && readingGround.y < readingGround.free.bottom - 20, `${locale}: the capsule stays in the uncovered ground under the reading surface (${Math.round(readingGround.x)} in ${Math.round(readingGround.free.left)}..${Math.round(readingGround.free.right)})`);
+	assert.ok((await page.locator("[data-facts] > div").count()) >= 3, `${locale}: the record carries its facts`);
+	assert.equal(await page.evaluate(() => window.__atlasMap.raw === window.__probeMap && document.querySelector(".maplibregl-canvas") === window.__probeCanvas), true, `${locale}: one map across the selection`);
+	const homeCamera = await camera(page);
+	assert.ok(homeCamera.zoom >= 16 && homeCamera.pitch >= 52, `${locale}: the camera travels and settles close (z ${homeCamera.zoom}, pitch ${homeCamera.pitch})`);
+	assert.equal(homeMid.moving, true, `${locale}: the home selection visibly travels`);
+	assert.ok(Math.abs(homeCamera.zoom - beforeHome.zoom) >= 0.4, `${locale}: the home camera settles deeper (${beforeHome.zoom} → ${homeCamera.zoom})`);
+	assert.equal(homeMid.reading, true, `${locale}: the record opens during the travel, not after a second click`);
+	assert.ok(homeMid.grow > 9 && homeMid.ripple > 0, `${locale}: the selected pin grows and ripples (${homeMid.grow.toFixed(1)}px, ${homeMid.ripple.toFixed(2)})`);
+	const homeGround = await selectedGround(page);
+	assert.equal(homeGround.capsule, 1, `${locale}: the selected capsule is rendered`);
+	assert.ok(homeGround.x > homeGround.free.left + 20 && homeGround.x < homeGround.free.right - 20 && homeGround.y > homeGround.free.top + 20 && homeGround.y < homeGround.free.bottom - 20, `${locale}: the capsule sits in the uncovered ground under the record (${Math.round(homeGround.x)}, ${Math.round(homeGround.y)})`);
+
 	await page.locator('[data-tab="place"]').click();
 	assert.equal(await page.locator('[data-pane="place"]').isVisible(), true, `${locale}: the place pane opens`);
 	await page.locator('[data-tab="market"]').click();
@@ -246,19 +265,24 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	await page.locator('[data-tab="home"]').click();
 	await page.locator("[data-context] .cw__context-scroll").evaluate((node) => { node.scrollTop = 220; });
 	const beforeCollapse = await page.locator("[data-context] .cw__context-scroll").evaluate((node) => node.scrollTop);
+	// Close returns to the area list, not to an intermediate card.
 	await page.locator("[data-sheet-close]").click();
-	await page.waitForTimeout(350);
-	assert.equal((await state(page)).preview, true, `${locale}: collapse restores the preview`);
-	await page.locator("[data-read]").click();
-	await page.waitForTimeout(250);
+	await live(page);
+	const closed = await state(page);
+	assert.equal(closed.reading, false, `${locale}: close collapses the record`);
+	assert.equal(closed.dev, null, `${locale}: close leaves the home selection`);
+	assert.equal(closed.scope, "neighbourhood", `${locale}: close returns to the area list`);
+	// Selecting the same home again opens the record directly and restores its reading position.
+	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
+	await live(page);
+	const reopened = await state(page);
+	assert.equal(reopened.reading, true, `${locale}: re-selection opens the record immediately`);
 	const afterCollapse = await page.locator("[data-context] .cw__context-scroll").evaluate((node) => node.scrollTop);
-	assert.equal(afterCollapse, beforeCollapse, `${locale}: collapse and return keep the reading position`);
-	await page.locator("[data-sheet-close]").click();
-	await page.waitForTimeout(300);
+	assert.equal(afterCollapse, beforeCollapse, `${locale}: reopen restores the reading position`);
 
-	// Comparison is still the same three-home table.
-	await page.locator("[data-home-preview] [data-compare-add]").click();
-	assert.equal(await page.locator("[data-tray-count]").textContent(), "1", `${locale}: the preview adds to comparison`);
+	// Comparison works from the record itself.
+	await page.locator("[data-context] [data-compare-add]").click();
+	assert.equal(await page.locator("[data-tray-count]").textContent(), "1", `${locale}: the record adds to comparison`);
 	await page.locator("[data-tray-open]").click();
 	assert.equal(await page.locator("[data-compare-dialog]").isVisible(), true, `${locale}: the comparison opens`);
 	await page.locator("[data-compare-close]").click();
@@ -279,7 +303,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(await page.locator("[data-tray-count]").textContent(), "3", `${locale}: comparison stops at three`);
 
 	assert.deepEqual(errors, [], `${locale}: no page errors`);
-	ok(`${locale} 1440: city → area → preview → reading → collapse → comparison → history`);
+	ok(`${locale} 1440: city → area → record → close → record position → comparison → history`);
 	await context.close();
 }
 
@@ -360,9 +384,19 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	await page.waitForFunction(() => document.querySelectorAll("[data-row]:not([hidden])").length > 0, null, { timeout: 30000 });
 	const slug = await page.evaluate(() => [...document.querySelectorAll("[data-row]:not([hidden])")].find((row) => !row.classList.contains("is-unmapped"))?.dataset.slug);
 	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
-	const immediate = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), pitch: +window.__atlasMap.raw.getPitch().toFixed(1), moving: window.__atlasMap.raw.isMoving() }));
-	assert.ok(immediate.zoom >= 15.6 && immediate.pitch >= 46, `reduced motion: the home is framed immediately (z ${immediate.zoom}, pitch ${immediate.pitch})`);
+	const immediate = await page.evaluate(() => ({
+		zoom: +window.__atlasMap.raw.getZoom().toFixed(2),
+		pitch: +window.__atlasMap.raw.getPitch().toFixed(1),
+		moving: window.__atlasMap.raw.isMoving(),
+		grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")),
+		ripple: Number(window.__atlasMap.raw.getPaintProperty("listing-ripple", "circle-opacity")),
+		reading: document.querySelector(".cw__context").classList.contains("is-open"),
+	}));
+	assert.ok(immediate.zoom >= 16 && immediate.pitch >= 52, `reduced motion: the home is framed immediately (z ${immediate.zoom}, pitch ${immediate.pitch})`);
 	assert.equal(immediate.moving, false, "reduced motion: nothing is travelling");
+	assert.equal(immediate.grow, 0, "reduced motion: no pin grow animation");
+	assert.equal(immediate.ripple, 0, "reduced motion: no ripple");
+	assert.equal(immediate.reading, true, "reduced motion: the complete record is already open");
 	assert.deepEqual(errors, [], "reduced motion: no page errors");
 	ok("reduced motion: immediate camera");
 	await context.close();
@@ -394,12 +428,12 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.ok(fallback.canvas > 0, "no WebGL: the still is drawn");
 	const slug = await page.evaluate(() => { const row = document.querySelector("[data-row]:not([hidden])"); row?.querySelector("a")?.click(); return row?.dataset.slug ?? null; });
 	await page.waitForTimeout(500);
-	const after = await page.evaluate(() => ({ dev: document.querySelector(".cw").dataset.dev, preview: !document.querySelector("[data-home-preview]").hidden, subject: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "" }));
+	const after = await page.evaluate(() => ({ dev: document.querySelector(".cw").dataset.dev, reading: document.querySelector(".cw__context").classList.contains("is-open"), subject: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "" }));
 	assert.equal(after.dev, slug, "no WebGL: a row still selects");
-	assert.equal(after.preview, true, "no WebGL: the preview still opens");
+	assert.equal(after.reading, true, "no WebGL: the complete record still opens");
 	assert.ok(after.subject.length > 0, "no WebGL: the record still renders");
 	assert.deepEqual(errors.filter((error) => !/maplibre|ERR_FAILED|Failed to load/i.test(error)), [], "no WebGL: no unrelated errors");
-	ok("no WebGL: area, places and preview stay useful");
+	ok("no WebGL: area, places and complete record stay useful");
 	await context.close();
 }
 
@@ -415,9 +449,10 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	if (unpinned) {
 		await page.locator(`[data-row][data-slug="${unpinned}"] a`).click();
 		await page.waitForTimeout(900);
-		const note = await page.evaluate(() => ({ dev: document.querySelector(".cw").dataset.dev, text: document.querySelector("[data-home-preview]")?.textContent ?? "", pin: document.querySelector(".cw .ca-map__still-pin") ? true : false }));
+		const note = await page.evaluate(() => ({ dev: document.querySelector(".cw").dataset.dev, text: document.querySelector("[data-context]")?.textContent ?? "", reading: document.querySelector(".cw__context").classList.contains("is-open"), pin: document.querySelector(".cw .ca-map__still-pin") ? true : false }));
 		assert.equal(note.dev, unpinned, "missing coordinates: still selectable");
-		assert.ok(note.text.includes("Listed without a pin") || note.text.length > 10, "missing coordinates: the preview still reads");
+		assert.equal(note.reading, true, "missing coordinates: the record still opens");
+		assert.ok(note.text.includes("Listed without a pin") || note.text.length > 10, "missing coordinates: the record still reads");
 		ok("missing coordinates: readable, no invented pin");
 	} else ok("missing coordinates: no such home in this area");
 	await context.close();
@@ -463,6 +498,47 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 }
 
 // ---------------------------------------------------------------------------------------
+// The map's own pin click opens the same complete record and travels to it
+// ---------------------------------------------------------------------------------------
+{
+	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+	const { page, errors } = await open(context, "/explore?city=tulum");
+	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
+	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
+	await live(page);
+	const pin = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const canvas = map.getCanvas().getBoundingClientRect();
+		const feature = map
+			.queryRenderedFeatures({ layers: ["listing-dot"] })
+			.map((entry) => ({ entry, point: map.project(entry.geometry.coordinates) }))
+			.find(({ point }) => point.x > 520 && point.x < canvas.width - 420 && point.y > 160 && point.y < canvas.height - 220);
+		return feature ? { x: canvas.left + feature.point.x, y: canvas.top + feature.point.y, slug: feature.entry.properties.slug, zoom: +map.getZoom().toFixed(2) } : null;
+	});
+	if (pin) {
+		await page.mouse.click(pin.x, pin.y);
+		await page.waitForTimeout(220);
+		const mid = await page.evaluate(() => ({ moving: window.__atlasMap.raw.isMoving(), reading: document.querySelector(".cw__context").classList.contains("is-open"), dev: document.querySelector(".cw").dataset.dev ?? null, grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-radius")), ripple: Number(window.__atlasMap.raw.getPaintProperty("listing-ripple", "circle-opacity")) }));
+		await live(page);
+		const settled = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "" }));
+		assert.equal(mid.dev, pin.slug, "map pin: the clicked pin owns the selection");
+		assert.equal(mid.reading, true, "map pin: the complete record opens immediately");
+		assert.equal(mid.moving, true, "map pin: the camera visibly travels");
+		assert.ok(mid.grow > 9 || mid.ripple > 0, `map pin: the pin acts (grow ${mid.grow.toFixed(1)}px, ripple ${mid.ripple.toFixed(2)})`);
+		assert.ok(settled.zoom - pin.zoom >= 0.5, `map pin: the camera settles closer (${pin.zoom} → ${settled.zoom})`);
+		assert.ok(settled.name.length > 0, "map pin: the record names the clicked home");
+		await page.locator("[data-sheet-close]").click();
+		await page.waitForTimeout(400);
+		assert.equal((await state(page)).scope, "neighbourhood", "map pin: closing returns to the area");
+		ok("map pin: click opens the complete record and travels");
+	} else {
+		ok("map pin: no rendered pin in the free ground (skipped)");
+	}
+	assert.deepEqual(errors, [], "map pin: no page errors");
+	await context.close();
+}
+
+// ---------------------------------------------------------------------------------------
 // Phone: one map, one dock, one sheet
 // ---------------------------------------------------------------------------------------
 {
@@ -472,10 +548,15 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(shape.overflow, false, "phone: no horizontal overflow");
 	assert.ok(shape.stage.height >= 600, `phone: the map fills the phone (${Math.round(shape.stage.height)}px)`);
 	assert.equal(shape.scroll, 0, "phone: no page scroll behind the map");
+	const phoneCity = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), pitch: +window.__atlasMap.raw.getPitch().toFixed(1), volumes: window.__atlasMap.raw.queryRenderedFeatures({ layers: ["buildings"] }).length }));
+	assert.ok(phoneCity.zoom >= 14.2 && phoneCity.pitch >= 48, `phone: the city lands at the volumetric view (z ${phoneCity.zoom}, pitch ${phoneCity.pitch})`);
+	assert.ok(phoneCity.volumes > 100, `phone: the extruded mass is legible (${phoneCity.volumes})`);
 	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
 	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
 	await live(page);
 	const hood = await state(page);
+	const phoneHoodZoom = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	assert.ok(phoneHoodZoom - phoneCity.zoom >= 0.4, `phone: the area selection travels deeper (${phoneCity.zoom} → ${phoneHoodZoom})`);
 	assert.equal(hood.rows > 10, true, "phone: the dock lists the area's homes");
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, "phone: no horizontal overflow at the area");
 	await page.locator("[data-places-open]").click();
@@ -484,13 +565,19 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	await page.screenshot({ path: `${shots}/workspace-phone-places.png` });
 	await page.locator("[data-places-close]").click();
 	const slug = await page.evaluate(() => [...document.querySelectorAll("[data-row]")].find((row) => !row.hidden && !row.classList.contains("is-unmapped"))?.dataset.slug ?? null);
-	await page.locator(`[data-row][data-slug="${slug}"] a`).click();
+	const beforePhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
+	await page.waitForTimeout(220);
+	const phoneMid = await page.evaluate(() => ({ moving: window.__atlasMap.raw.isMoving(), grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-radius")), reading: document.querySelector(".cw__context").classList.contains("is-open") }));
 	await live(page);
+	const afterPhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	assert.equal(phoneMid.moving, true, "phone: the home selection visibly travels");
+	assert.equal(phoneMid.reading, true, "phone: the complete record opens immediately");
+	assert.ok(phoneMid.grow > 9, `phone: the pin grows (${phoneMid.grow.toFixed(1)}px)`);
+	assert.ok(afterPhoneHome - beforePhoneHome >= 0.4, `phone: the camera settles deeper (${beforePhoneHome} → ${afterPhoneHome})`);
 	const home = await state(page);
-	assert.equal(home.preview, true, "phone: a home opens the compact sheet");
-	assert.equal(home.reading, false, "phone: reading is not forced");
-	await page.locator("[data-read]").click();
-	await page.waitForTimeout(450);
+	assert.equal(home.reading, true, "phone: a home opens the complete record sheet directly");
+	assert.equal(home.preview, false, "phone: there is no preview step");
 	const read = await page.evaluate(() => ({ open: document.querySelector(".cw__context").classList.contains("is-open"), top: Math.round(document.querySelector(".cw__context").getBoundingClientRect().top), overflow: document.documentElement.scrollWidth > innerWidth + 1 }));
 	assert.equal(read.open, true, "phone: the reading sheet opens");
 	assert.ok(read.top >= 0, "phone: the reading sheet stays on screen");
@@ -515,17 +602,15 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	await row.focus();
 	await page.keyboard.press("Enter");
 	await live(page);
-	assert.equal((await state(page)).preview, true, "keyboard: Enter on a home opens the preview");
-	await page.locator("[data-read]").focus();
-	await page.keyboard.press("Enter");
-	await page.waitForTimeout(350);
-	assert.equal((await state(page)).reading, true, "keyboard: Enter on Read opens the record");
+	assert.equal((await state(page)).reading, true, "keyboard: Enter on a home opens the complete record directly");
 	await page.keyboard.press("Escape");
-	await page.waitForTimeout(350);
-	assert.equal((await state(page)).reading, false, "keyboard: Escape collapses the record");
-	assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-read")), true, "keyboard: focus returns to Read");
+	await page.waitForTimeout(400);
+	const closed = await state(page);
+	assert.equal(closed.reading, false, "keyboard: Escape collapses the record");
+	assert.equal(closed.scope, "neighbourhood", "keyboard: Escape returns to the area list");
+	assert.equal(await page.evaluate(() => document.activeElement?.matches("[data-row] a")), true, "keyboard: focus returns to the home row");
 	assert.deepEqual(errors, [], "keyboard: no page errors");
-	ok("keyboard: area, home, reading and Escape");
+	ok("keyboard: area, home record and Escape");
 	await context.close();
 }
 
@@ -548,7 +633,15 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(area.rows, 22, "no-JS: the area lists its homes");
 	assert.equal(area.links, true, "no-JS: every home is a real link");
 	assert.ok(area.current.includes("Aldea Zama"), "no-JS: the area is marked current");
-	ok("no-JS: opening and area page are complete");
+	await page.goto(`${base}/explore?city=tulum&dev=xkaa-tulum`, { waitUntil: "domcontentloaded", timeout: 120000 });
+	const record = await page.evaluate(() => ({
+		visible: getComputedStyle(document.querySelector(".cw__context")).visibility,
+		name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "",
+		facts: document.querySelectorAll("[data-facts] > div").length,
+	}));
+	assert.equal(record.visible, "visible", "no-JS: a home deep link shows the complete record");
+	assert.ok(record.name.length > 0 && record.facts >= 3, "no-JS: the record has its name and facts");
+	ok("no-JS: opening, area page and home record are complete");
 	await context.close();
 }
 

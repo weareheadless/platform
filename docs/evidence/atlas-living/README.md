@@ -25,20 +25,24 @@ The production-like proxy (gzip for HTML/CSS/JS, Range for PMTiles) is
 
 ## Captures
 
-- `before-*` — HEAD `ae3425b`, the retired three-column workspace (the old `/explore` opened
-  directly on Tulum; there was no regional opening). 1440 × 1000, 1024 × 900, 390 × 844.
-- `after-*` — the living atlas at the same sizes: regional entry, city, neighbourhood, home.
-- `film-01-region` … `film-09-back` — region → intent → approach → descent → city →
-  neighbourhood → settled pan → home preview → reading → back. `film-06b-pan` is the settled
-  pan that re-reads the loaded place layer.
-- `after-reading-1024`, `after-places-phone`, `after-poi-phone` — compact reading and the
-  phone sheets.
+- `four-before-*` — commit `f827d9a`, the current composition **before this review round**, at
+  1440 × 1000, 1024 × 900 and 390 × 844: flat city, frozen loading still, preview + Read step,
+  and the area before a pin selection.
+- `four-after-*` — the same four moments after this round: volumetric city settle, creep +
+  milestone progress, one-step complete record, and the pin/camera action.
+- `after-*` mirrors the new `four-after-*` set; `before-*` remains the original three-column
+  baseline and is historical, not the matched comparison for this round.
+- `film-01-region` … `film-09-back`: region → intent/progress → approach → descent → 3D city →
+  neighbourhood → settled pan → **home record** → record detail → back. `film-06b-pan` is the
+  settled pan that re-reads the loaded place layer.
+- `after-reading-1024`, `after-places-phone`, `after-poi-phone` — compact reading and the phone
+  sheets. The old `film-07-home-preview`/`film-08-reading` were removed: they encoded the
+  preview→Read two-step this round retires.
 
 ## Network (local lab)
 
 `evidence.json` is the final gzip/Range proxy profile (20/10); `evidence-proxy.json` is the
-earlier 10/5 proxy profile kept for comparison; `cost-breakdown.json` carries the stage
-breakdown.
+earlier 10/5 proxy profile; `cost-breakdown.json` is the 12 cold / 10 warm stage breakdown.
 
 | measure | result |
 | --- | --- |
@@ -46,124 +50,112 @@ breakdown.
 | Entry HTML, gzip | 21,254 B (dev proxy) |
 | Entry overview | 65,092 B at 1600 px; 30,508 B at 960 px (WebP q80) |
 | Entry region chunk, gzip | 2,150 B |
-| Entry → first city, proxy | 1,100,871 B total (1.075 MB); 32 map requests (20 basemap, 8 landcover, 1 heights metadata, 1 glyph, 1 engine) |
+| Entry → first city, proxy | 1,330,287 B total (1.30 MB); 50 map requests (21 basemap, 14 landcover, 12 heights, 1 glyph, 1 engine) |
 | Engine | 291,906 B transfer; one request, only after city intent |
-| `heights.pmtiles` at city | 1 metadata range request (16,684 B); actual building tiles only at neighbourhood (37 range requests) |
+| `heights.pmtiles` | 12 range requests / 172,590 B for the volumetric city; was 1 metadata request on the flat city |
 | POI layer | 0 requests before a neighbourhood |
-| Full archive | never; basemap 136,995 B of ranges, not the 24.9 MB archive |
+| Full archive | never; basemap 180,875 B of ranges, not the 24.9 MB archive |
 
-The 1.075 MB includes the overview, engine, city HTML, fonts and initial data; it is below
-the plan's 1.2 MB cold map/font/still/initial-data budget. The 32 map requests are below 45.
-The final still is 65,092 B / 30,508 B, so mobile adds about 31 KB rather than 65 KB.
+The deeper 3D settle costs about 64 KB of heights data and 18 extra map requests over the flat
+city. The result is **1.30 MB and 50 map requests**, over the provisional 1.2 MB / 45-request
+budget. The plan's hard cold timing target is still met; the resource overage is the measured
+price of keeping the volumes at the landing. Entry deferral is unchanged: zero engine/live-map
+requests before intent.
 
-`fault-failed-tiles.jpg` is the honest failure state: with basemap ranges aborted, the map
-never claims `is-live`; the still ground remains, the 145-row catalogue is in the DOM, and
-`mapDelay` + Retry are shown. Save-Data (`Save-Data: on`) produced 0 map/engine/city-fragment
-requests before a city was chosen and 21 after the user asked; there is no speculative
-prefetch to suppress.
+## The four review fixes
+
+1. **Volumetric city settle.** The city frame now targets the city centroid at z14.6 / pitch 54
+   (phone z14.35 / pitch 50), not the bounds fit at z12.4 / pitch 44. The descent carries through
+   to the scale where the heights extrusion is visible; the landing shows the built core with
+   the trail and dock still available, no area or home selected. Tests query rendered
+   `buildings` (>100 features at every size); `four-after-city-*` is the settle proof.
+2. **Loading creep and honest progress.** On intent the decoded coast starts a 7-second creep
+   capped at scale 1.09 (never fake street detail). The bar starts at 5% and moves only on real
+   milestones: 30% fragment response, 52% fragment built, 65% engine ready, 80% map ready,
+   100% useful geography/live. No timer increments it. The 9 s slow state retains the still,
+   the bar and Retry/Continue. Reduced motion skips the creep and the descent.
+3. **One selection = complete record.** The compact preview and its Read button are removed.
+   A row, map pin, keyboard Enter or phone tap opens the full record immediately (photo, price
+   and state, facts, panes, around, comparison) and starts the camera. Close returns to the
+   area/city list; reopening the same home restores its record scroll position. The record can
+   add to comparison and the tray moves to the free side while reading. The old assertions that
+   encoded preview→Read were rewritten; none were deleted.
+4. **Visible camera and pin action.** Home selection eases to z16.4 / pitch 56 (phone 15.9 /
+   pitch 52) over ~850 ms; area selection to z15.2 / pitch 54 (phone 14.9 / pitch 50) over
+   ~750 ms. A selected pin blooms: `listing-grow` expands from 9 px with ~0.94 opacity and the
+   `listing-ripple` ring reaches 48 px. Under reduced motion there is a jump to the end state
+   and no grow/ripple. Tests sample mid-flight at 1440, 1024 and 390; `four-after-pin-*` shows
+   the ring and the moved camera.
 
 ## Timing and cost breakdown (intent-relative, distinct clocks)
 
-`cost-breakdown.json` is the post-fix 12 cold / 10 warm / 5 reduced / 5 small-viewport run on
-the gzip/Range proxy (stage breakdown). `evidence.json` is the final 20 cold / 10 warm run on
-the same proxy; its totals corroborate the breakdown. The pre-fix ~4.1–4.3 s totals are the
-historical measurements reported in this prototype's first review, before the selected-city
-SSR fix described below.
+`cost-breakdown.json` is the 12 cold / 10 warm / 5 reduced / 5 small-viewport run on the
+gzip/Range proxy. `evidence.json` is the 20 cold / 10 warm confirmation. Renderer is
+`ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`.
 
 | stage (p75, 12 runs) | ms |
 | --- | ---: |
-| intent → city fragment TTFB (SSR + transfer) | 789 |
+| intent → city fragment TTFB (SSR + transfer) | 734 |
 | fragment body download | 10 |
-| fragment parse | 19 |
+| fragment parse | 16 |
 | fragment CSS injection | 3 |
-| fragment append | 4 |
-| initWorkspace | 27 |
-| intent → engine script loaded (parallel) | 239 |
-| initWorkspace → map created | 68 |
-| map created → style loaded | 69 |
-| map created → first tile request | 45 |
-| first tile request → first tile data | 170 |
-| first tile data → all tiles loaded | 374 |
+| fragment append | 3 |
+| initWorkspace | 24 |
+| intent → engine script loaded (parallel) | 214 |
+| initWorkspace → map created | 52 |
+| map created → style loaded | 47 |
+| map created → first tile request | 29 |
+| first tile request → first tile data | 163 |
+| first tile data → all tiles loaded | 331 |
 | all tiles → geography painted | 4 |
-| painted → handover (two frames) | 173 |
+| painted → handover (two frames) | 170 |
 | handover → descent start | 1 |
-| descent animation (to city settled) | 1,246 |
-| **intent → handover** | **1,635** |
-| **intent → city settled** | **2,961** |
+| descent animation (to 3D city settled) | 1,136 |
+| **intent → handover** | **1,464** |
+| **intent → city settled** | **2,649** |
 
-Cold total: p50 2,831, p75 2,961, p95 3,020 ms in the 12-run breakdown (max 6,381 in one
-shared-machine outlier); the independent 20-run total is p75 2,641, p95 2,778, min 2,141,
-max 2,887. Both meet the plan's cold 3.5 s p75 / 5 s p95 target on the software lab. Warm:
-p50 2,702, p75 2,742, p95 5,749 in the 12-run breakdown; the 20-run evidence is p75 2,618,
-p95 2,770. Warm still misses 1.5 s. Handover alone is ~1.5 s warm; the 1.25 s descent is then
-paid again.
-
-The earlier profile was intent → handover ~3.0 s and total ~4.1–4.3 s p75, with fragment TTFB
-~2.03 s (curl). The fix is described below.
-
-### What changed: selected-city SSR
-
-The city page used `explorerCities`, which built every card for **all 14 towns** on every
-city request (~283 cards, each with nearby places and POI joins) even though the page needs
-only the selected city's cards and the other cities' names/counts. `cityChoices` now supplies
-the dock's name/count list; `explorerCity` builds one city. Measured directly on the dev
-server: `/explore?city=tulum` TTFB **2.03 s → 0.59 s**; `puerto-morelos` ~1.93 s → 0.07 s.
-The fragment stage in the run moved from ~2.16 s to 0.79 s p75. Cold total moved from 4.34 s
-to 2.64–2.96 s p75 across the two post-fix runs. No visual or interaction change; the dock still lists all 14 destinations.
-
-A→B city switching also benefits because only B is built; a repeat A→B→A still uses the
-in-visit `cityPages` fragment cache. A warm region→city in a fresh document still re-renders
-the selected city and pays the tile load and the 1 s descent, so it remains above 1.5 s.
+Cold totals: 12-run **p50 2,508, p75 2,649, p95 2,673** (max 2,691); independent 20-run
+**p75 2,519, p95 2,682** (min 2,253, max 2,699). Both meet the 3.5 s p75 / 5 s p95 target on
+this software lab, with the deeper 3D settle. Warm: 12-run **p75 2,587, p95 2,685**; 20-run
+**p75 2,568, p95 2,644**. Warm still misses 1.5 s because the handover alone is ~1.4 s and the
+1.1 s descent is then paid again.
 
 ### Software WebGL vs a real GPU
 
-The renderer is `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))`. The breakdown
-shows the software raster is **not** the dominant term: all tiles → geography painted is
-4 ms p75. The costs are:
-
-- **SSR/fragment** 789 ms and **tile network plus PMTiles decode** 544 ms (request → data →
-  all tiles), plus engine load/parse 239 ms and style/map setup ~140 ms. These are CPU/network
-  costs a GPU does not remove.
-- **Reveal frames** 173 ms (two frames plus the reveal watch) and final compositing are the
-  software-sensitive part. The 800 × 600 run has the same 4 ms paint stage but handover p75
-  drops from 1,635 to 1,321 ms; the difference is tile count/frames/compositing, not the
-  fragment or engine.
-- **Descent** 1,246 ms is the intentional 1,000 ms ease plus move/settle frames, not a
-  loading artefact.
-
-A hardware browser should therefore recover roughly 0.2–0.4 s of compositing/frame time, not
-the ~1.6 s handover or the 1.25 s deliberate descent. It would still not reach warm 1.5 s
-without caching the fragment across documents and/or dropping the opening descent for warm
-returns; neither is a cheap change inside the current signature. That is the measured
-trade-off. A hardware browser would confirm it by running the same marks and comparing
-`all tiles → painted` and `painted → handover` at 1440 and 800 px; if those stay near 4 ms and
-~170 ms, the software claim is weaker. The fragment, engine, tile request/decode and descent
-stages are CPU/network/animation and should not move much.
+- **Not software:** fragment SSR/transfer 734 ms, engine load/parse 214 ms, tile request plus
+  PMTiles decode ~494 ms, and the deliberate 1,136 ms descent.
+- **Software-sensitive:** painted time is only 4 ms, but reveal frames are 170 ms; the
+  800 × 600 handover is 1,455 ms vs 1,464 ms p75 at 1440, so the pixel/frame difference is
+  within noise here. A hardware browser should recover roughly 0.1–0.3 s of compositing; it
+  cannot remove the SSR, network/decode or descent. Warm 1.5 s would require caching the
+  fragment across documents and/or dropping the descent for warm returns — neither is a cheap
+  change inside the current signature. That is the measured trade-off.
+- A hardware browser should confirm with the same marks at 1440 and 800 px; if
+  `all tiles → painted` and `painted → handover` remain near 4 ms / 170 ms, the software claim
+  is weaker. The fragment/engine/tile/descent stages are CPU/network/animation.
 
 ## Checks
 
-- `scripts/verify-atlas-living.mjs` — all 10 living-atlas checks (entry idle, journey, deep
-  link, rapid city changes, reduced motion, phone, no-JS, timing, bytes).
-- `scripts/verify-atlas-workspace.mjs` — 10 checks (rewritten for the floating composition;
-  city/area/preview/reading/collapse, camera, comparison cap, reduced motion, no WebGL,
-  missing coordinates, city switch, phone, keyboard, no-JS).
-- `scripts/verify-atlas-immersive.mjs` — 6 checks (rewritten for the living composition;
-  categories, place card, map flight, Spanish, deep area → All, 1024, phone place card).
-- `scripts/test-atlas-workspace-state.mjs`, `test-atlas-discovery-state.mjs`,
-  `test-atlas-discovery-view.mjs` — pass.
-- `astro build` — passes; the region image and chunk are emitted from the build.
+- `scripts/verify-atlas-living.mjs` — **10/10** (entry 30 s idle, 3D city, progress, journey,
+  deep link, rapid changes, reduced motion, phone, no-JS, timing/bytes).
+- `scripts/verify-atlas-workspace.mjs` — **11/11** (desktop EN/ES one-step record, close and
+  reading position, comparison from record, area/city/hood camera travel, pin grow+ripple,
+  map-pin click, reduced motion, no WebGL, missing coordinates, city switch, phone, keyboard,
+  no-JS including a home deep link).
+- `scripts/verify-atlas-immersive.mjs` — **6/6** (categories, place card, map flight, Spanish,
+  deep area → All, 1024 camera/reading, phone place card).
+- `scripts/verify-atlas.mjs` — **52 runs / 2,775 checks / 0 failed**.
+- Pure state/view suites — pass. `astro build` — passes.
 
 ## Honest gaps
 
-- The timing target misses; the numbers above are the measured trade-off. No production
-  device or real network was used.
-- The warm profile was not improved by speculative prefetch: none is performed.
-- Delayed/failed tile and Save-Data behaviour were not re-run as formal gates; the map keeps
-  the still and the `mapDelay`/retry state, and no prefetch exists to suppress on Save-Data.
-- The optional scroll-led home/place sequence was not included; map/list selection, the
-  settled-pan subset and the trail are the navigation. The settled pan re-reads the loaded
-  place layer (137 → 93 rendered features in `film-06b-pan`); it does not fetch. The in-page
-  intent → feedback mark is 0 ms; the harness click-to-observe was 106–228 ms across runs.
-- No news integration was added. The market tab still shows the existing extracted signals;
-  places are the town's published layer only.
-- Town plates, production, the dispatcher, weather and the fleet were not touched.
+- The provisional 1.2 MB / 45-map-request resource budget is exceeded: 1.30 MB / 50 requests,
+  because the 3D city now needs heights tiles at the landing. The hard cold timing target is met.
+- Warm 1.5 s is not met; no budget was lowered or pass claimed. No speculative prefetch exists.
+- Real hardware, real device and production Cloudflare range delivery are unverified;
+  all captures/timings are Chromium 145 under Xvfb + SwiftShader.
+- Delayed/failed tiles and Save-Data were exercised previously (`fault-failed-tiles.jpg`); they
+  were not re-run as formal gates this round.
+- The optional scroll-led home/place sequence is not included. No news integration was added;
+  the market tab uses the existing extracted signals. Town plates, production, dispatcher,
+  weather and the fleet were not touched.

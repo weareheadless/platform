@@ -93,7 +93,6 @@ const percentile = (values: number[], p: number) => {
 };
 const mapped = city ? city.cards.filter((card) => card.lng !== null && card.lat !== null) : [];
 let cityBounds: [[number, number], [number, number]] | null = null;
-let outside = 0;
 if (mapped.length >= 3) {
 	const lngs = mapped.map((card) => card.lng!);
 	const lats = mapped.map((card) => card.lat!);
@@ -109,12 +108,14 @@ if (mapped.length >= 3) {
 		[box.west - padX, box.south - padY],
 		[box.east + padX, box.north + padY],
 	];
-	outside = mapped.filter((card) => card.lng! < cityBounds![0][0] || card.lng! > cityBounds![1][0] || card.lat! < cityBounds![0][1] || card.lat! > cityBounds![1][1]).length;
 }
+// The landing is a volumetric overview of the whole built core, not a bounds fit, so the
+// "homes in this frame" count from the old flat frame would be false. State the catalogue's
+// own mapped total and the area count instead.
 const frameNote = city
 	? locale === "es"
-		? `${mapped.length - outside} de ${mapped.length} casas con pin en este encuadre${outside > 0 ? ` · ${outside} fuera` : ""}`
-		: `${mapped.length - outside} of ${mapped.length} mapped homes in this frame${outside > 0 ? ` · ${outside} outside` : ""}`
+		? `${mapped.length} ${t.workspace.areaMapped} · ${city.hoods.length} ${t.workspace.neighbourhoods}`
+		: `${mapped.length} ${t.workspace.areaMapped} · ${city.hoods.length} ${t.workspace.neighbourhoods}`
 	: "";
 
 const meta = {

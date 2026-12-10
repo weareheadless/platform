@@ -902,7 +902,6 @@ html[data-design="atlas"] .cw__rail {
 }
 html[data-design="atlas"] .cw[data-scope="neighbourhood"] .cw__rail { max-height: min(62vh, 660px); width: min(400px, calc(100% - 36px)); }
 html[data-design="atlas"] .cw[data-scope="home"] .cw__rail { display: none; }
-html[data-design="atlas"] .cw[data-scope="city"] .cw__stage-height { display: none; }
 html[data-design="atlas"] .cw__rail-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 html[data-design="atlas"] .cw__scope { padding: 15px 16px 10px; }
 html[data-design="atlas"] .cw__city { margin-top: 4px; font-size: 31px; }
@@ -1035,12 +1034,46 @@ html[data-design="atlas"] .cw__tabs { margin-top: 16px; }
 html[data-design="atlas"] .cw__pane { padding: 16px 24px 26px; }
 html[data-design="atlas"] .cw__record-back { padding-left: 24px; padding-right: 24px; }
 
+/* While the record is open on a wide screen, its tools stay in the map's free left side,
+   under the trail, rather than under the paper. */
+@media (min-width: 1024px) {
+	html[data-design="atlas"] .cw.is-reading .cw__stage-tools {
+		left: 18px;
+		right: auto;
+		top: 64px;
+	}
+	html[data-design="atlas"] .cw.is-reading .cw__stage-meta { display: none; }
+}
+
+/* A place card opened while the record is up lives in the map's free left side (or above
+   the phone sheet), never under the paper. */
+html[data-design="atlas"] .cw.is-reading .cw__poi-card {
+	left: 18px;
+	right: auto;
+	bottom: 48px;
+	z-index: 34;
+}
+@media (max-width: 1023px) {
+	html[data-design="atlas"] .cw.is-reading .cw__poi-card {
+		left: 10px;
+		top: 60px;
+		bottom: auto;
+		z-index: 34;
+	}
+}
+
 /* Comparison and notices float, never beside a column. */
 html[data-design="atlas"] .cw__tray {
 	left: 50%; right: auto; bottom: 18px;
 	transform: translateX(-50%);
 	max-width: min(560px, calc(100% - 36px));
 	z-index: 18;
+}
+/* While the record is open, the tray lives in the map's free ground, not under the sheet. */
+html[data-design="atlas"] .cw.is-reading .cw__tray {
+	left: 18px;
+	transform: none;
+	max-width: calc(100% - min(720px, 54vw) - 54px);
 }
 html[data-design="atlas"] .cw__map-delay { left: 50%; transform: translateX(-50%); bottom: 66px; }
 html[data-design="atlas"] .cw__poi-card { right: 18px; left: auto; bottom: 48px; z-index: 26; }
@@ -1116,7 +1149,9 @@ html[data-design="atlas"] .cw__poi-card { right: 18px; left: auto; bottom: 48px;
 		position: absolute;
 		left: 0; right: 0; bottom: 0; top: auto;
 		width: auto;
-		max-height: 88svh;
+		/* A complete, scrollable record that still leaves the selected pin and the travel
+		   visible above it. */
+		max-height: 72svh;
 		height: auto;
 		border-left: 0;
 		border-top: 1px solid var(--cw-line);
@@ -1137,6 +1172,11 @@ html[data-design="atlas"] .cw__poi-card { right: 18px; left: auto; bottom: 48px;
 		transform: none;
 		max-width: none;
 		z-index: 18;
+	}
+	html[data-design="atlas"] .cw.is-reading .cw__tray {
+		left: 10px; right: 10px; top: 10px; bottom: auto;
+		max-width: none;
+		z-index: 34;
 	}
 	html[data-design="atlas"] .cw__map-delay { left: 10px; right: auto; transform: none; top: 62px; bottom: auto; }
 	html[data-design="atlas"] .cw__poi-card { left: 10px; right: auto; top: 60px; bottom: auto; width: min(260px, calc(100% - 20px)); }

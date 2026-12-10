@@ -45,16 +45,43 @@ export function initRegion() {
 	const status = root.querySelector<HTMLElement>("[data-entry-status]");
 	const media = root.querySelector<HTMLElement>("[data-entry-media]");
 	const eyebrow = root.querySelector<HTMLElement>("[data-entry-eyebrow]");
+	const progressEl = root.querySelector<HTMLElement>("[data-entry-progress]");
+	const progressFill = root.querySelector<HTMLElement>("[data-entry-progress-fill]");
 	const main = root.closest("main") ?? document.body;
 	let busy = false;
 	let slowTimer = 0;
+	let progressValue = 0;
+	let chosenName = "";
 
 	const announce = (text: string) => {
 		if (status) status.textContent = text;
 	};
+	/**
+	 * Real milestones only. The bar never runs on a timer: it moves when the fragment arrives,
+	 * the engine is parsed, the map is ready and useful geography is painted. Values are
+	 * monotonic so a parallel milestone cannot move it backwards.
+	 */
+	const progress = (value: number, label: string) => {
+		const next = Math.max(progressValue, Math.min(100, Math.round(value)));
+		if (next === progressValue && progressEl && !progressEl.hidden) {
+			if (status) status.setAttribute("aria-valuetext", label);
+			return;
+		}
+		progressValue = next;
+		if (progressEl) {
+			progressEl.hidden = false;
+			progressEl.setAttribute("aria-valuenow", String(next));
+			progressEl.setAttribute("aria-valuetext", label);
+		}
+		if (progressFill) progressFill.style.width = `${next}%`;
+		if (status) status.setAttribute("aria-valuetext", label);
+		if (chosenName) announce(`${chosenName} · ${label}…`);
+	};
 	const restore = (url: URL) => {
 		window.location.assign(url.toString());
 	};
+	const engineReady = () => progress(65, "Map engine ready");
+	document.addEventListener("atlas:engine-ready", engineReady, { once: true });
 
 	let finish = () => {};
 	const startSlow = (url: URL, map: HTMLElement | null, name: string) => {
@@ -98,9 +125,11 @@ export function initRegion() {
 		if (busy) return;
 		busy = true;
 		const name = link.dataset.cityName ?? link.textContent?.trim() ?? "";
+		chosenName = name;
 		root.setAttribute("aria-busy", "true");
 		root.classList.add("is-approaching");
 		announce(`${status?.dataset.loading ?? "Opening"} ${name}…`);
+		progress(5, "Request received");
 		// The synchronous feedback the 100 ms budget refers to: class, status, selected name.
 		performance.mark("atlas:city-feedback");
 		// Immediate, measured feedback: the intent mark is the clock the rest is compared to.
@@ -128,6 +157,7 @@ export function initRegion() {
 		const html = fetch(url.toString(), { headers: { accept: "text/html" }, credentials: "same-origin" }).then((response) => {
 			if (!response.ok) throw new Error(`city ${response.status}`);
 			performance.mark("atlas:fragment-response");
+			progress(30, "City data received");
 			return response.text();
 		});
 		// Both start now, not after the HTML arrives: the engine and the city fragment are one
@@ -178,6 +208,10 @@ export function initRegion() {
 			performance.mark("atlas:fragment-appended");
 			root.inert = true;
 			root.setAttribute("aria-hidden", "true");
+			progress(52, "Building the city");
+			const mapReady = () => progress(80, "Placing the city");
+			if (nextMap.dataset.atlasReady === "1" || nextMap.dataset.atlasLive === "1") mapReady();
+			else nextMap.addEventListener("atlas:map-ready", mapReady, { once: true });
 			module.initWorkspace();
 			performance.mark("atlas:fragment-init");
 			const mapLive = new Promise<void>((resolve) => {
@@ -192,6 +226,7 @@ export function initRegion() {
 			};
 			await Promise.race([mapLive, new Promise((resolve) => window.setTimeout(resolve, 12000))]);
 			if (nextMap.dataset.atlasLive === "1") {
+				progress(100, "Live map");
 				finish();
 				if (event.detail === 0) next.querySelector<HTMLElement>("[data-trail-city]")?.focus({ preventScroll: true });
 			} else {

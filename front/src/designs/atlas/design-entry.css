@@ -29,15 +29,15 @@ html[data-design="atlas"] .atlas-entry__still {
 	object-position: 50% 52%;
 	transform: scale(1.001);
 	transform-origin: var(--entry-origin-x, 50%) var(--entry-origin-y, 50%);
-	transition: transform 2600ms cubic-bezier(0.22, 1, 0.36, 1), filter 2600ms cubic-bezier(0.22, 1, 0.36, 1);
+	transition: transform 7000ms linear, filter 7000ms linear;
 	will-change: transform;
 }
 html[data-design="atlas"] .atlas-entry.is-approaching .atlas-entry__still {
-	/* A short push toward the chosen settlement while the city arrives. It stays a regional
-	   still: it is never scaled into invented street detail, and the live map takes over at a
-	   matched coast frame. */
-	transform: scale(1.115);
-	filter: saturate(1.04) contrast(1.015);
+	/* A very slow creep of the already-decoded coast while the city arrives. It is capped at
+	   1.09: the still is never stretched into invented street detail, and the live map takes
+	   over at its matched coast frame. The progress line, not the still, says what is happening. */
+	transform: scale(1.09);
+	filter: saturate(1.03) contrast(1.01);
 }
 html[data-design="atlas"] .atlas-entry__shade {
 	position: absolute;
@@ -90,6 +90,21 @@ html[data-design="atlas"] .atlas-entry__lead {
 	font-size: clamp(15px, 1.25vw, 18px);
 	line-height: 1.45;
 	color: rgba(238, 243, 238, 0.9);
+}
+html[data-design="atlas"] .atlas-entry__progress {
+	width: min(240px, 100%);
+	height: 2px;
+	margin-top: 2px;
+	background: rgba(238, 243, 238, 0.2);
+	overflow: hidden;
+}
+html[data-design="atlas"] .atlas-entry__progress[hidden] { display: none; }
+html[data-design="atlas"] .atlas-entry__progress-fill {
+	display: block;
+	width: 0%;
+	height: 100%;
+	background: #eeb4a2;
+	transition: width 320ms linear;
 }
 html[data-design="atlas"] .atlas-entry__brand {
 	font-family: var(--ca-mono);
@@ -232,8 +247,23 @@ html[data-design="atlas"] .atlas-entry.is-live { pointer-events: none; opacity: 
 	html[data-design="atlas"] .atlas-entry__intro { gap: 11px; top: 22px; }
 	html[data-design="atlas"] .atlas-entry__title { font-size: clamp(38px, 13vw, 62px); }
 	html[data-design="atlas"] .atlas-entry__lead { max-width: 26ch; font-size: 14px; }
-	html[data-design="atlas"] .atlas-entry__brand { display: none; }
-	html[data-design="atlas"] .atlas-entry__status { bottom: auto; top: calc(22px + 150px); }
+	html[data-design="atlas"] .atlas-entry__progress {
+	width: min(240px, 100%);
+	height: 2px;
+	margin-top: 2px;
+	background: rgba(238, 243, 238, 0.2);
+	overflow: hidden;
+}
+html[data-design="atlas"] .atlas-entry__progress[hidden] { display: none; }
+html[data-design="atlas"] .atlas-entry__progress-fill {
+	display: block;
+	width: 0%;
+	height: 100%;
+	background: #eeb4a2;
+	transition: width 320ms linear;
+}
+html[data-design="atlas"] .atlas-entry__brand { display: none; }
+	html[data-design="atlas"] .atlas-entry__status { bottom: auto; top: calc(22px + 252px); }
 	html[data-design="atlas"] .atlas-entry__source { display: none; }
 	html[data-design="atlas"] .atlas-entry__cities {
 		max-height: 40svh;
@@ -255,6 +285,7 @@ html[data-design="atlas"] .atlas-entry.is-live { pointer-events: none; opacity: 
 @media (prefers-reduced-motion: reduce) {
 	html[data-design="atlas"] .atlas-entry__still,
 	html[data-design="atlas"] .atlas-entry__city,
+	html[data-design="atlas"] .atlas-entry__progress-fill,
 	html[data-design="atlas"] .atlas-entry.is-live { transition: none; }
 	html[data-design="atlas"] .atlas-entry.is-approaching .atlas-entry__still { transform: none; }
 }

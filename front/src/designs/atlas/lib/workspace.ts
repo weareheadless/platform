@@ -183,6 +183,7 @@ export function initWorkspace() {
 	// "opening home" picked a listing for the visitor, which is exactly what the living atlas
 	// must not do.
 	const bootHome = bootScope === "neighbourhood" ? null : root.dataset.dev || (bootScope === "home" ? data.selected : null) || null;
+	const readingPositions = new Map<string, number>();
 	let state: WorkspaceState = bootState(
 		data.city,
 		data.hood && hoods.has(data.hood) ? data.hood : null,
@@ -224,11 +225,10 @@ export function initWorkspace() {
 		let pad: { top: number; right: number; bottom: number; left: number };
 		if (phone()) {
 			const reading = context?.classList.contains("is-open") ? context.offsetHeight : 0;
-			const sheet = reading || (homePreview && !homePreview.hidden ? homePreview.offsetHeight : 0);
 			pad = {
 				top: 62,
 				right: 10,
-				bottom: Math.min(Math.round(stageRect.height * 0.62), Math.max(20, sheet + 18)),
+				bottom: Math.min(Math.round(stageRect.height * 0.62), Math.max(20, reading + 18)),
 				left: 10,
 			};
 			root.style.setProperty("--cw-safe-left", "10px");
@@ -268,26 +268,68 @@ export function initWorkspace() {
 
 	const cameraHome = (card: Card) => ({
 		center: [card.lng, card.lat] as [number, number],
-		zoom: phone() ? 15.2 : 16,
-		pitch: phone() ? 46 : 50,
+		zoom: phone() ? 15.9 : 16.4,
+		pitch: phone() ? 52 : 56,
 		bearing: 0,
-		duration: reduced() ? 0 : 700,
+		duration: reduced() ? 0 : 850,
 	});
 	const cameraDuration = (ms: number) => (reduced() ? 0 : ms);
 
 	const frameCity = () => {
+		// The city landing is the volumetric overview: the built core fits the frame at the
+		// scale where the extruded blocks read, not the flat bounds fit that used to end the
+		// descent just below the volumes. It is still a city view: no area or home is chosen.
+		if (data.center) {
+			map?.dispatchEvent(
+				new CustomEvent("atlas:workspace-frame", {
+					detail: {
+						center: data.center,
+						zoom: phone() ? 14.35 : 14.6,
+						pitch: phone() ? 50 : 54,
+						duration: cameraDuration(900),
+						explicit: true,
+						revision: state.revision,
+					},
+					bubbles: false,
+				}),
+			);
+			return;
+		}
 		map?.dispatchEvent(
 			new CustomEvent("atlas:workspace-frame", {
 				detail: data.bounds
-					? { bounds: data.bounds, maxZoom: 12.4, pitch: phone() ? 38 : 44, duration: cameraDuration(780), explicit: true, revision: state.revision }
-					: { center: data.center, zoom: 12.2, pitch: phone() ? 36 : 44, duration: cameraDuration(780), explicit: true, revision: state.revision },
+					? { bounds: data.bounds, maxZoom: 14.6, pitch: phone() ? 50 : 54, duration: cameraDuration(900), explicit: true, revision: state.revision }
+					: { center: data.center, zoom: 14.6, pitch: phone() ? 50 : 54, duration: cameraDuration(900), explicit: true, revision: state.revision },
 				bubbles: false,
 			}),
 		);
 	};
 	const frameHood = () => {
 		const hood = state.hood ? hoods.get(state.hood) : null;
-		if (!hood?.bounds) {
+		if (!hood) {
+			frameCity();
+			return;
+		}
+		// Fitting a 2.8 km area on a phone (or a 1024 window) drops below the scale where the
+		// volumes read, and on 1024 it barely moves from the city. Approach the area's centre
+		// at the volumetric scale instead; the map pans within the area.
+		if (hood.centroid) {
+			map?.dispatchEvent(
+				new CustomEvent("atlas:workspace-frame", {
+					detail: {
+						center: hood.centroid,
+						zoom: phone() ? 14.9 : 15.2,
+						pitch: phone() ? 50 : 54,
+						duration: cameraDuration(750),
+						explicit: true,
+						revision: state.revision,
+					},
+					bubbles: false,
+				}),
+			);
+			return;
+		}
+		if (!hood.bounds) {
 			frameCity();
 			return;
 		}
@@ -295,9 +337,9 @@ export function initWorkspace() {
 			new CustomEvent("atlas:workspace-frame", {
 				detail: {
 					bounds: hood.bounds,
-					maxZoom: phone() ? 14.6 : 15.4,
-					pitch: phone() ? 40 : 50,
-					duration: cameraDuration(650),
+					maxZoom: phone() ? 15.1 : 15.7,
+					pitch: phone() ? 48 : 54,
+					duration: cameraDuration(750),
 					explicit: true,
 					revision: state.revision,
 				},
@@ -533,7 +575,6 @@ export function initWorkspace() {
 	const stageScope = root.querySelector<HTMLElement>("[data-stage-scope]");
 	const stageBack = root.querySelector<HTMLButtonElement>("[data-stage-back]");
 	const hoodPreview = root.querySelector<HTMLElement>("[data-hood-preview]");
-	const homePreview = root.querySelector<HTMLElement>("[data-home-preview]");
 	const poiCard = root.querySelector<HTMLElement>("[data-poi-card]");
 	const listBlock = root.querySelector<HTMLElement>("[data-list]");
 	const railHint = root.querySelector<HTMLElement>("[data-rail-hint]");
@@ -620,61 +661,6 @@ export function initWorkspace() {
 	};
 
 	const cssEscape = (value: string) => (window.CSS?.escape ? CSS.escape(value) : value.replace(/"/g, '\\"'));
-
-	/* ---------- the compact home preview ---------- */
-
-	// A selection is a small anchored reading, not a full column: photograph, name, price and
-	// two facts, with an explicit way into the record and an explicit way out. It is rebuilt
-	// from the same data the record uses, so both always say the same thing.
-	const renderPreview = (card: Card) => {
-		if (disposed || !homePreview) return;
-		homePreview.replaceChildren();
-		const figure = el("figure", "cw__preview-hero") as HTMLElement;
-		figure.dataset.previewHero = "1";
-		const rowImage = root.querySelector<HTMLImageElement>(`[data-row][data-slug="${cssEscape(card.slug)}"] img`);
-		if (rowImage) {
-			const image = rowImage.cloneNode(true) as HTMLImageElement;
-			image.sizes = "(max-width: 1023px) 40vw, 196px";
-			image.removeAttribute("loading");
-			figure.append(image);
-		} else {
-			figure.append(el("span", "cw__hero-empty"));
-		}
-		const body = el("div", "cw__preview-body");
-		body.append(el("p", "cw__preview-where", card.hood ?? data.strings.noHood));
-		body.append(el("h2", "cw__preview-name", card.name));
-		const price = el("p", "cw__preview-price");
-		price.append(el("strong", "cw__num", card.price));
-		if (card.stateNote) price.append(el("span", "cw__preview-state", card.stateNote));
-		body.append(price);
-		if (card.secondary) body.append(el("p", "cw__preview-source", card.secondary));
-		const facts = el("dl", "cw__preview-facts");
-		for (const fact of card.facts.slice(0, 2)) {
-			const row = el("div");
-			row.append(el("dt", undefined, fact.label), el("dd", undefined, fact.value));
-			facts.append(row);
-		}
-		body.append(facts);
-		const actions = el("div", "cw__preview-actions");
-		const read = el("button", "cw__action cw__action--solid", data.strings.openRead) as HTMLButtonElement;
-		read.type = "button";
-		read.dataset.read = "1";
-		const open = el("a", "cw__action", `${data.strings.openListing} ↗`) as HTMLAnchorElement;
-		open.href = card.href;
-		const add = el("button", "cw__action cw__preview-compare", "+") as HTMLButtonElement;
-		add.type = "button";
-		add.dataset.compareAdd = card.slug;
-		add.setAttribute("aria-label", data.strings.compareAdd);
-		add.setAttribute("aria-pressed", compare.includes(card.slug) ? "true" : "false");
-		const close = el("button", "cw__preview-close", "×") as HTMLButtonElement;
-		close.type = "button";
-		close.dataset.previewClose = "1";
-		close.setAttribute("aria-label", data.strings.previewClose);
-		actions.append(read, open, add, close);
-		body.append(actions);
-		homePreview.append(figure, body);
-		homePreview.hidden = false;
-	};
 
 	/* ---------- the area dossier ---------- */
 
@@ -1002,8 +988,6 @@ export function initWorkspace() {
 			placesButton.setAttribute("aria-expanded", String(placesOpen));
 		}
 		if (showRows) renderArea();
-		if (card) renderPreview(card);
-		else if (homePreview) homePreview.hidden = true;
 		renderPoiCard();
 		renderTray();
 	};
@@ -1011,33 +995,37 @@ export function initWorkspace() {
 	const commitHome = (slug: string, options: { history?: "push" | null } = {}) => {
 		const card = cards.get(slug);
 		if (!card) return;
+		const previous = state.home;
 		state = selectHome(state, slug, card.hoodKey);
 		viewBounds = null;
 		root.classList.remove("is-places-open");
 		if (options.history === "push") commitUrl("push");
 		hidePreview();
 		placeShown = LIST_PAGE;
-		// The camera starts before the record is rebuilt: a selection's feedback should not
-		// wait for a hero image clone. A selection opens the compact preview; reading is the
-		// reader's explicit next step.
+		// One selection is one record. The complete reading surface opens immediately; there
+		// is no preview gate between the row and its facts, on desktop or on a phone.
+		renderRecord(card);
+		syncChrome();
+		openReading();
+		if (previous !== slug && recordScroll) recordScroll.scrollTop = readingPositions.get(slug) ?? 0;
+		// The camera is commanded after the reading surface has measured its ground, so the
+		// selected pin is framed against the free map rather than the old full width.
 		measure();
 		if (mapReady) sendSelection({ camera: true });
 		else sendSelection();
-		renderRecord(card);
-		syncChrome();
 		sendPois();
 	};
 
 	const commitHood = (key: string, options: { history?: "push" | null } = {}) => {
 		const hood = hoods.get(key);
 		if (!hood) return;
+		if (state.home && recordScroll) readingPositions.set(state.home, recordScroll.scrollTop);
 		state = selectHood(state, key);
 		viewBounds = null;
 		if (options.history === "push") commitUrl("push");
 		root.classList.remove("is-places-open");
 		hidePreview();
 		closeReading();
-		if (homePreview) homePreview.hidden = true;
 		placeShown = LIST_PAGE;
 		measure();
 		syncChrome();
@@ -1049,13 +1037,13 @@ export function initWorkspace() {
 	};
 
 	const commitCity = (options: { history?: "push" | null } = {}) => {
+		if (state.home && recordScroll) readingPositions.set(state.home, recordScroll.scrollTop);
 		state = goCity(state);
 		viewBounds = null;
 		if (options.history === "push") commitUrl("push");
 		root.classList.remove("is-places-open");
 		hidePreview();
 		closeReading();
-		if (homePreview) homePreview.hidden = true;
 		measure();
 		syncChrome();
 		if (mapReady) frameCity();
@@ -1065,6 +1053,9 @@ export function initWorkspace() {
 
 	const commitCloseHome = (options: { history?: "push" | null } = {}) => {
 		if (!state.home) return;
+		const closedSlug = state.home;
+		const hadFocus = Boolean(context?.contains(document.activeElement));
+		if (recordScroll) readingPositions.set(state.home, recordScroll.scrollTop);
 		state = closeHome(state);
 		viewBounds = null;
 		if (options.history === "push") commitUrl("push");
@@ -1078,6 +1069,11 @@ export function initWorkspace() {
 		}
 		sendSelection();
 		sendPois();
+		if (hadFocus) {
+			requestAnimationFrame(() =>
+				root.querySelector<HTMLAnchorElement>(`[data-row][data-slug="${cssEscape(closedSlug)}"] [data-row-link]`)?.focus({ preventScroll: true }),
+			);
+		}
 	};
 
 	const commitPoi = (id: string, options: { focus?: boolean } = {}) => {
@@ -1105,14 +1101,13 @@ export function initWorkspace() {
 
 	/* ---------- the reading surface ---------- */
 
-	// The preview is the selection; the record is the reading. Opening it is an explicit act
-	// and a layout change, not a navigation: the map is never rebuilt, and closing it puts the
-	// reader back on the same preview with the record's scroll position untouched.
+	// The selection is the reading. Opening it is a layout change, not a navigation: the map
+	// is never rebuilt. Closing returns to the area/city list and leaves the record's scroll
+	// position intact for the next visit to that home.
 	const openReading = () => {
 		if (!context || !state.home) return;
 		context.classList.add("is-open");
 		root.classList.add("is-reading");
-		if (homePreview) homePreview.hidden = true;
 		measure();
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
 		context.querySelector<HTMLButtonElement>("[data-sheet-close]")?.focus({ preventScroll: true });
@@ -1120,16 +1115,16 @@ export function initWorkspace() {
 	const closeReading = () => {
 		if (!context) return;
 		const wasOpen = context.classList.contains("is-open");
-		const hadFocus = context.contains(document.activeElement);
 		context.classList.remove("is-open");
 		root.classList.remove("is-reading");
-		if (state.home && homePreview) homePreview.hidden = false;
 		if (!wasOpen) return;
 		measure();
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
-		if (hadFocus) requestAnimationFrame(() => homePreview?.querySelector<HTMLButtonElement>("[data-read]")?.focus({ preventScroll: true }));
 	};
-	on(root.querySelector("[data-sheet-close]"), "click", () => closeReading());
+	on(root.querySelector("[data-sheet-close]"), "click", () => {
+		if (state.home) commitCloseHome({ history: "push" });
+		else closeReading();
+	});
 	on(document, "keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
 		if (previewKey) {
@@ -1140,11 +1135,10 @@ export function initWorkspace() {
 			commitClosePoi();
 			return;
 		}
-		if (context?.classList.contains("is-open")) {
-			closeReading();
+		if (context?.classList.contains("is-open") || state.home) {
+			commitCloseHome({ history: "push" });
 			return;
 		}
-		if (state.home) commitCloseHome();
 	});
 
 	/* ---------- rows ---------- */
@@ -1241,14 +1235,6 @@ export function initWorkspace() {
 		const openPreview = target?.closest<HTMLButtonElement>("[data-preview-open]");
 		if (openPreview) {
 			commitHood(openPreview.dataset.previewOpen!, { history: "push" });
-			return;
-		}
-		if (target?.closest("[data-read]")) {
-			openReading();
-			return;
-		}
-		if (target?.closest("[data-preview-close]")) {
-			commitCloseHome({ history: "push" });
 			return;
 		}
 		if (target?.closest("[data-places-open]")) {
@@ -1474,6 +1460,8 @@ export function initWorkspace() {
 			if (card) renderRecord(card);
 		}
 		syncChrome();
+		if (parsed.home) openReading();
+		else closeReading();
 		if (parsed.hood) ensurePois();
 		if (mapReady) {
 			if (parsed.home) sendSelection({ camera: true });
@@ -1539,6 +1527,7 @@ export function initWorkspace() {
 		if (card) renderRecord(card);
 	}
 	syncChrome();
+	if (state.home) openReading();
 	if (state.home) history.replaceState(history.state ?? {}, "", urlNow());
 	renderTray();
 

@@ -138,6 +138,7 @@ function loadMapLibre(): Promise<any> {
 		script.async = true;
 		script.onload = () => {
 			performance.mark("atlas:engine-loaded");
+			document.dispatchEvent(new CustomEvent("atlas:engine-ready"));
 			resolve((window as any).maplibregl);
 		};
 		script.onerror = () => reject(new Error("maplibre failed"));
@@ -629,6 +630,21 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						? ["interpolate", ["linear"], ["zoom"], 13.4, ["case", ["==", ["get", "priced"], 1], 0.85, 0.16], 14.6, ["case", ["==", ["get", "priced"], 1], 0.9, 0.4], 15.6, 0.9]
 						: 1,
 					"circle-stroke-width": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1.4],
+					"circle-stroke-color": PALETTE.ivory,
+				},
+			},
+			{
+				// The selected pin's beat: a short coral bloom above the dot. It is invisible at
+				// rest and animates once per selection; reduced motion never starts it.
+				id: "listing-grow",
+				type: "circle",
+				source: "listings",
+				filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "focused"], 1]],
+				paint: {
+					"circle-radius": 9,
+					"circle-color": PALETTE.coral,
+					"circle-opacity": 0,
+					"circle-stroke-width": 2,
 					"circle-stroke-color": PALETTE.ivory,
 				},
 			},
@@ -1447,12 +1463,17 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const ripple = () => {
 			if (reduced || !map.getLayer("listing-ripple")) return;
 			cancelAnimationFrame(rippleFrame);
+			const grow = map.getLayer("listing-grow");
 			const start = performance.now();
 			const step = (now: number) => {
-				const t = Math.min(1, (now - start) / 900);
+				const t = Math.min(1, (now - start) / 950);
 				const eased = 1 - Math.pow(1 - t, 2);
-				map.setPaintProperty("listing-ripple", "circle-radius", 12 + eased * 30);
-				map.setPaintProperty("listing-ripple", "circle-opacity", 0.3 * (1 - eased));
+				map.setPaintProperty("listing-ripple", "circle-radius", 12 + eased * 36);
+				map.setPaintProperty("listing-ripple", "circle-opacity", 0.46 * (1 - eased));
+				if (grow) {
+					map.setPaintProperty("listing-grow", "circle-radius", 9 + eased * 15);
+					map.setPaintProperty("listing-grow", "circle-opacity", 0.94 * (1 - eased));
+				}
 				if (t < 1) rippleFrame = requestAnimationFrame(step);
 			};
 			rippleFrame = requestAnimationFrame(step);
@@ -1888,6 +1909,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const stopRipple = () => {
 			cancelAnimationFrame(rippleFrame);
 			if (map.getLayer("listing-ripple")) map.setPaintProperty("listing-ripple", "circle-opacity", 0);
+			if (map.getLayer("listing-grow")) map.setPaintProperty("listing-grow", "circle-opacity", 0);
 		};
 		root.addEventListener("atlas:background-scope", (event: any) => {
 			const allowed = event.detail?.slugs ? new Set<string>(event.detail.slugs) : null;

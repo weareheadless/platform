@@ -78,7 +78,6 @@ const factsFor = (card: ExplorerCard, sizeLimit = 4) => {	const listing = listin
 		{ label: t.workspace.delivery, value: delivery },
 	].filter((row): row is { label: string; value: string } => Boolean(row.value)).slice(0, sizeLimit);
 };
-const previewFacts = selected ? factsFor(selected, 2) : [];
 const workspace = {
 	locale,
 	units,
@@ -189,7 +188,7 @@ const workspace = {
 };
 ---
 
-<section class="cw" data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-boot-scope={bootScope} data-cards-scope={cardsScope}>
+<section class:list={["cw", { "is-reading": Boolean(selected) }]} data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-boot-scope={bootScope} data-cards-scope={cardsScope}>
 	<aside class="cw__rail" aria-label={t.workspace.results}>
 		<div class="cw__rail-scroll">
 			<header class="cw__scope">
@@ -309,36 +308,6 @@ const workspace = {
 		<aside class="cw__places-card" data-places-card hidden aria-label={t.workspace.places}>
 			<button type="button" class="cw__places-close" data-places-close aria-label={t.workspace.close}>×</button>
 			<div class="cw__area" data-area></div>
-		</aside>
-
-		<aside class="cw__home-preview" data-home-preview hidden={!selected} aria-label={t.workspace.home}>
-			{selected && (
-				<>
-					<figure class="cw__preview-hero" data-preview-hero>
-						{selected.hero ? (
-							<Photo image={selected.hero} width={480} height={320} sizes="(max-width: 1023px) 100vw, 196px" />
-						) : (
-							<span class="cw__hero-empty" aria-hidden="true"></span>
-						)}
-					</figure>
-					<div class="cw__preview-body">
-						<p class="cw__preview-where">{selected.hoodLabel ?? selected.town}</p>
-						<h2 class="cw__preview-name">{selected.name}</h2>
-						<p class="cw__preview-price"><strong class="cw__num">{cardPrice(selected)}</strong></p>
-						<dl class="cw__preview-facts">
-							{previewFacts.map((fact) => (
-								<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
-							))}
-						</dl>
-						<div class="cw__preview-actions">
-							<button type="button" class="cw__action cw__action--solid" data-read>{t.workspace.openRead}</button>
-							<a class="cw__action" href={selected.href}>{t.workspace.openListing} <span aria-hidden="true">↗</span></a>
-							<button type="button" class="cw__action cw__preview-compare" data-compare-add={selected.slug} aria-pressed="false" aria-label={t.workspace.compareAdd}>+</button>
-							<button type="button" class="cw__preview-close" data-preview-close aria-label={t.workspace.previewClose}>×</button>
-						</div>
-					</div>
-				</>
-			)}
 		</aside>
 
 		<div class="cw__tray" data-tray hidden>

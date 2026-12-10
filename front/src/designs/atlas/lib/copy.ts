@@ -463,6 +463,7 @@ export function copy(locale: Locale) {
 			),
 			entryChoose: t("Choose a place", "Elige un lugar"),
 			entryLoading: t("Opening", "Abriendo"),
+			entryProgress: t("Opening progress", "Progreso de apertura"),
 			entrySlow: t("The map is still preparing.", "El mapa todavía se está preparando."),
 			entryContinue: t("Continue to the city", "Continuar a la ciudad"),
 			entryRetry: t("Try the map again", "Probar el mapa otra vez"),
