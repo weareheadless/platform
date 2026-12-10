@@ -152,9 +152,12 @@ async function serveAsset(req, res, url) {
 		res.end(first === "poi" ? "not found" : `map asset set ${manifest.hash} is current; this path is not part of it`);
 		return;
 	}
-	// Glyphs arrive as glyphs/<fontstack>/<range>.pbf; one directory holds every stack.
-	if (relative.startsWith("glyphs/")) relative = `glyphs/${relative.split("/").pop()}`;
-	const file = normalize(join(assetsDir, relative));
+	// Glyphs arrive as glyphs/<fontstack>/<range>.pbf. Keep the stack when the asset tree
+	// carries it; fall back to a flat `glyphs/<range>.pbf` tree for older local sets.
+	let file = normalize(join(assetsDir, relative));
+	if (relative.startsWith("glyphs/") && (!existsSync(file) || !statSync(file).isFile())) {
+		file = normalize(join(assetsDir, "glyphs", relative.split("/").pop()));
+	}
 	if (!file.startsWith(normalize(assetsDir)) || !existsSync(file) || !statSync(file).isFile()) {
 		res.statusCode = 404;
 		res.end("not found");

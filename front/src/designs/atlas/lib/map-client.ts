@@ -136,7 +136,10 @@ function loadMapLibre(): Promise<any> {
 		const script = document.createElement("script");
 		script.src = `${MAP_BASE}maplibre-atlas.js`;
 		script.async = true;
-		script.onload = () => resolve((window as any).maplibregl);
+		script.onload = () => {
+			performance.mark("atlas:engine-loaded");
+			resolve((window as any).maplibregl);
+		};
 		script.onerror = () => reject(new Error("maplibre failed"));
 		document.head.append(script);
 	});
@@ -952,6 +955,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// geometry — not the map library's idea of a phone — decides what is drawn.
 	const band = matchMedia("(max-width: 1023px)").matches;
 	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	let tilesRequestedMarked = false;
+	let tileFirstMarked = false;
+	let tilesLoadedMarked = false;
+	let geographyMarked = false;
 	// A city chosen from the regional opening carries the overview's own camera. The live map
 	// starts exactly there (the still and the canvas share one view), then one ease continues
 	// the descent to the city. A direct link has no such attribute and opens at its target.
@@ -996,6 +1003,17 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		bearing: camera.bearing,
 		// The map is not the whole page on a phone: one finger scrolls the page, two move the map.
 		...(phone ? { cooperativeGestures: true } : {}),
+	});
+	performance.mark("atlas:map-created");
+	map.on("dataloading", () => {
+		if (tilesRequestedMarked) return;
+		tilesRequestedMarked = true;
+		performance.mark("atlas:tiles-requested");
+	});
+	map.on("data", (event: any) => {
+		if (tileFirstMarked || !event?.tile) return;
+		tileFirstMarked = true;
+		performance.mark("atlas:tile-first");
 	});
 	map.on("error", (event: any) => console.warn("[atlas] map error", event?.error?.message ?? event));
 	// The coast view centres in the map's visible area, not under the Explorer's sidebar.
@@ -1131,6 +1149,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		signalReady = resolve;
 	});
 	const ready = () => {
+		performance.mark("atlas:style-loaded");
 		// The dot matrix is the reading pages' texture. A tool shows the ground plain, with
 		// water, vegetation and settlement at full strength instead of a uniform veil.
 		if (payload.variant !== "coast") {
@@ -1220,7 +1239,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const useful = () => {
 		if (!map.isSourceLoaded("basemap")) return false;
 		if (!map.areTilesLoaded()) return false;
-		return geographyPainted();
+		if (!tilesLoadedMarked) {
+			tilesLoadedMarked = true;
+			performance.mark("atlas:tiles-loaded");
+		}
+		if (!geographyMarked) {
+			if (!geographyPainted()) return false;
+			geographyMarked = true;
+			performance.mark("atlas:geography-painted");
+		}
+		return true;
 	};
 	let descentFrame: any = null;
 	const startDescent = () => {

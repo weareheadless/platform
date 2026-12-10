@@ -56,6 +56,27 @@ const camera = (page) =>
 		return { zoom: +map.getZoom().toFixed(2), pitch: +map.getPitch().toFixed(1), center: map.getCenter().toArray(), moving: map.isMoving(), following: window.__atlasMap.following?.() };
 	});
 
+/** The selected home's projected anchor and the ground the floating surfaces leave free. */
+const selectedGround = (page) =>
+	page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const slug = document.querySelector(".cw").dataset.dev;
+		const card = JSON.parse(document.querySelector("[data-workspace-data]").textContent).cards.find((entry) => entry.slug === slug);
+		const point = card && card.lng !== null ? map.project([card.lng, card.lat]) : null;
+		const padding = map.getPadding();
+		const canvas = map.getCanvas();
+		const capsules = map.queryRenderedFeatures({ layers: ["listing-name"] }).filter((feature) => feature.properties.slug === slug);
+		return {
+			slug,
+			x: point ? point.x : null,
+			y: point ? point.y : null,
+			free: { left: padding.left, right: canvas.clientWidth - padding.right, top: padding.top, bottom: canvas.clientHeight - padding.bottom },
+			capsule: capsules.length,
+			preview: !document.querySelector("[data-home-preview]").hidden,
+			reading: document.querySelector(".cw__context").classList.contains("is-open"),
+		};
+	});
+
 // ---------------------------------------------------------------------------------------
 // Desktop, both locales: the index is progressive, the map is the page
 // ---------------------------------------------------------------------------------------
@@ -98,6 +119,58 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(city.reading, false, `${locale}: no record column at the city`);
 	assert.equal(city.places, false, `${locale}: places appear only at a neighbourhood`);
 	assert.ok(city.trail.includes("Destinations") || city.trail.includes("Destinos"), `${locale}: the trail starts at the destinations`);
+	const cityLabels = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		return {
+			hoods: map.getLayoutProperty("hood-name", "visibility") ?? "visible",
+			places: map.getLayoutProperty("places", "visibility") ?? "visible",
+			rendered: map.queryRenderedFeatures({ layers: ["hood-name"] }).length,
+		};
+	});
+	assert.notEqual(cityLabels.hoods, "none", `${locale}: city scope shows neighbourhood names`);
+	assert.ok(cityLabels.rendered >= 3, `${locale}: city labels are on the map (${cityLabels.rendered})`);
+
+	// A pointer hover (and a keyboard focus) is a preview, never a camera move. Both the
+	// dock chip and the map's own neighbourhood label are the same affordance.
+	const beforeHover = await camera(page);
+	const hoodChip = page.locator('.cw__hood[href*="hood=aldea"]').first();
+	await hoodChip.hover();
+	await page.waitForTimeout(250);
+	const chipPreview = await page.evaluate(() => ({
+		hidden: document.querySelector("[data-hood-preview]").hidden,
+		text: document.querySelector("[data-hood-preview]").textContent ?? "",
+	}));
+	assert.equal(chipPreview.hidden, false, `${locale}: hovering an area chip opens its preview`);
+	assert.ok(/Aldea Zama/.test(chipPreview.text), `${locale}: the chip preview names the area`);
+	assert.ok(/\$|MXN|USD/.test(chipPreview.text), `${locale}: the chip preview carries a supported price range`);
+	const afterHover = await camera(page);
+	assert.ok(Math.abs(afterHover.zoom - beforeHover.zoom) < 1e-9 && Math.abs(afterHover.center[0] - beforeHover.center[0]) < 1e-9 && Math.abs(afterHover.pitch - beforeHover.pitch) < 1e-9, `${locale}: area hover does not move the camera`);
+	await page.mouse.move(720, 90);
+	await page.waitForTimeout(220);
+	assert.equal(await page.evaluate(() => document.querySelector("[data-hood-preview]").hidden), true, `${locale}: leaving the chip closes its preview`);
+	await hoodChip.focus();
+	await page.waitForTimeout(250);
+	assert.equal(await page.evaluate(() => document.querySelector("[data-hood-preview]").hidden), false, `${locale}: focus opens the area preview`);
+	await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+	await page.waitForTimeout(220);
+	const mapHood = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const canvas = map.getCanvas().getBoundingClientRect();
+		const feature = map
+			.queryRenderedFeatures({ layers: ["hood-name"] })
+			.map((entry) => ({ entry, point: map.project(entry.geometry.coordinates) }))
+			.find(({ point }) => point.x > 480 && point.x < canvas.width - 120 && point.y > 150 && point.y < canvas.height - 180);
+		return feature ? { x: canvas.left + feature.point.x, y: canvas.top + feature.point.y } : null;
+	});
+	if (mapHood) {
+		await page.mouse.move(mapHood.x, mapHood.y);
+		await page.waitForTimeout(260);
+		assert.equal(await page.evaluate(() => document.querySelector("[data-hood-preview]").hidden), false, `${locale}: hovering a map neighbourhood label opens its preview`);
+		await page.mouse.move(720, 90);
+		await page.waitForTimeout(220);
+	}
+	const afterMapHover = await camera(page);
+	assert.ok(Math.abs(afterMapHover.zoom - beforeHover.zoom) < 1e-9 && Math.abs(afterMapHover.center[0] - beforeHover.center[0]) < 1e-9 && Math.abs(afterMapHover.pitch - beforeHover.pitch) < 1e-9, `${locale}: label hover does not move the camera`);
 
 	// A neighbourhood reveals the homes, the categories and the places.
 	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
@@ -112,6 +185,19 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.ok(hood.trail.includes("Aldea Zama"), `${locale}: the trail names the area`);
 	const hoodCamera = await camera(page);
 	assert.ok(hoodCamera.zoom >= 14.2 && hoodCamera.pitch >= 45, `${locale}: streets and volumes at rest (z ${hoodCamera.zoom}, pitch ${hoodCamera.pitch})`);
+	const quiet = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		return {
+			hoods: map.getLayoutProperty("hood-name", "visibility"),
+			places: map.getLayoutProperty("places", "visibility"),
+			renderedHoods: map.queryRenderedFeatures({ layers: ["hood-name"] }).length,
+			renderedPlaces: map.queryRenderedFeatures({ layers: ["places"] }).length,
+		};
+	});
+	assert.equal(quiet.hoods, "none", `${locale}: other neighbourhood labels are quiet in area scope`);
+	assert.equal(quiet.places, "none", `${locale}: the city place label is quiet in area scope`);
+	assert.equal(quiet.renderedHoods, 0, `${locale}: no other neighbourhood label is rendered`);
+	assert.equal(quiet.renderedPlaces, 0, `${locale}: no city place label is rendered`);
 	await page.screenshot({ path: `${shots}/workspace-${locale}-hood.png` });
 
 	// A mapped home opens the compact preview, not a full column.
@@ -131,6 +217,9 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(home.reading, false, `${locale}: reading is an explicit next step`);
 	const homeCamera = await camera(page);
 	assert.ok(homeCamera.zoom >= 15.6 && homeCamera.pitch >= 48, `${locale}: a short close move (z ${homeCamera.zoom}, pitch ${homeCamera.pitch})`);
+	const homeGround = await selectedGround(page);
+	assert.equal(homeGround.capsule, 1, `${locale}: the selected capsule is rendered`);
+	assert.ok(homeGround.x > homeGround.free.left + 20 && homeGround.x < homeGround.free.right - 20 && homeGround.y > homeGround.free.top + 20 && homeGround.y < homeGround.free.bottom - 20, `${locale}: the capsule sits in the uncovered ground with the preview (${Math.round(homeGround.x)}, ${Math.round(homeGround.y)})`);
 
 	// Expand: the map is not rebuilt, the record is complete, collapse restores the preview.
 	const mapBefore = await page.evaluate(() => {
@@ -146,6 +235,10 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(reading.preview, false, `${locale}: the preview yields to it`);
 	assert.ok((await page.locator("[data-subject] .cw__subject-name").textContent()).length > 2, `${locale}: the record names the home`);
 	assert.equal(await page.evaluate(() => window.__atlasMap.raw === window.__probeMap && document.querySelector(".maplibregl-canvas") === window.__probeCanvas), true, `${locale}: one map across the expansion`);
+	await page.waitForTimeout(450);
+	const readingGround = await selectedGround(page);
+	assert.equal(readingGround.reading, true, `${locale}: the reading surface is open for the ground check`);
+	assert.ok(readingGround.x > readingGround.free.left + 20 && readingGround.x < readingGround.free.right - 20 && readingGround.y > readingGround.free.top + 20 && readingGround.y < readingGround.free.bottom - 20, `${locale}: the capsule stays in the uncovered ground under the reading surface (${Math.round(readingGround.x)} in ${Math.round(readingGround.free.left)}..${Math.round(readingGround.free.right)})`);
 	await page.locator('[data-tab="place"]').click();
 	assert.equal(await page.locator('[data-pane="place"]').isVisible(), true, `${locale}: the place pane opens`);
 	await page.locator('[data-tab="market"]').click();

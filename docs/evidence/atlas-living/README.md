@@ -36,24 +36,25 @@ The production-like proxy (gzip for HTML/CSS/JS, Range for PMTiles) is
 
 ## Network (local lab)
 
-`evidence.json` is the uncompressed dev profile; `evidence-proxy.json` is the gzip/Range
-proxy profile.
+`evidence.json` is the final gzip/Range proxy profile (20/10); `evidence-proxy.json` is the
+earlier 10/5 proxy profile kept for comparison; `cost-breakdown.json` carries the stage
+breakdown.
 
 | measure | result |
 | --- | --- |
 | Entry, 30 s idle | 0 map-engine / live-map requests; 50 HTTP resources, all page/CSS/JS/overview |
 | Entry HTML, gzip | 21,254 B (dev proxy) |
-| Entry overview | 64,792 B at 1600 px; 30,508 B at 960 px (WebP q80) |
+| Entry overview | 65,092 B at 1600 px; 30,508 B at 960 px (WebP q80) |
 | Entry region chunk, gzip | 2,150 B |
-| Entry → first city, proxy | 1,066,892 B total (captured before the final still re-render; ~10 KB of image delta); 32 map requests (20 basemap, 8 landcover, 1 heights metadata, 2 glyph, 1 engine) |
+| Entry → first city, proxy | 1,100,871 B total (1.075 MB); 32 map requests (20 basemap, 8 landcover, 1 heights metadata, 1 glyph, 1 engine) |
 | Engine | 291,906 B transfer; one request, only after city intent |
 | `heights.pmtiles` at city | 1 metadata range request (16,684 B); actual building tiles only at neighbourhood (37 range requests) |
 | POI layer | 0 requests before a neighbourhood |
 | Full archive | never; basemap 136,995 B of ranges, not the 24.9 MB archive |
 
-The 1.07 MB includes the overview, engine, city HTML, fonts and initial data; it is below
+The 1.075 MB includes the overview, engine, city HTML, fonts and initial data; it is below
 the plan's 1.2 MB cold map/font/still/initial-data budget. The 32 map requests are below 45.
-The final still is 64,792 B / 30,508 B, so mobile adds about 31 KB rather than 65 KB.
+The final still is 65,092 B / 30,508 B, so mobile adds about 31 KB rather than 65 KB.
 
 `fault-failed-tiles.jpg` is the honest failure state: with basemap ranges aborted, the map
 never claims `is-live`; the still ground remains, the 145-row catalogue is in the DOM, and
@@ -61,23 +62,83 @@ never claims `is-live`; the still ground remains, the 145-row catalogue is in th
 requests before a city was chosen and 21 after the user asked; there is no speculative
 prefetch to suppress.
 
-## Timing (intent-relative, distinct clocks)
+## Timing and cost breakdown (intent-relative, distinct clocks)
 
-`evidence.json`: 20 cold / 10 warm runs; `evidence-proxy.json`: 10 cold / 5 warm. All marks
-are page-relative and the navigation clock is not compared with the intent clock.
+`cost-breakdown.json` is the post-fix 12 cold / 10 warm / 5 reduced / 5 small-viewport run on
+the gzip/Range proxy (stage breakdown). `evidence.json` is the final 20 cold / 10 warm run on
+the same proxy; its totals corroborate the breakdown. The pre-fix ~4.1–4.3 s totals are the
+historical measurements reported in this prototype's first review, before the selected-city
+SSR fix described below.
 
-| profile | intent → handover p75 | intent → useful city p75 | p95 | runs |
-| --- | --- | --- | ---: | --- |
-| dev raw | 3,041 ms | 4,343 ms | 9,566 ms | 20 cold |
-| dev gzip proxy | 2,988 ms | 4,103 ms | 4,346 ms | 10 cold |
-| dev gzip proxy, warm | — | 4,211 ms | 4,405 ms | 5 warm |
+| stage (p75, 12 runs) | ms |
+| --- | ---: |
+| intent → city fragment TTFB (SSR + transfer) | 789 |
+| fragment body download | 10 |
+| fragment parse | 19 |
+| fragment CSS injection | 3 |
+| fragment append | 4 |
+| initWorkspace | 27 |
+| intent → engine script loaded (parallel) | 239 |
+| initWorkspace → map created | 68 |
+| map created → style loaded | 69 |
+| map created → first tile request | 45 |
+| first tile request → first tile data | 170 |
+| first tile data → all tiles loaded | 374 |
+| all tiles → geography painted | 4 |
+| painted → handover (two frames) | 173 |
+| handover → descent start | 1 |
+| descent animation (to city settled) | 1,246 |
+| **intent → handover** | **1,635** |
+| **intent → city settled** | **2,961** |
 
-The city-intent → useful-city target (p75 ≤3.5 s cold, p95 ≤5 s; warm ≤1.5 s) is **not met** on
-this shared software-WebGL box. Handover is around 3 s; the 1.0 s descent then lands at
-~4.1 s. Warm runs do not improve because the city fragment and tiles are still rendered on
-the shared GPU path; the engine is cached. This is reported as measured, not treated as a
-pass. The navigation → entry useful geography was 295 ms to image response end (203 ms TTFB,
-332 ms DOMContentLoaded) in the dev profile.
+Cold total: p50 2,831, p75 2,961, p95 3,020 ms in the 12-run breakdown (max 6,381 in one
+shared-machine outlier); the independent 20-run total is p75 2,641, p95 2,778, min 2,141,
+max 2,887. Both meet the plan's cold 3.5 s p75 / 5 s p95 target on the software lab. Warm:
+p50 2,702, p75 2,742, p95 5,749 in the 12-run breakdown; the 20-run evidence is p75 2,618,
+p95 2,770. Warm still misses 1.5 s. Handover alone is ~1.5 s warm; the 1.25 s descent is then
+paid again.
+
+The earlier profile was intent → handover ~3.0 s and total ~4.1–4.3 s p75, with fragment TTFB
+~2.03 s (curl). The fix is described below.
+
+### What changed: selected-city SSR
+
+The city page used `explorerCities`, which built every card for **all 14 towns** on every
+city request (~283 cards, each with nearby places and POI joins) even though the page needs
+only the selected city's cards and the other cities' names/counts. `cityChoices` now supplies
+the dock's name/count list; `explorerCity` builds one city. Measured directly on the dev
+server: `/explore?city=tulum` TTFB **2.03 s → 0.59 s**; `puerto-morelos` ~1.93 s → 0.07 s.
+The fragment stage in the run moved from ~2.16 s to 0.79 s p75. Cold total moved from 4.34 s
+to 2.64–2.96 s p75 across the two post-fix runs. No visual or interaction change; the dock still lists all 14 destinations.
+
+A→B city switching also benefits because only B is built; a repeat A→B→A still uses the
+in-visit `cityPages` fragment cache. A warm region→city in a fresh document still re-renders
+the selected city and pays the tile load and the 1 s descent, so it remains above 1.5 s.
+
+### Software WebGL vs a real GPU
+
+The renderer is `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))`. The breakdown
+shows the software raster is **not** the dominant term: all tiles → geography painted is
+4 ms p75. The costs are:
+
+- **SSR/fragment** 789 ms and **tile network plus PMTiles decode** 544 ms (request → data →
+  all tiles), plus engine load/parse 239 ms and style/map setup ~140 ms. These are CPU/network
+  costs a GPU does not remove.
+- **Reveal frames** 173 ms (two frames plus the reveal watch) and final compositing are the
+  software-sensitive part. The 800 × 600 run has the same 4 ms paint stage but handover p75
+  drops from 1,635 to 1,321 ms; the difference is tile count/frames/compositing, not the
+  fragment or engine.
+- **Descent** 1,246 ms is the intentional 1,000 ms ease plus move/settle frames, not a
+  loading artefact.
+
+A hardware browser should therefore recover roughly 0.2–0.4 s of compositing/frame time, not
+the ~1.6 s handover or the 1.25 s deliberate descent. It would still not reach warm 1.5 s
+without caching the fragment across documents and/or dropping the opening descent for warm
+returns; neither is a cheap change inside the current signature. That is the measured
+trade-off. A hardware browser would confirm it by running the same marks and comparing
+`all tiles → painted` and `painted → handover` at 1440 and 800 px; if those stay near 4 ms and
+~170 ms, the software claim is weaker. The fragment, engine, tile request/decode and descent
+stages are CPU/network/animation and should not move much.
 
 ## Checks
 

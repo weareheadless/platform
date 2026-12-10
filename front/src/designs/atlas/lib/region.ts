@@ -124,23 +124,33 @@ export function initRegion() {
 			// no storage: the city simply opens at its destination view
 		}
 
+		performance.mark("atlas:fragment-request");
 		const html = fetch(url.toString(), { headers: { accept: "text/html" }, credentials: "same-origin" }).then((response) => {
 			if (!response.ok) throw new Error(`city ${response.status}`);
+			performance.mark("atlas:fragment-response");
 			return response.text();
 		});
 		// Both start now, not after the HTML arrives: the engine and the city fragment are one
 		// intent. `preloadMapEngine` begins the MapLibre download; the workspace call below
 		// reuses that same promise and never creates a second engine.
-		const workspace = import("./workspace") as Promise<WorkspaceModule>;
-		void import("./map-client").then((module) => module.preloadMapEngine()).catch(() => {});
+		const workspace = (import("./workspace") as Promise<WorkspaceModule>).then((module) => {
+			performance.mark("atlas:workspace-module");
+			return module;
+		});
+		void import("./map-client").then((module) => {
+			performance.mark("atlas:map-client-module");
+			return module.preloadMapEngine();
+		}).catch(() => {});
 		try {
 			const [body, module] = await Promise.all([html, workspace]);
+			performance.mark("atlas:fragment-body");
 			if (document.querySelector("[data-workspace]")) return;
 			const page = new DOMParser().parseFromString(body, "text/html");
 			const next = page.querySelector<HTMLElement>("[data-workspace]");
 			if (!next || next.dataset.city !== url.searchParams.get("city")) throw new Error("city fragment is not this city");
 			const nextMap = next.querySelector<HTMLElement>("[data-map]");
 			if (!nextMap) throw new Error("city fragment has no map");
+			performance.mark("atlas:fragment-parsed");
 			// The city page's own stylesheet arrives with its fragment. The opening carries only
 			// the entry CSS; this is the first moment the workspace CSS is needed, so it is
 			// added now rather than paid for by every visitor who never chooses a city.
@@ -151,6 +161,7 @@ export function initRegion() {
 				style.textContent = workspaceStyle.textContent;
 				document.head.append(style);
 			}
+			performance.mark("atlas:fragment-styled");
 			nextMap.dataset.atlasDescent = JSON.stringify({ view: REGION_VIEW });
 			document.title = page.title || document.title;
 			const description = page.querySelector('meta[name="description"]')?.getAttribute("content");
@@ -164,9 +175,11 @@ export function initRegion() {
 			}
 			root.classList.add("is-handover");
 			main.append(next);
+			performance.mark("atlas:fragment-appended");
 			root.inert = true;
 			root.setAttribute("aria-hidden", "true");
 			module.initWorkspace();
+			performance.mark("atlas:fragment-init");
 			const mapLive = new Promise<void>((resolve) => {
 				if (nextMap.dataset.atlasLive === "1") resolve();
 				else nextMap.addEventListener("atlas:map-live", () => resolve(), { once: true });

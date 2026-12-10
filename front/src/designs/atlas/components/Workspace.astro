@@ -10,7 +10,7 @@
 import { localeHref } from "../../router";
 import type { Locale, Listing, Units, Fx, Signal } from "../lib/model";
 import { formatArea, formatDate, formatNumber, formatMoneyHonest, perAreaCurrency, perAreaValue, perSqm, priceView, deliveryText, poiCategorySingular, type MapPoint } from "../lib/model";
-import type { ExplorerCard, ExplorerCity } from "../lib/explorer";
+import type { ExplorerCard, ExplorerCity, CityChoice } from "../lib/explorer";
 import type { Place } from "../lib/data";
 import type { HoodSummary } from "../lib/workspace-state";
 import AtlasMap from "./Map.astro";
@@ -21,7 +21,7 @@ interface Props {
 	units: Units;
 	fx: Fx | null;
 	t: ReturnType<typeof import("../lib/copy").copy>;
-	cities: ExplorerCity[];
+	cities: CityChoice[];
 	city: ExplorerCity;
 	hood: string | null;
 	cards: ExplorerCard[];

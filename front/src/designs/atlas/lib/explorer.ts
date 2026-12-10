@@ -215,6 +215,31 @@ export function regionCityList(bundle: Bundle, locale: Locale): RegionCity[] {
 	});
 }
 
+/** The city chips only need a name, a slug and a count; not every city's cards. */
+export type CityChoice = { slug: string; name: string; count: number };
+
+export function cityChoices(bundle: Bundle): CityChoice[] {
+	return townsWithListings(bundle).map((town) => ({
+		slug: town.slug,
+		name: town.place?.title ?? town.name,
+		count: town.listings.length,
+	}));
+}
+
+/**
+ * One city, fully built. The workspace needs every card and every place of the selected
+ * city; it does not need to build the other thirteen cities' cards on the server just to
+ * offer their names in the dock. That difference is about two seconds on the dev server.
+ */
+export function explorerCity(bundle: Bundle, slug: string, options: { fx: Fx | null; units: Units; locale: Locale }): ExplorerCity | null {
+	const town = townsWithListings(bundle).find((entry) => entry.slug === slug);
+	if (!town) return null;
+	const cards = town.listings.map((listing) => cardOf(bundle, listing, options));
+	const city = cityOf(town.slug, town.name, cards);
+	if (city.cards.length === 0) return null;
+	return city;
+}
+
 export function explorerCities(bundle: Bundle, options: { fx: Fx | null; units: Units; locale: Locale }): ExplorerCity[] {
 	const cities = townsWithListings(bundle).map((town) => {
 		const cards = town.listings.map((listing) => cardOf(bundle, listing, options));

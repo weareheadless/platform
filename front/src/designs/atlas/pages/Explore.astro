@@ -8,12 +8,12 @@
  * a link from the opening descends into it without a page load.
  */
 import Base from "../../../layouts/Base.astro";
-import { bundle, placeOf, poiOf, townsWithListings } from "../lib/data";
+import { bundle, placeOf, poiOf } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { fxOf, mapPoints } from "../lib/model";
 import { localeHref } from "../../router";
-import { explorerCities, regionCityList } from "../lib/explorer";
+import { cityChoices, explorerCity, regionCityList } from "../lib/explorer";
 import { hoodSummaries } from "../lib/workspace-state";
 import Workspace from "../components/Workspace.astro";
 import Region from "../components/Region.astro";
@@ -39,8 +39,8 @@ const citySlug = params.get("city");
 const devParam = params.get("dev");
 const hoodParam = params.get("hood");
 
-const sites = citySlug ? explorerCities(data, { fx, units, locale }) : [];
-const city = citySlug ? (sites.find((entry) => entry.slug === citySlug) ?? null) : null;
+const choices = citySlug ? cityChoices(data) : [];
+const city = citySlug ? explorerCity(data, citySlug, { fx, units, locale }) : null;
 const missingCity = Boolean(citySlug && !city);
 const regionCities = city ? [] : regionCityList(data, locale);
 
@@ -126,7 +126,6 @@ const meta = {
 		: t.workspace.entryLead,
 };
 void siteTagline;
-void townsWithListings;
 ---
 
 <Base title={meta.title} pageTitle={city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
@@ -137,7 +136,7 @@ void townsWithListings;
 			units={units}
 			fx={fx}
 			t={t}
-			cities={sites}
+			cities={choices}
 			city={city}
 			hood={hood}
 			cards={cards}

@@ -90,6 +90,50 @@ const poiSource = (page) =>
 	assert.ok(drawn.labels > 0 && drawn.labels <= 5, `area: at most five place labels (${drawn.labels})`);
 	assert.ok(drawn.prices > 0 && drawn.prices <= 5, `area: at most five price labels (${drawn.prices})`);
 
+	// A price label pushed to the map edge yields its text; its anchor stays. This is the
+	// feature-state path, not a hidden layer: the dot remains and the label is marked edge.
+	const edgeCase = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const canvas = map.getCanvas();
+		const pad = map.getPadding();
+		const feature = map
+			.queryRenderedFeatures({ layers: ["listing-price"] })
+			.find((entry) => {
+				const point = map.project(entry.geometry.coordinates);
+				return point.x > pad.left + 60 && point.x < canvas.clientWidth - pad.right - 60 && point.y > pad.top + 60 && point.y < canvas.clientHeight - pad.bottom - 80;
+			});
+		if (!feature) return null;
+		const point = map.project(feature.geometry.coordinates);
+		const targetX = canvas.clientWidth - pad.right - 18;
+		map.panBy([point.x - targetX, 0], { duration: 0 });
+		return { id: Number(feature.id), slug: feature.properties.slug, from: Math.round(point.x), targetX };
+	});
+	assert.ok(edgeCase, "edge: a price label is available to push to the edge");
+	await page.waitForTimeout(900);
+	const edge = await page.evaluate((id) => {
+		const map = window.__atlasMap.raw;
+		const canvas = map.getCanvas();
+		const pad = map.getPadding();
+		const feature = map.querySourceFeatures("listings").find((entry) => Number(entry.id) === Number(id));
+		const point = feature ? map.project(feature.geometry.coordinates) : null;
+		return {
+			state: map.getFeatureState({ source: "listings", id }),
+			point: point ? { x: Math.round(point.x), y: Math.round(point.y) } : null,
+			dot: map.queryRenderedFeatures({ layers: ["listing-dot"] }).some((entry) => Number(entry.id) === Number(id)),
+			safeRight: canvas.clientWidth - pad.right,
+			cutMargin: 54,
+		};
+	}, edgeCase.id);
+	assert.equal(edge.state.edge, true, "edge: the clipped price label is marked edge");
+	assert.equal(edge.dot, true, "edge: the anchor dot stays rendered while the text yields");
+	assert.ok(edge.point && edge.point.x > edge.safeRight - edge.cutMargin, `edge: the anchor is at the map edge (${edge.point?.x} > ${edge.safeRight - edge.cutMargin})`);
+	await page.screenshot({ path: `${shots}/after-edge-price.jpg`, type: "jpeg", quality: 86 });
+	// Put the area camera back where it was before exercising the edge; the rest of the
+	// journey (place list, selected label, map flight) assumes the area view.
+	await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
+	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving(), null, { timeout: 30000 });
+	await page.waitForTimeout(500);
+
 	// Category toggles are real, with counts and an explicit empty state.
 	await page.locator('[data-category="beach"]').click();
 	await page.waitForTimeout(250);
