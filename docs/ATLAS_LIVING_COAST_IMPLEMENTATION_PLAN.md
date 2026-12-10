@@ -5,6 +5,20 @@
 > It supersedes this document's conflicting remaining-work recommendations and adds
 > explicit useful-map performance, interaction, visual and release validation gates.
 > The state references below are historical; verify the checkout before relying on them.
+>
+> **Latest design direction:** read the primary plan's opening “living atlas,
+> resource-first” brief. Start with lightweight full-screen regional geography; select a
+> city to trigger map downloads and a continuous descent, then progressively reveal
+> neighbourhood, listings, POIs and expanded detail. Permanent translucent columns are
+> not the target. Entry deferral and handover must be proven in the first local prototype.
+> Coding-AI draft: [prompts/atlas-living-atlas-prototype.md](prompts/atlas-living-atlas-prototype.md).
+>
+> **Visual gate reopened:** the user rejected the subsequent art-only result (“I can
+> barely see a difference”). Read the revision checkpoint at the top of the primary plan
+> before assigning a coding AI. The canvas already spans the workspace and its panels
+> already have alpha; the missing outcome is a visibly immersive composition, not those
+> implementation details or another palette pass. Plates are not the next step. The
+> current task is documentation only; implementation needs a separate instruction.
 
 ## 1. Assignment: restore immersion without losing speed
 

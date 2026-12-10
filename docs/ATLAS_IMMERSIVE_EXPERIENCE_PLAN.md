@@ -1,5 +1,308 @@
 # Atlas immersive neighbourhood experience — coding-agent implementation and validation plan
 
+## Current design brief — living atlas, resource-first
+
+This is the latest direction and supersedes conflicting composition, opening-camera,
+loading-order and phase recommendations below. **Documentation and draft only:** no
+implementation, delegation, publishing, integration provisioning or spending is authorized.
+The earlier drift audit remains relevant; its compact-rail proposal is not a fixed layout.
+
+The user's ideal:
+
+> entry screen is the map from far away ... leave time for the maps to load in the
+> background ... select a city ... zoom from space down to the neighborhood with the 3d
+> elements giving this satellite zoom in effect.
+>
+> full width map with no data to the most detailed intel ... hierarchy tree of information
+>
+> being smart about resources is key ... effects ... allow some delay before downloading maps
+
+**Thesis: not a workspace containing a map, but a map that progressively becomes an
+information-rich experience.** Begin with geography and almost no information chrome.
+Reveal city, neighbourhood, home, places and contextual news through deliberate depth,
+camera continuity and progressive disclosure. Do not begin with the existing two walls
+of catalogue and record. Preserve their useful capabilities, not their permanent presence.
+
+### A. Proposed visual journey
+
+1. **Arrival / region:** viewport-filling, far-away view of the covered coast, city names,
+   one concise invitation and accessible city selection. Small brand/navigation controls;
+   no automatically selected home, listing columns, prices or news panel. “From space”
+   describes perceived distance and descent, not a requirement for a globe, satellite
+   photography, terrain or a second rendering engine. Existing data is regional: do not
+   fly across unsupported world geography or invent global coverage.
+2. **City approach:** selection responds immediately. Coastline approaches, settlement
+   and streets resolve, pitch increases gradually, neighbourhood names become available.
+   Treat this as the signature continuous descent, not an unrelated fade to a dashboard.
+   Default arrival is a useful city/neighbourhood overview; do not choose an arbitrary
+   neighbourhood or home. An explicit neighbourhood choice can continue the approach.
+3. **Neighbourhood exploration:** streets and building volumes are legible at rest.
+   Reveal actual listings and a ranked, collision-aware subset of POIs. A compact scope
+   summary and category controls appear only now. Give one subject visual prominence;
+   quieter anchors offer further discovery. Moving the map exposes relevant existing
+   information, never fabricated activity or guaranteed results in empty areas.
+4. **Home / place preview:** a small anchored preview provides photo, price and key facts,
+   or place name/category. The selected ground anchor stays visible. Detail can expand
+   into a larger editorial reading surface without replacing or recreating the map.
+   Collapse restores the previous framing and reading position.
+5. **Deeper intelligence:** extended listing facts, comparison, local places and relevant
+   news are discoverable on demand. “What's happening here” uses the available feed only
+   after its adapter, freshness, geographic relevance and attribution are verified.
+   Pin only genuinely geolocated stories; area-level news belongs in the area reading
+   layer. Missing/unavailable feed gets an honest empty/error state, never sample news.
+   No new feed integration or acquisition is part of this prototype.
+6. **Return:** a small region → city → neighbourhood location trail provides explicit
+   outward navigation. Returning removes irrelevant detail rather than accumulating
+   permanent panels. Preserve selection where appropriate, manual-camera state, history,
+   filters, comparison and existing deep links.
+
+Information increases with depth, but equal-weight clutter must not. Reuse the current
+warm atlas palette and typography; the signature is the spatial descent, not glass cards.
+Ground the 2.5D model in existing licensed footprints/ground, with estimated heights
+disclosed. No imagery tracing, new imagery pipeline, decorative particles or idle orbit.
+
+**Phone:** arrival and map exploration can fill the available viewport. Selected content
+opens in one explicit, closeable sheet with clear collapsed/expanded states. Reading
+inside it never also drives the camera. Preserve stable layout, accessible list access
+and scroll position; no two competing scroll regions or undiscoverable handle-only action.
+“Full screen” means a viewport-filling composition, not a requirement to use Fullscreen API.
+
+### B. Camera and scroll choreography
+
+- Camera is part of the information hierarchy. City selection descends; neighbourhood
+  selection approaches; nearby-home selection makes only a small, purposeful move.
+  Depth must remain convincing after motion stops.
+- Prototype a single optional scroll-led neighbourhood sequence using the existing
+  committed-selection logic: reading the next place/home advances to its viewpoint.
+  Do not attach camera updates to every wheel delta, hijack page scrolling, or force a
+  linear tour. Map/list clicks and accessible next/previous controls remain equivalent.
+- Scrolling expanded listing/news content is reading, not navigation. Manual map movement
+  suspends passive following until explicit selection/recenter. Pointer/touch interrupts
+  the approach immediately; Back does not replay the opening.
+- Tune a region-to-city approach initially around 900–1600 ms, only if frame and latency
+  evidence supports it. This replaces the ordinary ≤900 ms scope-move limit **only for
+  the optional opening descent**. Near-home moves retain the existing fast budget.
+  No minimum intro duration, artificial hold, compulsory animation or completion gate.
+  Reduced motion goes directly to the relevant view and never waits for an effect.
+
+### C. Resource strategy — cheap geography first, expensive map on intent
+
+**Default policy:** render the region as a lightweight, licensed static/vector overview;
+defer the interactive map engine and detailed map sources until explicit city selection.
+This gives the opening a useful purpose while avoiding downloads for visitors who leave.
+Do not preload every city in the name of “background loading.”
+
+The opening overview must be real geography. Inspect existing assets first. If none fit,
+the local prototype may produce one small, provenance-documented regional overview from
+existing licensed data, with a plain labelled fallback. This is the minimum entry artifact,
+not authorization to regenerate the town-plate fleet. Use semantic links/buttons over it.
+No extra JS animation library, globe, video intro, new font, weather request or 3D engine.
+
+Staged ownership:
+
+- **Before city intent:** server-rendered overview, accessible city choices and minimal
+  controller. No map-engine import/worker, archive metadata/ranges, live tiles, detailed
+  multi-city POIs or news fetch. Audit modulepreload, existing auto-boot and CSS/image
+  preloads; a delayed constructor alone does not prove deferred downloads. Existing SSR
+  catalogue must remain usable without JS, but remove avoidable duplicate serialization.
+- **On city selection:** immediately show selected name/state and retain useful geography.
+  Start one shared map-engine import and the selected scope's minimum required data in
+  parallel. Repeated choices reuse the engine and coalesce destination work. Once created,
+  retain one map across all cities; do not pay initialization again.
+- **First useful live view:** load only the chosen city's visible ground/context sources.
+  Delay expensive building, POI and news sources until the selected scale/reading layer
+  needs them. Inspect the renderer before promising tile-level control: opacity zero or
+  layer visibility is not proof of zero source traffic. Defer source registration/loaders
+  where necessary, and demonstrate the actual waterfall.
+- **Neighbourhood/detail:** request current viewport/area geometry and data, then fetch
+  expanded-record images/news on demand. Use responsive images and bounded lazy loading.
+  At most one evidenced next-scope prefetch after current content is useful and the
+  browser is idle; none on Save-Data/reduced-data where detectable. Never crawl a fleet.
+
+**Useful transition tricks, in priority order:**
+
+1. A short transform of the already decoded overview gives immediate approach feedback
+   while destination work starts. Keep it brief: do not magnify a regional raster into
+   fake street detail or imply that the still is an interactive/live home camera.
+2. Match overview/live coastline, orientation and framing at a supported handover view.
+   Crossfade only after the current target's useful geography is actually painted; then
+   continue the same perceived descent in the one live map. Validate alignment; if it
+   cannot be matched, use a restrained explicit handover rather than a false seamless claim.
+3. Reveal real labels and volume layers as their scale/data become useful. This both
+   creates depth and stages work; it must not postpone already-ready interactions.
+4. If genuinely late, settle on the truthful overview with a small “Preparing map” state,
+   accessible city/content navigation and retry. Do not loop a zoom, add a fake progress
+   bar, cover a blank canvas with fog, or force the reveal when a timer expires.
+
+Prefer transforms/opacity on a single small surface over full-screen blur, shader noise
+or elaborate masks. Check compositing memory on phones. Motion stops when settled or
+backgrounded; no permanent requestAnimationFrame. A cheap transition can use real loading
+time; it cannot reduce network latency or justify making ready content wait.
+
+### D. Progressive discovery without runaway downloads
+
+During a pan, move existing anchors with the map; do not query on every camera frame.
+On settled movement, update the ranked visible subset from loaded data first. Fetch only
+if coverage is genuinely missing, keyed by scope/coverage/data version, with deduplication,
+bounded caches, cancellation and stale-response rejection. Small pans within loaded
+coverage issue no extra application-data request; renderer tile traffic is reported
+separately. News refresh is scope-based, not tied to every drag. Preserve selected/focused
+items and map-label stability. Present subset counts and an accessible route to all results.
+
+### E. Resource and design acceptance — mandatory in the first slice
+
+Loading strategy is part of the prototype, not work postponed until art is approved.
+Retain the existing lab profile and budgets below with these explicit clock definitions:
+
+- Region-entry useful geography p75 ≤2 s from navigation; entry overview ≤180 KB mobile /
+  ≤300 KB desktop. Entry does not download the map engine or any live-map source before
+  city selection, even after 30 s idle. Report full entry HTML/CSS/JS/image bytes separately.
+- Mark `atlas:city-intent`, `atlas:engine-start`, `atlas:overview-transition-start` and
+  `atlas:handover` alongside existing useful/target/settled marks, per navigation revision.
+  Feedback ≤100 ms from intent. Cold city-intent → useful interactive city p75 ≤3.5 s,
+  p95 ≤5 s across at least 20 runs; warm intent → useful city p75 ≤1.5 s across 10.
+  Include engine download/initialization, data, handover and any animation delay.
+- The previous navigation → useful-map budget still applies to direct city/area/home
+  links, which immediately start their needed map path and bypass the region intro.
+  Report navigation → entry, intent → city and navigation → target separately; never
+  compare an intent-relative result with a navigation-relative baseline as an improvement.
+- Apply the ≤1.2 MB cold map/font/still/initial-data and ≤45 map-request budgets to both
+  initial deep links and entry-through-first-city flows, counting the overview and engine
+  once and not resetting transferred bytes at the click. Report engine separately.
+- Compare immediate city choice, 30 s no-choice, deep link, warm return, rapid A→B→C,
+  Save-Data, reduced motion, failed/10 s delayed sources and manual pan interruption.
+  Prove no unused-city geometry, speculative news or full PMTiles archive download.
+  Verify partial-content/range behavior in a production-equivalent serving environment.
+- Show a recorded entry → descent → neighbourhood → preview → expanded detail → back
+  journey on desktop/phone, plus settled states and pan-to-new-information. Passing
+  tests or a beautiful loading animation cannot replace useful settled geography.
+
+These are provisional product budgets to test, not measured promises. If engine/source
+constraints defeat staging, report the measured trade-off before adding infrastructure
+or silently loosening targets. No tenant-specific resource flag or rollout list.
+
+Draft implementing prompt: [prompts/atlas-living-atlas-prototype.md](prompts/atlas-living-atlas-prototype.md).
+
+## Revision checkpoint — immersion not delivered
+
+**Current assignment: planning/handoff only.** The user explicitly stopped implementation:
+“you're not supposed to do it, look at the plan, look at where we drifted, update the plan
+so we can ask a coding AI.” Do not interpret this document update as a request to execute it.
+A coding AI may implement only when separately asked. No deployment is authorized by this
+revision.
+
+The user's verdict on the delivered art pass:
+
+> was that your immersive plan? I can barely see a difference
+
+This verdict reopens the **visual gate**, not the already working journey. The requested
+outcome is still the full-screen, content-first architectural-map experience, smooth and
+fast. A palette adjustment is not that outcome.
+
+### Where execution drifted
+
+1. The vertical slice established city → area → home → place behavior. The user approved
+   that interaction base with “Yes — make it immersive next.” That was approval to pursue
+   immersion, **not proof that immersion was already delivered**.
+2. Work then jumped to broad art completion: ground greens, canopy, road casings, wall
+   grading and lighting. It left the dominant composition and the browsing experience
+   substantially unchanged.
+3. Passing 13 immersive and 9 workspace checks became the headline proof, although those
+   checks prove functional contracts, not that the experience looks or feels immersive.
+4. Art experiments were published to the test site before a convincing local visual
+   comparison was accepted. The phase-1 visual gate should have blocked that sequence.
+5. Town plates were announced as next. Matching stills are downstream of an accepted
+   composition; regenerating them now would lock in a rejected visual result.
+
+Do not respond by adding more information panels, more canopy, stronger exaggeration, or
+another small opacity change and calling the plan complete.
+
+### Actual starting point — inspect, do not rebuild
+
+Recorded checkout: `/home/admin/hp-atlas-living`, branch `design/atlas-living`.
+Recorded test release: engine `2ec18d13a7ed`, front `a8f68a7fc366`. These are reference
+identifiers, not a substitute for reading current git status and live state.
+
+- Journey and state: one map, city/area fragment swaps, area dossier, home record, POIs,
+  category toggles, comparison, manual interrupt/recenter, EN/ES and phone sheet exist.
+- Shared links boot into the named scope (`23ef260`): an area link opens its dossier;
+  an explicit home link opens the home. Preserve this.
+- The canvas **already spans the workspace behind the panels**. In `design-workspace.css`,
+  `.cw__stage` spans all grid columns; the rail and record overlay it. Do not claim a new
+  full-width canvas as the missing deliverable.
+- Current side surfaces have alpha 0.88 (dark rail) and 0.93 (paper record), plus edge
+  gradients. They technically transmit the map but still read as two full-height walls.
+  The main reading area still looks like a boxed central map.
+- Desktop home framing already reaches z16 / pitch 50; city z12.4 / pitch 44. Area fit
+  varies with data and safe area. Do not promise immersion by merely restoring these
+  existing numbers or replaying the existing ease.
+- Map-art commits `30912cd` and `ae3425b` added canopy/vegetation overlays, path/casing
+  treatment, wall grading, outline and light 0.56, with vegetation faded at city zoom.
+  They are baseline work, **not a visually accepted design**. Keep, reduce or remove
+  optional treatments based on the next prototype; do not rerun the stale art brief.
+- WorldCover classified ground and OSM/Overture footprints predate that art pass. Preserve
+  their provenance and coverage. Do not replace classified ground with invented greenery.
+- Pre-rendered town plates still have older styling. Leave them alone for this prototype.
+- Six local scripts passed in the art handoff; 13 immersive checks passed on the final
+  test release. Workspace's 9 live checks passed before the final vegetation fade.
+  None of this is evidence of visual approval or representative-device performance.
+- The old homepage's phone-neighbour failure was reproduced on the previous front too.
+  Track separately; do not spend the immersion prototype fixing unrelated reading routes.
+
+Evidence to inspect: `docs/evidence/immersive-art-pass/{before-*,after-*,notes.md}`,
+`docs/IMMERSIVE_PHASE1_NOTES.md`, and the two implementation plans. Existing screenshots
+are reference material, not a fresh matched benchmark.
+
+### Next coding-AI outcome — a visibly different local prototype
+
+Keep the approved journey, but revisit **composition, content prominence and settled
+perspective together**. The map must feel like the place being explored, not an illustration
+between an index and a dossier.
+
+1. Capture the current reference and identify why it reads as three columns. Verify the
+   existing canvas, panel rectangles, opacity layers, actual map exposure and camera
+   targets before deciding what to change.
+2. Build one coherent local desktop/phone prototype, not a collection of subtle map
+   variants. On desktop, make the geography visibly continuous and dominant: minimal
+   entry chrome, progressive context, secondary on-demand detail, deliberate negative space
+   and tinted surfaces through which place remains perceptible. Reconsider panel height,
+   persistence and information density rather than relying on alpha alone.
+3. Use the existing data, controller and single map. Give city arrival, area approach and
+   settled home distinct, useful spatial roles. The settled home must show legible
+   streets and volumes; do not manufacture immersion with a dramatic transient flyover.
+   Close-home moves remain short; scope changes provide context; manual interruption
+   and reduced motion remain first-class.
+4. Phone must show a considered map-and-reading composition, not transparent desktop
+   walls squeezed into a band. Preserve stable band/list access, one closeable sheet,
+   readable facts and touch targets. Do not add a fullscreen mode unless it is necessary
+   to the proposed composition and has an explicit return preserving reading position.
+5. Tune from matched images **and an actual journey recording**. If a viewer must inspect
+   road edges or palette values to find the difference, the visual gate has failed.
+   This does not mean making the map noisy: the change must come from spatial composition,
+   hierarchy and useful depth, not gratuitous decoration.
+6. Run functional regressions and the matched performance gates below, then stop for user
+   visual review. Deliver the local preview address, before/after captures, a short
+   city → area → home → nearby-home → place → back recording, measured costs and explicit
+   unverified gates. Do not publish, regenerate town plates or continue broad art tuning.
+
+The coding AI owns implementation choices inside these constraints; it must explain how
+its proposed composition addresses the rejected result. Do not prescribe an untested new
+opacity or pitch as if it were the design solution.
+
+### Gate reset and order
+
+- **Existing behavior:** preserve and regression-test; do not restart Phases 0–2 from zero.
+- **Next:** refresh the baseline evidence, then reopen Phase 1 for the composition/depth
+  prototype above. Visual review is required again.
+- **In the first prototype:** prove entry deferral, selected-city staging and still/live
+  handover alongside the visual journey; loading is not a downstream polish phase.
+- **Only after explicit visual acceptance:** close remaining interaction/fault-injection
+  gaps, then fleet-wide matching plates and optional art completion.
+- **Release:** separate publication authority and checks against the exact built artifact.
+
+This checkpoint supersedes conflicting progress labels, queued “plates next” instructions,
+old art-pass prompts and the execution order of historical notes below.
+
 ## 1. Assignment and authority
 
 Turn the existing Atlas workspace into a useful, immersive 2.5D neighbourhood explorer.
@@ -95,18 +398,22 @@ disclosed. Never market either as a measured digital twin.
 
 ### 3.1 Composition
 
-The map fills the workspace behind the editorial UI. Desktop: compact context/selection
-rail on the left, detail panel on demand on the right; the geography remains the visual
-center. Keep the existing shell and use the measured uncovered map rectangle.
+The map is the viewport-filling primary surface. Region entry has city choices but no
+persistent catalogue/record columns. City/area scope reveals compact context and selected
+content reveals on-demand detail. Preserve shell capabilities, not the old panel geometry.
+Use the measured uncovered rectangle whenever content overlays the live map.
+
+The existing canvas already does this technically. Acceptance is perceptual too: it must
+not still look like three adjacent opaque regions. Rework the panels' persistence, density,
+extent and hierarchy where needed; transparency alone is not the implementation.
 
 At 1440 px width, target at least 55% unobscured workspace width; at 1024 px, at least 50%.
 If the content cannot meet that, collapse one panel into a drawer rather than shrink the
 map further. Insets are measured from actual panels, not guessed viewport constants.
 
-Phone: a stable map band above a readable sheet. Keep the current scroll handoff until
-validated; no simultaneous competing page and sheet scroll. A deliberate “Explore map”
-control may expand the map, with a visible return control and preserved sheet position.
-Do not depend on dragging an undiscoverable sheet handle.
+Phone: viewport-filling entry/exploration and one closeable content sheet as described in
+the current brief. Preserve stable reading/map access and position when changing sheet
+state; no competing page/sheet scroll or handle-only interaction.
 
 Warm off-white surfaces, charcoal/dark teal ink, restrained coral selection, muted greens,
 clay/chalk volumes. Reuse current fonts initially. If a display face is essential, use one
@@ -166,9 +473,9 @@ decides navigation. Do not introduce a second map, router, animation loop or glo
 Conceptual state (adapt to current types; not a demand for this exact schema):
 
 ```ts
-type Scope = "city" | "neighbourhood" | "home";
+type Scope = "region" | "city" | "neighbourhood" | "home";
 type ExplorerState = {
-  city: string;
+  city: string | null;
   neighbourhood: string | null;
   home: string | null;
   scope: Scope;
@@ -181,6 +488,8 @@ type ExplorerState = {
 
 Transitions and acceptance:
 
+- Region has no committed city/home. Inspect how bare-route defaults are currently
+  serialized before changing them; documented explicit city/area/home links bypass entry.
 - City select clears incompatible area/home/POI, retains appropriate preferences.
 - Area select clears incompatible home/POI and frames that area.
 - Home select preserves its area; absent area remains null rather than guessed.
@@ -229,6 +538,8 @@ Use measured safe-area fitting, not a fixed zoom for every town. Initial tuning 
 These ranges are artistic starting points, not truth or acceptance substitutes.
 Use a consistent bearing initially; avoid gratuitous spins. Camera travel 350–700 ms;
 allow up to 900 ms only for an approved city-to-area approach.
+The optional region-to-city descent has its separate 900–1600 ms initial tuning range
+in the current brief; do not apply that longer duration to routine browsing.
 
 On each new command: cancel old ease, apply changed padding only, calculate target,
 start at most one transition. Reduced motion uses immediate camera state, no overshoot.
@@ -329,6 +640,8 @@ runs. Controlled mobile profile: 390×844, DPR 2, 10 Mbps down, 2 Mbps up, 80 ms
 - Useful still: p75 ≤2.0 s from navigation.
 - Useful interactive map: p75 ≤3.5 s; p95 ≤5.0 s over at least 20 cold runs.
 - Warm revisits: useful map p75 ≤1.5 s over at least 10 runs.
+- For deferred region entry, use the explicit entry/intent/deep-link clocks and combined
+  byte accounting in the current brief. User thinking time is not map-loading time.
 - Selection feedback: ≤100 ms; no network dependency to highlight a loaded result.
 - Cached selection camera: settles ≤900 ms including scheduling.
 - Uncached POI detail: show pending feedback immediately; no blocked camera or scroll.
@@ -372,15 +685,23 @@ until the agent can explain the current critical path and neighbourhood data lim
 
 ### Phase 1 — visual vertical slice
 
-Build city → one representative neighbourhood → one home → one POI in the existing
-workspace, desktop and phone. Real data, same state owner, one map. Include first-load
-still and marker hierarchy. A representative location is a fixture, not a tenant branch.
+**Reopened after the user's rejection of the art pass.** Apply the revision checkpoint at
+the top of this document. The existing journey is the base, not work to rebuild.
+
+Build region entry → city descent → one representative neighbourhood → one home → one
+POI → expanded detail and return in the existing workspace, desktop and phone. Include
+pan-based discovery, the optional scroll-selection experiment, and contextual news only
+where the existing adapter supports it. Real data, same state owner, one map. Prove
+intent-gated map downloads and truthful still/live handover now, not in Phase 3.
+A representative location is a fixture, not a tenant branch.
 
 Deliver screenshots at each state and a short interaction recording; compare with baseline
 at identical size, camera and data. Include dense and sparse subareas.
 
 Gate: user visual review of the working slice before broad art tuning or full expansion.
 Do not equate passing selectors with approval of immersion.
+The earlier approval of the journey did not accept the later art-only result. Matching
+plates and further art completion remain blocked on this renewed gate.
 
 ### Phase 2 — complete interaction model
 
@@ -390,11 +711,12 @@ list equivalents and phone expansion/return if approved in Phase 1.
 
 Gate: deterministic transition tests, race/failure cases and existing regressions pass.
 
-### Phase 3 — loading and plates
+### Phase 3 — loading hardening and matching town plates
 
-Share appropriate map/plate styling; regenerate versioned stills, including the accepted
-town-plate refresh. Add responsive delivery and honest ready states. Fix critical-path
-requests based on evidence. Validate a deliberately stalled raster and failed tiles.
+Harden the loading/ready states already proven in Phase 1; share appropriate map/plate
+styling and regenerate accepted versioned town stills. No postponing entry resource
+deferral or basic handover until this phase. Fix remaining critical-path requests from
+evidence and validate stalled raster/failed tiles.
 
 Gate: useful still/map targets met in a built environment, no empty reveal, no mismatched
 plate jump. If serving changes are needed, stop at a bounded proposal; dispatcher changes
@@ -431,6 +753,10 @@ Add meaningful tests for new pure state/geometry/ranking behavior:
 8. Distance/price aggregation excludes invalid values and exposes missing samples.
 9. Label inclusion is deterministic; selected label wins and prices are not clipped.
 10. Reduced motion has no flight/ripple; no-WebGL/no-JS preserve catalogue usefulness.
+11. Region entry has no engine/worker/live-tile requests during 30 s idle; explicit city
+    choice starts only destination work; direct links bypass the intro.
+12. Expanded-detail scroll never moves the camera; stale pan/news responses cannot
+    replace current content; no application-data requery inside loaded coverage.
 
 Exercise actual browser clicks/taps, not only dispatchEvent or internal helper calls.
 Assert content, URL, marker and camera agree after settling.
@@ -521,12 +847,8 @@ hold; and deployment, if authorized, has equivalent evidence.
 
 ## 11. Copyable instruction for the implementing AI
 
-> Read AGENTS.md and docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md. Implement the immersive Atlas
-> neighbourhood journey in the existing workspace, retaining one map and the existing
-> controller contracts. Start with Phase 0 evidence, then deliver the Phase 1 desktop/phone
-> vertical slice for visual review. Do not continue broad visual implementation past that
-> gate without approval. Prioritise useful first pixels, honest readiness, cancellation
-> and frame pacing over added detail. Preserve EN/ES, accessibility, history and fallbacks.
-> Use real data; never invent boundaries, walking times or property facts. Document what
-> you ran and what you observed. This instruction authorizes local implementation and
-> validation, not publication, integration provisioning or platform-wide changes.
+Use the following only when separately instructing a coding AI to implement:
+
+The standalone draft at `docs/prompts/atlas-living-atlas-prototype.md` is the copyable
+assignment. It starts with the current living-atlas brief, not the historical art pass.
+Sending or executing it requires a separate implementation instruction from the user.
