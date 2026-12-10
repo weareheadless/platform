@@ -42,26 +42,37 @@ const film = async (name, action = null) => {
 	await page.waitForFunction(() => performance.getEntriesByType("mark").some((m) => m.name === "atlas:descent-start"), null, { timeout: 180000 });
 	const start = Date.now();
 	const frames = [];
-	let acted = false;
-	for (let i = 0; i < 40; i += 1) {
-		await page.waitForTimeout(300);
-		const elapsed = Date.now() - start;
-		if (action && !acted && elapsed >= action.at) {
+	// The action is scheduled on the film's own clock, not between screenshots: a screenshot
+	// takes seconds on a loaded box, so "the next frame after 4.7 s" can be the landing already.
+	const act = action
+		? (async () => {
+			await page.waitForFunction(
+				(at) => {
+					const mark = performance.getEntriesByName("atlas:descent-start")[0];
+					return Boolean(mark) && performance.now() - mark.startTime >= at;
+				},
+				action.at,
+				{ timeout: 90000 },
+			);
 			if (action.kind === "hood") {
 				await page.locator('.cw__hood[href*="hood=aldea"]').first().click();
 				await page.waitForFunction(() => document.querySelector(".cw")?.dataset.hood === "aldea zama", null, { timeout: 30000 });
 			} else if (action.kind === "wheel") {
-				await page.mouse.move(1000, 800);
+				await page.mouse.move(700, 500);
 				await page.mouse.wheel(0, 240);
 			}
-			acted = true;
-		}
+		})()
+		: Promise.resolve();
+	for (let i = 0; i < 40; i += 1) {
+		await page.waitForTimeout(300);
+		const elapsed = Date.now() - start;
 		const state = await camera(page);
 		const file = `${name}-${String(i).padStart(2, "0")}.png`;
 		await page.screenshot({ path: `${out}/${file}` });
 		frames.push({ frame: i, elapsed: Date.now() - start, file, ...state, hood: await page.locator(".cw").getAttribute("data-hood") });
 		if (state.map && !state.descending && elapsed > 10500) break;
 	}
+	await act;
 	const summary = {
 		name,
 		frames,
@@ -76,8 +87,8 @@ const film = async (name, action = null) => {
 };
 
 const noChoice = await film("no-choice");
-const hood = await film("hood-midflight", { kind: "hood", at: 4700 });
-const wheel = await film("wheel-midflight", { kind: "wheel", at: 4700 });
+const hood = await film("hood-midflight", { kind: "hood", at: 3600 });
+const wheel = await film("wheel-midflight", { kind: "wheel", at: 3600 });
 const reducedContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
 const reduced = await reducedContext.newPage();
 await reduced.goto(`${base}/explore`, { waitUntil: "domcontentloaded", timeout: 120000 });

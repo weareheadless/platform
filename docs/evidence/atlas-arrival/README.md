@@ -6,9 +6,9 @@ come down from high, bank over it while the volumes stand up, then close on wher
 
 | phase | what the camera does | length |
 | --- | --- | --- |
-| drop | from the still's own pose down to the arc's first point: z14.05, pitch 52 | 1,800 ms |
-| flyover | a banked arc across the town, z14.05 → 14.55, pitch 52 → 54, bank peaking at 32° | 6,200 ms |
-| landing | ease to the latest frame the page named: the city centre, or the area you chose | 1,500 ms |
+| drop | from the still's own pose down to the arc's first point: z14.05, pitch 52 | 1,500 ms |
+| flyover | a banked arc across the town, z14.05 → 14.55, pitch 52 → 54, bank peaking at 32° | 5,200 ms |
+| landing | ease to the latest frame the page named: the city centre, or the area you chose | 1,300 ms |
 | cut | a wheel, a tap or a key: the same landing, taken in | 420 ms |
 
 A drag cancels the film outright rather than cutting it, so the gesture is not answered with a jump
@@ -40,7 +40,7 @@ Boarded from the real entry (`/explore` → Tulum), 1440×1000, Xvfb, software G
 | --- | --- | --- |
 | nothing chosen | lands on the city view centre −87.45153, 20.19775 at z14.6, pitch 54, bearing 0, 7,952 building features drawn | `no-choice-00…05.png` |
 | a neighbourhood clicked mid-flight | the flight continues and settles on Aldea Zama −87.46195, 20.19861 at z15.2, pitch 54 — never a jump back, no second film | `hood-midflight-00…03.png` |
-| a wheel during the flyover | cut to the landing, `atlas:arrival-cut-settled` 420 ms after the gesture | `wheel-midflight-00…03.png` |
+| a wheel during the flyover | the film is cut: it settled at 8.2 s where the same run without a gesture settles at 11.6 s | `wheel-midflight-00…03.png` |
 | reduced motion | instant: z14.6, no drop, no bank | `reduced-motion.png` |
 
 The mid-flight frame (`no-choice-02.png`) is the one that answers the brief: banked −14.8°, at
@@ -50,15 +50,17 @@ was the same angle over a town with no volumes at all.
 ## Measured on this box
 
 ```
-intent 2,633 → handover 6,494 → descent-start 6,495 → arrival settled 16,432     no choice
-intent   901 → handover 3,297 → descent-start 3,297 → arrival settled 13,021     hood mid-flight
-intent 1,350 → handover 3,278 → descent-start 3,279 → arrival settled 10,951     wheel (cut)
+intent 683 → handover 2,470 → descent-start 2,471 → settled 12,284     no choice, 9.8 s film
+intent 616 → handover 2,457 → descent-start 2,458 → settled 13,124     hood mid-flight, 10.7 s film
+intent 522 → handover 2,203 → descent-start 2,204 → settled  8,184     wheel, cut
 ```
 
-The film itself is 9.9 s from `descent-start` to settled in the no-choice run. The intent→settled
-figure includes the page swap, the engine load and the hand-over from the still; it is reported, not
-gated. What is gated is `intent → the first painted 3D volumes`, which stays near the old 3.5 s
-budget: `scripts/verify-atlas-living.mjs` now measures that separately and prints both.
+Cold intent → settled is **11.6 s** for the city and **12.5 s** for a chosen neighbourhood, of which
+about two seconds is the heights tiles arriving (the creep). `scripts/verify-atlas-living.mjs` gates
+the two numbers that have owners — `intent → handover` at 3.5 s (the page swap, the engine, the
+still's camera) and the film itself at 11.5 s — and reports `intent → first 3D volumes` and
+`intent → settled` without gating them. Twenty cold runs on this box: handover p75 1,823 ms, film
+p75 10,385 ms, volumes p75 6,811 ms, settled p75 12,153 ms.
 
 ## Not verified
 

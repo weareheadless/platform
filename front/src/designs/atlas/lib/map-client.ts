@@ -1784,12 +1784,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// a high drop onto the town, a banked flyover while the reader may pick a neighbourhood,
 	// and a landing that bends wherever the reader pointed it. A gesture cuts straight to the
 	// landing; a neighbourhood chosen during the flyover only changes where the arc ends.
-	const ARRIVAL_DROP = 1800;
-	const ARRIVAL_FLY = 6200;
-	const ARRIVAL_LAND = 1500;
+	const ARRIVAL_DROP = 1500;
+	const ARRIVAL_FLY = 5200;
+	const ARRIVAL_LAND = 1300;
 	const ARRIVAL_CUT = 420;
 	/** The longest the descent will wait for the volumes before flying over a flat town. */
-	const ARRIVAL_WAIT = 8000;
+	const ARRIVAL_WAIT = 8500;
 	const easeInOut = (t: number) => t * t * (3 - 2 * t);
 	const easeOut = (t: number) => 1 - Math.pow(1 - t, 2);
 	const lerpPose = (a: any, b: any, t: number) => ({
@@ -1878,9 +1878,25 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const t0 = performance.now();
 		let last = currentPose();
 		const settle = (pose: any, duration: number) => {
+			// A neighbourhood chosen while the landing is already under way cannot bend it any
+			// more; it is applied after, as the frame it is, so the reader is never left on the
+			// city frame they did not ask for.
+			const used = descentFrame;
+			const after = () => {
+				const late = descentFrame;
+				finish();
+				if (late && late !== used) {
+					const next = poseOf(late);
+					if (next) {
+						const ms = reduced ? 0 : Number(late.duration ?? 760);
+						if (ms === 0) map.jumpTo({ ...next, bearing: 0 });
+						else map.easeTo({ ...next, bearing: 0, duration: ms, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
+					}
+				}
+			};
 			if (duration <= 0) {
 				map.jumpTo({ ...pose, bearing: 0 });
-				return finish();
+				return after();
 			}
 			const began = performance.now();
 			const fromPose = currentPose();
@@ -1890,7 +1906,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				const p = lerpPose(fromPose, pose, easeOut(t));
 				map.jumpTo(p);
 				if (t < 1) requestAnimationFrame(step);
-				else finish();
+				else after();
 			};
 			requestAnimationFrame(step);
 		};
@@ -1911,12 +1927,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// the air). A drop that keeps descending while the tiles arrive is not a freeze.
 		let ready = false;
 		let nextCheck = 0;
-		// The heights source begins at z14, so "are the volumes there" is a question about its
-		// tiles, never about rendered features: at the drop's zoom the buildings layer is
-		// correctly drawing nothing and a feature query would say "not ready" forever.
+		// Rendered features, not `isSourceLoaded`: a source that has not been asked for a tile
+		// yet reports itself loaded, so the film would fly before anything had arrived. The
+		// flight is at z14 and up, where the buildings layer draws, so a rendered query is the
+		// honest "the volumes are on the ground" test.
 		const volumesUp = () => {
-			if (!map.getSource("heights")) return true;
-			return map.isSourceLoaded("heights");
+			if (!map.getLayer("buildings")) return true;
+			return map.queryRenderedFeatures({ layers: ["buildings"] }).length > 0;
 		};
 		let flying = false;
 		let flyAt = 0;
