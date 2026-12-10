@@ -21,9 +21,12 @@ import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL
 import { readProfile, createProfile, saveProfile } from "./profile";
 import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
+import { shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
+import { latestProposal } from "./code-proposals";
+import { patchPage } from "./code-preview";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
@@ -752,6 +755,26 @@ function checkDeadline(turn: Turn, what: string) {
 }
 
 /**
+ * The rendered picture of the change the turn just proposed.
+ *
+ * The live page, the same swap the preview page draws, and a browser: see lib/preview-shot.ts.
+ * Bounded and best-effort — a page that cannot be photographed is not a failed turn.
+ */
+async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
+  const { database, site } = turn;
+  const proposal = await latestProposal(database, site.customer_id);
+  if (!proposal?.preview) return [];
+  const live = await fetch(site.url, {
+    headers: { "user-agent": "WeAreHeadless/preview" },
+    signal: AbortSignal.timeout(5_000),
+    cache: "no-store",
+  });
+  if (!live.ok) return [];
+  const patched = patchPage(await live.text(), proposal.preview, site.url);
+  return shootPreview(new URL(site.url).toString(), patched.html);
+}
+
+/**
  * What a turn is doing, in the owner's words.
  *
  * The owner watched a three-minute turn sit on one still line ("Working on your site") and asked
@@ -932,6 +955,16 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             if (failed) {
               text = saved;
             } else {
+              /* She proposed a change and cannot see it. The picture is the difference between
+                 guessing and knowing: it arrives in the next round, so she can judge the look she
+                 described and adjust before she answers. A shot that fails changes nothing. */
+              if (call.function.name === "code_propose") {
+                const shots = await shotsForLatestProposal(turn).catch((error) => {
+                  console.error(`[webmaster] ${site.id} could not photograph the proposal`, error);
+                  return [];
+                });
+                seenImages.push(...shots);
+              }
               const entry = emdash ? touchedEntry(call.function.name, args, saved) : null;
               if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
               // A draft write answers with a short confirmation, never the entry it saved; a

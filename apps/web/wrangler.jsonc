@@ -27,6 +27,9 @@
     "PLATFORM_ADMIN_EMAILS": "valle.benjamin@gmail.com"
   },
   // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
+  // The assistant looks at its own change: a rendered picture of the preview
+  // (src/lib/preview-shot.ts). Browser Rendering on this account.
+  "browser": { "binding": "BROWSER" },
   "r2_buckets": [
     { "binding": "SITE_RELEASES", "bucket_name": "wh-site-releases" },
     // Whole-site snapshots, one JSON file each (src/lib/snapshots.ts).
