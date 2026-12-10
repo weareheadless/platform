@@ -901,7 +901,26 @@ html[data-design="atlas"] .cw__rail {
 	color: var(--cw-text-ink);
 }
 html[data-design="atlas"] .cw[data-scope="neighbourhood"] .cw__rail { max-height: min(62vh, 660px); width: min(400px, calc(100% - 36px)); }
-html[data-design="atlas"] .cw[data-scope="home"] .cw__rail { display: none; }
+/* The selected state keeps the index: a slim list on the left, a narrow record on the right. */
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail {
+	display: flex;
+	width: 258px;
+	max-height: 72vh;
+}
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__rail-hint { display: none; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__scope { padding: 12px 14px 8px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__city { font-size: 25px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__count { font-size: 8px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__cities { display: none; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__hoods { padding: 0 14px 8px; gap: 0 11px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-link { grid-template-columns: 46px minmax(0, 1fr); padding: 7px 8px 7px 10px; gap: 8px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-name { font-size: 12.5px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-price { font-size: 9.5px; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-where,
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-facts { display: none; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-photo { aspect-ratio: 1 / 1; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__row-compare { display: none; }
+html[data-design="atlas"] .cw[data-scope="home"] .cw__rail .cw__rail-foot { display: none; }
 html[data-design="atlas"] .cw__rail-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 html[data-design="atlas"] .cw__scope { padding: 15px 16px 10px; }
 html[data-design="atlas"] .cw__city { margin-top: 4px; font-size: 31px; }
@@ -1006,7 +1025,7 @@ html[data-design="atlas"] .cw__context {
 	z-index: 30;
 	top: 0; right: 0; bottom: 0;
 	left: auto;
-	width: min(720px, 54vw);
+	width: min(400px, 42vw);
 	height: auto;
 	max-height: none;
 	display: flex;
@@ -1027,12 +1046,29 @@ html[data-design="atlas"] .cw.is-reading .cw__context {
 html[data-design="atlas"] .cw__sheet-close { display: grid; z-index: 4; background: rgba(11, 29, 36, 0.82); }
 html[data-design="atlas"] .cw__context-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 html[data-design="atlas"] .cw__hero { aspect-ratio: 16 / 8.4; }
-html[data-design="atlas"] .cw__subject { padding: 18px 24px 12px; }
-html[data-design="atlas"] .cw__subject-name { font-size: 34px; }
-html[data-design="atlas"] .cw__facts, html[data-design="atlas"] .cw__market { margin-left: 24px; margin-right: 24px; }
+html[data-design="atlas"] .cw__subject { padding: 14px 18px 10px; }
+html[data-design="atlas"] .cw__subject-name { font-size: 28px; }
+html[data-design="atlas"] .cw__subject-price strong { font-size: 17px; }
+html[data-design="atlas"] .cw__facts, html[data-design="atlas"] .cw__market { margin-left: 18px; margin-right: 18px; }
 html[data-design="atlas"] .cw__tabs { margin-top: 16px; }
-html[data-design="atlas"] .cw__pane { padding: 16px 24px 26px; }
-html[data-design="atlas"] .cw__record-back { padding-left: 24px; padding-right: 24px; }
+html[data-design="atlas"] .cw__pane { padding: 12px 18px 22px; }
+html[data-design="atlas"] .cw__record-back { padding-left: 18px; padding-right: 18px; }
+html[data-design="atlas"] .cw__hero { aspect-ratio: 16 / 9; }
+html[data-design="atlas"] .cw__step {
+	display: flex; align-items: center; gap: 8px;
+	padding: 7px 48px 7px 12px;
+	border-bottom: 1px solid var(--cw-line);
+	background: var(--cw-paper);
+	position: relative; z-index: 3;
+}
+html[data-design="atlas"] .cw__step[hidden] { display: none; }
+html[data-design="atlas"] .cw__step-btn {
+	width: 30px; height: 30px; display: grid; place-items: center;
+	border: 1px solid var(--cw-line); background: transparent; color: var(--cw-ink);
+	font-size: 15px; line-height: 1; cursor: pointer;
+}
+html[data-design="atlas"] .cw__step-btn:hover { border-color: var(--cw-ink); }
+html[data-design="atlas"] .cw__step-pos { font-family: var(--ca-mono); font-size: 8.5px; letter-spacing: 0.12em; color: var(--cw-muted); }
 
 /* While the record is open on a wide screen, its tools stay in the map's free left side,
    under the trail, rather than under the paper. */
@@ -1078,6 +1114,16 @@ html[data-design="atlas"] .cw.is-reading .cw__tray {
 html[data-design="atlas"] .cw__map-delay { left: 50%; transform: translateX(-50%); bottom: 66px; }
 html[data-design="atlas"] .cw__poi-card { right: 18px; left: auto; bottom: 48px; z-index: 26; }
 
+@media (min-width: 1024px) and (max-width: 1231px) {
+	/* At 1024 the map must remain the largest surface. The record gives first (400 → 340),
+	   then the index (258 → 216); the map keeps ~468 px of free width. */
+	html[data-design="atlas"] .cw__context { width: 340px; }
+	html[data-design="atlas"] .cw[data-scope="home"] .cw__rail { width: 216px; }
+	html[data-design="atlas"] .cw__subject-name { font-size: 24px; }
+	html[data-design="atlas"] .cw__facts { grid-template-columns: 1fr; }
+	html[data-design="atlas"] .cw__facts > div:nth-child(2n) { padding-left: 0; border-left: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
 	html[data-design="atlas"] .cw__context { transition: none; }
 }
@@ -1113,6 +1159,7 @@ html[data-design="atlas"] .cw__poi-card { right: 18px; left: auto; bottom: 48px;
 		box-shadow: 0 -18px 44px rgba(9, 22, 27, 0.3);
 	}
 	html[data-design="atlas"] .cw[data-scope="neighbourhood"] .cw__rail { max-height: 56svh; width: auto; }
+		/* The phone keeps one sheet; next/previous is the browsing mechanism there. */
 	html[data-design="atlas"] .cw[data-scope="home"] .cw__rail { display: none; }
 	html[data-design="atlas"] .cw__scope { padding: 13px 14px 8px; }
 	html[data-design="atlas"] .cw__city { font-size: 26px; }
@@ -1193,3 +1240,48 @@ html[data-design="atlas"] .cw__poi-card { right: 18px; left: auto; bottom: 48px;
 
 /* A full-screen map has no footer beneath it; the entry stylesheet carries the same rule. */
 html[data-design="atlas"] .ca-foot--map { display: none; }
+
+/* ---------- settle-time pin bloom ---------- */
+
+html[data-design="atlas"] .cw__bloom {
+	position: absolute;
+	inset: 0;
+	z-index: 6;
+	pointer-events: none;
+	overflow: hidden;
+}
+html[data-design="atlas"] .cw__bloom-card {
+	position: absolute;
+	display: grid;
+	grid-template-columns: 54px minmax(0, 1fr);
+	gap: 6px;
+	width: 150px;
+	padding: 5px;
+	background: rgba(247, 249, 245, 0.96);
+	border: 1px solid rgba(9, 22, 27, 0.18);
+	box-shadow: 0 8px 18px rgba(9, 22, 27, 0.16);
+	color: var(--cw-ink);
+	opacity: 0;
+	transform: translateY(6px) scale(0.94);
+	animation: cw-bloom 420ms var(--ca-ease) forwards;
+	animation-delay: var(--bloom-delay, 0ms);
+}
+html[data-design="atlas"] .cw__bloom-card img {
+	width: 54px;
+	height: 50px;
+	object-fit: cover;
+	background: var(--cw-mineral);
+}
+html[data-design="atlas"] .cw__bloom-body { display: grid; align-content: center; gap: 3px; min-width: 0; }
+html[data-design="atlas"] .cw__bloom-name {
+	font-size: 10.5px; line-height: 1.15; font-weight: 500;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-design="atlas"] .cw__bloom-price { font-family: var(--ca-mono); font-size: 9px; letter-spacing: -0.01em; color: var(--cw-muted); }
+@keyframes cw-bloom {
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .cw__bloom { display: none; }
+	html[data-design="atlas"] .cw__bloom-card { animation: none; }
+}

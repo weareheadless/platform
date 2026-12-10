@@ -148,8 +148,7 @@ const stages = {
 	"map created → first tile request": summarize(cold, "atlas:map-created", "atlas:tiles-requested"),
 	"map created → style loaded": summarize(cold, "atlas:map-created", "atlas:style-loaded"),
 	"first tile request → first data": summarize(cold, "atlas:tiles-requested", "atlas:tile-first"),
-	"first data → all tiles loaded": summarize(cold, "atlas:tile-first", "atlas:tiles-loaded"),
-	"all tiles → geography painted": summarize(cold, "atlas:tiles-loaded", "atlas:geography-painted"),
+	"first data → useful geography": summarize(cold, "atlas:tile-first", "atlas:geography-painted"),
 	"painted → handover (2 frames)": summarize(cold, "atlas:geography-painted", "atlas:handover"),
 	"handover → descent start": summarize(cold, "atlas:handover", "atlas:descent-start"),
 	"descent animation": summarize(cold, "atlas:descent-start", "atlas:city-settled"),
@@ -159,7 +158,7 @@ const stages = {
 	"warm intent → handover": summarize(warm, "atlas:city-intent", "atlas:handover"),
 	"reduced intent → handover": summarize(reduced, "atlas:city-intent", "atlas:handover"),
 	"800×600 intent → handover": summarize(small, "atlas:city-intent", "atlas:handover"),
-	"800×600 all tiles → painted": summarize(small, "atlas:tiles-loaded", "atlas:geography-painted"),
+	"800×600 first data → painted": summarize(small, "atlas:tile-first", "atlas:geography-painted"),
 	"800×600 descent": summarize(small, "atlas:descent-start", "atlas:city-settled"),
 };
 

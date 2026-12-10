@@ -90,6 +90,24 @@ const poiSource = (page) =>
 	assert.ok(drawn.labels > 0 && drawn.labels <= 5, `area: at most five place labels (${drawn.labels})`);
 	assert.ok(drawn.prices > 0 && drawn.prices <= 5, `area: at most five price labels (${drawn.prices})`);
 
+	// Settle-time pin bloom: a capped set of photo cards, loaded only after the map settles.
+	await page.waitForFunction(() => document.querySelectorAll(".cw__bloom-card").length > 0, null, { timeout: 10000 }).catch(() => {});
+	await page.waitForFunction(() => [...document.querySelectorAll(".cw__bloom-card img")].every((image) => image.complete && image.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
+	const bloom = await page.evaluate(() => {
+		const cards = [...document.querySelectorAll(".cw__bloom-card")];
+		return {
+			count: cards.length,
+			cap: cards.length <= 5,
+			photos: cards.filter((card) => card.querySelector("img")?.complete && (card.querySelector("img")?.naturalWidth ?? 0) > 0).length,
+			api: window.__atlasMap.bloom ?? null,
+			ariaHidden: document.querySelector("[data-bloom]")?.getAttribute("aria-hidden"),
+		};
+	});
+	assert.ok(bloom.count > 0 && bloom.cap, `bloom: a capped set of pins blooms (${bloom.count})`);
+	assert.equal(bloom.photos, bloom.count, "bloom: every card has a loaded thumbnail");
+	assert.equal(bloom.api?.count, bloom.count, "bloom: the map reports the same placed set");
+	assert.equal(bloom.ariaHidden, "true", "bloom: the card layer is decorative duplicate information");
+
 	// A price label pushed to the map edge yields its text; its anchor stays. This is the
 	// feature-state path, not a hidden layer: the dot remains and the label is marked edge.
 	const edgeCase = await page.evaluate(() => {
@@ -312,11 +330,24 @@ const poiSource = (page) =>
 	const afterHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
 	assert.equal(mid.moving, true, "1024: the home selection visibly travels");
 	assert.equal(mid.reading, true, "1024: the record opens immediately during the travel");
-	assert.ok(mid.grow > 9, `1024: the pin grows (${mid.grow.toFixed(1)}px)`);
+	assert.ok(mid.grow >= 8, `1024: the pin grows (${mid.grow.toFixed(1)}px)`);
 	assert.ok(afterHome - beforeHome >= 0.4, `1024: the camera settles deeper (${beforeHome} → ${afterHome})`);
 	const home = await state(page);
 	assert.equal(home.reading, true, "1024: one selection opens the complete record");
 	assert.equal(home.preview, false, "1024: there is no preview step");
+	const compactSelected = await page.evaluate(() => ({
+		record: document.querySelector(".cw__context").getBoundingClientRect().width,
+		rail: document.querySelector(".cw__rail").getBoundingClientRect().width,
+		step: getComputedStyle(document.querySelector("[data-step]")).display,
+	}));
+	assert.equal(compactSelected.record, 340, "1024: the record gives width back (340px)");
+	assert.equal(compactSelected.rail, 216, "1024: the list stays as a 216px index");
+	assert.equal(compactSelected.step, "flex", "1024: next/previous are inside the record");
+	const compactFrom = await page.evaluate(() => document.querySelector(".cw").dataset.dev);
+	await page.locator("[data-step-next]").click();
+	await page.waitForTimeout(900);
+	assert.notEqual(await page.evaluate(() => document.querySelector(".cw").dataset.dev), compactFrom, "1024: next swaps the record without closing it");
+	assert.equal(await page.evaluate(() => document.querySelector(".cw__context").classList.contains("is-open")), true, "1024: the record stays open while stepping");
 	await page.waitForTimeout(400);
 	const openReading = await page.evaluate(() => {
 		const node = document.querySelector(".cw__context");

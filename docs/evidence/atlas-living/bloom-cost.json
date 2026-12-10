@@ -1,0 +1,148 @@
+{
+  "base": "http://localhost:4341",
+  "runs": 3,
+  "results": [
+    {
+      "cards": 5,
+      "bloom": {
+        "count": 5,
+        "slugs": [
+          "the-curve",
+          "ardeh",
+          "itza-selva-2",
+          "baktun",
+          "distrito-arte"
+        ],
+        "buildMs": 1
+      },
+      "thumbRequests": 5,
+      "thumbBytes": 31684,
+      "thumbEntryCount": 5,
+      "thumbTransfer": [
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 5042,
+          "duration": 117
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S6PAJAHRMVVWNRE1VJNQV.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 5176,
+          "duration": 163
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T5HBMSRHXMRFXCS64JQ84.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 6886,
+          "duration": 115
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SVE0Z6PDSWW7E0YBS05SM.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 8218,
+          "duration": 151
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S914C7WCKBE21WC9E82KJ.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 6362,
+          "duration": 192
+        }
+      ],
+      "mapRendersDuringBloom": 0,
+      "photosInPayload": 22
+    },
+    {
+      "cards": 5,
+      "bloom": {
+        "count": 5,
+        "slugs": [
+          "the-curve",
+          "ardeh",
+          "itza-selva-2",
+          "baktun",
+          "distrito-arte"
+        ],
+        "buildMs": 2
+      },
+      "thumbRequests": 5,
+      "thumbBytes": 31684,
+      "thumbEntryCount": 5,
+      "thumbTransfer": [
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 5042,
+          "duration": 188
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S6PAJAHRMVVWNRE1VJNQV.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 5176,
+          "duration": 216
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T5HBMSRHXMRFXCS64JQ84.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 6886,
+          "duration": 236
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SVE0Z6PDSWW7E0YBS05SM.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 8218,
+          "duration": 159
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S914C7WCKBE21WC9E82KJ.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 6362,
+          "duration": 215
+        }
+      ],
+      "mapRendersDuringBloom": 0,
+      "photosInPayload": 22
+    },
+    {
+      "cards": 5,
+      "bloom": {
+        "count": 5,
+        "slugs": [
+          "the-curve",
+          "ardeh",
+          "itza-selva-2",
+          "baktun",
+          "distrito-arte"
+        ],
+        "buildMs": 1
+      },
+      "thumbRequests": 5,
+      "thumbBytes": 31684,
+      "thumbEntryCount": 5,
+      "thumbTransfer": [
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 5042,
+          "duration": 157
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T5HBMSRHXMRFXCS64JQ84.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 6886,
+          "duration": 164
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S6PAJAHRMVVWNRE1VJNQV.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 5176,
+          "duration": 167
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S914C7WCKBE21WC9E82KJ.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 6362,
+          "duration": 193
+        },
+        {
+          "name": "http://localhost:4341/_image?href=http%3A%2F%2Flocalhost%3A4336%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SVE0Z6PDSWW7E0YBS05SM.webp&w=168&h=126&fit=cover&position=center",
+          "transfer": 8218,
+          "duration": 192
+        }
+      ],
+      "mapRendersDuringBloom": 0,
+      "photosInPayload": 22
+    }
+  ],
+  "medianThumbRequests": 5,
+  "medianThumbBytes": 31684,
+  "medianCards": 5,
+  "medianBuildMs": 1
+}

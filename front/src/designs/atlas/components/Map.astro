@@ -14,6 +14,7 @@ import { platePercent, plateSrc, srcset, type Plate } from "../lib/plate";
 interface Props {
 	id: string;
 	points: MapPoint[];
+	photos?: Record<string, string>;
 	locale: Locale;
 	mode?: "home" | "listings" | "town" | "listing";
 	poiUrl?: string | null;
@@ -48,6 +49,7 @@ interface Props {
 const {
 	id,
 	points,
+	photos = {},
 	locale,
 	mode = "home",
 	poiUrl = null,
@@ -95,6 +97,7 @@ const payload = {
 	zoom,
 	pitch,
 	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0, point.neighbourhood ?? ""]),
+	photos,
 	towns,
 	homeTown,
 	poiUrl,
@@ -126,6 +129,7 @@ const attribution = `${t.map.attribution}${poi?.attribution ? ` · ${poi.attribu
 		<span class="ca-map__still-pin" style={`left:${pin.x.toFixed(2)}%;top:${pin.y.toFixed(2)}%`} aria-hidden="true"><i></i></span>
 	)}
 	<div class="ca-map__mount" data-map-mount aria-hidden="true"></div>
+	<div class="cw__bloom" data-bloom aria-hidden="true"></div>
 	{nearby && nearby.pois.length > 0 && (
 		<div class="ca-pois-overlay" data-pois aria-hidden="true">
 			<svg class="ca-pois-overlay__links" data-poi-links aria-hidden="true"></svg>

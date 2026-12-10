@@ -54,6 +54,7 @@ type Card = {
 	secondary: string | null;
 	facts: { label: string; value: string }[];
 	nearby: NearbyRow[];
+	photo: string | null;
 };
 type HoodPayload = {
 	key: string;
@@ -228,7 +229,9 @@ export function initWorkspace() {
 			pad = {
 				top: 62,
 				right: 10,
-				bottom: Math.min(Math.round(stageRect.height * 0.62), Math.max(20, reading + 18)),
+				// Reserve the actual sheet: a clamped fraction left the selected pin under it
+				// once the record opened at 72 svh.
+				bottom: Math.min(stageRect.height - 80, Math.max(20, reading + 18)),
 				left: 10,
 			};
 			root.style.setProperty("--cw-safe-left", "10px");
@@ -266,12 +269,12 @@ export function initWorkspace() {
 		stageObserver.observe(stage);
 	}
 
-	const cameraHome = (card: Card) => ({
+	const cameraHome = (card: Card, duration = 850) => ({
 		center: [card.lng, card.lat] as [number, number],
 		zoom: phone() ? 15.9 : 16.4,
 		pitch: phone() ? 52 : 56,
 		bearing: 0,
-		duration: reduced() ? 0 : 850,
+		duration: reduced() ? 0 : duration,
 	});
 	const cameraDuration = (ms: number) => (reduced() ? 0 : ms);
 
@@ -320,7 +323,7 @@ export function initWorkspace() {
 						center: hood.centroid,
 						zoom: phone() ? 14.9 : 15.2,
 						pitch: phone() ? 50 : 54,
-						duration: cameraDuration(750),
+						duration: cameraDuration(1000),
 						explicit: true,
 						revision: state.revision,
 					},
@@ -358,11 +361,11 @@ export function initWorkspace() {
 		if (!hood?.centroid) return [];
 		return homeLabels(cardList, { lng: hood.centroid[0], lat: hood.centroid[1] }, LABELS_AREA);
 	};
-	const sendSelection = (options: { camera?: boolean } = {}) => {
+	const sendSelection = (options: { camera?: boolean; duration?: number } = {}) => {
 		if (disposed) return;
 		const detail: any = { selected: state.home, scope: scopeOf(state), labels: labelsFor(), hood: state.hood, revision: state.revision };
 		const card = state.home ? cards.get(state.home) : null;
-		if (options.camera && card && card.lng !== null && card.lat !== null) detail.camera = cameraHome(card);
+		if (options.camera && card && card.lng !== null && card.lat !== null) detail.camera = cameraHome(card, options.duration);
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-select", { detail, bubbles: false }));
 	};
 
@@ -891,9 +894,9 @@ export function initWorkspace() {
 
 		// The list is the neighbourhood's information; a city opens with its places, not with
 		// its inventory, and a home is read through the preview and the record.
-		const showRows = state.scope === "neighbourhood" && Boolean(state.hood);
+		const showRows = state.scope === "neighbourhood" || state.scope === "home";
 		for (const row of rows) {
-			const show = showRows && row.dataset.hood === state.hood;
+			const show = showRows && (!state.hood || row.dataset.hood === state.hood);
 			row.hidden = !show;
 			const isSelected = row.dataset.slug === state.home;
 			row.classList.toggle("is-selected", isSelected);
@@ -905,6 +908,14 @@ export function initWorkspace() {
 		}
 		if (listBlock) listBlock.hidden = !showRows;
 		if (railHint) railHint.hidden = state.scope !== "city";
+		const stepBar = root.querySelector<HTMLElement>("[data-step]");
+		const stepPos = root.querySelector<HTMLElement>("[data-step-position]");
+		if (stepBar) stepBar.hidden = !state.home;
+		if (stepPos && state.home) {
+			const visibleRows = rows.filter((row) => !row.hidden);
+			const index = visibleRows.findIndex((row) => row.dataset.slug === state.home);
+			if (index >= 0) stepPos.textContent = `${index + 1} / ${visibleRows.length}`;
+		}
 		const visible = rows.filter((row) => !row.hidden).length;
 		const head = root.querySelector<HTMLElement>(".cw__list-head");
 		if (head) {
@@ -992,10 +1003,12 @@ export function initWorkspace() {
 		renderTray();
 	};
 
-	const commitHome = (slug: string, options: { history?: "push" | null } = {}) => {
+	const commitHome = (slug: string, options: { history?: "push" | null; step?: boolean; preservePosition?: boolean } = {}) => {
 		const card = cards.get(slug);
 		if (!card) return;
 		const previous = state.home;
+		const wasReading = Boolean(context?.classList.contains("is-open"));
+		const keepScroll = options.preservePosition && recordScroll ? recordScroll.scrollTop : null;
 		state = selectHome(state, slug, card.hoodKey);
 		viewBounds = null;
 		root.classList.remove("is-places-open");
@@ -1007,13 +1020,29 @@ export function initWorkspace() {
 		renderRecord(card);
 		syncChrome();
 		openReading();
-		if (previous !== slug && recordScroll) recordScroll.scrollTop = readingPositions.get(slug) ?? 0;
+		// A first selection starts at the top (or its remembered position). Stepping while the
+		// record is open keeps the reader's place; the list scrolls the new current row instead.
+		if (keepScroll !== null && recordScroll) {
+			recordScroll.scrollTop = keepScroll;
+		} else if (!wasReading && !options.preservePosition && previous !== slug && recordScroll) {
+			recordScroll.scrollTop = readingPositions.get(slug) ?? 0;
+		}
 		// The camera is commanded after the reading surface has measured its ground, so the
 		// selected pin is framed against the free map rather than the old full width.
 		measure();
-		if (mapReady) sendSelection({ camera: true });
+		if (mapReady) sendSelection({ camera: true, duration: options.step ? 620 : 850 });
 		else sendSelection();
 		sendPois();
+	};
+
+	const stepHome = (delta: number) => {
+		// A home without a pin has no destination to travel to; step over it rather than
+		// pretending the camera moved.
+		const visible = rows.filter((row) => !row.hidden && row.dataset.slug && cards.get(row.dataset.slug)?.lng !== null);
+		if (visible.length < 2) return;
+		const at = visible.findIndex((row) => row.dataset.slug === state.home);
+		const next = visible[(at + delta + visible.length) % visible.length];
+		if (next?.dataset.slug) commitHome(next.dataset.slug, { history: "push", step: true, preservePosition: true });
 	};
 
 	const commitHood = (key: string, options: { history?: "push" | null } = {}) => {
@@ -1110,7 +1139,6 @@ export function initWorkspace() {
 		root.classList.add("is-reading");
 		measure();
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
-		context.querySelector<HTMLButtonElement>("[data-sheet-close]")?.focus({ preventScroll: true });
 	};
 	const closeReading = () => {
 		if (!context) return;
@@ -1235,6 +1263,14 @@ export function initWorkspace() {
 		const openPreview = target?.closest<HTMLButtonElement>("[data-preview-open]");
 		if (openPreview) {
 			commitHood(openPreview.dataset.previewOpen!, { history: "push" });
+			return;
+		}
+		if (target?.closest("[data-step-prev]")) {
+			stepHome(-1);
+			return;
+		}
+		if (target?.closest("[data-step-next]")) {
+			stepHome(1);
 			return;
 		}
 		if (target?.closest("[data-places-open]")) {

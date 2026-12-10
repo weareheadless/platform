@@ -14,6 +14,7 @@ import type { ExplorerCard, ExplorerCity, CityChoice } from "../lib/explorer";
 import type { Place } from "../lib/data";
 import type { HoodSummary } from "../lib/workspace-state";
 import AtlasMap from "./Map.astro";
+import { resolveMedia } from "../../../kit/media";
 import Photo from "./Photo.astro";
 
 interface Props {
@@ -44,7 +45,7 @@ interface Props {
 	homeHref: string;
 }
 
-const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, bootScope, homeHref } = Astro.props;
+const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, bootScope, origin, homeHref } = Astro.props;
 const es = locale === "es";
 const rowHref = (slug: string) => {
 	const query = new URLSearchParams();
@@ -78,6 +79,15 @@ const factsFor = (card: ExplorerCard, sizeLimit = 4) => {	const listing = listin
 		{ label: t.workspace.delivery, value: delivery },
 	].filter((row): row is { label: string; value: string } => Boolean(row.value)).slice(0, sizeLimit);
 };
+const photoOf = (card: ExplorerCard) => {
+	if (!card.hero) return null;
+	try {
+		return resolveMedia(card.hero as never, 168, 126, undefined, origin)?.src ?? null;
+	} catch {
+		// A malformed media row must not take the whole workspace down; it simply has no bloom thumb.
+		return null;
+	}
+};
 const workspace = {
 	locale,
 	units,
@@ -107,6 +117,7 @@ const workspace = {
 			secondary: listing ? priceView(listing, { units, fx, locale }).secondary : null,
 			facts: factsFor(card, 3),
 			nearby: card.nearby.slice(0, 8).map((poi) => ({ label: poi.label, name: poi.name, category: poiCategorySingular(poi.category, locale), distance: poi.distance })),
+			photo: photoOf(card),
 		};
 	}),
 	bounds: bounds ?? city.bounds,
@@ -272,6 +283,7 @@ const workspace = {
 		<AtlasMap
 			id="workspace"
 			points={points}
+			photos={Object.fromEntries(cards.map((card) => [card.slug, photoOf(card)]).filter(([, photo]) => Boolean(photo)))}
 			locale={locale}
 			mode="home"
 			hoods={hoodPoints}
@@ -318,6 +330,11 @@ const workspace = {
 
 	<aside class="cw__context" id="cw-context" data-context aria-label={t.workspace.tabs}>
 		<button type="button" class="cw__sheet-close" data-sheet-close aria-label={t.workspace.close}>×</button>
+		<div class="cw__step" data-step hidden>
+			<button type="button" class="cw__step-btn" data-step-prev aria-label={t.discovery.prev}>←</button>
+			<span class="cw__step-pos cw__num" data-step-position></span>
+			<button type="button" class="cw__step-btn" data-step-next aria-label={t.discovery.next}>→</button>
+		</div>
 		<div class="cw__context-scroll">
 			<button type="button" class="cw__record-back" data-record-back hidden></button>
 			<figure class="cw__hero" data-hero>

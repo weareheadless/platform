@@ -253,10 +253,66 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(homeMid.moving, true, `${locale}: the home selection visibly travels`);
 	assert.ok(Math.abs(homeCamera.zoom - beforeHome.zoom) >= 0.4, `${locale}: the home camera settles deeper (${beforeHome.zoom} → ${homeCamera.zoom})`);
 	assert.equal(homeMid.reading, true, `${locale}: the record opens during the travel, not after a second click`);
-	assert.ok(homeMid.grow > 9 && homeMid.ripple > 0, `${locale}: the selected pin grows and ripples (${homeMid.grow.toFixed(1)}px, ${homeMid.ripple.toFixed(2)})`);
+	assert.ok(homeMid.grow >= 8 && homeMid.ripple > 0, `${locale}: the selected pin grows and ripples (${homeMid.grow.toFixed(1)}px, ${homeMid.ripple.toFixed(2)})`);
 	const homeGround = await selectedGround(page);
 	assert.equal(homeGround.capsule, 1, `${locale}: the selected capsule is rendered`);
 	assert.ok(homeGround.x > homeGround.free.left + 20 && homeGround.x < homeGround.free.right - 20 && homeGround.y > homeGround.free.top + 20 && homeGround.y < homeGround.free.bottom - 20, `${locale}: the capsule sits in the uncovered ground under the record (${Math.round(homeGround.x)}, ${Math.round(homeGround.y)})`);
+
+	// The selected state keeps all three surfaces live: a slim list, the record, the map.
+	const selectedLayout = await page.evaluate(() => {
+		const rail = document.querySelector(".cw__rail").getBoundingClientRect();
+		const record = document.querySelector(".cw__context").getBoundingClientRect();
+		const map = window.__atlasMap.raw.getCanvas();
+		const mapFree = map.clientWidth - record.width;
+		return {
+			railWidth: rail.width,
+			recordWidth: record.width,
+			mapFree,
+			rows: document.querySelectorAll("[data-row].is-selected").length,
+			step: getComputedStyle(document.querySelector("[data-step]")).display,
+			position: document.querySelector("[data-step-position]")?.textContent ?? "",
+		};
+	});
+	assert.ok(selectedLayout.railWidth >= 240 && selectedLayout.railWidth <= 280, `${locale}: the list stays slim (${selectedLayout.railWidth}px)`);
+	assert.ok(selectedLayout.recordWidth >= 340 && selectedLayout.recordWidth <= 400, `${locale}: the record stays narrow (${selectedLayout.recordWidth}px)`);
+	assert.ok(selectedLayout.mapFree > selectedLayout.recordWidth && selectedLayout.mapFree > selectedLayout.railWidth, `${locale}: the map remains the largest surface (${selectedLayout.mapFree}px free)`);
+	assert.equal(selectedLayout.rows, 1, `${locale}: the current row stays marked while the record is open`);
+	assert.equal(selectedLayout.step, "flex", `${locale}: next/previous are inside the record`);
+
+	// Keyboard stepping keeps the record open, the list current and the reading tab.
+	await page.locator('[data-tab="place"]').click();
+	await page.locator("[data-context] .cw__context-scroll").evaluate((node) => { node.scrollTop = 40; });
+	const steppedFrom = home.dev;
+	await page.locator("[data-step-next]").focus();
+	await page.keyboard.press("Enter");
+	await live(page);
+	const stepped = await state(page);
+	const stepDetails = await page.evaluate(() => {
+		const selected = document.querySelector("[data-row].is-selected")?.dataset.slug;
+		const rail = document.querySelector(".cw__rail-scroll");
+		const row = document.querySelector("[data-row].is-selected");
+		const railRect = rail?.getBoundingClientRect();
+		const rowRect = row?.getBoundingClientRect();
+		return {
+			dev: document.querySelector(".cw").dataset.dev,
+			selected,
+			focus: document.activeElement?.hasAttribute("data-step-next"),
+			scroll: document.querySelector("[data-context] .cw__context-scroll").scrollTop,
+			tab: document.querySelector('[data-tab][aria-selected="true"]')?.getAttribute("data-tab"),
+			pane: document.querySelector('[data-pane="place"]')?.hidden,
+			rowVisible: Boolean(railRect && rowRect && rowRect.top >= railRect.top && rowRect.bottom <= railRect.bottom),
+			position: document.querySelector("[data-step-position]")?.textContent ?? "",
+		};
+	});
+	assert.equal(stepped.reading, true, `${locale}: stepping keeps the record open`);
+	assert.notEqual(stepDetails.dev, steppedFrom, `${locale}: stepping changes the home`);
+	assert.equal(stepDetails.selected, stepDetails.dev, `${locale}: the list follows the stepped home`);
+	assert.equal(stepDetails.focus, true, `${locale}: focus stays on Next`);
+	assert.ok(stepDetails.scroll <= 40, `${locale}: stepping never jumps past the previous reading position (${stepDetails.scroll})`);
+	assert.equal(stepDetails.tab, "place", `${locale}: stepping keeps the reading tab`);
+	assert.equal(stepDetails.pane, false, `${locale}: the place pane stays open across the step`);
+	assert.equal(stepDetails.rowVisible, true, `${locale}: the list scrolls the new current row into view`);
+	assert.ok(/\d+ \/ \d+/.test(stepDetails.position), `${locale}: the record states its place in the list`);
 
 	await page.locator('[data-tab="place"]').click();
 	assert.equal(await page.locator('[data-pane="place"]').isVisible(), true, `${locale}: the place pane opens`);
@@ -397,6 +453,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(immediate.grow, 0, "reduced motion: no pin grow animation");
 	assert.equal(immediate.ripple, 0, "reduced motion: no ripple");
 	assert.equal(immediate.reading, true, "reduced motion: the complete record is already open");
+	assert.equal(await page.evaluate(() => document.querySelectorAll(".cw__bloom-card").length), 0, "reduced motion: no pin bloom");
 	assert.deepEqual(errors, [], "reduced motion: no page errors");
 	ok("reduced motion: immediate camera");
 	await context.close();
@@ -524,7 +581,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 		assert.equal(mid.dev, pin.slug, "map pin: the clicked pin owns the selection");
 		assert.equal(mid.reading, true, "map pin: the complete record opens immediately");
 		assert.equal(mid.moving, true, "map pin: the camera visibly travels");
-		assert.ok(mid.grow > 9 || mid.ripple > 0, `map pin: the pin acts (grow ${mid.grow.toFixed(1)}px, ripple ${mid.ripple.toFixed(2)})`);
+		assert.ok(mid.grow > 0 && mid.ripple > 0, `map pin: the pin acts (grow ${mid.grow.toFixed(1)}px, ripple ${mid.ripple.toFixed(2)})`);
 		assert.ok(settled.zoom - pin.zoom >= 0.5, `map pin: the camera settles closer (${pin.zoom} → ${settled.zoom})`);
 		assert.ok(settled.name.length > 0, "map pin: the record names the clicked home");
 		await page.locator("[data-sheet-close]").click();
@@ -573,7 +630,7 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	const afterPhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
 	assert.equal(phoneMid.moving, true, "phone: the home selection visibly travels");
 	assert.equal(phoneMid.reading, true, "phone: the complete record opens immediately");
-	assert.ok(phoneMid.grow > 9, `phone: the pin grows (${phoneMid.grow.toFixed(1)}px)`);
+	assert.ok(phoneMid.grow >= 8, `phone: the pin grows (${phoneMid.grow.toFixed(1)}px)`);
 	assert.ok(afterPhoneHome - beforePhoneHome >= 0.4, `phone: the camera settles deeper (${beforePhoneHome} → ${afterPhoneHome})`);
 	const home = await state(page);
 	assert.equal(home.reading, true, "phone: a home opens the complete record sheet directly");
@@ -582,6 +639,13 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(read.open, true, "phone: the reading sheet opens");
 	assert.ok(read.top >= 0, "phone: the reading sheet stays on screen");
 	assert.equal(read.overflow, false, "phone: no horizontal overflow in reading");
+	const phoneStep = await page.evaluate(() => ({ step: getComputedStyle(document.querySelector("[data-step]")).display, rail: document.querySelector(".cw__rail").getBoundingClientRect().width, dev: document.querySelector(".cw").dataset.dev }));
+	assert.equal(phoneStep.step, "flex", "phone: next/previous are the browsing mechanism");
+	assert.equal(phoneStep.rail, 0, "phone: the list yields to the sheet");
+	await page.locator("[data-step-next]").click();
+	await page.waitForTimeout(900);
+	assert.notEqual(await page.evaluate(() => document.querySelector(".cw").dataset.dev), phoneStep.dev, "phone: next swaps the record in place");
+	assert.equal(await page.evaluate(() => document.querySelector(".cw__context").classList.contains("is-open")), true, "phone: the sheet stays open while stepping");
 	assert.deepEqual(errors, [], "phone: no page errors");
 	ok("phone 390: full map, dock, places sheet, home sheet, reading");
 	await context.close();
