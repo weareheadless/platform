@@ -14,7 +14,6 @@ import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, createContentJobFromAgent }
 import { syncProfile } from "./context-sync";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
-import { readProposal } from "./code-proposals";
 import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
@@ -25,7 +24,8 @@ import { shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
-import { latestProposal } from "./code-proposals";
+import { latestProposal, readProposal } from "./code-proposals";
+import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
 import { firstSentence } from "./site-history";
@@ -772,6 +772,19 @@ async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
   if (!live.ok) return [];
   const patched = patchPage(await live.text(), proposal.preview, site.url);
   return shootPreview(new URL(site.url).toString(), patched.html);
+}
+
+/**
+ * The newest release of this site, with the words of the change it published.
+ *
+ * The chat is the only place the owner sees a release result without opening the card, and the
+ * model has to be able to say "that is live now" only when it is.
+ */
+async function readLastRelease(database: D1Database, siteId: string): Promise<{ title: string; release: SiteRelease } | null> {
+  const release = await latestRelease(database, siteId).catch(() => null);
+  if (!release) return null;
+  const proposal = release.proposalId ? await readProposal(database, release.proposalId).catch(() => null) : null;
+  return { title: proposal?.message ?? "a change to the site's code", release };
 }
 
 /**
@@ -1556,6 +1569,20 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       console.error(`[webmaster] ${site.id} could not read the site before the turn`, error);
       return "";
     });
+    /* The last release, so the turn knows a change it proposed has actually gone out instead of
+       saying "proposed" forever, or claiming the site is unchanged after the owner released it. */
+    const released = await readLastRelease(database, site.id);
+    const statusNote = released
+      ? [
+          "--- The last change to this site's code ---",
+          `${released.title}: ${releaseLine(released.release)}.`,
+          released.release.state === "succeeded"
+            ? "It is live now: never describe it as proposed or waiting."
+            : released.release.state === "failed"
+              ? "It did not go live and the site is unchanged; if the owner asks, say what the build said."
+              : "It is still building: the change is not live yet.",
+        ].join("\n")
+      : "";
     const messages: ChatMessage[] = [
       {
         role: "system",
@@ -1567,6 +1594,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
           (turn.connector.provider === "emdash" ? SYSTEM : SYSTEM_CONNECTED) +
           CONTENT_JOB_ROUTING_RULE +
           recordMemory(profile) +
+          (statusNote ? `\n\n${statusNote}` : "") +
           (dashboard ? `\n\n${dashboard}` : "") +
           briefing +
           (turn.connector.provider === "emdash" ? designSystem(design) + CHAT_EDITING + HOLD_NOTE : `\n\n${turn.connector.note}`) +

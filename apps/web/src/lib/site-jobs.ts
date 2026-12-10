@@ -19,13 +19,18 @@ import { carriedConversation } from "./agent";
 import { db } from "./db";
 import { uploadOwnerPhotos } from "./owner-media";
 import { readIntake, readProfileForSite } from "./profile";
+import { readProposal } from "./code-proposals";
+import { readRelease, refreshRelease } from "./site-release";
 import { claimBrief, readSiteById, runSiteCreation } from "./sites";
+import type { D1Database } from "./d1";
 import { firstBuildTurn, runChatTurn } from "./webmaster";
 
 export type SiteJob =
   | { kind: "site-create"; siteId: string }
   | { kind: "first-build"; siteId: string; author: string }
-  | { kind: "chat-turn"; siteId: string; author: string; messageId: string };
+  | { kind: "chat-turn"; siteId: string; author: string; messageId: string }
+  /** A release was started; wait for the site's build to answer and say so in the chat. */
+  | { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string };
 
 /**
  * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
@@ -40,7 +45,40 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
   if (value.kind === "chat-turn") {
     return typeof value.author === "string" && Boolean(value.author) && typeof value.messageId === "string" && Boolean(value.messageId);
   }
+  if (value.kind === "release-watch") {
+    return typeof value.releaseId === "string" && Boolean(value.releaseId) && typeof value.proposalId === "string" && Boolean(value.proposalId);
+  }
   return false;
+}
+
+/**
+ * Watch the site's own build until it answers, then say what happened in the conversation.
+ *
+ * The release click cannot answer: the build takes minutes, and the owner's request is over in
+ * milliseconds. So the click starts the run and this job waits on it, and the chat learns the
+ * outcome without anyone asking. A build that outlives the wait is left as "building", because a
+ * slow builder is not a failure.
+ */
+async function watchRelease(database: D1Database, siteId: string, releaseId: string, proposalId: string): Promise<void> {
+  const deadline = Date.now() + 10 * 60_000;
+  let release = await readRelease(database, releaseId);
+  while (release && release.state !== "succeeded" && release.state !== "failed" && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+    release = await refreshRelease(database, release);
+  }
+  if (!release) return;
+  const proposal = await readProposal(database, proposalId).catch(() => null);
+  const what = proposal?.message ?? "your change";
+  const body =
+    release.state === "succeeded"
+      ? `Released: ${what}. The site's own build published it — live at ${(release.finishedAt ?? release.createdAt).slice(11, 16)} UTC.`
+      : release.state === "failed"
+        ? `The release of "${what}" did not go live: ${release.detail ?? "the build failed"}. The site is unchanged.`
+        : `The release of "${what}" is still building. The change is not live until the build finishes.`;
+  await database
+    .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
+    .bind(crypto.randomUUID(), siteId, body, new Date().toISOString())
+    .run();
 }
 
 type QueueBinding = { send(body: SiteJob): Promise<unknown> };
@@ -70,6 +108,10 @@ export async function runSiteJob(job: SiteJob): Promise<void> {
   }
   const site = await readSiteById(database, job.siteId);
   if (!site || site.status !== "ready") return;
+  if (job.kind === "release-watch") {
+    await watchRelease(database, site.id, job.releaseId, job.proposalId);
+    return;
+  }
   if (job.kind === "chat-turn") {
     // The message and its answer are the claim: an answered message is left alone. A turn needs
     // the conversation, not the brief the first build was handed.

@@ -8,8 +8,9 @@ import { headers } from "next/headers";
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { readSite } from "@/lib/sites";
+import { refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
-import { approvePendingAction, discardPendingAction } from "../actions";
+import { approvePendingAction, discardPendingAction, releaseProposalAction } from "../actions";
 import "../preview.css";
 
 /**
@@ -26,7 +27,7 @@ export default async function PreviewPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; proposalId: string }>;
-  searchParams: Promise<{ path?: string }>;
+  searchParams: Promise<{ path?: string; refused?: string }>;
 }) {
   const { customerId, proposalId } = await params;
   await requireAccess(customerId);
@@ -38,7 +39,8 @@ export default async function PreviewPage({
   const site = await readSite(database, customerId);
   if (!site) notFound();
 
-  const asked = (await searchParams).path ?? "/";
+  const { path: askedPath, refused } = await searchParams;
+  const asked = askedPath ?? "/";
   const path = asked.startsWith("/") && !asked.startsWith("//") ? asked : "/";
 
   let sketch: string | null = null;
@@ -75,10 +77,30 @@ export default async function PreviewPage({
     }
   }
 
+  /* A source change has a release of its own: the click started the site's build, and the card
+     says what that build says. Read on the way in so a finished release shows without a reload. */
+  let release = change.kind === "code" ? await releaseOfProposal(database, change.id) : null;
+  if (release && release.state !== "succeeded" && release.state !== "failed") {
+    release = await refreshRelease(database, release);
+  }
+
   const pending = change.kind === "pending";
   const open = change.status === "pending";
   const applied = change.status === "applied";
-  const badge = pending ? (applied ? "Live now" : open ? "Ready for you · not live" : "Not applied") : "Proposed · not live";
+  const released = change.kind === "code" ? (release?.state ?? null) : null;
+  const badge = pending
+    ? applied
+      ? "Live now"
+      : open
+        ? "Ready for you · not live"
+        : "Not applied"
+    : released === "succeeded"
+      ? "Live now"
+      : released === "failed"
+        ? "Release failed · not live"
+        : released
+          ? "Releasing · not live yet"
+          : "Proposed · not live";
 
   return (
     <main className="pv">
@@ -92,7 +114,9 @@ export default async function PreviewPage({
               : applied
                 ? "You approved this and it is on the site now. Undo in the chat puts it back."
                 : "This change was not applied, so your site is exactly as it was."
-            : "Nothing on your site changes until this is released. What you see below is a sketch of the change."}
+            : released === "succeeded"
+              ? "You released this and the site's build published it. What you see above was the sketch before it went out."
+              : "Nothing on your site changes until this is released. What you see below is a sketch of the change."}
         </p>
       </header>
 
@@ -126,6 +150,8 @@ export default async function PreviewPage({
               : "This change came without a sketch, so there is nothing to show until it is built. The change itself is below."}
         </p>
       )}
+
+      {refused ? <p className="pv-miss">{refused}</p> : null}
 
       <details className="pv-diff" open>
         <summary>The change itself</summary>
@@ -166,14 +192,38 @@ export default async function PreviewPage({
           </a>
         ) : (
           <>
-            <a className="btn" href={change.url ?? "#"} target="_blank" rel="noreferrer">
+            {released === "succeeded" ? (
+              <a className="btn" href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
+                See it live
+              </a>
+            ) : released ? (
+              <a className="btn" href={`/c/${customerId}/preview/${change.id}`}>
+                Check again
+              </a>
+            ) : (
+              <form action={releaseProposalAction.bind(null, customerId, site.id, change.id)}>
+                <button className="btn" type="submit">
+                  Release this change
+                </button>
+              </form>
+            )}
+            <a className="pv-ghost" href={change.url ?? "#"} target="_blank" rel="noreferrer">
               {change.pullRequest ? "Open the pull request" : "Open the comparison"}
             </a>
             <span className="pv-note">
-              {change.pullRequest
-                ? "A pull request is waiting for a person to review and release it."
-                : "The branch is ready; the release is still a person's step."}
+              {released === "succeeded"
+                ? `Released by your site's own build at ${(release?.finishedAt ?? release?.createdAt ?? "").slice(11, 16)} UTC.`
+                : released === "failed"
+                  ? `${release?.detail ?? "The build failed."} Nothing on your site changed.`
+                  : released
+                    ? "Your site's build is running. Its result lands here and in the chat."
+                    : "Releasing merges this change and runs your site's own build. It takes a few minutes; your site is unchanged until it finishes."}
             </span>
+            {release?.runUrl ? (
+              <a className="pv-ghost" href={release.runUrl} target="_blank" rel="noreferrer">
+                The build
+              </a>
+            ) : null}
           </>
         )}
       </footer>

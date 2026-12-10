@@ -7,6 +7,9 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { applyPending, readPending, withdrawPending } from "@/lib/site-pending";
 import { readSiteForCustomer } from "@/lib/sites";
+import { readProposal } from "@/lib/code-proposals";
+import { startRelease } from "@/lib/site-release";
+import { enqueueSiteJob } from "@/lib/site-jobs";
 import { takeSnapshot } from "@/lib/snapshots";
 
 /**
@@ -74,4 +77,33 @@ export async function discardPendingAction(customerId: string, siteId: string, c
   await note(site.id, "Discarded: that change was never applied, so your site is exactly as it was.");
   revalidatePath(editorPath(customerId, siteId));
   redirect(editorPath(customerId, siteId));
+}
+
+/**
+ * The owner's click on a change to the site's code.
+ *
+ * The change is a pull request; this merges it and asks the site's own repository to build and
+ * publish — the platform runs no build (AGENTS.md). The run takes minutes, so it is watched on the
+ * queue and the answer lands in the chat; the card reads the same row. A refusal (no workflow, a
+ * conflict) is a sentence, not a dead button.
+ */
+export async function releaseProposalAction(customerId: string, siteId: string, proposalId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  const proposal = await readProposal(database, proposalId);
+  if (!site || !proposal || proposal.site_id !== site.id) redirect(editorPath(customerId, siteId));
+
+  const { release, error } = await startRelease(database, site, proposal, session.sub);
+  if (error) {
+    await note(site.id, `Release refused: ${error}`);
+    redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(error)}`);
+  } else if (release) {
+    await note(site.id, `Releasing: ${proposal.message}. Your site's own build is running; I will say when it is live.`);
+    await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: proposal.id }).catch((error) => {
+      console.error("[preview] release watch", error);
+    });
+  }
+  revalidatePath(`/c/${customerId}/preview/${proposalId}`);
+  revalidatePath(editorPath(customerId, siteId));
 }
