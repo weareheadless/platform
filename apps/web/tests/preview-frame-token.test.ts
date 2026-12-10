@@ -19,4 +19,14 @@ describe("the design window's key", () => {
     const expired = `${Date.now() - 1000}.${token.split(".")[1]}`;
     await expect(frameAllowed("customer-a", "proposal-1", expired)).resolves.toBe(false);
   });
+
+  it("lets a freshly minted token open the same change and nothing more, so a refresh widens nothing", async () => {
+    process.env.SESSION_SECRET = "test-secret";
+    // Re-minting for the same change is what the editor does on every poll: the new key must open
+    // exactly the change the old one did, and no other customer's or proposal's document.
+    const refreshed = await frameToken("customer-a", "proposal-1");
+    await expect(frameAllowed("customer-a", "proposal-1", refreshed)).resolves.toBe(true);
+    await expect(frameAllowed("customer-b", "proposal-1", refreshed)).resolves.toBe(false);
+    await expect(frameAllowed("customer-a", "proposal-2", refreshed)).resolves.toBe(false);
+  });
 });

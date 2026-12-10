@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/icon";
 
@@ -12,7 +12,36 @@ import { Icon } from "@/components/icon";
  * live site is its own link. When a change is waiting (a sketch, or words held for approval), the
  * same window shows the change instead of the page.
  */
-export type PreviewFrame = { src: string; label: string };
+export type PreviewFrame = {
+  src: string;
+  /**
+   * The prepared change this URL draws. It names the change, not the credential: a poll that
+   * re-mints the frame's token leaves this alone, so the window stays still.
+   */
+  revision: string;
+  label: string;
+};
+
+/**
+ * The identity of the document in the frame. Only a change to this may move the iframe: a
+ * different prepared change, or a different live site. Conversation progress is deliberately not
+ * part of it — a new step of text, a new message or a re-minted token is the same document.
+ */
+export function frameIdentity(showing: boolean, revision: string | null, origin: string, version: string): string {
+  return showing && revision ? `change:${revision}` : `site:${origin}:${version}`;
+}
+
+/**
+ * The frame's held URL. A running turn re-mints the access token every few seconds, so the URL
+ * string changes while the document has not; holding the first URL for an identity is what keeps
+ * the iframe still. A new identity is a new URL, and that is the one navigation it should make.
+ */
+export function holdFrame(
+  previous: { identity: string; src: string } | null,
+  next: { identity: string; src: string },
+): { identity: string; src: string } {
+  return previous && previous.identity === next.identity ? previous : next;
+}
 
 export function SiteFrame({
   url,
@@ -27,11 +56,9 @@ export function SiteFrame({
   actions?: React.ReactNode;
   preview?: PreviewFrame | null;
 }) {
-  const frame = useRef<HTMLIFrameElement>(null);
   const [path, setPath] = useState("/");
   const [phone, setPhone] = useState(false);
   const [flash, setFlash] = useState(false);
-  const first = useRef(true);
   const origin = new URL(url).origin;
   const showing = preview !== null;
   const host = url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
@@ -43,6 +70,12 @@ export function SiteFrame({
       ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeURIComponent(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
+  /* The URL is held against the document's identity, and React sets the iframe's src from it. A
+     token refresh or a step of progress changes the URL we would mint, never the identity, so it
+     never reaches the iframe. Only a new identity replaces the held URL, and that is one load. */
+  const identity = frameIdentity(showing, preview?.revision ?? null, origin, version);
+  const [held, setHeld] = useState(() => ({ identity, src: srcFor(showing, "/") }));
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin === origin && event.data?.wh === "path" && typeof event.data.path === "string") setPath(event.data.path);
@@ -52,24 +85,28 @@ export function SiteFrame({
   }, [origin]);
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (frame.current) frame.current.src = srcFor(showing, path);
+    const moved = holdFrame(held, { identity, src: srcFor(showing, path) });
+    // Same document: a refreshed credential, a new step, or a route change is not a navigation.
+    if (moved === held) return;
+    setHeld(moved);
     setFlash(true);
     const timer = setTimeout(() => setFlash(false), 2400);
     return () => clearTimeout(timer);
-    // A finished turn, or a new proposed change, is what moves the frame on its own.
+    // A different prepared change, or a different live site, is what moves the frame on its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, origin, preview?.src]);
+  }, [identity]);
+
+  /* While editing, the sweep says the site is being worked on; the static "change not live" label
+     does not take it away. An error is its own message in the chat, never the sweep. */
+  const label = working ? "Updating" : showing ? "Preview · change not live" : flash ? "Updated · preview" : "Preview";
+  const state = working ? "working" : showing ? "preview" : flash ? "fresh" : "preview";
 
   return (
     <div className="viewer" data-phone={phone ? "true" : undefined} data-preview="true">
       <div className="toolbar">
-        <span className="status" data-state={showing ? "preview" : flash ? "fresh" : working ? "working" : "preview"}>
+        <span className="status" data-state={state}>
           <span className="status-dot" aria-hidden="true" />
-          {showing ? "Preview · change not live" : working ? "Updating" : flash ? "Updated · preview" : "Preview"}
+          {label}
         </span>
         <a
           className="address"
@@ -102,12 +139,11 @@ export function SiteFrame({
               run (the hero is a custom element) in an opaque origin that cannot reach the app. The
               live site is its own origin and needs none of that. */}
           <iframe
-            ref={frame}
-            src={srcFor(showing, "/")}
+            src={held.src}
             title={showing ? "Preview of the proposed change" : "Preview of your site"}
             sandbox={showing ? "allow-scripts" : undefined}
           />
-          {working && !showing ? <div className="scan" aria-hidden="true" /> : null}
+          {working ? <div className="scan" aria-hidden="true" /> : null}
         </div>
       </div>
     </div>

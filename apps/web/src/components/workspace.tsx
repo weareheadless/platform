@@ -62,7 +62,9 @@ export async function Workspace({
   const paying = isPaying(subscription);
   const price = paying ? null : await planPrice().catch(() => null);
   const working = isWorking(site, messages);
-  const version = `${publishes[0]?.id ?? "0"}-${messages.length}`;
+  /* The live site's own generation, not the conversation's: a new message is not a new site. The
+     frame reloads when the site it shows actually changed (a publish), never on chat progress. */
+  const version = publishes[0]?.id ?? "0";
   /* Something waiting on the owner is the first thing to show: a source change to look at, or a
      content change to approve. The frame says "Preview" and offers Live. Whichever was prepared
      last wins; a record without a sketch cannot take over the frame. */
@@ -82,6 +84,11 @@ export async function Workspace({
      capability for this one change instead of the session. See lib/preview-frame-token.ts. */
   const preview = newest
     ? {
+        /* Three identities, kept apart: what the conversation is doing, which prepared change the
+           frame draws, and the credential that lets it in. The revision is the change itself — its
+           row and when it was prepared — so a re-minted token or a new message never moves the
+           window; only a different prepared change does. */
+        revision: `${newest.id}:${newest.at}`,
         src: `/c/${customerId}/preview/${newest.id}/frame?k=${encodeURIComponent(await frameToken(customerId, newest.id))}`,
         label: `${site.url.replace(/^https?:\/\//, "")}`,
       }
