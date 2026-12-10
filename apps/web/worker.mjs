@@ -30,7 +30,7 @@ const worker = {
 
   /** One job per message, run to the end. */
   async queue(batch, env, ctx) {
-    const [{ runSiteJob, isSiteJobMessage }, { isContentJobMessage, runContentJob, defaultContentJobDeps }] = await Promise.all([
+    const [{ runSiteJob, isSiteJobMessage }, { isContentJobMessage, runContentJob, defaultContentJobDeps, GENERATION_POLL_DELAY_SECONDS }] = await Promise.all([
       import("./src/lib/site-jobs.ts"),
       import("./src/lib/content-jobs.ts"),
     ]);
@@ -43,10 +43,11 @@ const worker = {
             const database = await db();
             const result = await runContentJob(database, body, defaultContentJobDeps(database));
             // Editorial may still be generating; the execution keeps its lease and is re-queued
-            // with the same occurrence, so observing never becomes a second generation.
+            // after a pause, so observing never becomes a second generation and never becomes a
+            // hot loop of Worker invocations either.
             if (result.state === "running" && body.leaseOwner) {
               const queue = env.SITE_JOBS;
-              if (queue) await queue.send({ ...body, leaseOwner: body.leaseOwner });
+              if (queue) await queue.send({ ...body, leaseOwner: body.leaseOwner }, { delaySeconds: GENERATION_POLL_DELAY_SECONDS });
             }
           });
           message.ack();

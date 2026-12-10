@@ -13,7 +13,7 @@ import { db } from "@/lib/db";
 import { shortTime, timeAgo } from "@/lib/format";
 import { KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
 import { describeSchedule } from "@/lib/content-job-schedule";
-import { approveContentJobArtifactAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
+import { approveContentJobArtifactAction, keepWaitingOnEditorialAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
 import "@/components/operations-workspace.css";
 
 const PER_PAGE = 20;
@@ -78,7 +78,13 @@ export default async function JobDetailPage({
 
       <div className="ops-action-row">
         <form action={runContentJobNowAction.bind(null, ownerId, job.id)}>
-          <button className="ops-primary" type="submit">{latest?.outcome === "running" ? "Running now…" : "Run now"}</button>
+          <button className={latest && latest.outcome === "failed" && latest.reasonCode === "generation_incomplete" && latest.editorialPostId ? undefined : "ops-primary"} type="submit">
+            {latest?.outcome === "running"
+              ? "Running now…"
+              : latest?.outcome === "failed" && latest.reasonCode === "generation_incomplete" && latest.editorialPostId
+                ? "Start a new draft instead"
+                : "Run now"}
+          </button>
         </form>
         {job.state === "paused" ? (
           <form action={resumeContentJobAction.bind(null, ownerId, job.id)}>
@@ -108,6 +114,19 @@ export default async function JobDetailPage({
           </p>
           <form action={approveContentJobArtifactAction.bind(null, ownerId, job.id, latest.id)}>
             <button className="ops-primary" type="submit">Approve and deliver</button>
+          </form>
+        </section>
+      ) : null}
+
+      {latest && latest.outcome === "failed" && latest.reasonCode === "generation_incomplete" && latest.editorialPostId ? (
+        <section className="ops-facts" aria-label="Keep waiting on Editorial">
+          <h2>Editorial is still writing this draft</h2>
+          <p className="ops-muted">
+            The execution stopped waiting, but the draft exists (post {latest.editorialPostId}). Keeping waiting reads that post; it does
+            not write a second one.
+          </p>
+          <form action={keepWaitingOnEditorialAction.bind(null, ownerId, job.id, latest.id)}>
+            <button className="ops-primary" type="submit">Keep waiting</button>
           </form>
         </section>
       ) : null}

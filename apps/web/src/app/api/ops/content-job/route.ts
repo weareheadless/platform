@@ -21,6 +21,9 @@ import {
   ContentJobError,
   createContentJob,
   dispatchContentJob,
+  readContentJob,
+  readContentJobRun,
+  resumeGenerationObservation,
   type CreateContentJobInput,
 } from "@/lib/content-jobs";
 
@@ -37,7 +40,29 @@ export async function POST(request: Request): Promise<Response> {
     return new Response("Forbidden", { status: 403 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as Partial<CreateContentJobInput> & { createdBy?: string };
+  const body = (await request.json().catch(() => ({}))) as Partial<CreateContentJobInput> & {
+    createdBy?: string;
+    resumeExecutionId?: string;
+  };
+
+  // Continuing a timed-out generation observes the post Editorial already accepted; it is not a
+  // new request and must never become one. The customer is named for the same reason the button
+  // names it: a run is only reachable through the job it belongs to.
+  if (body.resumeExecutionId) {
+    if (!body.customerId) {
+      return Response.json({ error: "customerId is required to resume an execution" }, { status: 400 });
+    }
+    const database = await db();
+    const run = await readContentJobRun(database, body.resumeExecutionId);
+    const reachable = run ? await readContentJob(database, body.customerId, run.jobId) : null;
+    const resumed = reachable ? await resumeGenerationObservation(database, run!.id) : null;
+    if (!resumed) {
+      return Response.json({ error: "that execution cannot be resumed: it has no Editorial post awaiting it" }, { status: 409 });
+    }
+    const dispatched = await dispatchContentJob(database, resumed.run, resumed.leaseOwner, await contentJobQueue());
+    return Response.json({ executionId: resumed.run.id, enqueued: dispatched === "queued" });
+  }
+
   if (!body.customerId || !body.contentKind || !body.instruction) {
     return Response.json({ error: "customerId, contentKind and instruction are required" }, { status: 400 });
   }

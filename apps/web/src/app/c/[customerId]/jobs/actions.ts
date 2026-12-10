@@ -11,7 +11,9 @@ import {
   ContentJobError,
   contentJobQueue,
   dispatchContentJob,
+  readContentJobRunForCustomer,
   rescheduleContentJob,
+  resumeGenerationObservation,
   retryContentJobDelivery,
   setContentJobState,
 } from "@/lib/content-jobs";
@@ -137,6 +139,22 @@ export async function reconcileContentJobDeliveryAction(customerId: string, jobI
   const retried = await retryContentJobDelivery(database, customerId, jobId, runId);
   if ("error" in retried) redirect(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(retried.error)}`);
   await dispatchContentJob(database, retried.run, retried.leaseOwner, await contentJobQueue());
+  revalidatePath(jobPath(customerId, jobId));
+  redirect(jobPath(customerId, jobId));
+}
+
+/**
+ * A generation that outlived its execution is still being written in Editorial. The honest
+ * continuation is to keep observing the post that exists, so the page offers this instead of a
+ * second "Run now" that would pay for the same article twice.
+ */
+export async function keepWaitingOnEditorialAction(customerId: string, jobId: string, runId: string): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const run = await readContentJobRunForCustomer(database, customerId, jobId, runId);
+  const resumed = run ? await resumeGenerationObservation(database, run.id) : null;
+  if (!resumed) redirect(`${jobPath(customerId, jobId)}?waiting=not_possible`);
+  await dispatchContentJob(database, resumed.run, resumed.leaseOwner, await contentJobQueue());
   revalidatePath(jobPath(customerId, jobId));
   redirect(jobPath(customerId, jobId));
 }

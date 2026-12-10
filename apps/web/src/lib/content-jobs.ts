@@ -680,6 +680,12 @@ const LEASE_MS = 10 * 60_000;
 const DUE_BATCH = 20;
 const RECOVERY_BATCH = 10;
 const MAX_ATTEMPTS = 5;
+/**
+ * How many spaced polls one execution makes while Editorial writes. Each poll is re-queued with
+ * GENERATION_POLL_DELAY_SECONDS between it, so this is roughly eight minutes of real waiting.
+ */
+const MAX_GENERATION_POLLS = 24;
+export const GENERATION_POLL_DELAY_SECONDS = 20;
 
 const RUN_INSERT = `INSERT OR IGNORE INTO content_job_runs
   (id, job_id, definition_revision, definition_json, occurrence_key, trigger, stage, outcome,
@@ -1294,6 +1300,37 @@ async function markItemDelivered(database: D1Database, run: ContentJobRun, recei
     .run();
 }
 
+/**
+ * Keep waiting on a post Editorial has already accepted.
+ *
+ * A generation that timed out leaves the execution failed with the post id recorded, and the work
+ * exists in Editorial. The honest continuation is observation — never a second generation — so a
+ * person can put the same execution back into the queue. Refused when there is no post id, when
+ * the execution did not fail for that reason, or when it is still leased by someone else.
+ */
+export async function resumeGenerationObservation(
+  database: D1Database,
+  runId: string,
+  nowMs: number = Date.now(),
+): Promise<{ run: ContentJobRun; leaseOwner: string } | null> {
+  const run = await readContentJobRun(database, runId);
+  if (!run) return null;
+  if (run.outcome !== "failed" || run.reasonCode !== "generation_incomplete" || !run.editorialPostId) return null;
+  if (run.leaseOwner && run.leaseExpiresAt && Date.parse(run.leaseExpiresAt) > nowMs) return null;
+  const leaseOwner = crypto.randomUUID();
+  await database
+    .prepare(
+      `UPDATE content_job_runs
+          SET outcome = 'running', stage = 'generation_submitted', reason_code = NULL,
+              reason_detail = NULL, attempt = 1, lease_owner = ?2, lease_expires_at = ?3, updated_at = ?4
+        WHERE id = ?1`,
+    )
+    .bind(runId, leaseOwner, isoInstant(nowMs + LEASE_MS), isoInstant(nowMs))
+    .run();
+  const resumed = await readContentJobRun(database, runId);
+  return resumed ? { run: resumed, leaseOwner } : null;
+}
+
 export function queueMessage(run: ContentJobRun, leaseOwner: string): ContentJobMessage {  return {
     kind: "content-job",
     version: 1,
@@ -1479,7 +1516,11 @@ export async function runContentJob(
         generation = await deps.editorial.observe({ generationKey: run.generationKey, postId: run.editorialPostId, locales: definition.locales });
       }
       if (generation.state === "running") {
-        if (run.attempt >= MAX_ATTEMPTS) {
+        // Editorial's own writer takes minutes, so the wait is measured in spaced polls, not in
+        // how fast this loop can run: each poll is re-queued with a delay, and the execution keeps
+        // its lease while it waits. `attempt` counts the polls of this generation, so a resumed
+        // observation starts a fresh window against the post Editorial already has.
+        if (run.attempt >= MAX_GENERATION_POLLS) {
           return {
             state: "failed",
             run: await finish(
@@ -1488,7 +1529,7 @@ export async function runContentJob(
               input.leaseOwner,
               "failed",
               "generation_incomplete",
-              generation.detail ?? "Editorial did not settle within this execution's attempts.",
+              generation.detail ?? "Editorial did not settle within this execution's window.",
               nowMs,
               deps,
               { editorial_post_id: generation.postId ?? run.editorialPostId },
@@ -1503,6 +1544,9 @@ export async function runContentJob(
             stage: "generation_submitted",
             editorial_post_id: generation.postId ?? run.editorialPostId,
             attempt: run.attempt + 1,
+            // Waiting on a post is not a lost lease: the same owner keeps the execution while
+            // Editorial writes, so no recovery sweep may start a second one behind it.
+            lease_expires_at: isoInstant(nowMs + LEASE_MS),
             // A transient coded state (a timeout, a 503) stays visible while the execution
             // keeps polling, and is cleared by a later poll that has no code.
             reason_code: generation.code ?? null,
@@ -1695,15 +1739,19 @@ export function isContentJobMessage(body: unknown): body is ContentJobMessage {
     && value.leaseOwner.length > 0;
 }
 
-export type ContentJobSend = (message: ContentJobMessage) => Promise<unknown>;
+/**
+ * A queue send. `delaySeconds` is how Cloudflare Queues spaces a re-queued observation: an
+ * execution waiting on Editorial should come back in twenty seconds, not immediately.
+ */
+export type ContentJobSend = (message: ContentJobMessage, options?: { delaySeconds?: number }) => Promise<unknown>;
 
 /** The Worker's queue, when this call has a Worker context (a page action does). */
 export async function contentJobQueue(): Promise<ContentJobSend | null> {
   const { getCloudflareContext } = await import("@opennextjs/cloudflare");
   try {
     const { env } = await getCloudflareContext({ async: true });
-    const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown): Promise<unknown> } }).SITE_JOBS;
-    return queue ? (message) => queue.send(message) : null;
+    const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown, options?: { delaySeconds?: number }): Promise<unknown> } }).SITE_JOBS;
+    return queue ? (message, options) => queue.send(message, options) : null;
   } catch {
     return null;
   }

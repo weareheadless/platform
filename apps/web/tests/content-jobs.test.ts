@@ -12,6 +12,7 @@ import {
   readContentJob,
   readContentJobRun,
   readContentJobRunForCustomer,
+  resumeGenerationObservation,
   retryContentJobDelivery,
   runContentJob,
   setContentJobState,
@@ -696,5 +697,74 @@ describe("listing", () => {
       .rejects.toMatchObject({ code: "invalid_timezone" });
     await expect(makeJob(database, { contentKind: "collection_entry" })).rejects.toMatchObject({ code: "invalid_target" });
     expect(CONTENT_KINDS).toContain("newsletter");
+  });
+});
+
+describe("a generation that outlasted its execution", () => {
+  it("is resumed to observe the post Editorial already has, never to ask again", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database);
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-slow", now: FIXED_NOW });
+    // What a timeout leaves behind: failed, with the post id, and the lease released.
+    sqlite
+      .prepare(
+        "UPDATE content_job_runs SET outcome = 'failed', reason_code = 'generation_incomplete', editorial_post_id = 'post_1', lease_expires_at = ? WHERE id = ?",
+      )
+      .run(new Date(FIXED_NOW).toISOString(), claimed!.run.id);
+
+    const resumed = await resumeGenerationObservation(database, claimed!.run.id, FIXED_NOW + 60_000);
+    expect(resumed?.run.outcome).toBe("running");
+    expect(resumed?.run.stage).toBe("generation_submitted");
+    expect(resumed?.run.editorialPostId).toBe("post_1");
+    expect(resumed?.run.reasonCode).toBeNull();
+    expect(resumed?.leaseOwner).toMatch(/[0-9a-f-]{8,}/);
+  });
+
+  it("refuses a failure that has no post waiting", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database);
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-none", now: FIXED_NOW });
+    sqlite
+      .prepare("UPDATE content_job_runs SET outcome = 'failed', reason_code = 'generation_incomplete', lease_expires_at = ? WHERE id = ?")
+      .run(new Date(FIXED_NOW).toISOString(), claimed!.run.id);
+
+    expect(await resumeGenerationObservation(database, claimed!.run.id, FIXED_NOW + 60_000)).toBeNull();
+  });
+
+  it("does not steal an execution another owner is still running", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-live", now: FIXED_NOW });
+
+    expect(await resumeGenerationObservation(database, claimed!.run.id, FIXED_NOW + 60_000)).toBeNull();
+  });
+});
+
+describe("waiting on Editorial", () => {
+  it("keeps observing a writer for spaced polls instead of failing within seconds", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id, "request-slow-writer");
+    const editorial = new FakeEditorial();
+    editorial.submitResult = { state: "running", postId: "post-slow" };
+    const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
+
+    let polls = 0;
+    let result = await runContentJob(database, message(run), deps, FIXED_NOW);
+    while (result.state === "running") {
+      polls += 1;
+      const current = (await readContentJobRun(database, run.id))!;
+      // Every poll carries the lease forward: waiting on a writer is not a dead execution.
+      expect(Date.parse(current.leaseExpiresAt!)).toBeGreaterThan(FIXED_NOW + polls * 20_000);
+      result = await runContentJob(database, message(current), deps, FIXED_NOW + polls * 20_000);
+    }
+
+    // Eight minutes of twenty-second polls, not five fast retries.
+    expect(polls).toBeGreaterThanOrEqual(20);
+    expect(result.state).toBe("failed");
+    expect(result.run!.reasonCode).toBe("generation_incomplete");
+    expect(result.run!.editorialPostId).toBe("post-slow");
+    // One submission only: the whole wait observed the post Editorial already had.
+    expect(editorial.submitCalls).toHaveLength(1);
   });
 });
