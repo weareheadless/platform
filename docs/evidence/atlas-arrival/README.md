@@ -70,3 +70,22 @@ p75 10,385 ms, volumes p75 6,811 ms, settled p75 12,153 ms.
   link where heights take longer than 8 s the flight starts before the volumes do, by design.
 - The phone's film visually. The suite covers the phone journey end to end (including the film
   settling), not the phone's framing of the arc.
+
+## Live
+
+`wh-test-adapter-emdash`, front `88f4006bdef6`, engine `2ec18d13a7ed`, map set `bbc7fe3cb5c4`,
+19/19 live smoke, `/es/explore` and the phone entry included. Measured on the live site
+(`/home/admin/shot/atlas-live-arrival.mjs`, captures in `/home/admin/atlas-live-check/arrival/`):
+
+```
+descent-start 2,990 → arrival settled 12,891   film 9.9 s
+  z14.05 p52 b-0.7   at 4.8 s   creep, no volumes yet
+  z14.06 p52 b-12.8  at 6.6 s   1,810 building features — the ground stands up during the creep
+  z14.45 p54 b-26.0  at 10.2 s  9,920 features — the flyover is over the volumes
+  z14.60 p54 b0      settled, city view centre -87.4515, 20.1977
+```
+
+The bank, measured while scrolling Aldea Zama on the live site (`__atlasMap.pose().bearing`):
+0° at the area frame, **-10.5°** mid-approach at progress -0.49, back to 0° at the first home,
++4.4° on the next leg. North-up at every home, and the first leg — the longest swing — now banks
+too.
