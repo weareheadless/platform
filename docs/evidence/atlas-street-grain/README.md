@@ -37,30 +37,42 @@ difference, but streets are streets, we just draw them better."* He was reading 
 back to us. The second version is that instruction taken literally, and it is the version in the
 tree.
 
-## Roads: a carriageway is a pale ribbon, not an ink crack
+## Roads: a carriageway is a surface with a width, in asphalt grey
 
-The old style drew every road as translucent ink on the ground — a dark hairline. At the town
-frame that is right, because a 1 px line is all a road is. At street zoom it is wrong: a road is
-a *surface*, lighter than the ground it crosses, and the grid of those surfaces is what makes a
-town read as a town.
+The old style drew every road as translucent ink on the ground — a dark hairline, the same
+weight whatever the street was. At the town frame that is right, because a 1 px line is all a
+road is. At street zoom it is wrong twice over: the line has no width, and nothing in the map
+said a street is a *surface*. The user's reading of the first attempt was exact: *"they still
+look like lines on the ground, an actual road as width, and isn't white either."*
 
-`line-color` is a zoom interpolation. Below z14.6 every road keeps the old ink unchanged (the
-landing, the plates and the city arrival are untouched); from z14.6 to z16 it lifts to warm
-paving — `#ece1ca` minor, `#f1e7d2` major, `#e5d9bf` service — over the ink casing, which stays
-and is what separates a road from a pale roof beside it. Widths step with class
-(minor 2.6, major 4.1, service 1.4 at z16) and every line and casing is `line-cap`/`line-join:
-round`, so a corner is a corner and not a notch. Those two are **layout** properties; in `paint`
-MapLibre drops the whole layer (learned here, from a map that rendered no roads at all).
+So at street zoom a road is a ribbon whose width is its own: 3.6 px for a residential street,
+5.6 for an arterial, 2.0 for an alley at z16 — at 2.15 m per pixel that is 7.7 m, 12 m and 4 m,
+which is what those streets measure. `line-color` is a zoom interpolation: below z14.6 every
+road keeps the old ink unchanged, so the landing, the plates and the city arrival are untouched;
+from 14.6 to z16 it lifts to `#b7afa0` residential, `#c0b8a9` arterial, `#aaa192` service, which
+renders at about **168,160,160** — a warm mid grey, not white and not a tint of the sand.
 
-Classes the style had collapsed into three are now drawn as what they are: a pedestrian street
-(`kind=path, kind_detail=pedestrian`) and a living street are paving bands — Playa's Fifth Avenue
-was a 0.3 px path — a service way is a thin alley, a cycleway a solid hair, a dirt track dashed,
-a pier a plank, and the footway/sidewalk family stays the old hairline.
+Two ordering decisions make it read as a road and not as two lines:
 
-First attempt was too bright: `#f3ecdd` at 3.0 px read as white worms over the green in Aldea
-Zama. The measured correction was warmth and 15 % less width — the palette now sits between the
-sand ground and the white roofs, so it works on the old town's dust and on a greenfield's
-vegetation.
+- **All casings first, then all fills.** The dark kerb (`rgba(18,49,59,0.45)`, 1.2 px wider) is
+  drawn for every class before any carriageway, so a junction has no kerb cutting across it; the
+  arterial's fill is last, so the main road stays continuous through a side-street mouth.
+- **`line-cap`/`line-join: round` in `layout`, not `paint`.** They are layout properties; in
+  `paint` MapLibre drops the entire layer. That mistake cost this round a build where the map
+  rendered no roads at all and no error beyond a console warning.
+
+A divided avenue stays two parallel carriageways, because that is what OSM maps and what the
+street is; drawing each at its true width is what makes the pair read as one road with a median
+rather than two hairlines.
+
+Classes the style had collapsed into three are drawn as what they are: a pedestrian street
+(`kind=path, kind_detail=pedestrian`) and a living street are paving bands — Playa's Fifth
+Avenue was a 0.3 px path — a service way is a thin alley, a cycleway a solid hair, a dirt track
+dashed, and the footway/sidewalk family stays the old hairline.
+
+Two intermediate versions were rejected by eye before this one: `#f3ecdd` at 3.0 px read as
+white worms over the green in Aldea Zama, and a sand-toned `#ece1ca` still read as a pale line
+rather than a road.
 
 ## Streets have names, from z16
 
@@ -95,13 +107,14 @@ Map pixels only (UI hidden), versus `c919e77` at the same camera:
 
 | camera | changed > 12 levels | > 32 levels | mean Δ |
 |---|---|---|---|
-| Tulum centre z16.2 | 7.7 % | 5.2 % | 5.65 |
-| Playa 5th Av z16.1 | 6.5 % | 5.2 % | 5.34 |
-| area z15.2 | 4.9 % | 3.4 % | 2.58 |
-| home z16.4 | 4.7 % | 4.0 % | 4.25 |
+| Tulum centre z16.2 | 9.1 % | 5.5 % | 5.18 |
+| Playa 5th Av z16.1 | 7.7 % | 5.3 % | 4.87 |
+| area z15.2 | 7.6 % | 2.7 % | 2.52 |
+| home z16.4 | 6.2 % | 4.3 % | 3.69 |
 
-Roughly twice the first version on the strict measure and near the road group's own pixel
-ceiling. The landing is unchanged by construction: the interpolation starts at 14.6.
+Six to nine percent of the frame, against a first version that measured 1.4–4.1 %: the change is
+now the road group's own pixel share. The landing is unchanged by construction — the
+interpolation starts at 14.6.
 
 ## Where the "city" actually is
 

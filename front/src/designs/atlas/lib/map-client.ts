@@ -586,16 +586,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				"source-layer": "roads",
 				filter: ["==", ["get", "kind_detail"], "service"],
 				minzoom: 13,
-				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.9, 16, 2.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7] },
-			},
-			{
-				id: "roads-service",
-				type: "line",
-				source: "basemap",
-				"source-layer": "roads",
-				filter: ["==", ["get", "kind_detail"], "service"],
-				minzoom: 13,
-				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 14, "rgba(18,49,59,0.12)", 15.4, "#dccfb4", 16, "#e5d9bf"] : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.4, 16, 1.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.8] }, layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.9, 16, 2.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7] },
 			},
 			{
 				// A road needs a casing to read as a road: a bare 1 px line is a hair.
@@ -604,15 +595,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
-				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.1, 16, 3.8], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
-			},
-			{
-				id: "roads-minor",
-				type: "line",
-				source: "basemap",
-				"source-layer": "roads",
-				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
-				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 13, "rgba(18,49,59,0.20)", 14.6, "rgba(18,49,59,0.20)", 15.4, "#e2d6bd", 16, "#ece1ca"] : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.3, 16, 2.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.1, 16, 4.8], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
 			},
 			{
 				id: "road-casing-major",
@@ -620,7 +603,24 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.4, 11, 2.6, 16, 5.3], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.4, 11, 2.6, 16, 6.8], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
+			},
+			{
+				id: "roads-service",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["==", ["get", "kind_detail"], "service"],
+				minzoom: 13,
+				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 14, "rgba(18,49,59,0.12)", 15.4, "#a89f8f", 16, "#aaa192"] : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.4, 16, 2.0], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.8] }, layout: { "line-cap": "round", "line-join": "round" },
+			},
+			{
+				id: "roads-minor",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
+				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 13, "rgba(18,49,59,0.20)", 14.6, "rgba(18,49,59,0.20)", 15.4, "#b4ac9c", 16, "#b7afa0"] : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.3, 16, 3.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
 			},
 			{
 				id: "roads-major",
@@ -628,7 +628,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 12, "rgba(18,49,59,0.28)", 14.6, "rgba(18,49,59,0.28)", 15.4, "#e8dcc3", 16, "#f1e7d2"] : PALETTE.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 1.6, 16, 4.1], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 12, "rgba(18,49,59,0.28)", 14.6, "rgba(18,49,59,0.28)", 15.4, "#bcb4a4", 16, "#c0b8a9"] : PALETTE.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 1.6, 16, 5.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
 			},
 			...(coast
 				? [
