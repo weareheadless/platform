@@ -20,7 +20,7 @@ import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL
 import { readProfile, createProfile, saveProfile } from "./profile";
 import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
-import { shootPreview, type PreviewShot } from "./preview-shot";
+import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
@@ -172,6 +172,8 @@ Rules:
 - Plain text only: no markdown, no asterisks, no headings. Short paragraphs; a line starting with "- " is fine for a list.
 - Write in the owner's language, in plain words. Name a file or a line only when it is what the person doing the release needs.
 - Answer what was asked. A question at the end is only for something the work needs, never a form to fill in.`;
+
+type SeenImage = { label: string; dataUrl: string; kind: "photo" | "shot" };
 
 type ChatMessage =
   | { role: "system"; content: string }
@@ -771,7 +773,7 @@ async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
   });
   if (!live.ok) return [];
   const patched = patchPage(await live.text(), proposal.preview, site.url);
-  return shootPreview(new URL(site.url).toString(), patched.html);
+  return shootPreview(new URL(site.url).toString(), patched.html, selectorsOf(proposal.preview.css ?? ""));
 }
 
 /**
@@ -888,7 +890,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
     // The calls of one round are independent (the model asked for them together): run them at once.
     // Bounded by what is left of the turn: a photo search or a site call that never returns must
     // end the turn in an answer, not in silence.
-    const seenImages: { label: string; dataUrl: string }[] = [];
+    const seenImages: SeenImage[] = [];
     const calls = Promise.all(
       message.tool_calls.map(async (call): Promise<string> => {
         let text: string;
@@ -910,7 +912,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
           } else if (PHOTO_TOOL_NAMES.has(call.function.name)) {
             const photo = await runPhoto(call.function.name, args);
             text = photo.text;
-            if (photo.images?.length) seenImages.push(...photo.images);
+            if (photo.images?.length) seenImages.push(...photo.images.map((image) => ({ ...image, kind: "photo" as const })));
           } else {
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
             const emdash = turn.connector.provider === "emdash";
@@ -976,7 +978,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
                   console.error(`[webmaster] ${site.id} could not photograph the proposal`, error);
                   return [];
                 });
-                seenImages.push(...shots);
+                seenImages.push(...shots.map((shot) => ({ ...shot, kind: "shot" as const })));
               }
               const entry = emdash ? touchedEntry(call.function.name, args, saved) : null;
               if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
@@ -1009,15 +1011,35 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
     // model can look at, each labelled with its photo_id. The gateway takes at most
     // MAX_IMAGES_PER_TURN new images per turn: they are shared across this round's searches,
     // and the count of photos not shown is stated.
-    if (seenImages.length) {
-      const bySearch = new Map<string, { label: string; dataUrl: string }[]>();
-      for (const image of seenImages) {
+    /* The picture of the change comes first and says what it is. It used to arrive under the
+       photo-search wording ("choose the ones that fit"), so the model read its own render as
+       stock photos and answered from the diff. */
+    const shots = seenImages.filter((image) => image.kind === "shot");
+    if (shots.length) {
+      messages.push({
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: "This is the page with your change, rendered by a browser just now — at 2× and cropped to the region the change touches, with the measurements of every element its CSS names. Look at it before you answer. Does the thing you changed look like what was asked (the line under the name as one line, the size, the colour, the spacing)? If it does not, change it again in this same turn — you can call code_propose more than once — and look at the next render. Only answer when the picture in front of you is the thing the owner described.",
+          },
+          ...shots.flatMap((image) => [
+            { type: "text" as const, text: image.label },
+            { type: "image_url" as const, image_url: { url: image.dataUrl } },
+          ]),
+        ],
+      });
+    }
+    const photos = seenImages.filter((image) => image.kind === "photo");
+    if (photos.length) {
+      const bySearch = new Map<string, SeenImage[]>();
+      for (const image of photos) {
         const search = image.label.slice(image.label.indexOf("(search"));
         bySearch.set(search, [...(bySearch.get(search) ?? []), image]);
       }
       const perSearch = Math.max(1, Math.floor(MAX_IMAGES_PER_TURN / bySearch.size));
       const shown = [...bySearch.values()].flatMap((images) => images.slice(0, perSearch)).slice(0, MAX_IMAGES_PER_TURN);
-      const hidden = seenImages.length - shown.length;
+      const hidden = photos.length - shown.length;
       messages.push({
         role: "user",
         content: [

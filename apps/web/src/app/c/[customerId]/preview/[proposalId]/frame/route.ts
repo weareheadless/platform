@@ -1,9 +1,8 @@
-import { readViewer } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
-import { canSee } from "@/lib/session";
+import { frameAllowed } from "@/lib/preview-frame-token";
 import { readSite } from "@/lib/sites";
 
 /**
@@ -32,8 +31,11 @@ function undrawable(title: string): string {
 
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
   const { customerId, proposalId } = await params;
-  const viewer = await readViewer();
-  if (!viewer.session || !canSee(viewer.session, customerId)) return new Response("Not found", { status: 404 });
+  /* No session: a sandboxed frame sends no cookies. The URL's signature is what says this change
+     may be drawn — see lib/preview-frame-token.ts. Nothing else is readable with it. */
+  if (!(await frameAllowed(customerId, proposalId, new URL(request.url).searchParams.get("k")))) {
+    return new Response("Not found", { status: 404 });
+  }
 
   const database = await db();
   const change = await readChange(database, proposalId);

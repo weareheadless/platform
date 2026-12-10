@@ -6,6 +6,7 @@ import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { latestProposal } from "@/lib/code-proposals";
+import { frameToken } from "@/lib/preview-frame-token";
 import { lastChange } from "@/lib/site-history";
 import { latestPending, pendingSketch } from "@/lib/site-pending";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -77,8 +78,13 @@ export async function Workspace({
     .flatMap((entry) => (entry ? [entry] : []))
     .sort((a, b) => b.at.localeCompare(a.at));
   const newest = waiting[0];
+  /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
+     capability for this one change instead of the session. See lib/preview-frame-token.ts. */
   const preview = newest
-    ? { src: `/c/${customerId}/preview/${newest.id}/frame`, label: `${site.url.replace(/^https?:\/\//, "")}` }
+    ? {
+        src: `/c/${customerId}/preview/${newest.id}/frame?k=${encodeURIComponent(await frameToken(customerId, newest.id))}`,
+        label: `${site.url.replace(/^https?:\/\//, "")}`,
+      }
     : null;
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
      The most recent change is offered as one click, whichever turn made it. */

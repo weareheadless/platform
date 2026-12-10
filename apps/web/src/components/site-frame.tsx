@@ -40,7 +40,7 @@ export function SiteFrame({
      back to the home page. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
-      ? `${preview.src}?path=${encodeURIComponent(at)}`
+      ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeURIComponent(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
   useEffect(() => {

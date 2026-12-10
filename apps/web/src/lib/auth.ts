@@ -137,6 +137,13 @@ export async function requireAccess(customerId: string): Promise<Session> {
   // A refused viewer goes home, not to a page that would send them here again: the operator's home
   // is the customer list, a customer's home is their own website. A customer's home never shows
   // another customer's data, because `homeFor` only ever names the customer in their own session.
-  if (!canSeeCustomer(session, customerId)) redirect(homeFor(session));
+  if (!canSeeCustomer(session, customerId)) {
+    /* Said out loud because this redirect takes a signed-in person off the page they were on: if
+       it happens while they are working, the log is the only record of which request did it. */
+    console.warn(
+      `[auth] ${customerId} not visible to ${session.role}${session.customerId ? `:${session.customerId}` : ""} — redirected to ${homeFor(session)}`,
+    );
+    redirect(homeFor(session));
+  }
   return session;
 }
