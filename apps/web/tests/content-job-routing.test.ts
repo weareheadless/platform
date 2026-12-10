@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, ROUTING_EXAMPLES, createContentJobFromAgent } from "@/lib/content-job-routing";
+import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, ROUTING_EXAMPLES, createContentJobFromAgent, queueContentJobFromAgent } from "@/lib/content-job-routing";
 import { WEBMASTER_TOOLS } from "@/lib/webmaster";
 import { FakeEditorial } from "./fixtures/content-jobs-fakes";
 import { seedCustomer, seedProfile, testDatabase } from "./fixtures/fake-d1";
@@ -12,6 +12,48 @@ import { seedCustomer, seedProfile, testDatabase } from "./fixtures/fake-d1";
  */
 
 describe("website edit versus content job", () => {
+  it("queues an immediate chat request as an artifact-only draft without calling Editorial", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "tenant-a");
+    seedProfile(sqlite, "tenant-a", "ready");
+    const messages: unknown[] = [];
+    const created = await queueContentJobFromAgent(database, "tenant-a", "owner", {
+      contentKind: "article", instruction: "Write this week's article",
+    }, async (message) => { messages.push(message); });
+    expect("job" in created).toBe(true);
+    if (!("job" in created)) return;
+    expect(created.job.destinationRef).toBe("");
+    expect(created.dispatch).toBe("queued");
+    expect(messages).toHaveLength(1);
+    expect(sqlite.prepare("SELECT editorial_post_id FROM content_job_runs").get()).toMatchObject({ editorial_post_id: null });
+  });
+
+  it("records a recurring request without running it early", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "tenant-a");
+    seedProfile(sqlite, "tenant-a", "ready");
+    const messages: unknown[] = [];
+    const created = await queueContentJobFromAgent(database, "tenant-a", "owner", {
+      contentKind: "article", instruction: "Write every Monday",
+      schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * 1" },
+    }, async (message) => { messages.push(message); });
+    expect(created.dispatch).toBe("scheduled");
+    expect(messages).toHaveLength(0);
+    expect(sqlite.prepare("SELECT COUNT(*) AS count FROM content_job_runs").get()).toEqual({ count: 0 });
+  });
+
+  it("exposes queue failure instead of claiming the article is being written", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "tenant-a");
+    seedProfile(sqlite, "tenant-a", "ready");
+    const created = await queueContentJobFromAgent(database, "tenant-a", "owner", {
+      contentKind: "article", instruction: "Write an article",
+    }, null);
+    expect(created.dispatch).toBe("failed");
+    expect(sqlite.prepare("SELECT outcome, reason_code FROM content_job_runs").get())
+      .toEqual({ outcome: "held", reason_code: "queue_unavailable" });
+  });
+
   it("keeps every routing example on the operation the plan names", () => {
     const operations = new Set(ROUTING_EXAMPLES.map((example) => example.operation));
     expect(operations).toEqual(new Set(["assistant", "website", "content-job", "data", "not-editorial"]));

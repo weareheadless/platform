@@ -10,7 +10,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
 
 import { recordMemory, recordPatch, RECORD_TOOL, type CarriedMessage } from "./agent";
-import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, createContentJobFromAgent } from "./content-job-routing";
+import { CONTENT_JOB_ROUTING_RULE, CONTENT_JOB_TOOL, queueContentJobFromAgent } from "./content-job-routing";
+import { contentJobQueue } from "./content-jobs";
 import { syncProfile } from "./context-sync";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
@@ -2017,12 +2018,17 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         ledger_read: (args: Record<string, unknown>) => readLedger(database, site.customer_id, args),
         // A content item goes to the job path; it is recorded, not written into this site here.
         content_job_create: async (args: Record<string, unknown>) => {
-          const created = await createContentJobFromAgent(database, site.customer_id, author, args, site.id);
+          const created = await queueContentJobFromAgent(database, site.customer_id, author, args, await contentJobQueue());
           if ("error" in created) return `Refused: ${created.error}`;
           const due = created.job.nextDueAt
             ? ` Next scheduled run: ${created.job.nextDueAt.replace("T", " ").replace("Z", "")} UTC (${created.job.schedule.timezone}).`
             : "";
-          return `Created the job at /c/${site.customer_id}/jobs/${created.job.id}.${due} Nothing has been written, delivered or published yet.`;
+          const status = created.dispatch === "queued"
+            ? " Queued for Editorial; return this link now, without waiting for the writer. Nothing has been delivered or published."
+            : created.dispatch === "failed"
+              ? " The queue was unavailable: the execution is held and has not started. Open the job to retry; do not say it is writing."
+              : " It will wait for its schedule; nothing has been written, delivered or published.";
+          return `Created the job at /c/${site.customer_id}/jobs/${created.job.id}.${due}${status}`;
         },
         record_update: async (args: Record<string, unknown>) => {
           const read = recordPatch(args);

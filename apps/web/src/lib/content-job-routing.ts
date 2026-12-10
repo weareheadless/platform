@@ -13,7 +13,10 @@
 import type { D1Database } from "./d1";
 import {
   createContentJob,
+  claimManualOccurrence,
+  dispatchContentJob,
   ContentJobError,
+  type ContentJobSend,
   type ContentJob,
 } from "./content-jobs";
 import { CONTENT_KINDS } from "./content-destinations";
@@ -22,7 +25,7 @@ export const CONTENT_JOB_ROUTING_RULE = `
 
 Two operations, two owners.
 - Editing the website is the website path: write, rewrite or lay out page text directly with the site tools. It makes no Editorial call. "Rewrite the homepage", "build an About page", "apply these words" and "edit a paragraph on this article page" all stay here.
-- Producing a content item is the content-job path: a new article (or a new edition of one), a collection entry, a social post or a newsletter. Use content_job_create for these, including when the owner asks for one every Monday. It records the request; it does not write copy here.
+- Producing a content item is the content-job path: a new article (or a new edition of one), a collection entry, a social post or a newsletter. Use content_job_create for these, including when the owner asks for one every Monday. Immediate requests are queued for Editorial; scheduled requests wait for their schedule. Return the job link without waiting for the writer. It does not write copy here.
 Do not route a page edit through content_job_create, and do not refuse a page edit because the request mentions a CMS or because the page will be public. If it is genuinely unclear whether the owner wants the page changed or a separate content item made, ask one short question.`;
 
 export const ROUTING_EXAMPLES: { request: string; operation: "assistant" | "website" | "content-job" | "data" | "not-editorial" }[] = [
@@ -48,7 +51,7 @@ export const CONTENT_JOB_TOOL = {
   function: {
     name: "content_job_create",
     description:
-      "Create a content job for an identifiable content item: a new article (or a new edition of one), a collection entry, a social post or a newsletter. Use it when the owner asks for that item to be produced, once or on a schedule. Never use it to edit a page's text or layout — those stay direct website edits with the site tools. It records the request only; it does not write, deliver or publish anything.",
+      "Create a content job for an identifiable content item: a new article (or a new edition of one), a collection entry, a social post or a newsletter. Immediate requests enqueue the first run; scheduled requests wait for their schedule. Never use it to edit a page's text or layout — those stay direct website edits with the site tools. Return the job link; do not wait for generation. It does not generate copy inline or publish anything.",
     parameters: {
       type: "object",
       properties: {
@@ -62,7 +65,7 @@ export const CONTENT_JOB_TOOL = {
         locales: { type: "array", items: { type: "string" }, description: "Language tags, such as en or es. Defaults to en." },
         destinationRef: {
           type: "string",
-          description: "The connected destination reference the owner chose. Omit to use the site this conversation is about.",
+          description: "The connected destination reference the owner chose. Omit or send an empty string for an artifact-only draft with no CMS write.",
         },
         target: {
           type: "object",
@@ -75,7 +78,7 @@ export const CONTENT_JOB_TOOL = {
         },
         schedule: {
           type: "object",
-          description: "Omit for a job that runs only when the owner presses Run now",
+          description: "Omit to queue the first run now. Supply once or recurring to wait for that schedule.",
           properties: {
             kind: { type: "string", enum: ["manual", "once", "recurring"] },
             timezone: { type: "string", description: "IANA timezone, such as Europe/Paris" },
@@ -95,6 +98,24 @@ export const CONTENT_JOB_TOOL = {
 };
 
 export type AgentContentJobResult = { job: ContentJob } | { error: string };
+
+/** Chat only hands off durable work. It never calls the writer in the owner's request. */
+export async function queueContentJobFromAgent(
+  database: D1Database,
+  customerId: string,
+  author: string,
+  args: Record<string, unknown>,
+  send: ContentJobSend | null,
+  nowMs: number = Date.now(),
+): Promise<AgentContentJobResult & { dispatch?: "queued" | "failed" | "scheduled" }> {
+  const created = await createContentJobFromAgent(database, customerId, author, args, null, nowMs);
+  if ("error" in created) return created;
+  if (created.job.schedule.kind !== "manual") return { ...created, dispatch: "scheduled" };
+  const claimed = await claimManualOccurrence(database, customerId, created.job.id, { now: nowMs });
+  if (!claimed) return { error: "The job was recorded, but its first execution could not be claimed." };
+  const dispatch = await dispatchContentJob(database, claimed.run, claimed.run.leaseOwner ?? "", send, nowMs);
+  return { ...created, dispatch };
+}
 
 /**
  * Validate and create a job from an assistant tool call. The same rules as the UI apply: a

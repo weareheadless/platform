@@ -782,10 +782,18 @@ owner saw), a schedule (manual, once, or a five-field cron with its timezone) an
 **One assistant, two operations.** The platform's assistant edits the website with the site tools
 — a hero, an About page, a service page, a paragraph — and makes no Editorial call for that. When
 the owner asks for an identifiable content item (a new article or a new edition, a collection
-entry, a social post, a newsletter), it calls `content_job_create`, which records the request and
-writes, delivers and publishes nothing. The boundary is pinned by a test table
+entry, a social post, a newsletter), it calls `content_job_create`. An immediate request records
+the job and enqueues its first execution; a scheduled request records its schedule without
+running early. The chat returns a job link immediately, never waits for generation, and reports
+queue failure honestly. Draft-only requests need no destination; generation ends at the artifact,
+not a CMS write. No copy is generated in the chat tool and nothing is published by that tool.
+The boundary is pinned by a test table
 (`content-job-routing.ts`) and stated to the model, so it does not depend on which tool happens to
 be available in a turn.
+
+A confirmed Editorial `queued` state remains visible and does not consume the writer's polling
+window. Reads that fail or a writer that stops progressing still have the bounded polling
+window; expiry retains the post id for observation-only recovery, never a second draft.
 
 ## 9. Auth, phase 1
 

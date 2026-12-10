@@ -324,7 +324,8 @@ export class HttpEditorialClient implements EditorialClient {
           detail: "The generation answer did not carry a requestId.",
         };
       }
-      return { state: "running", postId: requestId };
+      return { state: "running", postId: requestId, ...((body as Envelope)?.state === "queued"
+        ? { code: "editorial_queued", detail: "Waiting in Editorial's queue." } : {}) };
     }
     return this.submitRefusal(status, body);
   }
@@ -578,7 +579,8 @@ export class HttpEditorialClient implements EditorialClient {
     }
 
     if (state !== "ready" && state !== "awaiting_approval" && state !== "published") {
-      return { state: "running", postId };
+      return { state: "running", postId, ...(state === "queued"
+        ? { code: "editorial_queued", detail: "Waiting in Editorial's queue." } : {}) };
     }
 
     const artifacts = artifactsOf(envelope.artifacts);

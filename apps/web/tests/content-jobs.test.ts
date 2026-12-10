@@ -742,6 +742,47 @@ describe("a generation that outlasted its execution", () => {
 });
 
 describe("waiting on Editorial", () => {
+  it("does not consume the writer window while queued, and never resubmits", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id, "request-queued-writer");
+    const editorial = new FakeEditorial();
+    editorial.submitResult = { state: "running", postId: "post-queued", code: "editorial_queued" };
+    const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
+    let result = await runContentJob(database, message(run), deps, FIXED_NOW);
+    for (let poll = 1; poll <= 30; poll += 1) {
+      const current = (await readContentJobRun(database, run.id))!;
+      result = await runContentJob(database, message(current), deps, FIXED_NOW + poll * 20_000);
+      expect(result.state).toBe("running");
+      expect(result.run!.attempt).toBe(1);
+    }
+    editorial.observeResult = { state: "running", postId: "post-queued" };
+    const current = (await readContentJobRun(database, run.id))!;
+    result = await runContentJob(database, message(current), deps, FIXED_NOW + 31 * 20_000);
+    expect(result.state).toBe("running");
+    expect(result.run!.attempt).toBe(2);
+    expect(editorial.submitCalls).toHaveLength(1);
+  });
+
+  it("bounds failed queue reads without losing the post id", async () => {
+    const { database } = setup();
+    const job = await makeJob(database);
+    const run = await claim(database, job.id, "request-stuck-queue");
+    const editorial = new FakeEditorial();
+    editorial.submitResult = { state: "running", postId: "post-queued", code: "editorial_queued" };
+    const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
+    let result = await runContentJob(database, message(run), deps, FIXED_NOW);
+    editorial.observeResult = { state: "running", postId: "post-queued", code: "editorial_unavailable" };
+    for (let poll = 1; poll <= 30 && result.state === "running"; poll += 1) {
+      const current = (await readContentJobRun(database, run.id))!;
+      result = await runContentJob(database, message(current), deps, FIXED_NOW + poll * 20_000);
+    }
+    expect(result.state).toBe("failed");
+    expect(result.run!.editorialPostId).toBe("post-queued");
+    expect(result.run!.reasonCode).toBe("generation_incomplete");
+    expect(editorial.submitCalls).toHaveLength(1);
+  });
+
   it("keeps observing a writer for spaced polls instead of failing within seconds", async () => {
     const { database } = setup();
     const job = await makeJob(database);

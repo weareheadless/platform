@@ -1524,7 +1524,10 @@ export async function runContentJob(
         // how fast this loop can run: each poll is re-queued with a delay, and the execution keeps
         // its lease while it waits. `attempt` counts the polls of this generation, so a resumed
         // observation starts a fresh window against the post Editorial already has.
-        if (run.attempt >= MAX_GENERATION_POLLS) {
+        // Queue time is not writing time. Keep a confirmed queued post visible and give it a
+        // fresh writer window when it starts. A confirmed queue wait is not a writer failure.
+        const queued = generation.code === "editorial_queued" && Boolean(generation.postId);
+        if (!queued && run.attempt >= MAX_GENERATION_POLLS) {
           return {
             state: "failed",
             run: await finish(
@@ -1547,7 +1550,7 @@ export async function runContentJob(
           {
             stage: "generation_submitted",
             editorial_post_id: generation.postId ?? run.editorialPostId,
-            attempt: run.attempt + 1,
+            attempt: queued ? 1 : run.attempt + 1,
             // Waiting on a post is not a lost lease: the same owner keeps the execution while
             // Editorial writes, so no recovery sweep may start a second one behind it.
             lease_expires_at: isoInstant(nowMs + LEASE_MS),
@@ -1905,6 +1908,7 @@ const REASON_COPY: Record<string, string> = {
   slot_missed: "This scheduled time was missed while the job was not running.",
   blocked_by_open_hold: "This scheduled time was skipped because an earlier run still needs a person.",
   generation_incomplete: "Editorial did not finish within this execution's attempts.",
+  editorial_queued: "Waiting in Editorial's queue.",
   stale_schedule_revision: "This queued message came from an older schedule and was not run.",
   readback_failed: "The site was written, but its current state could not be read back.",
   delivery_write_unknown: "The site write may or may not have happened; check before retrying.",

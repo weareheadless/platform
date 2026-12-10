@@ -247,6 +247,18 @@ describe("submit", () => {
     }
   });
 
+  it("preserves a confirmed queue state on submit and observation", async () => {
+    const stub = await stubFor(() => ({
+      status: 200, json: envelope({ state: "queued", requestId: "post-queued" }),
+    }));
+    const client = clientFor(stub);
+    expect(await client.submit(submitInput())).toMatchObject({
+      state: "running", postId: "post-queued", code: "editorial_queued",
+    });
+    expect(await client.observe({ generationKey: "key-1", postId: "post-queued", locales: ["en"] }))
+      .toMatchObject({ state: "running", postId: "post-queued", code: "editorial_queued" });
+  });
+
   it("treats a publish-related 403 as our brief bug, not a retry", async () => {
     const stub = await stubFor(() => ({
       status: 403,
