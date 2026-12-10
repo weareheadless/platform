@@ -25,6 +25,7 @@ import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { latestProposal, readProposal } from "./code-proposals";
+import { askSiteAgent, readSiteAgent, saveSiteAgent, type SiteAgent } from "./site-agent-api";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
@@ -1589,11 +1590,64 @@ export async function pendingChatTurn(database: D1Database, siteId: string, mess
   return (answered?.count ?? 0) > 0 ? null : row.body;
 }
 
-/** Answer one stored owner message, once. */
+/**
+ * Answer one stored owner message, once.
+ *
+ * If the site has its own workspace on the site-agent API, the message goes there: that assistant
+ * has the repository checked out and can look. Otherwise the worker's own turn answers. The
+ * owner's chat is the same either way - same conversation, same steps, same answer row.
+ */
 export async function runChatTurn(database: D1Database, site: SiteRow, messageId: string, author: string): Promise<void> {
   const body = await pendingChatTurn(database, site.id, messageId);
   if (body === null) return;
+  const agent = await readSiteAgent(database, site.id).catch((error) => {
+    console.error(`[webmaster] ${site.id} could not read its workspace`, error);
+    return null;
+  });
+  if (agent) {
+    await agentTurn(database, site, body, author, messageId, agent);
+    return;
+  }
   await webmasterTurn(database, site, body, author, messageId);
+}
+
+/**
+ * The turn answered by the site's own workspace.
+ *
+ * Steps are written to the message as they arrive, so the owner watches the same work the
+ * workspace is doing rather than a spinner. A failure is one sentence she can act on: the
+ * workspace's own reasons (a missing checkout, a branch) go to the log, not into her chat.
+ */
+async function agentTurn(
+  database: D1Database,
+  site: SiteRow,
+  userText: string,
+  author: string,
+  askedId: string,
+  agent: SiteAgent,
+): Promise<void> {
+  let step = 0;
+  try {
+    const answer = await askSiteAgent(agent, userText, (text) => {
+      step += 1;
+      void setProgress(database, askedId, text).catch(() => {});
+    });
+    if (answer.conversationId !== agent.conversationId) {
+      await saveSiteAgent(database, { ...agent, conversationId: answer.conversationId }).catch((error) => {
+        console.error(`[webmaster] ${site.id} could not keep its workspace conversation`, error);
+      });
+    }
+    await saveMessage(database, site.id, "assistant", answer.reply, [], author);
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} workspace turn failed after ${step} steps`, error);
+    const detail = error instanceof Error ? error.message : String(error);
+    const body = detail.startsWith("the workspace")
+      ? `I could not finish that one: ${detail}. Nothing was changed. Ask me again, or ask for something smaller.`
+      : "I could not finish that one, and nothing was changed. Ask me again, or ask for something smaller.";
+    await saveMessage(database, site.id, "assistant", body, [], author);
+  } finally {
+    await setProgress(database, askedId, "").catch(() => {});
+  }
 }
 
 export async function webmasterTurn(database: D1Database, site: SiteRow, userText: string, author: string, askedId?: string): Promise<void> {
