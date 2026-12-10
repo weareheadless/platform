@@ -1,5 +1,6 @@
 import { publishAllAction, restoreAction, sendMessageAction, undoTurnAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
+import { Elapsed } from "@/components/elapsed";
 import { AutoStart } from "@/components/auto-start";
 import { ChatForm } from "@/components/chat-form";
 import { ScrollEnd } from "@/components/scroll-end";
@@ -120,6 +121,7 @@ export function WebmasterChat({
               {needsFirstBuild || messages.length <= 1
                 ? "Writing your pages and choosing your look. Watch your site change on the right; each page appears as soon as it's ready."
                 : stage ?? workingLine()}
+              <Elapsed since={messages.at(-1)?.created_at} />
             </p>
           </li>
         ) : null}

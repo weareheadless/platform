@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { askAssistantAction, readAssistantAction } from "@/app/c/[customerId]/assistant-actions";
 import { ChatForm } from "@/components/chat-form";
+import { Elapsed } from "@/components/elapsed";
 import { ScrollEnd } from "@/components/scroll-end";
 import { TurnTimingLine } from "@/components/turn-timing";
 
@@ -181,7 +182,10 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
           ))}
           {working ? (
             <li className="chat-msg" data-role="assistant">
-              <p className="chat-body chat-working">Working on it…</p>
+              <p className="chat-body chat-working">
+                Working on it…
+                <Elapsed since={[...(data?.messages ?? [])].reverse().find((message) => message.role === "user")?.created_at} />
+              </p>
             </li>
           ) : null}
           <ScrollEnd count={(data?.messages.length ?? 0) + (working ? 1 : 0)} />
