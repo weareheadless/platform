@@ -98,6 +98,21 @@ const COAST = {
 	roadCasing: "rgba(18,49,59,0.30)",
 	roadMinor: "rgba(18,49,59,0.20)",
 	roadMajor: "rgba(18,49,59,0.28)",
+	// The surfaces behind the streets. A walking street is paving, not carriageway: it is lighter
+	// than a road and wider than an alley, so it reads as the band the town is actually used on.
+	roadWalk: "rgba(18,49,59,0.09)",
+	roadWalkEdge: "rgba(18,49,59,0.20)",
+	roadService: "rgba(18,49,59,0.12)",
+	// Landuse the map never drew: a mown pitch, a playground's sand, a cemetery's grey-green, bare
+	// rock, a pier's planking. These are OSM's own kinds in the shipped basemap, not new data.
+	pitch: "#b4c98d",
+	playground: "#e9d6b2",
+	cemetery: "#aabfa6",
+	rock: "#d6d0c2",
+	pier: "#d7c9b0",
+	// Street trees. WorldCover paints the canopy areas; a mapped tree is the one standing on a
+	// street, so it is a canopy blob with its own ground shadow, never a pin.
+	treeDot: "#5f7d55",
 	edge: "rgba(18,49,59,0.34)",
 	ink: "#12313b",
 	coral: "#e0644a",
@@ -425,6 +440,54 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						{ id: "vegetation-mid", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationMid, paint: { "fill-color": COAST.vegMid, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.16, 13.6, 0.28, 14.4, 0.38] } },
 						{ id: "vegetation-park", type: "fill", source: "basemap", "source-layer": "landuse", filter: vegetationPark, paint: { "fill-color": COAST.vegPark, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0.12, 13.6, 0.22, 14.4, 0.30] } },
 						{
+							// The landuse kinds the style never drew, each in its own family and
+							// each fading in where it can be seen: a pitch is only a shape at the
+							// area camera, and at the city frame the greens and the raster ground
+							// already carry the block. These are the same OSM polygons the basemap
+							// ships; no new source, no new tile set.
+							id: "landuse-pitch",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["pitch", "stadium"]]],
+							paint: { "fill-color": COAST.pitch, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.4, 0.16, 14, 0.5, 16, 0.66] },
+						},
+						{
+							id: "landuse-playground",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["playground", "dog_park", "theme_park"]]],
+							paint: { "fill-color": COAST.playground, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.2, 14.4, 0.5, 16, 0.62] },
+						},
+						{
+							id: "landuse-cemetery",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["==", ["get", "kind"], "cemetery"],
+							paint: { "fill-color": COAST.cemetery, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.4, 0.2, 14, 0.5, 16, 0.6] },
+						},
+						{
+							id: "landuse-rock",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["in", ["get", "kind"], ["literal", ["bare_rock", "scree", "sand"]]],
+							paint: { "fill-color": COAST.rock, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.4, 0.2, 14, 0.45, 16, 0.55] },
+						},
+						{
+							// A pier is the one landuse polygon that sits on the water, so it is
+							// drawn after the water below it and reads as planking over the sea.
+							id: "landuse-pier",
+							type: "fill",
+							source: "basemap",
+							"source-layer": "landuse",
+							filter: ["==", ["get", "kind"], "pier"],
+							minzoom: 12,
+							paint: { "fill-color": COAST.pier, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 14, 0.8, 16, 0.9] },
+						},
+						{
 							// A canopy mottle on WorldCover's tree class only, over the greens.
 							// Its alpha is zero everywhere else, so this cannot tint a field, a
 							// road, a beach or the sea — the invented canopy the earlier round
@@ -512,21 +575,42 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : "rgba(20,20,19,0.55)", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 0.8, 16, 1.2] },
 			},
 			{
+				// An alley is not a street. A service way is the lane behind the houses and the
+				// drive to the gate; drawn at residential strength the blocks fill with dark and
+				// the town loses its structure, so it keeps its own thinner, paler pair.
+				id: "road-casing-service",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["==", ["get", "kind_detail"], "service"],
+				minzoom: 13,
+				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.9, 16, 2.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7] },
+			},
+			{
+				id: "roads-service",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["==", ["get", "kind_detail"], "service"],
+				minzoom: 13,
+				paint: { "line-color": coast ? COAST.roadService : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.4, 16, 1.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.8] },
+			},
+			{
 				// A road needs a casing to read as a road: a bare 1 px line is a hair.
 				id: "road-casing-minor",
 				type: "line",
 				source: "basemap",
 				"source-layer": "roads",
-				filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
-				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.0, 16, 3.4], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
+				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
+				paint: { "line-color": coast ? COAST.roadCasing : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.2, 16, 4.0], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
 			},
 			{
 				id: "roads-minor",
 				type: "line",
 				source: "basemap",
 				"source-layer": "roads",
-				filter: ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]],
-				paint: { "line-color": coast ? COAST.roadMinor : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.1, 16, 2.0], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
+				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
+				paint: { "line-color": coast ? COAST.roadMinor : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.3, 16, 2.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] },
 			},
 			{
 				id: "road-casing-major",
@@ -547,13 +631,35 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			...(coast
 				? [
 						{
+							// A pedestrian street is the town's living room — Playa's Fifth Avenue is
+							// `highway=pedestrian` and was drawn as a 0.3 px hair — so it is a paving
+							// band, lighter than a carriageway, with an edge that keeps it from
+							// melting into the ground. A living street takes the same treatment.
+							id: "road-walk-edge",
+							type: "line",
+							source: "basemap",
+							"source-layer": "roads",
+							filter: ["all", ["in", ["get", "kind"], ["literal", ["path", "other"]]], ["in", ["get", "kind_detail"], ["literal", ["pedestrian", "living_street", "plaza"]]]],
+							minzoom: 13.5,
+							paint: { "line-color": COAST.roadWalkEdge, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 1.8, 16, 8.0, 17, 11] },
+						},
+						{
+							id: "road-walk",
+							type: "line",
+							source: "basemap",
+							"source-layer": "roads",
+							filter: ["all", ["in", ["get", "kind"], ["literal", ["path", "other"]]], ["in", ["get", "kind_detail"], ["literal", ["pedestrian", "living_street", "plaza"]]]],
+							minzoom: 13.5,
+							paint: { "line-color": COAST.roadWalk, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 1.3, 16, 6.9, 17, 9.6] },
+						},
+						{
 							// The plate has a path class the live map never drew. It is a hair
 							// without a casing, so the workspace gets the same pair.
 							id: "road-casing-path",
 							type: "line",
 							source: "basemap",
 							"source-layer": "roads",
-							filter: ["==", ["get", "kind"], "path"],
+							filter: ["all", ["==", ["get", "kind"], "path"], ["in", ["get", "kind_detail"], ["literal", ["footway", "sidewalk", "path", "steps", "crossing"]]]],
 							minzoom: 12.5,
 							paint: { "line-color": COAST.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1.5] },
 						},
@@ -562,9 +668,95 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "line",
 							source: "basemap",
 							"source-layer": "roads",
-							filter: ["==", ["get", "kind"], "path"],
+							filter: ["all", ["==", ["get", "kind"], "path"], ["in", ["get", "kind_detail"], ["literal", ["footway", "sidewalk", "path", "steps", "crossing"]]]],
 							minzoom: 12.5,
 							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.3, 16, 0.7] },
+						},
+						{
+							// A cycleway and a track are what the edge of a Riviera Maya town is made
+							// of. The cycleway is a solid hair; the dirt track is dashed, because at
+							// this scale that is the only way to say "unpaved" without a surface tag.
+							id: "roads-cycleway",
+							type: "line",
+							source: "basemap",
+							"source-layer": "roads",
+							filter: ["==", ["get", "kind_detail"], "cycleway"],
+							minzoom: 13.5,
+							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 0.5, 16, 1.1] },
+						},
+						{
+							id: "roads-track",
+							type: "line",
+							source: "basemap",
+							"source-layer": "roads",
+							filter: ["==", ["get", "kind_detail"], "track"],
+							minzoom: 13.5,
+							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 0.5, 16, 1.0], "line-dasharray": [2.4, 1.8] },
+						},
+						{
+							// Streets have names: 170 of the 211 mapped segments in the three town
+							// centres carry one, and a named grid is what separates a town from a
+							// diagram of blocks. Monospace, uppercase, on the line, and only where
+							// the collision pass leaves room — the map's own label family, so a
+							// street name never shouts louder than a place name.
+							id: "road-names",
+							type: "symbol",
+							source: "basemap",
+							"source-layer": "roads",
+							minzoom: 15,
+							filter: ["all", ["has", "name"], ["in", ["get", "kind"], ["literal", ["major_road", "minor_road"]]], ["!=", ["get", "kind_detail"], "service"]],
+							layout: {
+								"text-field": ["get", "name"],
+								"text-font": mono,
+								"text-transform": "uppercase",
+								"text-letter-spacing": 0.08,
+								"text-size": ["interpolate", ["linear"], ["zoom"], 15, 8, 16, 9, 17, 10.5],
+								"symbol-placement": "line",
+								"symbol-spacing": 320,
+								"text-max-angle": 40,
+								"text-padding": 4,
+								"text-rotation-alignment": "map",
+							},
+							paint: { "text-color": "rgba(18,49,59,0.55)", "text-halo-color": "rgba(240,244,236,0.88)", "text-halo-width": 1.5 },
+						},
+					]
+				: []),
+			...(coast
+				? [
+						{
+							// A mapped tree is a thing standing on the ground, so it needs the
+							// ground's shadow or it is a green dot on green. One shadow layer, one
+							// canopy: both from OSM's own `natural=tree` nodes.
+							id: "street-trees-shadow",
+							type: "circle",
+							source: "basemap",
+							"source-layer": "pois",
+							filter: ["==", ["get", "kind"], "tree"],
+							minzoom: 15.2,
+							paint: {
+								"circle-color": "rgba(24,34,26,0.22)",
+								"circle-translate": [1.4, 1.2],
+								"circle-blur": 0.35,
+								"circle-radius": ["interpolate", ["linear"], ["zoom"], 15.2, 2.2, 16, 3.8, 17.5, 7.4],
+							},
+						},
+						{
+							// Street trees, under the volumes. WorldCover already paints the canopy
+							// areas; these are OSM's individual trees — 146 in central Tulum — which
+							// are the ones standing on a street rather than inside a lot. A canopy
+							// blob with a soft edge, never a pin.
+							id: "street-trees",
+							type: "circle",
+							source: "basemap",
+							"source-layer": "pois",
+							filter: ["==", ["get", "kind"], "tree"],
+							minzoom: 15.2,
+							paint: {
+								"circle-color": COAST.treeDot,
+								"circle-opacity": 0.92,
+								"circle-blur": 0.08,
+								"circle-radius": ["interpolate", ["linear"], ["zoom"], 15.2, 1.8, 16, 3.2, 17.5, 6.4],
+							},
 						},
 					]
 				: []),
