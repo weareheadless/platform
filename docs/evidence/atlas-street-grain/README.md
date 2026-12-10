@@ -1,22 +1,21 @@
-# Street grain: what the basemap already had, and what it is worth in pixels
+# Street grain: drawing the streets that are already in the tiles
 
 The question was whether the map could look more like a city — more diversity, better roads,
-POIs. The answer turned out to be a measurement rather than a feature: the detail is already in
-`basemap.pmtiles`, and at the cameras the site actually shows it is worth a few percent of the
-frame.
+POIs. The data was already there: `basemap.pmtiles` (24,899,240 bytes, the Protomaps spike file
+byte for byte) carries road classes, street names, landuse kinds and street furniture that the
+style never drew. What it is *worth* turned out to be a measurement.
 
 Captured 2026‑12‑10 on `feat/street-grain` (from `c919e77`, look C), dev preview
 `http://localhost:4338`, 1440×1000, software WebGL under Xvfb, one cold context per camera.
-Cameras: the landing the app frames itself (`/explore?city=tulum`), the area and home cameras of
-the workspace (z15.2 / 54, z16.4 / 56), and two fixed street cameras added for this round —
-Tulum centre (z16.2 / 52 at −87.4654, 20.2114) and Playa's Fifth Avenue (z16.1 / 52 at
-−87.0739, 20.6296).
+Cameras: the landing the app frames itself (`/explore?city=tulum`), the workspace area and home
+cameras (z15.2 / 54, z16.4 / 56), and two fixed street cameras added for this round — Tulum
+centre (z16.2 / 52 at −87.4654, 20.2114) and Playa's Fifth Avenue (z16.1 / 52 at −87.0739,
+20.6296).
 
-## The measurement that decided the round
+## The measurement that framed the round
 
 Hide one group of layers at a time and count the pixels that change by more than 12 levels. The
-number is how much of the picture that group owns — the ceiling on what any styling of it can
-do.
+number is how much of the picture that group owns — the ceiling on what styling it can do.
 
 | group | Tulum centre z16.2 | landing z14.6 |
 |---|---|---|
@@ -26,46 +25,59 @@ do.
 | landuse detail (`vegetation-*`, `landuse-*`, `beach`, `urban`) | 2.1 % | 8.0 % |
 | furniture (trees, lamps, POI ticks) | **0.5 %** | **0.0 %** |
 
-A group's share understates its structural importance — hiding every road does not remove 5.6 %
-of the impression, it removes the structure — but it is the honest ceiling for *texture*. Street
+A share understates structural importance — hiding every road does not remove 5.6 % of the
+impression, it removes the structure — but it is the honest ceiling for *texture*. Street
 furniture owns half a percent at the closest camera the workspace reaches and nothing at the
 landing: 702 lamps, 287 crossings, 81 benches and 163 trees in three tiles are real, and they
 cannot move the picture.
 
-## What was measured against the control
+So the first version of this round (road classes, landuse kinds, trees, lamps, POI ticks, street
+names) measured **1.4–4.1 %** of map pixels. The user's verdict on it: *"I honestly barely see a
+difference, but streets are streets, we just draw them better."* He was reading the measurement
+back to us. The second version is that instruction taken literally, and it is the version in the
+tree.
 
-The whole round, map pixels only (UI hidden), versus `c919e77` at the same camera:
+## Roads: a carriageway is a pale ribbon, not an ink crack
 
-| camera | changed > 12 levels | > 32 levels | mean Δ |
-|---|---|---|---|
-| Tulum centre z16.2 | 4.1 % | 1.7 % | 1.97 |
-| Playa 5th Av z16.1 | 3.1 % | 1.4 % | 1.45 |
-| area z15.2 | 2.0 % | 0.9 % | 1.13 |
-| home z16.4 | 1.4 % | 0.4 % | 0.65 |
+The old style drew every road as translucent ink on the ground — a dark hairline. At the town
+frame that is right, because a 1 px line is all a road is. At street zoom it is wrong: a road is
+a *surface*, lighter than the ground it crosses, and the grid of those surfaces is what makes a
+town read as a town.
 
-Most of that is the street names. The road classing and the landuse kinds are legible where they
-land (a pitch is a flat green, an alley is thinner than a street, Fifth Avenue is a band instead
-of a hair) and they are inside the numbers above.
+`line-color` is a zoom interpolation. Below z14.6 every road keeps the old ink unchanged (the
+landing, the plates and the city arrival are untouched); from z14.6 to z16 it lifts to warm
+paving — `#ece1ca` minor, `#f1e7d2` major, `#e5d9bf` service — over the ink casing, which stays
+and is what separates a road from a pale roof beside it. Widths step with class
+(minor 2.6, major 4.1, service 1.4 at z16) and every line and casing is `line-cap`/`line-join:
+round`, so a corner is a corner and not a notch. Those two are **layout** properties; in `paint`
+MapLibre drops the whole layer (learned here, from a map that rendered no roads at all).
 
-## What the round draws
+Classes the style had collapsed into three are now drawn as what they are: a pedestrian street
+(`kind=path, kind_detail=pedestrian`) and a living street are paving bands — Playa's Fifth Avenue
+was a 0.3 px path — a service way is a thin alley, a cycleway a solid hair, a dirt track dashed,
+a pier a plank, and the footway/sidewalk family stays the old hairline.
 
-All of it from `basemap.pmtiles` — no new archive, no new asset-set hash, no new request.
+First attempt was too bright: `#f3ecdd` at 3.0 px read as white worms over the green in Aldea
+Zama. The measured correction was warmth and 15 % less width — the palette now sits between the
+sand ground and the white roofs, so it works on the old town's dust and on a greenfield's
+vegetation.
 
-- **Road classes**, which the style had collapsed into three: a pedestrian street
-  (`kind=path, kind_detail=pedestrian` — Fifth Avenue) is a paving band with an edge, a living
-  street takes the same treatment, a service way is a thinner paler pair, a cycleway is a solid
-  hair, a dirt track is dashed (the only way to say "unpaved" without a surface tag), and the
-  footway/sidewalk/crossing family is the old hairline. Residential and major are wider than
-  before (2.0 → 2.6 px, casing 3.4 → 4.0 at z16) so the grid carves blocks.
-- **Street names** (`road-names`, z15+): 170 of the 211 mapped segments in the three town centres
-  carry `name`; monospace, uppercase, on the line, collision-limited, in the map's own label
-  family. This is the layer the user has an open choice on — captured both ways
-  (`centre-named.jpg` / `centre-plain.jpg`, same for `avenue`, `area`, `home`).
+## Streets have names, from z16
+
+170 of the 211 mapped segments in the three town centres carry `name`. `road-names` draws them
+monospace, uppercase, on the line, collision-limited, in the map's own label family, **from z16
+down only** (the user's choice on the review page: names at the home view, not at the area
+overview). At z16.2 in Tulum centre 125 labels place; at the Aldea Zama home camera most are
+culled by the price capsules and the photo cards, which is correct — the record is the thing
+being read there.
+
+## The rest of what the tiles had
+
 - **Landuse kinds** the style never drew: `pitch`, `playground` / `dog_park` / `theme_park`,
-  `cemetery`, `bare_rock` / `scree` / `sand`, and `pier` as planking over the water.
+  `cemetery`, `bare_rock` / `scree` / `sand`, and `pier` as planking over the water. They are the
+  flat green and sand patches in the centre camera and the reason a block reads as a block.
 - **Street trees**: OSM's `natural=tree` nodes with a ground shadow, under the volumes — 146 in
-  central Tulum, 522 in the area camera. Kept because they are the only furniture that earns its
-  place; the lamp and POI-tick layers were written, measured at 0.2–0.3 %, and removed.
+  central Tulum, 522 in the area camera. The only furniture that earned its place.
 
 ## What was dropped, and why
 
@@ -77,21 +89,38 @@ All of it from `basemap.pmtiles` — no new archive, no new asset-set hash, no n
   `base/infrastructure` over central Tulum returns a single `barrier`. Houses are in Tulum, so a
   wall layer would give Playa texture and Tulum a hole.
 
+## Result against the control
+
+Map pixels only (UI hidden), versus `c919e77` at the same camera:
+
+| camera | changed > 12 levels | > 32 levels | mean Δ |
+|---|---|---|---|
+| Tulum centre z16.2 | 7.7 % | 5.2 % | 5.65 |
+| Playa 5th Av z16.1 | 6.5 % | 5.2 % | 5.34 |
+| area z15.2 | 4.9 % | 3.4 % | 2.58 |
+| home z16.4 | 4.7 % | 4.0 % | 4.25 |
+
+Roughly twice the first version on the strict measure and near the road group's own pixel
+ceiling. The landing is unchanged by construction: the interpolation starts at 14.6.
+
 ## Where the "city" actually is
 
 Buildings own three quarters of the close camera and the ground owns most of the landing. That is
 where the remaining effort belongs, and it is where the per-house colour round already is
-(`roof` and `wall` keys, `docs/BUILDING_FOOTPRINTS.md`). This round is legibility — the street
-network reads and has names — not mass.
+(`roof` and `wall` keys, `docs/BUILDING_FOOTPRINTS.md`). This round is legibility: the street
+network reads, has a hierarchy, and has names.
 
 ## Files
 
 | file | what |
 |---|---|
-| `centre-named.jpg` / `centre-plain.jpg` | Tulum centre z16.2, names on and off, UI visible |
-| `avenue-named.jpg` / `avenue-plain.jpg` | Playa Fifth Avenue z16.1, names on and off |
-| `area-named.jpg` / `area-plain.jpg` | workspace area camera z15.2 |
-| `home-named.jpg` / `home-plain.jpg` | workspace home camera z16.4 (The Curve) |
+| `centre-map-before.jpg` / `centre-map-after.jpg` | Tulum centre z16.2, map only |
+| `avenue-map-before.jpg` / `avenue-map-after.jpg` | Playa Fifth Avenue z16.1, map only |
+| `home-map-before.jpg` / `home-map-after.jpg` | workspace home camera z16.4, map only |
+| `area-map-before.jpg` / `area-map-after.jpg` | workspace area camera z15.2, map only |
+| `centre-named.jpg` / `centre-plain.jpg` | with the app's UI, street names on and off |
+| `avenue-named.jpg` / `avenue-plain.jpg` | the same at Fifth Avenue |
+| `home-named.jpg` / `home-plain.jpg` | the same at the home camera |
 
-Scripts (throwaway, not in the repo): the capture is `street-shot2.mjs` and the layer budget is
-`budget.mjs`, both under `/home/admin/.cache/opencode-tmp/opencode/`.
+Scripts (throwaway, not in the repo): capture `street-shot2.mjs`, the layer budget `budget.mjs`,
+both under `/home/admin/.cache/opencode-tmp/opencode/`.
