@@ -65,7 +65,9 @@ const DRAFT_TOOLS = new Set(["content_create", "content_update", "content_duplic
  * owner will see it. The first build's loops each set their own (3 or 4), because they write a
  * page rather than answer a request.
  */
-const CHAT_MAX_ROUNDS = 8;
+const CHAT_MAX_ROUNDS = 10;
+/** A tool call larger than this is a whole file or page pasted back, not a change. */
+const MAX_CALL_CHARS = 40_000;
 /** A tool result longer than this is cut, and the cut is stated in the result the model reads. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const HISTORY_MESSAGES = 20;
@@ -740,9 +742,37 @@ function checkDeadline(turn: Turn, what: string) {
   if (Date.now() >= turn.deadline) throw new TurnTimeout(`${what} was stopped at the end of this turn's time`);
 }
 
+/**
+ * A round that came back with no tool call and nothing worth showing the owner.
+ *
+ * A cut-off answer (the model spent the whole ceiling and stopped mid-thought) is not an answer:
+ * the owner asked for something and would get "I ran out of steps". It is asked again, once, for
+ * a short one — and that only once, because a loop of cut-off answers must still end in words she
+ * can act on.
+ */
+export function afterSilentRound(
+  finishReason: string | null | undefined,
+  content: string | null,
+  round: number,
+  maxRounds: number,
+): { retry: boolean; text: string } {
+  if (finishReason !== "length") return { retry: false, text: content ?? "" };
+  if (round + 1 >= maxRounds) return { retry: false, text: "" };
+  return {
+    retry: true,
+    text: "Your answer was cut off at the length limit before you finished it, so I have nothing to send. Answer in two or three sentences now. If something must be changed, make the smallest change that does it — one exact replacement, one short call — or say plainly what you could not do and what you need from me.",
+  };
+}
+
 async function runLoop(turn: Turn, loop: Loop): Promise<string> {
   const { database, site, token, complete, runPhoto, touched } = turn;
   const { messages } = loop;
+  /**
+   * A round the model spent the whole ceiling thinking and sent nothing. The turn must not end
+   * there: the owner asked for something and got "I ran out of steps". The next round is asked to
+   * answer briefly, with a ceiling too small for another wall of reasoning.
+   */
+  let cutOff = false;
   for (let round = 0; round < loop.maxRounds; round += 1) {
     checkDeadline(turn, `${loop.label} round ${round + 1}`);
     const started = Date.now();
@@ -753,15 +783,24 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
         tools: loop.tools,
         // The model reasons at its own default; this ceiling covers the thinking and the answer
         // together, and it is the same for every loop.
-        max_tokens: 16000,
+        max_tokens: cutOff ? 2500 : 16000,
       },
       `${loop.label} round ${round + 1}`,
     );
+    cutOff = false;
     console.log(`[webmaster] ${site.id} ${loop.label} round ${round + 1}: ${Date.now() - started} ms, ${answer.usage?.completion_tokens ?? "?"} tokens out`);
     await recordUsage(database, site, answer);
     const message = answer.message;
     messages.push({ role: "assistant", content: message.content, tool_calls: message.tool_calls });
-    if (!message.tool_calls?.length) return message.content ?? "";
+    if (!message.tool_calls?.length) {
+      const outcome = afterSilentRound(answer.finishReason, message.content, round, loop.maxRounds);
+      if (outcome.retry) {
+        cutOff = true;
+        messages.push({ role: "user", content: outcome.text });
+        continue;
+      }
+      return outcome.text;
+    }
 
     // The calls of one round are independent (the model asked for them together): run them at once.
     // Bounded by what is left of the turn: a photo search or a site call that never returns must
@@ -776,6 +815,14 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
           } catch {
             throw new Error("Your tool call was cut off before it was complete. Send a smaller change: one page per call, only the fields you change.");
+          }
+          /* A call big enough to fill the answer is the sign the model is pasting a whole file or
+             a whole page back. It costs the round and usually arrives truncated, so it is refused
+             here with the size, and the model is told how to send less. */
+          if (call.function.arguments.length > MAX_CALL_CHARS) {
+            throw new Error(
+              `That call was ${call.function.arguments.length} characters, too big to send in one go. Send the shortest change that does it: the lines that differ, not the whole file or page.`,
+            );
           }
           keepDesign(site, call.function.name, args);
           const refused = loop.guard?.(call.function.name, args);
@@ -1489,7 +1536,15 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         },
       },
     });
-    return { turn, jwk, reply: reply || "I ran out of steps before finishing. Tell me which part to continue.", author, snapshot };
+    return {
+      turn,
+      jwk,
+      reply:
+        reply ||
+        "I couldn't finish that in one go, so nothing on your site has changed. Tell me which part matters most and I'll do that first — a smaller ask gets there.",
+      author,
+      snapshot,
+    };
   });
 }
 
