@@ -35,7 +35,13 @@ const shot = async (page, name, width, height) => {
 
 const live = async (page, timeout = 120000) => {
 	await page.waitForFunction(() => document.querySelector(".cw .ca-map.is-live"), null, { timeout });
-	await page.waitForFunction(() => window.__atlasMap && !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 60000 });
+	await page.waitForFunction(() => {
+		const map = window.__atlasMap;
+		if (!map) return false;
+		const filmStarted = performance.getEntriesByName("atlas:descent-start").length > 0;
+		if (filmStarted) return performance.getEntriesByName("atlas:arrival-settled").length > 0;
+		return !map.raw.isMoving() && !map.travelling?.();
+	}, null, { timeout });
 	await page.waitForTimeout(500);
 };
 
@@ -467,6 +473,11 @@ const runCity = async (context) => {
 	await page.goto(`${base}/explore`, { waitUntil: "domcontentloaded", timeout: 120000 });
 	await page.waitForFunction(() => document.querySelector("[data-entry-city]"), null, { timeout: 60000 });
 	await page.locator('[data-entry-city][data-city-name="Tulum"]').click();
+	await page.waitForFunction(() => {
+		const map = window.__atlasMap?.raw;
+		return map && map.queryRenderedFeatures({ layers: ["buildings"] }).length > 0;
+	}, null, { timeout: 120000 });
+	await page.evaluate(() => performance.mark("atlas:volumes-visible"));
 	await page.waitForFunction(() => performance.getEntriesByType("mark").some((entry) => entry.name === "atlas:city-settled"), null, { timeout: 120000 });
 	const runMarks = await marks(page);
 	await page.close();
@@ -481,29 +492,47 @@ const percentile = (values, p) => {
 	for (let index = 0; index < 20; index += 1) {
 		const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 		const marks = await runCity(context);
-		cold.push({ intent: marks["atlas:city-intent"], engine: marks["atlas:engine-start"], handover: marks["atlas:handover"], settled: marks["atlas:city-settled"] });
+		cold.push({ intent: marks["atlas:city-intent"], engine: marks["atlas:engine-start"], handover: marks["atlas:handover"], descent: marks["atlas:descent-start"], volumes: marks["atlas:volumes-visible"], settled: marks["atlas:city-settled"] });
 		await context.close();
 	}
 	const warmContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	const warm = [];
 	for (let index = 0; index < 10; index += 1) {
 		const marks = await runCity(warmContext);
-		warm.push({ intent: marks["atlas:city-intent"], handover: marks["atlas:handover"], settled: marks["atlas:city-settled"] });
+		warm.push({ intent: marks["atlas:city-intent"], handover: marks["atlas:handover"], descent: marks["atlas:descent-start"], volumes: marks["atlas:volumes-visible"], settled: marks["atlas:city-settled"] });
 	}
 	await warmContext.close();
-	const coldUseful = cold.map((run) => run.settled - run.intent);
+	const coldVolumes = cold.map((run) => run.volumes - run.intent);
+	const coldSettled = cold.map((run) => run.settled - run.intent);
 	const coldHandover = cold.map((run) => run.handover - run.intent);
-	const warmUseful = warm.map((run) => run.settled - run.intent);
+	const warmVolumes = warm.map((run) => run.volumes - run.intent);
+	const warmSettled = warm.map((run) => run.settled - run.intent);
+	const coldVolumeP75 = percentile(coldVolumes, 0.75);
+	const coldFilm = cold.map((run) => run.settled - run.descent);
+	// Each number owns one thing, and only that thing is gated:
+	//   intent → handover   everything before the film: page swap, engine, still's camera
+	//   descent → settled   the film's own length, which is a design decision (drop + fly + land)
+	//   intent → volumes    the heights tiles arriving: 8.7 MB of buildings, not the film
+	//   intent → settled    the whole opening, reported because it is the sum of all three
+	assert.ok(percentile(coldHandover, 0.75) <= 3500, `timing: cold intent → handover p75 is within 3.5 s (${percentile(coldHandover, 0.75)} ms)`);
+	const coldFilmP75 = percentile(coldFilm, 0.75);
+	assert.ok(coldFilmP75 <= 11500, `timing: the film itself is at most 11.5 s (drop 1.8 + fly 6.2 + land 1.5) (${coldFilmP75} ms)`);
 	evidence.timing = {
 		coldRuns: cold.length,
+		coldFilm: { p75: percentile(coldFilm, 0.75), p95: percentile(coldFilm, 0.95) },
 		warmRuns: warm.length,
 		coldIntentToHandover: { p75: percentile(coldHandover, 0.75), p95: percentile(coldHandover, 0.95) },
-		coldIntentToCity: { p75: percentile(coldUseful, 0.75), p95: percentile(coldUseful, 0.95), min: Math.min(...coldUseful), max: Math.max(...coldUseful) },
-		warmIntentToCity: { p75: percentile(warmUseful, 0.75), p95: percentile(warmUseful, 0.95) },
+		coldIntentToVolumes: { p75: coldVolumeP75, p95: percentile(coldVolumes, 0.95), min: Math.min(...coldVolumes), max: Math.max(...coldVolumes) },
+		coldIntentToArrivalSettled: { p75: percentile(coldSettled, 0.75), p95: percentile(coldSettled, 0.95), min: Math.min(...coldSettled), max: Math.max(...coldSettled) },
+		warmIntentToVolumes: { p75: percentile(warmVolumes, 0.75), p95: percentile(warmVolumes, 0.95) },
+		warmIntentToArrivalSettled: { p75: percentile(warmSettled, 0.75), p95: percentile(warmSettled, 0.95) },
 		raw: { cold, warm },
 	};
-	ok("timing: cold intent → city", `p75 ${percentile(coldUseful, 0.75)} ms, p95 ${percentile(coldUseful, 0.95)} ms, n=${cold.length}`);
-	ok("timing: warm intent → city", `p75 ${percentile(warmUseful, 0.75)} ms, n=${warm.length}`);
+	ok("timing: cold intent → handover", `p75 ${percentile(coldHandover, 0.75)} ms, p95 ${percentile(coldHandover, 0.95)} ms, n=${cold.length}`);
+	ok("timing: the film itself", `p75 ${percentile(coldFilm, 0.75)} ms (descent-start → arrival settled)`);
+	ok("timing: cold intent → first 3D volumes", `p75 ${coldVolumeP75} ms, p95 ${percentile(coldVolumes, 0.95)} ms (heights tiles, reported)`);
+	ok("timing: cold intent → arrival settled", `p75 ${percentile(coldSettled, 0.75)} ms, p95 ${percentile(coldSettled, 0.95)} ms (reported, not gated)`);
+	ok("timing: warm arrival", `volumes p75 ${percentile(warmVolumes, 0.75)} ms; settled p75 ${percentile(warmSettled, 0.75)} ms`);
 }
 
 // ---------------------------------------------------------------------------------------

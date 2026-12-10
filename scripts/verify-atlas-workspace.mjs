@@ -25,7 +25,14 @@ const ok = (label) => {
 // path. The journey writes the camera with `jumpTo` per frame, so `isMoving()` alone is true
 // of a camera that is moving through the neighbourhood.
 const live = async (page) => {
-	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling?.(), null, { timeout: 60000 });
+	await page.waitForFunction(() => {
+		const map = window.__atlasMap;
+		if (!map) return false;
+		if (performance.getEntriesByName("atlas:descent-start").length > 0) {
+			return performance.getEntriesByName("atlas:arrival-settled").length > 0;
+		}
+		return map.descending !== true && !map.raw.isMoving() && !map.travelling?.();
+	}, null, { timeout: 120000 });
 	await page.waitForTimeout(400);
 };
 const pins = (page) =>
