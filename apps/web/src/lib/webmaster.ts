@@ -1021,7 +1021,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
         content: [
           {
             type: "text",
-            text: "This is the page with your change, rendered by a browser just now — at 2× and cropped to the region the change touches, with the measurements of every element its CSS names. Look at it before you answer. Does the thing you changed look like what was asked (the line under the name as one line, the size, the colour, the spacing)? If it does not, change it again in this same turn — you can call code_propose more than once — and look at the next render. Only answer when the picture in front of you is the thing the owner described.",
+            text: "Your change, rendered by a browser just now: 2×, cropped to what it touches, with each element's measured box beside it. This is the same picture the owner will see. Look at it before you answer.",
           },
           ...shots.flatMap((image) => [
             { type: "text" as const, text: image.label },
