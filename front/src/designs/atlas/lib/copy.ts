@@ -273,6 +273,11 @@ export function copy(locale: Locale) {
 				"Restaurants, cafés, nightlife, beaches, cenotes, groceries, pharmacies, health, schools, gyms, coworking and banks, fused from OpenStreetMap, Overture Maps and Foursquare Open Source Places. Distances are straight-line. A place is called well-established when two independent sources list it or it has its own website — a statement about prominence, never a ranking, and never a rating: these sources carry no ratings.",
 				"Restaurantes, cafés, vida nocturna, playas, cenotes, supermercados, farmacias, salud, escuelas, gimnasios, coworking y bancos, fusionados de OpenStreetMap, Overture Maps y Foursquare Open Source Places. Las distancias son en línea recta. Un lugar se llama bien establecido cuando dos fuentes independientes lo listan o tiene sitio web propio — nunca el mejor, y nunca calificado: estas fuentes no traen calificaciones.",
 			),
+			roofsTitle: t("Roofs and ground shade", "Azoteas y sombra del suelo"),
+			roofs: t(
+				"The roof colours are measured, not chosen: 14,100 Cancún roofs on INEGI's 20 cm orthophoto (flights 2020–2021), kept as a distribution — 29% white, 28% pale, 18% light grey, 16% mid grey, 7% shade. The 20 cm product covers Cancún only, so Tulum, Playa del Carmen and the other destinations are painted with Cancún's measured distribution as a stated inference, not a measurement. The palette is our transformation; INEGI did not make it and does not endorse it. Required source line: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024). The shade on the ground is computed from the same building footprints the map draws (OpenStreetMap, Overture, Google Open Buildings, Microsoft ML Buildings), not from imagery; it is one fixed sun and does not change with the time of day.",
+				"Los colores de las azoteas se miden, no se eligen: 14.100 azoteas de Cancún en la ortofoto de 20 cm del INEGI (vuelos de 2020–2021), conservadas como distribución — 29% blancas, 28% claras, 18% gris claro, 16% gris medio, 7% en sombra. El producto de 20 cm solo cubre Cancún, así que Tulum, Playa del Carmen y los demás destinos se pintan con la distribución medida en Cancún como una inferencia declarada, no como una medición. La paleta es nuestra transformación; el INEGI no la realizó ni la respalda. Línea de fuente requerida: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024). La sombra del suelo se calcula a partir de las mismas huellas de edificios que dibuja el mapa (OpenStreetMap, Overture, Google Open Buildings, Microsoft ML Buildings), no de imágenes; es un solo sol fijo y no cambia con la hora del día.",
+			),
 			notTitle: t("What this site does not do", "Lo que este sitio no hace"),
 			not: t(
 				"No ratings, no verdicts, no advice, no forecasts. No place is ranked first. It does not link to brochures or source documents. Where a figure is missing, the page shows that it is missing.",
@@ -374,6 +379,14 @@ export function copy(locale: Locale) {
 		workspace: {
 			scope: t("Place", "Lugar"),
 			cities: t("Destinations", "Destinos"),
+			// The workspace draws the measured roof palette, so its credit names INEGI and
+			// carries the licence's exact string in the title. `/map` and `/towns` keep their
+			// own line (`t.map.attribution*`).
+			attribution: t(
+				"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings · Foursquare · ESA WorldCover · INEGI — roof palette: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024); transformación no realizada por INEGI.",
+				"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings · Foursquare · ESA WorldCover · INEGI — paleta de azoteas: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024); transformación no realizada por INEGI.",
+			),
+			attributionShort: t("© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI", "© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI"),
 			homes: t("homes", "casas"),
 			neighbourhoods: t("neighbourhoods", "colonias"),
 			allHoods: t("All", "Todas"),

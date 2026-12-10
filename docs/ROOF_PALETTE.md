@@ -252,3 +252,26 @@ paper colour.
 - Whether "454 sheets" in the earlier note is a planned total; 377 are published today.
 - Any roof material in the nine uncovered towns, from any licensed source at roof scale. The
   only colour alternative is Sentinel-2 at 10 m, where a 100 m² roof is one pixel.
+
+## 9. What shipped in the style
+
+The palette is now inline in `front/src/designs/atlas/lib/map-client.ts` (`ROOF`, `roofColor`)
+and paints both the flat roofs and the volume tops. It changed no tile and no asset set.
+
+- **The eight tone families, assigned to the five measured bands.** The archive's `tone` is a
+  hash family, not a lightness, and the families are not equally frequent (z14, every stored
+  tile: 4.3, 11.5, 16.0, 16.5, 16.7, 19.1, 10.0, 6.0 %). A straight tone-to-slot lookup would
+  have drawn 16% white and 36% pale. The style assigns each family to a band so the drawn mix
+  is the measured one — 30% white, 28% pale, 19% light, 16% mid, 6% shade — with one
+  p10/base/p90 variant per family for variation inside it.
+- **No terracotta.** 0.4% is below the 12.5% floor of an eight-way family, and the archive has
+  no second per-building key that is independent of height. Painting a family warm would
+  overstate clay about thirty-fold, which is the postcard this palette replaces. The accent
+  stays in `region.accent` for a future archive that carries a per-building key.
+- **The wall grade is kept.** Each roof colour interpolates to the wall's old clay
+  (`#c9a878`) at 80 m, so a tower still reads as a wall; the vertical gradient and the 0.56
+  light still separate roof from wall.
+- **Where it is shown.** The workspace only (`/explore`); `/`, `/map` and `/towns` keep the
+  plain extrusion. The map credit names INEGI, and `/method` (EN and ES) states the Cancún
+  measurement, the inference for the other towns, and that the palette is not an INEGI
+  product.

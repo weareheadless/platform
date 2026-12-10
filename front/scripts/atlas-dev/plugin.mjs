@@ -131,7 +131,11 @@ async function serveAsset(req, res, url, assetsDir, manifest) {
 	const rest = decodeURIComponent(url.pathname.slice("/atlas-map/".length));
 	const [first, ...tail] = rest.split("/");
 	const immutable = first === manifest.hash;
-	let relative = immutable ? tail.join("/") : first === "poi" ? rest : "";
+	// A second content-addressed prefix (the baked light: `/atlas-map/<fingerprint>/...`) is
+	// its own asset, not part of the set. Dev serves it from `<assetsDir>/<fingerprint>/...`
+	// so the style's real URL works locally; production serves the same prefix from the bucket.
+	const separate = !immutable && /^[0-9a-f]{12}$/.test(first) && tail.length > 0;
+	let relative = immutable ? tail.join("/") : separate ? `${first}/${tail.join("/")}` : first === "poi" ? rest : "";
 	if (!relative) {
 		res.statusCode = 404;
 		res.setHeader("cache-control", "no-store");
@@ -155,7 +159,8 @@ async function serveAsset(req, res, url, assetsDir, manifest) {
 	const wantsGzip = COMPRESSIBLE.has(extname(file)) && /gzip/.test(req.headers["accept-encoding"] ?? "");
 
 	res.setHeader("content-type", type);
-	res.setHeader("cache-control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
+	// A fingerprint is immutable whether it names the set or a separate asset (the bake).
+	res.setHeader("cache-control", immutable || separate ? "public, max-age=31536000, immutable" : "no-cache");
 	res.setHeader("access-control-allow-origin", "*");
 	res.setHeader("accept-ranges", "bytes");
 	res.setHeader("etag", wantsGzip ? `W/${etag.replace(/^W\//, "")}-gzip` : etag);

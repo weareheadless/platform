@@ -96,27 +96,76 @@ const COAST = {
 	roadMinor: "rgba(18,49,59,0.20)",
 	roadMajor: "rgba(18,49,59,0.28)",
 	edge: "rgba(18,49,59,0.34)",
-	// Wall colour by measured height: chalk at the eaves, clay on the taller blocks. The first
-	// ramp (near #fffaf0) read as white cubes in the area frame; this one keeps the low house
-	// distinct from the ground without repainting the town.
-	walls: ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#f2e3cc", 12, "#e9d3b4", 30, "#dcc196", 80, "#c9a878"],
+	// The wall ramp's top: the clay the taller blocks graded to in the round that introduced
+	// the height-graded wall. The eaves now take the measured roof colour instead of chalk, and
+	// the wall grades to this clay at 80 m, so a tower still reads as a wall and not a cube.
+	wallClay: "#c9a878",
 	ink: "#12313b",
 	coral: "#e0644a",
 };
 
 /**
- * Roofs. A town is not one colour: it is pale stucco, cream, sand and terracotta tile, with
- * concrete where the block is newer. Each building carries a `tone` (0-7) baked into the
- * heights tiles from its own centroid, so the choice is stable across zooms and rebuilds and
- * tends to run in families along a street. Painting every volume ivory was the reason the
- * close view read as white cubes: nothing in it was a house.
- *
- * The palette is weighted the way a real town is, not evenly: five of the eight tones are
- * pale stucco, cream, sand or concrete, and terracotta is the accent. An even split made whole
- * blocks read as red roofs, which is a postcard, not Tulum.
+ * The baked light: the shade the footprints cast and the shade their lanes hold, computed from
+ * the same archive the volumes are drawn from (`docs/BAKED_LIGHT.md`). It is its own
+ * content-addressed asset, not a member of the map asset set, so its URL moves only when the
+ * bake is republished. The bake is one straight-alpha layer already encoded in `COAST.ink`
+ * (azimuth 140°, 60° up, shadow toward 320°); `strength` is the one knob — 1 is the strength
+ * the proof crops in `docs/evidence/baked-light/` were rendered at.
  */
-const ROOF = ["#f4eee0", "#e9dcc6", "#e0cbaa", "#e4e6db", "#d3aa90", "#faf7ef", "#c2937a", "#d2d4c7"];
-const roofColor = ["match", ["get", "tone"], 0, ROOF[0], 1, ROOF[1], 2, ROOF[2], 3, ROOF[3], 4, ROOF[4], 5, ROOF[5], 6, ROOF[6], 7, ROOF[7], ROOF[0]];
+const BAKED_LIGHT = {
+	url: "/atlas-map/b9a7388bf6a8/baked-light.pmtiles",
+	attribution:
+		"Shadow and street shade computed from OpenStreetMap, Overture, Google Open Buildings and Microsoft ML Buildings",
+	strength: 1,
+	// The bake is world-fixed at bearing 0 while the map's light is viewport-anchored. Under a
+	// few degrees the mismatch is invisible; past these, the ground shade would sit on the
+	// wrong side of its own wall, so the layer fades out.
+	showBelow: 8,
+	hideFrom: 20,
+};
+
+/**
+ * Roofs: the measured palette, not a chosen one.
+ *
+ * `docs/ROOF_PALETTE.md` measured 14,100 Cancún roofs on INEGI's 20 cm orthophoto: 29% white,
+ * 28% pale stucco, 18% light grey, 16% mid grey, 7% shade, and a 0.4% terracotta tail. The
+ * hexes are the palette file's band values (`docs/research/roof-palette.json`, tone slots and
+ * their measured p10/p90 variants), inline here — the palette is text, not an asset, and it
+ * changes no tile.
+ *
+ * The archive carries one `tone` (0-7) per footprint, keyed on its centroid, so a house keeps
+ * its roof between visits and at every zoom. Tone is a hash family, not a lightness, and the
+ * families are not equally frequent (z14 counts: 4.3, 11.5, 16.0, 16.5, 16.7, 19.1, 10.0,
+ * 6.0 %). This table assigns each family to a measured band so the mix drawn on screen is the
+ * measured mix — 30% white, 28% pale, 19% light, 16% mid, 6% shade — instead of the 16% white
+ * a straight tone-to-band lookup would paint. Whole cells keep their family: a block still
+ * shares a roof.
+ *
+ * Terracotta is the measured 0.4% tail and is deliberately not drawn. The only per-building
+ * key is the eight-way family; a 0.4% rule would need a second property in `heights.pmtiles`
+ * (a rebuild, out of scope for this round), and painting a family or two warm — the old 25%
+ * — is the postcard this palette exists to replace. `region.accent` in the palette file says
+ * the same thing: use a separate accent rule or accept 0%.
+ *
+ * The wall's height grade is kept inside the same expression: each roof family starts at its
+ * measured colour and reaches `COAST.wallClay` at 80 m, the ramp the walls were proved with.
+ * The flat fill and the volume therefore carry one colour for one house at every zoom.
+ */
+const ROOF = ["#eae4d4", "#e2dacd", "#efe9d9", "#c1b8b3", "#dbd2c5", "#d2c8bf", "#faf4e4", "#b3a7ad"];
+const roofAt = (hex: string) => ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, hex, 80, COAST.wallClay];
+const roofColor = [
+	"match",
+	["get", "tone"],
+	0, roofAt(ROOF[0]),
+	1, roofAt(ROOF[1]),
+	2, roofAt(ROOF[2]),
+	3, roofAt(ROOF[3]),
+	4, roofAt(ROOF[4]),
+	5, roofAt(ROOF[5]),
+	6, roofAt(ROOF[6]),
+	7, roofAt(ROOF[7]),
+	roofAt(ROOF[0]),
+];
 
 const POI_COLORS = ["#d97757", "#b98a5e", "#8a6a9a", "#d9b36a", "#4f8f8a", "#7d8f5a", "#b05a5a", "#8a5a5a", "#6a7f9a", "#5f7f6a", "#7a7a7a", "#9a8a5a"];
 
@@ -253,6 +302,19 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				? {
 						"landcover-coarse": { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 9, maxzoom: 9 },
 						landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 13, maxzoom: 13 },
+						// The bake draws no footprint the style does not draw a roof for: its floor is
+						// z14, exactly where `heights` begins. Declared as its manifest entry is
+						// (`docs/research/baked-light.asset.json`), and excluded from the handover
+						// test below — it is shade on the ground, not the geography that proves the
+						// map is useful.
+						"baked-light": {
+							type: "raster",
+							url: `pmtiles://${BAKED_LIGHT.url}`,
+							tileSize: 256,
+							minzoom: 14,
+							maxzoom: 15,
+							attribution: BAKED_LIGHT.attribution,
+						},
 					}
 				: {}),
 			// The workspace never clusters: a town-scale screen names its areas, and shows homes
@@ -322,6 +384,19 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							// A tint, not paint: OSM's built extent in the coast's own ink at a
 							// tenth. The roofs and the flat volumes carry the town's colour.
 							paint: { "fill-color": COAST.urban },
+						},
+						{
+							// The baked shade, over the classified ground and the town's wash, under
+							// the roads, the coastline and the volumes. It is what puts the town's
+							// blocks on the ground: the extrusion shades its own walls, but nothing
+							// darkened the lane beside it, so at street width the town read as pale
+							// blocks on flat clay. No screen-space shadow pass is drawn any more;
+							// two shadows were worse than one (docs/evidence/baked-light/).
+							id: "baked-light",
+							type: "raster",
+							source: "baked-light",
+							minzoom: 14,
+							paint: { "raster-opacity": BAKED_LIGHT.strength, "raster-fade-duration": 0 },
 						},
 					]
 				: []),
@@ -425,28 +500,12 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			...(coast
 				? [
 						{
-							// A town from above is read by its shadows as much as its roofs. At the scale
-							// where a footprint is a pixel or two, a translated copy of the same footprints
-							// gives every block a lit side and a shaded side, and the town reads as built
-							// rather than as a pale patch of ground. The offset is in screen pixels, so it
-							// stays a plausible shadow length as the camera closes, and it fades out once
-							// the volumes shade themselves.
-							id: "buildings-shadow",
-							type: "fill",
-							source: "heights",
-							"source-layer": "buildings",
-							minzoom: 14,
-							paint: {
-								"fill-color": COAST.ink,
-								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.10, 12.6, 0.17, 13.6, 0.21, 15.2, 0.18, 16.4, 0.12, 17.4, 0.05],
-								"fill-translate": [-5, -4],
-							},
-						},
-						{
 							// The roofs before there are volumes. At a town's scale a footprint is a pixel,
 							// and a pixel of roof colour is what turns a pale built-up area into streets of
 							// houses. It hands over to the extrusion at 14.6; the extrusion is opaque and
 							// drawn after it, so the two never both paint a building at full strength.
+							// It carries the same measured palette (and the same height grade) as the
+							// volumes, so the handover never changes a house's roof.
 							id: "buildings-flat",
 							type: "fill",
 							source: "heights",
@@ -471,8 +530,9 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				: []),
 			{
 				// The one 3D layer: volumes where the catalogue is read. In the workspace each one
-				// takes its own roof tone, so the street is a street of houses rather than a field of
-				// white cubes, and it waits until the roofs are close enough to read.
+				// takes its own measured roof colour, graded to the wall clay with height, so the
+				// street is a street of houses rather than a field of white cubes, and it waits
+				// until the roofs are close enough to read.
 				id: "buildings",
 				type: "fill-extrusion",
 				source: "heights",
@@ -480,7 +540,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 				minzoom: coast ? 14.2 : 13.6,
 				paint: {
 					"fill-extrusion-color": coast
-						? COAST.walls
+						? roofColor
 						: ["interpolate", ["linear"], ["coalesce", ["get", "height"], 6], 0, "#fffdf8", 40, "#f6f1e8", 120, "#e9e4d9"],
 					// The workspace draws volumes taller than measured, so a 5.6 m house is not a
 					// smear at the scale the camera settles on; it is an illustration of massing,
@@ -976,6 +1036,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let tileFirstMarked = false;
 	let tilesLoadedMarked = false;
 	let geographyMarked = false;
+	// The baked light's current strength. It is world-fixed and the map's light is not, so the
+	// layer fades out by bearing; the coast block below owns the rule, the api reports it.
+	let shadeValue = BAKED_LIGHT.strength;
 	// A city chosen from the regional opening carries the overview's own camera. The live map
 	// starts exactly there (the still and the canvas share one view), then one ease continues
 	// the descent to the city. A direct link has no such attribute and opens at its target.
@@ -1310,6 +1373,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			usefulAt: null,
 			explorer: Boolean(payload.explorer),
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
+			shade: () => ({ bearing: map.getBearing(), opacity: shadeValue }),
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
 			moving: () => map.isMoving(),
@@ -1352,7 +1416,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const useful = () => {
 		// The handover is gated by actual painted geography, not by a source-complete flag.
 		// Waiting for every basemap/decorative tile added time without making the opening more
-		// useful; the probe below is the honest test.
+		// useful; the probe below is the honest test. The baked-light raster is deliberately not
+		// part of this test: it is shade on the ground, a source that can land after the town is
+		// already readable, and gating on it would hold the still for a prettier shadow.
 		if (!tilesLoadedMarked) {
 			tilesLoadedMarked = true;
 			performance.mark("atlas:tiles-loaded");
@@ -1472,6 +1538,43 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	if (payload.variant === "coast") {
 		// An instrument says how long a kilometre is.
 		map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: "metric" }), "bottom-left");
+		// The bake is world-fixed at bearing 0; the map's light is `anchor: "viewport"` and the
+		// reader may rotate. The region-to-city crane drifts 5°, which is invisible, so the layer
+		// keeps full strength below 8° and fades to nothing by 20°: past that the ground shade
+		// would land on the wrong side of its own wall. The fade is a 160 ms tween so a drag
+		// does not blink it, and reduced motion jumps.
+		let shadeFrame = 0;
+		const shadeFor = (bearing: number) => {
+			const turn = Math.abs(((bearing + 540) % 360) - 180);
+			if (turn <= BAKED_LIGHT.showBelow) return BAKED_LIGHT.strength;
+			if (turn >= BAKED_LIGHT.hideFrom) return 0;
+			const t = (turn - BAKED_LIGHT.showBelow) / (BAKED_LIGHT.hideFrom - BAKED_LIGHT.showBelow);
+			return BAKED_LIGHT.strength * (1 - t * t * (3 - 2 * t));
+		};
+		const paintShade = (value: number) => {
+			if (Math.abs(value - shadeValue) < 0.001) return;
+			shadeValue = value;
+			if (map.getLayer("baked-light")) map.setPaintProperty("baked-light", "raster-opacity", value);
+		};
+		const followShade = () => {
+			cancelAnimationFrame(shadeFrame);
+			const target = shadeFor(map.getBearing());
+			if (reduced || Math.abs(target - shadeValue) < 0.001) {
+				paintShade(target);
+				return;
+			}
+			const from = shadeValue;
+			const start = performance.now();
+			const step = (now: number) => {
+				const t = Math.min(1, (now - start) / 160);
+				paintShade(from + (target - from) * (1 - Math.pow(1 - t, 2)));
+				if (t < 1) shadeFrame = requestAnimationFrame(step);
+			};
+			shadeFrame = requestAnimationFrame(step);
+		};
+		map.on("rotate", followShade);
+		map.on("rotateend", followShade);
+		map.on("moveend", followShade);
 		let focused: string | null = null;
 		let nearIds: { id: number; lng: number; lat: number }[] = [];
 		let edgesReady = false;

@@ -248,6 +248,27 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 	assert.equal(await page.evaluate(() => document.querySelectorAll(".maplibregl-canvas").length), 1, "journey: one canvas");
 	assert.equal(await page.evaluate(() => Boolean(window.__atlasMap?.raw === window.__atlasMap?.raw)), true, "journey: the same map");
 	assert.deepEqual(errors, [], "journey: no page errors");
+	// The art round's floor: the bake is the recorded asset, no screen-space shadow pass, the
+	// measured palette is inline on the volumes, and the credit names INEGI.
+	const art = await page.evaluate(() => {
+		const map = window.__atlasMap.raw;
+		const style = map.getStyle();
+		const roof = JSON.stringify(style.layers.find((entry) => entry.id === "buildings-flat")?.paint?.["fill-color"] ?? null);
+		return {
+			baked: style.sources["baked-light"] ?? null,
+			layer: style.layers.find((entry) => entry.id === "baked-light") ?? null,
+			shadow: style.layers.some((entry) => entry.id === "buildings-shadow"),
+			palette: ["#efe9d9", "#e2dacd", "#d2c8bf", "#c1b8b3", "#b3a7ad"].filter((hex) => roof.includes(hex)),
+			credit: document.querySelector(".ca-map__attrib")?.textContent?.trim() ?? "",
+		};
+	});
+	assert.equal(art.baked?.minzoom, 14, "art: the baked light starts where the volumes do");
+	assert.ok(String(art.baked?.url ?? "").includes("b9a7388bf6a8/baked-light.pmtiles"), "art: the bake is the recorded asset");
+	assert.equal(art.layer?.minzoom, 14, "art: the baked layer is declared at the same floor");
+	assert.equal(art.shadow, false, "art: one shadow, not two");
+	assert.equal(art.palette.length, 5, "art: the measured roof bands are inline");
+	assert.ok(art.credit.includes("INEGI"), "art: the map credit names INEGI");
+	evidence.art = art;
 	evidence.journey = { marks: journeyMarks, resources: groupResources(journeyResources), mapRequests: mapRequestCount(journeyResources), feedbackMs, progress: progressState, city: maps, hood, home, collapsed, pan: { before: beforePan.length, after: afterPan.length, changed: beforePan.join() !== afterPan.join() } };
 	ok("journey: region → city → neighbourhood → home record → close", JSON.stringify(journeyMarks));
 	await context.close();

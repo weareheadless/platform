@@ -130,3 +130,21 @@ with the baked raster under the volumes and the screen-space `buildings-shadow` 
   z13 carries only a low-pass of the town. Declare the source with `minzoom: 14`, as the
   manifest entry does, so the layer never draws shade where the style draws no roof. The z11–z13
   tiles are there for a front that restores the lower floor, not for this one.
+
+## In the style
+
+The workspace draws it as `baked-light`, one raster layer between the ground fills and the
+roads: source `minzoom: 14`, `maxzoom: 15`, `raster-opacity` 1 (`BAKED_LIGHT.strength` is the
+one knob), no fade. The screen-space `buildings-shadow` pass it replaces is gone; two shadows
+were worse than one.
+
+It is shade, not geography. The handover to the live map does not wait for it, and the
+reveal's painted-geography probe cannot see it: a slow tile can never hold the still.
+
+Its world-fixed bearing 0 is guarded: below 8° of map bearing the layer is at full strength,
+above 20° it is invisible, with a 160 ms tween between (reduced motion jumps). The
+region-to-city crane drifts 5° and stays inside the shown band. At street zoom a reader who
+rotates further would otherwise see the ground shade on the wrong side of its own wall.
+
+The layer is coast-only: `/explore` draws the volumes and their ground; `/`, `/map` and
+`/towns` keep their plain ground.

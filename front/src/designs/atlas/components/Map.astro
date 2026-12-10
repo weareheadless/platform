@@ -38,6 +38,8 @@ interface Props {
 	hoods?: { name: string; lng: number; lat: number; n: number }[];
 	/** "coast" is the workspace's clean ground: no dot pattern, water and vegetation at full strength. */
 	variant?: "dots" | "coast";
+	/** A variant's own credit line: the workspace names INEGI for the measured roof palette. */
+	credit?: { full: string; short: string } | null;
 	/** A selected development and the places around it. */
 	nearby?: {
 		dev: [number, number];
@@ -65,6 +67,7 @@ const {
 	nearby = null,
 	hoods = [],
 	variant = "dots",
+	credit = null,
 } = Astro.props;
 const t = copyFor(locale);
 
@@ -105,7 +108,7 @@ const payload = {
 	explorer,
 	nearby,
 };
-const attribution = `${t.map.attribution}${poi?.attribution ? ` · ${poi.attribution}` : ""}`;
+const attribution = credit?.full ?? `${t.map.attribution}${poi?.attribution ? ` · ${poi.attribution}` : ""}`;
 ---
 
 <figure
@@ -161,7 +164,7 @@ const attribution = `${t.map.attribution}${poi?.attribution ? ` · ${poi.attribu
 
 	<div class="ca-map__hud ca-map__hud--br">
 		<span class="ca-map__pill ca-mono ca-map__attrib" title={attribution} aria-label={attribution}>
-			{t.map.attributionShort}
+			{credit?.short ?? t.map.attributionShort}
 		</span>
 	</div>
 

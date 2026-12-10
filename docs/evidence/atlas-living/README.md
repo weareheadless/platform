@@ -44,6 +44,12 @@ The production-like proxy (gzip for HTML/CSS/JS, Range for PMTiles) is
 `evidence.json` is the final 20 cold / 10 warm gzip/Range proxy run. `cost-breakdown.json` is
 the 12/10 stage run. `bloom-cost.json` is the thumbnail/bloom measurement.
 
+**Profile note (2026-12-10, roofs and ground shade round):** the `evidence.json` captured in
+this refresh was measured against the **dev server** (uncompressed HTML and app JS), not the
+gzip/Range proxy, so its byte totals are larger than the rows below and are not comparable to
+them. The before/after deltas that matter are in `docs/evidence/atlas-roofs/README.md`; both
+sides were measured the same way. The rows below keep the previous round's proxy numbers.
+
 | measure | result |
 | --- | --- |
 | Entry, 30 s idle | 0 map-engine / live-map requests; 50 HTTP resources, all page/CSS/JS/overview |

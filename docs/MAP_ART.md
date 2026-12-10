@@ -1,71 +1,85 @@
 # The map's art layers: roofs, light and the town at distance
 
-`/explore` has to survive two very different views. At the city arrival (z12.4) the whole
-settlement is on screen and a single house is a tenth of a pixel; at the selected home (z16,
-pitch 50) a house is a box a few dozen pixels wide. The same style has to make the first read
-as a town and the second as a place, without a second set of tiles and without animation.
+`/explore` has to survive two very different views. At the city arrival (z14.6) the whole
+settlement is on screen and a single house is a few pixels; at the selected home (z16.4, pitch
+56) a house is a box a few dozen pixels wide. The same style has to make the first read as a
+town and the second as a place, without a second set of tiles and without animation.
 
 Everything here is in `front/src/designs/atlas/lib/map-client.ts`, inside the `coast` variant.
 The reading pages (`/`, `/map`, `/towns`) keep the plain ivory extrusion and are unaffected.
 
 ## Roofs
 
-`ROOF` is an eight-colour palette; each building's `tone` property (0-7, baked into
-`heights.pmtiles`, see `BUILDING_FOOTPRINTS.md`) picks one with a `match` expression. The
-palette is weighted the way a town is: five pale stucco / cream / sand / concrete tones and
-terracotta as the accent. An even split made whole blocks read as red roofs, which is a
-postcard, not Tulum.
+The palette is measured, not chosen. `docs/ROOF_PALETTE.md` reads 14,100 Cancún roofs on
+INEGI's 20 cm orthophoto: 29% white, 28% pale stucco, 18% light grey, 16% mid grey, 7% shade,
+and a 0.4% terracotta tail. `ROOF` in the style is those bands (`docs/research/roof-palette.json`)
+inline; no tile is rebuilt and the map asset set does not change.
 
-The same expression paints both the flat roofs at distance and the extrusions up close, so a
-house keeps its roof colour as the camera closes in.
+Each building carries one `tone` (0-7) from `heights.pmtiles`, keyed on its centroid. Tone is
+a hash family, not a lightness, and its eight families are not equally frequent, so the style
+does not map tone to band one-to-one: it assigns each family to a measured band so the mix
+drawn on screen is the measured mix (30% white, 28% pale, 19% light, 16% mid, 6% shade). Whole
+cells keep their family, so a block still shares a roof.
 
-## Three passes over one source
+Terracotta is deliberately not drawn. The measured 0.4% is below the floor of an eight-way
+family, the only per-building key in the archive; painting a family or two warm would put the
+postcard back.
 
-The archive is drawn three times, each pass faded in and out by zoom so only the one that
-matters is doing work at any scale:
+The wall's height grade is kept inside the same expression: a roof starts at its measured
+colour at the eaves and reaches the wall's old clay (`COAST.wallClay`) at 80 m. One
+`roofColor` paints both the flat roofs and the extrusions, so a house keeps its roof colour as
+the camera closes in. `fill-extrusion-vertical-gradient` still separates the lit roof from the
+shaded wall.
+
+## Three passes over one source, one over the ground
 
 | Layer | Type | Zoom | What it is for |
 |---|---|---|---|
-| `urban` | fill | 11.4 - 15 | OSM's residential/commercial landuse, warm clay at 8-18%. The raster's built-up class already carries the town; this sharpens its edges where OSM has them. |
-| `buildings-shadow` | fill | 12 - 17.4 | The same footprints translated 4 px left and 3 px up, in ink at 6-17% opacity. A town from above is read by its shadows as much as its roofs: this gives every block a lit side and a shaded side. |
-| `buildings-flat` | fill | 12.2 - 14.6 | The roofs before there are volumes. At a town's scale a footprint is a pixel, and a pixel of roof colour is what turns a pale built-up area into streets of houses. |
-| `buildings` | fill-extrusion | 14 + | The volumes. Opaque and drawn after the flat roofs, so the two never both paint a building at full strength. |
+| `urban` | fill | 11.4 - 15 | OSM's residential/commercial landuse, in the coast's ink at a tenth. The raster's built-up class already carries the town; this sharpens its edges where OSM has them. |
+| `baked-light` | raster | 14 + | The shade the footprints cast and the shade their lanes hold, baked from the same archive (`BAKED_LIGHT.md`). Own content-addressed asset, not part of the map set. |
+| `buildings-flat` | fill | 14 - 14.6 | The roofs before there are volumes. At a town's scale a footprint is a pixel, and a pixel of roof colour is what turns a pale built-up area into streets of houses. |
+| `buildings-edge` | line | 14.6 + | The footprint's silhouette under the volume: where the light does not separate a roof from its ground, the edge does. |
+| `buildings` | fill-extrusion | 14.2 + | The volumes. Opaque and drawn after the flat roofs, so the two never both paint a building at full strength. |
 
-The shadow's offset is in screen pixels, so it stays a plausible shadow length as the camera
-closes, and it fades to 5% by z17.4 where the extrusion shades itself. The light's azimuth
-(140°, i.e. the sun in the south-east) is the direction the offset must agree with.
+There is no screen-space `buildings-shadow` pass any more. It translated the footprints a few
+screen pixels and painted them in ink; under the baked light the town showed two shadows, and
+the bake's proof crops were better with it off (`docs/evidence/baked-light/`). Contact
+darkening now comes from the bake and the edge line.
 
 ## The town at city scale
 
-At 12.4 a house is a fifth of a pixel wide, so no footprint layer can draw a town there. Two
-things do, and neither is an invention:
+Below z14 no footprint is drawn. The settlement still reads as a town there because the
+ground's own classification paints WorldCover's built-up class warm (`LAND_COVER.md`), and
+that costs nothing at runtime. The volumetric landing (z14.6) is the first camera where the
+extrusions — and their roofs — carry the town.
 
-- **The ground's built-up class.** WorldCover's class 50 is painted warm clay in the raster
-  (`LAND_COVER.md`). The settlement therefore reads as a warm, textured patch against the
-  jungle before any roof is drawn — the single biggest change in this pass, and it costs
-  nothing at runtime.
-- **The roofs on top.** The flat fill and its shadow still draw where a footprint is big enough
-  to survive z12's area floor (300 m²), which is the larger blocks and the newer apartment
-  rows.
+## The baked light and the rotating map
+
+The bake is world-fixed at bearing 0 and the map's light is `anchor: "viewport"`. The
+region-to-city crane drifts 5°, which is invisible; a reader who rotates the map further would
+see the ground shade on the wrong side of its own wall. The layer keeps full strength below
+8° of bearing and fades to nothing by 20° (a 160 ms tween; reduced motion jumps). It is shade,
+not geography: it is excluded from the handover test, so a slow bake tile can never hold the
+still.
 
 ## Revealing the map
 
-The map is revealed when the **basemap source has loaded** (the ground, water, roads and
-labels are drawn), not on MapLibre's `load`, which waits for every tile in the viewport. On a
-cold visit the landcover alone is forty range requests, and waiting for all of them held the
-still in place for ten to forty seconds. A 3.5 s cap means a slow tile can never hold it at
-all. `is-live` still means "the map has taken over"; the tiles after the basemap fill in over
-the first frame.
+The map is revealed when **useful geography has painted** (the basemap drawn, no tile
+outstanding, and a rendered frame with land, water, road or place under the camera), not on
+MapLibre's `load`. The baked-light source is not part of that test. On a cold visit the
+landcover alone is forty range requests, and waiting for all of them held the still in place
+for ten to forty seconds. `is-live` still means "the map has taken over"; later tiles fill in
+over the first frames.
 
 ## Light
 
-`light` is a warm, low sun at intensity 0.64, position `[1.3, 140, 30]` — radial 1.3,
-azimuth 140°, polar 30°. With `fill-extrusion-vertical-gradient` this is what separates a
-roof from a wall: the roofs stay the palette colour, the shaded walls drop towards ink. At
-0.56 the boxes read flat; much above 0.7 the shaded faces go muddy.
+`light` is a warm sun at intensity 0.56, position `[1.3, 140, 30]` — radial 1.3, azimuth 140°,
+polar 30°. With `fill-extrusion-vertical-gradient` this is what separates a roof from a wall:
+the roofs keep the measured colour, the shaded walls drop towards ink. At 0.56 the boxes read
+flat; much above 0.7 the shaded faces go muddy.
 
 This build of MapLibre has no `fill-extrusion-ambient-occlusion-*`, so contact darkening comes
-from the shadow pass and the edge line (`buildings-edge`, 0.35-0.85 px) rather than from AO.
+from the baked light and the edge line rather than from AO.
 
 ## Height exaggeration
 
@@ -75,13 +89,15 @@ relative height is untouched, and the stage says "volumes drawn taller than meas
 
 ## Traps
 
-- The `heights` source declares `minzoom: 12`. MapLibre's PMTiles path does not overzoom: if the
-  source does not declare its floor, a z12.4 camera requests z12 tiles that the archive may not
-  contain and the town silently has no roofs.
-- The flat, warm and shadow layers are all `coast`-only. The reading pages must keep the plain
-  extrusion they were proved with.
+- The `heights` source declares `minzoom: 14`. MapLibre's PMTiles path does not overzoom: if the
+  source does not declare its floor, a z13 camera requests tiles the style does not want and the
+  town silently has no roofs.
+- `baked-light` must never gate `is-live`. It is a raster that can land after the town is
+  readable; the handover waits for the basemap and the painted geography.
+- The art layers are all `coast`-only. The reading pages must keep the plain extrusion they
+  were proved with.
 - A phone drops `buildings` and `buildings-edge` (no extrusion in a backdrop band) but keeps
-  the flat roofs and their shadow: two fills, and they are what makes the town legible at 390 px.
-- Roof colour must never be interpolated by height. Height says how tall a building is, not what
-  it is roofed with; the earlier height-to-ivory ramp was the reason every tall block read the
-  same.
+  the flat roofs and the baked light: what makes the town legible at 390 px.
+- Roof colour must never be interpolated by height *alone*. Height says how tall a building is,
+  not what it is roofed with; the earlier height-to-ivory ramp was the reason every tall block
+  read the same.

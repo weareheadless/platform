@@ -1,0 +1,801 @@
+{
+  "base": "http://localhost:4337",
+  "tag": "before-measure",
+  "coldRuns": 4,
+  "warmRuns": 3,
+  "cold": [
+    {
+      "entry": {
+        "requests": 50,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 777096
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 50
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 61,
+        "mapRequests": 52,
+        "bytes": {
+          "basemap": 180875,
+          "heights": 174658,
+          "landcover": 70565,
+          "baked": 0,
+          "glyphs": 43531,
+          "sprites": 0,
+          "engine": 291906,
+          "other": 1359508
+        },
+        "counts": {
+          "basemap": 21,
+          "heights": 14,
+          "landcover": 14,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 761535
+      },
+      "area": {
+        "requests": 69,
+        "mapRequests": 46,
+        "bytes": {
+          "basemap": 324351,
+          "heights": 297639,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 22,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 621990
+      },
+      "home": {
+        "requests": 27,
+        "mapRequests": 20,
+        "bytes": {
+          "basemap": 16719,
+          "heights": 19587,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 10,
+          "heights": 10,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 36306
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    },
+    {
+      "entry": {
+        "requests": 49,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 624067
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 49
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 61,
+        "mapRequests": 52,
+        "bytes": {
+          "basemap": 180875,
+          "heights": 174658,
+          "landcover": 70565,
+          "baked": 0,
+          "glyphs": 43531,
+          "sprites": 0,
+          "engine": 291906,
+          "other": 1359508
+        },
+        "counts": {
+          "basemap": 21,
+          "heights": 14,
+          "landcover": 14,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 761535
+      },
+      "area": {
+        "requests": 70,
+        "mapRequests": 47,
+        "bytes": {
+          "basemap": 324351,
+          "heights": 300989,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 23,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 625340
+      },
+      "home": {
+        "requests": 29,
+        "mapRequests": 22,
+        "bytes": {
+          "basemap": 18719,
+          "heights": 72269,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 11,
+          "heights": 11,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 90988
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    },
+    {
+      "entry": {
+        "requests": 49,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 624067
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 49
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 65,
+        "mapRequests": 56,
+        "bytes": {
+          "basemap": 185124,
+          "heights": 175811,
+          "landcover": 70565,
+          "baked": 0,
+          "glyphs": 43531,
+          "sprites": 0,
+          "engine": 291906,
+          "other": 1359508
+        },
+        "counts": {
+          "basemap": 24,
+          "heights": 15,
+          "landcover": 14,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 766937
+      },
+      "area": {
+        "requests": 70,
+        "mapRequests": 47,
+        "bytes": {
+          "basemap": 324351,
+          "heights": 300989,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 23,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 625340
+      },
+      "home": {
+        "requests": 27,
+        "mapRequests": 20,
+        "bytes": {
+          "basemap": 16719,
+          "heights": 111799,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 10,
+          "heights": 10,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 128518
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    },
+    {
+      "entry": {
+        "requests": 49,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 624067
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 49
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 68,
+        "mapRequests": 59,
+        "bytes": {
+          "basemap": 181676,
+          "heights": 176870,
+          "landcover": 74948,
+          "baked": 0,
+          "glyphs": 43531,
+          "sprites": 0,
+          "engine": 291906,
+          "other": 1359508
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 18,
+          "landcover": 15,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 768931
+      },
+      "area": {
+        "requests": 70,
+        "mapRequests": 47,
+        "bytes": {
+          "basemap": 324351,
+          "heights": 300989,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 23,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 625340
+      },
+      "home": {
+        "requests": 27,
+        "mapRequests": 20,
+        "bytes": {
+          "basemap": 131731,
+          "heights": 19587,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 10,
+          "heights": 10,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 151318
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    }
+  ],
+  "warm": [
+    {
+      "entry": {
+        "requests": 49,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 103980
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 49
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 66,
+        "mapRequests": 57,
+        "bytes": {
+          "basemap": 16770,
+          "heights": 14722,
+          "landcover": 7698,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 628666
+        },
+        "counts": {
+          "basemap": 21,
+          "heights": 18,
+          "landcover": 15,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 39190
+      },
+      "area": {
+        "requests": 70,
+        "mapRequests": 47,
+        "bytes": {
+          "basemap": 196715,
+          "heights": 39487,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 23,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 236202
+      },
+      "home": {
+        "requests": 27,
+        "mapRequests": 20,
+        "bytes": {
+          "basemap": 2201,
+          "heights": 1866,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 10,
+          "heights": 10,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 4067
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    },
+    {
+      "entry": {
+        "requests": 49,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 103980
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 49
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 71,
+        "mapRequests": 62,
+        "bytes": {
+          "basemap": 51993,
+          "heights": 2704,
+          "landcover": 6006,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 628666
+        },
+        "counts": {
+          "basemap": 29,
+          "heights": 14,
+          "landcover": 16,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 60703
+      },
+      "area": {
+        "requests": 70,
+        "mapRequests": 47,
+        "bytes": {
+          "basemap": 28762,
+          "heights": 12829,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 23,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 41591
+      },
+      "home": {
+        "requests": 27,
+        "mapRequests": 20,
+        "bytes": {
+          "basemap": 905,
+          "heights": 1866,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 10,
+          "heights": 10,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 2771
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    },
+    {
+      "entry": {
+        "requests": 49,
+        "mapRequests": 0,
+        "bytes": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 103980
+        },
+        "counts": {
+          "basemap": 0,
+          "heights": 0,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 49
+        },
+        "mapBytes": 0
+      },
+      "city": {
+        "requests": 70,
+        "mapRequests": 61,
+        "bytes": {
+          "basemap": 6985,
+          "heights": 3352,
+          "landcover": 2938,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 628666
+        },
+        "counts": {
+          "basemap": 26,
+          "heights": 17,
+          "landcover": 15,
+          "baked": 0,
+          "glyphs": 1,
+          "sprites": 0,
+          "engine": 1,
+          "other": 10
+        },
+        "mapBytes": 13275
+      },
+      "area": {
+        "requests": 70,
+        "mapRequests": 47,
+        "bytes": {
+          "basemap": 171568,
+          "heights": 182266,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 201310
+        },
+        "counts": {
+          "basemap": 23,
+          "heights": 23,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 24
+        },
+        "mapBytes": 353834
+      },
+      "home": {
+        "requests": 27,
+        "mapRequests": 20,
+        "bytes": {
+          "basemap": 119468,
+          "heights": 171525,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 58542
+        },
+        "counts": {
+          "basemap": 10,
+          "heights": 10,
+          "landcover": 0,
+          "baked": 0,
+          "glyphs": 0,
+          "sprites": 0,
+          "engine": 0,
+          "other": 7
+        },
+        "mapBytes": 290993
+      },
+      "camera": {
+        "zoom": 16.4,
+        "pitch": 56,
+        "bearing": 0,
+        "center": {
+          "lng": -87.46075559999997,
+          "lat": 20.1987242
+        },
+        "tiles": true
+      },
+      "slug": "urbano"
+    }
+  ]
+}
