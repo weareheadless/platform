@@ -560,7 +560,12 @@ service's filesystem, database or a local path it returns. The tenant is a param
 never a second endpoint or a per-tenant token.
 
 **The evidence provider** (`EVIDENCE_PROVIDER_URL`, `EVIDENCE_PROVIDER_TOKEN`) composes a
-`manifest/1` from the owner's context, the site's live crawl and research findings. Compose is a
+`manifest/1` from the owner's context, the site's live crawl and research findings. The platform
+names the finished research runs it wants pinned (`researchRunIds`, at most 20 on the frozen
+request); a run that is not finished is a named `research_not_pinned` gap, never silently dropped.
+Starting a run is `/v1/research-runs` — its own contract (purpose, question, scope, profile
+revision and hash, budget, idempotency key) — and is not implicit in a compose call.
+Compose is a
 `POST` that answers with the manifest's id, then a `GET` returns the document the job pins — the
 compose answer carries no item count, so the Worker does not read one there. The id is a
 deterministic hash of what the manifest contains, so a job records the exact evidence its draft
