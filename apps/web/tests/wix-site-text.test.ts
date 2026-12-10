@@ -36,6 +36,14 @@ describe("what the prompt says about a Wix site", () => {
     expect(WIX_NOTE).toContain("footer");
   });
 
+  it("says a design ask is one CSS rule, not a rewrite", () => {
+    /* The owner asked to space out the letters under her name and the turn burned its whole
+       answer thinking about the design. The note now names the shape of that change. */
+    expect(WIX_NOTE).toMatch(/design ask/i);
+    expect(WIX_NOTE).toMatch(/one exact replacement: the rule/i);
+    expect(WIX_NOTE).toMatch(/never the whole file/i);
+  });
+
   it("reports the capability, so a refusal and a write cannot disagree", () => {
     expect(WIX_CAPABILITIES.siteText).toBe(true);
     expect(WIX_CAPABILITIES.pageCopy).toBe("deploy");
