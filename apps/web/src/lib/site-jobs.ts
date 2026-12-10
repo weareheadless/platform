@@ -124,8 +124,10 @@ async function watchRelease(database: D1Database, siteId: string, releaseId: str
  */
 const COLLECT_UNTIL_MS = 35 * 60_000;
 /** How long a collecting job waits before asking again. The workspace stores its job as it runs,
- *  so this is the gap between the answer existing and the chat showing it. */
-const COLLECT_DELAY_S = 15;
+ *  so this is the gap between the answer existing and the chat showing it. Five seconds, not
+ *  fifteen: a minor change now answers in about a minute, and fifteen seconds of dead wait at the
+ *  end of it was a fifth of the wait. */
+const COLLECT_DELAY_S = 5;
 
 /** The binding the queue is reached through. `delaySeconds` is how a collecting job waits its turn. */
 type SiteQueue = { send(body: SiteJob, options?: { delaySeconds?: number }): Promise<unknown> };

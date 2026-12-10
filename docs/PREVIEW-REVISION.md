@@ -93,7 +93,7 @@ servers and snapshots are stopped and pruned (the serving one and the newest few
 | `GET {prefix}/working-copy` | the diff and the approximation patch (`approximation: true, verified: false, publish_ready: false`) **and** `revision` (identity, state, base commit, manifest, reason). It starts a preparation in the background when the checkout holds a revision that is not prepared yet — never in a request the owner waits for |
 | `GET {prefix}/preview` | `{attempt, serving}`: what is being prepared, and which revision is actually being served |
 | `GET {prefix}/preview/{identity}/{route}` | that route of the resolved revision, as the site's own runtime answered it. Headers: `x-preview-revision` (what was **served**), `x-preview-requested`, `x-preview-state`, `x-preview-note`, `x-preview-mount`. The document carries `<meta name="preview-revision">`, `<meta name="preview-route">` and any note, and its root-relative references are pointed at this service's own preview prefix |
-| `POST {prefix}/render` (`bin/render`) | `source: revision` with `revision`, `route` and the pictures, taken from **the frame's own URL and route**; `source: approximation` (labelled, never verified) only when no revision can be served |
+| `POST {prefix}/render` (`bin/render`) | **prepares the working copy first**, then serves it and photographs it: `source: revision` with `revision`, `route` and the pictures, taken from **the frame's own URL and route**. Preparation is idempotent by content, so a look with no edit reuses the revision and its warm server. `source: approximation` (labelled, never verified) only when no revision can be served, and a picture of the last good revision says in its note that it is not the working copy |
 | Dashboard `…/preview/{id}/frame?k=…&path=…` | the revision's own document, re-served under this change's asset proxy, with `x-preview-revision` and `x-preview-source: revision \| state \| approximation` |
 | Dashboard `…/preview/{id}/asset/{path}` | the revision's files through our own origin (CORS open, bounded, size-capped), fetched from the workspace's preview with the tenant credential held server-side. The browser never sees a workspace credential |
 | `bin/render --help` | usage, exit 0, **no request to the service at all** |
@@ -180,6 +180,20 @@ told which of the two it is while it waits, without a reload.
 `revision.identity = rev-5eac4cabeb4f5d09`, `route: /es/` and four pictures, and the document served
 for that same route carried `x-preview-revision: rev-5eac4cabeb4f5d09` — the window and the picture
 name one revision on one route.
+
+`/render` **prepares the working copy before it photographs anything** (2026-12-10). It used to shoot
+whatever revision happened to be serving — after an edit, the one from before it — so a turn that
+changed a rule and rendered saw the old page, and then read this service's own code to find out why.
+The same class of change took 10 m 22 s and 82 tool calls that way, and 65 s and 10 tool calls on a
+disposable tenant afterwards. `prepare` is idempotent by content, so a second look with no edit reuses
+the revision and its warm runtime; a picture of the last good revision, when the working copy could
+not be prepared, says in its note that it is not the working copy and why.
+
+| | |
+|---|---|
+| `render`, checkout unchanged (her tenant, runtime warm) | **16.7 s**, 4 pictures, `source: revision` |
+| `render`, one rule edited | **37.3 s** (snapshot + the revision's own runtime + pictures), new identity |
+| a whole one-line change through the API, disposable tenant | **65 s**, **10 tool calls**, one `render`, answer correct — the same class took **465 s** and 43 calls before |
 
 ### A preparation that fails
 

@@ -13,7 +13,7 @@ limit it, and what the owner sees while it does.
    to `INLINE_TURN_MS` (150 s) inside this job for the answer.
    - Settled: the answer is stored, the working copy is recorded as a proposal, done.
    - Still running: `runChatTurn` returns a `ChatFollowUp` (`conversationId`, `jobId`, `shippedAt`)
-     and `runSiteJob` sends a `chat-collect` job with a 15 s `delaySeconds`.
+     and `runSiteJob` sends a `chat-collect` job with a 5 s `delaySeconds`.
 4. **Collecting jobs.** `collectChatTurn` reads the same conversation and job back
    (`readAgentTurn`). Still running → it writes the next working line and the job re-queues itself.
    Done → the answer is stored, the working copy recorded, the line cleared. Failed → one plain
@@ -43,7 +43,7 @@ A vague line, never the machinery. The workspace's steps are the commands it run
 `sed -n '320,350p' src/components/Header.astro`, `npm run build` — and those used to be copied into
 her chat as they arrived. They are not shown any more: `lib/working-lines.ts` holds the lines
 ("Poking at it…", "Consulting the rubber duck…", "Measuring twice…"), the collecting job advances
-one every 15 s, and a turn that stored its answer clears it. None of them names a file, a command
+one every 5 s, and a turn that stored its answer clears it. None of them names a file, a command
 or a tool.
 
 ## Tests
