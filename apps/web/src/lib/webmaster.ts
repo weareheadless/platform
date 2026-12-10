@@ -756,6 +756,20 @@ function checkDeadline(turn: Turn, what: string) {
   if (Date.now() >= turn.deadline) throw new TurnTimeout(`${what} was stopped at the end of this turn's time`);
 }
 
+/** Look at the page when the turn decides to, not only after it proposes. */
+const LOOK_TOOL = {
+  name: "look",
+  description:
+    "See a page with your own eyes: the live site as a reader has it now, or the change you are proposing, rendered by a browser and sent back as a picture. Use it to answer \"what does it look like now?\" before you change anything, and to check a page you did not just change.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      of: { type: "string", enum: ["live", "change"], description: "live = the site as it is now; change = the newest change you proposed" },
+      path: { type: "string", description: "A path on the site, e.g. / or /es/" },
+    },
+  },
+};
+
 /**
  * The rendered picture of the change the turn just proposed.
  *
@@ -774,6 +788,30 @@ async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
   if (!live.ok) return [];
   const patched = patchPage(await live.text(), proposal.preview, site.url);
   return shootPreview(new URL(site.url).toString(), patched.html, selectorsOf(proposal.preview.css ?? ""));
+}
+
+/**
+ * What the turn asked to look at: the live page, or the change it just proposed.
+ *
+ * Same browser and same rule as the shot after code_propose — the picture is the site at its own
+ * address, with the document ours. `[]` when it cannot be taken; the turn is told so in words.
+ */
+async function lookAt(turn: Turn, args: Record<string, unknown>): Promise<{ shots: PreviewShot[]; note: string }> {
+  if (String(args.of ?? "live") === "change") {
+    const shots = await shotsForLatestProposal(turn).catch(() => []);
+    return { shots, note: shots.length ? "The newest change you proposed, rendered." : "There is no change of yours to render yet." };
+  }
+  const { site } = turn;
+  const asked = String(args.path ?? "/");
+  const path = asked.startsWith("/") && !asked.startsWith("//") ? asked : "/";
+  const live = await fetch(new URL(path, site.url), {
+    headers: { "user-agent": "WeAreHeadless/preview" },
+    signal: AbortSignal.timeout(5_000),
+    cache: "no-store",
+  }).catch(() => null);
+  if (!live?.ok) return { shots: [], note: "The site could not be reached just now, so there is no picture." };
+  const shots = await shootPreview(new URL(path, site.url).toString(), await live.text());
+  return { shots, note: shots.length ? `The live page at ${path}, rendered.` : "The page could not be rendered." };
 }
 
 /**
@@ -799,6 +837,7 @@ async function readLastRelease(database: D1Database, siteId: string): Promise<{ 
  */
 export function stageText(tool: string, args: Record<string, unknown> = {}): string {
   if (tool === "code_propose") return "Writing the change up so you can see it";
+  if (tool === "look") return "Looking at the page";
   if (tool.startsWith("code_")) return "Reading your site's own code";
   if (tool.startsWith("content_job_")) return "Handing that to the content schedule";
   if (tool.includes("publish")) return "Putting the change on the site";
@@ -913,6 +952,10 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             const photo = await runPhoto(call.function.name, args);
             text = photo.text;
             if (photo.images?.length) seenImages.push(...photo.images.map((image) => ({ ...image, kind: "photo" as const })));
+          } else if (call.function.name === "look") {
+            const looked = await lookAt(turn, args);
+            seenImages.push(...looked.shots.map((shot) => ({ ...shot, kind: "shot" as const })));
+            text = looked.note;
           } else {
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
             const emdash = turn.connector.provider === "emdash";
@@ -1470,7 +1513,7 @@ async function readSiteNow(callTool: (name: string, args: Record<string, unknown
       `CMS collections: ${JSON.stringify((collections.collections ?? []).map((collection: any) => collection.displayName || collection.id))}`,
       `Blog: ${posts.posts?.length ?? 0} posts; media library readable: ${media.files?.length ? "yes" : "no"}.`,
       ...(text.length ? [`The header's words, as they are now (collection SiteText, one row per piece): ${JSON.stringify(text)}`] : []),
-      ...(connector.capabilities.codeRead ? ["The site's source is readable here: code_tree lists its files, code_read opens one with line numbers."] : []),
+      ...(connector.capabilities.codeRead ? ["The site's source is readable here: code_tree lists its files, code_read opens one with line numbers. \"look\" shows you a page as a reader sees it — call it whenever you want to see something, including before you change it."] : []),
       "Read a page with page_read, and a collection's items with content_list. Your pages are built from code, so their text and layout cannot be changed here; content, posts and media can.",
     ].join("\n");
   }
@@ -1631,11 +1674,14 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
       { role: "user", content: userText },
     ];
     // A connected site offers only the tools its connector has; ours keeps the curated set.
-    const allowed = turn.connector.provider === "emdash" ? WEBMASTER_TOOLS : new Set(turn.connector.tools.map((tool) => tool.name));
+    const allowed =
+      turn.connector.provider === "emdash"
+        ? WEBMASTER_TOOLS
+        : new Set([...turn.connector.tools.map((tool) => tool.name), "look"]);
     const reply = await runLoop(turn, {
       label: "chat",
       messages,
-      tools: toolsFor(allowed, [RECORD_TOOL, LEDGER_TOOL, CONTENT_JOB_TOOL]),
+      tools: toolsFor(allowed, [RECORD_TOOL, LEDGER_TOOL, CONTENT_JOB_TOOL, LOOK_TOOL]),
       allowed,
       maxRounds: CHAT_MAX_ROUNDS,
       editBlocks: turn.connector.provider === "emdash",
