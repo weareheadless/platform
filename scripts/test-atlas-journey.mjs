@@ -10,12 +10,14 @@ import assert from "node:assert/strict";
 const journey = await import("../front/src/designs/atlas/lib/journey.ts");
 const {
 	JOURNEY_HOME_PX,
+	JOURNEY_BANK_DEG,
 	JOURNEY_LEAD,
 	JOURNEY_MAX_RATE,
 	JOURNEY_SETTLE,
 	JOURNEY_HOLD,
 	clampProgress,
 	journeyCenter,
+	journeyBearing,
 	journeyIndex,
 	journeyPinScale,
 	journeyPinShadow,
@@ -120,8 +122,50 @@ const ok = (label) => console.log(`ok   ${label}`);
 	const between = journeyPose(path, framing, 2.5);
 	assert.ok(between.zoom < home.zoom, `framing: the midpoint is wider than the home (${between.zoom.toFixed(2)} < ${home.zoom})`);
 	assert.ok(between.pitch < home.pitch, "framing: the midpoint is flatter than the home");
-	assert.equal(home.bearing, 0, "framing: the journey never rotates the ground");
+	assert.ok(Math.abs(home.bearing) < 1e-9, "framing: a home is north-up");
 	ok("framing: wide between homes, close and steep at each one");
+}
+
+// ---------------------------------------------------------------------------------------
+// The camera banks with the path between homes, but always settles north-up to read.
+// Map bearing follows the signed path turn: right-hand (clockwise) turns bank positive.
+// ---------------------------------------------------------------------------------------
+{
+	let maxBearing = 0;
+	let maxStep = 0;
+	let maxPerFrame = 0;
+	let previous = journeyBearing(path, -1);
+	for (let p = -0.999; p <= homes.length - 1; p += 0.001) {
+		const bearing = journeyBearing(path, p);
+		maxBearing = Math.max(maxBearing, Math.abs(bearing));
+		assert.ok(Math.abs(bearing) <= JOURNEY_BANK_DEG + 1e-9, "bearing: capped");
+		const delta = Math.abs(bearing - previous);
+		maxStep = Math.max(maxStep, delta);
+		maxPerFrame = Math.max(maxPerFrame, delta * 0.0367 / 0.001);
+		assert.ok(delta < 5, `bearing: no jump (${delta.toFixed(3)}°)`);
+		previous = bearing;
+	}
+	for (let i = 0; i < homes.length; i += 1) {
+		assert.ok(Math.abs(journeyBearing(path, i)) < 1e-9, `bearing: home ${i} north-up`);
+	}
+	assert.ok(maxPerFrame <= 2, `bearing: no flicker (${maxPerFrame.toFixed(3)}° per frame)`);
+	// The ends of the path have no ground on one side of the heading chord: the bank is zero there.
+	assert.ok(Math.abs(journeyBearing(path, 0.01)) < 0.6 && Math.abs(journeyBearing(path, homes.length - 1.01)) < 0.6, "bearing: fades out at the ends");
+	const straight = { area: { lng: 0, lat: 0 }, homes: [1, 0, 2, 0, 3, 0].map((lng) => ({ lng, lat: 0 })) };
+	let straightMax = 0;
+	for (let p = 0.6; p <= straight.homes.length - 1.6; p += 0.01) straightMax = Math.max(straightMax, Math.abs(journeyBearing(straight, p)));
+	assert.ok(straightMax < 0.5, `bearing: straight route stays level (${straightMax.toFixed(3)}°)`);
+	// The sign is the path's: a clockwise turn (compass heading rising) banks positive, so the
+	// map rotates with the bird. Two purpose-built L paths, the same length of each leg.
+	const at = (lng, lat, slug) => ({ slug, lng, lat });
+	const northThenEast = { area: at(-87.46, 20.19, "a"), homes: [at(-87.46, 20.19, "p0"), at(-87.46, 20.1906, "p1"), at(-87.4594, 20.1906, "p2"), at(-87.4588, 20.1906, "p3")] };
+	const eastThenNorth = { area: at(-87.46, 20.19, "a"), homes: [at(-87.46, 20.19, "p0"), at(-87.4594, 20.19, "p1"), at(-87.4594, 20.1906, "p2"), at(-87.4594, 20.1912, "p3")] };
+	const right = journeyBearing(northThenEast, 1.5);
+	const left = journeyBearing(eastThenNorth, 1.5);
+	assert.ok(Math.abs(right) > 3, `bearing: a right turn banks (${right.toFixed(2)}°)`);
+	assert.ok(Math.abs(left) > 3, `bearing: a left turn banks (${left.toFixed(2)}°)`);
+	assert.ok(Math.sign(right) === -Math.sign(left), "bearing: the two turns bank opposite ways");
+	ok(`bearing: cap ${JOURNEY_BANK_DEG}°, max ${maxBearing.toFixed(2)}°, step ${maxStep.toFixed(3)}°/0.001, frame ${maxPerFrame.toFixed(3)}°`);
 }
 
 // ---------------------------------------------------------------------------------------

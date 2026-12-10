@@ -52,7 +52,6 @@ export const JOURNEY_TAU = 0.11;
 export const JOURNEY_SETTLE = 0.0004;
 /** A home's record opens once its pin has started to rise, not one pixel earlier. */
 export const JOURNEY_SELECT_AT = JOURNEY_LEAD;
-
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 export const clamp01 = (value: number) => clamp(value, 0, 1);
 export const smoothstep = (t: number) => {
@@ -183,6 +182,134 @@ export function journeyCenter(path: JourneyPath, p: number): [number, number] {
 }
 
 /**
+ * The camera's bank: a bird turning, settled north-up at every home.
+ *
+ * Between two homes the map rotates a few degrees into the curve, so the camera follows the
+ * street it is travelling rather than sliding sideways across it. Three properties make it
+ * safe to write every frame:
+ *
+ *   - exactly zero at every home, so a home is always read north-up (the sin^2 gate is zero
+ *     at every integer and nowhere else);
+ *   - zero within half a home of either end of the path, where the heading chord has no
+ *     ground on one side and would report a turn that does not exist;
+ *   - bounded rate, because the raw bank is smoothed over a home's width in progress and the
+ *     gate's own slope is small, so no frame can twist the map.
+ *
+ * The sign is the path's: a right-hand turn banks positive (the map turns clockwise with the
+ * bird), a left-hand turn negative.
+ */
+export const JOURNEY_BANK_DEG = 18;
+/** Progress either side of a sample used for the two chords that measure the turn, in homes. */
+const BANK_CHORD = 0.6;
+/** How much of the measured turn becomes bank, before the cap. */
+const BANK_SCALE = 0.75;
+/** Above this turn the bank fades out: a hairpin is a brake, not a flick. */
+const BANK_REVERSAL = 1.6;
+/** The bank fades to nothing over this many homes at either end of the path. */
+const BANK_END = 0.5;
+/** The table's resolution in progress, and the widest rate it may ever change at. */
+const BANK_STEP = 0.02;
+const BANK_MAX_RATE = 38;
+/** Blur taps either side of a sample, in homes: the path is smoothed before it is banked. */
+const BANK_BLUR = 0.18;
+
+/**
+ * A bank curve for one path, computed once.
+ *
+ * The turn is measured between two consecutive chords as a signed angle, blurred along the
+ * path, gated to zero at every home (a home is read north-up), and finally rate-limited so no
+ * frame can twist the map more than about a degree and a half at the journey's full speed.
+ * Building it once and interpolating is what makes that guarantee cheap: a per-frame
+ * evaluation would have to re-derive the whole window.
+ */
+const BANKS = new WeakMap<JourneyPath, { step: number; from: number; values: Float32Array }>();
+
+function bankTable(path: JourneyPath): { step: number; from: number; values: Float32Array } | null {
+	const cached = BANKS.get(path);
+	if (cached) return cached;
+	const count = path.homes.length;
+	if (!count) return null;
+	const last = count - 1;
+	const steps = Math.max(1, Math.round(last / BANK_STEP));
+	const step = last / steps;
+	// The heading of the path over a window wide enough to span a bend...
+	const heading = (at: number) => {
+		const a = journeyCenter(path, at - BANK_CHORD);
+		const b = journeyCenter(path, at + BANK_CHORD);
+		const lat = ((a[1] + b[1]) / 2) * Math.PI / 180;
+		return Math.atan2((b[0] - a[0]) * Math.cos(lat), b[1] - a[1]);
+	};
+	const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+	const raw = new Float32Array(steps + 1);
+	for (let i = 0; i <= steps; i += 1) {
+		const p = i * step;
+		// ...and the turn is how much that heading has changed by the time the window has
+		// travelled one home: a corner banks, a straight leg does not.
+		const angle = wrap(heading(p + BANK_CHORD) - heading(p - BANK_CHORD));
+		const fade = 1 - smoothstep((Math.abs(angle) - BANK_REVERSAL) / 0.6);
+		const end = Math.min(smoothstep(p / BANK_END), smoothstep((last - p) / BANK_END));
+		raw[i] = JOURNEY_BANK_DEG * Math.tanh(angle * BANK_SCALE) * fade * end;
+	}
+	// Blur along the path, twice, with a box wide enough to erase the corner of one leg.
+	const radius = Math.max(1, Math.round(BANK_BLUR / step));
+	const blurred = new Float32Array(raw.length);
+	for (let pass = 0; pass < 2; pass += 1) {
+		const source = pass === 0 ? raw : blurred.slice();
+		for (let i = 0; i <= steps; i += 1) {
+			let total = 0;
+			let weight = 0;
+			for (let o = -radius; o <= radius; o += 1) {
+				const j = Math.min(steps, Math.max(0, i + o));
+				const w = radius + 1 - Math.abs(o);
+				total += source[j]! * w;
+				weight += w;
+			}
+			blurred[i] = total / weight;
+		}
+	}
+	// Gate to zero at every home, then rate-limit the result: the two together are what the
+	// camera can actually do.
+	const values = new Float32Array(blurred.length);
+	for (let i = 0; i <= steps; i += 1) {
+		const p = i * step;
+		const gate = Math.sin(Math.PI * p) ** 2;
+		values[i] = blurred[i]! * gate * end0(p, last);
+	}
+	const limit = BANK_MAX_RATE * step;
+	for (let i = 1; i <= steps; i += 1) {
+		const delta = values[i]! - values[i - 1]!;
+		if (delta > limit) values[i] = values[i - 1]! + limit;
+		else if (delta < -limit) values[i] = values[i - 1]! - limit;
+	}
+	for (let i = steps - 1; i >= 0; i -= 1) {
+		const delta = values[i + 1]! - values[i]!;
+		if (delta > limit) values[i] = values[i + 1]! - limit;
+		else if (delta < -limit) values[i] = values[i + 1]! + limit;
+	}
+	const table = { step, from: 0, values };
+	BANKS.set(path, table);
+	return table;
+}
+
+const end0 = (p: number, last: number) => Math.min(smoothstep(p / BANK_END), smoothstep((last - p) / BANK_END));
+
+/**
+ * The camera's bank at progress p: a bird turning, settled north-up at every home. Zero before
+ * the area frame and at every home, bounded in rate, and signed with the path's turn (a
+ * right-hand turn banks positive).
+ */
+export function journeyBearing(path: JourneyPath, p: number): number {
+	const count = path.homes.length;
+	if (!Number.isFinite(p) || p < 0 || !count) return 0;
+	const table = bankTable(path);
+	if (!table) return 0;
+	const exact = p / table.step;
+	const i = Math.min(table.values.length - 2, Math.floor(exact));
+	const t = exact - i;
+	return table.values[i]! * (1 - t) + table.values[i + 1]! * t;
+}
+
+/**
  * The breathing zoom and pitch. At a home the camera is close and steep; halfway between two
  * homes it eases a little wider and flatter, so the next pin has room to appear. `1 + cos` has
  * zero slope at every integer, so the camera's rate of change is continuous through a home.
@@ -196,7 +323,7 @@ export function journeyPose(path: JourneyPath, framing: JourneyFraming, p: numbe
 	const pitch = p < 0
 		? framing.area.pitch + (framing.home.pitch - framing.area.pitch) * breath
 		: framing.area.pitch - 4 + (framing.home.pitch - (framing.area.pitch - 4)) * breath;
-	return { center, zoom, pitch, bearing: 0 };
+	return { center, zoom, pitch, bearing: journeyBearing(path, p) };
 }
 
 /**

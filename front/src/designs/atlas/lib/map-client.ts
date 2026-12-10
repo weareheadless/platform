@@ -136,9 +136,11 @@ const BAKED_LIGHT = {
 	strength: 1,
 	// The bake is world-fixed at bearing 0 while the map's light is viewport-anchored. Under a
 	// few degrees the mismatch is invisible; past these, the ground shade would sit on the
-	// wrong side of its own wall, so the layer fades out.
-	showBelow: 8,
-	hideFrom: 20,
+	// wrong side of its own wall, so the layer fades out. The journey's own bank reaches the
+	// cap (18 deg) between homes, so the shade must stay full through that: a fade that
+	// answered the scroll would read as shadows breathing in and out of the ground.
+	showBelow: 20,
+	hideFrom: 34,
 };
 
 /**
