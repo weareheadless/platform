@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The proposal page, as the owner receives it: the sketch of the change, the diff, one way out
- * to the pull request, and never a button that makes it live.
+ * The proposal page, as the owner receives it: the sketch of the change, the diff, the pull
+ * request, and the one button that releases it — the site's own build, not a publish from here.
  */
 
 vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ sub: "owner", role: "customer", customerId: "tenant-a" }) }));
@@ -78,9 +78,31 @@ describe("the proposal page", () => {
     expect(html).toContain("This change came without a sketch");
   });
 
-  it("offers nothing that puts the change live", async () => {
+  it("offers the release, and says the build is what publishes it", async () => {
     const html = await render({ ...base, preview: null });
-    expect(html).not.toMatch(/>\s*(Publish|Release|Go live|Apply)\s*</i);
+    expect(html).toContain("Release this change");
+    expect(html).toContain("takes a few minutes");
+  });
+
+  it("shows a released change as live, with the run's own link", async () => {
+    await render({ ...base, preview: null });
+    const database = state.database;
+    await database
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, state, run_url, created_at, finished_at) VALUES ('r1', 'site-a', (SELECT id FROM code_proposals LIMIT 1), 'owner/site', 'webmaster/place', 'succeeded', 'https://github.com/run/9', '2026-12-10T14:01:00Z', '2026-12-10T14:02:00Z')",
+      )
+      .run();
+    const { first } = await import("@/lib/db");
+    const row = await first<{ id: string }>(database.prepare("SELECT id FROM code_proposals LIMIT 1"));
+    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+    const element = await PreviewPage({
+      params: Promise.resolve({ customerId: "tenant-a", proposalId: row!.id }),
+      searchParams: Promise.resolve({}),
+    });
+    const shown = renderToStaticMarkup(element);
+    expect(shown).toContain("Live now");
+    expect(shown).toContain("https://github.com/run/9");
+    expect(shown).not.toContain("Release this change");
   });
 
   it("admits when the site cannot be reached instead of drawing nothing", async () => {

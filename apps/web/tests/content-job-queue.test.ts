@@ -19,6 +19,8 @@ describe("the shared queue", () => {
     expect(isSiteJobMessage({ kind: "chat-turn", siteId: "site-1", author: "owner", messageId: "m-1" })).toBe(true);
     expect(isSiteJobMessage({ kind: "chat-turn", siteId: "site-1", author: "owner" })).toBe(false);
     expect(isSiteJobMessage({ kind: "chat-turn", siteId: "site-1", messageId: "m-1" })).toBe(false);
+    expect(isSiteJobMessage({ kind: "release-watch", siteId: "site-1", releaseId: "r-1", proposalId: "p-1" })).toBe(true);
+    expect(isSiteJobMessage({ kind: "release-watch", siteId: "site-1", releaseId: "r-1" })).toBe(false);
     expect(isSiteJobMessage({ kind: "content-job", version: 1, executionId: "x", definitionRevision: 1, leaseOwner: "o" })).toBe(false);
     expect(isSiteJobMessage({ kind: "mystery", siteId: "site-1" })).toBe(false);
     expect(isSiteJobMessage(null)).toBe(false);
