@@ -127,8 +127,7 @@ export type WorkingCopy = {
   publishReady?: boolean;
 };
 
-/** One message into the site's workspace, and the answer out of it. */
-export type AgentAnswer = {
+/** One message into the site's workspace, and the answer out of it. */export type AgentAnswer = {
   reply: string;
   steps: string[];
   conversationId: number;
@@ -138,6 +137,41 @@ export type AgentAnswer = {
   /** Where the turn's time went, as the workspace recorded it: no mark, no phase. */
   timings: JobTimings | null;
 };
+
+/**
+ * The files one prepared revision changed, so a release can commit exactly what was reviewed.
+ *
+ * The revision is a snapshot on the workspace's own host; committing it is the dashboard's GitHub
+ * integration, which is where the repository credential lives. This carries the diff — the
+ * modified file's content, a deletion marked as one, the mode to write it with — and nothing of
+ * the site that did not change.
+ */
+export type RevisionFile = {
+  path: string;
+  change: string;
+  content?: string;
+  encoding?: "utf-8" | "base64";
+  mode?: string;
+  deleted?: boolean;
+};
+
+export type RevisionTree = { identity: string; baseCommit: string; files: RevisionFile[] };
+
+export async function readRevisionFiles(agent: SiteAgent, identity: string): Promise<RevisionTree> {
+  const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/files`, agent.token, {
+    timeout: 30_000,
+  });
+  if (!answered.ok) {
+    const said = (await answered.json().catch(() => ({}))) as { error?: string };
+    throw new SiteAgentError(said.error || `the workspace would not hand over revision ${identity} (${answered.status})`);
+  }
+  const body = (await answered.json()) as { identity?: string; base_commit?: string; files?: RevisionFile[] };
+  return {
+    identity: String(body.identity ?? identity),
+    baseCommit: String(body.base_commit ?? ""),
+    files: Array.isArray(body.files) ? body.files : [],
+  };
+}
 
 export class SiteAgentError extends Error {}
 

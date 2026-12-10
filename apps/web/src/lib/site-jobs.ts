@@ -46,7 +46,9 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
     return typeof value.author === "string" && Boolean(value.author) && typeof value.messageId === "string" && Boolean(value.messageId);
   }
   if (value.kind === "release-watch") {
-    return typeof value.releaseId === "string" && Boolean(value.releaseId) && typeof value.proposalId === "string" && Boolean(value.proposalId);
+    /* A rollback restores a release rather than publishing a change, so it watches a release with
+       no proposal; an empty proposal id is a shape, not a missing field. */
+    return typeof value.releaseId === "string" && Boolean(value.releaseId) && typeof value.proposalId === "string";
   }
   return false;
 }
@@ -67,14 +69,21 @@ async function watchRelease(database: D1Database, siteId: string, releaseId: str
     release = await refreshRelease(database, release);
   }
   if (!release) return;
-  const proposal = await readProposal(database, proposalId).catch(() => null);
+  const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
   const what = proposal?.message ?? "your change";
+  const at = (release.finishedAt ?? release.createdAt).slice(11, 16);
   const body =
-    release.state === "succeeded"
-      ? `Released: ${what}. The site's own build published it — live at ${(release.finishedAt ?? release.createdAt).slice(11, 16)} UTC.`
-      : release.state === "failed"
-        ? `The release of "${what}" did not go live: ${release.detail ?? "the build failed"}. The site is unchanged.`
-        : `The release of "${what}" is still building. The change is not live until the build finishes.`;
+    release.kind === "rollback"
+      ? release.state === "succeeded"
+        ? `Put back: your site is on the release from earlier, published by its own build at ${at} UTC.`
+        : release.state === "failed"
+          ? `The rollback did not go live: ${release.detail ?? "the build failed"}. Your site is unchanged.`
+          : `The rollback is still building. Your site is unchanged until that build finishes.`
+      : release.state === "succeeded"
+        ? `Released: ${what}. The site's own build published it — live at ${at} UTC.`
+        : release.state === "failed"
+          ? `The release of "${what}" did not go live: ${release.detail ?? "the build failed"}. The site is unchanged.`
+          : `The release of "${what}" is still building. The change is not live until the build finishes.`;
   await database
     .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
     .bind(crypto.randomUUID(), siteId, body, new Date().toISOString())

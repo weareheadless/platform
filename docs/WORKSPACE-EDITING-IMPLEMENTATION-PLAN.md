@@ -205,6 +205,9 @@ credential store (`<checkout parent>/preview.env`).
 
 ## 6. Slice D — Publish from the editor, exact revision only
 
+Status: implemented and measured. See `docs/PUBLISH-FROM-THE-EDITOR.md` for what was built, the
+refusals, the proof and the gaps. The acceptance below is met except where that note names a gap.
+
 Primary files:
 
 - `apps/web/src/components/workspace.tsx`

@@ -10,9 +10,9 @@ import { db } from "@/lib/db";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { readSite } from "@/lib/sites";
-import { refreshRelease, releaseOfProposal } from "@/lib/site-release";
+import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
-import { approvePendingAction, discardPendingAction, releaseProposalAction } from "../actions";
+import { approvePendingAction, discardPendingAction, releaseProposalAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
 
 /**
@@ -85,6 +85,10 @@ export default async function PreviewPage({
   if (release && release.state !== "succeeded" && release.state !== "failed") {
     release = await refreshRelease(database, release);
   }
+  /* What a rollback from here would restore: the release that was live before this one. Read only
+     when this change is live, because that is the only time a rollback is offered. */
+  let previous = change.kind === "code" && release?.state === "succeeded" ? await previousRelease(database, site.id, release) : null;
+  if (previous && previous.sha === release?.sha) previous = null;
 
   const pending = change.kind === "pending";
   const open = change.status === "pending";
@@ -99,6 +103,9 @@ export default async function PreviewPage({
       )}&path=${encodeURIComponent(path)}`
     : null;
   const revisionNote = stateNote(revision);
+  /* The revision in the words a person says: the identity is sixteen hex characters, and the
+     button has to name the build it publishes without spelling all of them. */
+  const revisionShort = revision?.identity ? revision.identity.replace(/^rev-/, "").slice(0, 8) : null;
   const badge = pending
     ? applied
       ? "Live now"
@@ -112,7 +119,7 @@ export default async function PreviewPage({
         : released
           ? "Releasing · not live yet"
           : change.staged
-            ? "Proposed · not live"
+            ? "Ready to publish · not live"
             : "In your workspace · not live";
 
   return (
@@ -224,9 +231,18 @@ export default async function PreviewPage({
         ) : (
           <>
             {released === "succeeded" ? (
-              <a className="btn" href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
-                See it live
-              </a>
+              <>
+                <a className="btn" href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
+                  See it live
+                </a>
+                {previous ? (
+                  <form action={rollbackReleaseAction.bind(null, customerId, site.id, previous.id)}>
+                    <button className="pv-ghost" type="submit">
+                      Roll back to the release from {previous.createdAt.slice(11, 16)} UTC
+                    </button>
+                  </form>
+                ) : null}
+              </>
             ) : released ? (
               <a className="btn" href={`/c/${customerId}/preview/${change.id}`}>
                 Check again
@@ -234,7 +250,13 @@ export default async function PreviewPage({
             ) : change.staged ? (
               <form action={releaseProposalAction.bind(null, customerId, site.id, change.id)}>
                 <button className="btn" type="submit">
-                  Release this change
+                  Publish this revision{revisionShort ? ` ${revisionShort}` : ""}
+                </button>
+              </form>
+            ) : revision?.baseCommit ? (
+              <form action={stageRevisionAction.bind(null, customerId, site.id, change.id)}>
+                <button className="btn" type="submit">
+                  Stage this revision{revisionShort ? ` ${revisionShort}` : ""}
                 </button>
               </form>
             ) : null}
@@ -243,14 +265,16 @@ export default async function PreviewPage({
             </a>
             <span className="pv-note">
               {released === "succeeded"
-                ? `Released by your site's own build at ${(release?.finishedAt ?? release?.createdAt ?? "").slice(11, 16)} UTC.`
+                ? `Released by your site's own build at ${(release?.finishedAt ?? release?.createdAt ?? "").slice(11, 16)} UTC.${previous ? ` Rolling back puts the release from ${previous.createdAt.slice(11, 16)} UTC back, as its own release; it does not undo the change in your code.` : ""}`
                 : released === "failed"
                   ? `${release?.detail ?? "The build failed."} Nothing on your site changed.`
                   : released
                     ? "Your site's build is running. Its result lands here and in the chat."
                     : change.staged
-                      ? "Releasing merges this change and runs your site's own build. It takes a few minutes; your site is unchanged until it finishes."
-                      : "This change is in your site's working copy and has not been staged, so there is nothing to build yet."}
+                      ? `Publishing builds revision${revisionShort ? ` ${revisionShort}` : ""} — the page above — and takes a few minutes. Your site is unchanged until that build finishes.`
+                      : revision
+                        ? "This revision is prepared but not committed yet, so there is nothing to build. Staging commits it as a branch of its own; nothing is merged and nothing is live."
+                        : "This change is in your site's working copy and has not been staged, so there is nothing to build yet."}
             </span>
             {release?.runUrl ? (
               <a className="pv-ghost" href={release.runUrl} target="_blank" rel="noreferrer">

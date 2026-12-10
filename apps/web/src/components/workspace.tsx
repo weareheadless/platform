@@ -5,7 +5,9 @@ import { SiteFrame } from "@/components/site-frame";
 import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
 import { isPaying, type Subscription } from "@/lib/billing";
-import { latestProposal } from "@/lib/code-proposals";
+import { latestProposal, releaseBranch } from "@/lib/code-proposals";
+import { publishRevisionAction, rollbackReleaseAction, stageRevisionAction } from "@/app/c/[customerId]/preview/actions";
+import { latestRelease, previousRelease } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { lastChange } from "@/lib/site-history";
@@ -101,6 +103,18 @@ export async function Workspace({
       }
     : null;
   const previewNote = stateNote(newest?.revision ?? null);
+  /* The press, beside the window it belongs to: what this change's revision is, whether it has been
+     committed, and — once something is live — the release before it to go back to. Nothing here
+     publishes on its own; each button is a form that runs only when it is pressed. */
+  const shown = offer && newest?.id === offer.id && offer.revision?.identity
+    ? {
+        id: offer.id,
+        short: offer.revision.identity.replace(/^rev-/, "").slice(0, 8),
+        staged: Boolean(releaseBranch(offer)),
+      }
+    : null;
+  const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
+  const back = live?.state === "succeeded" ? await previousRelease(database, site.id, live).catch(() => null) : null;
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
      The most recent change is offered as one click, whichever turn made it. */
   const last = site.provider !== "emdash" ? await lastChange(database, site.id).catch(() => null) : null;
@@ -131,6 +145,28 @@ export async function Workspace({
                   <a className="workspaceToolbarButton" href={`/c/${customerId}/site/${site.id}/history`}>
                     History
                   </a>
+                  {shown ? (
+                    shown.staged ? (
+                      <form action={publishRevisionAction.bind(null, customerId, site.id, shown.id)}>
+                        <button className="workspaceToolbarButton" type="submit" title={`Publish revision ${shown.short}, the one in this window`}>
+                          Publish {shown.short}
+                        </button>
+                      </form>
+                    ) : (
+                      <form action={stageRevisionAction.bind(null, customerId, site.id, shown.id)}>
+                        <button className="workspaceToolbarButton" type="submit" title="Commit this revision so it can be published">
+                          Stage {shown.short}
+                        </button>
+                      </form>
+                    )
+                  ) : null}
+                  {back ? (
+                    <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
+                      <button className="workspaceToolbarButton" type="submit" title="Put the release before this one back">
+                        Roll back
+                      </button>
+                    </form>
+                  ) : null}
                   <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
                     Live site ↗
                   </a>
@@ -318,6 +354,28 @@ export async function Workspace({
       <WorkspaceSurfaces
         site={<SiteFrame url={site.url} version={version} working={working} preview={preview} actions={
           <div className="workspaceToolbarActions">
+            {shown ? (
+              shown.staged ? (
+                <form action={publishRevisionAction.bind(null, customerId, site.id, shown.id)}>
+                  <button className="workspaceToolbarButton" type="submit" title={`Publish revision ${shown.short}, the one in this window`}>
+                    Publish {shown.short}
+                  </button>
+                </form>
+              ) : (
+                <form action={stageRevisionAction.bind(null, customerId, site.id, shown.id)}>
+                  <button className="workspaceToolbarButton" type="submit" title="Commit this revision so it can be published">
+                    Stage {shown.short}
+                  </button>
+                </form>
+              )
+            ) : null}
+            {back ? (
+              <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
+                <button className="workspaceToolbarButton" type="submit" title="Put the release before this one back">
+                  Roll back
+                </button>
+              </form>
+            ) : null}
             <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
             <details className="workspaceOptions">
               <summary aria-label="Site options">Site options</summary>

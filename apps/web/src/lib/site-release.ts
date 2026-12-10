@@ -17,7 +17,7 @@
  */
 import type { D1Database } from "./d1";
 
-import type { CodeProposal } from "./code-proposals";
+import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import type { SiteRow } from "./sites";
@@ -42,6 +42,10 @@ export type SiteRelease = {
   requestedBy: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** A release publishes a change; a rollback puts the site back to one that was already verified. */
+  kind: "release" | "rollback";
+  /** A rollback's own row names the release it restored. */
+  restores: string | null;
 };
 
 type Row = {
@@ -58,6 +62,8 @@ type Row = {
   requested_by: string | null;
   created_at: string;
   finished_at: string | null;
+  kind: "release" | "rollback" | null;
+  restores: string | null;
 };
 
 function show(row: Row): SiteRelease {
@@ -75,10 +81,12 @@ function show(row: Row): SiteRelease {
     requestedBy: row.requested_by,
     createdAt: row.created_at,
     finishedAt: row.finished_at,
+    kind: row.kind === "rollback" ? "rollback" : "release",
+    restores: row.restores,
   };
 }
 
-async function github(path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
+export async function codeGithub(path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
   const token = await requireSetting("GITHUB_CODE_TOKEN");
   return fetch(`${API}${path}`, {
     method: init.method ?? "GET",
@@ -112,7 +120,7 @@ function stateOf(run: Run): ReleaseState {
 async function failureText(repo: string, run: Run): Promise<string | null> {
   if (run.conclusion === "success" || run.status !== "completed") return null;
   try {
-    const listed = await github(`/repos/${repo}/actions/runs/${run.id}/jobs`);
+    const listed = await codeGithub(`/repos/${repo}/actions/runs/${run.id}/jobs`);
     if (!listed.ok) return "The build failed.";
     const jobs = ((await listed.json()) as { jobs?: { steps?: { name: string; conclusion: string | null }[] }[] }).jobs ?? [];
     for (const job of jobs) {
@@ -148,6 +156,26 @@ export async function latestRelease(database: D1Database, siteId: string): Promi
   return row ? show(row) : null;
 }
 
+/**
+ * The release a rollback would restore: the newest one that went live before the one being undone.
+ *
+ * Only a release that was verified live counts — rolling back onto a build that failed would move
+ * the site to source nothing ever deployed. It is the release's own row that is named, so the
+ * ledger says which one came back.
+ */
+export async function previousRelease(database: D1Database, siteId: string, current: SiteRelease | null): Promise<SiteRelease | null> {
+  const row = current
+    ? await first<Row>(
+        database
+          .prepare("SELECT * FROM site_releases WHERE site_id = ?1 AND state = 'succeeded' AND created_at < ?2 ORDER BY created_at DESC LIMIT 1")
+          .bind(siteId, current.createdAt),
+      )
+    : await first<Row>(
+        database.prepare("SELECT * FROM site_releases WHERE site_id = ?1 AND state = 'succeeded' ORDER BY created_at DESC LIMIT 1").bind(siteId),
+      );
+  return row ? show(row) : null;
+}
+
 export async function readRelease(database: D1Database, id: string): Promise<SiteRelease | null> {
   const row = await first<Row>(database.prepare("SELECT * FROM site_releases WHERE id = ?1").bind(id));
   return row ? show(row) : null;
@@ -172,18 +200,32 @@ export async function refreshRelease(database: D1Database, release: SiteRelease)
   try {
     let run: Run | null = null;
     if (release.runId) {
-      const answered = await github(`/repos/${release.repo}/actions/runs/${release.runId}`);
+      const answered = await codeGithub(`/repos/${release.repo}/actions/runs/${release.runId}`);
       if (answered.ok) run = (await answered.json()) as Run;
     } else if (release.sha) {
       /* The dispatch answers before the run exists. The run is found by the commit it builds,
          which is also the proof that this release built the change the owner pressed. */
-      const listed = await github(`/repos/${release.repo}/actions/runs?head_sha=${encodeURIComponent(release.sha)}&per_page=5`);
+      const listed = await codeGithub(`/repos/${release.repo}/actions/runs?head_sha=${encodeURIComponent(release.sha)}&per_page=5`);
       if (listed.ok) {
         const runs = ((await listed.json()) as { workflow_runs?: Run[] }).workflow_runs ?? [];
         run = runs.find((candidate) => candidate.status !== "completed" || candidate.head_sha === release.sha) ?? runs[0] ?? null;
       }
     }
     if (!run) return release;
+    /* The run found must build the commit that was approved. A run on a branch that moved, or on
+       the newer head of main, is somebody else's build: accepting its success would call the
+       site live on a commit nobody pressed for. */
+    const built = run.head_sha ?? "";
+    if (release.sha && built && !built.startsWith(release.sha.slice(0, 7)) && !built.startsWith(release.sha)) {
+      return remember(database, {
+        ...release,
+        runId: String(run.id),
+        runUrl: run.html_url,
+        state: "failed",
+        detail: "The site's code moved while this was being released, so that build does not contain this change.",
+        finishedAt: nowIso(),
+      });
+    }
     const state = stateOf(run);
     return remember(database, {
       ...release,
@@ -217,12 +259,14 @@ export async function startRelease(
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
   if (proposal.status === "released") return { release: await releaseOfProposal(database, proposal.id), error: null };
   /* A workspace turn edits the checkout and stops there: the change has no branch, so a release
-     would build the code the site already has and report it as the owner's change. */
-  if (!proposal.branch) {
+     would build the code the site already has and report it as the owner's change. A staged
+     revision is that branch — and only while the row still names the revision it staged. */
+  const branch = releaseBranch(proposal);
+  if (!branch) {
     return { release: null, error: "This change is in your site's working copy and has not been staged, so there is nothing to build yet." };
   }
 
-  const workflow = await github(`/repos/${repo}/actions/workflows/${WORKFLOW}`);
+  const workflow = await codeGithub(`/repos/${repo}/actions/workflows/${WORKFLOW}`);
   if (!workflow.ok) {
     return {
       release: null,
@@ -231,35 +275,56 @@ export async function startRelease(
   }
 
   let sha: string | null = null;
+  /* A merge produces a commit; a branch that could not be opened as a pull request is a ref name.
+     Only the first can have its tree compared with what was reviewed. */
+  let merged = false;
   if (proposal.pull_request) {
     const number = pullNumber(proposal.url);
     if (!number) return { release: null, error: "The proposal's pull request link could not be read." };
-    const merged = await github(`/repos/${repo}/pulls/${number}/merge`, {
+    const response = await codeGithub(`/repos/${repo}/pulls/${number}/merge`, {
       method: "PUT",
       body: { merge_method: "squash" },
     });
-    if (merged.ok) {
-      sha = ((await merged.json()) as { sha?: string }).sha ?? null;
+    if (response.ok) {
+      sha = ((await response.json()) as { sha?: string }).sha ?? null;
+      merged = true;
     } else {
       /* Already merged by a person between the proposal and the click: the release is still the
          right next step, and the pull request says which commit to build. */
-      const read = await github(`/repos/${repo}/pulls/${number}`);
-      if (!read.ok) return { release: null, error: `The change could not be merged (${merged.status}).` };
+      const read = await codeGithub(`/repos/${repo}/pulls/${number}`);
+      if (!read.ok) return { release: null, error: `The change could not be merged (${response.status}).` };
       const pull = (await read.json()) as { merged?: boolean; merge_commit_sha?: string | null; head?: { sha?: string } };
       if (!pull.merged) {
         return { release: null, error: "The change no longer applies cleanly to the site's current code, so it was not released." };
       }
       sha = pull.merge_commit_sha ?? pull.head?.sha ?? null;
+      merged = Boolean(sha);
     }
   } else {
     /* A credential that cannot open pull requests still made the branch; that branch is what the
        owner was shown, so it is what the run builds. */
-    sha = proposal.branch;
+    sha = branch;
   }
 
-  const dispatched = await github(`/repos/${repo}/actions/workflows/${WORKFLOW}/dispatches`, {
+  /* A squash merge is a different commit with the same tree; a merge that had to resolve something
+     is a different tree. The tree is what a build deploys, so it is what is compared: the release
+     builds the source the owner looked at, or it does not happen. */
+  const reviewed = proposal.staged?.revision === proposal.revision?.identity ? proposal.staged : null;
+  if (reviewed && merged && sha) {
+    const merged = await codeGithub(`/repos/${repo}/git/commits/${sha}`);
+    if (!merged.ok) return { release: null, error: `The merged commit could not be read (${merged.status}).` };
+    const tree = ((await merged.json()) as { tree?: { sha?: string } }).tree?.sha ?? "";
+    if (tree !== reviewed.tree) {
+      return {
+        release: null,
+        error: "The site's code has moved since this revision was staged, so the merged source is not the one you were shown. Nothing was released.",
+      };
+    }
+  }
+
+  const dispatched = await codeGithub(`/repos/${repo}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: "POST",
-    body: { ref: "main", inputs: { reason: proposal.message.slice(0, 200), branch: sha ?? proposal.branch } },
+    body: { ref: "main", inputs: { reason: proposal.message.slice(0, 200), branch: sha ?? branch } },
   });
   if (!dispatched.ok) {
     return { release: null, error: `The site's build could not be started (${dispatched.status}).` };
@@ -270,7 +335,7 @@ export async function startRelease(
     siteId: site.id,
     proposalId: proposal.id,
     repo,
-    branch: proposal.branch,
+    branch,
     sha,
     runId: null,
     runUrl: null,
@@ -279,6 +344,8 @@ export async function startRelease(
     requestedBy: author,
     createdAt: nowIso(),
     finishedAt: null,
+    kind: "release",
+    restores: null,
   };
   await database
     .prepare(

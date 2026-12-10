@@ -61,7 +61,7 @@ describe("the proposal page", () => {
       ...base,
       preview: { html: [{ find: '<span class="brand__tag-part">Susi MacDonald</span>', replace: '<span class="brand__tag-part">Susi MacDonald · Riviera Maya</span>' }] },
     });
-    expect(html).toContain("Proposed · not live");
+    expect(html).toContain("Ready to publish · not live");
     expect(html).toContain("Nothing on your site changes until this is released");
     // The sketch is the live page with the change applied. The page's own scripts stay (her hero
     // is a custom element), and the frame sandboxes them so they cannot reach the app.
@@ -88,7 +88,7 @@ describe("the proposal page", () => {
     });
     expect(html).toContain("In your workspace · not live");
     expect(html).toContain("drawn on the page it serves today");
-    expect(html).not.toContain("Release this change");
+    expect(html).not.toContain("Publish this revision");
     expect(html).toContain("has not been staged");
     // The rule the change sets is on the page: the working copy is drawn, not described.
     expect(html).toContain("width: 0 !important");
@@ -96,7 +96,7 @@ describe("the proposal page", () => {
 
   it("offers the release, and says the build is what publishes it", async () => {
     const html = await render({ ...base, preview: null });
-    expect(html).toContain("Release this change");
+    expect(html).toContain("Publish this revision");
     expect(html).toContain("takes a few minutes");
   });
 
@@ -118,7 +118,7 @@ describe("the proposal page", () => {
     const shown = renderToStaticMarkup(element);
     expect(shown).toContain("Live now");
     expect(shown).toContain("https://github.com/run/9");
-    expect(shown).not.toContain("Release this change");
+    expect(shown).not.toContain("Publish this revision");
   });
 
   it("admits when the site cannot be reached instead of drawing nothing", async () => {

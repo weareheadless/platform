@@ -33,6 +33,15 @@ export type CodeProposal = {
   preview: PreviewPatch | null;
   /** The real revision of the site's source, when one was prepared. */
   revision: PreviewRevision | null;
+  /**
+   * The revision that was committed to a branch, so a release can build exactly it.
+   *
+   * A prepared revision lives on the preview host; releasing it means committing its snapshot
+   * somewhere the site's own workflow can build. These four are that commit. `staged_revision`
+   * naming `revision.identity` is what makes a press exact — a row whose newer edit was prepared
+   * after the stage has a different revision, and its stage is stale, not current.
+   */
+  staged: { branch: string; revision: string; sha: string; tree: string; at: string } | null;
   status: "proposed" | "released" | "withdrawn";
   author: string | null;
   created_at: string;
@@ -51,6 +60,11 @@ type Row = {
   status: CodeProposal["status"];
   author: string | null;
   created_at: string;
+  staged_branch: string | null;
+  staged_revision: string | null;
+  staged_sha: string | null;
+  staged_tree: string | null;
+  staged_at: string | null;
 };
 
 /** The one column both the sketch and the revision live in, as a shape this file writes. */
@@ -74,12 +88,16 @@ function show(row: Row): CodeProposal {
        stopped counting as a change is otherwise a preview that lands nowhere. */
     preview: stored ? readPreview(stored) : null,
     revision: stored ? readRevision(stored.revision) : null,
+    staged:
+      row.staged_branch && row.staged_revision && row.staged_sha && row.staged_tree && row.staged_at
+        ? { branch: row.staged_branch, revision: row.staged_revision, sha: row.staged_sha, tree: row.staged_tree, at: row.staged_at }
+        : null,
   };
 }
 
 export async function createProposal(
   database: D1Database,
-  input: Omit<CodeProposal, "id" | "status" | "created_at" | "revision"> & { id?: string; revision?: PreviewRevision | null },
+  input: Omit<CodeProposal, "id" | "status" | "created_at" | "revision" | "staged"> & { id?: string; revision?: PreviewRevision | null },
 ): Promise<CodeProposal> {
   const id = input.id ?? crypto.randomUUID();
   const created_at = nowIso();
@@ -102,7 +120,7 @@ export async function createProposal(
       created_at,
     )
     .run();
-  return { ...input, id, revision, status: "proposed", created_at };
+  return { ...input, id, revision, staged: null, status: "proposed", created_at };
 }
 
 /**
@@ -124,8 +142,49 @@ export async function setProposalRevision(
     .run();
 }
 
-export async function readProposal(database: D1Database, id: string): Promise<CodeProposal | null> {
-  const row = await first<Row>(database.prepare("SELECT * FROM code_proposals WHERE id = ?1").bind(id));
+/**
+ * Record that one revision of this change was committed to a branch a release can build.
+ *
+ * Stored apart from `branch`, which keeps its own meaning (the branch the turn's change was
+ * proposed on, empty for a workspace edit). This is the stage: which revision, which commit, which
+ * tree — the three things a press has to match for the release to be exactly what was looked at.
+ */
+export async function markStaged(
+  database: D1Database,
+  id: string,
+  staged: { branch: string; revision: string; sha: string; tree: string; url?: string | null; pullRequest?: boolean },
+): Promise<void> {
+  await database
+    .prepare(
+      "UPDATE code_proposals SET staged_branch = ?1, staged_revision = ?2, staged_sha = ?3, staged_tree = ?4, staged_at = ?5, url = COALESCE(?6, url), pull_request = CASE WHEN ?7 IS NULL THEN pull_request ELSE ?7 END WHERE id = ?8",
+    )
+    .bind(
+      staged.branch,
+      staged.revision,
+      staged.sha,
+      staged.tree,
+      nowIso(),
+      staged.url ?? null,
+      staged.pullRequest === undefined ? null : staged.pullRequest ? 1 : 0,
+      id,
+    )
+    .run();
+}
+
+/**
+ * The branch a release would build: the one this change was staged as, else the one its turn
+ * proposed.
+ *
+ * The comparison is the point. A row keeps being the change while its revision moves; a stage made
+ * for an older revision is not a stage of this one, and releasing it would publish source the page
+ * is not showing. With no match there is no branch, so the button offered is "stage", not "release".
+ */
+export function releaseBranch(proposal: CodeProposal): string {
+  if (proposal.staged && proposal.revision && proposal.staged.revision === proposal.revision.identity) return proposal.staged.branch;
+  return proposal.branch ?? "";
+}
+
+export async function readProposal(database: D1Database, id: string): Promise<CodeProposal | null> {  const row = await first<Row>(database.prepare("SELECT * FROM code_proposals WHERE id = ?1").bind(id));
   return row ? show(row) : null;
 }
 

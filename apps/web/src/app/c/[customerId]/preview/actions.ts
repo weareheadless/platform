@@ -8,7 +8,8 @@ import { db } from "@/lib/db";
 import { applyPending, readPending, withdrawPending } from "@/lib/site-pending";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
-import { startRelease } from "@/lib/site-release";
+import { readRelease, startRelease } from "@/lib/site-release";
+import { rollbackRelease, stageRevision } from "@/lib/site-stage";
 import { enqueueSiteJob } from "@/lib/site-jobs";
 import { takeSnapshot } from "@/lib/snapshots";
 
@@ -77,6 +78,89 @@ export async function discardPendingAction(customerId: string, siteId: string, c
   await note(site.id, "Discarded: that change was never applied, so your site is exactly as it was.");
   revalidatePath(editorPath(customerId, siteId));
   redirect(editorPath(customerId, siteId));
+}
+
+/**
+ * The owner's click on "stage": commit the prepared revision she is looking at, so a release can
+ * build exactly it. Nothing is merged, dispatched or deployed — a branch is written and its review
+ * opened, and the press that publishes is a separate act.
+ */
+export async function stageRevisionAction(customerId: string, siteId: string, proposalId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  const proposal = await readProposal(database, proposalId);
+  if (!site || !proposal || proposal.site_id !== site.id) redirect(editorPath(customerId, siteId));
+
+  const { staged, error } = await stageRevision(database, site, proposal, session.sub);
+  if (error) {
+    await note(site.id, `Staging refused: ${error}`);
+    redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(error)}`);
+  }
+  if (staged) {
+    await note(
+      site.id,
+      `Ready to publish: ${proposal.message}, revision ${staged.revision.replace(/^rev-/, "").slice(0, 8)}. Nothing is live until you press Publish.`,
+    );
+  }
+  revalidatePath(`/c/${customerId}/preview/${proposalId}`);
+  revalidatePath(editorPath(customerId, siteId));
+}
+
+/**
+ * The same press, from the design window rather than the change page.
+ *
+ * It is one behaviour: the release builds the branch this change was staged as, and refuses when
+ * that branch is not this revision's. Only where the refusal lands differs — here it stays in the
+ * editor, with the reason in the chat, instead of opening the change page.
+ */
+export async function publishRevisionAction(customerId: string, siteId: string, proposalId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  const proposal = await readProposal(database, proposalId);
+  if (!site || !proposal || proposal.site_id !== site.id) redirect(editorPath(customerId, siteId));
+
+  const { release, error } = await startRelease(database, site, proposal, session.sub);
+  if (error) {
+    await note(site.id, `Publish refused: ${error}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(error)}`);
+  }
+  if (release) {
+    await note(site.id, `Publishing: ${proposal.message}. Your site's own build is running; I will say when it is live.`);
+    await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: proposal.id }).catch((error) => {
+      console.error("[preview] release watch", error);
+    });
+  }
+  revalidatePath(editorPath(customerId, siteId));
+  revalidatePath(`/c/${customerId}/preview/${proposalId}`);
+}
+
+/**
+ * The owner's click on "put the site back".
+ *
+ * A rollback is its own release, at its own revision, asked for here and never automatically. It
+ * restores a release that went live before, so the site returns to source a build already proved.
+ */
+export async function rollbackReleaseAction(customerId: string, siteId: string, releaseId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  const target = await readRelease(database, releaseId);
+  if (!site || !target || target.siteId !== site.id) redirect(editorPath(customerId, siteId));
+
+  const { release, error } = await rollbackRelease(database, site, target, session.sub);
+  if (error) {
+    await note(site.id, `Rollback refused: ${error}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(error)}`);
+  }
+  if (release) {
+    await note(site.id, `Rolling back: your site's own build is putting the release from ${target.createdAt.slice(11, 16)} UTC back. I will say when it is live.`);
+    await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: "" }).catch((error) => {
+      console.error("[preview] rollback watch", error);
+    });
+  }
+  revalidatePath(editorPath(customerId, siteId));
 }
 
 /**

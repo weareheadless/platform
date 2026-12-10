@@ -5,7 +5,7 @@
  */
 import type { D1Database } from "./d1";
 
-import { readProposal } from "./code-proposals";
+import { readProposal, releaseBranch } from "./code-proposals";
 import { pendingSketch, readPending } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
@@ -31,11 +31,14 @@ export type ShownChange = {
   url: string | null;
   pullRequest: boolean;
   /**
-   * code: whether the change is committed to a branch a release can build. A turn in the owner's
-   * workspace edits the checkout and stops there, so its change has nothing to release yet and the
-   * page must not offer a button that cannot work.
+   * code: whether *this* revision is committed to a branch a release can build. A turn in the
+   * owner's workspace edits the checkout and stops there, so its change has nothing to release yet
+   * and the page must not offer a button that cannot work; a stage made for an older revision is
+   * not a stage of this one, for the same reason.
    */
   staged: boolean;
+  /** code: the revision identity that was staged, so a press can name exactly what it publishes. */
+  stagedRevision: string | null;
   /** pending: one row per field the change would set, with what it holds now. */
   edits: { label: string; before: string; after: string }[];
 };
@@ -56,7 +59,8 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       files: proposal.files,
       url: proposal.url,
       pullRequest: proposal.pull_request,
-      staged: Boolean(proposal.branch),
+      staged: Boolean(releaseBranch(proposal)),
+      stagedRevision: proposal.staged?.revision ?? null,
       edits: [],
     };
   }
@@ -99,6 +103,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     url: null,
     pullRequest: false,
     staged: true,
+    stagedRevision: null,
     edits,
   };
 }
