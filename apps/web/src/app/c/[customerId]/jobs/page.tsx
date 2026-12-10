@@ -179,7 +179,7 @@ export default async function JobsPage({
                   <tr key={job.id}>
                     <td><JobLink customerId={customerId} job={job} /></td>
                     <td>{KIND_LABEL[job.contentKind]}</td>
-                    <td className={scheduledOnly ? undefined : "ops-mono"}>{scheduledOnly ? describeSchedule(job.schedule) : job.destinationRef}</td>
+                    <td className={scheduledOnly ? undefined : "ops-mono"}>{scheduledOnly ? describeSchedule(job.schedule) : job.destinationRef || "Artifact only"}</td>
                     <td>{scheduledOnly ? <JobState state={job.state} /> : describeSchedule(job.schedule)}</td>
                     <td className="ops-mono">{job.nextDueAt ? shortTime(job.nextDueAt) : "—"}</td>
                     <td><JobOutcome job={job} /></td>

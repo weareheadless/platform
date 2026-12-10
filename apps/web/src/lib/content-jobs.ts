@@ -627,15 +627,20 @@ export async function createContentJob(
   const instruction = text(input.instruction, MAX_INSTRUCTION, "instruction");
   const subject = optionalText(input.subject, 300, "subject");
   const locales = validateLocales(input.locales);
-  const destinationRef = text(input.destinationRef, 200, "destination");
+  const destinationRef = optionalText(input.destinationRef, 200, "destination") ?? "";
   const target = normalizeTarget(input.target);
   if (input.contentKind === "collection_entry" && !target?.collection) {
     throw new ContentJobError("invalid_target", "a collection entry needs its collection");
   }
   const delivery = input.delivery ?? "draft";
   if (delivery !== "draft" && delivery !== "publish") throw new ContentJobError("invalid_authority", "delivery must be draft or publish");
+  // A job with no destination produces an artifact and stops there: there is nowhere to write,
+  // so it cannot also be authorised to publish. The boundary is the job shape, not the tenant.
+  if (!destinationRef && delivery === "publish") {
+    throw new ContentJobError("invalid_destination", "a job with no destination cannot publish; the artifact is the result");
+  }
   const { schedule, nextDueAt } = normalizeSchedule(input.schedule, nowMs);
-  if (!(await destinationAuthorised(database, input.customerId, destinationRef))) {
+  if (destinationRef && !(await destinationAuthorised(database, input.customerId, destinationRef))) {
     throw new ContentJobError("destination_not_mapped", "that destination is not mapped to this account");
   }
   const id = crypto.randomUUID();
@@ -1336,6 +1341,18 @@ export async function runContentJob(
 
   try {
     // 1. Resolve the real destination, its schema and its capabilities before any spend.
+    // A job with no destination has none of that to resolve: its product is the artifact, so it
+    // goes straight to reading the owner's context (which the evidence still needs).
+    if (run.stage === "claimed" && !definition.destinationRef) {
+      run = await updateRun(
+        database,
+        run,
+        input.leaseOwner,
+        { stage: "destination_resolved", destination_schema_json: null },
+        nowMs,
+        deps,
+      );
+    }
     if (run.stage === "claimed") {
       const adapter = await deps.destinationFor(definition.customerId, target);
       if (!adapter) {
@@ -1547,6 +1564,11 @@ export async function runContentJob(
 
     // 6. Deliver only an approved, assessed artifact for a publish-authorised job.
     if (run.stage === "draft_projected") {
+      // No destination is the artifact-only shape: the draft is the product, and there is
+      // nothing to publish into even when the job is scheduled.
+      if (!definition.destinationRef) {
+        return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Artifact made; this job has no destination.", nowMs, deps) };
+      }
       if (definition.delivery !== "publish") {
         return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Draft made; publication was not authorised.", nowMs, deps) };
       }

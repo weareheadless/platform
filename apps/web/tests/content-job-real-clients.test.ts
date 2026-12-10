@@ -419,3 +419,46 @@ describe("the executor with the real clients", () => {
     expect(stub.requests).toHaveLength(0);
   });
 });
+
+describe("a job with no destination", () => {
+  it("runs the pipeline to an artifact and delivers nothing", async () => {
+    const { database, sqlite } = testDatabase();
+    seedTenant(sqlite, "tenant-b", "no-site");
+    // A tenant the platform maps a project and an Editorial tenant for, and no site at all.
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-b' AND system IN ('crawlseo_site', 'wix_site')").run();
+
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-b", contentKind: "article", instruction: "Write what the research supports", destinationRef: "", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    expect(job.destinationRef).toBe("");
+
+    const claimed = await claimManualOccurrence(database, "tenant-b", job.id, { requestId: "request-artifact", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("succeeded");
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.outcome).toBe("succeeded");
+    expect(stored.reasonDetail).toContain("no destination");
+    expect(stored.editorialPostId).toBeTruthy();
+    expect(stored.providerManifestId).toBeTruthy();
+    // Nothing was delivered: no write and no readback were attempted.
+    expect(stub.paths().some((path) => /publish|approve/.test(path))).toBe(false);
+  });
+
+  it("refuses to publish into a destination it does not have", async () => {
+    const { database } = setup();
+    await expect(
+      createContentJob(
+        database,
+        { customerId: "tenant-a", contentKind: "article", instruction: "Anything", destinationRef: "", delivery: "publish", createdBy: "fixture-owner" },
+        FIXED_NOW,
+      ),
+    ).rejects.toThrow(/no destination cannot publish/);
+  });
+});

@@ -101,7 +101,7 @@ describe("website edit versus content job", () => {
       database,
       "tenant-a",
       "fixture-owner",
-      { contentKind: "article", instruction: "Write something", destinationRef: "" },
+      { contentKind: "article", instruction: "Write something", destinationRef: "site-x" },
       null,
     );
     expect("error" in missingDestination && missingDestination.error).toContain("destination");

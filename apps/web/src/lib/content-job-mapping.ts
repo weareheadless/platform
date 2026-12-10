@@ -25,17 +25,17 @@ export type ContentJobMapping = {
   tenantId: string;
   /** The Editorial tenant named in the brief. */
   editorialTenant: string;
-  /** The CrawlSEO site id: the provider's `siteId`. */
-  siteId: string;
+  /** The CrawlSEO site id: the provider's `siteId`. Null when the tenant has no site mapped. */
+  siteId: string | null;
   /** The CrawlSEO project id: the provider's `projectId`. */
   projectId: string;
   /**
    * The destination's own site id for Editorial (`destination.site_id`). The site
    * connection's `site_ref` when there is one; otherwise the issued CrawlSEO site id, which is
-   * the only site identity the platform has for this mapping. Editorial only produces for a
-   * content job (`policy.publish=false`), so no adapter reads it.
+   * the only site identity the platform has for this mapping. Null for a job with no
+   * destination and no site: the artifact is the product, and there is no host to name.
    */
-  destinationSiteId: string;
+  destinationSiteId: string | null;
   /** The destination's public domain, when the site row has one. */
   domain: string | null;
 };
@@ -57,19 +57,25 @@ export async function readContentJobMapping(
   customerId: string,
   reference: string,
 ): Promise<MappingResult> {
-  if (!customerId || !reference) {
+  if (!customerId) {
     return { state: "missing", code: "destination_not_mapped", detail: "That destination is not connected to this account." };
   }
+  // An empty reference is a job whose product is its artifact: there is no destination to
+  // authorise, and no site row to find. Its evidence still comes from the account's issued
+  // project (and site, when one is mapped), so the same reads below apply.
+  const ref = reference.trim();
 
-  const site = await first<{ id: string; domain: string | null }>(
-    database.prepare("SELECT id, domain FROM sites WHERE customer_id = ?1 AND id = ?2 LIMIT 1").bind(customerId, reference),
-  );
+  const site = ref
+    ? await first<{ id: string; domain: string | null }>(
+        database.prepare("SELECT id, domain FROM sites WHERE customer_id = ?1 AND id = ?2 LIMIT 1").bind(customerId, ref),
+      )
+    : null;
   const bindings = await all<BindingRow>(
     database.prepare("SELECT system, value FROM bindings WHERE customer_id = ?1 ORDER BY system, value").bind(customerId),
   );
   // The reference is authorised the same way `destinationAuthorised` reads it: an owned site
   // row, or a value issued to this customer. Anything else is not a destination.
-  if (!site && !bindings.some((binding) => binding.value === reference)) {
+  if (ref && !site && !bindings.some((binding) => binding.value === ref)) {
     return { state: "missing", code: "destination_not_mapped", detail: "That destination is not connected to this account." };
   }
 
@@ -111,12 +117,20 @@ export async function readContentJobMapping(
       detail: "This account has more than one CrawlSEO mapping, so the provider cannot be given one site and project.",
     };
   }
-  if (!project.value || !providerSite.value) {
-    const missing = !project.value ? "project" : "site";
+  if (!project.value) {
     return {
       state: "missing",
       code: "destination_not_mapped",
-      detail: `This destination has no CrawlSEO ${missing} mapping, so no evidence can be composed for it.`,
+      detail: "This destination has no CrawlSEO project mapping, so no evidence can be composed for it.",
+    };
+  }
+  // A site is optional: the provider records `site_unmapped` and composes from the project's
+  // research and the owner's context. A job with no destination is exactly that tenant.
+  if (ref && !providerSite.value) {
+    return {
+      state: "missing",
+      code: "destination_not_mapped",
+      detail: "This destination has no CrawlSEO site mapping, so no evidence can be composed for it.",
     };
   }
 
@@ -125,9 +139,9 @@ export async function readContentJobMapping(
     mapping: {
       tenantId: customerId,
       editorialTenant,
-      siteId: providerSite.value,
+      siteId: providerSite.value ?? null,
       projectId: project.value,
-      destinationSiteId: connection?.siteRef?.trim() || providerSite.value,
+      destinationSiteId: connection?.siteRef?.trim() || providerSite.value || null,
       domain: site?.domain?.trim() || null,
     },
   };

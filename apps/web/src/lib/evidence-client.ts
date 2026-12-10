@@ -264,10 +264,12 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
   ): Promise<{ state: "ok"; runIds: string[] } | { state: "failed"; result: ManifestResult }> {
     const query = new URLSearchParams({
       tenantId: input.mapping.tenantId,
-      siteId: input.mapping.siteId,
       purpose: PURPOSE[input.contentKind],
       limit: "5",
     });
+    // A tenant with no site asks about its site-less runs; omitting the parameter is how the
+    // provider is told that, and it refuses to equate the two.
+    if (input.mapping.siteId) query.set("siteId", input.mapping.siteId);
     const listed = await this.call(settings, `/v1/research-runs?${query.toString()}`, { method: "GET" });
     if (listed.state !== "response") {
       return { state: "failed", result: this.transportFailure(listed) };

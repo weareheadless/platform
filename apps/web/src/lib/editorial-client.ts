@@ -423,7 +423,7 @@ export class HttpEditorialClient implements EditorialClient {
         // Production only: Editorial is not the publisher for a content job, and a publish is
         // never requested. `filesystem` is Editorial's own artifact store, not a platform guess.
         adapter: "filesystem",
-        site_id: input.mapping.destinationSiteId,
+        site_id: input.mapping.destinationSiteId ?? "",
         domain: input.mapping.domain ?? "",
         // The collection this entry is written for, when the destination resolved one. It is the
         // one structured account of the slots, so Editorial can state them to the writer and close

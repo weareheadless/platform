@@ -59,10 +59,10 @@ export default async function JobDetailPage({
         <table className="ops-table">
           <tbody>
             <tr><th>Kind</th><td>{KIND_LABEL[job.contentKind]}</td></tr>
-            <tr><th>Destination</th><td className="ops-mono">{job.destinationRef}{job.target?.collection ? ` · ${job.target.collection}` : ""}{job.target?.entryId ? ` · entry ${job.target.entryId}` : ""}</td></tr>
+            <tr><th>Destination</th><td className="ops-mono">{job.destinationRef || "None — the artifact is the result"}{job.target?.collection ? ` · ${job.target.collection}` : ""}{job.target?.entryId ? ` · entry ${job.target.entryId}` : ""}</td></tr>
             <tr><th>Schedule</th><td>{describeSchedule(job.schedule)}</td></tr>
             <tr><th>Next run</th><td>{job.nextDueAt ? `${shortTime(job.nextDueAt)} (${timeAgo(job.nextDueAt)})` : "No future run"}</td></tr>
-            <tr><th>Delivery</th><td>{job.delivery === "publish" ? "Approved publication, after approval" : "Draft only"}</td></tr>
+            <tr><th>Delivery</th><td>{!job.destinationRef ? "Nothing is delivered" : job.delivery === "publish" ? "Approved publication, after approval" : "Draft only"}</td></tr>
             <tr><th>Locales</th><td>{job.locales.join(", ")}</td></tr>
             <tr><th>Definition revision</th><td>{job.revision}</td></tr>
             <tr>
