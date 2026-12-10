@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { requireAccess } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
+import { headers } from "next/headers";
+
+import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { readSite } from "@/lib/sites";
 
@@ -44,6 +47,14 @@ export default async function PreviewPage({
   /* A change that lands nowhere on the page as it is served is said plainly, not drawn as the
      live page under a "sketch" heading. See drawable(). */
   let undrawable = false;
+  /* The proxy prefix has to be absolute, and this page is rendered wherever it is rendered. */
+  let origin = "https://app.weareheadless.com";
+  try {
+    const host = (await headers()).get("host");
+    if (host) origin = `https://${host}`;
+  } catch {
+    // Rendered outside a request (a test): the deployed host is the answer anyway.
+  }
   if (change.preview) {
     try {
       const live = await fetch(new URL(path, site.url), {
@@ -52,7 +63,7 @@ export default async function PreviewPage({
         cache: "no-store",
       });
       if (live.ok) {
-        const patched = patchPage(await live.text(), change.preview, site.url);
+        const patched = patchPage(await live.text(), change.preview, site.url, assetPrefix(origin, customerId, proposalId));
         undrawable = !drawable(change.preview, patched.applied);
         sketch = undrawable ? null : patched.html;
         misses = patched.misses;
@@ -99,7 +110,10 @@ export default async function PreviewPage({
               below.
             </p>
           ) : null}
-          <iframe title="The change, drawn on the live page" srcDoc={sketch} sandbox="" />
+          {/* allow-scripts, not an empty sandbox: the page's own scripts are what build it (her
+              hero is a custom element). The document still has an opaque origin, so they cannot
+              reach the app, and its assets come through the proxied prefix with CORS. */}
+          <iframe title="The change, drawn on the live page" srcDoc={sketch} sandbox="allow-scripts" />
         </div>
       ) : (
         <p className="pv-miss">

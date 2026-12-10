@@ -1,0 +1,71 @@
+/**
+ * The preview is the site, not a facsimile of it — so its own assets have to arrive.
+ *
+ * The sketch is served from our origin, inside a sandboxed iframe (scripts may run, but the
+ * document has an opaque origin and cannot touch the app). An opaque origin is cross-origin for
+ * everything, and the thing the browser refuses without CORS is a **font**: her site serves its
+ * faces from `/fonts/*.woff2` with no `Access-Control-Allow-Origin`, and the `@font-face` rules
+ * live in the hashed stylesheet. The preview therefore showed the header in a fallback face —
+ * "she changed the font" when nothing in the change touched a font.
+ *
+ * So the page's root-relative references go through a proxy on our own origin that answers with
+ * `Access-Control-Allow-Origin: *`. A stylesheet is rewritten on the way through, because a
+ * `url(/fonts/x.woff2)` inside CSS resolves against the stylesheet's own address; the proxy keeps
+ * the site's directory structure, so a relative `url(../fonts/x.woff2)` needs no rewriting.
+ */
+
+/** What a page is made of. Nothing else is fetched from a customer's site through our origin. */
+const ALLOWED = /\.(?:css|m?js|json|woff2?|ttf|otf|eot|webp|avif|png|jpe?g|gif|svg|ico|mp4|webm)(?:[?#].*)?$/i;
+
+/** The type the proxy answers with, or null to keep the site's own `content-type`. */
+export function assetType(path: string): string | null {
+  if (/\.css(?:[?#]|$)/i.test(path)) return "text/css; charset=utf-8";
+  return null;
+}
+
+/** Whether a path is something a page is built from, and so may be proxied. */
+export function proxied(path: string): boolean {
+  return ALLOWED.test(path) && !path.includes("..");
+}
+
+/**
+ * Where one change's proxied assets live, as an absolute URL.
+ *
+ * It has to be absolute: the preview document carries `<base href="https://the site/">`, so a
+ * root-relative `/c/...` would resolve against the customer's site, not ours.
+ */
+export function assetPrefix(origin: string, customerId: string, proposalId: string): string {
+  return `${origin.replace(/\/+$/, "")}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(proposalId)}/asset`;
+}
+
+/** A root-relative URL on the site — the only kind the proxy can serve. */
+function local(url: string): boolean {
+  return url.startsWith("/") && !url.startsWith("//");
+}
+
+/**
+ * Point the page's root-relative references at the proxy; absolute ones already resolve.
+ *
+ * `href` is rewritten on `<link>` only. An `<a>` is a link the reader clicks, not a file the page
+ * is built from: sending it through the proxy would 404 a page under a preview's asset path.
+ */
+export function rewriteUrls(text: string, prefix: string): string {
+  const map = (url: string) => (local(url) ? `${prefix}${url}` : url);
+  return text
+    .replace(/(\s(?:src|poster)=["'])([^"']+)(["'])/gi, (_m, before: string, url: string, after: string) => `${before}${map(url)}${after}`)
+    .replace(/<link\b[^>]*>/gi, (tag) =>
+      tag.replace(/(\shref=["'])([^"']+)(["'])/i, (_m, before: string, url: string, after: string) => `${before}${map(url)}${after}`),
+    )
+    .replace(/url\((["']?)([^)"']+)\1\)/gi, (_m, quote: string, url: string) => `url(${quote}${map(url)}${quote})`);
+}
+
+/**
+ * A stylesheet is rewritten on the way through, for its root-absolute `url()`s only: a relative
+ * one resolves against the proxy's copy of the same path, which is where it is served anyway.
+ */
+export function rewriteStylesheet(css: string, prefix: string): string {
+  return css.replace(/url\((["']?)([^)"']+)\1\)/gi, (_m, quote: string, url: string) => {
+    const trimmed = url.trim();
+    return local(trimmed) ? `url(${quote}${prefix}${trimmed}${quote})` : `url(${quote}${url}${quote})`;
+  });
+}

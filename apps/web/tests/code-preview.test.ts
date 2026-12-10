@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { drawable, patchPage, readPreview } from "@/lib/code-preview";
+import { assetType, proxied, rewriteStylesheet, rewriteUrls } from "@/lib/preview-assets";
 
 /**
  * The sketch, without a build.
@@ -81,7 +82,10 @@ describe("the sketch of a proposed change", () => {
     expect(html).toContain("nothing here");
   });
 
-  it("keeps scripts out of our origin, from the page and from the replacement alike", () => {
+  it("keeps a script the model wrote out of the page, and leaves the page's own where they are", () => {
+    /* The page is built by its own scripts: her hero is a custom element whose shadow root only
+       exists after `/elements/home-property-slider.js` runs. Stripping them showed an empty band
+       where the hero is. The model's text still cannot bring a script in. */
     const { html } = patchPage(
       PAGE,
       { html: [{ find: "<header>", replace: '<header><script>alert(1)</script><img src="/x" onerror="alert(2)">' }] },
@@ -89,8 +93,47 @@ describe("the sketch of a proposed change", () => {
     );
     expect(html).not.toContain("<script>alert(1)");
     expect(html).not.toContain("onerror=");
-    expect(html).not.toContain("onclick=");
-    expect(html).not.toContain("window.x");
+    expect(html).toContain("window.x");
+  });
+});
+
+describe("the page's own files, through our origin", () => {
+  const PREFIX = "https://app.example.com/c/susi/preview/abc/asset";
+
+  it("points fonts, stylesheets and images at the proxy", () => {
+    const page =
+      '<link rel="stylesheet" href="/_astro/Base.css"><link rel="preload" as="font" href="/fonts/allura.woff2"><img src="/brand/lotus.webp"><div style="background:url(/img/hero.jpg)"></div><a href="https://wa.link/x">wa</a><a href="/es">es</a><script src="/_astro/app.js"></script>';
+    const { html } = patchPage(page, {}, "https://www.example.com", PREFIX);
+    expect(html).toContain(`href="${PREFIX}/_astro/Base.css"`);
+    // A link the reader clicks is not a file the page is built from: it keeps its own address.
+    expect(html).toContain('href="/es"');
+    expect(html).toContain(`href="${PREFIX}/fonts/allura.woff2"`);
+    expect(html).toContain(`src="${PREFIX}/brand/lotus.webp"`);
+    expect(html).toContain(`url(${PREFIX}/img/hero.jpg)`);
+    expect(html).toContain(`src="${PREFIX}/_astro/app.js"`);
+    // Anything absolute is already reachable, and a protocol-relative URL is another site's.
+    expect(html).toContain('href="https://wa.link/x"');
+    expect(rewriteUrls('src="//cdn.example.com/x.js"', PREFIX)).toContain("//cdn.example.com/x.js");
+  });
+
+  it("rewrites a stylesheet's own url() on the way through, since it resolves against its path", () => {
+    const css = '@font-face{src:url(/fonts/allura.woff2) format("woff2")} .x{background:url("../img/a.png")} .y{background:url(https://cdn/x.png)}';
+    const out = rewriteStylesheet(css, PREFIX);
+    expect(out).toContain(`url(${PREFIX}/fonts/allura.woff2)`);
+    // A relative path already lands on the proxy's copy of the same directory.
+    expect(out).toContain('url("../img/a.png")');
+    expect(out).toContain("url(https://cdn/x.png)");
+  });
+
+  it("proxies only what a page is built from", () => {
+    expect(proxied("_astro/Base.css")).toBe(true);
+    expect(proxied("fonts/allura.woff2")).toBe(true);
+    expect(proxied("brand/lotus.webp")).toBe(true);
+    expect(proxied("api/secret.json")).toBe(true);
+    expect(proxied("../etc/passwd")).toBe(false);
+    expect(proxied("admin")).toBe(false);
+    expect(assetType("_astro/Base.css")).toContain("text/css");
+    expect(assetType("fonts/allura.woff2")).toBeNull();
   });
 });
 

@@ -63,10 +63,10 @@ describe("the proposal page", () => {
     });
     expect(html).toContain("Proposed · not live");
     expect(html).toContain("Nothing on your site changes until this is released");
-    // The sketch is the live page with the change applied, and its scripts are gone.
+    // The sketch is the live page with the change applied. The page's own scripts stay (her hero
+    // is a custom element), and the frame sandboxes them so they cannot reach the app.
     expect(html).toContain("Susi MacDonald · Riviera Maya");
-    expect(html).not.toContain("window.x");
-    expect(html).toContain('sandbox=""');
+    expect(html).toContain('sandbox="allow-scripts"');
   });
 
   it("shows the change itself and one way out to the pull request", async () => {

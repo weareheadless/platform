@@ -9,9 +9,14 @@
  *
  * The rules are deliberately strict. A replacement whose `find` does not occur in the page is
  * reported, never applied, because a preview that quietly shows nothing is worse than one that
- * says it cannot preview this change. Scripts are removed from both the live page and the
- * replacement, so a proposal cannot become a way to run code in our origin.
+ * says it cannot preview this change. Scripts are removed from the *replacement*, so a proposal
+ * cannot become a way to run code of its own; the page's own scripts stay, because the page is
+ * built by them — her hero is a custom element whose shadow root only exists once its script has
+ * run, and a preview with the scripts stripped showed an empty band where the hero is. The
+ * document is sandboxed where it is framed, so those scripts cannot reach the app.
  */
+
+import { rewriteUrls } from "./preview-assets";
 
 export type PreviewSwap = {
   find: string;
@@ -72,10 +77,12 @@ export function patchPage(
   html: string,
   patch: PreviewPatch,
   base: string,
+  /** Where this change's assets are proxied (lib/preview-assets.ts); omitted, the page's own. */
+  proxy?: string,
 ): { html: string; misses: string[]; applied: number } {
   const misses: string[] = [];
   let applied = 0;
-  let page = withoutScripts(html);
+  let page = html;
 
   for (const swap of patch.html ?? []) {
     const count = page.split(swap.find).length - 1;
@@ -83,17 +90,19 @@ export function patchPage(
       misses.push(swap.find);
       continue;
     }
-    page = swap.all ? page.split(swap.find).join(swap.replace) : page.replace(swap.find, () => swap.replace);
+    /* The model wrote the replacement, and a proposal is not a script host. */
+    const replace = withoutScripts(swap.replace);
+    page = swap.all ? page.split(swap.find).join(replace) : page.replace(swap.find, () => replace);
     applied += 1;
   }
-
-  // Once more after the swaps: the model wrote those strings, and a proposal is not a script host.
-  page = withoutScripts(page);
 
   const origin = base.replace(/\/+$/, "");
   const head = `<base href="${origin}/"><meta name="robots" content="noindex">`;
   page = /<base\b[^>]*>/i.test(page) ? page.replace(/<base\b[^>]*>/i, head) : page.replace(/<head\b[^>]*>/i, (tag) => `${tag}${head}`);
   if (patch.css) page = page.replace(/<\/head>/i, `<style>${patch.css}</style></head>`);
+  // Fonts and stylesheets go through our own origin, which answers with CORS: an opaque origin
+  // (the sandbox) is refused a font by her host otherwise, and the header fell back to another face.
+  if (proxy) page = rewriteUrls(page, proxy);
   return { html: page, misses, applied };
 }
 

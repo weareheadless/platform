@@ -98,7 +98,15 @@ export function SiteFrame({
       </div>
       <div className="bezel bezel-fill" data-flash={flash ? "true" : undefined}>
         <div className="bezel-core viewer-stage">
-          <iframe ref={frame} src={srcFor(showing, "/")} title={showing ? "Preview of the proposed change" : "Preview of your site"} />
+          {/* A change is drawn by our own document, so the frame sandboxes it: the page's scripts
+              run (the hero is a custom element) in an opaque origin that cannot reach the app. The
+              live site is its own origin and needs none of that. */}
+          <iframe
+            ref={frame}
+            src={srcFor(showing, "/")}
+            title={showing ? "Preview of the proposed change" : "Preview of your site"}
+            sandbox={showing ? "allow-scripts" : undefined}
+          />
           {working && !showing ? <div className="scan" aria-hidden="true" /> : null}
         </div>
       </div>

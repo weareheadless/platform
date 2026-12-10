@@ -68,7 +68,8 @@ describe("a change waiting for the owner", () => {
     expect(html).toContain("Nothing on your site has changed");
     // The sketch is the live page with the new words, scripts stripped.
     expect(html).toContain("Susi MacDonald · Riviera Maya");
-    expect(html).not.toContain("window.x");
+    // The page's own scripts stay; the frame sandboxes them away from the app.
+    expect(html).toContain('sandbox="allow-scripts"');
     expect(html).toContain("Approve and put it live");
     expect(html).toContain("Discard");
   });

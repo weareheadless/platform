@@ -1,6 +1,7 @@
 import { readViewer } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
+import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { canSee } from "@/lib/session";
 import { readSite } from "@/lib/sites";
@@ -52,7 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       cache: "no-store",
     });
     if (!live.ok) return new Response("The site could not be reached", { status: 502 });
-    const patched = patchPage(await live.text(), change.preview, site.url);
+    const patched = patchPage(await live.text(), change.preview, site.url, assetPrefix(new URL(request.url).origin, customerId, proposalId));
     /* Not one substitution landed and there is no CSS to draw: serving the untouched page under a
        "Preview" flag is the exact thing the owner reported ("I still see the live site"). Say it
        cannot be drawn instead. A look change is drawn by its CSS, so it passes here. */
