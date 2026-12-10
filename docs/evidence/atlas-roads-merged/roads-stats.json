@@ -1,0 +1,56 @@
+{
+  "source": "/home/admin/costa-atlas-spikes/map3d/data/riviera-maya.pmtiles",
+  "archive_bytes": 6665324,
+  "bbox": [
+    -88.5,
+    18.4,
+    -86.6,
+    21.6
+  ],
+  "zooms": [
+    14,
+    15
+  ],
+  "rule": {
+    "gap_m": [
+      3.0,
+      26.0
+    ],
+    "dot_max": -0.55,
+    "overlap_min": 0.8,
+    "twin_m": 2.0,
+    "sample_step_units": 2.0,
+    "simplify_units": 0.4
+  },
+  "build_seconds": 620.1,
+  "per_zoom": {
+    "14": {
+      "tiles": 4201,
+      "source_features": 26807,
+      "out_features": 27459,
+      "parts": 52054,
+      "pairs": 1597,
+      "twins": 2,
+      "merged_features": 1597,
+      "tiles_written": 4201,
+      "tile_p95_bytes": 1671,
+      "tile_max_bytes": 18102,
+      "gap_m_p50": 10.8,
+      "gap_m_p95": 21.2
+    },
+    "15": {
+      "tiles": 11164,
+      "source_features": 43918,
+      "out_features": 44651,
+      "parts": 68737,
+      "pairs": 2300,
+      "twins": 11,
+      "merged_features": 2300,
+      "tiles_written": 11164,
+      "tile_p95_bytes": 1052,
+      "tile_max_bytes": 8723,
+      "gap_m_p50": 10.8,
+      "gap_m_p95": 21.2
+    }
+  }
+}

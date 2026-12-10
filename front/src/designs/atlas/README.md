@@ -179,6 +179,8 @@ changes: a cached page can never mix two versions of the set, and an old hash is
 | `/atlas-map/<hash>/maplibre-atlas.css` | MapLibre's stylesheet | 68 KB |
 | `/atlas-map/<hash>/basemap.pmtiles` | Protomaps 20261201 extract, bbox −88.5..−86.6, 18.4..21.6, z15 | 24 MB, range-served |
 | `/atlas-map/<hash>/heights.pmtiles` | building footprints + heights, z13–15 | 2.5 MB, range-served |
+| `/atlas-map/<hash>/roads.pmtiles` | the basemap's roads, z14–15, one-way pairs collapsed | 6.4 MB, range-served |
+| `/atlas-map/<hash>/roads.pmtiles` | the basemap's roads, z14–15, one-way carriageway pairs collapsed | 6.7 MB, range-served |
 | `/atlas-map/<hash>/glyphs/costa-mono/*.pbf` | map labels (mono, gzip on the wire) | 364 KB |
 | `/atlas-map/poi/<town>.json` | one town's POI layer (points, categories, attribution) | 11–492 KB |
 

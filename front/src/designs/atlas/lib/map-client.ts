@@ -144,9 +144,9 @@ const BAKED_LIGHT = {
 /**
  * Canopy grain: a mottle drawn only on ESA WorldCover class 10 (tree), built from the same
  * classification `landcover.pmtiles` paints (`docs/canopy-grain.md`). It is a separate
- * content-addressed raster, not a member of the map asset set: the set hash stays
- * `a07d87a4219a`. Zero alpha on every other class means grass, sand, road, roof and sea can
- * never receive it; it is not a hand-painted wash over the jungle.
+ * content-addressed raster, not a member of the map asset set: the set hash does not move for
+ * it. Zero alpha on every other class means grass, sand, road, roof and sea can never receive
+ * it; it is not a hand-painted wash over the jungle.
  */
 const CANOPY_GRAIN = {
 	url: "/atlas-map/6a74f6eb53d9/canopy-grain.pmtiles",
@@ -391,6 +391,19 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							minzoom: 14,
 							maxzoom: 15,
 							attribution: BAKED_LIGHT.attribution,
+						},
+						// The roads above z14: the shipped basemap's own roads layer, rebuilt with a
+						// street that OSM maps as two one-way carriageways collapsed to one
+						// centreline. Only where a pair is wide enough to read as two roads — from
+						// z14 up — so below that the map keeps the shipped tiles unchanged. This is
+						// the same layer and the same properties, so the style draws it identically;
+						// the source declares its range for the same reason `heights` does.
+						"roads-merged": {
+							type: "vector",
+							url: `pmtiles://${MAP_BASE}roads.pmtiles`,
+							minzoom: 14,
+							maxzoom: 15,
+							attribution: "© OpenStreetMap · Protomaps",
 						},
 					}
 				: {}),
@@ -1167,6 +1180,28 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			},
 		],
 	};
+	if (coast) {
+		// Above z14 the road group reads from `roads-merged`, where a street that OSM maps as
+		// two parallel one-way carriageways is one centreline. Below z14 it keeps the shipped
+		// basemap: at the city frame a pair is two hairlines and merging it changes nothing,
+		// while up close two ribbons are all the eye sees. The road layers are one contiguous
+		// run, and the copy is made here rather than written out twice, so a road layer added
+		// later is split without a second place to forget it. A layer is visible below its
+		// `maxzoom` and from its `minzoom`, so the two copies meet at exactly z14.
+		const shipped = style.layers.filter((layer: any) => layer.id.startsWith("road") && layer.source === "basemap");
+		const lastRoad = style.layers.reduce((last: number, layer: any, index: number) => (layer.id.startsWith("road") ? index : last), -1);
+		if (shipped.length && lastRoad >= 0) {
+			const merged = shipped.map((layer: any) => {
+				const copy = JSON.parse(JSON.stringify(layer));
+				copy.id = `${layer.id}--merged`;
+				copy.source = "roads-merged";
+				copy.minzoom = Math.max(copy.minzoom ?? 0, 14);
+				return copy;
+			});
+			for (const layer of shipped) layer.maxzoom = Math.min(layer.maxzoom ?? 24, 14);
+			style.layers.splice(lastRoad + 1, 0, ...merged);
+		}
+	}
 	if (phone && payload.variant !== "coast") {
 		// The reading pages keep their flat still on a phone. The workspace does not: the
 		// neighbourhood is explored at close range on a phone too, so its measured volumes stay.
