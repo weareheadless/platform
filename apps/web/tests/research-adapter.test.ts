@@ -66,7 +66,7 @@ describe("research findings, as the engine serves them", () => {
       primaryQuery: "AI website management",
       suggestedActionKind: "add_section",
     });
-    expect(list.items[0].sources).toEqual([
+    expect(list.items[0]?.sources).toEqual([
       { provider: "google_news_rss", url: "https://news.example/ai-native", title: "AI Native by Design", excerpt: "Lessons learned" },
     ]);
   });
@@ -88,7 +88,7 @@ describe("research findings, as the engine serves them", () => {
     const entry = entries.find((candidate: FeedEntry) => candidate.source === "research")!;
     expect(entry.title).toContain("AI-run site operations");
     expect(entry.preview.query).toBe("AI website management");
-    expect(entry.preview.sources?.[0].url).toBe("https://news.example/ai-native");
+    expect(entry.preview.sources?.[0]?.url).toBe("https://news.example/ai-native");
     expect(entry.rating).toMatchObject({ findingId: "cmxfa3fdl1exioy9fvjrsjfba", rating: null });
   });
 
