@@ -2,9 +2,10 @@
 /**
  * The camera's proof: one continuous scroll through a neighbourhood, captured frame by frame.
  *
- *   node scripts/capture-atlas-camera-journey.mjs [baseUrl]
+ *   node scripts/capture-atlas-camera-journey.mjs [baseUrl] [outDir]
  *
- * Writes to `docs/evidence/camera-journey/`:
+ * `outDir` defaults to `docs/evidence/camera-journey/` and may be absolute. Everything below
+ * is written there:
  *   filmstrip/*.jpg        one frame every few hundred ms of ONE scroll, at the area zoom
  *   filmstrip.jpg          the same frames as a labelled contact sheet
  *   timings.json           scroll distance, seconds, homes passed, frame and render counts
@@ -20,11 +21,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const { JOURNEY_HOME_PX } = await import("../front/src/designs/atlas/lib/journey.ts");
+const { JOURNEY_HOME_PX, JOURNEY_MAX_RATE, groundBearing, groundMetres, spatialTour, wrapDegrees } = await import("../front/src/designs/atlas/lib/journey.ts");
 const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admin/shot/");
 const { chromium } = require("playwright");
 const base = (process.argv[2] ?? "http://localhost:4337").replace(/\/$/, "");
-const out = fileURLToPath(new URL("../docs/evidence/camera-journey", import.meta.url));
+const out = process.argv[3] ? String(process.argv[3]).replace(/\/$/, "") : fileURLToPath(new URL("../docs/evidence/camera-journey", import.meta.url));
 const frames = `${out}/filmstrip`;
 mkdirSync(frames, { recursive: true });
 
@@ -122,6 +123,7 @@ let film = null;
 				p: +map.progress().toFixed(4),
 				z: +map.raw.getZoom().toFixed(4),
 				pitch: +map.raw.getPitch().toFixed(2),
+				bearing: +map.raw.getBearing().toFixed(2),
 				center: map.raw.getCenter().toArray().map((value) => +value.toFixed(6)),
 				renders: map.renders(),
 				dev: document.querySelector(".cw").dataset.dev ?? null,
@@ -147,7 +149,9 @@ let film = null;
 
 	const t0 = Date.now();
 	const STEPS = 15;
-	const DELTA = 300;
+	// 320 px a notch, fifteen notches: 4800 px, exactly three homes at 1600 px per home, so
+	// the film rests on a home and the resting frame can be checked for one pin.
+	const DELTA = 320;
 	let scrolled = 0;
 	for (let step = 0; step < STEPS; step += 1) {
 		await page.mouse.move(760, Math.round(stage.y + stage.height * 0.5));
@@ -274,7 +278,7 @@ let timing = null;
 	assert.ok(Math.abs(pxPerHome - JOURNEY_HOME_PX) / JOURNEY_HOME_PX < 0.06, `timing: one home is ${Math.round(pxPerHome)} px of wheel (constant ${JOURNEY_HOME_PX})`);
 	assert.ok(perHome > 0.4, `timing: a home takes real screen time on this box (${perHome.toFixed(2)} s per home)`);
 	// The scroll is the input; the camera is never ahead of it by more than the follow's lag.
-	const worst = Math.max(...samples.map((sample) => Math.abs(sample.p - (-1 + sample.px / 1150))));
+	const worst = Math.max(...samples.map((sample) => Math.abs(sample.p - (-1 + sample.px / JOURNEY_HOME_PX))));
 	assert.ok(worst < 0.35, `timing: the camera follows the pixels, it does not run ahead (${worst.toFixed(3)} homes off)`);
 	ok(`timing: ${total} px of scroll, ${seconds.toFixed(1)} s, ${passed.toFixed(2)} homes passed`);
 	await context.close();
@@ -345,14 +349,14 @@ let jump = null;
 	await page.waitForFunction(() => document.querySelector(".cw .ca-map.is-live"), null, { timeout: 120000 });
 	await page.waitForTimeout(800);
 	const before = await journey(page);
-	// One flick: five homes of delta in a single event, the way a scrollbar drag or a keyboard
-	// jump arrives.
+	// One flick: three and a half homes of delta in a single event, the way a scrollbar drag or
+	// a keyboard jump arrives.
 	const t0 = Date.now();
 	await page.mouse.move(760, 450);
 	await page.mouse.wheel(0, 5750);
 	const samples = [];
 	const seen = [];
-	for (let i = 0; i < 60; i += 1) {
+	for (let i = 0; i < 110; i += 1) {
 		const state = await journey(page);
 		samples.push({ at: (Date.now() - t0) / 1000, p: state.progress, dev: state.dev, zoom: state.zoom });
 		if (state.dev && seen.at(-1) !== state.dev) seen.push(state.dev);
@@ -363,13 +367,113 @@ let jump = null;
 	jump = { before: before.progress, after: end.progress, samples, seen, seconds: (Date.now() - t0) / 1000 };
 	const rates = samples.slice(1).map((sample, index) => (sample.p - samples[index].p) / Math.max(0.001, sample.at - samples[index].at));
 	const fastest = Math.max(...rates);
-	assert.ok(fastest <= 2.2 * 1.6, `jump: no frame walks faster than the cap (${fastest.toFixed(2)} homes/s, cap 2.2)`);
+	assert.ok(fastest <= JOURNEY_MAX_RATE * 1.6, `jump: no frame walks faster than the cap (${fastest.toFixed(2)} homes/s, cap ${JOURNEY_MAX_RATE})`);
 	assert.ok(samples.every((sample, index) => index === 0 || sample.p >= samples[index - 1].p), "jump: the path is walked forwards, never cut across");
 	assert.ok(end.progress - before.progress > 2, `jump: a five-home flick is a five-home walk (${(end.progress - before.progress).toFixed(2)})`);
 	// A cut would finish in one frame; walking the path takes at least homes ÷ cap.
-	assert.ok(jump.seconds >= ((end.progress - before.progress) / 2.2) * 0.85, `jump: it takes the walk's own time (${jump.seconds.toFixed(1)} s for ${(end.progress - before.progress).toFixed(2)} homes)`);
+	assert.ok(jump.seconds >= ((end.progress - before.progress) / JOURNEY_MAX_RATE) * 0.85, `jump: it takes the walk's own time (${jump.seconds.toFixed(1)} s for ${(end.progress - before.progress).toFixed(2)} homes)`);
 	assert.ok(seen.length >= 2, `jump: the homes passed are passed, not skipped silently (${seen.join(" → ")})`);
 	ok(`jump: a 5-home flick walked ${(end.progress - before.progress).toFixed(2)} homes in ${jump.seconds.toFixed(1)} s, fastest ${fastest.toFixed(2)} homes/s`);
+	await context.close();
+}
+
+/* ---------------------------------------------------------------------------------------
+ * 5. The walk is geographic and looks along its leg: the page visits the nearest unvisited
+ *    home at every step, and the compass differs at every home
+ * ------------------------------------------------------------------------------------- */
+let heading = null;
+{
+	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	const page = await context.newPage();
+	const errors = [];
+	page.on("pageerror", (error) => errors.push(String(error).slice(0, 300)));
+	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama`, { waitUntil: "networkidle", timeout: 120000 });
+	await page.waitForFunction(() => document.querySelector(".cw .ca-map.is-live"), null, { timeout: 120000 });
+	await page.waitForTimeout(900);
+	// The tour the page should walk, derived from the same data it renders: the mapped homes in
+	// the list's own (price/newest) order, seeded by the first mapped row.
+	const { area, homes } = await page.evaluate(() => {
+		const data = JSON.parse(document.querySelector("[data-workspace-data]").textContent);
+		const hood = data.hoods.find((entry) => entry.key === document.querySelector(".cw").dataset.hood);
+		return {
+			area: { lng: hood.centroid[0], lat: hood.centroid[1] },
+			homes: data.cards.filter((card) => card.hoodKey === hood.key && card.lng !== null).map((card) => ({ slug: card.slug, lng: card.lng, lat: card.lat })),
+		};
+	});
+	const planned = spatialTour(area, homes);
+	await page.evaluate(() => {
+		window.__walk = [];
+		const started = performance.now();
+		const sample = (now) => {
+			const map = window.__atlasMap;
+			if (!map) return;
+			window.__walk.push({
+				t: Math.round(now - started),
+				p: +map.progress().toFixed(4),
+				bearing: +map.raw.getBearing().toFixed(2),
+				center: map.raw.getCenter().toArray().map((value) => +value.toFixed(6)),
+				dev: document.querySelector(".cw").dataset.dev ?? null,
+			});
+			if (now - started < 120000) requestAnimationFrame(sample);
+		};
+		requestAnimationFrame(sample);
+	});
+	const t0 = Date.now();
+	// Twenty notches of 1600 px: more than the whole tour, so the journey reaches its last home.
+	for (let step = 0; step < 20; step += 1) {
+		await page.mouse.move(760, 450);
+		await page.mouse.wheel(0, JOURNEY_HOME_PX);
+		await page.waitForTimeout(140);
+	}
+	const end = await settle(page, 120000);
+	const seconds = (Date.now() - t0) / 1000;
+	const walked = await page.evaluate(() => window.__walk);
+	const visited = [];
+	for (const sample of walked) if (sample.dev && visited.at(-1) !== sample.dev) visited.push(sample.dev);
+	const slugs = planned.map((home) => home.slug);
+	const nearestSample = (progress) => walked.reduce((best, sample) => (Math.abs(sample.p - progress) < Math.abs(best.p - progress) ? sample : best), walked[0]);
+	const atHomes = slugs.map((_, index) => nearestSample(index));
+	const changes = atHomes.slice(1).map((sample, index) => Math.abs(wrapDegrees(sample.bearing - atHomes[index].bearing)));
+	// A software-rendered frame can land a tenth of a home either side of a home, where the
+	// heading is already bending into the next leg. The claim is checked tightly where the
+	// sample really is at the home (and reported, loosely, everywhere).
+	const offsets = atHomes.map((sample, index) => Math.abs(sample.p - index));
+	const tight = changes.map((change, index) => ({ change, offset: Math.max(offsets[index], offsets[index + 1]) })).filter((entry) => entry.offset <= 0.06);
+	const mids = slugs.slice(0, -1).map((_, index) => {
+		const sample = nearestSample(index + 0.5);
+		const leg = groundBearing(planned[index], planned[index + 1]);
+		return Math.abs(wrapDegrees(sample.bearing - leg));
+	});
+	heading = {
+		seconds,
+		visited,
+		tour: slugs,
+		bearings: atHomes.map((sample) => sample.bearing),
+		changes: changes.map((value) => +value.toFixed(1)),
+		offsets: offsets.map((value) => +value.toFixed(3)),
+		tight: tight.length,
+		tightMin: tight.length ? +Math.min(...tight.map((entry) => entry.change)).toFixed(1) : null,
+		worstMid: +Math.max(...mids).toFixed(2),
+		pxPerHome: (20 * JOURNEY_HOME_PX) / (end.progress + 1),
+		perHome: seconds / (end.progress + 1),
+	};
+	assert.deepEqual(visited, slugs, `walk: the page visits the spatial tour (${visited.length} homes, ${visited[0]} → ${visited.at(-1)})`);
+	for (let index = 1; index < visited.length; index += 1) {
+		const at = planned[index - 1];
+		const unvisited = planned.slice(index);
+		const nearest = Math.min(...unvisited.map((home) => groundMetres(at, home)));
+		assert.ok(Math.abs(groundMetres(at, planned[index]) - nearest) < 1e-6, `walk: step ${index} is the nearest unvisited home`);
+	}
+	assert.ok(Math.min(...changes) >= 5, `walk: every home is seen from a new side (least ${Math.min(...changes).toFixed(1)}° in a sampled frame)`);
+	assert.ok(tight.length >= 10, `walk: most homes were sampled at the home itself (${tight.length} of ${changes.length})`);
+	assert.ok(Math.min(...tight.map((entry) => entry.change)) >= 8, `walk: at the sampled homes the angle changes by at least ${Math.min(...tight.map((entry) => entry.change)).toFixed(1)}°`);
+	assert.ok(heading.worstMid < 25, `walk: mid-leg the camera looks down its own leg (worst ${heading.worstMid}°)`);
+	assert.equal(end.travelling, false, "walk: the tour comes to rest");
+	assert.equal(end.pins.length, 1, "walk: one pin at the last home");
+	assert.ok(heading.perHome >= (1 / JOURNEY_MAX_RATE) * 0.85, `walk: the pace is the walk's, not a flick (${heading.perHome.toFixed(2)} s per home on this box)`);
+	assert.deepEqual(errors, [], "walk: no page errors");
+	await page.screenshot({ path: `${out}/tour-end.jpg`, type: "jpeg", quality: 86 });
+	ok(`walk: ${visited.length} homes in tour order, heading changes ${Math.min(...changes).toFixed(0)}-${Math.max(...changes).toFixed(0)}° (${tight.length} sampled at the home, least ${Math.min(...tight.map((entry) => entry.change)).toFixed(0)}°), ${heading.perHome.toFixed(2)} s per home`);
 	await context.close();
 }
 
@@ -630,9 +734,30 @@ ${rows}
   round-trip cost about a second while the map was rendering in software. At a normal 500 px/s
   wheel the same mapping is ${(JOURNEY_HOME_PX / 500).toFixed(1)} s per home, and a 22-home neighbourhood is
   ${((22 * JOURNEY_HOME_PX) / 500).toFixed(0)} s of travel.
-- Path: ${timing.path.length} homes in list order.
+- Pace: **${JOURNEY_HOME_PX} px per home**, and a burst is answered at no more than
+  **${JOURNEY_MAX_RATE} homes/s** — a 900 px flick is about a second, not half of one.
+- Path: ${timing.path.length} homes with a pin, walked in the spatial tour below, not in the list's
+  price/newest order.
 - The first rows are cumulative, measured while the camera is still catching up with the
   wheel (the follow lags by about a tenth of a second); the ratio converges on the constant.
+
+## The walk: nearest neighbour, a new side at every home
+
+The page walked the whole area with twenty 1600 px notches. The record's home sequence was:
+
+${heading.visited.join(" → ")}
+
+That is the nearest-neighbour tour (each step is the nearest home not yet visited), not the
+list's order: ${heading.tour.length} homes, and the same order the unit suite derives from the same
+cards. Consecutive homes are neighbours on the ground instead of across the town.
+
+The compass at each home was ${heading.bearings.map((value) => value.toFixed(0)).join("°, ")}° — a change of
+${Math.min(...heading.changes)}° at the quietest sampled home and ${Math.max(...heading.changes)}° at the sharpest.
+${heading.tight} of the ${heading.changes.length} hand-overs were sampled at the homes themselves (a software frame
+landed within a sixteenth of a home); those changed by at least ${heading.tightMin}°. Mid-leg the camera's bearing was
+within ${heading.worstMid}° of the leg's own chord bearing, so it is looking where it is flying, not sliding
+sideways. On this box the walk took ${heading.perHome.toFixed(2)} s per home; the 0.7 homes/s cap allows no faster
+than ${(1 / JOURNEY_MAX_RATE).toFixed(2)} s, and the rest is this machine, not the walk.
 
 ## Reverse
 
@@ -641,9 +766,9 @@ return crosses the ground the way out crossed, to within ${reverse.worst ?? 0} m
 
 ## Jump
 
-One 5750 px flick (five homes in a single event): walked ${(jump.after - jump.before).toFixed(2)} homes in ${jump.seconds.toFixed(1)} s,
-fastest ${fastest.toFixed(2)} homes/s on this box (the cap is 2.2), every home on the way visited in
-order — never a cut.
+One 5750 px flick (three and a half homes in a single event): walked ${(jump.after - jump.before).toFixed(2)} homes in ${jump.seconds.toFixed(1)} s,
+fastest ${fastest.toFixed(2)} homes/s on this box (the cap is ${JOURNEY_MAX_RATE}), every home on the way visited in
+the tour's order — never a cut.
 
 ## Frame cost and map renders
 
@@ -673,7 +798,7 @@ not a device claim. Same lab profile as the rest of the atlas evidence.
 - **Real GPU.** No hardware-accelerated frame timings, no mid-range Android device, no claim of
   60 fps under software rendering.
 - **Long neighbourhoods.** The measured hood has ${timing.path.length} pin homes. A hood with ten times
-  as many runs the same code at the same 1150 px per home, but was not scrolled end to end.
+  as many runs the same code at the same ${JOURNEY_HOME_PX} px per home, but was not scrolled end to end.
 `;
 
 writeFileSync(`${out}/README.md`, report);
@@ -685,6 +810,7 @@ writeFileSync(
 			film: { frames: film.shots.length, seconds: film.seconds, px: film.scrolled, start: film.start.progress, end: film.end.progress, shots: film.shots.map((shot) => ({ at: shot.at, progress: +shot.progress.toFixed(3), zoom: shot.zoom, name: shot.name, pins: shot.pins.map((pin) => ({ slug: pin.slug, scale: +pin.scale.toFixed(3), active: pin.active })) })) },
 			timing: { rows: timing.rows, seconds: timing.seconds, px: timing.px, passed: timing.passed, perHome: timing.perHome, path: timing.path },
 			reverse,
+			heading,
 			jump: { before: jump.before, after: jump.after, seconds: jump.seconds, seen: jump.seen },
 			cost,
 		},

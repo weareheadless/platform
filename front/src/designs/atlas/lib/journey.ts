@@ -1,20 +1,29 @@
 /**
  * The neighbourhood journey: scroll is the camera.
  *
- * A reader who keeps scrolling travels the area's homes in the order the list states them, and
- * the camera never stops to start again at a home. The whole journey is one continuous path:
+ * A reader who keeps scrolling travels the area's homes along a *spatial* tour — each step is
+ * the nearest home not yet visited, seeded by the home the reader chose (or the area's first
+ * mapped row) — and the camera never stops to start again at a home. The list keeps its price/
+ * newest order; the row it marks is derived from this tour, never from the row index. The whole
+ * journey is one continuous path:
  *
  *   progress p = -1       the area frame (what selecting the neighbourhood framed)
- *   progress p = 0 … n-1  the n homes of the journey, in list order
+ *   progress p = 0 … n-1  the n homes of the tour, in tour order
  *
  * Centre is a centripetal Catmull-Rom spline through those points, so the tangent is continuous
- * across every home — there is no corner where a step used to end. Zoom and pitch breathe
- * between them: narrow and steep at a home, a little wider and flatter at the midpoint, so the
- * reader sees where the journey is going. Both are analytic and have zero slope at each home,
- * which is what makes the whole camera C1 at a home, not only its position.
+ * across every home — there is no corner where a step used to end. The bearing follows the leg
+ * being flown, so each home is seen from the direction the camera came in; a short bend at every
+ * home hands that heading to the next leg, and the minimum turn keeps consecutive homes from
+ * settling on the same angle. Zoom and pitch breathe between them: narrow and steep at a home, a
+ * little wider and flatter at the midpoint. All four are analytic and have zero slope at each
+ * home, which is what makes the whole camera C1 at a home, not only its position.
+ *
+ * A deliberate choice (a row, Next/Previous, a deep link, recenter) is not this walk: it is one
+ * curved flight from the current camera to the chosen home, raising only the destination's pin.
  *
  * Nothing here touches the map, the DOM or a clock: `propagate` takes a time delta and returns
- * a new progress, so every rule below is testable without a browser.
+ * a new progress, and `flightPose` takes a fraction of the flight, so every rule below is
+ * testable without a browser.
  */
 
 export type JourneyPoint = { lng: number; lat: number; slug?: string };
@@ -22,7 +31,7 @@ export type JourneyPoint = { lng: number; lat: number; slug?: string };
 export type JourneyPath = {
 	/** The frame the area itself was framed with; the journey's first control point. */
 	area: JourneyPoint;
-	/** The homes with a published pin, in list order. */
+	/** The homes with a published pin, in *tour* order — not the list's order. */
 	homes: JourneyPoint[];
 };
 
@@ -39,25 +48,111 @@ export type JourneyPose = {
 };
 
 /** Wheel/touch distance that carries the reader one home. */
-export const JOURNEY_HOME_PX = 1150;
+export const JOURNEY_HOME_PX = 1600;
 /** How far before a home (in homes) its pin starts to rise, and finishes sinking. */
 export const JOURNEY_LEAD = 0.78;
 /** How far either side of a home its pin stays fully up. */
 export const JOURNEY_HOLD = 0.22;
-/** The fastest the path is ever walked, in homes per second. A jump travels, it never cuts. */
-export const JOURNEY_MAX_RATE = 2.2;
+/**
+ * The fastest the path is ever walked, in homes per second. A jump travels, it never cuts.
+ *
+ * The walk is meant to be calm: a 900 px burst (just over half a home) answers over about a
+ * second rather than in half a second, and a five-home flick takes seven seconds instead of
+ * two. Scrolling remains the input; only the cap is ours.
+ */
+export const JOURNEY_MAX_RATE = 0.7;
 /** The scroll follow's time constant: how quickly the camera answers the wheel, in seconds. */
 export const JOURNEY_TAU = 0.11;
 /** Below this the path is at its target and the loop can stop. */
 export const JOURNEY_SETTLE = 0.0004;
 /** A home's record opens once its pin has started to rise, not one pixel earlier. */
 export const JOURNEY_SELECT_AT = JOURNEY_LEAD;
+/** The fraction of a home over which the heading hands over from one leg to the next. */
+export const JOURNEY_TURN = 0.3;
+/** The fastest a large hand-over may spread its turn, in degrees per home: a hairpin takes longer. */
+export const JOURNEY_TURN_BUDGET = 300;
+/** The least a home's heading may differ from the previous home's, in degrees. */
+export const JOURNEY_MIN_TURN_DEG = 10;
+/** How far a home's framing heading may sit off the leg it is about to fly, in degrees. */
+export const JOURNEY_MAX_FRAME_DEG = 22;
+/** A direct flight's bow, as a fraction of the chord: the arc, and so the arrival angle. */
+export const JOURNEY_ARC_BOW = 0.32;
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 export const clamp01 = (value: number) => clamp(value, 0, 1);
 export const smoothstep = (t: number) => {
 	const x = clamp01(t);
 	return x * x * (3 - 2 * x);
 };
+
+/* ---------------------------------------------------------------------------------------
+ * The ground
+ * ------------------------------------------------------------------------------------- */
+
+/** Metres between two points, equirectangular around their own latitude. */
+export function groundMetres(a: { lng: number; lat: number }, b: { lng: number; lat: number }): number {
+	const lat = ((a.lat + b.lat) / 2) * Math.PI / 180;
+	return Math.hypot((b.lng - a.lng) * 111320 * Math.cos(lat), (b.lat - a.lat) * 110574);
+}
+
+/** The compass heading of the straight ground chord from a to b, in degrees, 0 = north. */
+export function groundBearing(a: { lng: number; lat: number }, b: { lng: number; lat: number }): number {
+	const lat = ((a.lat + b.lat) / 2) * Math.PI / 180;
+	return (Math.atan2((b.lng - a.lng) * Math.cos(lat), b.lat - a.lat) * 180) / Math.PI;
+}
+
+/** The shortest signed difference between two bearings, in degrees, in (-180, 180]. */
+export const wrapDegrees = (angle: number) => ((angle + 540) % 360) - 180;
+
+/**
+ * The area's spatial tour: seed with the home the reader is at (or the first row that has a
+ * pin), then repeatedly take the nearest home not yet visited. Nearest-neighbour, not the
+ * list's order — the reader's note is that the walk zigzagged across the town because the list
+ * is sorted by price and date, not by geography.
+ *
+ * Deliberately nearest-neighbour only: 2-opt would improve the total on a scattered area, but
+ * it also breaks the per-step property this function exists to state — every consecutive pair
+ * is the nearest unvisited home — and on the areas measured here nearest-neighbour already
+ * finds a tour at 38% of the list's length. One rule, provable end to end, no hidden polish.
+ */
+export function spatialTour(
+	area: { lng: number; lat: number },
+	homes: JourneyPoint[],
+	options: { start?: string | null } = {},
+): JourneyPoint[] {
+	const remaining = homes.slice();
+	if (remaining.length < 2) return remaining;
+	let first = options.start ? remaining.findIndex((home) => home.slug === options.start) : -1;
+	if (first < 0) first = 0;
+	const [seed] = remaining.splice(first, 1);
+	const tour: JourneyPoint[] = [seed!];
+	let at = seed!;
+	while (remaining.length) {
+		let best = 0;
+		let bestDistance = Infinity;
+		for (let index = 0; index < remaining.length; index += 1) {
+			const distance = groundMetres(at, remaining[index]!);
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				best = index;
+			}
+		}
+		const [next] = remaining.splice(best, 1);
+		tour.push(next!);
+		at = next!;
+	}
+	return tour;
+}
+
+/** The list's stale order is never a journey index: a slug is found in the tour, or it is not on it. */
+export function indexOfSlug(path: JourneyPath | null, slug: string | null): number {
+	if (!path || !slug) return -1;
+	return path.homes.findIndex((home) => home.slug === slug);
+}
+
+/** The tour, by slug, in the order the camera walks it. */
+export function tourSlugs(path: JourneyPath | null): string[] {
+	return path ? path.homes.map((home) => home.slug!).filter(Boolean) : [];
+}
 
 /** The last reachable progress: the final home. */
 export const journeyEnd = (path: JourneyPath | null) => (path && path.homes.length ? path.homes.length - 1 : -1);
@@ -182,134 +277,98 @@ export function journeyCenter(path: JourneyPath, p: number): [number, number] {
 }
 
 /**
- * The camera's bank: a bird turning, settled north-up at every home.
+ * The heading of the walk: the camera looks along the leg it is flying.
  *
- * Between two homes the map rotates a few degrees into the curve, so the camera follows the
- * street it is travelling rather than sliding sideways across it. Three properties make it
- * safe to write every frame:
+ * Each home is framed from the side the camera came in on. At a home the map keeps that
+ * arrival heading, then bends over the first part of the next leg until it is looking straight
+ * down the leg; it holds the leg's chord heading for the middle of the leg and bends again into
+ * the next arrival near its end. A turn too large for {@link JOURNEY_TURN} (a leg that doubles
+ * back) is spread over as much of the leg as it needs, up to the middle, so no home whips the
+ * compass. Two things follow:
  *
- *   - exactly zero at every home, so a home is always read north-up (the sin^2 gate is zero
- *     at every integer and nowhere else);
- *   - zero within half a home of either end of the path, where the heading chord has no
- *     ground on one side and would report a turn that does not exist;
- *   - bounded rate, because the raw bank is smoothed over a home's width in progress and the
- *     gate's own slope is small, so no frame can twist the map.
+ *   - the heading changes at every home instead of settling north-up — a tour that runs straight
+ *     through a home would otherwise leave two homes with one angle, so the framing heading is
+ *     pushed to at least {@link JOURNEY_MIN_TURN_DEG} from the previous one, and never more than
+ *     {@link JOURNEY_MAX_FRAME_DEG} off the leg it arrived on;
+ *   - the midpoint of every leg is exactly the chord bearing, so the picture is of the ground
+ *     ahead, not of a camera sliding sideways.
  *
- * The sign is the path's: a right-hand turn banks positive (the map turns clockwise with the
- * bird), a left-hand turn negative.
+ * The blend is smoothstep, whose slope is zero at both ends, so the bearing is C1 at every home
+ * and the bend has no kink. The area frame itself stays north-up (bearing 0 at every p <= -1):
+ * the opening of the area is not the walk, and the turn into the first home starts from it.
  */
-export const JOURNEY_BANK_DEG = 18;
-/** Progress either side of a sample used for the two chords that measure the turn, in homes. */
-const BANK_CHORD = 0.6;
-/** How much of the measured turn becomes bank, before the cap. */
-const BANK_SCALE = 0.75;
-/** Above this turn the bank fades out: a hairpin is a brake, not a flick. */
-const BANK_REVERSAL = 1.6;
-/** The bank fades to nothing over this many homes at either end of the path. */
-const BANK_END = 0.5;
-/** The table's resolution in progress, and the widest rate it may ever change at. */
-const BANK_STEP = 0.02;
-const BANK_MAX_RATE = 38;
-/** Blur taps either side of a sample, in homes: the path is smoothed before it is banked. */
-const BANK_BLUR = 0.18;
+const HEADINGS = new WeakMap<JourneyPath, { frame: number[]; legs: number[] }>();
 
 /**
- * A bank curve for one path, computed once.
+ * The framing heading at every home, and the chord heading of every leg.
  *
- * The turn is measured between two consecutive chords as a signed angle, blurred along the
- * path, gated to zero at every home (a home is read north-up), and finally rate-limited so no
- * frame can twist the map more than about a degree and a half at the journey's full speed.
- * Building it once and interpolating is what makes that guarantee cheap: a per-frame
- * evaluation would have to re-derive the whole window.
+ * `legs[0]` is the approach from the area frame into the first home; `legs[i]` is the leg from
+ * home i-1 to home i. `frame[i]` is the heading the camera holds at home i: the direction it
+ * flew in, adjusted by the minimum turn so consecutive homes never share an angle.
  */
-const BANKS = new WeakMap<JourneyPath, { step: number; from: number; values: Float32Array }>();
-
-function bankTable(path: JourneyPath): { step: number; from: number; values: Float32Array } | null {
-	const cached = BANKS.get(path);
+function headingTable(path: JourneyPath): { frame: number[]; legs: number[] } {
+	const cached = HEADINGS.get(path);
 	if (cached) return cached;
-	const count = path.homes.length;
-	if (!count) return null;
-	const last = count - 1;
-	// The table covers the approach as well as the homes: p = -1 is the area frame, and the
-	// leg from there into the first home turns like any other.
-	const from = -1;
-	const steps = Math.max(1, Math.round((last - from) / BANK_STEP));
-	const step = (last - from) / steps;
-	// The heading of the path over a window wide enough to span a bend...
-	const heading = (at: number) => {
-		const a = journeyCenter(path, at - BANK_CHORD);
-		const b = journeyCenter(path, at + BANK_CHORD);
-		const lat = ((a[1] + b[1]) / 2) * Math.PI / 180;
-		return Math.atan2((b[0] - a[0]) * Math.cos(lat), b[1] - a[1]);
-	};
-	const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
-	const raw = new Float32Array(steps + 1);
-	for (let i = 0; i <= steps; i += 1) {
-		const p = from + i * step;
-		// ...and the turn is how much that heading has changed by the time the window has
-		// travelled one home: a corner banks, a straight leg does not.
-		const angle = wrap(heading(p + BANK_CHORD) - heading(p - BANK_CHORD));
-		const fade = 1 - smoothstep((Math.abs(angle) - BANK_REVERSAL) / 0.6);
-		const end = Math.min(smoothstep((p + 1) / BANK_END), smoothstep((last - p) / BANK_END));
-		raw[i] = JOURNEY_BANK_DEG * Math.tanh(angle * BANK_SCALE) * fade * end;
-	}
-	// Blur along the path, twice, with a box wide enough to erase the corner of one leg.
-	const radius = Math.max(1, Math.round(BANK_BLUR / step));
-	const blurred = new Float32Array(raw.length);
-	for (let pass = 0; pass < 2; pass += 1) {
-		const source = pass === 0 ? raw : blurred.slice();
-		for (let i = 0; i <= steps; i += 1) {
-			let total = 0;
-			let weight = 0;
-			for (let o = -radius; o <= radius; o += 1) {
-				const j = Math.min(steps, Math.max(0, i + o));
-				const w = radius + 1 - Math.abs(o);
-				total += source[j]! * w;
-				weight += w;
-			}
-			blurred[i] = total / weight;
+	const homes = path.homes;
+	const count = homes.length;
+	const legs: number[] = [groundBearing(path.area, homes[0]!)];
+	for (let index = 1; index < count; index += 1) legs.push(groundBearing(homes[index - 1]!, homes[index]!));
+	const frame: number[] = [legs[0]!];
+	for (let index = 1; index < count; index += 1) {
+		const target = legs[index]!;
+		const turn = wrapDegrees(target - frame[index - 1]!);
+		if (Math.abs(turn) >= JOURNEY_MIN_TURN_DEG) {
+			frame.push((frame[index - 1]! + turn + 360) % 360);
+			continue;
 		}
+		// A straight-through home would frame two homes at the same angle. Turn the least the
+		// walk is allowed to turn, in the direction the tour is already going (alternating when
+		// it is exactly straight), and step back to the other side of the frame if that minimum
+		// would leave the home's heading too far from the leg it arrived on.
+		const sign = turn === 0 ? (index % 2 === 1 ? 1 : -1) : Math.sign(turn);
+		let next = frame[index - 1]! + sign * JOURNEY_MIN_TURN_DEG;
+		if (Math.abs(wrapDegrees(next - target)) > JOURNEY_MAX_FRAME_DEG) next = target - sign * JOURNEY_MAX_FRAME_DEG;
+		if (Math.abs(wrapDegrees(next - frame[index - 1]!)) < JOURNEY_MIN_TURN_DEG) next = target + sign * JOURNEY_MAX_FRAME_DEG;
+		frame.push((next + 360) % 360);
 	}
-	// Gate to zero at every home, then rate-limit the result: the two together are what the
-	// camera can actually do.
-	const values = new Float32Array(blurred.length);
-	for (let i = 0; i <= steps; i += 1) {
-		const p = from + i * step;
-		const gate = Math.sin(Math.PI * p) ** 2;
-		values[i] = blurred[i]! * gate * end0(p, last);
-	}
-	const limit = BANK_MAX_RATE * step;
-	for (let i = 1; i <= steps; i += 1) {
-		const delta = values[i]! - values[i - 1]!;
-		if (delta > limit) values[i] = values[i - 1]! + limit;
-		else if (delta < -limit) values[i] = values[i - 1]! - limit;
-	}
-	for (let i = steps - 1; i >= 0; i -= 1) {
-		const delta = values[i + 1]! - values[i]!;
-		if (delta > limit) values[i] = values[i + 1]! - limit;
-		else if (delta < -limit) values[i] = values[i + 1]! + limit;
-	}
-	const table = { step, from, values };
-	BANKS.set(path, table);
+	const table = { frame, legs };
+	HEADINGS.set(path, table);
 	return table;
 }
 
-const end0 = (p: number, last: number) => Math.min(smoothstep((p + 1) / BANK_END), smoothstep((last - p) / BANK_END));
-
 /**
- * The camera's bank at progress p: a bird turning, settled north-up at every home. Zero before
- * the area frame and at every home, bounded in rate, and signed with the path's turn (a
- * right-hand turn banks positive).
+ * The camera's bearing at progress p: it looks along its own leg, and every home is framed from
+ * the direction the camera flew in. Zero at and before the area frame; continuous, with zero
+ * slope, at every home.
  */
 export function journeyBearing(path: JourneyPath, p: number): number {
 	const count = path.homes.length;
-	if (!Number.isFinite(p) || p < -1 || !count) return 0;
-	const table = bankTable(path);
-	if (!table) return 0;
-	const exact = (p - table.from) / table.step;
-	const i = Math.min(table.values.length - 2, Math.floor(exact));
-	const t = exact - i;
-	return table.values[i]! * (1 - t) + table.values[i + 1]! * t;
+	if (!count || !Number.isFinite(p) || p <= -1) return 0;
+	const { frame, legs } = headingTable(path);
+	const last = count - 1;
+	if (p < 0) {
+		// The approach: the area frame is north-up, then the camera turns onto the first leg,
+		// by the shortest way — a first home that happens to sit at 340° is -20°, not +340°.
+		const u = p + 1;
+		return wrapDegrees(frame[0]!) * smoothstep(u / JOURNEY_TURN);
+	}
+	if (p >= last) return frame[last]!;
+	const index = Math.floor(p);
+	const u = p - index;
+	const arrival = frame[index]!;
+	const leg = legs[index + 1]!;
+	const departure = frame[index + 1]!;
+	// A leg that doubles back on the last one cannot be handed over in a third of a home
+	// without whipping the compass: a big turn spreads over as much of the leg as it needs,
+	// while the middle of every leg still looks exactly down that leg.
+	const span = (turn: number) => Math.min(0.45, Math.max(JOURNEY_TURN, Math.abs(turn) / JOURNEY_TURN_BUDGET));
+	const inTurn = wrapDegrees(leg - arrival);
+	const outTurn = wrapDegrees(departure - leg);
+	const inSpan = span(inTurn);
+	const outSpan = span(outTurn);
+	if (u < inSpan) return arrival + inTurn * smoothstep(u / inSpan);
+	if (u > 1 - outSpan) return leg + outTurn * smoothstep((u - (1 - outSpan)) / outSpan);
+	return leg;
 }
 
 /**
@@ -327,6 +386,152 @@ export function journeyPose(path: JourneyPath, framing: JourneyFraming, p: numbe
 		? framing.area.pitch + (framing.home.pitch - framing.area.pitch) * breath
 		: framing.area.pitch - 4 + (framing.home.pitch - (framing.area.pitch - 4)) * breath;
 	return { center, zoom, pitch, bearing: journeyBearing(path, p) };
+}
+
+/* ---------------------------------------------------------------------------------------
+ * A choice: one direct flight
+ * ------------------------------------------------------------------------------------- */
+
+/**
+ * Where a direct flight lands: the home's place on the tour, and the heading the walk takes
+ * over at that home once the reader scrolls again.
+ */
+export type FlightDestination = { index: number; lng: number; lat: number; bearing: number };
+
+/**
+ * One deliberate choice, as one curved leg.
+ *
+ * The arc is a quadratic Bézier whose control point sits on the perpendicular through the
+ * chord's midpoint, `bow` of the chord out. That makes the departure and arrival headings
+ * different by construction: the tangent starts at A→B and ends at B→C, so the home is not
+ * approached on the same angle it was left at. The heading follows that tangent, eased out of
+ * the camera's current bearing over the first fraction so the compass never snaps. The arrival
+ * angle is therefore the leg's own, not a north-up settle; the walk eases from it into its
+ * framing heading only once the reader scrolls again.
+ */
+export type JourneyFlight = {
+	from: JourneyPose;
+	to: FlightDestination;
+	/** The framing the home is landed in (the same breath the walk rests with). */
+	toFraming: { zoom: number; pitch: number };
+	/** The Bézier control point, in lng/lat. */
+	control: [number, number];
+	/** The arc's tangent at t=0 and t=1, unwrapped near each other, in degrees. */
+	startBearing: number;
+	endBearing: number;
+	/** How far the compass swings between departure and arrival, in degrees (signed). */
+	turn: number;
+	bow: number;
+	ms: number;
+	start: number;
+};
+
+const FLIGHT_IN = 0.16;
+
+/**
+ * Which side of the chord a flight should bow to.
+ *
+ * The arrival tangent sits `atan(2·bow)` either side of the chord, so the two sides give two
+ * possible arrival angles; take the one that is further from the camera's current heading. That
+ * is what guarantees a choice arrives on a different angle than it left on, whatever the camera
+ * happened to be facing.
+ */
+export function flightBow(fromBearing: number, from: { lng: number; lat: number }, to: { lng: number; lat: number }, bow = JOURNEY_ARC_BOW): number {
+	const chord = groundBearing(from, to);
+	const offset = (Math.atan(2 * bow) * 180) / Math.PI;
+	const clockwise = Math.abs(wrapDegrees(chord - offset - fromBearing));
+	const anticlockwise = Math.abs(wrapDegrees(chord + offset - fromBearing));
+	return clockwise >= anticlockwise ? bow : -bow;
+}
+
+/**
+ * Plan the one leg from the camera's current pose to a home. Duration is the distance's own:
+ * a short hop is a beat, a kilometre and a half is a calm three seconds, never a cut.
+ */
+export function planFlight(
+	from: JourneyPose,
+	to: FlightDestination,
+	framing: JourneyFraming,
+	options: { start?: number; ms?: number; bow?: number } = {},
+): JourneyFlight {
+	const bow = options.bow ?? JOURNEY_ARC_BOW;
+	const km = groundMetres({ lng: from.center[0], lat: from.center[1] }, to) / 1000;
+	const ms = options.ms ?? clamp(1100 + km * 1400, 1250, 3400);
+	const lat = (from.center[1] + to.lat) / 2;
+	const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+	const ky = 110574;
+	const ax = from.center[0];
+	const ay = from.center[1];
+	const dx = (to.lng - ax) * kx;
+	const dy = (to.lat - ay) * ky;
+	const length = Math.hypot(dx, dy) || 1e-9;
+	// Right of travel: a northbound chord bows east, so the turn reads as clockwise.
+	const nx = dy / length;
+	const ny = -dx / length;
+	const control: [number, number] = [ax + (to.lng - ax) / 2 + (nx * bow * length) / kx, ay + (to.lat - ay) / 2 + (ny * bow * length) / ky];
+	const tangent = (t: number) => {
+		const k = 1 - t;
+		const vx = 2 * k * (control[0] - ax) + 2 * t * (to.lng - control[0]);
+		const vy = 2 * k * (control[1] - ay) + 2 * t * (to.lat - control[1]);
+		return (Math.atan2(vx * Math.cos((lat * Math.PI) / 180), vy) * 180) / Math.PI;
+	};
+	const startBearing = tangent(0);
+	const endBearing = startBearing + wrapDegrees(tangent(1) - startBearing);
+	return {
+		from,
+		to,
+		toFraming: { zoom: framing.home.zoom, pitch: framing.home.pitch },
+		control,
+		startBearing,
+		endBearing,
+		turn: endBearing - startBearing,
+		bow,
+		ms: Math.round(ms),
+		start: options.start ?? 0,
+	};
+}
+
+/** The camera at a fraction of the flight: the arc, its own heading, and a breath of framing. */
+export function flightPose(flight: JourneyFlight, t: number): JourneyPose {
+	const u = clamp01(t);
+	const k = 1 - u;
+	const a = flight.from.center;
+	const c = flight.control;
+	const b: [number, number] = [flight.to.lng, flight.to.lat];
+	const lng = k * k * a[0] + 2 * k * u * c[0] + u * u * b[0];
+	const lat = k * k * a[1] + 2 * k * u * c[1] + u * u * b[1];
+	const tangent = (at: number) => {
+		const m = 1 - at;
+		const vx = 2 * m * (c[0] - a[0]) + 2 * at * (b[0] - c[0]);
+		const vy = 2 * m * (c[1] - a[1]) + 2 * at * (b[1] - c[1]);
+		return (Math.atan2(vx * Math.cos((lat * Math.PI) / 180), vy) * 180) / Math.PI;
+	};
+	const base = flight.startBearing;
+	const unwrap = (angle: number) => {
+		let value = angle;
+		while (value - base > 180) value -= 360;
+		while (base - value > 180) value += 360;
+		return value;
+	};
+	const heading = unwrap(tangent(u));
+	const easeIn = smoothstep(u / FLIGHT_IN);
+	const bearing = heading + wrapDegrees(flight.from.bearing - base) * (1 - easeIn);
+	const blend = smoothstep(u);
+	const breath = Math.sin(Math.PI * u);
+	const zoom = flight.from.zoom + (flight.toFraming.zoom - flight.from.zoom) * blend - 0.1 * breath;
+	const pitch = flight.from.pitch + (flight.toFraming.pitch - flight.from.pitch) * blend - 2.5 * breath;
+	return { center: [lng, lat], zoom, pitch, bearing };
+}
+
+/** How far the destination's pin has risen during a flight: it arrives with the camera. */
+export const flightPinRise = (t: number) => smoothstep((clamp01(t) - 0.35) / 0.6);
+
+/**
+ * The pins a flight raises: exactly one, the destination. A home the leg flies past is not a
+ * stop, so it has no pin — that is the whole difference between a choice and a walk.
+ */
+export function flightPins(flight: JourneyFlight, t: number): { index: number; rise: number; active: boolean }[] {
+	return [{ index: flight.to.index, rise: flightPinRise(t), active: true }];
 }
 
 /**

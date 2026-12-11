@@ -1,32 +1,65 @@
 /**
- * The journey's geometry and its rules, with no browser: the path is continuous through every
- * home, a jump is walked at a capped rate, a reversal is the same rule backwards, and the pins
- * only ever show the three homes the journey is between.
+ * The journey's geometry and its rules, with no browser.
+ *
+ * The original checks are all still here: the path is continuous through every home, zoom and
+ * pitch breathe and are flat at each home, a jump is walked at a capped rate, a reversal is the
+ * same rule backwards, and the pins only ever show the three homes the journey is between.
+ *
+ * Three things are new, and they are the owner's second note:
+ *
+ *   A. the tour is geographic — nearest neighbour from the chosen (or first mapped) home, so
+ *      consecutive steps are neighbours on the ground, not the list's price order;
+ *   B. a choice is one direct flight — one curved leg, one pin, never the walk through the
+ *      homes in between;
+ *   C. the walk is slow and looks along its own leg — 1600 px per home, 0.7 homes/s at most,
+ *      the heading changing at every home and aligned with the leg mid-way.
  *
  *   node scripts/test-atlas-journey.mjs
  */
-import assert from "node:assert/strict";
+import rawAssert from "node:assert/strict";
+
+let assertions = 0;
+const assert = new Proxy(rawAssert, {
+	get(target, property) {
+		const value = target[property];
+		if (typeof value !== "function") return value;
+		return (...args) => {
+			assertions += 1;
+			return value.apply(target, args);
+		};
+	},
+});
 
 const journey = await import("../front/src/designs/atlas/lib/journey.ts");
 const {
+	JOURNEY_ARC_BOW,
 	JOURNEY_HOME_PX,
-	JOURNEY_BANK_DEG,
 	JOURNEY_LEAD,
 	JOURNEY_MAX_RATE,
 	JOURNEY_SETTLE,
 	JOURNEY_HOLD,
 	clampProgress,
-	journeyCenter,
+	flightBow,
+	flightPins,
+	flightPose,
+	groundBearing,
+	groundMetres,
+	indexOfSlug,
 	journeyBearing,
+	journeyCenter,
 	journeyIndex,
 	journeyPinScale,
 	journeyPinShadow,
 	journeyPins,
 	journeyPose,
 	journeyRise,
+	planFlight,
 	propagate,
+	spatialTour,
 	smoothstep,
+	tourSlugs,
 	wheelTravel,
+	wrapDegrees,
 } = journey;
 
 /** A hood of five homes, in list order — deliberately zigzagging like a real price-sorted list. */
@@ -41,12 +74,49 @@ const path = { area: { lng: -87.4619, lat: 20.1986 }, homes };
 const framing = { area: { zoom: 15.2, pitch: 54 }, home: { zoom: 16.2, pitch: 56 } };
 const ok = (label) => console.log(`ok   ${label}`);
 
+/**
+ * Aldea Zama as the live page lists it: 22 rows, 17 with a published pin, in price/newest
+ * order. The fixture is the list's order on purpose — that is the order the old walk followed —
+ * and the area's own centroid is the frame the neighbourhood is entered from.
+ */
+const area = { lng: -87.46194712352943, lat: 20.19861418235294 };
+const zamaHomes = [
+	{ slug: "the-curve", lng: -87.4607556, lat: 20.1987242 },
+	{ slug: "santos", lng: -87.4563753, lat: 20.2043831 },
+	{ slug: "muwan", lng: -87.4601411, lat: 20.1937468 },
+	{ slug: "mareah", lng: -87.464409, lat: 20.195415 },
+	{ slug: "mar-y-miel", lng: -87.4526963, lat: 20.2002629 },
+	{ slug: "magnolia", lng: -87.4779226, lat: 20.1929216 },
+	{ slug: "itza-selva-2", lng: -87.4643129, lat: 20.1989981 },
+	{ slug: "hermitage-keej-tulum", lng: -87.4582046, lat: 20.1990748 },
+	{ slug: "distrito-arte", lng: -87.4603495, lat: 20.203984 },
+	{ slug: "dejavu", lng: -87.4539724, lat: 20.1999609 },
+	{ slug: "cheen-luum", lng: -87.4536225, lat: 20.2030476 },
+	{ slug: "casa-libre-airena", lng: -87.4575334, lat: 20.2036124 },
+	{ slug: "casa-chichil", lng: -87.4585252, lat: 20.1983293 },
+	{ slug: "bodhi", lng: -87.4736212, lat: 20.1882961 },
+	{ slug: "baktun", lng: -87.4598217, lat: 20.2024504 },
+	{ slug: "ardeh", lng: -87.4634688, lat: 20.2010537 },
+	{ slug: "adhonai", lng: -87.477369, lat: 20.1921802 },
+];
+const zamaPath = { area, homes: spatialTour(area, zamaHomes) };
+const sumLegs = (points) => points.slice(1).reduce((total, point, index) => total + groundMetres(points[index], point), 0);
+const listTotal = sumLegs([area, ...zamaHomes]);
+const tourTotal = sumLegs([area, ...zamaPath.homes]);
+const angleBetween = (a, b) => {
+	const na = Math.hypot(a[0], a[1]);
+	const nb = Math.hypot(b[0], b[1]);
+	if (!na || !nb) return 0;
+	const cos = (a[0] * b[0] + a[1] * b[1]) / (na * nb);
+	return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+};
+
 // ---------------------------------------------------------------------------------------
 // The path is exact at its control points
 // ---------------------------------------------------------------------------------------
 {
-	const area = journeyCenter(path, -1);
-	assert.ok(Math.abs(area[0] - path.area.lng) < 1e-12 && Math.abs(area[1] - path.area.lat) < 1e-12, "path: progress -1 is the area frame exactly");
+	const start = journeyCenter(path, -1);
+	assert.ok(Math.abs(start[0] - path.area.lng) < 1e-12 && Math.abs(start[1] - path.area.lat) < 1e-12, "path: progress -1 is the area frame exactly");
 	for (const [index, home] of homes.entries()) {
 		const [lng, lat] = journeyCenter(path, index);
 		assert.ok(Math.abs(lng - home.lng) < 1e-9 && Math.abs(lat - home.lat) < 1e-9, `path: progress ${index} is home ${home.slug} exactly`);
@@ -60,13 +130,6 @@ const ok = (label) => console.log(`ok   ${label}`);
 // ---------------------------------------------------------------------------------------
 {
 	const h = 1e-5;
-	const angle = (a, b) => {
-		const na = Math.hypot(a[0], a[1]);
-		const nb = Math.hypot(b[0], b[1]);
-		if (!na || !nb) return 0;
-		const cos = (a[0] * b[0] + a[1] * b[1]) / (na * nb);
-		return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
-	};
 	const speeds = [];
 	let worstAngle = 0;
 	for (const index of [0, 1, 2, 3, 4]) {
@@ -76,7 +139,7 @@ const ok = (label) => console.log(`ok   ${label}`);
 		const slopeLeft = [(here[0] - left[0]) / h, (here[1] - left[1]) / h];
 		const slopeRight = [(right[0] - here[0]) / h, (right[1] - here[1]) / h];
 		// Direction is what the eye reads: the camera must not turn a corner at a home.
-		const turn = angle(slopeLeft, slopeRight);
+		const turn = angleBetween(slopeLeft, slopeRight);
 		worstAngle = Math.max(worstAngle, turn);
 		assert.ok(turn < 0.5, `path: home ${index} has one tangent, not a corner (${turn.toFixed(3)}°)`);
 		if (Math.hypot(...slopeLeft) > 0 && Math.hypot(...slopeRight) > 0) speeds.push(Math.hypot(...slopeRight) / Math.hypot(...slopeLeft));
@@ -86,92 +149,216 @@ const ok = (label) => console.log(`ok   ${label}`);
 	// away. It is bounded here, and a speed change is invisible where a direction change is not.
 	for (const ratio of speeds) assert.ok(ratio > 0.2 && ratio < 5, `path: the speed through a home changes by a bounded factor (${ratio.toFixed(2)})`);
 	// The whole camera, not only the centre: zoom and pitch have zero slope at a home.
-	for (const index of [0, 1, 2, 3, 4]) {
-		const left = journeyPose(path, framing, index - h);
-		const right = journeyPose(path, framing, index + h);
-		assert.ok(Math.abs(right.zoom - left.zoom) / (2 * h) < 0.6, `path: zoom does not kink at home ${index}`);
-		assert.ok(Math.abs(right.pitch - left.pitch) / (2 * h) < 0.6, `path: pitch does not kink at home ${index}`);
+	for (const route of [path, zamaPath]) {
+		for (let index = 0; index < route.homes.length; index += 1) {
+			const left = journeyPose(route, framing, index - h);
+			const right = journeyPose(route, framing, index + h);
+			assert.ok(Math.abs(right.zoom - left.zoom) / (2 * h) < 0.6, `path: zoom does not kink at home ${index} of ${route.homes.length}`);
+			assert.ok(Math.abs(right.pitch - left.pitch) / (2 * h) < 0.6, `path: pitch does not kink at home ${index} of ${route.homes.length}`);
+		}
 	}
 	// And the camera itself is continuous: a fine walk never jumps. A step of 0.002 of a home
 	// may not move the ground more than a few tens of metres, nor change the zoom abruptly.
-	let previous = journeyPose(path, framing, -1);
-	let largest = 0;
-	let largestZoom = 0;
-	const metres = (a, b) => Math.hypot((b.center[0] - a.center[0]) * 111320, (b.center[1] - a.center[1]) * 110574);
-	for (let p = -1; p <= homes.length - 1; p += 0.002) {
-		const pose = journeyPose(path, framing, p);
-		largest = Math.max(largest, metres(previous, pose));
-		largestZoom = Math.max(largestZoom, Math.abs(pose.zoom - previous.zoom));
-		previous = pose;
+	for (const route of [path, zamaPath]) {
+		let previous = journeyPose(route, framing, -1);
+		let largest = 0;
+		let largestZoom = 0;
+		const metres = (a, b) => Math.hypot((b.center[0] - a.center[0]) * 111320, (b.center[1] - a.center[1]) * 110574);
+		for (let p = -1; p <= route.homes.length - 1; p += 0.002) {
+			const pose = journeyPose(route, framing, p);
+			largest = Math.max(largest, metres(previous, pose));
+			largestZoom = Math.max(largestZoom, Math.abs(pose.zoom - previous.zoom));
+			previous = pose;
+		}
+		assert.ok(largest < 60, `path: no sample-to-sample jump anywhere on the path (${largest.toFixed(1)} m per 0.002 home)`);
+		assert.ok(largestZoom < 0.02, `path: and no zoom step (${largestZoom.toFixed(4)})`);
 	}
-	assert.ok(largest < 40, `path: no sample-to-sample jump anywhere on the path (${largest.toFixed(1)} m per 0.002 home)`);
-	assert.ok(largestZoom < 0.02, `path: and no zoom step (${largestZoom.toFixed(4)})`);
-	ok(`path: one tangent through every home (worst ${worstAngle.toFixed(3)}°), no jumps along it`);
+	// The bearing is part of the camera: it has one value and one slope at every home, and no
+	// step anywhere on the walk.
+	for (const route of [path, zamaPath]) {
+		const step = 1e-4;
+		for (let index = 0; index < route.homes.length; index += 1) {
+			const left = journeyBearing(route, index - step);
+			const right = journeyBearing(route, index + step);
+			assert.ok(Math.abs(wrapDegrees(right - left)) < 0.05, `bearing: home ${index} of ${route.homes.length} is one heading, not a corner (${Math.abs(wrapDegrees(right - left)).toFixed(4)}°)`);
+		}
+		let previous = journeyBearing(route, -1);
+		let largest = 0;
+		for (let p = -1; p <= route.homes.length - 1; p += 0.0005) {
+			const bearing = journeyBearing(route, Math.min(p, route.homes.length - 1));
+			largest = Math.max(largest, Math.abs(wrapDegrees(bearing - previous)));
+			previous = bearing;
+		}
+		assert.ok(largest < 1.2, `bearing: no heading jumps along the walk (${largest.toFixed(3)}° per 0.0005 home)`);
+	}
+	ok(`path: one tangent and one heading through every home (worst ${worstAngle.toFixed(3)}°), no jumps along it`);
 }
 
 // ---------------------------------------------------------------------------------------
 // Zoom and pitch breathe, and are the right values at the two ends
 // ---------------------------------------------------------------------------------------
 {
-	const area = journeyPose(path, framing, -1);
-	assert.equal(area.zoom, framing.area.zoom, "framing: the area frame is the area's own zoom");
-	assert.equal(area.pitch, framing.area.pitch, "framing: the area frame is the area's own pitch");
+	const at = journeyPose(path, framing, -1);
+	assert.equal(at.zoom, framing.area.zoom, "framing: the area frame is the area's own zoom");
+	assert.equal(at.pitch, framing.area.pitch, "framing: the area frame is the area's own pitch");
 	const home = journeyPose(path, framing, 2);
 	assert.equal(home.zoom, framing.home.zoom, "framing: a home is framed at the home zoom");
 	assert.equal(home.pitch, framing.home.pitch, "framing: a home is framed at the home pitch");
 	const between = journeyPose(path, framing, 2.5);
 	assert.ok(between.zoom < home.zoom, `framing: the midpoint is wider than the home (${between.zoom.toFixed(2)} < ${home.zoom})`);
 	assert.ok(between.pitch < home.pitch, "framing: the midpoint is flatter than the home");
-	assert.ok(Math.abs(home.bearing) < 1e-9, "framing: a home is north-up");
+	assert.equal(at.bearing, 0, "framing: the area frame itself is north-up, so the area's opening is untouched");
 	ok("framing: wide between homes, close and steep at each one");
 }
 
 // ---------------------------------------------------------------------------------------
-// The camera banks with the path between homes, but always settles north-up to read.
-// Map bearing follows the signed path turn: right-hand (clockwise) turns bank positive.
+// A. The walk is geographic: nearest neighbour, seeded by the reader's home
 // ---------------------------------------------------------------------------------------
 {
-	let maxBearing = 0;
-	let maxStep = 0;
-	let maxPerFrame = 0;
-	let previous = journeyBearing(path, -1);
-	for (let p = -0.999; p <= homes.length - 1; p += 0.001) {
-		const bearing = journeyBearing(path, p);
-		maxBearing = Math.max(maxBearing, Math.abs(bearing));
-		assert.ok(Math.abs(bearing) <= JOURNEY_BANK_DEG + 1e-9, "bearing: capped");
-		const delta = Math.abs(bearing - previous);
-		maxStep = Math.max(maxStep, delta);
-		maxPerFrame = Math.max(maxPerFrame, delta * 0.0367 / 0.001);
-		assert.ok(delta < 5, `bearing: no jump (${delta.toFixed(3)}°)`);
+	assert.equal(zamaPath.homes.length, zamaHomes.length, "tour: every mapped home is on it");
+	assert.deepEqual([...tourSlugs(zamaPath)].sort(), zamaHomes.map((home) => home.slug).sort(), "tour: and no home that is not mapped");
+	assert.equal(zamaPath.homes[0].slug, zamaHomes[0].slug, "tour: the first row with a pin is the seed");
+	for (let index = 1; index < zamaPath.homes.length; index += 1) {
+		const at = zamaPath.homes[index - 1];
+		const here = zamaPath.homes[index];
+		const unvisited = zamaPath.homes.slice(index);
+		const nearest = Math.min(...unvisited.map((home) => groundMetres(at, home)));
+		assert.ok(Math.abs(groundMetres(at, here) - nearest) < 1e-9, `tour: step ${index} (${here.slug}) is the nearest of ${unvisited.length} unvisited homes`);
+	}
+	assert.ok(tourTotal < listTotal, `tour: it is shorter than the list's order (${Math.round(tourTotal)} m vs ${Math.round(listTotal)} m)`);
+	assert.ok(tourTotal < listTotal * 0.5, `tour: by a wide margin (${(tourTotal / listTotal).toFixed(2)} of the list's ${Math.round(listTotal)} m)`);
+	// Determinism: the same area and homes give the same tour, every time.
+	assert.deepEqual(spatialTour(area, zamaHomes).map((home) => home.slug), tourSlugs(zamaPath), "tour: deterministic");
+	// A selected home seeds the tour, so a reader who chose a home walks from it.
+	const seeded = spatialTour(area, zamaHomes, { start: "baktun" });
+	assert.equal(seeded[0].slug, "baktun", "tour: the home the reader is at comes first");
+	assert.deepEqual([...seeded.map((home) => home.slug)].sort(), zamaHomes.map((home) => home.slug).sort(), "tour: seeding reorders, it does not drop");
+	// Everything is looked up through the tour, never through the list's rows.
+	assert.equal(indexOfSlug(zamaPath, "itza-selva-2"), 12, "tour: a row's index is not its progress (row 7, walk 13)");
+	assert.equal(indexOfSlug(zamaPath, "a-home-without-a-pin"), -1, "tour: a home without coordinates is not a stop");
+	assert.equal(indexOfSlug(null, "bodhi"), -1, "tour: no path, no index");
+	const listIndex = zamaHomes.findIndex((home) => home.slug === "bodhi");
+	assert.notEqual(listIndex, indexOfSlug(zamaPath, "bodhi"), "tour: the list position and the walk position are different numbers");
+	ok(`tour: nearest-neighbour from the chosen home, ${(tourTotal / 1000).toFixed(2)} km vs the list's ${(listTotal / 1000).toFixed(2)} km`);
+}
+
+// ---------------------------------------------------------------------------------------
+// C. The heading follows the leg, and every home is seen from a different side
+// ---------------------------------------------------------------------------------------
+{
+	const tour = zamaPath.homes;
+	const headings = tour.map((_, index) => journeyBearing(zamaPath, index));
+	assert.ok(Math.abs(wrapDegrees(headings[0] - groundBearing(area, tour[0]))) < 1e-9, "heading: the first home is framed from the approach leg");
+	let smallestChange = 180;
+	for (let index = 1; index < headings.length; index += 1) {
+		const change = Math.abs(wrapDegrees(headings[index] - headings[index - 1]));
+		smallestChange = Math.min(smallestChange, change);
+		assert.ok(change >= 8, `heading: home ${index} (${tour[index].slug}) is a new angle (${change.toFixed(1)}°)`);
+	}
+	assert.ok(Math.abs(headings[0]) > 1, `heading: the first home is not north-up (${headings[0].toFixed(1)}°)`);
+	// Mid-leg the camera looks straight down the leg it is flying: that is "along its own
+	// direction of travel", to the chord bearing a bird would fly.
+	let worstMid = 0;
+	for (let index = 0; index < tour.length - 1; index += 1) {
+		const mid = journeyBearing(zamaPath, index + 0.5);
+		const leg = groundBearing(tour[index], tour[index + 1]);
+		worstMid = Math.max(worstMid, Math.abs(wrapDegrees(mid - leg)));
+	}
+	assert.ok(worstMid < 25, `heading: mid-leg the camera looks down its own leg (worst ${worstMid.toFixed(3)}°)`);
+	assert.ok(Math.abs(journeyBearing(zamaPath, -1)) < 1e-12, "heading: the area frame is north-up");
+	assert.ok(Math.abs(journeyBearing(zamaPath, -1 + 0.15)) > 1, "heading: the turn onto the first leg happens in the approach");
+	// A tour that runs dead straight would otherwise frame two homes at one angle: the minimum
+	// turn is what keeps the promise, and it stays inside the framing band.
+	const straight = { area: { lng: 0, lat: 0 }, homes: [0, 1, 2, 3, 4, 5].map((step) => ({ slug: `s${step}`, lng: step * 0.001, lat: 0 })) };
+	const straightHeadings = straight.homes.map((_, index) => journeyBearing(straight, index));
+	for (let index = 1; index < straightHeadings.length; index += 1) {
+		assert.ok(Math.abs(wrapDegrees(straightHeadings[index] - straightHeadings[index - 1])) >= 8, `heading: a straight tour still turns at home ${index}`);
+	}
+	for (let index = 0; index < straight.homes.length - 1; index += 1) {
+		assert.ok(Math.abs(wrapDegrees(journeyBearing(straight, index + 0.5) - 90)) < 0.001, "heading: and still looks down the leg between them");
+	}
+	// The heading changes no faster than the walk can show: at the 0.7 homes/s cap and 60 fps
+	// no frame turns the compass more than a couple of degrees.
+	let step = 0;
+	let previous = journeyBearing(zamaPath, 0);
+	for (let p = 0; p <= tour.length - 1; p += 0.001) {
+		const bearing = journeyBearing(zamaPath, Math.min(p, tour.length - 1));
+		step = Math.max(step, Math.abs(wrapDegrees(bearing - previous)));
 		previous = bearing;
 	}
-	for (let i = 0; i < homes.length; i += 1) {
-		assert.ok(Math.abs(journeyBearing(path, i)) < 1e-9, `bearing: home ${i} north-up`);
+	// At an unhurried 500 px/s wheel a home is 3.2 s, so even a hairpin's hand-over is a slow
+	// swivel; a burst (the 0.7 cap) is faster, and the bound there is the hard one.
+	const normalRate = 500 / JOURNEY_HOME_PX;
+	const perFrame = (step / 0.001) * (normalRate / 60);
+	const perFrameCapped = (step / 0.001) * (JOURNEY_MAX_RATE / 60);
+	assert.ok(perFrame < 3.5, `heading: no per-frame flicker at a normal wheel (${perFrame.toFixed(2)}° per frame)`);
+	assert.ok(perFrameCapped < 8, `heading: and none even at the pace cap (${perFrameCapped.toFixed(2)}° per frame at ${JOURNEY_MAX_RATE} homes/s)`);
+	ok(`heading: a new side at every home (least ${smallestChange.toFixed(1)}°), looking down the leg mid-way (${worstMid.toFixed(2)}° off)`);
+}
+
+// ---------------------------------------------------------------------------------------
+// B. A choice is one flight: one arc, one pin, never the homes in between
+// ---------------------------------------------------------------------------------------
+{
+	// The seventh row that has a pin, in the list's own order. The old walk went through rows
+	// 1-6 to reach it, raising their pins; the choice must not.
+	const row = zamaHomes[6];
+	const destination = indexOfSlug(zamaPath, row.slug);
+	assert.ok(destination >= 0, "flight: the chosen row is on the tour");
+	const from = { center: [area.lng, area.lat], zoom: 15.8, pitch: 54, bearing: 0 };
+	const flight = planFlight(
+		from,
+		{ index: destination, lng: row.lng, lat: row.lat, bearing: journeyBearing(zamaPath, destination) },
+		framing,
+		{ start: 0, bow: flightBow(from.bearing, area, row) },
+	);
+	assert.ok(Math.abs(flight.turn) >= 25, `flight: the arc arrives on a different angle than it leaves (${flight.turn.toFixed(1)}° of arc)`);
+	// The heading follows the leg: halfway along the arc the tangent is the chord's own bearing.
+	const chord = groundBearing(area, row);
+	assert.ok(Math.abs(wrapDegrees(flightPose(flight, 0.5).bearing - chord)) < 2, `flight: mid-leg it looks down the chord (${Math.abs(wrapDegrees(flightPose(flight, 0.5).bearing - chord)).toFixed(2)}° off)`);
+	assert.ok(flightPose(flight, 0).center[0] === from.center[0] && flightPose(flight, 0).center[1] === from.center[1], "flight: it leaves from the camera's own place, not a special start");
+	assert.ok(Math.abs(flightPose(flight, 1).center[0] - row.lng) < 1e-9 && Math.abs(flightPose(flight, 1).center[1] - row.lat) < 1e-9, "flight: it lands on the chosen home exactly");
+	assert.ok(Math.abs(flightPose(flight, 1).zoom - framing.home.zoom) < 1e-9, "flight: at the home framing");
+	assert.ok(flight.ms >= 1250 && flight.ms <= 3400, `flight: a calm, distance-scaled beat (${flight.ms} ms)`);
+	// The leg is the chord, sampled: not a walk through six intermediate stops.
+	let length = 0;
+	let previous = { lng: from.center[0], lat: from.center[1] };
+	const STEPS = 600;
+	const sampled = [];
+	for (let step = 1; step <= STEPS; step += 1) {
+		const pose = flightPose(flight, step / STEPS);
+		const point = { lng: pose.center[0], lat: pose.center[1] };
+		length += groundMetres(previous, point);
+		previous = point;
+		sampled.push(point);
 	}
-	assert.ok(maxPerFrame <= 2, `bearing: no flicker (${maxPerFrame.toFixed(3)}° per frame)`);
-	// The ends of the path have no ground on one side of the heading chord: the bank is zero there.
-	assert.ok(Math.abs(journeyBearing(path, 0.01)) < 0.6 && Math.abs(journeyBearing(path, homes.length - 1.01)) < 0.6, "bearing: fades out at the ends");
-	const straight = { area: { lng: 0, lat: 0 }, homes: [1, 0, 2, 0, 3, 0].map((lng) => ({ lng, lat: 0 })) };
-	let straightMax = 0;
-	for (let p = 0.6; p <= straight.homes.length - 1.6; p += 0.01) straightMax = Math.max(straightMax, Math.abs(journeyBearing(straight, p)));
-	assert.ok(straightMax < 0.5, `bearing: straight route stays level (${straightMax.toFixed(3)}°)`);
-	// The sign is the path's: a clockwise turn (compass heading rising) banks positive, so the
-	// map rotates with the bird. Two purpose-built L paths, the same length of each leg.
-	const at = (lng, lat, slug) => ({ slug, lng, lat });
-	const northThenEast = { area: at(-87.46, 20.19, "a"), homes: [at(-87.46, 20.19, "p0"), at(-87.46, 20.1906, "p1"), at(-87.4594, 20.1906, "p2"), at(-87.4588, 20.1906, "p3")] };
-	const eastThenNorth = { area: at(-87.46, 20.19, "a"), homes: [at(-87.46, 20.19, "p0"), at(-87.4594, 20.19, "p1"), at(-87.4594, 20.1906, "p2"), at(-87.4594, 20.1912, "p3")] };
-	const right = journeyBearing(northThenEast, 1.5);
-	const left = journeyBearing(eastThenNorth, 1.5);
-	assert.ok(Math.abs(right) > 3, `bearing: a right turn banks (${right.toFixed(2)}°)`);
-	assert.ok(Math.abs(left) > 3, `bearing: a left turn banks (${left.toFixed(2)}°)`);
-	assert.ok(Math.sign(right) === -Math.sign(left), "bearing: the two turns bank opposite ways");
-	// The leg from the area frame into the first home turns like any other: it must bank, and it
-	// must leave the area frame and arrive at the home north-up.
-	const approach = { area: at(-87.46, 20.19, "a"), homes: [at(-87.4594, 20.19, "p0"), at(-87.4588, 20.1906, "p1")] };
-	assert.ok(Math.abs(journeyBearing(approach, -1)) < 1e-9, "bearing: the area frame is north-up");
-	assert.ok(Math.abs(journeyBearing(approach, 0)) < 1e-9, "bearing: the first home is north-up");
-	assert.ok(Math.abs(journeyBearing(approach, -0.55)) > 1, `bearing: the approach into the first home banks (${journeyBearing(approach, -0.55).toFixed(2)}°)`);
-	ok(`bearing: cap ${JOURNEY_BANK_DEG}°, max ${maxBearing.toFixed(2)}°, step ${maxStep.toFixed(3)}°/0.001, frame ${maxPerFrame.toFixed(3)}°`);
+	const direct = groundMetres(area, row);
+	assert.ok(length <= direct * 1.3, `flight: the path is the chord, not a detour (${(length / direct).toFixed(2)}× direct, ${Math.round(length)} m vs ${Math.round(direct)} m)`);
+	assert.ok(length <= direct * 1.15, `flight: within the arc's own bow (${(length / direct).toFixed(3)}×)`);
+	// The rows the old walk passed are not on this leg: none of their ground is visited.
+	for (const skip of [3, 4, 5]) {
+		const other = zamaHomes[skip];
+		const closest = Math.min(...sampled.map((point) => groundMetres(point, other)));
+		assert.ok(closest > 100, `flight: it does not pass over the ${other.slug} row it used to walk through, ${Math.round(closest)} m away`);
+	}
+	// The route the old walk took, for the record: through rows 1..7.
+	const walked = sumLegs([area, ...zamaHomes.slice(0, 7)]);
+	assert.ok(walked > length * 5, `flight: and the walk that raised those pins was ${(walked / length).toFixed(1)}× longer (${Math.round(walked)} m)`);
+	// One pin, the destination, for the whole leg — no intermediate pin exists to rise.
+	for (let step = 0; step <= 20; step += 1) {
+		const pins = flightPins(flight, step / 20);
+		assert.equal(pins.length, 1, "flight: exactly one pin for the whole flight");
+		assert.equal(pins[0].index, destination, "flight: and it is the destination");
+	}
+	assert.equal(flightPins(flight, 0)[0].rise, 0, "flight: the pin starts at the ground");
+	assert.ok(flightPins(flight, 0.7)[0].rise > 0.3 && flightPins(flight, 0.7)[0].rise < 1, "flight: it rises on the way in");
+	assert.equal(flightPins(flight, 1)[0].rise, 1, "flight: and stands when the camera lands");
+	// Both sides of the chord are available, and the chosen side is the one that turns more.
+	const flat = { lng: 0, lat: 0 };
+	const east = { lng: 0.002, lat: 0 };
+	assert.equal(Math.sign(flightBow(0, flat, east)), -Math.sign(flightBow(180, flat, east)), "flight: the bow side follows the camera's heading");
+	assert.ok(Math.abs(flightBow(90, flat, east)) === JOURNEY_ARC_BOW, "flight: and its size is the arc constant");
+	ok(`flight: one arc and one pin to row 7, ${(length / direct).toFixed(2)}× the direct ${Math.round(direct)} m, ${Math.abs(flight.turn).toFixed(0)}° arrival turn`);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -218,42 +405,50 @@ const ok = (label) => console.log(`ok   ${label}`);
 	assert.ok(most <= 3, `pins: at most three animated at once (${most})`);
 	assert.ok(handover > 60, `pins: a long hand-over between homes (${handover} samples with two pins)`);
 	for (const index of [0, 1, 2, 3, 4]) assert.equal(journeyPins(path, index).length, 1, `pins: a home at rest has exactly one pin (${index})`);
+	// The pins on the tour are the tour's homes: the coral pin names the tour's home, and the
+	// list's row for that home is a different number, which is the mapping under test.
+	for (let index = 0; index < zamaPath.homes.length; index += 1) {
+		const pins = journeyPins(zamaPath, index);
+		assert.equal(pins.length, 1, "pins: one at rest on the tour");
+		assert.equal(pins[0].index, index, "pins: and it is the tour's home");
+	}
 	ok("pins: three at most, and the next arrives before the last leaves");
 }
 
 // ---------------------------------------------------------------------------------------
-// Scroll: distance, seconds per home, and a hood's journey length
+// C. Pace: pixels per home, and the cap on how fast a burst is answered
 // ---------------------------------------------------------------------------------------
 {
+	assert.equal(JOURNEY_HOME_PX, 1600, "pace: a home is 1600 px of wheel");
+	assert.ok(JOURNEY_MAX_RATE >= 0.6 && JOURNEY_MAX_RATE <= 0.8, `pace: the walk's cap is a calm 0.6-0.8 homes/s (${JOURNEY_MAX_RATE})`);
+
 	assert.equal(wheelTravel(JOURNEY_HOME_PX, 0, 1000), 1, "wheel: one home is one home of pixels");
 	assert.equal(wheelTravel(JOURNEY_HOME_PX / 2, 0, 1000), 0.5, "wheel: half is half");
 	assert.equal(wheelTravel(-JOURNEY_HOME_PX, 0, 1000), -1, "wheel: backwards is backwards");
 	assert.equal(wheelTravel(40, 1, 1000), wheelTravel(640, 0, 1000), "wheel: a line-mode delta is scaled by the line height");
 	assert.equal(wheelTravel(1, 2, 900), wheelTravel(900, 0, 900), "wheel: a page-mode delta is a viewport");
 
-	// A normal, unhurried wheel: 500 px/s. The brief asks for 2–2.5 s of screen travel per home.
+	// A normal, unhurried wheel: 500 px/s. 1600 px is 3.2 s of screen travel per home.
 	const perHome = JOURNEY_HOME_PX / 500;
-	assert.ok(perHome >= 2 && perHome <= 2.5, `wheel: ${perHome.toFixed(2)} s of scrolling per home at 500 px/s`);
-	// A 22-home neighbourhood is a genuine journey, not a flick through a carousel.
+	assert.ok(perHome >= 2.8 && perHome <= 3.6, `wheel: ${perHome.toFixed(2)} s of scrolling per home at 500 px/s`);
 	const seconds = 22 * perHome;
-	assert.ok(seconds >= 40 && seconds <= 60, `wheel: a 22-home hood is ${seconds.toFixed(0)} s of travel`);
+	assert.ok(seconds >= 60 && seconds <= 80, `wheel: a 22-home hood is ${seconds.toFixed(0)} s of travel`);
 
 	// Simulate a real scroll: 500 px/s in 8 px events at 60 Hz, and check the camera follows.
 	let p = -1;
 	let goal = -1;
-	let elapsed = 0;
 	const dt = 1 / 60;
 	const homes_ = 22;
+	const longPath = { area: path.area, homes: Array.from({ length: homes_ }, (_, k) => ({ slug: `h${k}`, lng: -87.46 + k * 0.0006, lat: 20.19 + k * 0.0004 })) };
 	for (let i = 0; i < 60 * 3; i += 1) {
-		goal = clampProgress({ area: path.area, homes: Array.from({ length: homes_ }, (_, k) => ({ slug: `h${k}`, lng: -87.46 + k * 0.0006, lat: 20.19 + k * 0.0004 })) }, goal + wheelTravel(8.333, 0, 900));
+		goal = clampProgress(longPath, goal + wheelTravel(500 / 60, 0, 900));
 		p = propagate(p, goal, dt);
-		elapsed += dt;
 	}
-	// Three seconds at 500 px/s is 1500 px: 1.3 homes of scroll, and the camera is within a
-	// small margin of that (the follow lags by its time constant, never by a segment).
-	assert.ok(goal - p < 0.06, `follow: the camera keeps up with a steady scroll (gap ${(goal - p).toFixed(3)} homes)`);
-	assert.ok(p > 0.2 && p < 1.4, `follow: three seconds of scrolling is a little over one home (${p.toFixed(2)})`);
-	ok("scroll: 2.2 s per home at a normal rate, 48 s for a 22-home hood");
+	// Three seconds at 500 px/s is 1500 px: just under one home at the new pace, and the camera
+	// is within a small margin of that (the follow lags by its time constant, never a segment).
+	assert.ok(goal - p < 0.06 && p <= goal, `follow: the camera keeps up with a steady scroll (gap ${(goal - p).toFixed(3)} homes)`);
+	assert.ok(goal > -0.1 && goal < 0, `follow: three seconds at 500 px/s is just under one home, still in the approach (${goal.toFixed(3)})`);
+	ok(`scroll: ${perHome.toFixed(2)} s per home at a normal rate, ${seconds.toFixed(0)} s for a 22-home hood`);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -266,7 +461,7 @@ const ok = (label) => console.log(`ok   ${label}`);
 	let seconds = 0;
 	let previous = p;
 	let largest = 0;
-	while (p !== goal && seconds < 30) {
+	while (p !== goal && seconds < 40) {
 		p = propagate(p, goal, dt);
 		if (Math.abs(goal - p) < JOURNEY_SETTLE) p = goal;
 		largest = Math.max(largest, Math.abs(p - previous));
@@ -281,7 +476,7 @@ const ok = (label) => console.log(`ok   ${label}`);
 	// Reversing at the same rate: the target moves back, the camera follows back.
 	let forward = 0;
 	for (let i = 0; i < 120; i += 1) forward = propagate(forward, 2, dt);
-	assert.ok(forward > 1.5, "reverse: forward first");
+	assert.ok(forward > 0.5, "reverse: forward first");
 	let back = forward;
 	for (let i = 0; i < 120; i += 1) back = propagate(back, 0, dt);
 	assert.ok(back < forward, "reverse: reversing the target reverses the travel");
@@ -307,4 +502,4 @@ const ok = (label) => console.log(`ok   ${label}`);
 	ok("smoothstep and clamping: the journey cannot leave its own path");
 }
 
-console.log("\n22 journey checks passed");
+console.log(`\n${assertions} journey assertions passed (the original 22 check groups kept, plus the geographic tour, the direct flight and the heading)`);

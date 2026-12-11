@@ -1,0 +1,392 @@
+{
+ "lab": {
+  "base": "http://localhost:4341",
+  "browser": "145.0.7632.6",
+  "viewport": [
+   1440,
+   900
+  ],
+  "date": "2026-12-10T23:54:36.119Z"
+ },
+ "hood": "aldea zama",
+ "rows": [
+  "urbano",
+  "the-curve",
+  "talulah",
+  "santos",
+  "muwan",
+  "mona-vie",
+  "mareah",
+  "mar-y-miel",
+  "magnolia",
+  "itza-selva-2",
+  "hermitage-keej-tulum",
+  "distrito-arte",
+  "dejavu",
+  "cheen-luum",
+  "chaanha-2",
+  "casa-libre-airena",
+  "casa-chichil",
+  "calakmul",
+  "bodhi",
+  "baktun",
+  "ardeh",
+  "adhonai"
+ ],
+ "tour": [
+  {
+   "slug": "the-curve",
+   "lng": -87.4607556,
+   "lat": 20.1987242,
+   "name": "The Curve",
+   "price": "$102,385"
+  },
+  {
+   "slug": "casa-chichil",
+   "lng": -87.4585252,
+   "lat": 20.1983293,
+   "name": "Casa Chichil",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "hermitage-keej-tulum",
+   "lng": -87.4582046,
+   "lat": 20.1990748,
+   "name": "Hermitage Keej Tulum",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "baktun",
+   "lng": -87.4598217,
+   "lat": 20.2024504,
+   "name": "Baktun",
+   "price": "$290,698"
+  },
+  {
+   "slug": "distrito-arte",
+   "lng": -87.4603495,
+   "lat": 20.203984,
+   "name": "Distrito Arte",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "casa-libre-airena",
+   "lng": -87.4575334,
+   "lat": 20.2036124,
+   "name": "Casa Libre Airena",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "santos",
+   "lng": -87.45637529999999,
+   "lat": 20.2043831,
+   "name": "Santos",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "cheen-luum",
+   "lng": -87.4536225,
+   "lat": 20.2030476,
+   "name": "Cheen Luum",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "mar-y-miel",
+   "lng": -87.4526963,
+   "lat": 20.2002629,
+   "name": "Mar y Miel",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "dejavu",
+   "lng": -87.4539724,
+   "lat": 20.1999609,
+   "name": "DejaVu",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "muwan",
+   "lng": -87.4601411,
+   "lat": 20.1937468,
+   "name": "Muwan",
+   "price": "$145,981"
+  },
+  {
+   "slug": "mareah",
+   "lng": -87.464409,
+   "lat": 20.195415,
+   "name": "Mareah",
+   "price": "$217,341"
+  },
+  {
+   "slug": "itza-selva-2",
+   "lng": -87.4643129,
+   "lat": 20.1989981,
+   "name": "Itza Selva 2",
+   "price": "$265,000"
+  },
+  {
+   "slug": "ardeh",
+   "lng": -87.4634688,
+   "lat": 20.2010537,
+   "name": "Ardeh",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "adhonai",
+   "lng": -87.477369,
+   "lat": 20.1921802,
+   "name": "Adhonai",
+   "price": "$238,878"
+  },
+  {
+   "slug": "magnolia",
+   "lng": -87.4779226,
+   "lat": 20.1929216,
+   "name": "Magnolia",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "bodhi",
+   "lng": -87.4736212,
+   "lat": 20.1882961,
+   "name": "Bodhi",
+   "price": "$258,342"
+  }
+ ],
+ "checks": [
+  {
+   "slug": "itza-selva-2",
+   "row": 10,
+   "tour": 12,
+   "direct": 251,
+   "path": 265,
+   "ratio": 1.056,
+   "samples": 6,
+   "largest": 107,
+   "pins": [
+    "itza-selva-2"
+   ],
+   "rise": {
+    "from": 0.02,
+    "to": 1
+   },
+   "bearing": {
+    "from": 0,
+    "to": -113.01180834423126,
+    "turn": 113
+   },
+   "end": {
+    "center": [
+     -87.4643129,
+     20.1989981
+    ],
+    "bearing": -113.01180834423126,
+    "zoom": 16.4,
+    "pitch": 56,
+    "progress": 12,
+    "dev": "itza-selva-2",
+    "row": "itza-selva-2",
+    "name": "Itza Selva 2",
+    "reading": true,
+    "pins": [
+     "itza-selva-2"
+    ],
+    "url": "?city=tulum&hood=aldea+zama&dev=itza-selva-2"
+   }
+  },
+  {
+   "slug": "adhonai",
+   "row": 22,
+   "tour": 14,
+   "direct": 1559,
+   "path": 1656,
+   "ratio": 1.062,
+   "samples": 8,
+   "largest": 352,
+   "pins": [
+    "adhonai"
+   ],
+   "rise": {
+    "from": 0.02,
+    "to": 1
+   },
+   "bearing": {
+    "from": -113.01180834423126,
+    "to": -151.7083432040248,
+    "turn": 38.7
+   },
+   "end": {
+    "center": [
+     -87.477369,
+     20.1921802
+    ],
+    "bearing": -151.7083432040248,
+    "zoom": 16.4,
+    "pitch": 56,
+    "progress": 14,
+    "dev": "adhonai",
+    "row": "adhonai",
+    "name": "Adhonai",
+    "reading": true,
+    "pins": [
+     "adhonai"
+    ],
+    "url": "?city=tulum&hood=aldea+zama&dev=adhonai"
+   }
+  }
+ ],
+ "oldWalk": 8289,
+ "unmapped": {
+  "slug": "urbano",
+  "before": {
+   "center": [
+    -87.477369,
+    20.1921802
+   ],
+   "bearing": -151.7083432040248,
+   "zoom": 16.4,
+   "pitch": 56,
+   "progress": 14,
+   "dev": "adhonai",
+   "row": "adhonai",
+   "name": "Adhonai",
+   "reading": true,
+   "pins": [
+    "adhonai"
+   ],
+   "url": "?city=tulum&hood=aldea+zama&dev=adhonai"
+  },
+  "after": {
+   "center": [
+    -87.477369,
+    20.1921802
+   ],
+   "bearing": -151.7083432040248,
+   "zoom": 16.4,
+   "pitch": 56,
+   "progress": 14,
+   "dev": "urbano",
+   "row": "urbano",
+   "name": "Urbano",
+   "reading": true,
+   "pins": [
+    "adhonai"
+   ],
+   "url": "?city=tulum&hood=aldea+zama&dev=urbano"
+  }
+ },
+ "flights": [
+  {
+   "slug": "itza-selva-2",
+   "clicked": 1796946860726,
+   "landed": 1796946863111,
+   "samples": 6
+  },
+  {
+   "slug": "adhonai",
+   "clicked": 1796946864886,
+   "landed": 1796946869138,
+   "samples": 8
+  }
+ ],
+ "sheet": [
+  {
+   "at": 17.88,
+   "progress": 12,
+   "bearing": -113.01,
+   "pins": [
+    {
+     "slug": "itza-selva-2",
+     "active": true,
+     "scale": 1
+    }
+   ]
+  },
+  {
+   "at": 18.48,
+   "progress": 12,
+   "bearing": -113.01,
+   "pins": [
+    {
+     "slug": "itza-selva-2",
+     "active": true,
+     "scale": 1
+    }
+   ]
+  },
+  {
+   "at": 19.18,
+   "progress": 14,
+   "bearing": -113.01,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.02
+    }
+   ]
+  },
+  {
+   "at": 19.82,
+   "progress": 14,
+   "bearing": -97.21,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.02
+    }
+   ]
+  },
+  {
+   "at": 20.53,
+   "progress": 14,
+   "bearing": -112.23,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.027
+    }
+   ]
+  },
+  {
+   "at": 21.07,
+   "progress": 14,
+   "bearing": -128.55,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.505
+    }
+   ]
+  },
+  {
+   "at": 21.62,
+   "progress": 14,
+   "bearing": -138.65,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.938
+    }
+   ]
+  },
+  {
+   "at": 22.06,
+   "progress": 14,
+   "bearing": -149.31,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 1
+    }
+   ]
+  }
+ ],
+ "video": "click-flight.webm"
+}
