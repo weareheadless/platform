@@ -1,6 +1,6 @@
 {
 	"base": "/atlas-map/",
-	"hash": "bbc7fe3cb5c4",
+	"hash": "08185791824d",
 	"files": {
 		"maplibre-atlas.js": {
 			"size": 1067111,
@@ -30,6 +30,11 @@
 		"roads.pmtiles": {
 			"size": 6665324,
 			"sha256": "94895683f56cfc1a3738bac9e89426b61cc8be3410cec4d4596c9360bcb7625f",
+			"contentType": "application/octet-stream"
+		},
+		"roofmesh.bin": {
+			"size": 13069166,
+			"sha256": "f2498d2307fae4bf65c924cf7ec773b8e458af4b63c31e8a4ebd6306bd002f83",
 			"contentType": "application/octet-stream"
 		},
 		"glyphs/costa-mono/0-255.pbf": {
