@@ -13,6 +13,7 @@ import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
 import { WALK_MAX_PITCH } from "./journey";
+import { REGION_VIEW } from "./region";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -1559,6 +1560,21 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		}
 	} catch {
 		descentView = null;
+	}
+	// The region's own city link is a real link, so a click can beat the fragment controller
+	// on a cold load - the browser then loads the city page directly and the descent would be
+	// skipped. The referrer names the region, so this is still the same arrival: start at the
+	// coast's view and fly in. A shared city link, a reload or a typed URL has no such
+	// referrer and still opens at its destination.
+	if (!descentView && !reduced && root.closest("[data-workspace]")) {
+		try {
+			const from = new URL(document.referrer);
+			if (from.origin === window.location.origin && /\/explore$/.test(from.pathname) && !from.searchParams.get("city")) {
+				descentView = { center: REGION_VIEW.center, zoom: REGION_VIEW.zoom, pitch: 0 };
+			}
+		} catch {
+			// no referrer: a direct visit, which opens at its destination
+		}
 	}
 	let pendingDescent = Boolean(descentView) && !reduced;
 	let descentRunning = false;
