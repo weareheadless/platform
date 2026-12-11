@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { rateFindingAction, writeFindingAction, writeTopicAction } from "@/app/c/[customerId]/site/[siteId]/feed-actions";
 import { AdvancedToggle } from "@/components/advanced-toggle";
-import { DecisionHero, decisionTarget } from "@/components/decision-hero";
+import { DecisionAction, DecisionHero, EntryExpansion } from "@/components/decision-hero";
 import { DecisionQueue } from "@/components/decision-queue";
 import { Icon } from "@/components/icon";
 import { PulseBar } from "@/components/pulse-bar";
@@ -272,59 +272,36 @@ const EMPTY: Record<FeedFilter, string> = {
 };
 
 /**
- * The output strip. A dashboard shows what the machine made, as itself: a social post keeps
- * its picture, a newsletter reads like an email, an article keeps its opening. Three things,
- * not a second feed.
+ * The output strip: one item as itself — the whole picture, centred in its own frame, words
+ * underneath — then the next two as thumbnails. Nothing is cropped, nothing is written over.
  */
-function ShowcaseCard({ item, base, wide }: { item: Item; base: string; wide?: boolean }) {
+function ShowcaseCard({ item, base }: { item: Item; base: string }) {
   const published = item.state === "published";
   const href = item.kind === "newsletter" ? item.actionUrl : item.linkUrl;
   const label = item.kind === "newsletter" ? "Open in HubSpot" : item.kind === "article" ? "Read it" : "See it";
   const excerpt = (item.body ?? "").trim().replace(/\s+/g, " ").slice(0, 220);
-  if (item.kind === "newsletter") {
-    return (
-      <article className="showcase showcase-mail">
-        <header className="showcase-mail-head">
-          <span className="showcase-kicker">Newsletter</span>
-          <span className="showcase-date">{published ? dayLabel(item.happenedAt) : "Draft"}</span>
-        </header>
-        <h3>{item.title ?? "Untitled newsletter"}</h3>
-        <p className="showcase-mail-line">
-          Written and laid out in HubSpot. Open it, read it properly, then send it to your subscribers.
-        </p>
-        <div className="showcase-mail-foot">
-          {href ? <a className="btn btn-small" href={href} target="_blank" rel="noreferrer">{label}<span className="btn-arrow"><Icon name="arrow" size={12} /></span></a> : null}
-          <Link className="quiet-link" href={`${base}/content?view=${published ? "published" : "waiting"}&lane=newsletter`}>All newsletters ↗</Link>
-        </div>
-      </article>
-    );
-  }
-  const inner = (
-    <>
-      {item.mediaUrl ? (
-        <>
+  const title = item.title ?? laneName(item.laneId);
+  return (
+    <details className={`showcase${item.mediaUrl ? " has-media" : ""}`}>
+      <summary aria-label={`${title} — open what went out`}>
+        {item.mediaUrl ? <span className="post-media">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={item.mediaUrl} alt="" loading="lazy" />
-          <span className="showcase-scrim" aria-hidden="true" />
-        </>
-      ) : null}
-      <span className="showcase-body">
-        <span className="showcase-kicker">{laneName(item.laneId)} · {published ? "Published" : "Ready"}</span>
-        <strong>{item.title ?? laneName(item.laneId)}</strong>
-        {!item.mediaUrl && excerpt ? <span className="showcase-excerpt">{excerpt}</span> : null}
-        <span className="showcase-open">{href ? label : "Open in Posts"} <span aria-hidden="true">↗</span></span>
-      </span>
-    </>
-  );
-  return (
-    <Link
-      className={`showcase ${item.mediaUrl ? "showcase-picture" : "showcase-type"}${wide ? " showcase-wide" : ""}`}
-      href={href ?? `${base}/content?view=${published ? "published" : "next"}`}
-      target={href ? "_blank" : undefined}
-      rel={href ? "noreferrer" : undefined}
-    >
-      {inner}
-    </Link>
+        </span> : null}
+        <span className="showcase-meta">
+          <span className="showcase-kicker">{laneName(item.laneId)} · {published ? "Published" : "Ready"}</span>
+          <strong>{title}</strong>
+          {!item.mediaUrl && excerpt ? <span className="showcase-excerpt">{excerpt}</span> : null}
+        </span>
+        <span className="showcase-open" aria-hidden="true">+</span>
+      </summary>
+      <div className="showcase-body">
+        {item.body ? <p>{excerpt}</p> : null}
+        <p className="showcase-date">{published ? dayLabel(item.happenedAt) : "Draft"}</p>
+        {href ? <a className="quiet-link" href={href} target="_blank" rel="noreferrer">{label} ↗</a> : null}
+        <Link className="quiet-link" href={`${base}/content?view=${published ? "published" : "waiting"}&lane=${item.laneId}`}>All {laneName(item.laneId).toLowerCase()}s ↗</Link>
+      </div>
+    </details>
   );
 }
 
@@ -340,10 +317,11 @@ function ResearchWidget({ entry, href }: { entry: FeedEntry; href: string }) {
   const query = preview.kind === "research" ? preview.query : undefined;
   const sources = preview.kind === "research" ? (preview.sources ?? []).slice(0, 3) : [];
   return (
-    <section className="today-widget today-widget-research" aria-labelledby="today-research-title">
-      <h2 id="today-research-title">Research</h2>
+    <div className="today-widget today-widget-research">
+      <header className="today-panel-head"><h2 id="today-research-title">Research</h2><Link href={href}>All research ↗</Link></header>
       <p className="widget-theme">{entry.title}</p>
       {entry.why ? <p className="widget-why">{entry.why}</p> : null}
+      {preview.kind === "research" && preview.lines ? <p className="widget-summary">{preview.lines}</p> : null}
       {query || sources.length ? (
         <details className="widget-details">
           <summary>What it was read from</summary>
@@ -367,34 +345,27 @@ function ResearchWidget({ entry, href }: { entry: FeedEntry; href: string }) {
           </div>
         </details>
       ) : null}
-      <Link className="widget-link" href={href}>
-        Open research <span aria-hidden="true">↗</span>
-      </Link>
-    </section>
+    </div>
   );
 }
 
 /** One line of history: what happened, why, when, and where it leads. */
 function ActivityRow({ entry, base }: { entry: FeedEntry; base: string }) {
-  const target = decisionTarget(entry, base);
   return (
     <li>
-      <Link
-        className="activity-row"
-        href={target.href}
-        target={target.external ? "_blank" : undefined}
-        rel={target.external ? "noreferrer" : undefined}
-      >
-        <span className="activity-icon" aria-hidden="true">
-          <Icon name={entryIcon(entry)} size={15} />
-        </span>
-        <span className="activity-main">
-          <span className="activity-title">{entry.title}</span>
-          {entry.why ? <span className="activity-why">{entry.why}</span> : null}
-        </span>
-        <span className="activity-when">{entry.at ? dayLabel(entry.at) : ""}</span>
-        <span className="activity-chevron" aria-hidden="true">›</span>
-      </Link>
+      <details className="activity-row">
+        <summary aria-label={`${entry.title} — expand activity`}>
+          <span className="activity-main">
+            <span className="activity-title">{entry.title}</span>
+            {entry.why ? <span className="activity-why">{entry.why}</span> : null}
+          </span>
+          <span className="activity-when">{entry.at ? dayLabel(entry.at) : ""}</span>
+          <span className="activity-chevron" aria-hidden="true">+</span>
+        </summary>
+        <div className="activity-detail">
+          <EntryExpansion entry={entry} base={base} />
+        </div>
+      </details>
     </li>
   );
 }
@@ -452,7 +423,7 @@ export function FeedView({
     .filter((item) => item.state === "published")
     .sort((a, b) => Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl)));
   const hero = filter === "all" ? pinned[0] : undefined;
-  const queue = filter === "all" ? pinned.slice(1, 3) : [];
+  const queue = filter === "all" ? pinned.slice(1, 4) : [];
   // The newest finding stands in the rail, and its own tab is one click away. In the history list
   // it buried everything else — 26 of them read as a single line of research and no activity.
   const research = filter === "all" ? stream.find((entry) => entry.source === "research") : undefined;
@@ -460,13 +431,14 @@ export function FeedView({
 
   return (
     <>
-      <header className="head today-heading">
-        <h1>Today</h1>
-        <p className="meta today-status">
-          {needsCount ? `${needsCount} ${needsCount === 1 ? "thing needs" : "things need"} you` : "Nothing needs you"}
-          {total > needsCount ? ` · ${total - needsCount} ${total - needsCount === 1 ? "update" : "updates"}` : ""}
-        </p>
-      </header>
+      <div className="today-topline">
+        <header className="head today-heading">
+          <h1>Today</h1>
+          <p className="meta today-status">
+            {needsCount ? `${needsCount} ${needsCount === 1 ? "thing needs" : "things need"} you` : "Nothing needs you"}
+            {total > needsCount ? ` · ${total - needsCount} ${total - needsCount === 1 ? "update" : "updates"}` : ""}
+          </p>
+        </header>
 
       {/* The parts of the feed are reachable by clicking, not only by knowing the URL: research
           in particular is a surface the owner is meant to read and answer. */}
@@ -485,6 +457,7 @@ export function FeedView({
           );
         })}
       </nav>
+      </div>
 
       {crawlseoError ? (
         <p className="heads-up">We couldn&apos;t load your website ideas just now. Try again in a minute.</p>
@@ -522,79 +495,44 @@ export function FeedView({
 
       {filter === "all" ? (
         <>
-          <div className="today-workspace">
-            <div className="today-decisions">
+          <div className="today-bento">
+            <section className="today-panel today-hero-panel" aria-label="One decision">
               {hero ? (
-                <DecisionHero entry={hero} base={base} />
-              ) : (
-                <section className="today-clear">
-                  <h2>Nothing waiting on you.</h2>
-                  <p>The next decision appears here.</p>
-                  <Link href={`${base}/seo`}>Review SEO recommendations ↗</Link>
-                </section>
-              )}
-
+                <>
+                  <DecisionHero entry={hero} base={base} />
+                  <div className="decision-hero-foot"><DecisionAction entry={hero} base={base} /></div>
+                </>
+              ) : <div className="today-clear"><h2>Nothing waiting on you.</h2><p>The next decision appears here.</p><Link href={`${base}/seo`}>Review SEO recommendations ↗</Link></div>}
+            </section>
+            <section className="today-panel today-numbers" aria-labelledby="today-glance-title">
+              <h2 id="today-glance-title">At a glance</h2>
+              <PulseBar base={base} open={open} ready={ready} clicks={pulse ? pulse.clicks : null} sessions={pulse ? pulse.sessions : null} published={publishedTotal} />
+              <p className="today-numbers-note">Google Search and Analytics · last 28 days</p>
+            </section>
+            <section className="today-panel today-queue-panel" aria-labelledby="today-queue-title">
+              <h2 id="today-queue-title">Waiting on you</h2>
               <DecisionQueue entries={queue} total={pinned.length} shown={1 + queue.length} base={base} />
-            </div>
-
-            <aside className="today-widgets" aria-label="Numbers and research">
-              <section className="today-widget today-widget-numbers" aria-labelledby="today-glance-title">
-                <h2 id="today-glance-title">At a glance</h2>
-                <PulseBar
-                  base={base}
-                  open={open}
-                  ready={ready}
-                  clicks={pulse ? pulse.clicks : null}
-                  sessions={pulse ? pulse.sessions : null}
-                  published={publishedTotal}
-                />
-              </section>
-
-              {research ? <ResearchWidget entry={research} href={`${basePath}?filter=research`} /> : null}
-            </aside>
-          </div>
-
-          {publishedItems.length ? (
-            <section className="showcase-block" aria-labelledby="showcase-published">
-              <header className="block-head showcase-head">
-                <h2 id="showcase-published">Went out</h2>
-                <Link href={`${base}/content?view=published`}>All posts ↗</Link>
-              </header>
-              <div className="showcase-grid">
-                {publishedItems.slice(0, 3).map((item, index) => (
-                  <ShowcaseCard key={item.id} item={item} base={base} wide={index === 0 && Boolean(item.mediaUrl)} />
-                ))}
+            </section>
+            <section className="today-panel today-went-out" aria-labelledby="showcase-published">
+              <header className="today-panel-head"><h2 id="showcase-published">Went out</h2><Link href={`${base}/content?view=published`}>All posts ↗</Link></header>
+              {publishedItems.length ? <div className="showcase-grid">{publishedItems.slice(0, 3).map((item) => <ShowcaseCard key={item.id} item={item} base={base} />)}</div> : <p className="today-quiet">Nothing has gone out yet.</p>}
+            </section>
+            <section className="today-panel today-activity-panel" aria-labelledby="activity-title">
+              <header className="today-panel-head"><h2 id="activity-title">Activity</h2></header>
+              {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
+              <div className="today-folds">
+                <details className="fold-panel"><summary>Your topics</summary><Matters panel={matters} /></details>
+                <details className="fold-panel"><summary>Technical details</summary>
+                  {advanced && briefsSkipped ? <p className="today-quiet">Advanced: {briefsSkipped} more {briefsSkipped === 1 ? "idea was" : "ideas were"} not briefed this load; their queries are not shown.</p> : null}
+                  <AdvancedToggle initial={advanced} />
+                </details>
               </div>
             </section>
-          ) : null}
-
-          {activity.length ? (
-            <section className="activity-block" aria-labelledby="activity-title">
-              <header className="block-head showcase-head">
-                <h2 id="activity-title">Activity</h2>
-                <Link href={`${basePath}?filter=all`}>See all ↗</Link>
-              </header>
-              <ul className="activity-list">
-                {activity.map((entry) => (
-                  <ActivityRow key={entry.id} entry={entry} base={base} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}
-
-          <Matters panel={matters} />
-
-          {advanced && briefsSkipped ? (
-            <p className="note">
-              Advanced: {briefsSkipped} more {briefsSkipped === 1 ? "idea was" : "ideas were"} not briefed this load; their queries are not shown.
-            </p>
-          ) : null}
-
-          <div className="feed-foot">
-            <AdvancedToggle initial={advanced} />
+            <div className="today-panel today-research-panel">
+              {research ? <ResearchWidget entry={research} href={`${basePath}?filter=research`} /> : <><header className="today-panel-head"><h2>Research</h2><Link href={`${basePath}?filter=research`}>All research ↗</Link></header><p className="today-quiet">No research has come in yet.</p></>}
+            </div>
           </div>
+          {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}
         </>
       ) : (
         <>

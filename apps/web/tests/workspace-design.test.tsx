@@ -67,11 +67,66 @@ describe("owner workspace design", () => {
     expect(html.match(/class="decision-hero"/g)).toHaveLength(1);
     expect(html).toContain("pulse-bar");
   });
-  it("keeps four decisions to a hero and two rows", () => {
+  it("keeps four decisions to a hero and three rows, and names the rest", () => {
     const more = ["b", "c", "d"].map((id) => ({ ...decision, id, title: `Decision ${id}` }));
     const html = renderToStaticMarkup(feed([decision, ...more]));
-    expect(html.match(/class="decision-row"/g)).toHaveLength(2);
-    expect(html).toContain("See all 4 waiting");
+    expect(html.match(/class="decision-row"/g)).toHaveLength(3);
+    const extra = ["e", "f"].map((id) => ({ ...decision, id, title: `Decision ${id}` }));
+    const crowded = renderToStaticMarkup(feed([decision, ...more, ...extra]));
+    expect(crowded.match(/class="decision-row"/g)).toHaveLength(3);
+    expect(crowded).toContain("All 6 waiting");
+  });
+  it("uses in-place details for decisions and activity, with actions outside summaries", () => {
+    const next = { ...decision, id: "second", title: "A second decision", why: "A separate reason.", what: "Check the wording." };
+    const html = renderToStaticMarkup(<FeedView customerId="fixture-account" siteId="fixture-site"
+      basePath="/c/fixture-account/feed" filter="all" pinned={[decision, next]}
+      stream={[activity]} needsCount={2} matters={{ matters: [], ignored: [] }} advanced={false}
+      researchNotConfigured={false} crawlseoError={null} briefsSkipped={0} items={[]} publishedTotal={0} board={null} pulse={null} />);
+    expect(html.match(/<details class="decision-hero"/g)).toHaveLength(1);
+    expect(html.match(/<details class="decision-row"/g)).toHaveLength(1);
+    const hero = html.slice(html.indexOf('<details class="decision-hero"'), html.indexOf("</details>"));
+    expect(hero).toContain("<summary>");
+    expect(hero).toContain("entry-expansion");
+    // The action is not inside the summary (a click opens the body, it does not navigate), and it
+    // sits on the panel floor outside the details so the decision can still be taken at rest.
+    expect(hero).not.toContain("Review changes");
+    const heroPanel = html.slice(html.indexOf('aria-label="One decision"'), html.indexOf("</section>", html.indexOf('aria-label="One decision"')));
+    expect(heroPanel.indexOf("Review changes")).toBeGreaterThan(heroPanel.indexOf("</details>"));
+    expect(html).toContain('<details class="activity-row">');
+    const summary = hero.slice(hero.indexOf("<summary>"), hero.indexOf("</summary>"));
+    expect(summary).not.toContain('href="/review"');
+  });
+  it("keeps the expanded body in server markup, frames post media, and retains all four number links", () => {
+    const finding: FeedEntry = {
+      ...decision, id: "research-evidence", source: "research", needsYou: false,
+      title: "Research theme", why: "A concern · 3 sources.",
+      preview: { kind: "research", title: "Research theme", lines: "A three-line summary is available as content.", query: "delivery",
+        sources: [{ title: "Read source", url: "https://example.test/" + "long-path-".repeat(10), provider: "web_search" }] },
+      actions: [], advanced: [],
+    };
+    const post = {
+      id: "published-post", customerId: "fixture-account", customerName: null, laneId: "social", kind: "social", state: "published",
+      title: "Published picture", body: "Post body", mediaUrl: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%3E%3C/svg%3E",
+      mediaKind: "image", linkUrl: null, linkStatus: null, linkLocation: null, actionUrl: null, reason: null,
+      channel: null, locale: null, happenedAt: null, notes: [],
+    };
+    const html = renderToStaticMarkup(<FeedView customerId="fixture-account" siteId="fixture-site"
+      basePath="/c/fixture-account/feed" filter="all" pinned={[decision]} stream={[finding, activity]}
+      needsCount={1} matters={{ matters: [], ignored: [] }} advanced={false} researchNotConfigured={false}
+      crawlseoError={null} briefsSkipped={0} items={[post]} publishedTotal={1}
+      board={{ total: 1, ready: 1, byStatus: { detected: 1 }, byClass: {}, byType: {} }}
+      pulse={{ clicks: 1, impressions: 10, sessions: 2, observed: null }} />);
+    expect(html.match(/class="pulse-item"/g)).toHaveLength(4);
+    expect(html).toContain('aria-label="This week in numbers"');
+    expect(html).toContain('class="post-media"');
+    expect(html).not.toContain("showcase-scrim");
+    expect(html).toContain('<details class="showcase');
+    expect(html).toContain('href="https://example.test/long-path-');
+    expect(html).toContain('<details class="decision-hero"');
+    expect(html).toContain('<div class="entry-expansion">');
+    expect(html).toContain("A clearer introduction, service details and a direct booking link.");
+    const summary = html.slice(html.indexOf('<details class="showcase'), html.indexOf("</summary>", html.indexOf('<details class="showcase')));
+    expect(summary).not.toContain("<a ");
   });
   it("shows a missing measurement as absent, never as zero", () => {
     const html = renderToStaticMarkup(feed());
@@ -164,8 +219,8 @@ describe("owner workspace design", () => {
       pulse={{ clicks: 128, impressions: 900, sessions: 402, observed: null }} />);
 
     // The rail is a landmark beside the decisions, and its numbers are the four PulseBar doors.
-    expect(html).toContain('class="today-widgets"');
-    expect(html).toContain('aria-label="Numbers and research"');
+    expect(html).toContain("today-numbers");
+    expect(html).toContain('aria-label="This week in numbers"');
     expect(html).toContain("At a glance");
     expect(html).toContain('<b class="pulse-value">5</b>');
     expect(html).toContain('<b class="pulse-value">128</b>');
@@ -185,7 +240,7 @@ describe("owner workspace design", () => {
     // A source without a title is named by its provider, never by an id or a raw slug.
     expect(evidence).toContain("trust pilot");
     expect(html).toContain('href="/c/fixture-account/site/fixture-site?filter=research"');
-    expect(html).toContain("Open research");
+    expect(html).toContain("All research");
 
     // Twenty-six findings used to bury the history; research now belongs to its widget and tab.
     const history = html.slice(html.indexOf('id="activity-title"'));
@@ -242,11 +297,67 @@ describe("owner workspace design", () => {
       preview: { kind: "page-change", after: "Add a section to the Alex Karp record that answers “height”." },
       actions: [{ label: "See the idea", href: "/c/fixture-account/opportunities/op-1", variant: "primary" }],
     };
+    const longDecision: FeedEntry = {
+      ...decision, id: "fixture-long-change", title: "A page change with a deliberately long heading that should wrap without clipping at small widths",
+      why: "Searchers repeatedly ask whether delivery is available throughout the region, and this change puts the exact answer beside the booking action.",
+      what: "This intentionally long next-step sentence checks that the preview remains readable when the decision expands on a narrow screen.",
+      proof: [{ value: "390", label: "impressions", source: "Google · last 28 days" }, { value: "12", label: "clicks", source: "Google · last 28 days" }],
+      preview: { kind: "page-change", before: "Previous short introduction.", after: "A long proposed change with proof that keeps the service area, expected delivery times, booking information, and customer questions together in a single readable page section." },
+    };
+    const queueDecisions = [
+      { ...decision, id: "fixture-queue-1", title: "Confirm the new service area copy." },
+      { ...decision, id: "fixture-queue-2", title: "Approve the delivery details." },
+    ];
+    const researchFixture: FeedEntry = {
+      ...decision, id: "fixture-research-latest", source: "research", needsYou: false,
+      title: "Delivery times are a recurring question", why: "A concern · 3 sources.",
+      preview: { kind: "research", title: "Delivery times are a recurring question", lines: "People want to know when their order will arrive and which areas are covered before they book.", query: "delivery time service area", sources: [
+        { title: "Delivery information", url: "https://research.example/one/" + "very-long-source-path-".repeat(8), provider: "web_search" },
+        { title: "Customer questions", url: "https://reviews.example/two", provider: "review_site" },
+        { title: "Local delivery guide", url: "https://guide.example/three", provider: "web_search" },
+      ] }, actions: [], advanced: [],
+    };
+    const activityFixture = Array.from({ length: 6 }, (_, index) => ({
+      ...activity, id: `fixture-activity-${index}`, title: `Activity item ${index + 1}: delivery and service updates`,
+      why: "The latest change keeps the answer visible and gives the team a clear next step.",
+      what: "Review the updated information.", at: `2026-12-0${index + 1}T12:00:00Z`,
+    }));
+    const wideImage = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240"><rect width="1200" height="240" fill="#192c38"/><circle cx="600" cy="120" r="80" fill="#70eef4"/></svg>');
+    const tallImage = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="1200" viewBox="0 0 240 1200"><rect width="240" height="1200" fill="#332c48"/><circle cx="120" cy="600" r="80" fill="#b9a8ff"/></svg>');
+    const publishedFixture = [
+      { id: "fixture-published-wide", laneId: "social", kind: "social", state: "published", title: "A wide, complete image stays centered in its frame", body: "Published artwork with its full original composition.", mediaUrl: wideImage },
+      { id: "fixture-published-tall", laneId: "social", kind: "social", state: "published", title: "A portrait image is contained rather than cropped", body: "Portrait artwork.", mediaUrl: tallImage },
+      { id: "fixture-published-text", laneId: "articles", kind: "article", state: "published", title: "A text-only published article", body: "A short excerpt for the text-only published entry.", mediaUrl: null },
+    ].map((item) => ({ customerId: "fixture-account", customerName: "Sample studio", mediaKind: "image", linkUrl: null, linkStatus: null, linkLocation: null, actionUrl: null, reason: null, channel: null, locale: "en", happenedAt: "2026-12-07T12:00:00Z", notes: [], ...item }));
+    const desk = renderToStaticMarkup(<div className="shell owner-workspace">
+      {nav}<div className="stage"><main><div className="page"><p className="note">Component fixture · sample data, not a live account</p>
+        <FeedView customerId="fixture-account" siteId="fixture-site" basePath="/c/fixture-account/feed" filter="all"
+          pinned={[longDecision, ...queueDecisions]} stream={[researchFixture, ...activityFixture]} needsCount={3}
+          counts={{ research: 1 }} matters={{ matters: ["Delivery clarity"], ignored: ["Generic claims"] }} advanced={false}
+          researchNotConfigured={false} crawlseoError={null} briefsSkipped={0} items={publishedFixture} publishedTotal={18}
+          board={{ total: 9, ready: 4, byStatus: { detected: 3, accepted: 2 }, byClass: {}, byType: {} }}
+          pulse={{ clicks: 128, impressions: 900, sessions: 402, observed: null }} />
+      </div></main></div>
+    </div>);
     for (const [name, pinned] of [["decisions", [decision]], ["decisions-rich", [rich]], ["empty", []]] as const) {
       const markup = renderToStaticMarkup(<div className="shell owner-workspace">
         {nav}<div className="stage"><main><div className="page"><p className="note">Component fixture · sample data, not a live account</p>{feed([...pinned])}</div></main></div>
       </div>);
       writeFileSync(`${dir}/${name}.html`, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/globals.css"><link rel="stylesheet" href="/workspace-system.css"></head><body>${markup}<script type="module">import {mountEgg} from '/studio-character.js'; mountEgg(document.querySelector('.studio-dock'));</script></body></html>`);
     }
+    writeFileSync(`${dir}/today-v2.html`, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/globals.css"><link rel="stylesheet" href="/workspace-system.css"></head><body>${desk}<script type="module">import {mountEgg} from '/studio-character.js'; mountEgg(document.querySelector('.studio-dock'));</script></body></html>`);
+    // The tabbed views behind the filters share the desk's material; export one so a screenshot
+    // can catch a gradient pill or a cropped picture before it ships.
+    const tabs = renderToStaticMarkup(<div className="shell owner-workspace">
+      {nav}<div className="stage"><main><div className="page"><p className="note">Component fixture · sample data, not a live account</p>
+        <FeedView customerId="fixture-account" siteId="fixture-site" basePath="/c/fixture-account/feed" filter="needs"
+          pinned={[longDecision, ...queueDecisions]} stream={[researchFixture, ...activityFixture]} needsCount={3}
+          counts={{ needs: 3, research: 1 }} matters={{ matters: ["Delivery clarity"], ignored: [] }} advanced={false}
+          researchNotConfigured={false} crawlseoError={null} briefsSkipped={0} items={publishedFixture} publishedTotal={18}
+          board={{ total: 9, ready: 4, byStatus: { detected: 3, accepted: 2 }, byClass: {}, byType: {} }}
+          pulse={{ clicks: 128, impressions: 900, sessions: 402, observed: null }} />
+      </div></main></div>
+    </div>);
+    writeFileSync(`${dir}/today-tabs.html`, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/globals.css"><link rel="stylesheet" href="/workspace-system.css"></head><body>${tabs}</body></html>`);
   });
 });
