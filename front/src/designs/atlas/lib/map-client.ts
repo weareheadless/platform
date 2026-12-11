@@ -7,10 +7,11 @@
  * is up, MapLibre renders on demand: there is no tour, no per-frame overlay and no animation
  * loop, so an idle map costs nothing.
  */
-import { MAP_BASE } from "./map-assets";
+import { MAP_BASE, mapAsset } from "./map-assets";
 import { initPoiOverlay } from "./poi-overlay";
 import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
+import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -1401,6 +1402,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// The baked light's current strength. It is world-fixed and the map's light is not, so the
 	// layer fades out by bearing; the coast block below owns the rule, the api reports it.
 	let shadeValue = BAKED_LIGHT.strength;
+	let roofMeshLayer: any = null;
+	// A custom layer has no `visibility` layout property in this MapLibre build (its style
+	// layer is created with empty paint/layout), so the API's on/off is the layer's own gate.
+	let roofMeshVisible = true;
 	// A city chosen from the regional opening carries the overview's own camera. The live map
 	// starts exactly there (the still and the canvas share one view), then one ease continues
 	// the descent to the city. A direct link has no such attribute and opens at its target.
@@ -1734,6 +1739,24 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				if (!map.hasImage(image)) map.addImage(image, canopyPattern(backgrounds[image]!));
 				if (map.getLayer(layer)) map.setPaintProperty(layer, "fill-pattern", image);
 			}
+			// The mesh sits on top of the existing flat roof-cap boxes. It is a coast-only
+			// custom layer, kept out of the reading-page style and all other map variants.
+			// The same immutable set that supplies the heights archive supplies its tiles.
+			if (!map.getLayer("roofmesh") && map.getLayer("buildings")) {
+				try {
+					roofMeshLayer = createRoofMeshLayer({
+						url: mapAsset("roofmesh.bin"),
+						minzoom: 13,
+						light: COAST_LIGHT,
+						enabled: () => roofMeshVisible,
+					});
+					map.addLayer(roofMeshLayer, map.getLayer("places") ? "places" : undefined);
+				} catch (error) {
+					// A shader that cannot compile must cost the mesh, not the map.
+					console.warn("roofmesh layer failed", error);
+					roofMeshLayer = null;
+				}
+			}
 		}
 
 		if (!pendingDescent) frame();
@@ -1752,6 +1775,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			explorer: Boolean(payload.explorer),
 			camera: () => ({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), center: map.getCenter() }),
 			shade: () => ({ bearing: map.getBearing(), opacity: shadeValue }),
+			roofmesh: roofMeshLayer
+				? {
+						layer: roofMeshLayer,
+						stats: () => roofMeshLayer.getStats(),
+						setVisible: (visible: boolean) => {
+							roofMeshVisible = Boolean(visible);
+							map.triggerRepaint();
+						},
+					}
+				: null,
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
 			moving: () => map.isMoving(),
