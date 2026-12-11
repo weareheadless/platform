@@ -119,6 +119,9 @@ describe("owner workspace design", () => {
       basePath="/c/fixture-account/site/fixture-site" filter="research" pinned={[]}
       stream={[finding]} needsCount={0} matters={{ matters: [], ignored: [] }} advanced={false}
       researchNotConfigured={false} crawlseoError={null} briefsSkipped={0} items={[]} publishedTotal={0} board={null} pulse={null} />);
+    // Research is a place she can get to by clicking, not only by knowing the query string.
+    expect(html).toContain('href="/c/fixture-account/site/fixture-site?filter=research"');
+    expect(html).toContain('aria-current="page"');
     expect(html).toContain("Is this useful to you?");
     expect(html).toContain("Write about this");
     expect(html).toContain("Have a topic or a news story we should write about?");
@@ -127,6 +130,69 @@ describe("owner workspace design", () => {
     expect(html).toContain("delivery playa del carmen");
     // A draft is what the button makes; publishing is a different decision and is not claimed.
     expect(html).toContain("Nothing is published");
+  });
+
+  it("puts the numbers and the newest research in a rail beside the decisions, not in the history list", () => {
+    const finding: FeedEntry = {
+      ...decision,
+      id: "fixture-rail-research",
+      source: "research",
+      needsYou: false,
+      title: "Delivery times worry people",
+      eyebrow: "Research · A concern",
+      why: "A concern · 3 sources.",
+      what: null,
+      preview: {
+        kind: "research",
+        title: "Delivery times worry people",
+        lines: "Several people asked how long delivery takes.",
+        query: "delivery playa del carmen",
+        sources: [
+          { title: "How long is delivery?", url: "https://reddit.example/1", provider: "reddit" },
+          { title: null, url: "https://reviews.example/2", provider: "trust_pilot" },
+        ],
+      },
+      actions: [],
+      advanced: [],
+    };
+    const html = renderToStaticMarkup(<FeedView customerId="fixture-account" siteId="fixture-site"
+      basePath="/c/fixture-account/site/fixture-site" filter="all" pinned={[decision]}
+      stream={[finding, activity]} needsCount={1} counts={{ needs: 1, research: 26 }}
+      matters={{ matters: [], ignored: [] }} advanced={false}
+      researchNotConfigured={false} crawlseoError={null} briefsSkipped={0} items={[]} publishedTotal={12}
+      board={{ total: 9, ready: 4, byStatus: { detected: 3, accepted: 2 }, byClass: {}, byType: {} }}
+      pulse={{ clicks: 128, impressions: 900, sessions: 402, observed: null }} />);
+
+    // The rail is a landmark beside the decisions, and its numbers are the four PulseBar doors.
+    expect(html).toContain('class="today-widgets"');
+    expect(html).toContain('aria-label="Numbers and research"');
+    expect(html).toContain("At a glance");
+    expect(html).toContain('<b class="pulse-value">5</b>');
+    expect(html).toContain('<b class="pulse-value">128</b>');
+    expect(html).toContain('<b class="pulse-value">402</b>');
+    expect(html).toContain('<b class="pulse-value">12</b>');
+    expect(html).toContain('href="/c/fixture-account/seo"');
+
+    // The finding: theme and verdict open, the pages it was read from behind a real disclosure.
+    expect(html).toContain("Delivery times worry people");
+    expect(html).toContain("A concern · 3 sources.");
+    const label = html.indexOf("What it was read from");
+    expect(label).toBeGreaterThan(-1);
+    const evidence = html.slice(html.lastIndexOf("<details", label), html.indexOf("</details>", label));
+    expect(evidence).toContain("People search: “delivery playa del carmen”");
+    expect(evidence).toContain("https://reddit.example/1");
+    expect(evidence).toContain("How long is delivery?");
+    // A source without a title is named by its provider, never by an id or a raw slug.
+    expect(evidence).toContain("trust pilot");
+    expect(html).toContain('href="/c/fixture-account/site/fixture-site?filter=research"');
+    expect(html).toContain("Open research");
+
+    // Twenty-six findings used to bury the history; research now belongs to its widget and tab.
+    const history = html.slice(html.indexOf('id="activity-title"'));
+    const historySection = history.slice(0, history.indexOf("</section>"));
+    expect(historySection).toContain("The contact page was updated.");
+    expect(historySection).not.toContain("Delivery times worry people");
+    expect(html.match(/Delivery times worry people/g)).toHaveLength(1);
   });
 
   it("renders the front-site character mount without requiring browser APIs on the server", () => {

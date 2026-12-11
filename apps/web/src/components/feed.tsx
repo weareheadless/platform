@@ -103,9 +103,12 @@ function EntryPreview({ entry }: { entry: FeedEntry }) {
           {preview.sources.map((source) => (
             <li key={source.url}>
               <a href={source.url} target="_blank" rel="noreferrer">
-                {source.title ?? source.provider ?? source.url}
+                {source.title ?? (source.provider ? source.provider.replace(/_/g, " ") : source.url)}
               </a>
-              {source.provider ? <span className="feed-source-from">{source.provider.replace(/_/g, " ")}</span> : null}
+              {/* Named once: the provider is the title when there is no title. */}
+              {source.title && source.provider ? (
+                <span className="feed-source-from">{source.provider.replace(/_/g, " ")}</span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -325,6 +328,52 @@ function ShowcaseCard({ item, base, wide }: { item: Item; base: string; wide?: b
   );
 }
 
+/**
+ * The newest finding, folded into the rail beside the decisions.
+ *
+ * Research had a tab and nothing else, so the All view never said the machine had read anything.
+ * The theme and the one line naming what kind of signal it is stay open; the search and the pages
+ * it was read from sit behind a disclosure, because they are evidence to check, not a summary.
+ */
+function ResearchWidget({ entry, href }: { entry: FeedEntry; href: string }) {
+  const preview = entry.preview;
+  const query = preview.kind === "research" ? preview.query : undefined;
+  const sources = preview.kind === "research" ? (preview.sources ?? []).slice(0, 3) : [];
+  return (
+    <section className="today-widget today-widget-research" aria-labelledby="today-research-title">
+      <h2 id="today-research-title">Research</h2>
+      <p className="widget-theme">{entry.title}</p>
+      {entry.why ? <p className="widget-why">{entry.why}</p> : null}
+      {query || sources.length ? (
+        <details className="widget-details">
+          <summary>What it was read from</summary>
+          <div className="widget-read">
+            {query ? <p className="widget-query">People search: “{query}”</p> : null}
+            {sources.length ? (
+              <ul className="widget-sources">
+                {sources.map((source) => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noreferrer">
+                      {source.title ?? (source.provider ? source.provider.replace(/_/g, " ") : source.url)}
+                      {/* The provider is only named when the title does not already say it. */}
+                      {source.title && source.provider ? (
+                        <span className="widget-source-from">{source.provider.replace(/_/g, " ")}</span>
+                      ) : null}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
+      <Link className="widget-link" href={href}>
+        Open research <span aria-hidden="true">↗</span>
+      </Link>
+    </section>
+  );
+}
+
 /** One line of history: what happened, why, when, and where it leads. */
 function ActivityRow({ entry, base }: { entry: FeedEntry; base: string }) {
   const target = decisionTarget(entry, base);
@@ -404,7 +453,10 @@ export function FeedView({
     .sort((a, b) => Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl)));
   const hero = filter === "all" ? pinned[0] : undefined;
   const queue = filter === "all" ? pinned.slice(1, 3) : [];
-  const activity = filter === "all" ? stream.slice(0, 6) : [];
+  // The newest finding stands in the rail, and its own tab is one click away. In the history list
+  // it buried everything else — 26 of them read as a single line of research and no activity.
+  const research = filter === "all" ? stream.find((entry) => entry.source === "research") : undefined;
+  const activity = filter === "all" ? stream.filter((entry) => entry.source !== "research").slice(0, 6) : [];
 
   return (
     <>
@@ -470,26 +522,37 @@ export function FeedView({
 
       {filter === "all" ? (
         <>
-          <PulseBar
-            base={base}
-            open={open}
-            ready={ready}
-            clicks={pulse ? pulse.clicks : null}
-            sessions={pulse ? pulse.sessions : null}
-            published={publishedTotal}
-          />
+          <div className="today-workspace">
+            <div className="today-decisions">
+              {hero ? (
+                <DecisionHero entry={hero} base={base} />
+              ) : (
+                <section className="today-clear">
+                  <h2>Nothing waiting on you.</h2>
+                  <p>The next decision appears here.</p>
+                  <Link href={`${base}/seo`}>Review SEO recommendations ↗</Link>
+                </section>
+              )}
 
-          {hero ? (
-            <DecisionHero entry={hero} base={base} />
-          ) : (
-            <section className="today-clear">
-              <h2>Nothing waiting on you.</h2>
-              <p>The next decision appears here.</p>
-              <Link href={`${base}/seo`}>Review SEO recommendations ↗</Link>
-            </section>
-          )}
+              <DecisionQueue entries={queue} total={pinned.length} shown={1 + queue.length} base={base} />
+            </div>
 
-          <DecisionQueue entries={queue} total={pinned.length} shown={1 + queue.length} base={base} />
+            <aside className="today-widgets" aria-label="Numbers and research">
+              <section className="today-widget today-widget-numbers" aria-labelledby="today-glance-title">
+                <h2 id="today-glance-title">At a glance</h2>
+                <PulseBar
+                  base={base}
+                  open={open}
+                  ready={ready}
+                  clicks={pulse ? pulse.clicks : null}
+                  sessions={pulse ? pulse.sessions : null}
+                  published={publishedTotal}
+                />
+              </section>
+
+              {research ? <ResearchWidget entry={research} href={`${basePath}?filter=research`} /> : null}
+            </aside>
+          </div>
 
           {publishedItems.length ? (
             <section className="showcase-block" aria-labelledby="showcase-published">
