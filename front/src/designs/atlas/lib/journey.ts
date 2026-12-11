@@ -40,6 +40,53 @@ export type JourneyFraming = {
 	home: { zoom: number; pitch: number };
 };
 
+/* ---------------------------------------------------------------------------------------
+ * The tilt band, and why the walk looks across instead of down
+ * ------------------------------------------------------------------------------------- */
+
+/**
+ * MapLibre's `pitch` is the tilt *away from straight down*: 0 is a plan view and 90 looks at the
+ * horizon, so a *higher* number is a less top-down camera. The page's framing (54 mid-leg, 56 at
+ * a home) keeps the horizon above the top of the frame, which is why the walk read as looking
+ * down at a tabletop. These lifts move the band to where the sea and the sky are in shot.
+ *
+ * Measured on this page's own projection (FOV 36.87 deg, focal 1249 px on an 833 px stage):
+ * `horizon = 0.53 - 1.5 / tan(pitch)` as a fraction of the viewport from the top, so the horizon
+ * enters the frame at pitch 70.5 on the desktop and 70.2 on the phone. The chosen band is
+ * 68-78 desktop / 64-74 phone: the horizon sits a fifth to a quarter of the way down the frame
+ * mid-leg (measured 28% of the stage once the trail strip is counted), touches the top edge at a
+ * home, and the roofs still read when the camera rests.
+ *
+ * The lift is applied here rather than in the page's framing so the walk, the click flight and
+ * every suite that reads a pose agree on one number, and a click lands exactly where the walk
+ * rests. The band breathes 8 deg, i.e. 17.6 deg/s at the walk's rate cap: a third more than the
+ * 6 deg it breathed before, not the 22 deg a transit-only lift would cost.
+ */
+export const WALK_HOME_LIFT = 14;
+export const WALK_LEG_LIFT = 28;
+/**
+ * The click flight's mid-arc lift. The arc rises between two home frames; the walk's transit is
+ * the more open frame, so a choice leans out over the town the way the walk does.
+ */
+export const FLIGHT_ARC_LIFT = 8;
+/**
+ * The tilt ceiling the band needs. 85 rather than 78 so a drag can still tilt past the walk's
+ * own band, and far enough that the horizon is never clipped by a gesture.
+ */
+export const WALK_MAX_PITCH = 85;
+/**
+ * Metres the walk's pivot is flown ahead of the point it passes, along its own heading. The
+ * camera looks where it is going instead of where it is; at mid-leg this is the difference
+ * between a pin at the safe-area centre and one low in the frame.
+ *
+ * It follows the leg's breath (zero at every home, largest mid-leg) rather than staying
+ * constant. A constant offset is a frame that lands 150 m past the home a click selected: the
+ * landing pose sends the walk's own centre, so the camera would jump at the handover. Breathing
+ * it keeps the handover exact, and at the walk's pace the drift is the same order as the ground
+ * movement it accompanies, so it reads as leaning into the leg, not as a lurch.
+ */
+export const WALK_LEAD_M = 250;
+
 export type JourneyPose = {
 	center: [number, number];
 	zoom: number;
@@ -429,8 +476,12 @@ export function journeyBearing(path: JourneyPath, p: number): number {
 
 /**
  * The breathing zoom and pitch. At a home the camera is close and steep; halfway between two
- * homes it eases a little wider and flatter, so the next pin has room to appear. `1 + cos` has
- * zero slope at every integer, so the camera's rate of change is continuous through a home.
+ * homes it eases a little wider and opens up, so the next pin has room to appear and the
+ * horizon stays in the frame. `1 + cos` has zero slope at every integer, so the camera's rate of
+ * change is continuous through a home.
+ *
+ * The tilt is the page's framing lifted by the band above; the pivot leads the camera along the
+ * leg by `WALK_LEAD_M`, scaled by the same breath so a home is framed exactly on its own point.
  */
 export function journeyPose(path: JourneyPath, framing: JourneyFraming, p: number): JourneyPose {
 	const center = journeyCenter(path, p);
@@ -438,10 +489,45 @@ export function journeyPose(path: JourneyPath, framing: JourneyFraming, p: numbe
 	const zoom = p < 0
 		? framing.area.zoom + (framing.home.zoom - framing.area.zoom) * breath
 		: framing.area.zoom - 0.06 + (framing.home.zoom - (framing.area.zoom - 0.06)) * breath;
+	const homePitch = framing.home.pitch + WALK_HOME_LIFT;
+	const legPitch = framing.area.pitch - 4 + WALK_LEG_LIFT;
+	// Entering the area keeps the frame the page and the opening film end on; the band is
+	// reached as the walk starts, over the first home of scroll. Anything else snaps the
+	// camera on the first pixel of wheel.
 	const pitch = p < 0
-		? framing.area.pitch + (framing.home.pitch - framing.area.pitch) * breath
-		: framing.area.pitch - 4 + (framing.home.pitch - (framing.area.pitch - 4)) * breath;
-	return { center, zoom, pitch, bearing: journeyBearing(path, p) };
+		? framing.area.pitch + (homePitch - framing.area.pitch) * breath
+		: legPitch + (homePitch - legPitch) * breath;
+	const bearing = journeyBearing(path, p);
+	const lead = WALK_LEAD_M ? Math.min(WALK_LEAD_M, 0.5 * medianLeg(path)) * (1 - breath) : 0;
+	return { center: leadPivot(center, bearing, lead), zoom, pitch, bearing };
+}
+
+/** The tour's median leg, in metres: the bound on how far the pivot may lead. */
+const LEGS = new WeakMap<JourneyPath, number>();
+function medianLeg(path: JourneyPath): number {
+	const cached = LEGS.get(path);
+	if (cached !== undefined) return cached;
+	const lengths: number[] = [];
+	const points = [path.area, ...path.homes];
+	for (let index = 1; index < points.length; index += 1) lengths.push(groundMetres(points[index - 1]!, points[index]!));
+	lengths.sort((a, b) => a - b);
+	const median = lengths.length ? lengths[Math.floor(lengths.length / 2)]! : 0;
+	LEGS.set(path, median);
+	return median;
+}
+
+/**
+ * The pivot led along the heading: the camera looks `metres` further along its leg than the point
+ * it is passing. MapLibre keeps the centre point on the safe area's centre, so this translates
+ * the frame; the horizon does not move, which is why the tilt is the other half of the change.
+ */
+function leadPivot(center: [number, number], bearing: number, metres: number): [number, number] {
+	if (!metres) return center;
+	const rad = (bearing * Math.PI) / 180;
+	const perLng = 111320 * Math.cos((center[1] * Math.PI) / 180);
+	const perLat = 110574;
+	if (Math.abs(perLng) < 1) return center;
+	return [center[0] + (metres * Math.sin(rad)) / perLng, center[1] + (metres * Math.cos(rad)) / perLat];
 }
 
 /* ---------------------------------------------------------------------------------------
@@ -536,7 +622,9 @@ export function planFlight(
 	return {
 		from,
 		to,
-		toFraming: { zoom: framing.home.zoom, pitch: framing.home.pitch },
+		// The same lift the walk rests with, or a click would land 14 deg below the frame the
+		// next scroll step starts from — a jump at the hand-over.
+		toFraming: { zoom: framing.home.zoom, pitch: framing.home.pitch + WALK_HOME_LIFT },
 		control,
 		startBearing,
 		endBearing,
@@ -575,7 +663,7 @@ export function flightPose(flight: JourneyFlight, t: number): JourneyPose {
 	const blend = smoothstep(u);
 	const breath = Math.sin(Math.PI * u);
 	const zoom = flight.from.zoom + (flight.toFraming.zoom - flight.from.zoom) * blend - 0.1 * breath;
-	const pitch = flight.from.pitch + (flight.toFraming.pitch - flight.from.pitch) * blend - 2.5 * breath;
+	const pitch = flight.from.pitch + (flight.toFraming.pitch - flight.from.pitch) * blend + FLIGHT_ARC_LIFT * breath;
 	return { center: [lng, lat], zoom, pitch, bearing };
 }
 

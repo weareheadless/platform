@@ -1,0 +1,140 @@
+{
+  "base": "http://127.0.0.1:4341",
+  "when": "2026-12-11T18:59:09.173Z",
+  "desktop": {
+    "flight": {
+      "slug": "urbano",
+      "arcPitch": 0,
+      "flew": false
+    },
+    "still-home-desktop": {
+      "pitch": 70,
+      "zoom": 16.4,
+      "bearing": 84.38,
+      "progress": 0,
+      "pad": {
+        "top": 76,
+        "bottom": 26,
+        "left": 18,
+        "right": 418
+      },
+      "canvas": {
+        "w": 1440,
+        "h": 833
+      },
+      "maxPitch": 85,
+      "horizon": {
+        "columns": [
+          26,
+          26,
+          26,
+          26,
+          26,
+          26
+        ],
+        "median": 26,
+        "fraction": 0.031
+      }
+    },
+    "still-walk-midleg-desktop": {
+      "pitch": 78,
+      "zoom": 15.74,
+      "bearing": 21.98,
+      "progress": 1.5,
+      "pad": {
+        "top": 76,
+        "bottom": 26,
+        "left": 18,
+        "right": 418
+      },
+      "canvas": {
+        "w": 1440,
+        "h": 833
+      },
+      "maxPitch": 85,
+      "horizon": {
+        "columns": [
+          189,
+          189,
+          189,
+          188,
+          188,
+          188
+        ],
+        "median": 189,
+        "fraction": 0.227
+      }
+    },
+    "cost": {
+      "bandPitch": 78,
+      "atBand": {
+        "counts": [
+          1263,
+          1288,
+          1336
+        ],
+        "drawsMin": 1263,
+        "drawsMax": 1336,
+        "features": 73
+      },
+      "atFiftySix": {
+        "counts": [
+          1300,
+          1460,
+          730
+        ],
+        "drawsMin": 730,
+        "drawsMax": 1460,
+        "features": 208
+      }
+    },
+    "still-preclose-desktop": {
+      "pitch": 71.08,
+      "zoom": 16.31,
+      "bearing": -90.77,
+      "progress": 2.88,
+      "pad": {
+        "top": 76,
+        "bottom": 26,
+        "left": 18,
+        "right": 418
+      },
+      "canvas": {
+        "w": 1440,
+        "h": 833
+      },
+      "maxPitch": 85,
+      "horizon": {
+        "columns": [
+          49,
+          50,
+          50,
+          50,
+          49,
+          50
+        ],
+        "median": 50,
+        "fraction": 0.06
+      }
+    },
+    "idleRenders": 0
+  },
+  "phone": {
+    "midleg": {
+      "pitch": 74,
+      "zoom": 15.44,
+      "canvas": {
+        "w": 390,
+        "h": 520
+      },
+      "maxPitch": 85
+    }
+  },
+  "filmstrip": {
+    "frames": 37,
+    "spanPx": 3000
+  },
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

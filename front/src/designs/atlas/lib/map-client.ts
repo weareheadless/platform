@@ -12,6 +12,7 @@ import { initPoiOverlay } from "./poi-overlay";
 import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
+import { WALK_MAX_PITCH } from "./journey";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -1574,7 +1575,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		touchPitch: true,
 		maxZoom: 17,
 		minZoom: 6,
-		maxPitch: 60,
+		// The walk's own band tops out at 78; the ceiling leaves a drag room to tilt past it.
+		maxPitch: WALK_MAX_PITCH,
 		antialias: false,
 		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) } : {}),
 		center: camera.center,
@@ -1585,6 +1587,29 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		...(phone ? { cooperativeGestures: true } : {}),
 	});
 	performance.mark("atlas:map-created");
+	// The walk holds the camera at 68-78 deg, so the map's data edge is in shot: below it the
+	// sea and the jungle simply stop, in a straight cut across the frame. A sky gradient above
+	// the horizon line turns that boundary into haze. One call, no tiles, and it only paints
+	// where there is no data, so it costs nothing at the zooms that never reach the horizon.
+	if (payload.variant === "coast" && typeof (map as any).setSky === "function") {
+		// `setSky` needs a loaded style; the map is constructed with one, so this waits for it.
+		const applySky = () => {
+			try {
+				(map as any).setSky({
+					"sky-color": "#dde8ee",
+					"horizon-color": COAST.background,
+					"fog-color": "#e2ebe5",
+					"sky-horizon-blend": 0.4,
+					"horizon-fog-blend": 0.7,
+					"atmosphere-blend": 0.5,
+				});
+			} catch (error) {
+				console.warn("[atlas] sky not applied", error);
+			}
+		};
+		if (map.isStyleLoaded()) applySky();
+		else map.once("style.load", applySky);
+	}
 	map.on("dataloading", () => {
 		if (tilesRequestedMarked) return;
 		tilesRequestedMarked = true;

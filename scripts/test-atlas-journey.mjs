@@ -54,6 +54,8 @@ const {
 	journeyPins,
 	journeyPose,
 	journeyRise,
+	WALK_HOME_LIFT,
+	WALK_LEG_LIFT,
 	nearestNeighbourTour,
 	planFlight,
 	propagate,
@@ -200,17 +202,29 @@ const angleBetween = (a, b) => {
 // Zoom and pitch breathe, and are the right values at the two ends
 // ---------------------------------------------------------------------------------------
 {
+	// The tilt band, in the page's own framing plus the walk's lift. MapLibre's pitch is the
+	// tilt away from straight down, so the walk's mid-leg is the *more open* frame and a home
+	// is the steeper one: the band deliberately inverts the old "flatter between homes" rule.
 	const at = journeyPose(path, framing, -1);
 	assert.equal(at.zoom, framing.area.zoom, "framing: the area frame is the area's own zoom");
-	assert.equal(at.pitch, framing.area.pitch, "framing: the area frame is the area's own pitch");
+	assert.equal(at.pitch, framing.area.pitch, "framing: the area frame keeps the pitch the page and the film end on");
 	const home = journeyPose(path, framing, 2);
 	assert.equal(home.zoom, framing.home.zoom, "framing: a home is framed at the home zoom");
-	assert.equal(home.pitch, framing.home.pitch, "framing: a home is framed at the home pitch");
+	assert.equal(home.pitch, framing.home.pitch + WALK_HOME_LIFT, "framing: a home sits on the lifted band");
 	const between = journeyPose(path, framing, 2.5);
+	assert.equal(between.pitch, framing.area.pitch - 4 + WALK_LEG_LIFT, "framing: the mid-leg is the lift's full transit angle");
 	assert.ok(between.zoom < home.zoom, `framing: the midpoint is wider than the home (${between.zoom.toFixed(2)} < ${home.zoom})`);
-	assert.ok(between.pitch < home.pitch, "framing: the midpoint is flatter than the home");
+	assert.ok(between.pitch > home.pitch, "framing: the midpoint opens out past the home frame, not flatter");
+	// The horizon, as a fraction of the viewport from the top: 0.5 - 1.5 / tan(pitch) for this
+	// page's 36.87 deg field of view. Above 1 it is off the top of the frame - the defect.
+	const horizon = (pitch) => 0.5 - 1.5 / Math.tan((pitch * Math.PI) / 180);
+	assert.ok(horizon(between.pitch) > 0.12 && horizon(between.pitch) < 0.3, `framing: the horizon is in the mid-leg frame (${(horizon(between.pitch) * 100).toFixed(0)}% from the top)`);
+	assert.ok(horizon(home.pitch) > -0.06 && horizon(home.pitch) < 0.05, `framing: the horizon touches the top of a home's frame (${(horizon(home.pitch) * 100).toFixed(0)}% from the top)`);
+	// The hand-over: the walk rests exactly where a click flight lands, or the camera jumps.
+	const landed = journeyPose(path, framing, 3);
+	assert.equal(landed.pitch, planFlight(landed, { index: 3, lng: path.homes[2].lng, lat: path.homes[2].lat, bearing: 0 }, framing).toFraming.pitch, "framing: a click lands on the walk's own home pitch");
 	assert.equal(at.bearing, 0, "framing: the area frame itself is north-up, so the area's opening is untouched");
-	ok("framing: wide between homes, close and steep at each one");
+	ok("framing: wide and open between homes, close and steep at each one");
 }
 
 // ---------------------------------------------------------------------------------------
