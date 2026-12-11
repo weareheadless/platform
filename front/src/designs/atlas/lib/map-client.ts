@@ -209,7 +209,36 @@ const roofColor = ["case", ["==", ["get", "roof"], 255], TERRACOTTA.volume, ramp
 const roofFlatColor = ["case", ["==", ["get", "roof"], 255], TERRACOTTA.flat, ramp(["get", "roof"], ROOF_STOPS, ROOF_FLAT_HEX)];
 const wallColor = ramp(["get", "wall"], WALL_STOPS, WALL_HEX);
 
+/**
+ * The roof-detail archive (`roofs.pmtiles`, built by `front/scripts/atlas-roofs/build_roofs.py`).
+ *
+ * Five layers sit on top of the volumes: a parapet ring, a stepped upper volume, a ridge line,
+ * roof gear and the wall openings. Every feature carries its building's own `roof`/`wall` value,
+ * so the detail is the colour of the cap or the wall it belongs to — no new palette.
+ *
+ * Heights. `roofs.pmtiles` stores, per feature, `b` and `t` in centimetres: for the rim, the
+ * step, the ridge and the gear they are relative to the building's wall top `W = max(height, 3)`
+ * as drawn at this zoom, and for the openings they are metres above the building's floor. So a
+ * rim is `wallTopAtZoom + b/100`, which keeps it on the cap at every zoom the workspace scales
+ * through, and a door is 0 → 2.05 m above the ground, which keeps it a door while the massing
+ * grows. Both are written out per stop of the same `RISE` table the volumes use, because `zoom`
+ * may only be the input of a top-level `interpolate`.
+ *
+ * Not on a pitched roof. A building whose roof the mesh draws as sloping planes is built with no
+ * rim, no ridge, no step and no gear (the builder reads that from `roofmesh.bin` itself), so the
+ * two never fight: the mesh owns the roof there, and this archive owns the wall.
+ */
+const RIDGE_HEX = ["#a8a9aa", "#a2a3a4", "#9b9c9d", "#939495", "#8b8c8d", "#828384"];
+const RIDGE_TERRACOTTA = "#a8593a";
+// Roof gear is neutral by kind (the tank, the stair bulkhead, the condenser), openings are one
+// dark warm grey: windows lighter than doors, both far from the stucco they sit in.
+const GEAR_COLOR = ["match", ["get", "kind"], "tinaco", "#c6c5c1", "bulkhead", "#adaba8", "ac", "#8f8d8a", "#adaba8"];
+const OPENING_COLOR = ["match", ["get", "kind"], "window", "#5b564d", "door", "#46423b", "#5b564d"];
+
 const POI_COLORS = ["#d97757", "#b98a5e", "#8a6a9a", "#d9b36a", "#4f8f8a", "#7d8f5a", "#b05a5a", "#8a5a5a", "#6a7f9a", "#5f7f6a", "#7a7a7a", "#9a8a5a"];
+
+/** The five detail layers of `roofs.pmtiles`, in draw order. */
+const ROOF_DETAIL_LAYERS = ["roof-rim", "roof-step", "roof-ridge", "roof-gear", "roof-openings"];
 
 let maplibrePromise: Promise<any> | null = null;
 
@@ -359,6 +388,20 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		["zoom"],
 		...RISE.flatMap(([at, factor]) => [at, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], 0.25]]),
 	];
+	// A roof-detail feature's own heights, both relative to the wall top the volumes draw at this
+	// zoom: `wallTop + b/100 .. wallTop + t/100`. Written per stop for the same reason the cap is.
+	const detailAt = (prop: string) => [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		...RISE.flatMap(([at, factor]) => [at, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], ["/", ["get", prop], 100]]]),
+	];
+	const detailBase = detailAt("b");
+	const detailTop = detailAt("t");
+	// Openings are anchored to the ground, not to the wall top, so a door stays a door while the
+	// massing is exaggerated; these are already metres and take no zoom expression.
+	const groundBase = ["/", ["get", "b"], 100];
+	const groundTop = ["/", ["get", "t"], 100];
 	const style: any = {
 		version: 8,
 		name: "Atlas",
@@ -377,6 +420,11 @@ function styleFor(payload: MapPayload, phone: boolean) {
 			// a floor of 14 paints nothing at a z12.4 camera — the land-cover wash this round
 			// removed. The reading pages' single volume starts at 13.6 and keeps its z14 floor.
 			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles`, minzoom: coast ? 12 : 14, maxzoom: 15 },
+			// The detail archive: parapets, stepped upper volumes, ridge lines, roof gear and the
+			// wall openings, one z15 level, overzoomed above it exactly as `heights` is. It is
+			// coast-only, and its features carry the building's own `roof`/`wall` values, so the
+			// detail is drawn in the colour of the cap it stands on.
+			...(coast ? { roofs: { type: "vector", url: `pmtiles://${MAP_BASE}roofs.pmtiles`, minzoom: 15, maxzoom: 15 } } : {}),
 			// The ground itself: ESA WorldCover's 10 m classes, pre-coloured into one raster.
 			// It answers what OSM does not survey here — where the jungle ends, where the sand
 			// and the town begin — so the base is evidence rather than a chosen green.
@@ -883,6 +931,90 @@ function styleFor(payload: MapPayload, phone: boolean) {
 								"fill-extrusion-height": roofCapHeight,
 								"fill-extrusion-opacity": 0.94,
 								"fill-extrusion-vertical-gradient": true,
+							},
+						},
+						{
+							// The parapet: a 0.30 m ring inset 0.15 m from the footprint, standing
+							// 0.45 m off the cap. One polygon with a hole per building, not four boxes.
+							id: "roof-rim",
+							type: "fill-extrusion",
+							source: "roofs",
+							"source-layer": "roof-rim",
+							minzoom: 15,
+							paint: {
+								"fill-extrusion-color": roofColor,
+								"fill-extrusion-base": detailBase,
+								"fill-extrusion-height": detailTop,
+								"fill-extrusion-opacity": 0.94,
+								"fill-extrusion-vertical-gradient": false,
+							},
+						},
+						{
+							// The stepped upper volume: the same footprint inset 1.2–2.5 m, rising
+							// 1.6–2.6 m. This is the one item that changes a silhouette.
+							id: "roof-step",
+							type: "fill-extrusion",
+							source: "roofs",
+							"source-layer": "roof-step",
+							minzoom: 15,
+							paint: {
+								"fill-extrusion-color": roofColor,
+								"fill-extrusion-base": detailBase,
+								"fill-extrusion-height": detailTop,
+								"fill-extrusion-opacity": 0.94,
+								"fill-extrusion-vertical-gradient": false,
+							},
+						},
+						{
+							// The ridge line: one 0.25 m quad, 2 cm proud of the cap, along the long
+							// axis of a big flat roof. It divides the plane that has nothing on it.
+							id: "roof-ridge",
+							type: "fill-extrusion",
+							source: "roofs",
+							"source-layer": "roof-ridge",
+							minzoom: 15,
+							paint: {
+								"fill-extrusion-color": ["case", ["==", ["get", "roof"], 255], RIDGE_TERRACOTTA, ramp(["get", "roof"], ROOF_STOPS, RIDGE_HEX)],
+								"fill-extrusion-base": detailBase,
+								"fill-extrusion-height": detailTop,
+								"fill-extrusion-opacity": 0.96,
+								"fill-extrusion-vertical-gradient": false,
+							},
+						},
+						{
+							// Roof gear: the tinaco, the stair bulkhead, the condenser. Neutral by
+							// kind — these are objects on a roof, not a second roof palette — and
+							// placed by the same centroid hash at every zoom.
+							id: "roof-gear",
+							type: "fill-extrusion",
+							source: "roofs",
+							"source-layer": "roof-gear",
+							minzoom: 15.5,
+							paint: {
+								"fill-extrusion-color": GEAR_COLOR,
+								"fill-extrusion-base": detailBase,
+								"fill-extrusion-height": detailTop,
+								"fill-extrusion-opacity": 1,
+								"fill-extrusion-vertical-gradient": false,
+							},
+						},
+						{
+							// Windows and doors: 0.30 m slabs on the wall plane, one band per floor up
+							// to the third and one door, from z16.2 — where a 1.15 m window is more
+							// than a hair. Anchored to the ground so they stay on the wall while the
+							// massing is exaggerated, and dark enough to read as an opening rather
+							// than as a lit patch of stucco.
+							id: "roof-openings",
+							type: "fill-extrusion",
+							source: "roofs",
+							"source-layer": "openings",
+							minzoom: 16.2,
+							paint: {
+								"fill-extrusion-color": OPENING_COLOR,
+								"fill-extrusion-base": groundBase,
+								"fill-extrusion-height": groundTop,
+								"fill-extrusion-opacity": 1,
+								"fill-extrusion-vertical-gradient": false,
 							},
 						},
 					]
@@ -1785,6 +1917,18 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						},
 					}
 				: null,
+			// The detail archive's own layers, for the capture harness: hidden in one call, so a
+			// pose can be shot with the same camera and the same tiles, with and without.
+			roofDetail: {
+				layers: ROOF_DETAIL_LAYERS.filter((id) => Boolean(map.getLayer(id))),
+				setVisible: (visible: boolean) => {
+					for (const id of ROOF_DETAIL_LAYERS) {
+						if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+					}
+				},
+				visible: () =>
+					ROOF_DETAIL_LAYERS.every((id) => !map.getLayer(id) || map.getLayoutProperty(id, "visibility") !== "none"),
+			},
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
 			moving: () => map.isMoving(),

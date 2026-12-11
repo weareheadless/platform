@@ -1,6 +1,6 @@
 {
 	"base": "/atlas-map/",
-	"hash": "08185791824d",
+	"hash": "9b7d10e61269",
 	"files": {
 		"maplibre-atlas.js": {
 			"size": 1067111,
@@ -35,6 +35,11 @@
 		"roofmesh.bin": {
 			"size": 13069166,
 			"sha256": "f2498d2307fae4bf65c924cf7ec773b8e458af4b63c31e8a4ebd6306bd002f83",
+			"contentType": "application/octet-stream"
+		},
+		"roofs.pmtiles": {
+			"size": 12550550,
+			"sha256": "4e466963afa06331cf6de07c7189f2d607d6792bf4531d91f7ac018125051b95",
 			"contentType": "application/octet-stream"
 		},
 		"glyphs/costa-mono/0-255.pbf": {
