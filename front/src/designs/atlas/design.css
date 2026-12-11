@@ -251,6 +251,25 @@ html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group { border-radius:
 html[data-design="atlas"] .ca-map__mount .maplibregl-ctrl-group button { width: 30px; height: 30px; }
 html[data-design="atlas"] .ca-map__mount .maplibregl-canvas { outline: none; }
 html[data-design="atlas"] .ca-map__fog { display: none; }
+/* Micro grain, as an enhancement lever (`?enhance=grain`, `lib/enhance.ts`).
+   Static: one repeating SVG noise tile, no animation and no script, so it cannot trigger a map
+   paint — the map still renders 0 frames at rest. `mix-blend-mode: overlay` against noise whose
+   mean is mid-grey is the identity at strength 0 and adds only variance at strength 1, so the
+   grain does not lift the black point or veil the frame the way an alpha layer would. Sized in
+   CSS pixels on purpose: grain belongs to the final image, not to the framebuffer's resolution. */
+html[data-design="atlas"] .ca-map__grain { display: none; }
+html[data-design="atlas"] .ca-map[data-enhance~="grain"] .ca-map__grain {
+	display: block;
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	pointer-events: none;
+	opacity: var(--ca-grain, 1);
+	mix-blend-mode: overlay;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-repeat: repeat;
+	background-size: 160px 160px;
+}
 /* Aerial perspective, screen-space and tied to the canvas: the top of the frame is the far
    ground, so a warm haze there and none at the bottom is distance, not a vignette. The bundled
    engine is MapLibre 5.24.1 and does parse `sky`, but at the landing pitch (54-56 deg) the

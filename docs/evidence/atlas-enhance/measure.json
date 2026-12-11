@@ -1,0 +1,2426 @@
+{
+ "base": "http://127.0.0.1:4347",
+ "when": "2026-12-11T17:08:58.622Z",
+ "gl": "swiftshader (no GPU on this host)",
+ "cost": [
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "none",
+   "paintMsMin": 6.9,
+   "paintMsMedian": 16.8,
+   "paintMsP90": 102.7,
+   "samples": [
+    42.8,
+    6.9,
+    48.5,
+    8,
+    7.1,
+    102.7,
+    16.8
+   ],
+   "calls": 802,
+   "tris": 1437308,
+   "canvas": {
+    "width": 1440,
+    "height": 833,
+    "ratio": 1,
+    "fragments": 1199520
+   },
+   "bloom": null
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "ss",
+   "paintMsMin": 9.1,
+   "paintMsMedian": 17.4,
+   "paintMsP90": 27.3,
+   "samples": [
+    10.4,
+    9.1,
+    17.4,
+    16.7,
+    18.5,
+    27.3,
+    21.2
+   ],
+   "calls": 802,
+   "tris": 1437308,
+   "canvas": {
+    "width": 2880,
+    "height": 1666,
+    "ratio": 2,
+    "fragments": 4798080
+   },
+   "bloom": null
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "bloom",
+   "paintMsMin": 6.7,
+   "paintMsMedian": 12.3,
+   "paintMsP90": 36.7,
+   "samples": [
+    36.7,
+    12.3,
+    12.2,
+    17.7,
+    6.7,
+    12.8,
+    8.1
+   ],
+   "calls": 804,
+   "tris": 1437312,
+   "canvas": {
+    "width": 1440,
+    "height": 833,
+    "ratio": 1,
+    "fragments": 1199520
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 1440,
+    "height": 833,
+    "glowWidth": 360,
+    "glowHeight": 208,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "grain",
+   "paintMsMin": 7.1,
+   "paintMsMedian": 16.4,
+   "paintMsP90": 54.4,
+   "samples": [
+    16.4,
+    19.4,
+    12.9,
+    7.1,
+    17.8,
+    54.4,
+    7.5
+   ],
+   "calls": 802,
+   "tris": 1437308,
+   "canvas": {
+    "width": 1440,
+    "height": 833,
+    "ratio": 1,
+    "fragments": 1199520
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 1440,
+    "height": 833,
+    "glowWidth": 360,
+    "glowHeight": 208,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "all",
+   "paintMsMin": 6.3,
+   "paintMsMedian": 9,
+   "paintMsP90": 27.9,
+   "samples": [
+    6.7,
+    27.9,
+    9,
+    6.3,
+    6.6,
+    14.5,
+    17.8
+   ],
+   "calls": 804,
+   "tris": 1437312,
+   "canvas": {
+    "width": 2880,
+    "height": 1666,
+    "ratio": 2,
+    "fragments": 4798080
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 2880,
+    "height": 1666,
+    "glowWidth": 720,
+    "glowHeight": 416,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "none",
+   "paintMsMin": 12,
+   "paintMsMedian": 22.9,
+   "paintMsP90": 54.5,
+   "samples": [
+    12,
+    15.5,
+    47.3,
+    54.5,
+    19.3,
+    22.9,
+    28
+   ],
+   "calls": 501,
+   "tris": 1658934,
+   "canvas": {
+    "width": 1440,
+    "height": 833,
+    "ratio": 1,
+    "fragments": 1199520
+   },
+   "bloom": {
+    "frames": 14,
+    "copies": 14,
+    "draws": 28,
+    "width": 2880,
+    "height": 1666,
+    "glowWidth": 720,
+    "glowHeight": 416,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "ss",
+   "paintMsMin": 13,
+   "paintMsMedian": 17.9,
+   "paintMsP90": 41.2,
+   "samples": [
+    14.2,
+    20.1,
+    13,
+    13.4,
+    22.5,
+    17.9,
+    41.2
+   ],
+   "calls": 501,
+   "tris": 1658934,
+   "canvas": {
+    "width": 2880,
+    "height": 1666,
+    "ratio": 2,
+    "fragments": 4798080
+   },
+   "bloom": {
+    "frames": 14,
+    "copies": 14,
+    "draws": 28,
+    "width": 2880,
+    "height": 1666,
+    "glowWidth": 720,
+    "glowHeight": 416,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "bloom",
+   "paintMsMin": 12.1,
+   "paintMsMedian": 14.7,
+   "paintMsP90": 40.5,
+   "samples": [
+    14.6,
+    40.5,
+    14.7,
+    12.1,
+    24.2,
+    12.4,
+    36
+   ],
+   "calls": 503,
+   "tris": 1658938,
+   "canvas": {
+    "width": 1440,
+    "height": 833,
+    "ratio": 1,
+    "fragments": 1199520
+   },
+   "bloom": {
+    "frames": 10,
+    "copies": 10,
+    "draws": 20,
+    "width": 1440,
+    "height": 833,
+    "glowWidth": 360,
+    "glowHeight": 208,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "grain",
+   "paintMsMin": 13.8,
+   "paintMsMedian": 43.3,
+   "paintMsP90": 57.6,
+   "samples": [
+    26.5,
+    43.3,
+    46.3,
+    13.8,
+    35.3,
+    44.1,
+    57.6
+   ],
+   "calls": 501,
+   "tris": 1658934,
+   "canvas": {
+    "width": 1440,
+    "height": 833,
+    "ratio": 1,
+    "fragments": 1199520
+   },
+   "bloom": {
+    "frames": 10,
+    "copies": 10,
+    "draws": 20,
+    "width": 1440,
+    "height": 833,
+    "glowWidth": 360,
+    "glowHeight": 208,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "all",
+   "paintMsMin": 15.7,
+   "paintMsMedian": 23.1,
+   "paintMsP90": 56,
+   "samples": [
+    22.8,
+    45.9,
+    20.5,
+    23.1,
+    56,
+    15.7,
+    42.6
+   ],
+   "calls": 503,
+   "tris": 1658938,
+   "canvas": {
+    "width": 2880,
+    "height": 1666,
+    "ratio": 2,
+    "fragments": 4798080
+   },
+   "bloom": {
+    "frames": 10,
+    "copies": 10,
+    "draws": 20,
+    "width": 2880,
+    "height": 1666,
+    "glowWidth": 720,
+    "glowHeight": 416,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "none",
+   "paintMsMin": 2.8,
+   "paintMsMedian": 9.9,
+   "paintMsP90": 14.6,
+   "samples": [
+    3.9,
+    10.5,
+    14.6,
+    7.5,
+    2.8,
+    9.9,
+    11.5
+   ],
+   "calls": 307,
+   "tris": 1088420,
+   "canvas": {
+    "width": 585,
+    "height": 780,
+    "ratio": 1.5,
+    "fragments": 456300
+   },
+   "bloom": null
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "ss",
+   "paintMsMin": 3.5,
+   "paintMsMedian": 7.7,
+   "paintMsP90": 43.2,
+   "samples": [
+    7.7,
+    5.4,
+    43.2,
+    3.5,
+    7.9,
+    16.1,
+    4.5
+   ],
+   "calls": 307,
+   "tris": 1088420,
+   "canvas": {
+    "width": 780,
+    "height": 1040,
+    "ratio": 2,
+    "fragments": 811200
+   },
+   "bloom": null
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "bloom",
+   "paintMsMin": 4.3,
+   "paintMsMedian": 7.9,
+   "paintMsP90": 10.8,
+   "samples": [
+    10.8,
+    8.9,
+    4.3,
+    5.5,
+    7.9,
+    7,
+    10.1
+   ],
+   "calls": 309,
+   "tris": 1088424,
+   "canvas": {
+    "width": 585,
+    "height": 780,
+    "ratio": 1.5,
+    "fragments": 456300
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 585,
+    "height": 780,
+    "glowWidth": 146,
+    "glowHeight": 195,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "grain",
+   "paintMsMin": 2.7,
+   "paintMsMedian": 7.2,
+   "paintMsP90": 12.7,
+   "samples": [
+    7.8,
+    10.3,
+    12.7,
+    6.5,
+    2.7,
+    7.2,
+    7
+   ],
+   "calls": 307,
+   "tris": 1088420,
+   "canvas": {
+    "width": 585,
+    "height": 780,
+    "ratio": 1.5,
+    "fragments": 456300
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 585,
+    "height": 780,
+    "glowWidth": 146,
+    "glowHeight": 195,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "all",
+   "paintMsMin": 3.2,
+   "paintMsMedian": 10.6,
+   "paintMsP90": 19.6,
+   "samples": [
+    11.6,
+    10.6,
+    5.4,
+    11.7,
+    3.2,
+    19.6,
+    10.3
+   ],
+   "calls": 309,
+   "tris": 1088424,
+   "canvas": {
+    "width": 780,
+    "height": 1040,
+    "ratio": 2,
+    "fragments": 811200
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 780,
+    "height": 1040,
+    "glowWidth": 195,
+    "glowHeight": 260,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "none",
+   "paintMsMin": 4.7,
+   "paintMsMedian": 9.1,
+   "paintMsP90": 30.2,
+   "samples": [
+    12,
+    26.4,
+    7.4,
+    4.7,
+    9.1,
+    7.1,
+    30.2
+   ],
+   "calls": 342,
+   "tris": 1468074,
+   "canvas": {
+    "width": 585,
+    "height": 780,
+    "ratio": 1.5,
+    "fragments": 456300
+   },
+   "bloom": {
+    "frames": 14,
+    "copies": 14,
+    "draws": 28,
+    "width": 780,
+    "height": 1040,
+    "glowWidth": 195,
+    "glowHeight": 260,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "ss",
+   "paintMsMin": 8.1,
+   "paintMsMedian": 12.6,
+   "paintMsP90": 19.8,
+   "samples": [
+    12.6,
+    19.4,
+    19.8,
+    10.6,
+    8.1,
+    8.7,
+    13.5
+   ],
+   "calls": 342,
+   "tris": 1468074,
+   "canvas": {
+    "width": 780,
+    "height": 1040,
+    "ratio": 2,
+    "fragments": 811200
+   },
+   "bloom": {
+    "frames": 14,
+    "copies": 14,
+    "draws": 28,
+    "width": 780,
+    "height": 1040,
+    "glowWidth": 195,
+    "glowHeight": 260,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "bloom",
+   "paintMsMin": 8.6,
+   "paintMsMedian": 9.8,
+   "paintMsP90": 26.5,
+   "samples": [
+    9.8,
+    26.5,
+    8.6,
+    11.7,
+    11.5,
+    9.2,
+    8.9
+   ],
+   "calls": 344,
+   "tris": 1468078,
+   "canvas": {
+    "width": 585,
+    "height": 780,
+    "ratio": 1.5,
+    "fragments": 456300
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 585,
+    "height": 780,
+    "glowWidth": 146,
+    "glowHeight": 195,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "grain",
+   "paintMsMin": 4.2,
+   "paintMsMedian": 10.4,
+   "paintMsP90": 17.9,
+   "samples": [
+    8.1,
+    17.7,
+    10.4,
+    14.7,
+    17.9,
+    4.2,
+    5
+   ],
+   "calls": 342,
+   "tris": 1468074,
+   "canvas": {
+    "width": 585,
+    "height": 780,
+    "ratio": 1.5,
+    "fragments": 456300
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 585,
+    "height": 780,
+    "glowWidth": 146,
+    "glowHeight": 195,
+    "failures": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "all",
+   "paintMsMin": 5.3,
+   "paintMsMedian": 20.8,
+   "paintMsP90": 98.5,
+   "samples": [
+    58,
+    98.5,
+    32.2,
+    20.8,
+    5.3,
+    11.6,
+    17.4
+   ],
+   "calls": 344,
+   "tris": 1468078,
+   "canvas": {
+    "width": 780,
+    "height": 1040,
+    "ratio": 2,
+    "fragments": 811200
+   },
+   "bloom": {
+    "frames": 9,
+    "copies": 9,
+    "draws": 18,
+    "width": 780,
+    "height": 1040,
+    "glowWidth": 195,
+    "glowHeight": 260,
+    "failures": 0
+   }
+  }
+ ],
+ "idle": [
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "none",
+   "renders4s": 0
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "ss",
+   "renders4s": 0
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "bloom",
+   "renders4s": 0
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "grain",
+   "renders4s": 0
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "all",
+   "renders4s": 0
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "none",
+   "renders4s": 2
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "ss",
+   "renders4s": 0
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "bloom",
+   "renders4s": 3
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "grain",
+   "renders4s": 2
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "all",
+   "renders4s": 2
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "none",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "ss",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "bloom",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "grain",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "all",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "none",
+   "renders4s": 1
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "ss",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "bloom",
+   "renders4s": 1
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "grain",
+   "renders4s": 0
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "all",
+   "renders4s": 0
+  }
+ ],
+ "cold": [
+  {
+   "label": "none run 1",
+   "state": "none",
+   "handover": 3012,
+   "intentToSettled": 27558,
+   "pick": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "marks": {
+    "atlas:city-feedback": 2258,
+    "atlas:city-intent": 2258,
+    "atlas:overview-transition-start": 2258,
+    "atlas:fragment-request": 2260,
+    "atlas:workspace-module": 2309,
+    "atlas:map-client-module": 2919,
+    "atlas:engine-start": 2919,
+    "atlas:engine-loaded": 3105,
+    "atlas:fragment-response": 4368,
+    "atlas:fragment-body": 4380,
+    "atlas:fragment-parsed": 4398,
+    "atlas:fragment-styled": 4401,
+    "atlas:fragment-appended": 4406,
+    "atlas:fragment-init": 4431,
+    "atlas:map-created": 4499,
+    "atlas:tiles-requested": 4574,
+    "atlas:style-loaded": 4606,
+    "atlas:tiles-loaded": 4754,
+    "atlas:tile-first": 4795,
+    "atlas:geography-painted": 5060,
+    "atlas:handover": 5270,
+    "atlas:descent-start": 5270,
+    "atlas:city-settled": 29816,
+    "atlas:arrival-settled": 29816
+   }
+  },
+  {
+   "label": "none run 2",
+   "state": "none",
+   "handover": 5188,
+   "intentToSettled": 28342,
+   "pick": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "marks": {
+    "atlas:city-feedback": 1665,
+    "atlas:city-intent": 1665,
+    "atlas:overview-transition-start": 1665,
+    "atlas:fragment-request": 1668,
+    "atlas:workspace-module": 2073,
+    "atlas:map-client-module": 2195,
+    "atlas:engine-start": 2195,
+    "atlas:engine-loaded": 2440,
+    "atlas:fragment-response": 4380,
+    "atlas:fragment-body": 4395,
+    "atlas:fragment-parsed": 4432,
+    "atlas:fragment-styled": 4435,
+    "atlas:fragment-appended": 4446,
+    "atlas:fragment-init": 4476,
+    "atlas:map-created": 4578,
+    "atlas:tiles-requested": 4722,
+    "atlas:style-loaded": 4773,
+    "atlas:tiles-loaded": 5062,
+    "atlas:tile-first": 5168,
+    "atlas:geography-painted": 6044,
+    "atlas:handover": 6853,
+    "atlas:descent-start": 6853,
+    "atlas:city-settled": 30007,
+    "atlas:arrival-settled": 30007
+   }
+  },
+  {
+   "label": "none run 3",
+   "state": "none",
+   "handover": 3792,
+   "intentToSettled": 26896,
+   "pick": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "marks": {
+    "atlas:city-feedback": 1894,
+    "atlas:city-intent": 1894,
+    "atlas:overview-transition-start": 1894,
+    "atlas:fragment-request": 1895,
+    "atlas:workspace-module": 2134,
+    "atlas:map-client-module": 2188,
+    "atlas:engine-start": 2189,
+    "atlas:engine-loaded": 2476,
+    "atlas:fragment-response": 3876,
+    "atlas:fragment-body": 3903,
+    "atlas:fragment-parsed": 3936,
+    "atlas:fragment-styled": 3950,
+    "atlas:fragment-appended": 3968,
+    "atlas:fragment-init": 4037,
+    "atlas:map-created": 4247,
+    "atlas:tiles-requested": 4366,
+    "atlas:style-loaded": 4416,
+    "atlas:tiles-loaded": 4575,
+    "atlas:tile-first": 4845,
+    "atlas:geography-painted": 5384,
+    "atlas:handover": 5686,
+    "atlas:descent-start": 5687,
+    "atlas:city-settled": 28790,
+    "atlas:arrival-settled": 28796
+   }
+  },
+  {
+   "label": "all run 1",
+   "state": "all",
+   "handover": 4940,
+   "intentToSettled": 29386,
+   "pick": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "marks": {
+    "atlas:city-feedback": 1075,
+    "atlas:city-intent": 1075,
+    "atlas:overview-transition-start": 1076,
+    "atlas:fragment-request": 1082,
+    "atlas:workspace-module": 1191,
+    "atlas:map-client-module": 1225,
+    "atlas:engine-start": 1226,
+    "atlas:engine-loaded": 1433,
+    "atlas:fragment-response": 3483,
+    "atlas:fragment-body": 3504,
+    "atlas:fragment-parsed": 3560,
+    "atlas:fragment-styled": 3563,
+    "atlas:fragment-appended": 3574,
+    "atlas:fragment-init": 3660,
+    "atlas:map-created": 3819,
+    "atlas:tiles-requested": 4059,
+    "atlas:style-loaded": 4151,
+    "atlas:tiles-loaded": 4717,
+    "atlas:tile-first": 4725,
+    "atlas:geography-painted": 5500,
+    "atlas:handover": 6015,
+    "atlas:descent-start": 6016,
+    "atlas:city-settled": 30461,
+    "atlas:arrival-settled": 30461
+   }
+  },
+  {
+   "label": "all run 2",
+   "state": "all",
+   "handover": 3766,
+   "intentToSettled": 27495,
+   "pick": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "marks": {
+    "atlas:city-feedback": 2739,
+    "atlas:city-intent": 2740,
+    "atlas:overview-transition-start": 2740,
+    "atlas:fragment-request": 2741,
+    "atlas:workspace-module": 2857,
+    "atlas:map-client-module": 2882,
+    "atlas:engine-start": 2882,
+    "atlas:engine-loaded": 3083,
+    "atlas:fragment-response": 4959,
+    "atlas:fragment-body": 4977,
+    "atlas:fragment-parsed": 4997,
+    "atlas:fragment-styled": 5001,
+    "atlas:fragment-appended": 5011,
+    "atlas:fragment-init": 5043,
+    "atlas:map-created": 5109,
+    "atlas:tiles-requested": 5218,
+    "atlas:style-loaded": 5261,
+    "atlas:tiles-loaded": 5443,
+    "atlas:tile-first": 5683,
+    "atlas:geography-painted": 6225,
+    "atlas:handover": 6506,
+    "atlas:descent-start": 6506,
+    "atlas:city-settled": 30235,
+    "atlas:arrival-settled": 30235
+   }
+  },
+  {
+   "label": "all run 3",
+   "state": "all",
+   "handover": 2706,
+   "intentToSettled": 27040,
+   "pick": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "marks": {
+    "atlas:city-feedback": 1162,
+    "atlas:city-intent": 1163,
+    "atlas:overview-transition-start": 1163,
+    "atlas:fragment-request": 1164,
+    "atlas:workspace-module": 1246,
+    "atlas:map-client-module": 1384,
+    "atlas:engine-start": 1384,
+    "atlas:engine-loaded": 1689,
+    "atlas:fragment-response": 2822,
+    "atlas:fragment-body": 2834,
+    "atlas:fragment-parsed": 2855,
+    "atlas:fragment-styled": 2858,
+    "atlas:fragment-appended": 2869,
+    "atlas:fragment-init": 2911,
+    "atlas:map-created": 2986,
+    "atlas:tiles-requested": 3076,
+    "atlas:style-loaded": 3110,
+    "atlas:tiles-loaded": 3380,
+    "atlas:tile-first": 3495,
+    "atlas:geography-painted": 3739,
+    "atlas:handover": 3869,
+    "atlas:descent-start": 3869,
+    "atlas:city-settled": 28203,
+    "atlas:arrival-settled": 28203
+   }
+  }
+ ],
+ "stills": [
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "none",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z15-none.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 165.2,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 28.99,
+    "rampPct": 40.75,
+    "roofPixels": 8665,
+    "roofL50": 86.3,
+    "roofL99": 94.8,
+    "roofAbove96Pct": 0.02
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z15-ss.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 164.97,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 26.35,
+    "rampPct": 45.82,
+    "roofPixels": 4106,
+    "roofL50": 85.3,
+    "roofL99": 93.1,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z15-bloom.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": true,
+     "grain": false
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 2,
+      "copies": 2,
+      "draws": 4,
+      "width": 1440,
+      "height": 833,
+      "glowWidth": 360,
+      "glowHeight": 208,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 165.21,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 28.99,
+    "rampPct": 40.77,
+    "roofPixels": 8719,
+    "roofL50": 86.2,
+    "roofL99": 94.8,
+    "roofAbove96Pct": 0.02
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z15-grain.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 164.62,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 32.69,
+    "rampPct": 55.81,
+    "roofPixels": 11404,
+    "roofL50": 85.9,
+    "roofL99": 94.7,
+    "roofAbove96Pct": 0.06
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "state": "all",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z15-all.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": true,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 2,
+      "copies": 2,
+      "draws": 4,
+      "width": 2880,
+      "height": 1666,
+      "glowWidth": 720,
+      "glowHeight": 416,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 164.42,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 30.53,
+    "rampPct": 58.1,
+    "roofPixels": 6445,
+    "roofL50": 85.4,
+    "roofL99": 93.2,
+    "roofAbove96Pct": 0.06
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "none",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z16.3-none.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 169.35,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 25.74,
+    "rampPct": 32.34,
+    "roofPixels": 17463,
+    "roofL50": 86,
+    "roofL99": 94.8,
+    "roofAbove96Pct": 0.01
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z16.3-ss.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 169.32,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 23.08,
+    "rampPct": 39.58,
+    "roofPixels": 14816,
+    "roofL50": 85.9,
+    "roofL99": 93.3,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z16.3-bloom.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": true,
+     "grain": false
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 5,
+      "copies": 5,
+      "draws": 10,
+      "width": 1440,
+      "height": 833,
+      "glowWidth": 360,
+      "glowHeight": 208,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 169.43,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 25.71,
+    "rampPct": 32.4,
+    "roofPixels": 20475,
+    "roofL50": 85.6,
+    "roofL99": 94.8,
+    "roofAbove96Pct": 0.03
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z16.3-grain.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 168.77,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 28.53,
+    "rampPct": 58.64,
+    "roofPixels": 22487,
+    "roofL50": 85.8,
+    "roofL99": 94.7,
+    "roofAbove96Pct": 0.01
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "state": "all",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z16.3-all.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": true,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 4,
+      "copies": 4,
+      "draws": 8,
+      "width": 2880,
+      "height": 1666,
+      "glowWidth": 720,
+      "glowHeight": 416,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 168.87,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 26.6,
+    "rampPct": 60.9,
+    "roofPixels": 23189,
+    "roofL50": 85.7,
+    "roofL99": 93.3,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z17.5",
+   "state": "none",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z17.5-none.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 167.54,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 20.78,
+    "rampPct": 26.27,
+    "roofPixels": 16443,
+    "roofL50": 86.1,
+    "roofL99": 94.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z17.5",
+   "state": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z17.5-ss.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 167.52,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 18.63,
+    "rampPct": 32.91,
+    "roofPixels": 16210,
+    "roofL50": 86.1,
+    "roofL99": 93.3,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z17.5",
+   "state": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z17.5-bloom.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": true,
+     "grain": false
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 5,
+      "copies": 5,
+      "draws": 10,
+      "width": 1440,
+      "height": 833,
+      "glowWidth": 360,
+      "glowHeight": 208,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 167.65,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 20.74,
+    "rampPct": 26.36,
+    "roofPixels": 20457,
+    "roofL50": 85.8,
+    "roofL99": 94.5,
+    "roofAbove96Pct": 0.02
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z17.5",
+   "state": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z17.5-grain.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 1,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 166.96,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 23.86,
+    "rampPct": 62.6,
+    "roofPixels": 21193,
+    "roofL50": 85.9,
+    "roofL99": 94.4,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z17.5",
+   "state": "all",
+   "file": "/home/admin/atlas-live-check/enhance/stills/desktop-z17.5-all.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": true,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1,
+     "source": "cap",
+     "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+     "budget": 6000000,
+     "devicePixels": 4798080
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 7,
+      "copies": 7,
+      "draws": 14,
+      "width": 2880,
+      "height": 1666,
+      "glowWidth": 720,
+      "glowHeight": 416,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 167.1,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 22.23,
+    "rampPct": 64.49,
+    "roofPixels": 26284,
+    "roofL50": 86,
+    "roofL99": 93.4,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "none",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z15-none.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 177.21,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 18.91,
+    "rampPct": 35.01,
+    "roofPixels": 192652,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z15-ss.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1.5,
+     "source": "cap",
+     "reason": "0.20 Mpx CSS, budget 2.0 Mpx -> 2.00x (0.81 Mpx device)",
+     "budget": 2000000,
+     "devicePixels": 811200
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 177.46,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 22.69,
+    "rampPct": 24.61,
+    "roofPixels": 197747,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z15-bloom.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": true,
+     "grain": false
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 2,
+      "copies": 2,
+      "draws": 4,
+      "width": 585,
+      "height": 780,
+      "glowWidth": 146,
+      "glowHeight": 195,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 177.23,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 18.91,
+    "rampPct": 35.04,
+    "roofPixels": 192890,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z15-grain.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 176.75,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 22.57,
+    "rampPct": 48.47,
+    "roofPixels": 194542,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "state": "all",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z15-all.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": true,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1.5,
+     "source": "cap",
+     "reason": "0.20 Mpx CSS, budget 2.0 Mpx -> 2.00x (0.81 Mpx device)",
+     "budget": 2000000,
+     "devicePixels": 811200
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 2,
+      "copies": 2,
+      "draws": 4,
+      "width": 780,
+      "height": 1040,
+      "glowWidth": 195,
+      "glowHeight": 260,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 177.03,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 25.2,
+    "rampPct": 45.41,
+    "roofPixels": 201327,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "none",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z16.3-none.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.85,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 13.21,
+    "rampPct": 27.58,
+    "roofPixels": 197363,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z16.3-ss.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1.5,
+     "source": "cap",
+     "reason": "0.20 Mpx CSS, budget 2.0 Mpx -> 2.00x (0.81 Mpx device)",
+     "budget": 2000000,
+     "devicePixels": 811200
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 181.09,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 16.41,
+    "rampPct": 18.45,
+    "roofPixels": 202751,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z16.3-bloom.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": true,
+     "grain": false
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 3,
+      "copies": 3,
+      "draws": 6,
+      "width": 585,
+      "height": 780,
+      "glowWidth": 146,
+      "glowHeight": 195,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.91,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 13.2,
+    "rampPct": 27.62,
+    "roofPixels": 198515,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z16.3-grain.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.38,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 16.37,
+    "rampPct": 53.64,
+    "roofPixels": 199204,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "state": "all",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z16.3-all.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": true,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1.5,
+     "source": "cap",
+     "reason": "0.20 Mpx CSS, budget 2.0 Mpx -> 2.00x (0.81 Mpx device)",
+     "budget": 2000000,
+     "devicePixels": 811200
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 3,
+      "copies": 3,
+      "draws": 6,
+      "width": 780,
+      "height": 1040,
+      "glowWidth": 195,
+      "glowHeight": 260,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.71,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 18.79,
+    "rampPct": 50.85,
+    "roofPixels": 207628,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z17.5",
+   "state": "none",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z17.5-none.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.79,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 8.32,
+    "rampPct": 20.38,
+    "roofPixels": 197955,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z17.5",
+   "state": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z17.5-ss.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": false,
+     "grain": false
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1.5,
+     "source": "cap",
+     "reason": "0.20 Mpx CSS, budget 2.0 Mpx -> 2.00x (0.81 Mpx device)",
+     "budget": 2000000,
+     "devicePixels": 811200
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 181.01,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 10.55,
+    "rampPct": 13.39,
+    "roofPixels": 203315,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z17.5",
+   "state": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z17.5-bloom.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": true,
+     "grain": false
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 4,
+      "copies": 4,
+      "draws": 8,
+      "width": 585,
+      "height": 780,
+      "glowWidth": 146,
+      "glowHeight": 195,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.86,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 8.31,
+    "rampPct": 20.4,
+    "roofPixels": 199773,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z17.5",
+   "state": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z17.5-grain.png",
+   "settings": {
+    "levers": {
+     "ss": false,
+     "bloom": false,
+     "grain": true
+    },
+    "pixelRatio": 1.5,
+    "pick": null,
+    "grain": 0.7,
+    "bloom": {
+     "layer": false
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.32,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 11.54,
+    "rampPct": 57.6,
+    "roofPixels": 199284,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  },
+  {
+   "viewport": "phone",
+   "pose": "z17.5",
+   "state": "all",
+   "file": "/home/admin/atlas-live-check/enhance/stills/phone-z17.5-all.png",
+   "settings": {
+    "levers": {
+     "ss": true,
+     "bloom": true,
+     "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+     "ratio": 2,
+     "baseline": 1.5,
+     "source": "cap",
+     "reason": "0.20 Mpx CSS, budget 2.0 Mpx -> 2.00x (0.81 Mpx device)",
+     "budget": 2000000,
+     "devicePixels": 811200
+    },
+    "grain": 0.7,
+    "bloom": {
+     "layer": true,
+     "threshold": 0.72,
+     "knee": 0.14,
+     "strength": 0.1,
+     "downscale": 4,
+     "stats": {
+      "frames": 5,
+      "copies": 5,
+      "draws": 10,
+      "width": 780,
+      "height": 1040,
+      "glowWidth": 195,
+      "glowHeight": 260,
+      "failures": 0
+     }
+    }
+   },
+   "analysis": {
+    "meanLuma": 180.65,
+    "clippedWhitePct": 0,
+    "nearWhitePct": 0,
+    "hardEdgePct": 13.38,
+    "rampPct": 55.45,
+    "roofPixels": 207720,
+    "roofL50": 91.7,
+    "roofL99": 91.7,
+    "roofAbove96Pct": 0
+   }
+  }
+ ],
+ "crops": [
+  {
+   "region": "roofs",
+   "lever": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/crops/roofs-ss.png",
+   "regionBox": {
+    "left": 700,
+    "top": 560,
+    "width": 520,
+    "height": 320
+   }
+  },
+  {
+   "region": "roofs",
+   "lever": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/crops/roofs-bloom.png",
+   "regionBox": {
+    "left": 700,
+    "top": 560,
+    "width": 520,
+    "height": 320
+   }
+  },
+  {
+   "region": "roofs",
+   "lever": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/crops/roofs-grain.png",
+   "regionBox": {
+    "left": 700,
+    "top": 560,
+    "width": 520,
+    "height": 320
+   }
+  },
+  {
+   "region": "edge",
+   "lever": "ss",
+   "file": "/home/admin/atlas-live-check/enhance/crops/edge-ss.png",
+   "regionBox": {
+    "left": 120,
+    "top": 360,
+    "width": 520,
+    "height": 320
+   }
+  },
+  {
+   "region": "edge",
+   "lever": "bloom",
+   "file": "/home/admin/atlas-live-check/enhance/crops/edge-bloom.png",
+   "regionBox": {
+    "left": 120,
+    "top": 360,
+    "width": 520,
+    "height": 320
+   }
+  },
+  {
+   "region": "edge",
+   "lever": "grain",
+   "file": "/home/admin/atlas-live-check/enhance/crops/edge-grain.png",
+   "regionBox": {
+    "left": 120,
+    "top": 360,
+    "width": 520,
+    "height": 320
+   }
+  }
+ ],
+ "notes": [
+  "desktop: {\"levers\":{\"ss\":false,\"bloom\":false,\"grain\":false},\"pixelRatio\":1,\"pick\":null,\"grain\":0.7,\"bloom\":{\"layer\":false}}",
+  "desktop page errors: []",
+  "phone: {\"levers\":{\"ss\":false,\"bloom\":false,\"grain\":false},\"pixelRatio\":1.5,\"pick\":null,\"grain\":0.7,\"bloom\":{\"layer\":false}}",
+  "phone page errors: []",
+  "cold none: handover p75 = 5188 ms over 3 runs",
+  "cold all: handover p75 = 4940 ms over 3 runs",
+  "desktop z15: baseline reproduces after the run: true",
+  "desktop z16.3: baseline reproduces after the run: true",
+  "desktop z17.5: baseline reproduces after the run: true",
+  "phone stills are clipped to 390x700: a full-viewport headless phone shot drops the WebGL canvas",
+  "phone z15: baseline reproduces after the run: true",
+  "phone z16.3: baseline reproduces after the run: true",
+  "phone z17.5: baseline reproduces after the run: true"
+ ],
+ "cropScores": [
+  {
+   "region": "roofs",
+   "state": "none",
+   "hardEdgePct": 27.75,
+   "rampPct": 27.73,
+   "patchStdMin": 13.14,
+   "patchStdMean": 35.25
+  },
+  {
+   "region": "roofs",
+   "state": "ss",
+   "hardEdgePct": 26.21,
+   "rampPct": 34.92,
+   "patchStdMin": 13.37,
+   "patchStdMean": 33.72
+  },
+  {
+   "region": "roofs",
+   "state": "bloom",
+   "hardEdgePct": 27.65,
+   "rampPct": 27.86,
+   "patchStdMin": 13.13,
+   "patchStdMean": 35.36
+  },
+  {
+   "region": "roofs",
+   "state": "grain",
+   "hardEdgePct": 31.26,
+   "rampPct": 62.56,
+   "patchStdMin": 15.86,
+   "patchStdMean": 36.19
+  },
+  {
+   "region": "roofs",
+   "state": "all",
+   "hardEdgePct": 30.4,
+   "rampPct": 63.94,
+   "patchStdMin": 16.07,
+   "patchStdMean": 34.96
+  },
+  {
+   "region": "edge",
+   "state": "none",
+   "hardEdgePct": 25.37,
+   "rampPct": 34.12,
+   "patchStdMin": 4.45,
+   "patchStdMean": 26.47
+  },
+  {
+   "region": "edge",
+   "state": "ss",
+   "hardEdgePct": 22.15,
+   "rampPct": 41.83,
+   "patchStdMin": 4.06,
+   "patchStdMean": 25.19
+  },
+  {
+   "region": "edge",
+   "state": "bloom",
+   "hardEdgePct": 25.33,
+   "rampPct": 34.22,
+   "patchStdMin": 4.58,
+   "patchStdMean": 26.58
+  },
+  {
+   "region": "edge",
+   "state": "grain",
+   "hardEdgePct": 28.81,
+   "rampPct": 65.01,
+   "patchStdMin": 6.74,
+   "patchStdMean": 27.71
+  },
+  {
+   "region": "edge",
+   "state": "all",
+   "hardEdgePct": 26.55,
+   "rampPct": 67.5,
+   "patchStdMin": 6.47,
+   "patchStdMean": 26.72
+  }
+ ]
+}

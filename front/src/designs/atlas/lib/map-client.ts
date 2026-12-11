@@ -14,6 +14,8 @@ import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT,
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
 import { WALK_MAX_PITCH } from "./journey";
 import { REGION_VIEW } from "./region";
+import { createBloomLayer } from "./bloom-layer.mjs";
+import { parseEnhance, choosePixelRatio, BLOOM, GRAIN, type Enhance, type RatioPick } from "./enhance";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -1537,6 +1539,24 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// layer fades out by bearing; the coast block below owns the rule, the api reports it.
 	let shadeValue = BAKED_LIGHT.strength;
 	let roofMeshLayer: any = null;
+	// The enhancement switch (`./enhance`): parsed once, and every lever reads its flag here,
+	// so a frame is baseline or enhanced by one decision rather than by three scattered ones.
+	const enhance: Enhance = parseEnhance(window.location.search);
+	let bloomLayer: any = null;
+	// The bloom's knobs are mutable so a harness can sweep a strength on one camera instead of
+	// reloading the page for each value; they are the defaults from `./enhance` until then.
+	const bloomSettings = { threshold: BLOOM.threshold, knee: BLOOM.knee, strength: BLOOM.strength, downscale: BLOOM.downscale };
+	let grainOpacity = GRAIN.opacity;
+	// The supersampling pick, measured from the real box. `null` when the lever is off, in
+	// which case the constructor keeps the shipped rule and the frame is unchanged.
+	const ratioPick: RatioPick | null = enhance.ss
+		? choosePixelRatio({
+				cssWidth: mount.clientWidth || window.innerWidth,
+				cssHeight: mount.clientHeight || window.innerHeight,
+				dpr: window.devicePixelRatio || 1,
+				phone,
+			})
+		: null;
 	// A custom layer has no `visibility` layout property in this MapLibre build (its style
 	// layer is created with empty paint/layout), so the API's on/off is the layer's own gate.
 	let roofMeshVisible = true;
@@ -1594,7 +1614,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// The walk's own band tops out at 78; the ceiling leaves a drag room to tilt past it.
 		maxPitch: WALK_MAX_PITCH,
 		antialias: false,
-		...(phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) } : {}),
+		// Supersampling is the engine's own pixel ratio, not a second canvas: MapLibre sizes the
+		// backing store to CSS × ratio and sets the element's CSS box back to the CSS size, so the
+		// compositor box-filters the frame down. Every coordinate space the page depends on —
+		// `map.project` (DOM pins), `map.getPadding()` (the safe area), the drawer's box, and
+		// `queryRenderedFeatures` — is CSS pixels and is untouched by it. Measured, not doubled:
+		// `choosePixelRatio` picks from the canvas's own box and a fill budget.
+		...(ratioPick ? { pixelRatio: ratioPick.ratio } : phone ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) } : {}),
 		center: camera.center,
 		zoom: camera.zoom,
 		pitch: camera.pitch,
@@ -1930,6 +1956,24 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					roofMeshLayer = null;
 				}
 			}
+			// The bloom sits immediately before the first symbol layer, so what it copies is
+			// ground, roofs and sea only: no label is ever sampled into a glow, and nothing the
+			// glow draws can cover text, the pins or the drawer.
+			if (enhance.bloom && !map.getLayer("atlas-bloom") && map.getLayer("places")) {
+				try {
+					bloomLayer = createBloomLayer({
+						threshold: bloomSettings.threshold,
+						knee: bloomSettings.knee,
+						strength: bloomSettings.strength,
+						downscale: bloomSettings.downscale,
+						enabled: () => enhance.bloom,
+					});
+					map.addLayer(bloomLayer, "places");
+				} catch (error) {
+					console.warn("bloom layer failed", error);
+					bloomLayer = null;
+				}
+			}
 		}
 
 		if (!pendingDescent) frame();
@@ -1972,6 +2016,27 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			},
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
+			// The enhancement switch as it is actually in force, for a capture harness: what the
+			// ratio pick decided and why, what the bloom is set to, and one call that changes any
+			// lever on a live map so a pair of frames shares one camera and one set of tiles.
+			enhance: {
+				get: () => ({
+					levers: { ...enhance },
+					pixelRatio: map.getPixelRatio(),
+					pick:
+						enhance.ss
+							? choosePixelRatio({
+									cssWidth: mount.clientWidth || window.innerWidth,
+									cssHeight: mount.clientHeight || window.innerHeight,
+									dpr: window.devicePixelRatio || 1,
+									phone,
+								})
+							: ratioPick,
+					grain: grainOpacity,
+					bloom: bloomLayer ? { layer: true, ...bloomLayer.getSettings(), stats: bloomLayer.getStats() } : { layer: false },
+				}),
+				set: (next: Partial<Enhance> & { bloomStrength?: number; bloomThreshold?: number; bloomDownscale?: number; grainOpacity?: number }) => applyEnhance(next),
+			},
 			moving: () => map.isMoving(),
 			// The journey writes `jumpTo` per frame, so `isMoving()` is false while the camera is
 			// travelling; this is the honest settle signal for the page and the harness.
@@ -1983,6 +2048,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
 		root.dataset.atlasReady = "1";
+		// A harness reads the switch from here as well as from `__atlasMap.enhance`: one page, one
+		// camera, four frames.
+		(window as any).__atlasEnhance = (window as any).__atlasMap.enhance;
 		// Deferred: the controller's adopt measures and commands the map, and the workspace's
 		// listeners are installed after this block. Firing synchronously here would command a
 		// map whose listeners do not exist yet.
@@ -1992,6 +2060,72 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		signalReady?.();
 		signalReady = null;
 	};
+	// One call changes any lever on a live map. It exists so a harness can shoot "off", each
+	// lever alone and all three from the same page, camera and tile set, which is the only way a
+	// pair of frames differs by the lever and nothing else.
+	const applyGrain = () => {
+		const list = [enhance.ss ? "ss" : null, enhance.bloom ? "bloom" : null, enhance.grain ? "grain" : null].filter(Boolean) as string[];
+		if (list.length) root.dataset.enhance = list.join(" ");
+		else delete root.dataset.enhance;
+		// The strength lives in `./enhance`, not in the stylesheet, so one number describes it and
+		// a harness can sweep it without a rebuild.
+		root.style.setProperty("--ca-grain", String(grainOpacity));
+	};
+	const applyEnhance = (next: Partial<Enhance> & { bloomStrength?: number; bloomThreshold?: number; bloomDownscale?: number; grainOpacity?: number }) => {
+		const { bloomStrength, bloomThreshold, bloomDownscale, grainOpacity: nextGrain, ...levers } = next;
+		if (typeof bloomDownscale === "number" && bloomDownscale !== bloomSettings.downscale) {
+			bloomSettings.downscale = Math.max(2, Math.round(bloomDownscale));
+			// The texture sizes are the layer's; a new divisor is a new layer.
+			if (map.getLayer("atlas-bloom")) map.removeLayer("atlas-bloom");
+			bloomLayer = null;
+			if (!levers.bloom) levers.bloom = true;
+		}
+		Object.assign(enhance, levers);
+		if (typeof bloomStrength === "number") {
+			bloomSettings.strength = Math.max(0, bloomStrength);
+			bloomLayer?.setStrength(bloomSettings.strength);
+		}
+		if (typeof bloomThreshold === "number") {
+			bloomSettings.threshold = Math.min(1, Math.max(0, bloomThreshold));
+			bloomLayer?.setThreshold(bloomSettings.threshold);
+		}
+		if (typeof nextGrain === "number") grainOpacity = Math.min(1, Math.max(0, nextGrain));
+		if (enhance.ss) {
+			const pick = choosePixelRatio({
+				cssWidth: mount.clientWidth || window.innerWidth,
+				cssHeight: mount.clientHeight || window.innerHeight,
+				dpr: window.devicePixelRatio || 1,
+				phone,
+			});
+			map.setPixelRatio(pick.ratio);
+		} else {
+			// The shipped rule, exactly: devicePixelRatio on a desktop, its 1.5 cap on a phone.
+			map.setPixelRatio(phone ? Math.min(window.devicePixelRatio || 1, 1.5) : window.devicePixelRatio || 1);
+		}
+		if (enhance.bloom && !map.getLayer("atlas-bloom") && map.getLayer("places")) {
+			try {
+				bloomLayer = createBloomLayer({
+					threshold: bloomSettings.threshold,
+					knee: bloomSettings.knee,
+					strength: bloomSettings.strength,
+					downscale: bloomSettings.downscale,
+					enabled: () => enhance.bloom,
+				});
+				map.addLayer(bloomLayer, "places");
+			} catch (error) {
+				console.warn("bloom layer failed", error);
+				bloomLayer = null;
+			}
+		} else if (!enhance.bloom && map.getLayer("atlas-bloom")) {
+			map.removeLayer("atlas-bloom");
+			bloomLayer = null;
+		}
+		applyGrain();
+		map.triggerRepaint();
+		return { ...enhance, pixelRatio: map.getPixelRatio() };
+	};
+	applyGrain();
+
 	if (map.isStyleLoaded()) ready();
 	else map.once("style.load", ready);
 

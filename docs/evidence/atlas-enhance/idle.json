@@ -1,0 +1,46 @@
+{
+ "when": "2026-12-11T17:36:34.573Z",
+ "pose": "z16.3 tulum desktop",
+ "rows": [
+  {
+   "state": "none",
+   "renders": [
+    0,
+    0
+   ],
+   "ratio": 1
+  },
+  {
+   "state": "ss",
+   "renders": [
+    0,
+    0
+   ],
+   "ratio": 2
+  },
+  {
+   "state": "bloom",
+   "renders": [
+    0,
+    0
+   ],
+   "ratio": 2
+  },
+  {
+   "state": "grain",
+   "renders": [
+    0,
+    0
+   ],
+   "ratio": 2
+  },
+  {
+   "state": "all",
+   "renders": [
+    0,
+    0
+   ],
+   "ratio": 2
+  }
+ ]
+}

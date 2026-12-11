@@ -1,0 +1,51 @@
+{
+ "base": "http://127.0.0.1:4347",
+ "when": "2026-12-11T17:41:34.005Z",
+ "settle": 60000,
+ "notes": [
+  "desktop z15: baseline reproduces after the run: true",
+  "desktop z16.3: baseline reproduces after the run: true",
+  "desktop z17.5: baseline reproduces after the run: true",
+  "phone z15: baseline reproduces after the run: true",
+  "phone z16.3: baseline reproduces after the run: true",
+  "phone z17.5: baseline reproduces after the run: true"
+ ],
+ "labels": [
+  {
+   "viewport": "desktop",
+   "pose": "z15",
+   "roadNames": 0,
+   "places": 1
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z16.3",
+   "roadNames": 0,
+   "places": 1
+  },
+  {
+   "viewport": "desktop",
+   "pose": "z17.5",
+   "roadNames": 0,
+   "places": 1
+  },
+  {
+   "viewport": "phone",
+   "pose": "z15",
+   "roadNames": 0,
+   "places": 1
+  },
+  {
+   "viewport": "phone",
+   "pose": "z16.3",
+   "roadNames": 0,
+   "places": 1
+  },
+  {
+   "viewport": "phone",
+   "pose": "z17.5",
+   "roadNames": 0,
+   "places": 1
+  }
+ ]
+}
