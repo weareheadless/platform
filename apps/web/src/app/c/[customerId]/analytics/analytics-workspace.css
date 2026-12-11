@@ -30,13 +30,25 @@
   position: relative; display: grid; gap: 4px; padding: 15px 15px 14px; border-radius: 17px;
   background: linear-gradient(160deg, #1a202b, #111620 70%);
   box-shadow: inset 0 0 0 1px #ffffff10, inset 0 1px 0 #ffffff0d, 0 10px 26px #00000024;
-  overflow: hidden;
+  overflow: hidden; color: inherit; text-decoration: none;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), background 180ms var(--ease);
 }
 .kpi::after { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, #ffffff26, transparent); }
+a.kpi:hover, a.kpi:focus-visible {
+  transform: translateY(-2px);
+  background: linear-gradient(160deg, #1f2836, #12171f 70%);
+  box-shadow: inset 0 0 0 1px #70eef440, inset 0 1px 0 #ffffff1a, 0 18px 34px #00000038;
+}
+a.kpi:hover .kpi-go, a.kpi:focus-visible .kpi-go { opacity: 1; transform: translate(0, 0); }
+.kpi-go {
+  position: absolute; top: 12px; right: 12px; color: #70eef4; font: 0.75rem/1 var(--mono);
+  opacity: 0; transform: translate(-3px, 3px); transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
 .kpi-label { font: 0.6875rem/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #8f9aae; }
 .kpi b { font-size: clamp(1.25rem, 1.8vw, 1.65rem); line-height: 1.1; letter-spacing: -.04em; font-weight: 480; color: #f5f7fb; font-variant-numeric: tabular-nums; }
 .kpi small { font-size: .6875rem; color: #788497; }
-.kpi-delta { justify-self: start; padding: 3px 7px; border-radius: 999px; font: 0.6875rem/1 var(--mono); font-variant-numeric: tabular-nums; color: #98a3b6; background: #ffffff08; box-shadow: inset 0 0 0 1px #ffffff0d; }
+.kpi-delta { justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; font: 0.6875rem/1 var(--mono); font-variant-numeric: tabular-nums; color: #98a3b6; background: #ffffff08; box-shadow: inset 0 0 0 1px #ffffff0d; }
+.kpi-arrow { font-size: .75rem; line-height: 1; }
 .kpi-delta[data-good="true"] { color: #9df0c8; background: #7ee0b512; box-shadow: inset 0 0 0 1px #7ee0b52e; }
 .kpi-delta[data-good="false"] { color: #ffc0b9; background: #ff8f8f12; box-shadow: inset 0 0 0 1px #ff8f8f2e; }
 .kpi-delta-flat { color: #788497; }
@@ -50,6 +62,7 @@
   min-width: 0; padding: 1px; border-radius: 21px;
   background: linear-gradient(160deg, #ffffff17, #ffffff06 38%, #ffffff0a);
   box-shadow: 0 18px 50px #0000002e;
+  position: relative; scroll-margin-top: 84px;
 }
 .analytics-panel > * { border-radius: 20px; }
 .analytics-panel { display: grid; }
@@ -61,9 +74,23 @@
 .analytics-panel > .panel-head { padding: 17px 19px 0; border-radius: 20px 20px 0 0; }
 .analytics-panel > :last-child { border-radius: 0 0 20px 20px; }
 .analytics-panel > :only-child { border-radius: 20px; }
-.panel-head { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
+.panel-head { display: flex; align-items: start; justify-content: space-between; gap: 18px; position: relative; }
+.panel-head::before {
+  content: ""; position: absolute; left: 19px; right: 19px; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, #ffffff2b, transparent);
+}
+.panel-head::after {
+  content: ""; position: absolute; left: 19px; right: 19px; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, #70eef4, transparent);
+  opacity: 0; transform: scaleX(.35); transform-origin: left;
+  transition: opacity 420ms var(--ease), transform 680ms var(--ease);
+}
+.analytics-panel:hover .panel-head::after, .analytics-panel:focus-within .panel-head::after { opacity: .9; transform: scaleX(1); }
 .panel-head h2 { margin: 0; font-size: 1.0625rem; letter-spacing: -.025em; font-weight: 520; color: #f1f4f9; }
 .panel-meta { margin: 0; font: 0.6875rem/1.5 var(--mono); color: #7f8a9d; text-align: right; }
+.panel-side { display: grid; gap: 7px; justify-items: end; flex: none; }
+.panel-go { font: 0.6875rem/1 var(--mono); letter-spacing: .02em; color: #b9a8ff; text-decoration: none; white-space: nowrap; }
+.panel-go:hover { color: #e7e0ff; }
 
 .analytics-performance > .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 6px 8px 12px; }
 .chart-cell { min-width: 0; padding: 10px 10px 0; }
@@ -72,15 +99,31 @@
 .chart-head b { font: 0.9375rem/1 var(--mono); color: #eef2f8; font-variant-numeric: tabular-nums; }
 .trend { margin: 0; }
 .trend svg { display: block; width: 100%; height: auto; overflow: visible; }
+.trend-plot { position: relative; }
+.trend-plot svg { cursor: crosshair; touch-action: pan-y; }
 .trend-grid { stroke: #ffffff0c; stroke-width: 1; }
+.trend-rule { stroke: #ffffff33; stroke-width: 1; stroke-dasharray: 3 4; }
 .trend-axis { fill: #6f7b8e; font: 10px var(--mono); }
 .trend-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trend-area { opacity: .9; }
 .trend-series-primary .trend-line { stroke: var(--chart-primary); }
 .trend-series-secondary .trend-line { stroke: var(--chart-secondary); }
 .trend-series-primary .trend-dot { fill: var(--chart-primary); }
 .trend-series-secondary .trend-dot { fill: var(--chart-secondary); }
-.trend-dot { stroke: #10141c; stroke-width: 1.5; opacity: .9; }
-.trend figcaption { display: flex; gap: 14px; padding: 2px 6px 0; }
+.trend-dot { stroke: #10141c; stroke-width: 1.5; opacity: .9; transition: r 120ms var(--ease); }
+.trend-dot[data-probed="true"] { opacity: 1; stroke-width: 2; }
+.trend-probe {
+  position: absolute; top: 4px; z-index: 2; display: grid; gap: 4px; padding: 8px 10px;
+  border-radius: 11px; background: #080d14f2; box-shadow: inset 0 0 0 1px #ffffff1f, 0 14px 30px #00000073;
+  transform: translateX(12px); pointer-events: none; white-space: nowrap;
+}
+.trend-probe[data-flip="true"] { transform: translateX(calc(-100% - 12px)); }
+.trend-probe-day { font: 0.625rem/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: #8f9aae; }
+.trend-probe-row { display: flex; align-items: center; gap: 8px; font: 0.6875rem/1 var(--mono); color: #c3cbd8; }
+.trend-probe-row::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.trend-probe-row b { margin-left: 8px; color: #f4f7fb; font-variant-numeric: tabular-nums; }
+.trend figcaption { display: flex; align-items: center; gap: 14px; padding: 2px 6px 0; }
+.trend-hint { margin-left: auto; font: 0.625rem/1 var(--mono); letter-spacing: .06em; color: #556173; }
 .trend-key { display: inline-flex; align-items: center; gap: 6px; font: 0.6875rem/1 var(--mono); color: #8b96a9; }
 .trend-key::before { content: ""; width: 14px; height: 2px; border-radius: 2px; background: currentColor; }
 .trend-key-primary { color: var(--chart-primary); }
@@ -109,7 +152,7 @@
 .bar-list li { display: grid; grid-template-columns: minmax(0, 1fr) 74px auto; align-items: center; gap: 10px; }
 .bar-label { font-size: .8125rem; color: #c3cbd8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { height: 5px; border-radius: 999px; background: #ffffff0a; overflow: hidden; }
-.bar-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #70eef4, #b9a8ff); box-shadow: 0 0 12px #70eef433; }
+.bar-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #70eef4, #b9a8ff, #70eef4); background-size: 220% 100%; box-shadow: 0 0 12px #70eef433; }
 .bar-list b { font: 0.8125rem/1 var(--mono); color: #e7ebf2; font-variant-numeric: tabular-nums; text-align: right; }
 .bar-list b small { margin-left: 3px; color: #788497; font-size: .625rem; }
 .bar-detail { grid-column: 3; font: 0.625rem/1 var(--mono); color: #758195; text-align: right; }
@@ -120,6 +163,21 @@
 .analytics-missing h2 { font-size: 1.125rem; }
 .analytics-missing p { font-size: .9375rem; line-height: 1.65; color: #aab4c4; }
 .analytics-missing .btn { justify-self: start; }
+
+/* The light that makes the page feel alive is the measurement itself: the lines draw once from
+   the first day to the last, and a bar keeps a slow readable sheen. Nothing loops over a value. */
+@keyframes trend-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes trend-fade { from { opacity: 0; } to { opacity: .9; } }
+@keyframes bar-sheen { 0% { background-position: 0% 0; } 100% { background-position: 220% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .trend-line { stroke-dasharray: 1; animation: trend-draw 900ms cubic-bezier(.32, .72, 0, 1) 100ms both; }
+  .trend-series-secondary .trend-line { animation-delay: 260ms; }
+  .trend-area { animation: trend-fade 800ms ease-out 220ms both; }
+  .bar-track i { animation: bar-sheen 7s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trend-line { stroke-dasharray: none; }
+}
 
 @media (max-width: 1180px) {
   .kpi-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }

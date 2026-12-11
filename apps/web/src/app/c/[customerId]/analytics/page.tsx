@@ -2,6 +2,7 @@ import Link from "next/link";
 import "./analytics-workspace.css";
 
 import { BarList, TrendChart, type TrendSeries } from "@/components/analytics-charts";
+import { Kpi } from "@/components/analytics-kpi";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readAnalytics, CrawlSeoHttpError, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
@@ -112,27 +113,6 @@ function dailySite(daily: AnalyticsDay[], dates: string[]): { sessions: number[]
 function pctChange(current: number, previous: number): number | null {
   if (!previous) return null;
   return ((current - previous) / previous) * 100;
-}
-
-function Delta({ value, inverse }: { value: number | null; inverse?: boolean }) {
-  if (value === null || !Number.isFinite(value)) return <span className="kpi-delta kpi-delta-flat">—</span>;
-  const good = inverse ? value < 0 : value > 0;
-  return (
-    <span className="kpi-delta" data-good={good ? "true" : value === 0 ? undefined : "false"}>
-      {value > 0 ? "+" : ""}{value.toFixed(1)}%
-    </span>
-  );
-}
-
-function Kpi({ label, value, delta, note, inverse }: { label: string; value: string; delta?: number | null; note?: string; inverse?: boolean }) {
-  return (
-    <div className="kpi">
-      <span className="kpi-label">{label}</span>
-      <b>{value}</b>
-      {delta !== undefined ? <Delta value={delta} inverse={inverse} /> : null}
-      {note ? <small>{note}</small> : null}
-    </div>
-  );
 }
 
 function groupQueries(rows: SearchRow[]) {
@@ -370,34 +350,38 @@ export default async function AnalyticsPage({
               </Link>
             ))}
           </span>
+          <Link className="analytics-seo-link" href={`${base}/updates`}>Updates ↗</Link>
           <Link className="analytics-seo-link" href={`${base}/seo`}>Recommendations ↗</Link>
         </div>
       </header>
 
       <section className="kpi-row" aria-label="Headline measurements">
-        <Kpi label="Clicks" value={formatNumber(search.clicks)} delta={pctChange(search.clicks, searchBefore.clicks)} note="Google Search" />
-        <Kpi label="Impressions" value={formatNumber(search.impressions)} delta={pctChange(search.impressions, searchBefore.impressions)} note="Google Search" />
-        <Kpi label="CTR" value={formatPct(search.impressions ? search.clicks / search.impressions : null)} delta={pctChange(search.impressions ? search.clicks / search.impressions : 0, searchBefore.impressions ? searchBefore.clicks / searchBefore.impressions : 0)} note="Google Search" />
-        <Kpi label="Average position" value={search.position === null ? "—" : search.position.toFixed(1)} delta={search.position !== null && searchBefore.position !== null ? pctChange(search.position, searchBefore.position) : null} inverse note="Lower is better" />
-        <Kpi label="Sessions" value={formatNumber(gaTotals.sessions)} delta={gaDelta("sessions", gaTotals.sessions, gaBeforeTotals.sessions)} note="On-site" />
-        <Kpi label="Users" value={formatNumber(gaTotals.users)} delta={gaDelta("activeUsers", gaTotals.users, gaBeforeTotals.users)} note="On-site" />
-        <Kpi label="Page views" value={formatNumber(gaTotals.views)} delta={gaDelta("screenPageViews", gaTotals.views, gaBeforeTotals.views)} note="On-site" />
+        <Kpi label="Clicks" value={formatNumber(search.clicks)} delta={pctChange(search.clicks, searchBefore.clicks)} note="Google Search" href="#queries" />
+        <Kpi label="Impressions" value={formatNumber(search.impressions)} delta={pctChange(search.impressions, searchBefore.impressions)} note="Google Search" href="#queries" />
+        <Kpi label="CTR" value={formatPct(search.impressions ? search.clicks / search.impressions : null)} delta={pctChange(search.impressions ? search.clicks / search.impressions : 0, searchBefore.impressions ? searchBefore.clicks / searchBefore.impressions : 0)} note="Google Search" href="#queries" />
+        <Kpi label="Average position" value={search.position === null ? "—" : search.position.toFixed(1)} delta={search.position !== null && searchBefore.position !== null ? pctChange(search.position, searchBefore.position) : null} inverse note="Lower is better" href="#queries" />
+        <Kpi label="Sessions" value={formatNumber(gaTotals.sessions)} delta={gaDelta("sessions", gaTotals.sessions, gaBeforeTotals.sessions)} note="On-site" href="#onsite" />
+        <Kpi label="Users" value={formatNumber(gaTotals.users)} delta={gaDelta("activeUsers", gaTotals.users, gaBeforeTotals.users)} note="On-site" href="#onsite" />
+        <Kpi label="Page views" value={formatNumber(gaTotals.views)} delta={gaDelta("screenPageViews", gaTotals.views, gaBeforeTotals.views)} note="On-site" href="#onsite" />
       </section>
 
       {!gscConnected && gscNote ? <p className="analytics-warning">{gscNote} Search totals and query rows stay empty until it is connected.</p> : null}
       {!gaConnected && gaNote ? <p className="analytics-warning">{gaNote} On-site sessions and page views stay empty until it is connected.</p> : null}
 
-      <section className="analytics-panel analytics-performance">
+      <section id="search-performance" className="analytics-panel analytics-performance">
         <header className="panel-head">
           <div>
             <p className="panel-eyebrow">Google Search Console</p>
             <h2>Search performance</h2>
           </div>
-          <p className="panel-meta">
-            {queryTerms && pageTerms
-              ? `${formatNumber(queryTerms.total)} queries · ${formatNumber(pageTerms.total)} pages`
-              : `${gscRows.length.toLocaleString("en-GB")} rows`}
-          </p>
+          <div className="panel-side">
+            <p className="panel-meta">
+              {queryTerms && pageTerms
+                ? `${formatNumber(queryTerms.total)} queries · ${formatNumber(pageTerms.total)} pages`
+                : `${gscRows.length.toLocaleString("en-GB")} rows`}
+            </p>
+            <Link className="panel-go" href={`${base}/seo`}>What to change ↗</Link>
+          </div>
         </header>
         <div className="chart-grid">
           <div className="chart-cell">
@@ -412,16 +396,19 @@ export default async function AnalyticsPage({
       </section>
 
       <div className="analytics-split">
-        <section className="analytics-panel">
+        <section id="queries" className="analytics-panel">
           <header className="panel-head">
             <div><p className="panel-eyebrow">What people searched</p><h2>Queries</h2></div>
-            <p className="panel-meta">
-              {queryTerms
-                ? (queryTerms.shown < queryTerms.total
-                  ? `top ${formatNumber(queryTerms.shown)} of ${formatNumber(queryTerms.total)}`
-                  : `${formatNumber(queryTerms.total)} terms`)
-                : `${queries.length.toLocaleString("en-GB")} terms`}
-            </p>
+            <div className="panel-side">
+              <p className="panel-meta">
+                {queryTerms
+                  ? (queryTerms.shown < queryTerms.total
+                    ? `top ${formatNumber(queryTerms.shown)} of ${formatNumber(queryTerms.total)}`
+                    : `${formatNumber(queryTerms.total)} terms`)
+                  : `${queries.length.toLocaleString("en-GB")} terms`}
+              </p>
+              <Link className="panel-go" href={`${base}/seo`}>Open recommendations ↗</Link>
+            </div>
           </header>
           {queries.length ? (
             <div className="table-wrap">
@@ -443,16 +430,19 @@ export default async function AnalyticsPage({
           ) : <p className="chart-note">No query rows were recorded in this window.</p>}
         </section>
 
-        <section className="analytics-panel">
+        <section id="pages" className="analytics-panel">
           <header className="panel-head">
             <div><p className="panel-eyebrow">Where search landed</p><h2>Pages</h2></div>
-            <p className="panel-meta">
-              {pageTerms
-                ? (pageTerms.shown < pageTerms.total
-                  ? `top ${formatNumber(pageTerms.shown)} of ${formatNumber(pageTerms.total)}`
-                  : `${formatNumber(pageTerms.total)} pages`)
-                : `${pages.length.toLocaleString("en-GB")} pages`}
-            </p>
+            <div className="panel-side">
+              <p className="panel-meta">
+                {pageTerms
+                  ? (pageTerms.shown < pageTerms.total
+                    ? `top ${formatNumber(pageTerms.shown)} of ${formatNumber(pageTerms.total)}`
+                    : `${formatNumber(pageTerms.total)} pages`)
+                  : `${pages.length.toLocaleString("en-GB")} pages`}
+              </p>
+              <Link className="panel-go" href={`${base}/website`}>Edit the site ↗</Link>
+            </div>
           </header>
           {pages.length ? (
             <div className="table-wrap">
@@ -474,10 +464,13 @@ export default async function AnalyticsPage({
         </section>
       </div>
 
-      <section className="analytics-panel analytics-performance">
+      <section id="onsite" className="analytics-panel analytics-performance">
         <header className="panel-head">
           <div><p className="panel-eyebrow">Google Analytics</p><h2>On-site behaviour</h2></div>
-          <p className="panel-meta">{formatDay(gaDates[0])} → {formatDay(gaDates[gaDates.length - 1])}{current.ga4.propertyId ? ` · ${current.ga4.propertyId}` : ""}</p>
+          <div className="panel-side">
+            <p className="panel-meta">{formatDay(gaDates[0])} → {formatDay(gaDates[gaDates.length - 1])}{current.ga4.propertyId ? ` · ${current.ga4.propertyId}` : ""}</p>
+            <Link className="panel-go" href={`${base}/website`}>Edit the site ↗</Link>
+          </div>
         </header>
         <div className="chart-grid">
           <div className="chart-cell">

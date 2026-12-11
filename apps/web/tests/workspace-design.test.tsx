@@ -239,7 +239,7 @@ describe("owner workspace design", () => {
     expect(evidence).toContain("How long is delivery?");
     // A source without a title is named by its provider, never by an id or a raw slug.
     expect(evidence).toContain("trust pilot");
-    expect(html).toContain('href="/c/fixture-account/site/fixture-site?filter=research"');
+    expect(html).toContain('href="/c/fixture-account/updates?kind=research"');
     expect(html).toContain("All research");
 
     // Twenty-six findings used to bury the history; research now belongs to its widget and tab.

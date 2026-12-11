@@ -518,7 +518,7 @@ export function FeedView({
               {publishedItems.length ? <div className="showcase-grid">{publishedItems.slice(0, 3).map((item) => <ShowcaseCard key={item.id} item={item} base={base} />)}</div> : <p className="today-quiet">Nothing has gone out yet.</p>}
             </section>
             <section className="today-panel today-activity-panel" aria-labelledby="activity-title">
-              <header className="today-panel-head"><h2 id="activity-title">Activity</h2></header>
+              <header className="today-panel-head"><h2 id="activity-title">Activity</h2><Link href={`${base}/updates`}>All updates ↗</Link></header>
               {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
               <div className="today-folds">
                 <details className="fold-panel"><summary>Your topics</summary><Matters panel={matters} /></details>
@@ -529,7 +529,7 @@ export function FeedView({
               </div>
             </section>
             <div className="today-panel today-research-panel">
-              {research ? <ResearchWidget entry={research} href={`${basePath}?filter=research`} /> : <><header className="today-panel-head"><h2>Research</h2><Link href={`${basePath}?filter=research`}>All research ↗</Link></header><p className="today-quiet">No research has come in yet.</p></>}
+              {research ? <ResearchWidget entry={research} href={`${base}/updates?kind=research`} /> : <><header className="today-panel-head"><h2>Research</h2><Link href={`${base}/updates?kind=research`}>All research ↗</Link></header><p className="today-quiet">No research has come in yet.</p></>}
             </div>
           </div>
           {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}

@@ -17,6 +17,13 @@ export const GAP_WORDS: Record<RecordGap, string> = {
   audience: "who it is for",
 };
 
+/** The same three, as the one-word chips the banner counts: a record at a glance, not a form. */
+export const GAP_LABELS: Record<RecordGap, string> = {
+  name: "Name",
+  offers: "Offer",
+  audience: "Audience",
+};
+
 /**
  * The three things a writer cannot invent: what the business is called, what it offers and who it
  * is for. Where it works, how it should sound and any facts it wants stated are welcome but not

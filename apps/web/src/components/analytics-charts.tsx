@@ -1,8 +1,15 @@
 /**
- * Server-drawn charts. No client bundle, no layout animation: an SVG whose geometry is the
- * data. Two series share one scale so a reader can compare them honestly; a series with no
- * value is left out rather than drawn as zero.
+ * Server-drawn charts with one live layer.
+ *
+ * The geometry is still the data: an SVG whose path is the measured series, drawn once so the
+ * page paints without a charting bundle. The only client work is the probe — pointing at a day
+ * reads that day's numbers out of the same arrays, so the pointer can never invent a value the
+ * server did not send. Two series share one scale so a reader can compare them honestly; a series
+ * with no value is left out rather than drawn as zero.
  */
+"use client";
+
+import { useId, useRef, useState } from "react";
 
 type Point = { x: number; y: number };
 
@@ -48,6 +55,24 @@ function compact(value: number): string {
 
 export type TrendSeries = { name: string; values: (number | null)[]; tone: "primary" | "secondary" };
 
+/**
+ * Which measured day a pointer is over, from the pointer's x and the plot's box.
+ *
+ * Kept out of the component so the mapping — the one thing a hover can get wrong — is testable
+ * without a browser: outside the plot clamps to the first or last day, never to a day that was
+ * not measured.
+ */
+export function nearestIndex(
+  clientX: number,
+  rect: { left: number; width: number },
+  view: { width: number; padLeft: number; padRight: number; count: number },
+): number | null {
+  if (view.count < 2 || !rect.width) return null;
+  const inView = ((clientX - rect.left) / rect.width) * view.width;
+  const ratio = (inView - view.padLeft) / (view.width - view.padLeft - view.padRight);
+  return Math.min(view.count - 1, Math.max(0, Math.round(ratio * (view.count - 1))));
+}
+
 export function TrendChart({
   labels,
   series,
@@ -61,6 +86,9 @@ export function TrendChart({
 }) {
   const width = 760;
   const pad = { top: 18, right: 14, bottom: 30, left: 46 };
+  const fillId = `trend-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const plot = useRef<HTMLDivElement>(null);
+  const [probe, setProbe] = useState<number | null>(null);
   const present = series.filter((entry) => entry.values.some((value) => value !== null));
   if (!present.length || !labels.length) {
     return (
@@ -78,52 +106,100 @@ export function TrendChart({
   for (let index = 0; index < labels.length; index += every) tickIndices.add(index);
   const lastIndex = labels.length - 1;
   const lastTick = Math.max(...tickIndices);
-  if (lastIndex - lastTick >= Math.ceil(every / 2)) tickIndices.add(lastIndex);
+  if (lastIndex - lastTick >= every) tickIndices.add(lastIndex);
+
+  const indexAt = (clientX: number): number | null => {
+    const element = plot.current;
+    if (!element) return null;
+    return nearestIndex(clientX, element.getBoundingClientRect(), {
+      width, padLeft: pad.left, padRight: pad.right, count: labels.length,
+    });
+  };
+
+  const readout = probe !== null
+    ? present.map((entry) => ({ name: entry.name, tone: entry.tone, value: entry.values[probe] })).filter((row) => row.value !== null && row.value !== undefined)
+    : [];
+
   return (
     <figure className="trend">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${present.map((entry) => entry.name).join(" and ")} over ${labels.length} days`}>
-        <defs>
-          <linearGradient id={`fill-primary-${height}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--chart-primary)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--chart-primary)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {ticks.map((tick) => (
-          <g key={tick}>
-            <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} className="trend-grid" />
-            <text x={pad.left - 10} y={y(tick) + 4} textAnchor="end" className="trend-axis">{compact(tick)}</text>
-          </g>
-        ))}
-        {present.map((entry) => {
-          const points = entry.values
-            .map((value, index) => (value === null ? null : { x: x(index, labels.length), y: y(value), value, index }))
-            .filter((point): point is Point & { value: number; index: number } => point !== null);
-          const line = smooth(points);
-          const area = points.length ? `${line} L ${points[points.length - 1]!.x} ${height - pad.bottom} L ${points[0]!.x} ${height - pad.bottom} Z` : "";
-          return (
-            <g key={entry.name} className={`trend-series trend-series-${entry.tone}`}>
-              {entry.tone === "primary" && area ? <path d={area} fill={`url(#fill-primary-${height})`} /> : null}
-              <path d={line} className="trend-line" />
-              {points.map((point) => (
-                <circle key={point.index} cx={point.x} cy={point.y} r={2.4} className="trend-dot">
-                  <title>{`${shortDate(labels[point.index]!)} · ${entry.name} ${point.value.toLocaleString("en-GB")}${unit ? ` ${unit}` : ""}`}</title>
-                </circle>
-              ))}
+      <div
+        ref={plot}
+        className="trend-plot"
+        data-probing={probe !== null ? "true" : undefined}
+        onPointerMove={(event) => setProbe(indexAt(event.clientX))}
+        onPointerDown={(event) => setProbe(indexAt(event.clientX))}
+        onPointerLeave={() => setProbe(null)}
+      >
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${present.map((entry) => entry.name).join(" and ")} over ${labels.length} days`}>
+          <defs>
+            <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-primary)" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="var(--chart-primary)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} className="trend-grid" />
+              <text x={pad.left - 10} y={y(tick) + 4} textAnchor="end" className="trend-axis">{compact(tick)}</text>
             </g>
-          );
-        })}
-        {labels.map((label, index) =>
-          tickIndices.has(index) ? (
-            <text key={label} x={x(index, labels.length)} y={height - 8} textAnchor={index === 0 ? "start" : index === labels.length - 1 ? "end" : "middle"} className="trend-axis">
-              {shortDate(label)}
-            </text>
-          ) : null,
-        )}
-      </svg>
+          ))}
+          {probe !== null ? (
+            <line x1={x(probe, labels.length)} x2={x(probe, labels.length)} y1={pad.top} y2={height - pad.bottom} className="trend-rule" />
+          ) : null}
+          {present.map((entry) => {
+            const points = entry.values
+              .map((value, index) => (value === null ? null : { x: x(index, labels.length), y: y(value), value, index }))
+              .filter((point): point is Point & { value: number; index: number } => point !== null);
+            const line = smooth(points);
+            const area = points.length ? `${line} L ${points[points.length - 1]!.x} ${height - pad.bottom} L ${points[0]!.x} ${height - pad.bottom} Z` : "";
+            return (
+              <g key={entry.name} className={`trend-series trend-series-${entry.tone}`}>
+                {entry.tone === "primary" && area ? <path d={area} fill={`url(#${fillId})`} className="trend-area" /> : null}
+                <path d={line} pathLength={1} className="trend-line" />
+                {points.map((point) => (
+                  <circle
+                    key={point.index}
+                    cx={point.x}
+                    cy={point.y}
+                    r={probe === point.index ? 4 : 2.4}
+                    className="trend-dot"
+                    data-probed={probe === point.index ? "true" : undefined}
+                  >
+                    <title>{`${shortDate(labels[point.index]!)} · ${entry.name} ${point.value.toLocaleString("en-GB")}${unit ? ` ${unit}` : ""}`}</title>
+                  </circle>
+                ))}
+              </g>
+            );
+          })}
+          {labels.map((label, index) =>
+            tickIndices.has(index) ? (
+              <text key={label} x={x(index, labels.length)} y={height - 8} textAnchor={index === 0 ? "start" : index === labels.length - 1 ? "end" : "middle"} className="trend-axis">
+                {shortDate(label)}
+              </text>
+            ) : null,
+          )}
+        </svg>
+        {probe !== null && readout.length ? (
+          <div
+            className="trend-probe"
+            data-flip={probe > labels.length * 0.62 ? "true" : undefined}
+            style={{ left: `${(x(probe, labels.length) / width) * 100}%` }}
+          >
+            <span className="trend-probe-day">{shortDate(labels[probe]!)}</span>
+            {readout.map((row) => (
+              <span key={row.name} className={`trend-probe-row trend-key-${row.tone}`}>
+                {row.name}
+                <b>{Math.round(row.value as number).toLocaleString("en-GB")}</b>
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <figcaption>
         {present.map((entry) => (
           <span key={entry.name} className={`trend-key trend-key-${entry.tone}`}>{entry.name}</span>
         ))}
+        <span className="trend-hint">Point at a day</span>
       </figcaption>
     </figure>
   );

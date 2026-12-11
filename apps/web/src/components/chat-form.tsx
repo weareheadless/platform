@@ -19,14 +19,17 @@ export function ChatForm({
   action,
   disabled,
   placeholder = "Ask for any change…",
+  initialDraft = "",
 }: {
   action: (formData: FormData) => Promise<void>;
   disabled?: boolean;
   placeholder?: string;
+  /** A question another surface has already written; the owner sends it, or edits it. */
+  initialDraft?: string;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const submitting = useRef(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Ready to type on a computer; on a phone the keyboard would cover the site.

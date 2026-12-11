@@ -176,7 +176,8 @@ describe("analytics measurement view", () => {
     mocks.analytics.mockReset();
     mocks.analytics.mockResolvedValueOnce(fixture()).mockResolvedValueOnce(previous);
     const result = await html();
-    expect(result).toContain("+400.0%");
+    expect(result).toContain('aria-label="up 400.0 per cent"');
+    expect(result).toContain("400.0%");
   });
 
   it("keeps an unconnected source empty and says why", async () => {

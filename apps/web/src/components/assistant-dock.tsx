@@ -27,6 +27,8 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Conversation | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [seed, setSeed] = useState<{ text: string; key: number } | null>(null);
+  const seedCount = useRef(0);
   const triggering = useRef(false);
 
   // The Website tab already has this chat open beside the site.
@@ -43,15 +45,23 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
     }
   }, [customerId]);
 
-  const show = useCallback(() => {
+  const show = useCallback((ask?: string) => {
+    if (ask) {
+      seedCount.current += 1;
+      setSeed({ text: ask, key: seedCount.current });
+    }
     setOpen(true);
     // Always fresh: a turn may have been taken on the Website tab since this panel was last read.
     void load();
   }, [load]);
 
-  // Anything on the page can open the conversation — the record call to action does.
+  // Anything on the page can open the conversation — the record call to action does, and a row
+  // in the updates stream hands over its own question so the owner does not describe it twice.
   useEffect(() => {
-    const listener = () => show();
+    const listener = (event: Event) => {
+      const ask = (event as CustomEvent<{ ask?: unknown }>).detail?.ask;
+      show(typeof ask === "string" && ask.trim() ? ask : undefined);
+    };
     window.addEventListener("assistant:open", listener);
     return () => window.removeEventListener("assistant:open", listener);
   }, [show]);
@@ -109,7 +119,7 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
         <button
           type="button"
           className="assistant-trigger"
-          onClick={show}
+          onClick={() => show()}
           aria-expanded={false}
           aria-controls="assistant-panel"
           data-urgent={needsIt ? "true" : undefined}
@@ -201,8 +211,10 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
         {/* Mounted only when open: the composer is what takes focus, and a hidden one must not. */}
         {open ? (
           <ChatForm
+            key={seed?.key ?? 0}
             action={send}
             disabled={working}
+            initialDraft={seed?.text ?? ""}
             placeholder={needsIt ? "Tell me what the business is called and what it does…" : "Ask anything, or tell me what to change…"}
           />
         ) : null}
