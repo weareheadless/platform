@@ -1,0 +1,750 @@
+{
+ "label": "after",
+ "base": "http://127.0.0.1:4341",
+ "mode": "grid",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "pitch": 50,
+ "browser": "145.0.7632.6",
+ "errors": [],
+ "pop": {
+  "frame": {
+   "metric": "whole frame",
+   "steps": 26,
+   "medianStep": 30.535,
+   "maxStep": 46.286,
+   "pop": 1.52,
+   "worstStepOverNeighbours": {
+    "zoom": 11,
+    "step": 15.879,
+    "neighbourMean": 15.458,
+    "ratio": 1.03
+   },
+   "overNeighbourLimit": []
+  },
+  "buildings": {
+   "metric": "building contribution",
+   "steps": 26,
+   "medianStep": 10.301,
+   "maxStep": 34.805,
+   "pop": 3.38,
+   "worstStepOverNeighbours": {
+    "zoom": 12.5,
+    "step": 1.859,
+    "neighbourMean": 1.809,
+    "ratio": 1.03
+   },
+   "overNeighbourLimit": []
+  },
+  "arrival": {
+   "shareAt1475": 0.2207,
+   "largestGainStep": 0.0995,
+   "largestGainAt": 15,
+   "concentration": 0.45,
+   "firstNonZeroShareAt": 12.25
+  },
+  "curve": [
+   {
+    "zoom": 10,
+    "rms": null,
+    "contribution": null,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 10.25,
+    "rms": 16.495,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 10.5,
+    "rms": 16.265,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 10.75,
+    "rms": 15.411,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 11,
+    "rms": 15.879,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 11.25,
+    "rms": 15.505,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 11.5,
+    "rms": 15.524,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 11.75,
+    "rms": 14.953,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 12,
+    "rms": 16.988,
+    "contribution": 0,
+    "footprints": 0,
+    "coverage": 0,
+    "buildingShare": 0
+   },
+   {
+    "zoom": 12.25,
+    "rms": 18.714,
+    "contribution": 0.338,
+    "footprints": 1379,
+    "coverage": 0.0108,
+    "buildingShare": 0.0021
+   },
+   {
+    "zoom": 12.5,
+    "rms": 20.439,
+    "contribution": 1.859,
+    "footprints": 1144,
+    "coverage": 0.0119,
+    "buildingShare": 0.0049
+   },
+   {
+    "zoom": 12.75,
+    "rms": 22.375,
+    "contribution": 3.28,
+    "footprints": 1102,
+    "coverage": 0.0146,
+    "buildingShare": 0.0064
+   },
+   {
+    "zoom": 13,
+    "rms": 24.597,
+    "contribution": 5.915,
+    "footprints": 11019,
+    "coverage": 0.0366,
+    "buildingShare": 0.0159
+   },
+   {
+    "zoom": 13.25,
+    "rms": 27.19,
+    "contribution": 8.233,
+    "footprints": 10647,
+    "coverage": 0.0466,
+    "buildingShare": 0.0207
+   },
+   {
+    "zoom": 13.5,
+    "rms": 30.535,
+    "contribution": 10.301,
+    "footprints": 9710,
+    "coverage": 0.055,
+    "buildingShare": 0.0333
+   },
+   {
+    "zoom": 13.75,
+    "rms": 33.727,
+    "contribution": 13.127,
+    "footprints": 9176,
+    "coverage": 0.0696,
+    "buildingShare": 0.053
+   },
+   {
+    "zoom": 14,
+    "rms": 35.439,
+    "contribution": 19.849,
+    "footprints": 37895,
+    "coverage": 0.1446,
+    "buildingShare": 0.1288
+   },
+   {
+    "zoom": 14.25,
+    "rms": 37.101,
+    "contribution": 25.438,
+    "footprints": 36035,
+    "coverage": 0.1792,
+    "buildingShare": 0.1625
+   },
+   {
+    "zoom": 14.5,
+    "rms": 39.719,
+    "contribution": 29.41,
+    "footprints": 32931,
+    "coverage": 0.2025,
+    "buildingShare": 0.1904
+   },
+   {
+    "zoom": 14.75,
+    "rms": 41.393,
+    "contribution": 31.418,
+    "footprints": 29058,
+    "coverage": 0.2146,
+    "buildingShare": 0.2207
+   },
+   {
+    "zoom": 15,
+    "rms": 42.347,
+    "contribution": 32.962,
+    "footprints": 61373,
+    "coverage": 0.3257,
+    "buildingShare": 0.3202
+   },
+   {
+    "zoom": 15.25,
+    "rms": 41.734,
+    "contribution": 33.276,
+    "footprints": 55499,
+    "coverage": 0.358,
+    "buildingShare": 0.3651
+   },
+   {
+    "zoom": 15.5,
+    "rms": 41.82,
+    "contribution": 33.616,
+    "footprints": 48432,
+    "coverage": 0.3851,
+    "buildingShare": 0.4196
+   },
+   {
+    "zoom": 15.75,
+    "rms": 43.503,
+    "contribution": 34.473,
+    "footprints": 40621,
+    "coverage": 0.4144,
+    "buildingShare": 0.4652
+   },
+   {
+    "zoom": 16,
+    "rms": 45.136,
+    "contribution": 34.805,
+    "footprints": 33549,
+    "coverage": 0.4302,
+    "buildingShare": 0.4957
+   },
+   {
+    "zoom": 16.25,
+    "rms": 46.007,
+    "contribution": 34.764,
+    "footprints": 27554,
+    "coverage": 0.443,
+    "buildingShare": 0.5165
+   },
+   {
+    "zoom": 16.5,
+    "rms": 46.286,
+    "contribution": 34.477,
+    "footprints": 21509,
+    "coverage": 0.4427,
+    "buildingShare": 0.5224
+   }
+  ]
+ },
+ "idle": {
+  "before": 518,
+  "after": 518,
+  "renders": 0
+ },
+ "cost": {
+  "z13": {
+   "drawCalls": 540,
+   "footprints": 11019,
+   "repaintMs": 119.9,
+   "repaintMsGroundOnly": 103.7,
+   "repaintDeltaMs": 16.2
+  },
+  "z13.6": {
+   "drawCalls": 384,
+   "footprints": 9492,
+   "repaintMs": 162.6,
+   "repaintMsGroundOnly": 101.2,
+   "repaintDeltaMs": 61.4
+  },
+  "z14.0": {
+   "drawCalls": 735,
+   "footprints": 37895,
+   "repaintMs": 316.7,
+   "repaintMsGroundOnly": 176.9,
+   "repaintDeltaMs": 139.8
+  },
+  "z15.8": {
+   "drawCalls": 396,
+   "footprints": 39464,
+   "repaintMs": 424.5,
+   "repaintMsGroundOnly": 174.5,
+   "repaintDeltaMs": 250
+  },
+  "z16.3": {
+   "drawCalls": 390,
+   "footprints": 29628,
+   "repaintMs": 376.6,
+   "repaintMsGroundOnly": 186.3,
+   "repaintDeltaMs": 190.3
+  }
+ },
+ "truth": {
+  "atRampEnd": {
+   "zoom": 14.2,
+   "layerMinzoom": 13.4,
+   "samples": 120,
+   "compared": 120,
+   "maxAbsWallError": 0,
+   "maxAbsCapError": 0,
+   "wallExpr": "[\"interpolate\",[\"linear\"],[\"zoom\"],13.4,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0],13.6,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.3],13.8,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.95],14,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],2.6],15.5,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.9],16.6,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.3],17.4,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1]]",
+   "capExpr": "[\"interpolate\",[\"linear\"],[\"zoom\"],13.4,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0],0.25],13.6,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.3],0.25],13.8,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.95],0.25],14,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],2.6],0.25],15.5,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.9],0.25],16.6,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.3],0.25],17.4,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1],0.25]]"
+  },
+  "atArrival": {
+   "zoom": 16.3,
+   "layerMinzoom": 13.4,
+   "samples": 120,
+   "compared": 120,
+   "maxAbsWallError": 0,
+   "maxAbsCapError": 0,
+   "wallExpr": "[\"interpolate\",[\"linear\"],[\"zoom\"],13.4,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0],13.6,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.3],13.8,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.95],14,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],2.6],15.5,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.9],16.6,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.3],17.4,[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1]]",
+   "capExpr": "[\"interpolate\",[\"linear\"],[\"zoom\"],13.4,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0],0.25],13.6,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.3],0.25],13.8,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],0.95],0.25],14,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],2.6],0.25],15.5,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.9],0.25],16.6,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1.3],0.25],17.4,[\"+\",[\"*\",[\"max\",[\"coalesce\",[\"get\",\"height\"],6],3],1],0.25]]"
+  }
+ },
+ "ab": {
+  "atRampEnd": {
+   "zoom": 14.2,
+   "changed": 0,
+   "share": 0,
+   "maxChannelDiff": 0,
+   "settlePasses": [
+    3,
+    2
+   ],
+   "a": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/ab-z14.20-new.png",
+   "b": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/ab-z14.20-shipped.png"
+  },
+  "midRamp": {
+   "zoom": 13.8,
+   "changed": 21545,
+   "share": 0.01662,
+   "maxChannelDiff": 184,
+   "settlePasses": [
+    2,
+    2
+   ],
+   "a": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/ab-z13.80-new.png",
+   "b": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/ab-z13.80-shipped.png"
+  },
+  "atArrival": {
+   "zoom": 16.3,
+   "changed": 0,
+   "share": 0,
+   "maxChannelDiff": 0,
+   "settlePasses": [
+    2,
+    2
+   ],
+   "a": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/ab-z16.30-new.png",
+   "b": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/ab-z16.30-shipped.png"
+  }
+ },
+ "easeCost": [
+  {
+   "from": 13.2,
+   "to": 14.4,
+   "frames": 11,
+   "ms": 2018,
+   "msPerFrame": 183.5
+  },
+  {
+   "from": 15.4,
+   "to": 16.6,
+   "frames": 7,
+   "ms": 2016,
+   "msPerFrame": 288
+  },
+  {
+   "from": 17.4,
+   "to": 18.6,
+   "frames": 9,
+   "ms": 2250,
+   "msPerFrame": 250
+  }
+ ],
+ "trace": {
+  "samples": 0,
+  "span": null
+ },
+ "sheet": null,
+ "steps": [
+  {
+   "zoom": 10,
+   "pitch": 50,
+   "step": null,
+   "contributionStep": null,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 433,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.00-bare.png"
+  },
+  {
+   "zoom": 10.25,
+   "pitch": 50,
+   "step": 16.495,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 293,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.25-bare.png"
+  },
+  {
+   "zoom": 10.5,
+   "pitch": 50,
+   "step": 16.265,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 218,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.50-bare.png"
+  },
+  {
+   "zoom": 10.75,
+   "pitch": 50,
+   "step": 15.411,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 216,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.75.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z10.75-bare.png"
+  },
+  {
+   "zoom": 11,
+   "pitch": 50,
+   "step": 15.879,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 324,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.00-bare.png"
+  },
+  {
+   "zoom": 11.25,
+   "pitch": 50,
+   "step": 15.505,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 288,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.25-bare.png"
+  },
+  {
+   "zoom": 11.5,
+   "pitch": 50,
+   "step": 15.524,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 288,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.50-bare.png"
+  },
+  {
+   "zoom": 11.75,
+   "pitch": 50,
+   "step": 14.953,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 177,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.75.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z11.75-bare.png"
+  },
+  {
+   "zoom": 12,
+   "pitch": 50,
+   "step": 16.988,
+   "contributionStep": 0,
+   "buildings": 0,
+   "coverage": 0,
+   "buildingShare": 0,
+   "drawCalls": 356,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.00-bare.png"
+  },
+  {
+   "zoom": 12.25,
+   "pitch": 50,
+   "step": 18.714,
+   "contributionStep": 0.338,
+   "buildings": 1379,
+   "coverage": 0.0108,
+   "buildingShare": 0.0021,
+   "drawCalls": 314,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.25-bare.png"
+  },
+  {
+   "zoom": 12.5,
+   "pitch": 50,
+   "step": 20.439,
+   "contributionStep": 1.859,
+   "buildings": 1144,
+   "coverage": 0.0119,
+   "buildingShare": 0.0049,
+   "drawCalls": 286,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.50-bare.png"
+  },
+  {
+   "zoom": 12.75,
+   "pitch": 50,
+   "step": 22.375,
+   "contributionStep": 3.28,
+   "buildings": 1102,
+   "coverage": 0.0146,
+   "buildingShare": 0.0064,
+   "drawCalls": 286,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.75.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z12.75-bare.png"
+  },
+  {
+   "zoom": 13,
+   "pitch": 50,
+   "step": 24.597,
+   "contributionStep": 5.915,
+   "buildings": 11019,
+   "coverage": 0.0366,
+   "buildingShare": 0.0159,
+   "drawCalls": 540,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.00-bare.png"
+  },
+  {
+   "zoom": 13.25,
+   "pitch": 50,
+   "step": 27.19,
+   "contributionStep": 8.233,
+   "buildings": 10647,
+   "coverage": 0.0466,
+   "buildingShare": 0.0207,
+   "drawCalls": 338,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.25-bare.png"
+  },
+  {
+   "zoom": 13.5,
+   "pitch": 50,
+   "step": 30.535,
+   "contributionStep": 10.301,
+   "buildings": 9710,
+   "coverage": 0.055,
+   "buildingShare": 0.0333,
+   "drawCalls": 396,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.50-bare.png"
+  },
+  {
+   "zoom": 13.75,
+   "pitch": 50,
+   "step": 33.727,
+   "contributionStep": 13.127,
+   "buildings": 9176,
+   "coverage": 0.0696,
+   "buildingShare": 0.053,
+   "drawCalls": 455,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.75.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z13.75-bare.png"
+  },
+  {
+   "zoom": 14,
+   "pitch": 50,
+   "step": 35.439,
+   "contributionStep": 19.849,
+   "buildings": 37895,
+   "coverage": 0.1446,
+   "buildingShare": 0.1288,
+   "drawCalls": 735,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.00-bare.png"
+  },
+  {
+   "zoom": 14.25,
+   "pitch": 50,
+   "step": 37.101,
+   "contributionStep": 25.438,
+   "buildings": 36035,
+   "coverage": 0.1792,
+   "buildingShare": 0.1625,
+   "drawCalls": 639,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.25-bare.png"
+  },
+  {
+   "zoom": 14.5,
+   "pitch": 50,
+   "step": 39.719,
+   "contributionStep": 29.41,
+   "buildings": 32931,
+   "coverage": 0.2025,
+   "buildingShare": 0.1904,
+   "drawCalls": 636,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.50-bare.png"
+  },
+  {
+   "zoom": 14.75,
+   "pitch": 50,
+   "step": 41.393,
+   "contributionStep": 31.418,
+   "buildings": 29058,
+   "coverage": 0.2146,
+   "buildingShare": 0.2207,
+   "drawCalls": 303,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.75.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z14.75-bare.png"
+  },
+  {
+   "zoom": 15,
+   "pitch": 50,
+   "step": 42.347,
+   "contributionStep": 32.962,
+   "buildings": 61373,
+   "coverage": 0.3257,
+   "buildingShare": 0.3202,
+   "drawCalls": 663,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.00-bare.png"
+  },
+  {
+   "zoom": 15.25,
+   "pitch": 50,
+   "step": 41.734,
+   "contributionStep": 33.276,
+   "buildings": 55499,
+   "coverage": 0.358,
+   "buildingShare": 0.3651,
+   "drawCalls": 620,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.25-bare.png"
+  },
+  {
+   "zoom": 15.5,
+   "pitch": 50,
+   "step": 41.82,
+   "contributionStep": 33.616,
+   "buildings": 48432,
+   "coverage": 0.3851,
+   "buildingShare": 0.4196,
+   "drawCalls": 425,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.50-bare.png"
+  },
+  {
+   "zoom": 15.75,
+   "pitch": 50,
+   "step": 43.503,
+   "contributionStep": 34.473,
+   "buildings": 40621,
+   "coverage": 0.4144,
+   "buildingShare": 0.4652,
+   "drawCalls": 396,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.75.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z15.75-bare.png"
+  },
+  {
+   "zoom": 16,
+   "pitch": 50,
+   "step": 45.136,
+   "contributionStep": 34.805,
+   "buildings": 33549,
+   "coverage": 0.4302,
+   "buildingShare": 0.4957,
+   "drawCalls": 387,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z16.00.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z16.00-bare.png"
+  },
+  {
+   "zoom": 16.25,
+   "pitch": 50,
+   "step": 46.007,
+   "contributionStep": 34.764,
+   "buildings": 27554,
+   "coverage": 0.443,
+   "buildingShare": 0.5165,
+   "drawCalls": 350,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z16.25.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z16.25-bare.png"
+  },
+  {
+   "zoom": 16.5,
+   "pitch": 50,
+   "step": 46.286,
+   "contributionStep": 34.477,
+   "buildings": 21509,
+   "coverage": 0.4427,
+   "buildingShare": 0.5224,
+   "drawCalls": 249,
+   "tiles": {},
+   "png": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z16.50.png",
+   "bare": "/home/admin/atlas-live-check/descent/ship-flight-be3569d/after-1440/png/grid-z16.50-bare.png"
+  }
+ ]
+}

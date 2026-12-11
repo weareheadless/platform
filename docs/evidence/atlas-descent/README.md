@@ -229,6 +229,9 @@ What each sheet says, honestly:
 - **after-desktop** — the town is a grey roof-grain from 13.0 and its blocks lift off the ground
   by 13.8; at 14.2 it is the same town with walls, and the eye is not asked to accept a change of
   kind. The coast and the jungle still read flat, which is correct: they are flat.
+  The committed sheet is the two review frames of the current grid capture (z13.0 and z15.0, with
+  `after-desktop.json` recording their built-up shares); the full 26-step grid and its stills are
+  in `/home/admin/atlas-live-check/descent/ship-flight-be3569d/`.
 - **before-playa** — the same three empty frames, and then 27.8 % of the frame is city in one step.
   Playa's street grid is so regular that the empty version reads as a drawing of a town.
 - **after-playa** — the grid is already inhabited at 13.0; the beach, the sea and the dune line do
