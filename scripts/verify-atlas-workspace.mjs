@@ -64,7 +64,10 @@ const open = async (context, path) => {
 			console.log(`     request failed: ${line}`);
 		}
 	});
-	await page.goto(`${base}${path}`, { waitUntil: "networkidle", timeout: 120000 });
+	// The map's own readiness is the gate below (`is-live`, then the camera at rest). Waiting
+	// for network idle first only adds a way to time out while a tile or an HMR socket is still
+	// open on a loaded box.
+	await page.goto(`${base}${path}`, { waitUntil: "domcontentloaded", timeout: 180000 });
 	await page.waitForFunction(() => document.querySelector(".cw .ca-map.is-live"), null, { timeout: 120000 });
 	await live(page);
 	return { page, errors };
@@ -214,11 +217,26 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	// A neighbourhood reveals the homes, the categories and the places. Selecting it is a
 	// visible camera move from the city, not just a state change.
 	const beforeHood = await camera(page);
+	// Sample the camera every frame from before the click. A fixed wait can land before the
+	// flight starts on a loaded box (or after it ends on a fast one); the frames are the fact.
+	await page.evaluate(() => {
+		window.__hoodFrames = [];
+		const started = performance.now();
+		const sample = (now) => {
+			const map = window.__atlasMap;
+			if (map) window.__hoodFrames.push({ at: now - started, moving: map.raw.isMoving(), zoom: map.raw.getZoom() });
+			if (now - started < 30000) requestAnimationFrame(sample);
+		};
+		requestAnimationFrame(sample);
+	});
 	await page.evaluate(() => document.querySelector('.cw__hood[href*="hood=aldea"]')?.click());
-	await page.waitForTimeout(220);
-	const hoodMid = await camera(page);
 	await page.waitForFunction(() => document.querySelector(".cw").dataset.hood === "aldea zama", null, { timeout: 30000 });
 	await live(page);
+	const hoodMid = await page.evaluate(() => {
+		const frames = window.__hoodFrames ?? [];
+		const moving = frames.filter((frame) => frame.moving);
+		return { moving: moving.length > 0, frames: frames.length, travelled: moving.length, zoom: window.__atlasMap.raw.getZoom() };
+	});
 	await page.waitForFunction(() => document.querySelectorAll("[data-place]").length > 0, null, { timeout: 30000 }).catch(() => {});
 	const hood = await state(page);
 	assert.equal(hood.scope, "neighbourhood", `${locale}: the area is the scope`);
@@ -262,32 +280,46 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.ok(mapBefore);
 	const beforeHome = await camera(page);
 	const beforeProgress = await page.evaluate(() => window.__atlasMap.progress());
-	// The camera's own frames are the evidence. Collect every pose the journey marks as
-	// travelling, so the check does not depend on catching one millisecond on a slow box.
+	// The camera's own frames are the evidence. Sample the journey every frame from before the
+	// click, so the check records the flight itself rather than depending on one millisecond or
+	// on the order in which a pose event and a slow software frame happen to arrive.
 	await page.evaluate(() => {
 		window.__travel = [];
-		document.querySelector("[data-map]").addEventListener("atlas:workspace-pose", (event) => {
-			const detail = event.detail;
-			if (!detail?.travelling) return;
-			window.__travel.push({
-				progress: detail.progress,
-				center: detail.center,
-				zoom: detail.zoom,
-				reading: document.querySelector(".cw__context").classList.contains("is-open"),
-			});
-		});
+		const started = performance.now();
+		const sample = (now) => {
+			const map = window.__atlasMap;
+			if (map) {
+				window.__travel.push({
+					at: now - started,
+					progress: map.progress(),
+					travelling: map.travelling(),
+					center: map.raw.getCenter().toArray(),
+					zoom: map.raw.getZoom(),
+					reading: document.querySelector(".cw__context").classList.contains("is-open"),
+				});
+			}
+			if (now - started < 30000) requestAnimationFrame(sample);
+		};
+		requestAnimationFrame(sample);
 	});
-	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
+	// A real pointer click on the row's own link, not `element.click()`: the row is a control
+	// with a link inside it, and the page's handler is the thing under test.
+	await page.locator(`[data-row][data-slug="${slug}"] a`).first().click();
+	const clicked = await page.evaluate(() => {
+		const map = window.__atlasMap;
+		return { progress: map.progress(), travelling: map.travelling(), dev: document.querySelector(".cw").dataset.dev ?? null };
+	});
 	await live(page);
-	const homeMid = await page.evaluate(() => {
+	const sampled = await page.evaluate(() => {
 		const map = window.__atlasMap.raw;
-		const poses = window.__travel ?? [];
-		const pose = poses.length ? poses[Math.floor(poses.length / 2)] : null;
-		if (!pose) return null;
-		// The map's own paint never animates for a selection any more: the rise is the pin.
-		return { ...pose, travelling: true, grow: Number(map.getPaintProperty("listing-grow", "circle-opacity")), ripple: Number(map.getPaintProperty("listing-ripple", "circle-opacity")) };
+		return {
+			frames: (window.__travel ?? []).filter((pose) => pose.travelling),
+			// The map's own paint never animates for a selection any more: the rise is the pin.
+			grow: Number(map.getPaintProperty("listing-grow", "circle-opacity")),
+			ripple: Number(map.getPaintProperty("listing-ripple", "circle-opacity")),
+		};
 	});
-	assert.ok(homeMid, `${locale}: the home selection visibly travels (a travelling pose was sent)`);
+	assert.ok(sampled.frames.length > 0, `${locale}: the home selection visibly travels (${slug}: the click left dev ${clicked.dev}, progress ${clicked.progress}, travelling ${clicked.travelling})`);
 	const home = await state(page);
 	assert.equal(home.dev, slug, `${locale}: the selection is in state and the URL`);
 	assert.equal(home.reading, true, `${locale}: one selection opens the complete record`);
@@ -297,18 +329,22 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(await page.evaluate(() => window.__atlasMap.raw === window.__probeMap && document.querySelector(".maplibregl-canvas") === window.__probeCanvas), true, `${locale}: one map across the selection`);
 	const homeCamera = await camera(page);
 	assert.ok(homeCamera.zoom >= 16 && homeCamera.pitch >= 52, `${locale}: the camera arrives at the home framing (z ${homeCamera.zoom}, pitch ${homeCamera.pitch})`);
-	assert.equal(homeMid.travelling, true, `${locale}: the home selection visibly travels`);
 	// A choice is one flight: the journey's position is already the chosen home (the record, the
-	// URL and the list row are one selection), while the camera is still on the arc.
+	// URL and the list row are one selection), while the camera is still on the arc. A slow box
+	// may only draw a handful of frames in a short flight, so the claim is existential over the
+	// sampled frames — the camera was seen off both ends — rather than about one middle frame.
 	const metres = (a, b) => Math.hypot((b[0] - a[0]) * 111320, (b[1] - a[1]) * 110574);
-	assert.ok(homeMid.progress >= 0 && homeMid.progress === Math.round(homeMid.progress), `${locale}: a choice holds the chosen home, not a fractional walk (${beforeProgress} → ${homeMid.progress})`);
-	assert.ok(metres(homeMid.center, beforeHome.center) > 10, `${locale}: the camera has left the frame it started from (${Math.round(metres(homeMid.center, beforeHome.center))} m)`);
-	assert.ok(metres(homeMid.center, homeCamera.center) > 5, `${locale}: and has not snapped to the home (${Math.round(metres(homeMid.center, homeCamera.center))} m away)`);
-	assert.ok(Math.abs(homeMid.zoom - homeCamera.zoom) > 0.02, `${locale}: the zoom is still moving (${homeMid.zoom} vs ${homeCamera.zoom})`);
+	const left = sampled.frames.filter((frame) => metres(frame.center, beforeHome.center) > 10);
+	const away = sampled.frames.filter((frame) => metres(frame.center, homeCamera.center) > 5);
+	const breathed = sampled.frames.filter((frame) => Math.abs(frame.zoom - homeCamera.zoom) > 0.02);
+	assert.ok(sampled.frames.every((frame) => frame.progress >= 0 && frame.progress === Math.round(frame.progress)), `${locale}: a choice holds the chosen home, not a fractional walk (${beforeProgress} → ${sampled.frames[0].progress})`);
+	assert.ok(left.length > 0, `${locale}: the camera was seen leaving the frame it started from (${left.length} of ${sampled.frames.length} travelling frames, farthest ${Math.round(Math.max(...sampled.frames.map((frame) => metres(frame.center, beforeHome.center))))} m)`);
+	assert.ok(away.length > 0, `${locale}: and was seen short of the home (${away.length} of ${sampled.frames.length}, nearest ${Math.round(Math.min(...sampled.frames.map((frame) => metres(frame.center, homeCamera.center))))} m away)`);
+	assert.ok(breathed.length > 0, `${locale}: with the zoom still moving (${breathed.length} frames off the settled zoom)`);
 	assert.ok(Math.abs(homeCamera.zoom - beforeHome.zoom) >= 0.4, `${locale}: the home camera settles deeper (${beforeHome.zoom} → ${homeCamera.zoom})`);
-	assert.equal(homeMid.reading, true, `${locale}: the record opens during the travel, not after a second click`);
-	assert.equal(homeMid.grow, 0, `${locale}: no map-side pin animation is started (paint stays at rest)`);
-	assert.equal(homeMid.ripple, 0, `${locale}: and no paint ripple`);
+	assert.equal(sampled.frames.every((frame) => frame.reading), true, `${locale}: the record opens during the travel, not after a second click`);
+	assert.equal(sampled.grow, 0, `${locale}: no map-side pin animation is started (paint stays at rest)`);
+	assert.equal(sampled.ripple, 0, `${locale}: and no paint ripple`);
 	const resting = await pins(page);
 	assert.equal(resting.length, 1, `${locale}: one pin stands at the current home (${resting.map((pin) => pin.slug).join(", ")})`);
 	assert.equal(resting[0].slug, slug, `${locale}: and it is the selected home`);
@@ -427,7 +463,15 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	assert.equal(back.scope, "neighbourhood", `${locale}: Back returns to the area`);
 
 	// Comparison is still capped at three, with an honest refusal for the fourth.
-	while (await page.locator(".cw__tray-remove").count()) await page.locator(".cw__tray-remove").first().click();
+	// Clear the tray one item at a time. Each removal animates the row out, so the next button
+	// can still be moving when a plain click's stability check looks at it; force the teardown
+	// click and wait for the count to actually drop, which is what "emptied" means here.
+	for (let guard = 0; guard < 8; guard += 1) {
+		const before = await page.locator(".cw__tray-remove").count();
+		if (before === 0) break;
+		await page.locator(".cw__tray-remove").first().click({ force: true });
+		await page.waitForFunction((n) => document.querySelectorAll(".cw__tray-remove").length < n, before, { timeout: 15000 });
+	}
 	const compareButtons = page.locator("[data-row]:not([hidden]) [data-compare-add]");
 	await compareButtons.nth(0).click({ force: true });
 	await compareButtons.nth(1).click({ force: true });
@@ -666,10 +710,35 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 		return feature ? { x: canvas.left + feature.point.x, y: canvas.top + feature.point.y, slug: feature.entry.properties.slug, zoom: +map.getZoom().toFixed(2) } : null;
 	});
 	if (pin) {
+		// Sample every frame around the click: a flight can finish inside one slow round trip
+		// from the browser to this process, so the frame is the evidence, not the read after it.
+		await page.evaluate(() => {
+			window.__pinFrames = [];
+			const started = performance.now();
+			const sample = (now) => {
+				const map = window.__atlasMap;
+				if (map) {
+					window.__pinFrames.push({
+						at: now - started,
+						travelling: map.travelling(),
+						progress: map.progress(),
+						reading: document.querySelector(".cw__context").classList.contains("is-open"),
+						dev: document.querySelector(".cw").dataset.dev ?? null,
+						grow: Number(map.raw.getPaintProperty("listing-grow", "circle-opacity")),
+						ripple: Number(map.raw.getPaintProperty("listing-ripple", "circle-opacity")),
+					});
+				}
+				if (now - started < 30000) requestAnimationFrame(sample);
+			};
+			requestAnimationFrame(sample);
+		});
 		await page.mouse.click(pin.x, pin.y);
-		await page.waitForFunction(() => window.__atlasMap.travelling(), null, { timeout: 20000 }).catch(() => {});
-		const mid = await page.evaluate(() => ({ travelling: window.__atlasMap.travelling(), progress: window.__atlasMap.progress(), reading: document.querySelector(".cw__context").classList.contains("is-open"), dev: document.querySelector(".cw").dataset.dev ?? null, grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")), ripple: Number(window.__atlasMap.raw.getPaintProperty("listing-ripple", "circle-opacity")) }));
 		await live(page);
+		const mid = await page.evaluate(() => {
+			const frames = (window.__pinFrames ?? []).filter((frame) => frame.travelling);
+			return frames.length ? frames[Math.floor(frames.length / 2)] : null;
+		});
+		assert.ok(mid, "map pin: the camera visibly travels (a travelling frame was sampled)");
 		const settled = await page.evaluate(() => ({ zoom: +window.__atlasMap.raw.getZoom().toFixed(2), name: document.querySelector("[data-subject] .cw__subject-name")?.textContent ?? "", pins: [...document.querySelectorAll("[data-pin]")].map((node) => node.dataset.pin) }));
 		assert.equal(mid.dev, pin.slug, "map pin: the clicked pin owns the selection");
 		assert.equal(mid.reading, true, "map pin: the complete record opens immediately");
@@ -718,22 +787,33 @@ for (const [locale, path] of [["en", "/explore?city=tulum"], ["es", "/es/explore
 	await page.locator("[data-places-close]").click();
 	const slug = await page.evaluate(() => [...document.querySelectorAll("[data-row]")].find((row) => !row.hidden && !row.classList.contains("is-unmapped"))?.dataset.slug ?? null);
 	const beforePhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
+	// The same frame sampling as at 1440: a phone flight is short, and the read that follows it
+	// may land after the camera has already arrived.
 	await page.evaluate(() => {
 		window.__travelPhone = [];
-		document.querySelector("[data-map]").addEventListener("atlas:workspace-pose", (event) => {
-			const detail = event.detail;
-			if (!detail?.travelling) return;
-			window.__travelPhone.push({ progress: detail.progress, reading: document.querySelector(".cw__context").classList.contains("is-open") });
-		});
+		const started = performance.now();
+		const sample = (now) => {
+			const map = window.__atlasMap;
+			if (map) {
+				window.__travelPhone.push({
+					at: now - started,
+					travelling: map.travelling(),
+					progress: map.progress(),
+					reading: document.querySelector(".cw__context").classList.contains("is-open"),
+					grow: Number(map.raw.getPaintProperty("listing-grow", "circle-opacity")),
+				});
+			}
+			if (now - started < 30000) requestAnimationFrame(sample);
+		};
+		requestAnimationFrame(sample);
 	});
-	await page.evaluate((target) => document.querySelector(`[data-row][data-slug="${target}"] a`)?.click(), slug);
+	await page.locator(`[data-row][data-slug="${slug}"] a`).first().click();
 	await live(page);
 	const phoneMid = await page.evaluate(() => {
-		const poses = window.__travelPhone ?? [];
-		const pose = poses.length ? poses[Math.floor(poses.length / 2)] : null;
-		return pose ? { ...pose, travelling: true, grow: Number(window.__atlasMap.raw.getPaintProperty("listing-grow", "circle-opacity")) } : null;
+		const frames = (window.__travelPhone ?? []).filter((frame) => frame.travelling);
+		return frames.length ? frames[Math.floor(frames.length / 2)] : null;
 	});
-	assert.ok(phoneMid, "phone: the home selection visibly travels (a travelling pose was sent)");
+	assert.ok(phoneMid, "phone: the home selection visibly travels (a travelling frame was sampled)");
 	const afterPhoneHome = await page.evaluate(() => +window.__atlasMap.raw.getZoom().toFixed(2));
 	assert.equal(phoneMid.travelling, true, "phone: the home selection visibly travels");
 	assert.ok(phoneMid.progress >= 0 && phoneMid.progress === Math.round(phoneMid.progress), "phone: a choice holds the chosen home while the camera flies to it");

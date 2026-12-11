@@ -6,7 +6,7 @@
    1440,
    900
   ],
-  "date": "2026-12-10T23:54:36.119Z"
+  "date": "2026-12-11T01:28:23.986Z"
  },
  "hood": "aldea zama",
  "rows": [
@@ -53,6 +53,20 @@
    "lng": -87.4582046,
    "lat": 20.1990748,
    "name": "Hermitage Keej Tulum",
+   "price": "Status unknown"
+  },
+  {
+   "slug": "itza-selva-2",
+   "lng": -87.4643129,
+   "lat": 20.1989981,
+   "name": "Itza Selva 2",
+   "price": "$265,000"
+  },
+  {
+   "slug": "ardeh",
+   "lng": -87.4634688,
+   "lat": 20.2010537,
+   "name": "Ardeh",
    "price": "Status unknown"
   },
   {
@@ -119,18 +133,11 @@
    "price": "$217,341"
   },
   {
-   "slug": "itza-selva-2",
-   "lng": -87.4643129,
-   "lat": 20.1989981,
-   "name": "Itza Selva 2",
-   "price": "$265,000"
-  },
-  {
-   "slug": "ardeh",
-   "lng": -87.4634688,
-   "lat": 20.2010537,
-   "name": "Ardeh",
-   "price": "Status unknown"
+   "slug": "bodhi",
+   "lng": -87.4736212,
+   "lat": 20.1882961,
+   "name": "Bodhi",
+   "price": "$258,342"
   },
   {
    "slug": "adhonai",
@@ -145,25 +152,18 @@
    "lat": 20.1929216,
    "name": "Magnolia",
    "price": "Status unknown"
-  },
-  {
-   "slug": "bodhi",
-   "lng": -87.4736212,
-   "lat": 20.1882961,
-   "name": "Bodhi",
-   "price": "$258,342"
   }
  ],
  "checks": [
   {
    "slug": "itza-selva-2",
    "row": 10,
-   "tour": 12,
+   "tour": 3,
    "direct": 251,
-   "path": 265,
-   "ratio": 1.056,
-   "samples": 6,
-   "largest": 107,
+   "path": 255,
+   "ratio": 1.017,
+   "samples": 3,
+   "largest": 226,
    "pins": [
     "itza-selva-2"
    ],
@@ -184,7 +184,7 @@
     "bearing": -113.01180834423126,
     "zoom": 16.4,
     "pitch": 56,
-    "progress": 12,
+    "progress": 3,
     "dev": "itza-selva-2",
     "row": "itza-selva-2",
     "name": "Itza Selva 2",
@@ -198,12 +198,12 @@
   {
    "slug": "adhonai",
    "row": 22,
-   "tour": 14,
+   "tour": 15,
    "direct": 1559,
-   "path": 1656,
-   "ratio": 1.062,
-   "samples": 8,
-   "largest": 352,
+   "path": 1658,
+   "ratio": 1.064,
+   "samples": 10,
+   "largest": 270,
    "pins": [
     "adhonai"
    ],
@@ -224,7 +224,7 @@
     "bearing": -151.7083432040248,
     "zoom": 16.4,
     "pitch": 56,
-    "progress": 14,
+    "progress": 15,
     "dev": "adhonai",
     "row": "adhonai",
     "name": "Adhonai",
@@ -247,7 +247,7 @@
    "bearing": -151.7083432040248,
    "zoom": 16.4,
    "pitch": 56,
-   "progress": 14,
+   "progress": 15,
    "dev": "adhonai",
    "row": "adhonai",
    "name": "Adhonai",
@@ -265,7 +265,7 @@
    "bearing": -151.7083432040248,
    "zoom": 16.4,
    "pitch": 56,
-   "progress": 14,
+   "progress": 15,
    "dev": "urbano",
    "row": "urbano",
    "name": "Urbano",
@@ -279,21 +279,21 @@
  "flights": [
   {
    "slug": "itza-selva-2",
-   "clicked": 1796946860726,
-   "landed": 1796946863111,
-   "samples": 6
+   "clicked": 1796952485988,
+   "landed": 1796952488453,
+   "samples": 3
   },
   {
    "slug": "adhonai",
-   "clicked": 1796946864886,
-   "landed": 1796946869138,
-   "samples": 8
+   "clicked": 1796952491038,
+   "landed": 1796952495254,
+   "samples": 10
   }
  ],
  "sheet": [
   {
-   "at": 17.88,
-   "progress": 12,
+   "at": 24.45,
+   "progress": 3,
    "bearing": -113.01,
    "pins": [
     {
@@ -304,8 +304,8 @@
    ]
   },
   {
-   "at": 18.48,
-   "progress": 12,
+   "at": 24.99,
+   "progress": 3,
    "bearing": -113.01,
    "pins": [
     {
@@ -316,8 +316,8 @@
    ]
   },
   {
-   "at": 19.18,
-   "progress": 14,
+   "at": 25.46,
+   "progress": 15,
    "bearing": -113.01,
    "pins": [
     {
@@ -328,9 +328,9 @@
    ]
   },
   {
-   "at": 19.82,
-   "progress": 14,
-   "bearing": -97.21,
+   "at": 25.9,
+   "progress": 15,
+   "bearing": -95.26,
    "pins": [
     {
      "slug": "adhonai",
@@ -340,8 +340,20 @@
    ]
   },
   {
-   "at": 20.53,
-   "progress": 14,
+   "at": 26.42,
+   "progress": 15,
+   "bearing": -102.9,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.02
+    }
+   ]
+  },
+  {
+   "at": 26.82,
+   "progress": 15,
    "bearing": -112.23,
    "pins": [
     {
@@ -352,20 +364,32 @@
    ]
   },
   {
-   "at": 21.07,
-   "progress": 14,
-   "bearing": -128.55,
+   "at": 27.19,
+   "progress": 15,
+   "bearing": -121.92,
    "pins": [
     {
      "slug": "adhonai",
      "active": true,
-     "scale": 0.505
+     "scale": 0.203
     }
    ]
   },
   {
-   "at": 21.62,
-   "progress": 14,
+   "at": 27.54,
+   "progress": 15,
+   "bearing": -131.43,
+   "pins": [
+    {
+     "slug": "adhonai",
+     "active": true,
+     "scale": 0.654
+    }
+   ]
+  },
+  {
+   "at": 28.06,
+   "progress": 15,
    "bearing": -138.65,
    "pins": [
     {
@@ -376,9 +400,9 @@
    ]
   },
   {
-   "at": 22.06,
-   "progress": 14,
-   "bearing": -149.31,
+   "at": 28.57,
+   "progress": 15,
+   "bearing": -148.18,
    "pins": [
     {
      "slug": "adhonai",

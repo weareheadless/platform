@@ -635,8 +635,9 @@ export function initWorkspace() {
 
 	/**
 	 * The path is the spatial tour of the area's mapped homes, entered from the centroid the
-	 * area frame used. The list keeps its own order: only the tour, seeded by the selected home
-	 * (or the first row that has a pin), decides what the camera passes next.
+	 * area frame used: a nearest-neighbour seed from the selected home (or the first row that
+	 * has a pin), refined by 2-opt so no home doubles the walk back. The list keeps its own
+	 * order; only the tour decides what the camera passes next.
 	 */
 	const buildPath = (): JourneyPath | null => {
 		if (state.scope === "city" || !state.hood) return null;
@@ -865,7 +866,6 @@ export function initWorkspace() {
 
 	const startJourney = () => {
 		if (disposed || !path) return;
-		journeyClock = 0;
 		if (reduced()) {
 			// Reduced motion: the position is the destination, nothing travels and no pin rises.
 			progress = goal;
@@ -877,6 +877,10 @@ export function initWorkspace() {
 			return;
 		}
 		if (journeyFrame) return;
+		// Only a new loop has no previous frame time. Resetting the clock on every wheel event
+		// would make every step a 1/60 s step however slowly the frames actually arrive, and the
+		// camera would crawl behind the wheel instead of following it.
+		journeyClock = 0;
 		root.dataset.journey = "moving";
 		journeyFrame = requestAnimationFrame(stepJourney);
 	};

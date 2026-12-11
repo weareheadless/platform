@@ -34,6 +34,7 @@ const journey = await import("../front/src/designs/atlas/lib/journey.ts");
 const {
 	JOURNEY_ARC_BOW,
 	JOURNEY_HOME_PX,
+	JOURNEY_TOUR_TURN_CAP,
 	JOURNEY_LEAD,
 	JOURNEY_MAX_RATE,
 	JOURNEY_SETTLE,
@@ -53,6 +54,7 @@ const {
 	journeyPins,
 	journeyPose,
 	journeyRise,
+	nearestNeighbourTour,
 	planFlight,
 	propagate,
 	spatialTour,
@@ -212,34 +214,43 @@ const angleBetween = (a, b) => {
 }
 
 // ---------------------------------------------------------------------------------------
-// A. The walk is geographic: nearest neighbour, seeded by the reader's home
+// A. The walk is geographic, and no home doubles back
 // ---------------------------------------------------------------------------------------
 {
-	assert.equal(zamaPath.homes.length, zamaHomes.length, "tour: every mapped home is on it");
-	assert.deepEqual([...tourSlugs(zamaPath)].sort(), zamaHomes.map((home) => home.slug).sort(), "tour: and no home that is not mapped");
-	assert.equal(zamaPath.homes[0].slug, zamaHomes[0].slug, "tour: the first row with a pin is the seed");
-	for (let index = 1; index < zamaPath.homes.length; index += 1) {
-		const at = zamaPath.homes[index - 1];
-		const here = zamaPath.homes[index];
-		const unvisited = zamaPath.homes.slice(index);
+	const seed = nearestNeighbourTour(area, zamaHomes);
+	assert.equal(seed.length, zamaHomes.length, "tour: every mapped home is on the seed");
+	assert.deepEqual([...seed.map((home) => home.slug)].sort(), zamaHomes.map((home) => home.slug).sort(), "tour: and no home that is not mapped");
+	assert.equal(seed[0].slug, zamaHomes[0].slug, "tour: the first row with a pin is the seed");
+	for (let index = 1; index < seed.length; index += 1) {
+		const at = seed[index - 1];
+		const here = seed[index];
+		const unvisited = seed.slice(index);
 		const nearest = Math.min(...unvisited.map((home) => groundMetres(at, home)));
-		assert.ok(Math.abs(groundMetres(at, here) - nearest) < 1e-9, `tour: step ${index} (${here.slug}) is the nearest of ${unvisited.length} unvisited homes`);
+		assert.ok(Math.abs(groundMetres(at, here) - nearest) < 1e-9, `tour: seed step ${index} (${here.slug}) is the nearest of ${unvisited.length} unvisited homes`);
 	}
-	assert.ok(tourTotal < listTotal, `tour: it is shorter than the list's order (${Math.round(tourTotal)} m vs ${Math.round(listTotal)} m)`);
-	assert.ok(tourTotal < listTotal * 0.5, `tour: by a wide margin (${(tourTotal / listTotal).toFixed(2)} of the list's ${Math.round(listTotal)} m)`);
-	// Determinism: the same area and homes give the same tour, every time.
+	const seedTotal = sumLegs([area, ...seed]);
+	assert.ok(seedTotal < listTotal * 0.5, `tour: the seed is already far shorter than the list (${Math.round(seedTotal)} m vs ${Math.round(listTotal)} m)`);
+	// The refined tour is the same homes, seeded by the same first home, no doubling back, and
+	// shorter than the seed.
+	assert.equal(zamaPath.homes[0].slug, seed[0].slug, "tour: 2-opt keeps the seed's first home");
+	assert.deepEqual([...tourSlugs(zamaPath)].sort(), zamaHomes.map((home) => home.slug).sort(), "tour: 2-opt only reorders, it never drops");
+	const turns = zamaPath.homes.slice(1, -1).map((home, index) => Math.abs(wrapDegrees(groundBearing(zamaPath.homes[index], home) - groundBearing(home, zamaPath.homes[index + 2]))));
+	const worstTurn = Math.max(...turns);
+	assert.ok(worstTurn <= JOURNEY_TOUR_TURN_CAP, `tour: no home doubles back (worst turn ${worstTurn.toFixed(1)}° ≤ ${JOURNEY_TOUR_TURN_CAP}°)`);
+	assert.ok(turns.filter((turn) => turn > 90).length <= 4, `tour: and few of them are even sharp (${turns.filter((turn) => turn > 90).length} over 90°)`);
+	assert.ok(tourTotal <= seedTotal + 1e-6, `tour: 2-opt does not lengthen the walk (${Math.round(tourTotal)} m ≤ ${Math.round(seedTotal)} m)`);
+	assert.ok(tourTotal < listTotal * 0.5, `tour: and it is still far shorter than the list's order (${Math.round(tourTotal)} m vs ${Math.round(listTotal)} m)`);
 	assert.deepEqual(spatialTour(area, zamaHomes).map((home) => home.slug), tourSlugs(zamaPath), "tour: deterministic");
-	// A selected home seeds the tour, so a reader who chose a home walks from it.
 	const seeded = spatialTour(area, zamaHomes, { start: "baktun" });
 	assert.equal(seeded[0].slug, "baktun", "tour: the home the reader is at comes first");
 	assert.deepEqual([...seeded.map((home) => home.slug)].sort(), zamaHomes.map((home) => home.slug).sort(), "tour: seeding reorders, it does not drop");
 	// Everything is looked up through the tour, never through the list's rows.
-	assert.equal(indexOfSlug(zamaPath, "itza-selva-2"), 12, "tour: a row's index is not its progress (row 7, walk 13)");
+	const itza = indexOfSlug(zamaPath, "itza-selva-2");
+	assert.equal(zamaPath.homes[itza].slug, "itza-selva-2", "tour: a row is found through the tour");
+	assert.notEqual(itza, zamaHomes.findIndex((home) => home.slug === "itza-selva-2"), "tour: the list position and the walk position are different numbers");
 	assert.equal(indexOfSlug(zamaPath, "a-home-without-a-pin"), -1, "tour: a home without coordinates is not a stop");
 	assert.equal(indexOfSlug(null, "bodhi"), -1, "tour: no path, no index");
-	const listIndex = zamaHomes.findIndex((home) => home.slug === "bodhi");
-	assert.notEqual(listIndex, indexOfSlug(zamaPath, "bodhi"), "tour: the list position and the walk position are different numbers");
-	ok(`tour: nearest-neighbour from the chosen home, ${(tourTotal / 1000).toFixed(2)} km vs the list's ${(listTotal / 1000).toFixed(2)} km`);
+	ok(`tour: nearest-neighbour seed then 2-opt, ${(tourTotal / 1000).toFixed(2)} km vs the list's ${(listTotal / 1000).toFixed(2)} km, worst turn ${worstTurn.toFixed(1)}°`);
 }
 
 // ---------------------------------------------------------------------------------------

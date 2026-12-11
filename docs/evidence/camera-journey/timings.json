@@ -6,84 +6,65 @@
    1440,
    900
   ],
-  "date": "2026-12-11T00:09:59.958Z"
+  "date": "2026-12-11T01:27:02.935Z"
  },
  "film": {
   "frames": 15,
-  "seconds": 17.534,
-  "px": 4800,
+  "seconds": 16.14,
+  "px": 4842,
   "start": -1,
-  "end": 1.9999999999999998,
+  "end": 2.026562499940395,
   "shots": [
    {
-    "at": 2.41,
-    "progress": -0.602,
-    "zoom": 16.0095,
+    "at": 0,
+    "progress": -1,
+    "zoom": 15.8,
+    "name": null,
+    "pins": []
+   },
+   {
+    "at": 2.5,
+    "progress": -0.665,
+    "zoom": 15.9572,
     "name": "The Curve",
     "pins": [
      {
       "slug": "the-curve",
-      "scale": 0.209,
+      "scale": 0.077,
       "active": true
      }
     ]
    },
    {
-    "at": 2.99,
-    "progress": -0.59,
-    "zoom": 16.0196,
+    "at": 3.32,
+    "progress": -0.43,
+    "zoom": 16.1623,
     "name": "The Curve",
     "pins": [
      {
       "slug": "the-curve",
-      "scale": 0.244,
+      "scale": 0.826,
       "active": true
      }
     ]
    },
    {
-    "at": 3.46,
-    "progress": -0.42,
-    "zoom": 16.1717,
+    "at": 3.9,
+    "progress": -0.274,
+    "zoom": 16.2895,
     "name": "The Curve",
     "pins": [
      {
       "slug": "the-curve",
-      "scale": 0.855,
+      "scale": 1.004,
       "active": true
      }
     ]
    },
    {
-    "at": 3.61,
-    "progress": -0.402,
-    "zoom": 16.1871,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 0.898,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 4.17,
-    "progress": -0.39,
-    "zoom": 16.1971,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 0.922,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 4.53,
-    "progress": -0.22,
-    "zoom": 16.3259,
+    "at": 4.63,
+    "progress": -0.065,
+    "zoom": 16.3928,
     "name": "The Curve",
     "pins": [
      {
@@ -94,9 +75,9 @@
     ]
    },
    {
-    "at": 4.96,
-    "progress": -0.202,
-    "zoom": 16.3364,
+    "at": 5.34,
+    "progress": 0.153,
+    "zoom": 16.258,
     "name": "The Curve",
     "pins": [
      {
@@ -107,111 +88,144 @@
     ]
    },
    {
-    "at": 5.25,
-    "progress": -0.19,
-    "zoom": 16.3431,
+    "at": 6.15,
+    "progress": 0.382,
+    "zoom": 15.8263,
     "name": "The Curve",
     "pins": [
      {
       "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 5.84,
-    "progress": -0.02,
-    "zoom": 16.3993,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 6.33,
-    "progress": -0.002,
-    "zoom": 16.4,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 6.81,
-    "progress": 0.01,
-    "zoom": 16.3994,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 7.13,
-    "progress": 0.18,
-    "zoom": 16.2098,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 7.54,
-    "progress": 0.198,
-    "zoom": 16.176,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 7.93,
-    "progress": 0.21,
-    "zoom": 16.1528,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 1,
-      "active": true
-     }
-    ]
-   },
-   {
-    "at": 8.38,
-    "progress": 0.38,
-    "zoom": 15.8289,
-    "name": "The Curve",
-    "pins": [
-     {
-      "slug": "the-curve",
-      "scale": 0.94,
+      "scale": 0.937,
       "active": true
      },
      {
       "slug": "casa-chichil",
-      "scale": 0.162,
+      "scale": 0.167,
       "active": false
+     }
+    ]
+   },
+   {
+    "at": 6.76,
+    "progress": 0.594,
+    "zoom": 15.7955,
+    "name": "Casa Chichil",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.233,
+      "active": false
+     },
+     {
+      "slug": "casa-chichil",
+      "scale": 0.888,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 7.39,
+    "progress": 0.74,
+    "zoom": 16.0497,
+    "name": "Casa Chichil",
+    "pins": [
+     {
+      "slug": "the-curve",
+      "scale": 0.024,
+      "active": false
+     },
+     {
+      "slug": "casa-chichil",
+      "scale": 1.003,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 8.11,
+    "progress": 0.955,
+    "zoom": 16.3867,
+    "name": "Casa Chichil",
+    "pins": [
+     {
+      "slug": "casa-chichil",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 8.77,
+    "progress": 1.167,
+    "zoom": 16.2352,
+    "name": "Casa Chichil",
+    "pins": [
+     {
+      "slug": "casa-chichil",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 9.67,
+    "progress": 1.393,
+    "zoom": 15.8123,
+    "name": "Casa Chichil",
+    "pins": [
+     {
+      "slug": "casa-chichil",
+      "scale": 0.918,
+      "active": true
+     },
+     {
+      "slug": "hermitage-keej-tulum",
+      "scale": 0.194,
+      "active": false
+     }
+    ]
+   },
+   {
+    "at": 10.38,
+    "progress": 1.549,
+    "zoom": 15.7554,
+    "name": "Hermitage Keej Tulum",
+    "pins": [
+     {
+      "slug": "casa-chichil",
+      "scale": 0.388,
+      "active": false
+     },
+     {
+      "slug": "hermitage-keej-tulum",
+      "scale": 0.76,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 11.89,
+    "progress": 1.783,
+    "zoom": 16.1384,
+    "name": "Hermitage Keej Tulum",
+    "pins": [
+     {
+      "slug": "hermitage-keej-tulum",
+      "scale": 1,
+      "active": true
+     }
+    ]
+   },
+   {
+    "at": 13,
+    "progress": 2.018,
+    "zoom": 16.398,
+    "name": "Hermitage Keej Tulum",
+    "pins": [
+     {
+      "slug": "hermitage-keej-tulum",
+      "scale": 1,
+      "active": true
      }
     ]
    }
@@ -220,40 +234,40 @@
  "timing": {
   "rows": [
    {
-    "at": 12.045,
+    "at": 12.629,
     "px": 1080,
-    "p": -0.38945536456663843,
-    "homes": 0.6105446354333616
+    "p": -0.33279780558655414,
+    "homes": 0.6672021944134459
    },
    {
-    "at": 25.6,
+    "at": 37.653,
     "px": 2160,
     "p": 0.2855446354333616,
     "homes": 1.2855446354333617
    },
    {
-    "at": 39.593,
+    "at": 55.223,
     "px": 3240,
     "p": 0.9605446354333614,
     "homes": 1.9605446354333615
    },
    {
-    "at": 59.119,
+    "at": 82.021,
     "px": 4320,
     "p": 1.6355446354333611,
     "homes": 2.6355446354333614
    },
    {
-    "at": 77.923,
+    "at": 105.779,
     "px": 5400,
     "p": 2.3105446354333616,
     "homes": 3.3105446354333616
    }
   ],
-  "seconds": 79.457,
+  "seconds": 110.241,
   "px": 5400,
   "passed": 3.375,
-  "perHome": 23.542814814814815,
+  "perHome": 32.664,
   "path": [
    "the-curve",
    "santos",
@@ -278,36 +292,36 @@
   "outbound": 1.6999999999999997,
   "back": -1,
   "outboundSamples": [
-   -0.9766433333333353,
+   -0.9766433333333302,
    -0.8383333333333333,
    -0.6883333333333332,
-   -0.5398017895939067,
+   -0.4156059167476399,
    -0.38833333333333325,
    -0.23833333333333326,
    -0.08833333333333326,
    0.06166666666666674,
    0.21166666666666673,
-   0.36166666666666675,
+   0.4843940832523601,
    0.5116666666666668,
    0.6616666666666668,
    0.8116666666666669,
    0.9616666666666669,
-   1.1116666666666668,
-   1.2601982104060934,
-   1.410182622234123,
-   1.5616666666666665
+   1.23439408325236,
+   1.2616666666666667,
+   1.4116666666666666,
+   1.6843940832523598
   ],
   "returning": [
    1.688333333333333,
-   1.5398017895939065,
+   1.4156059167476398,
    1.3883333333333332,
-   1.2398017895939066,
+   1.11560591674764,
    1.0883333333333334,
    0.9383333333333334,
    0.7883333333333333,
-   0.6398017895939068,
+   0.6383333333333333,
    0.48833333333333334,
-   0.3398017895939068,
+   0.3383333333333333,
    0.18833333333333332,
    0.03833333333333332,
    -0.11166666666666666,
@@ -315,16 +329,18 @@
    -0.4116666666666667,
    -0.5616666666666668,
    -0.7116666666666668,
-   -0.8616666666666668
+   -0.9843940832523601
   ],
-  "worst": 7
+  "worst": 6
  },
  "heading": {
-  "seconds": 44.753,
+  "seconds": 36.213,
   "visited": [
    "the-curve",
    "casa-chichil",
    "hermitage-keej-tulum",
+   "itza-selva-2",
+   "ardeh",
    "baktun",
    "distrito-arte",
    "casa-libre-airena",
@@ -334,16 +350,16 @@
    "dejavu",
    "muwan",
    "mareah",
-   "itza-selva-2",
-   "ardeh",
+   "bodhi",
    "adhonai",
-   "magnolia",
-   "bodhi"
+   "magnolia"
   ],
   "tour": [
    "the-curve",
    "casa-chichil",
    "hermitage-keej-tulum",
+   "itza-selva-2",
+   "ardeh",
    "baktun",
    "distrito-arte",
    "casa-libre-airena",
@@ -353,84 +369,106 @@
    "dejavu",
    "muwan",
    "mareah",
-   "itza-selva-2",
-   "ardeh",
+   "bodhi",
    "adhonai",
-   "magnolia",
-   "bodhi"
+   "magnolia"
   ],
   "bearings": [
-   84.38,
+   86.82,
    100.68,
-   13.87,
-   -24.21,
-   -5.64,
-   98,
-   60.85,
+   21.98,
+   -85.64,
+   21.08,
+   67.8,
+   -16.69,
+   91.52,
+   54.66,
    117.34,
-   162.66,
-   -106.15,
-   -137.03,
-   -67.39,
-   1.44,
-   16.72,
-   -124.22,
-   -35.02,
-   138.89
+   162.67,
+   -104.97,
+   -125.31,
+   -73.48,
+   -128.85,
+   -42.16,
+   -32.16
   ],
   "changes": [
-   16.3,
-   86.8,
-   38.1,
-   18.6,
-   103.6,
-   37.1,
-   56.5,
+   13.9,
+   78.7,
+   107.6,
+   106.7,
+   46.7,
+   84.5,
+   108.2,
+   36.9,
+   62.7,
    45.3,
-   91.2,
-   30.9,
-   69.6,
-   68.8,
-   15.3,
-   140.9,
-   89.2,
-   173.9
+   92.4,
+   20.3,
+   51.8,
+   55.4,
+   86.7,
+   10
   ],
+  "offsets": [
+   0.073,
+   0.052,
+   0.002,
+   0.048,
+   0.077,
+   0.027,
+   0.023,
+   0.073,
+   0.064,
+   0.014,
+   0.002,
+   0.028,
+   0.078,
+   0.058,
+   0.015,
+   0.005,
+   0
+  ],
+  "tight": 16,
+  "tightMin": 10,
   "worstMid": 0,
+  "tourTotal": 6501,
+  "listTotal": 17886,
+  "worstTurn": 115.9,
   "pxPerHome": 1882.3529411764705,
-  "perHome": 2.632529411764706
+  "perHome": 2.1301764705882356
  },
  "jump": {
   "before": -1,
   "after": 2.59375,
-  "seconds": 10.977,
+  "seconds": 11.196,
   "seen": [
    "the-curve",
    "casa-chichil",
    "hermitage-keej-tulum",
-   "baktun"
+   "itza-selva-2"
   ]
  },
  "cost": {
   "withPins": {
    "frames": 37,
-   "renders": 36,
-   "mean": 339.8,
-   "p95": 549.9,
-   "worst": 566.6,
+   "renders": 35,
+   "mean": 337.5,
+   "p95": 533.4,
+   "worst": 566.7,
    "long": 35,
    "progress": -0.4374999999999998
   },
   "withoutPins": {
-   "frames": 40,
-   "renders": 39,
-   "mean": 307.7,
-   "p95": 400,
-   "worst": 483.4,
-   "long": 38,
-   "progress": 0.12500000000000028
+   "frames": 50,
+   "renders": 46,
+   "mean": 251,
+   "p95": 316.7,
+   "worst": 399.9,
+   "long": 45,
+   "progress": 0.23750000000000027
   },
   "idleRenders": 0,
-  "restingPins": 1
+  "restingPins": 2
  }
 }
