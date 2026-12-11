@@ -275,9 +275,9 @@ const mapRequestCount = (entries) => entries.filter((entry) => /\/atlas-map\/|ma
 			credit: document.querySelector(".ca-map__attrib")?.textContent?.trim() ?? "",
 		};
 	});
-	assert.equal(art.baked?.minzoom, 14, "art: the baked light starts where the volumes do");
+	assert.equal(art.baked?.minzoom, 14, "art: the baked light is the recorded z14/z15 archive");
 	assert.ok(String(art.baked?.url ?? "").includes("a8a6f97f1fe5/baked-light.pmtiles"), "art: the bake is the recorded 35° asset");
-	assert.equal(art.layer?.minzoom, 14, "art: the baked layer is declared at the same floor");
+	assert.equal(art.layer?.minzoom, 13.6, "art: the baked light fades in under the rising volumes");
 	assert.equal(art.shadow, false, "art: one shadow, not two");
 	assert.equal(art.palette.perHouse, true, "art: the roof colour is a per-house value ramp");
 	assert.ok(art.palette.stops >= 7, `art: the six measured roof stops and the terracotta case are inline (${art.palette.stops})`);

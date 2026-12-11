@@ -324,23 +324,39 @@ function styleFor(payload: MapPayload, phone: boolean) {
 	// interpolate, so the multiplier lives in each stop rather than wrapping the whole
 	// expression — and the roof cap is that same interpolation with its 0.25 m of eave added in
 	// each stop, so the cap sits exactly on the wall prism at every zoom.
+	// The volumes rise out of the plan instead of switching on.
+	//
+	// `FLOOR` is the zoom at which a prism exists at all, and the factor table below takes it
+	// from nothing to the full drawn height by `FULL` — the zoom at which the old style simply
+	// began drawing. Nothing above `FULL` changes, so the arrival frame is untouched; below it
+	// a house is a plate first and a wall later, and towers (whose drawn height is largest)
+	// cover the most ground last. The measured curve of that transition is in
+	// `docs/evidence/atlas-descent/`.
+	const FLOOR = 13.4;
+	const FULL = 14;
+	// Draw-height factor per zoom: the style's own exaggeration (2.6x at z14 -> 1x at z17.4)
+	// times the rise. From `FULL` up these are the shipped stops at the shipped zooms, so the
+	// drawn height above 14 is arithmetically identical to the style before this change.
+	const RISE: [number, number][] = [
+		[FLOOR, 0],
+		[13.6, 0.3],
+		[13.8, 0.95],
+		[FULL, 2.6],
+		[15.5, 1.9],
+		[16.6, 1.3],
+		[17.4, 1],
+	];
 	const volumeHeight = [
 		"interpolate",
 		["linear"],
 		["zoom"],
-		14, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 2.6],
-		15.5, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.9],
-		16.6, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.3],
-		17.4, ["max", ["coalesce", ["get", "height"], 6], 3],
+		...RISE.flatMap(([at, factor]) => [at, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor]]),
 	];
 	const roofCapHeight = [
 		"interpolate",
 		["linear"],
 		["zoom"],
-		14, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 2.6], 0.25],
-		15.5, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.9], 0.25],
-		16.6, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], 1.3], 0.25],
-		17.4, ["+", ["max", ["coalesce", ["get", "height"], 6], 3], 0.25],
+		...RISE.flatMap(([at, factor]) => [at, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], 0.25]]),
 	];
 	const style: any = {
 		version: 8,
@@ -354,11 +370,12 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		light: coast ? { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 55] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
-			// The archive starts at z12 and the style asks for footprints from the city view, so
-			// the source must say so: this MapLibre build does not overzoom a PMTiles source, and
-			// without the floor a z12.4 camera requests z11 tiles, finds nothing, and the town has
-			// no roofs until its first stored zoom.
-			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles`, minzoom: 14, maxzoom: 15 },
+			// The floor belongs to the coast workspace: it draws footprints from z12.2 out of the
+			// archive's own z12/z13 levels (1,156 and 3,591 of them over Tulum's window) and the
+			// source has to serve them. This MapLibre build does not overzoom a PMTiles source, so
+			// a floor of 14 paints nothing at a z12.4 camera — the land-cover wash this round
+			// removed. The reading pages' single volume starts at 13.6 and keeps its z14 floor.
+			heights: { type: "vector", url: `pmtiles://${MAP_BASE}heights.pmtiles`, minzoom: coast ? 12 : 14, maxzoom: 15 },
 			// The ground itself: ESA WorldCover's 10 m classes, pre-coloured into one raster.
 			// It answers what OSM does not survey here — where the jungle ends, where the sand
 			// and the town begin — so the base is evidence rather than a chosen green.
@@ -545,11 +562,18 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							// darkened the lane beside it, so at street width the town read as pale
 							// blocks on flat clay. No screen-space shadow pass is drawn any more;
 							// two shadows were worse than one (docs/evidence/baked-light/).
+							//
+							// It used to arrive at full strength on the first frame at z14, which is a
+							// second, independent pop inside the same step the buildings appeared in. It
+							// now fades in over the window the volumes rise through.
 							id: "baked-light",
 							type: "raster",
 							source: "baked-light",
-							minzoom: 14,
-							paint: { "raster-opacity": BAKED_LIGHT.strength, "raster-fade-duration": 0 },
+							minzoom: 13.6,
+							paint: {
+								"raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.4, BAKED_LIGHT.strength],
+								"raster-fade-duration": 0,
+							},
 						},
 					]
 				: []),
@@ -784,18 +808,23 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						{
 							// The roofs before there are volumes. At a town's scale a footprint is a pixel,
 							// and a pixel of roof colour is what turns a pale built-up area into streets of
-							// houses. It hands over to the extrusion at 14.6; the extrusion is opaque and
-							// drawn after it, so the two never both paint a building at full strength.
-							// It carries the same per-house value ramp as the volumes — flat, so unlit —
-							// so the handover never changes a house's roof.
+							// houses. It carries the same per-house value ramp as the volumes — flat, so
+							// unlit — so the handover never changes a house's roof.
+							//
+							// This is the far end of the descent: from z12.2 the town is already a town of
+							// small pale roofs on the classified ground, instead of a warm wash that becomes
+							// a city in one step at z14. The archive's own z12 and z13 levels carry 1,156 and
+							// 3,591 footprints over this window (measured, `probe-heights-zooms.mjs`), which
+							// is the coarse mass the layer needs; no second asset exists or is required.
+							// It fades out under the growing prisms, whose top faces are the same roofs.
 							id: "buildings-flat",
 							type: "fill",
 							source: "heights",
 							"source-layer": "buildings",
-							minzoom: 14,
+							minzoom: 12.2,
 							paint: {
 								"fill-color": roofFlatColor,
-								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 12.6, 0.82, 13.4, 0.94, 14.6, 0],
+								"fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.2, 0, 12.5, 0.3, 12.9, 0.56, 13.4, 0.8, 14, 0.52, 14.6, 0],
 							},
 						},
 						{
@@ -818,11 +847,17 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							// inside one layer; this is the lower solid and the cap below is the upper.
 							// The wall is not graded to clay by height any more — that grade existed
 							// only because a wall had no colour of its own.
+							//
+							// Its floor is `FLOOR`, eight tenths of a level below the zoom the style used
+							// to start drawing at, and `volumeHeight` takes it from nothing to the full
+							// drawn height by `FULL`. A house therefore grows out of its own footprint as
+							// the camera descends, instead of every building in the town appearing in one
+							// frame at full height.
 							id: "buildings-wall",
 							type: "fill-extrusion",
 							source: "heights",
 							"source-layer": "buildings",
-							minzoom: 14.2,
+							minzoom: FLOOR,
 							paint: {
 								"fill-extrusion-color": wallColor,
 								"fill-extrusion-height": volumeHeight,
@@ -840,7 +875,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "fill-extrusion",
 							source: "heights",
 							"source-layer": "buildings",
-							minzoom: 14.2,
+							minzoom: FLOOR,
 							paint: {
 								"fill-extrusion-color": roofColor,
 								"fill-extrusion-base": volumeHeight,

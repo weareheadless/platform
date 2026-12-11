@@ -1,0 +1,16 @@
+{
+ "after": {
+  "floor": 12,
+  "tiles": 333,
+  "served": 114,
+  "missing": 219,
+  "kb": 1722.8
+ },
+ "before": {
+  "floor": 14,
+  "tiles": 45,
+  "served": 43,
+  "missing": 2,
+  "kb": 1103.2
+ }
+}
