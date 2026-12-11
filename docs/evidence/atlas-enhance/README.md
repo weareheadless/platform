@@ -397,3 +397,28 @@ No pixel-comparison assertion exists in these three suites, so none failed for t
 `atlas-roofmesh` harness's byte-identical baseline check was reused here instead: every pose's
 `none` frame reproduces **byte for byte** after the whole state loop (`stills.json`), so the
 pairs in `sheets/` differ by the lever and by nothing else.
+
+## Integrated on feat/ship-flight (2026-12-11)
+
+Cherry-picked onto the walk's tilt band (70 deg at a home, 78 mid-leg, `maxPitch` 85) and its
+sky; the only conflict was the import block. The levers are resolution and grain, so the band,
+the film and the walk's motion are unchanged.
+
+Measured on the integrated build at 1440 x 900:
+
+| | value |
+| --- | --- |
+| `__atlasEnhance.get()` | `ss` on, `grain` on, `bloom` off |
+| pixel ratio / backing store | 2 / **2880 x 1666** over a 1440 x 833 canvas |
+| pick reason | 1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device) |
+| grain | `opacity 0.7`, `overlay`, inside the map figure below the HUD (`z-index 4` vs 7-9) |
+| renders at rest | **0** after the page settles (two consecutive 4 s windows) |
+| workspace suite | **11/11** |
+| entry suite | **2/2** - cold region click flies, direct URL still opens at its destination |
+| journey / arrival | 3,675 assertions / the 22.8 s shot, both exit 0 |
+
+`sheets/crops-integrated.jpg` is the 1:1 pair at z16.6 on this build: left `ss,grain`, right
+`none`. The roof and wall edges are the same geometry with the compositor's box filter over it;
+the grain is the only variance. The one assertion the branch run flagged (the workspace's
+mid-flight camera sample) passed here on a quiet host - it is the same frame-rate boundary, not
+a fixed break.
