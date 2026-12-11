@@ -8,6 +8,14 @@ drawn by the coast style, and priced in the app.
 
 **The look is not called good here.** The owner judges it from the sheets.
 
+**The one thing to read first.** The openings are on 59 % of buildings and they are on the walls
+(`verify_roofs.py`: 145,033 of 145,033 within 0.5 m of the wall, all below the wall top). At the
+app's own zoom range they are also **about one pixel wide**: 1.15 m is 0.6 CSS px at z16.3 and
+1.03 px at the workspace's `maxZoom: 17`, so they read as a faint darkening of the wall, not as
+windows. The z19 diagnostic still shows what the same geometry looks like when it is 4 px wide.
+Coverage and geometry are solved; *legibility at the app's zooms is not*, and nothing in this
+archive can solve it without either raising maxZoom or drawing windows larger than they are.
+
 - asset: `roofs.pmtiles`, 12,550,550 B, in the shared immutable set (`set hash 9b7d10e61269`)
 - builder: `front/scripts/atlas-roofs/build_roofs.py` (+ `pitched.py`, `verify_roofs.py`)
 - style: `front/src/designs/atlas/lib/map-client.ts` — five layers over the volumes, coast only
@@ -125,7 +133,9 @@ Built from `out6/heights.pmtiles` and `roofmesh.bin` in 410 s (310 s generating)
 | z15 tile payload max | 111,526 B | 117,778 B |
 
 By layer: rim 5.45 MB (43 %), openings 4.99 MB (40 %, was 16 %), gear 1.18 MB (9 %), step 0.73 MB
-(6 %), ridge 0.35 MB (3 %).
+(6 %), ridge 0.35 MB (3 %). The file itself is 12,550,550 B,
+`sha256 4e466963afa06331cf6de07c7189f2d607d6792bf4531d91f7ac018125051b95`, and it is what the
+manifest's `roofs.pmtiles` entry hashes into set `9b7d10e61269`.
 
 **There is no z16 level** — the source declares `maxzoom 15` exactly as `heights` does, so a z16
 or z17 camera fetches z15 blocks and overzooms them. So there is no z16 p95 to report: the block a
@@ -214,17 +224,19 @@ From the repo root, against `http://127.0.0.1:4341`:
 | `roofs-desktop-on-off.jpg` | z15.8 / z16.3 / z17.5 Tulum and z16.3 / z17.5 Playa, detail on vs hidden, same camera and tiles |
 | `roofs-phone-on-off.jpg` | 390 wide, 700 px clip (a full-height headless phone shot drops the canvas) |
 | `roofs-wall-close-2x.jpg` | the app's max zoom (17) and a z19 diagnostic frame, 1:1 of a deviceScaleFactor 2 still |
+| `roofs-z15.8-crop-1to1.jpg` | the z15.8 descent frame, 720 × 450 crop of each side at 1:1 — the pose the last round called invisible |
 
 Full-resolution stills, `measure.json` and `close.json` are in
 `/home/admin/atlas-live-check/roofs-app/`.
 
 ## What still reads badly
 
-- **The app cannot get closer than z17.** `maxZoom: 17` in the workspace means one CSS pixel is
-  1.1 m: a 1.15 m window is **2 CSS px, 4 in a 2× still**. The openings are legible only in the
-  z19 diagnostic frame (maxZoom raised in the page for that shot), which is not a view the owner
-  can reach. To make windows read, the workspace's zoom range has to change, or the window has to
-  be drawn larger than it is.
+- **The windows are one pixel.** `maxZoom: 17` means one CSS pixel is 1.1 m, so a 1.15 m window
+  is ~1 px (0.6 at z16.3). At 2× device pixels that is 2 px of a still, and the 1:1 crop in
+  `roofs-wall-close-2x.jpg` shows exactly that: a dark tick on the wall, not a window. The z19
+  diagnostic frame — maxZoom raised in the page for that shot only — shows the geometry the archive
+  really carries, and is not a view the owner can reach. Making windows read needs the workspace's
+  zoom range to change (z18.5–19 would put them at 2–4 CSS px), not more geometry.
 - **Only the longest facade carries windows** on buildings under 220 m² (two above). From half the
   bearings the wall in front of the camera is the one without them.
 - **A parapet ring and a stepped volume on the same building read as a tray** at close range: the
