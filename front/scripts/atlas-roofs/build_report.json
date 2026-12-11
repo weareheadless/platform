@@ -1,0 +1,96 @@
+{
+  "archive": "roofs.pmtiles (built to a scratch dir; the archive itself is not committed)",
+  "bytes": 12550550,
+  "features": 725115,
+  "build_seconds": 410.4,
+  "generate_seconds": 310.5,
+  "zooms": {
+    "15": {
+      "tiles": 1509,
+      "features": 725115,
+      "layers": {
+        "roof-rim": 152219,
+        "roof-step": 22501,
+        "roof-ridge": 13893,
+        "roof-gear": 91971,
+        "openings": 444531
+      },
+      "layer_bytes": {
+        "roof-rim": 5449460,
+        "roof-step": 731389,
+        "roof-ridge": 354413,
+        "roof-gear": 1179004,
+        "openings": 4994307
+      },
+      "bytes_total": 12546480,
+      "tile_bytes_p50": 903,
+      "tile_bytes_p95": 49477,
+      "tile_bytes_p99": 91829,
+      "tile_bytes_max": 117778
+    }
+  },
+  "item_counts": {
+    "openings/door": 230264,
+    "openings/window": 213041,
+    "roof-gear/ac": 19776,
+    "roof-gear/bulkhead": 13217,
+    "roof-gear/tinaco": 58757,
+    "roof-ridge/ridge": 14178,
+    "roof-rim/rim": 148296,
+    "roof-step/step": 21897
+  },
+  "coverage": {
+    "buildings": 389522,
+    "pitched": 172691,
+    "pitched_share": 0.4433,
+    "flat": 216831,
+    "flat_share": 0.5567,
+    "roof-rim": 148296,
+    "roof-rim_share": 0.3807,
+    "roof-step": 21897,
+    "roof-step_share": 0.0562,
+    "roof-ridge": 14178,
+    "roof-ridge_share": 0.0364,
+    "roof-gear": 76922,
+    "roof-gear_share": 0.1975,
+    "openings": 230264,
+    "openings_share": 0.5911
+  },
+  "distributions": {
+    "rim_min_area": {
+      "15": 40.0
+    },
+    "rim_min_height": 2.5,
+    "step_share": 0.2,
+    "step_min_area": 60.0,
+    "step_inset_m": [
+      1.2,
+      2.5
+    ],
+    "step_rise_m": [
+      1.6,
+      2.6
+    ],
+    "ridge_share": 0.25,
+    "ridge_min_area": 80.0,
+    "ridge_min_aspect": 1.35,
+    "gear_min_area": 45.0,
+    "tinaco_share": 0.42,
+    "bulkhead_share": 0.1,
+    "ac_share": 0.14,
+    "open_min_area": 100.0,
+    "door_min_area": 55.0,
+    "open_min_height": 2.5,
+    "open_facades": 1,
+    "open_facades_big": 2,
+    "open_two_facade_area": 220.0,
+    "open_max_floors": 2,
+    "window_max_per_facade": 4,
+    "window_max_small": 3,
+    "window_w_m": 1.15,
+    "window_h_m": 1.15,
+    "window_proud_m": 0.3,
+    "door_w_m": 1.0,
+    "door_h_m": 2.05
+  }
+}
