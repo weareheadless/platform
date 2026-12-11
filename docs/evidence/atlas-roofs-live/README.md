@@ -8,26 +8,59 @@ drawn by the coast style, and priced in the app.
 
 **The look is not called good here.** The owner judges it from the sheets.
 
+## Facade placement correction
+
+The first live pass put window rows at fixed 2.9 m floor intervals starting at a 0.95 m sill,
+which left short houses with one low row and taller buildings mostly blank above it — the owner's
+"windows are too low". The builder now chooses `min(4, max(1, floor(height / 3 m)))` rows and
+spreads their centres across the usable wall span, from about 0.9 m above grade to 1.0 m below the
+top; the one-row case is centred on the wall. The 0.30 m proud slab, the one/two-facade rule, the
+per-facade count, and the ground-anchored 0–2.05 m doors are unchanged. A window's top is now
+written as `base + 115 cm` rather than rounding the sill and the top separately, so the stored
+band is exactly 1.15 m and `verify_roofs.py` checks it without a tolerance.
+
+| configured rows per eligible window building | 1 | 2 | 3 | 4 |
+| --- | ---: | ---: | ---: | ---: |
+| buildings | 77,397 | 48,407 | 10,183 | 4,854 |
+
+Windows went from 213,041 to 223,988 (+10,947 quads); doors are untouched at 230,264.
+
+**The rim and the step exclude each other, and the step wins.** Dropping the step whenever a rim
+was emitted removed all 21,897 stepped volumes, because the rim floor (40 m²) sits below the step
+floor (60 m²), so every step candidate also had a rim. The rule is now the other way round: a
+stepped volume takes the roof plane and the parapet ring yields on that roof line (21,897 roofs),
+which is what removes the "tray" reading — the two are never drawn together and a candidate never
+losses both. Rims are on 126,399 buildings (32.5 %), steps 21,897 (5.6 %), ridges 14,178 (4.4 %),
+gear 76,922 (19.9 %), openings 230,264 (59.1 %) of 389,522.
+
+The rebuilt archive is 12,088,244 B, **462,306 B smaller** than the previous 12,550,550 B, z15
+p95 46.7 KB (was 49.5 KB), max 111.2 KB. The regenerated 16-file asset set is `05cecf2c4f1a`.
+
+Visual proof: `roofs-wall-close-2x.jpg` (z16.3 close pass, z17 native maximum and z19 diagnostic,
+each with detail on/off) in this directory; raw sequential captures are kept outside the
+repository in `/home/admin/atlas-live-check/roofs-windows/`. The desktop and phone sheets are from
+the previous archive and were not recaptured in this pass.
+
 **The one thing to read first.** The openings are on 59 % of buildings and they are on the walls
-(`verify_roofs.py`: 145,033 of 145,033 within 0.5 m of the wall, all below the wall top). At the
+(`verify_roofs.py`: 149,118 of 149,118 within 0.5 m of the wall, all below the wall top). At the
 app's own zoom range they are also **about one pixel wide**: 1.15 m is 0.6 CSS px at z16.3 and
 1.03 px at the workspace's `maxZoom: 17`, so they read as a faint darkening of the wall, not as
 windows. The z19 diagnostic still shows what the same geometry looks like when it is 4 px wide.
 Coverage and geometry are solved; *legibility at the app's zooms is not*, and nothing in this
 archive can solve it without either raising maxZoom or drawing windows larger than they are.
 
-- asset: `roofs.pmtiles`, 12,550,550 B, in the shared immutable set (`set hash 9b7d10e61269`)
+- asset: `roofs.pmtiles`, 12,088,244 B, in the shared immutable set (`set hash 05cecf2c4f1a`)
 - builder: `front/scripts/atlas-roofs/build_roofs.py` (+ `pitched.py`, `verify_roofs.py`)
 - style: `front/src/designs/atlas/lib/map-client.ts` — five layers over the volumes, coast only
 - harnesses: `tools/` here (they run against the dev server with the real content env)
-- stills: `/home/admin/atlas-live-check/roofs-app/stills/` (not committed)
+- stills: `/home/admin/atlas-live-check/roofs-windows/stills/` (not committed)
 
 Nothing was deployed, uploaded or released. The set is served from the local farm
 (`WH_DEV_ASSETS`).
 
 ## What changed
 
-1. **`roofs.pmtiles` joins the shared set.** The app asks for `/atlas-map/9b7d10e61269/`; an older
+1. **`roofs.pmtiles` joins the shared set.** The app asks for `/atlas-map/05cecf2c4f1a/`; an older
    hash is a 404, not a silently different archive. `manifest.mjs --check` reproduces the hash from
    the farm's bytes (16 files, 80.4 MB).
 2. **The five layers draw on top of the volumes** in the coast style — `roof-rim`, `roof-step`,

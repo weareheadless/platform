@@ -1,42 +1,42 @@
 {
-  "archive": "roofs.pmtiles (built to a scratch dir; the archive itself is not committed)",
-  "bytes": 12550550,
-  "features": 725115,
-  "build_seconds": 410.4,
-  "generate_seconds": 310.5,
+  "archive": "/home/admin/hp-atlas-living-ship/front/scripts/atlas-roofs/roofs.pmtiles",
+  "bytes": 12088244,
+  "features": 713708,
+  "build_seconds": 616.8,
+  "generate_seconds": 480.0,
   "zooms": {
     "15": {
       "tiles": 1509,
-      "features": 725115,
+      "features": 713708,
       "layers": {
-        "roof-rim": 152219,
+        "roof-rim": 129672,
         "roof-step": 22501,
         "roof-ridge": 13893,
         "roof-gear": 91971,
-        "openings": 444531
+        "openings": 455671
       },
       "layer_bytes": {
-        "roof-rim": 5449460,
+        "roof-rim": 4626595,
         "roof-step": 731389,
         "roof-ridge": 354413,
         "roof-gear": 1179004,
-        "openings": 4994307
+        "openings": 5354967
       },
-      "bytes_total": 12546480,
-      "tile_bytes_p50": 903,
-      "tile_bytes_p95": 49477,
-      "tile_bytes_p99": 91829,
-      "tile_bytes_max": 117778
+      "bytes_total": 12084180,
+      "tile_bytes_p50": 896,
+      "tile_bytes_p95": 46659,
+      "tile_bytes_p99": 86407,
+      "tile_bytes_max": 111236
     }
   },
   "item_counts": {
     "openings/door": 230264,
-    "openings/window": 213041,
+    "openings/window": 223988,
     "roof-gear/ac": 19776,
     "roof-gear/bulkhead": 13217,
     "roof-gear/tinaco": 58757,
     "roof-ridge/ridge": 14178,
-    "roof-rim/rim": 148296,
+    "roof-rim/rim": 126399,
     "roof-step/step": 21897
   },
   "coverage": {
@@ -45,8 +45,8 @@
     "pitched_share": 0.4433,
     "flat": 216831,
     "flat_share": 0.5567,
-    "roof-rim": 148296,
-    "roof-rim_share": 0.3807,
+    "roof-rim": 126399,
+    "roof-rim_share": 0.3245,
     "roof-step": 21897,
     "roof-step_share": 0.0562,
     "roof-ridge": 14178,
@@ -54,7 +54,14 @@
     "roof-gear": 76922,
     "roof-gear_share": 0.1975,
     "openings": 230264,
-    "openings_share": 0.5911
+    "openings_share": 0.5911,
+    "window_band_buildings": {
+      "1": 77397,
+      "2": 48407,
+      "3": 10183,
+      "4": 4854
+    },
+    "rim-yielded-to-step": 21897
   },
   "distributions": {
     "rim_min_area": {
@@ -84,7 +91,7 @@
     "open_facades": 1,
     "open_facades_big": 2,
     "open_two_facade_area": 220.0,
-    "open_max_floors": 2,
+    "open_max_floors": 4,
     "window_max_per_facade": 4,
     "window_max_small": 3,
     "window_w_m": 1.15,

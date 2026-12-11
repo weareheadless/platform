@@ -81,6 +81,7 @@ for (const bearing of [35, 125, 215]) {
 report.targets = targets;
 
 const frames = [
+	["close-z16.3-tulum", 16.3, 58, 0],
 	["close-z17", 17, 58, 0],
 	["close-z19-diagnostic", 19, 45, 0],
 ];
@@ -88,7 +89,7 @@ for (const [name, zoom, pitch, _b] of frames) {
 	if (!targets.length) break;
 	const target = targets[0];
 	await page.evaluate(({ c, zoom }) => {
-		window.__atlasMap.raw.setMaxZoom(20);
+		window.__atlasMap.raw.setMaxZoom(zoom > 17 ? 20 : 17);
 		window.__atlasMap.raw.jumpTo({ center: c, zoom, pitch: 58, bearing: 35 });
 	}, { c: target.lngLat, zoom });
 	await waitTiles(page);

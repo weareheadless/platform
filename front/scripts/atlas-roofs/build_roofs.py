@@ -106,7 +106,7 @@ OPEN_MIN_HEIGHT = 2.5
 OPEN_FACADES = 1            # windows on the longest facade, byte budget
 OPEN_FACADES_BIG = 2        # a building over OPEN_TWO_FACADE_AREA m2 gets its second facade too
 OPEN_TWO_FACADE_AREA = 220.0
-OPEN_MAX_FLOORS = 2         # a band per floor up to three; past that it is a hotel facade
+OPEN_MAX_FLOORS = 4         # cap the facade bands to keep the archive byte budget bounded
 WINDOW_MAX_PER_FACADE = 4  # a 30 m hotel facade would otherwise carry 15 windows
 WINDOW_MAX_SMALL = 3        # under OPEN_TWO_FACADE_AREA m2: three windows read at 1:1, six smear
 OPEN_MARGIN = 0.9
@@ -115,8 +115,8 @@ WINDOW_H = 1.15
 WINDOW_PROUD = 0.30         # metres; = one extent unit at z15 (0.28 m), so it survives quantising
 DOOR_W = 1.0
 DOOR_H = 2.05
-FLOOR_H = 2.9
-SILL = 0.95
+OPENING_BOTTOM = 0.9
+OPENING_TOP_GAP = 1.0
 
 SEED_STEP = 0x51ED2701
 SEED_STEP_INSET = 0x7F3A1C05
@@ -244,7 +244,8 @@ def encode_layer(name, records):
 # ---------------------------------------------------------------------------------------------
 
 class Building:
-    __slots__ = ("poly", "local", "area", "h", "roof", "wall", "lon", "lat", "pitched")
+    __slots__ = ("poly", "local", "area", "h", "roof", "wall", "lon", "lat", "pitched",
+                 "rim_yielded")
 
     def __init__(self, poly, h, roof, wall, lon, lat):
         self.poly = poly          # lon/lat polygon (largest part)
@@ -256,6 +257,7 @@ class Building:
         self.lat = lat
         self.area = 0.0
         self.pitched = False      # set from the mesh below (pitched.py): no flat-roof furniture
+        self.rim_yielded = False  # the stepped volume took the roof plane, so no parapet ring
 
 
 def tiles_in_bbox(by_zoom, z, bbox):
@@ -512,6 +514,10 @@ def detail_items(b, params):
                 items.append(("roof-rim", "rim", 25, 70, parts))
 
     # ---- C. stepped upper volume -------------------------------------------------------
+    # A ring 0.45 m above the cap with an inner box rising out of it reads as a tray at close
+    # range, so the two exclude each other, as the step already does with the ridge line. The
+    # step takes the roof plane — a second storey is the stronger read from distance — and the
+    # rim yields, rather than the step disappearing from every roof that has a parapet.
     stepped = False
     step_poly = None
     step_rise_cm = 0
@@ -525,6 +531,10 @@ def detail_items(b, params):
             step_rise_cm = int(round(rise * 100))
             parts = [p for p in poly_arrays(up) if Polygon(p[0], p[1]).area > 8]
             if parts:
+                rim_i = next((i for i, it in enumerate(items) if it[0] == "roof-rim"), None)
+                if rim_i is not None:
+                    items.pop(rim_i)
+                    b.rim_yielded = True
                 items.append(("roof-step", "step", 0, step_rise_cm, parts))
                 stepped = True
                 step_poly = up
@@ -618,14 +628,18 @@ def opening_items(b, params):
 
     out = []
     floors = []
-    f = 0
-    while True:
-        sill = SILL + f * FLOOR_H
-        top = sill + WINDOW_H
-        if top > b.h - 0.10 or f >= OPEN_MAX_FLOORS:
-            break
-        floors.append((sill, top, f))
-        f += 1
+    band_count = min(OPEN_MAX_FLOORS, max(1, int(b.h // 3.0)))
+    low = OPENING_BOTTOM + WINDOW_H / 2
+    high = b.h - OPENING_TOP_GAP - WINDOW_H / 2
+    if band_count == 1:
+        center = b.h / 2
+        sill = center - WINDOW_H / 2
+        floors.append((sill, sill + WINDOW_H, 0))
+    elif high >= low:
+        for f in range(band_count):
+            center = low + (high - low) * f / (band_count - 1)
+            sill = center - WINDOW_H / 2
+            floors.append((sill, sill + WINDOW_H, f))
     def quad(p1, u, nrm, c, width):
         a = (p1[0] + u[0] * (c - width / 2), p1[1] + u[1] * (c - width / 2))
         bb = (p1[0] + u[0] * (c + width / 2), p1[1] + u[1] * (c + width / 2))
@@ -657,8 +671,9 @@ def opening_items(b, params):
     # style scales massing with zoom. `b`/`t` here are centimetres above the building's floor.
     for sill, top, fl in floors:
         if per_floor[fl]:
-            out.append(("openings", "window", int(round(sill * 100)),
-                        int(round(top * 100)), per_floor[fl]))
+            base_cm = int(round(sill * 100))
+            out.append(("openings", "window", base_cm,
+                        base_cm + int(round(WINDOW_H * 100)), per_floor[fl]))
 
     if want_door:
         L, p1, u, nrm = facades[0]
@@ -807,6 +822,12 @@ def build(args):
         coverage["pitched" if b.pitched else "flat"] += 1
         items = detail_items(b, params)
         items += opening_items(b, params)
+        if b.h >= OPEN_MIN_HEIGHT and b.area >= params["open_min"]:
+            coverage[f"window_bands_{min(OPEN_MAX_FLOORS, max(1, int(b.h // 3.0)))}"] += 1
+        # Roofs where the stepped volume took the plane and the parapet ring yielded: the
+        # building keeps a real second storey instead of a tray-like lip plus an inner box.
+        if getattr(b, "rim_yielded", False):
+            coverage["rim-yielded-to-step"] += 1
 
         got = set()
         for layer, kind, db, dt, parts_m in items:
@@ -920,6 +941,10 @@ def build(args):
         "roof-gear_share": round(coverage["roof-gear"] / total, 4),
         "openings": coverage["openings"],
         "openings_share": round(coverage["openings"] / total, 4),
+        "window_band_buildings": {
+            str(n): coverage[f"window_bands_{n}"] for n in range(1, OPEN_MAX_FLOORS + 1)
+        },
+        "rim-yielded-to-step": coverage["rim-yielded-to-step"],
     }
     summary["distributions"] = {
         "rim_min_area": RIM_MIN_AREA, "rim_min_height": RIM_MIN_HEIGHT,
@@ -972,8 +997,11 @@ def check(path):
                 counts[layer.name] += 1
                 zoom_counts[(z, layer.name)] += 1
                 kinds[layer.name][props.get("kind", "?")] += 1
-                if not (0 <= int(props["roof"]) <= 255):
-                    failures.append(f"{layer.name}: roof out of range {props['roof']}")
+                if "roof" in LAYER_KEYS[layer.name]:
+                    if "roof" not in props:
+                        failures.append(f"{layer.name}: missing roof tag")
+                    elif not (0 <= int(props["roof"]) <= 255):
+                        failures.append(f"{layer.name}: roof out of range {props['roof']}")
     for z in sorted({k[0] for k in zoom_counts}):
         print(f"z{z}: " + ", ".join(f"{name} {zoom_counts[(z, name)]}" for name in LAYER_NAMES
                                     if zoom_counts[(z, name)]))

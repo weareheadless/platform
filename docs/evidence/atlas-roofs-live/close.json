@@ -1,7 +1,29 @@
 {
   "base": "http://127.0.0.1:4341",
-  "when": "2026-12-11T15:51:46.852Z",
+  "when": "2026-12-11T17:06:27.895Z",
   "frames": [
+    {
+      "name": "close-z16.3-tulum",
+      "zoom": 16.3,
+      "requested": 16.3,
+      "shown": {
+        "zoom": 16.3,
+        "pitch": 58,
+        "rim": 1314,
+        "step": 179,
+        "ridge": 110,
+        "gear": 891,
+        "openings": 4514
+      },
+      "target": {
+        "centre": 9.911321203698094,
+        "lngLat": [
+          -87.46350198984146,
+          20.211831698074405
+        ],
+        "kind": "window"
+      }
+    },
     {
       "name": "close-z17",
       "zoom": 17,
@@ -9,11 +31,11 @@
       "shown": {
         "zoom": 17,
         "pitch": 58,
-        "rim": 753,
+        "rim": 663,
         "step": 90,
         "ridge": 67,
         "gear": 449,
-        "openings": 2286
+        "openings": 2331
       },
       "target": {
         "centre": 9.911321203698094,
@@ -31,11 +53,11 @@
       "shown": {
         "zoom": 19,
         "pitch": 58,
-        "rim": 0,
-        "step": 0,
-        "ridge": 0,
-        "gear": 0,
-        "openings": 0
+        "rim": 28,
+        "step": 4,
+        "ridge": 3,
+        "gear": 21,
+        "openings": 148
       },
       "target": {
         "centre": 9.911321203698094,
