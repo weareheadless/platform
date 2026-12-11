@@ -1,0 +1,820 @@
+{
+ "base": "http://127.0.0.1:4341",
+ "when": "2026-12-11T12:51:12.436Z",
+ "cold": {
+  "withMesh": {
+   "label": "with mesh",
+   "meshBlocked": false,
+   "totalBytes": 5766880,
+   "byClass": {
+    "other": {
+     "bytes": 2417804,
+     "requests": 36
+    },
+    "html": {
+     "bytes": 127927,
+     "requests": 1
+    },
+    "css": {
+     "bytes": 85078,
+     "requests": 37
+    },
+    "js": {
+     "bytes": 449634,
+     "requests": 4
+    },
+    "glyphs": {
+     "bytes": 48349,
+     "requests": 2
+    },
+    "roofmesh.bin": {
+     "bytes": 698081,
+     "requests": 64
+    },
+    "basemap.pmtiles": {
+     "bytes": 745251,
+     "requests": 119
+    },
+    "heights.pmtiles": {
+     "bytes": 777993,
+     "requests": 75
+    },
+    "landcover.pmtiles": {
+     "bytes": 81134,
+     "requests": 17
+    },
+    "baked-light.pmtiles": {
+     "bytes": 184771,
+     "requests": 31
+    },
+    "roads.pmtiles": {
+     "bytes": 150858,
+     "requests": 65
+    }
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 62,
+    "bytes": 668361,
+    "failures": 0
+   },
+   "timing": {
+    "intentToHandover": 1424,
+    "intentToSettled": 24308,
+    "descent": 22884,
+    "marks": {
+     "atlas:city-feedback": 506,
+     "atlas:city-intent": 506,
+     "atlas:overview-transition-start": 506,
+     "atlas:fragment-request": 508,
+     "atlas:workspace-module": 579,
+     "atlas:map-client-module": 601,
+     "atlas:engine-start": 602,
+     "atlas:engine-loaded": 714,
+     "atlas:fragment-response": 1184,
+     "atlas:fragment-body": 1197,
+     "atlas:fragment-parsed": 1212,
+     "atlas:fragment-styled": 1215,
+     "atlas:fragment-appended": 1219,
+     "atlas:fragment-init": 1243,
+     "atlas:map-created": 1292,
+     "atlas:tiles-requested": 1326,
+     "atlas:style-loaded": 1340,
+     "atlas:tiles-loaded": 1463,
+     "atlas:tile-first": 1492,
+     "atlas:geography-painted": 1801,
+     "atlas:handover": 1930,
+     "atlas:descent-start": 1930,
+     "atlas:city-settled": 24814,
+     "atlas:arrival-settled": 24814
+    }
+   },
+   "errors": []
+  },
+  "withoutMesh": {
+   "label": "without mesh",
+   "meshBlocked": true,
+   "totalBytes": 5968424,
+   "byClass": {
+    "html": {
+     "bytes": 127927,
+     "requests": 1
+    },
+    "other": {
+     "bytes": 2274813,
+     "requests": 34
+    },
+    "css": {
+     "bytes": 85078,
+     "requests": 37
+    },
+    "js": {
+     "bytes": 449634,
+     "requests": 4
+    },
+    "glyphs": {
+     "bytes": 48349,
+     "requests": 2
+    },
+    "basemap.pmtiles": {
+     "bytes": 1324100,
+     "requests": 117
+    },
+    "heights.pmtiles": {
+     "bytes": 1157824,
+     "requests": 74
+    },
+    "landcover.pmtiles": {
+     "bytes": 94777,
+     "requests": 16
+    },
+    "baked-light.pmtiles": {
+     "bytes": 185423,
+     "requests": 30
+    },
+    "roads.pmtiles": {
+     "bytes": 220499,
+     "requests": 66
+    }
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 1
+   },
+   "timing": {
+    "intentToHandover": 1467,
+    "intentToSettled": 24271,
+    "descent": 22804,
+    "marks": {
+     "atlas:city-feedback": 500,
+     "atlas:city-intent": 501,
+     "atlas:overview-transition-start": 501,
+     "atlas:fragment-request": 502,
+     "atlas:workspace-module": 585,
+     "atlas:map-client-module": 603,
+     "atlas:engine-start": 604,
+     "atlas:engine-loaded": 707,
+     "atlas:fragment-response": 1147,
+     "atlas:fragment-body": 1162,
+     "atlas:fragment-parsed": 1179,
+     "atlas:fragment-styled": 1181,
+     "atlas:fragment-appended": 1184,
+     "atlas:fragment-init": 1208,
+     "atlas:map-created": 1256,
+     "atlas:tiles-requested": 1281,
+     "atlas:style-loaded": 1296,
+     "atlas:tiles-loaded": 1419,
+     "atlas:tile-first": 1447,
+     "atlas:geography-painted": 1765,
+     "atlas:handover": 1968,
+     "atlas:descent-start": 1968,
+     "atlas:city-settled": 24772,
+     "atlas:arrival-settled": 24772
+    }
+   },
+   "errors": []
+  }
+ },
+ "poses": [
+  {
+   "name": "z13-tulum",
+   "zoom": 13,
+   "pitch": 50,
+   "layerPresent": true,
+   "stats": {
+    "visible": 19,
+    "drawn": 19,
+    "triangles": 9753,
+    "draws": 19,
+    "fetched": 62,
+    "bytes": 638717,
+    "failures": 0
+   },
+   "on": {
+    "calls": 559,
+    "tris": 80050,
+    "samples": [
+     [
+      559,
+      80050
+     ],
+     [
+      559,
+      80050
+     ],
+     [
+      559,
+      80050
+     ],
+     [
+      559,
+      80050
+     ],
+     [
+      559,
+      80050
+     ]
+    ]
+   },
+   "off": {
+    "calls": 540,
+    "tris": 70297,
+    "samples": [
+     [
+      540,
+      70297
+     ],
+     [
+      540,
+      70297
+     ],
+     [
+      540,
+      70297
+     ],
+     [
+      540,
+      70297
+     ],
+     [
+      540,
+      70297
+     ]
+    ]
+   },
+   "added": {
+    "calls": 19,
+    "tris": 9753
+   },
+   "restored": {
+    "calls": 559,
+    "tris": 80050
+   }
+  },
+  {
+   "name": "z14-tulum",
+   "zoom": 14,
+   "pitch": 50,
+   "layerPresent": true,
+   "stats": {
+    "visible": 30,
+    "drawn": 30,
+    "triangles": 37844,
+    "draws": 30,
+    "fetched": 92,
+    "bytes": 891030,
+    "failures": 0
+   },
+   "on": {
+    "calls": 765,
+    "tris": 667762,
+    "samples": [
+     [
+      765,
+      667762
+     ],
+     [
+      765,
+      667762
+     ],
+     [
+      765,
+      667762
+     ],
+     [
+      765,
+      667762
+     ],
+     [
+      765,
+      667762
+     ]
+    ]
+   },
+   "off": {
+    "calls": 735,
+    "tris": 629918,
+    "samples": [
+     [
+      735,
+      629918
+     ],
+     [
+      735,
+      629918
+     ],
+     [
+      735,
+      629918
+     ],
+     [
+      735,
+      629918
+     ],
+     [
+      735,
+      629918
+     ]
+    ]
+   },
+   "added": {
+    "calls": 30,
+    "tris": 37844
+   },
+   "restored": {
+    "calls": 765,
+    "tris": 667762
+   }
+  },
+  {
+   "name": "z15-tulum",
+   "zoom": 15,
+   "pitch": 52,
+   "layerPresent": true,
+   "stats": {
+    "visible": 43,
+    "drawn": 43,
+    "triangles": 70576,
+    "draws": 43,
+    "fetched": 101,
+    "bytes": 900002,
+    "failures": 0
+   },
+   "on": {
+    "calls": 706,
+    "tris": 1079898,
+    "samples": [
+     [
+      706,
+      1079898
+     ],
+     [
+      706,
+      1079898
+     ],
+     [
+      706,
+      1079898
+     ],
+     [
+      706,
+      1079898
+     ],
+     [
+      706,
+      1079898
+     ]
+    ]
+   },
+   "off": {
+    "calls": 663,
+    "tris": 1009322,
+    "samples": [
+     [
+      663,
+      1009322
+     ],
+     [
+      663,
+      1009322
+     ],
+     [
+      663,
+      1009322
+     ],
+     [
+      663,
+      1009322
+     ],
+     [
+      663,
+      1009322
+     ]
+    ]
+   },
+   "added": {
+    "calls": 43,
+    "tris": 70576
+   },
+   "restored": {
+    "calls": 706,
+    "tris": 1079898
+   }
+  },
+  {
+   "name": "z16.3-tulum",
+   "zoom": 16.3,
+   "pitch": 60,
+   "layerPresent": true,
+   "stats": {
+    "visible": 30,
+    "drawn": 30,
+    "triangles": 67931,
+    "draws": 30,
+    "fetched": 101,
+    "bytes": 900002,
+    "failures": 0
+   },
+   "on": {
+    "calls": 420,
+    "tris": 945278,
+    "samples": [
+     [
+      420,
+      945278
+     ],
+     [
+      420,
+      945278
+     ],
+     [
+      420,
+      945278
+     ],
+     [
+      420,
+      945278
+     ],
+     [
+      420,
+      945278
+     ]
+    ]
+   },
+   "off": {
+    "calls": 390,
+    "tris": 877347,
+    "samples": [
+     [
+      390,
+      877347
+     ],
+     [
+      390,
+      877347
+     ],
+     [
+      390,
+      877347
+     ],
+     [
+      390,
+      877347
+     ],
+     [
+      390,
+      877347
+     ]
+    ]
+   },
+   "added": {
+    "calls": 30,
+    "tris": 67931
+   },
+   "restored": {
+    "calls": 420,
+    "tris": 945278
+   }
+  },
+  {
+   "name": "z17.5-tulum",
+   "zoom": 17.5,
+   "pitch": 55,
+   "layerPresent": true,
+   "stats": {
+    "visible": 12,
+    "drawn": 12,
+    "triangles": 54602,
+    "draws": 12,
+    "fetched": 101,
+    "bytes": 900002,
+    "failures": 0
+   },
+   "on": {
+    "calls": 238,
+    "tris": 830004,
+    "samples": [
+     [
+      238,
+      830004
+     ],
+     [
+      238,
+      830004
+     ],
+     [
+      238,
+      830004
+     ],
+     [
+      238,
+      830004
+     ],
+     [
+      238,
+      830004
+     ]
+    ]
+   },
+   "off": {
+    "calls": 226,
+    "tris": 775402,
+    "samples": [
+     [
+      226,
+      775402
+     ],
+     [
+      226,
+      775402
+     ],
+     [
+      226,
+      775402
+     ],
+     [
+      226,
+      775402
+     ],
+     [
+      226,
+      775402
+     ]
+    ]
+   },
+   "added": {
+    "calls": 12,
+    "tris": 54602
+   },
+   "restored": {
+    "calls": 238,
+    "tris": 830004
+   }
+  },
+  {
+   "name": "z16.3-playa",
+   "zoom": 16.3,
+   "pitch": 60,
+   "layerPresent": true,
+   "stats": {
+    "visible": 21,
+    "drawn": 21,
+    "triangles": 78135,
+    "draws": 21,
+    "fetched": 122,
+    "bytes": 1399384,
+    "failures": 0
+   },
+   "on": {
+    "calls": 502,
+    "tris": 1127586,
+    "samples": [
+     [
+      502,
+      1127586
+     ],
+     [
+      502,
+      1127586
+     ],
+     [
+      502,
+      1127586
+     ],
+     [
+      502,
+      1127586
+     ],
+     [
+      502,
+      1127586
+     ]
+    ]
+   },
+   "off": {
+    "calls": 481,
+    "tris": 1049451,
+    "samples": [
+     [
+      481,
+      1049451
+     ],
+     [
+      481,
+      1049451
+     ],
+     [
+      481,
+      1049451
+     ],
+     [
+      481,
+      1049451
+     ],
+     [
+      481,
+      1049451
+     ]
+    ]
+   },
+   "added": {
+    "calls": 21,
+    "tris": 78135
+   },
+   "restored": {
+    "calls": 502,
+    "tris": 1127586
+   }
+  }
+ ],
+ "phone": [
+  {
+   "name": "phone-z13-tulum",
+   "zoom": 13,
+   "pitch": 50,
+   "layerPresent": true,
+   "stats": {
+    "visible": 15,
+    "drawn": 15,
+    "triangles": 9622,
+    "draws": 15,
+    "fetched": 44,
+    "bytes": 654580,
+    "failures": 0
+   },
+   "on": {
+    "calls": 190,
+    "tris": 55561,
+    "samples": [
+     [
+      190,
+      55561
+     ],
+     [
+      190,
+      55561
+     ],
+     [
+      190,
+      55561
+     ],
+     [
+      190,
+      55561
+     ],
+     [
+      190,
+      55561
+     ]
+    ]
+   },
+   "off": {
+    "calls": 175,
+    "tris": 45939,
+    "samples": [
+     [
+      175,
+      45939
+     ],
+     [
+      175,
+      45939
+     ],
+     [
+      175,
+      45939
+     ],
+     [
+      175,
+      45939
+     ],
+     [
+      175,
+      45939
+     ]
+    ]
+   },
+   "added": {
+    "calls": 15,
+    "tris": 9622
+   },
+   "restored": {
+    "calls": 190,
+    "tris": 55561
+   }
+  },
+  {
+   "name": "phone-z16.3-tulum",
+   "zoom": 16.3,
+   "pitch": 60,
+   "layerPresent": true,
+   "stats": {
+    "visible": 16,
+    "drawn": 16,
+    "triangles": 55636,
+    "draws": 16,
+    "fetched": 48,
+    "bytes": 660947,
+    "failures": 0
+   },
+   "on": {
+    "calls": 286,
+    "tris": 840630,
+    "samples": [
+     [
+      286,
+      840630
+     ],
+     [
+      286,
+      840630
+     ],
+     [
+      286,
+      840630
+     ],
+     [
+      286,
+      840630
+     ],
+     [
+      286,
+      840630
+     ]
+    ]
+   },
+   "off": {
+    "calls": 270,
+    "tris": 784994,
+    "samples": [
+     [
+      270,
+      784994
+     ],
+     [
+      270,
+      784994
+     ],
+     [
+      270,
+      784994
+     ],
+     [
+      270,
+      784994
+     ],
+     [
+      270,
+      784994
+     ]
+    ]
+   },
+   "added": {
+    "calls": 16,
+    "tris": 55636
+   },
+   "restored": {
+    "calls": 286,
+    "tris": 840630
+   }
+  }
+ ],
+ "idle": {
+  "seconds": 4,
+  "before": {
+   "renders": 251,
+   "stats": {
+    "visible": 30,
+    "drawn": 30,
+    "triangles": 67931,
+    "draws": 30,
+    "fetched": 122,
+    "bytes": 1399384,
+    "failures": 0
+   }
+  },
+  "after": {
+   "renders": 251,
+   "stats": {
+    "visible": 30,
+    "drawn": 30,
+    "triangles": 67931,
+    "draws": 30,
+    "fetched": 122,
+    "bytes": 1399384,
+    "failures": 0
+   }
+  },
+  "delta": 0,
+  "fetchedDelta": 0
+ },
+ "desktopErrors": []
+}

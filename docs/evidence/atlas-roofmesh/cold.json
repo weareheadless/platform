@@ -1,0 +1,416 @@
+{
+ "base": "http://127.0.0.1:4341",
+ "runs": 6,
+ "withMesh": [
+  {
+   "blockMesh": false,
+   "intentToHandover": 1397,
+   "intentToSettled": 24488,
+   "descent": 23090,
+   "totalBytes": 6218443,
+   "roofmeshBytes": 698081,
+   "byClass": {
+    "other": 1947749,
+    "html": 758001,
+    "css": 85078,
+    "js": 442607,
+    "roofmesh.bin": 698081,
+    "basemap.pmtiles": 1050681,
+    "heights.pmtiles": 775360,
+    "landcover.pmtiles": 82649,
+    "baked-light.pmtiles": 185840,
+    "roads.pmtiles": 148680,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 62,
+    "bytes": 668361,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": false,
+   "intentToHandover": 1437,
+   "intentToSettled": 24695,
+   "descent": 23258,
+   "totalBytes": 5576180,
+   "roofmeshBytes": 687137,
+   "byClass": {
+    "other": 1641203,
+    "html": 758001,
+    "css": 85078,
+    "js": 442607,
+    "roofmesh.bin": 687137,
+    "basemap.pmtiles": 726254,
+    "heights.pmtiles": 781872,
+    "landcover.pmtiles": 81134,
+    "baked-light.pmtiles": 182081,
+    "roads.pmtiles": 147096,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 59,
+    "bytes": 658811,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": false,
+   "intentToHandover": 1341,
+   "intentToSettled": 24364,
+   "descent": 23022,
+   "totalBytes": 5531754,
+   "roofmeshBytes": 635450,
+   "byClass": {
+    "other": 1641203,
+    "html": 758001,
+    "css": 85078,
+    "js": 442607,
+    "roofmesh.bin": 635450,
+    "basemap.pmtiles": 739064,
+    "heights.pmtiles": 778277,
+    "landcover.pmtiles": 81134,
+    "baked-light.pmtiles": 184771,
+    "roads.pmtiles": 142452,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 56,
+    "bytes": 608508,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": false,
+   "intentToHandover": 1324,
+   "intentToSettled": 24471,
+   "descent": 23147,
+   "totalBytes": 5644149,
+   "roofmeshBytes": 698081,
+   "byClass": {
+    "other": 1641203,
+    "html": 758001,
+    "css": 85078,
+    "js": 442607,
+    "roofmesh.bin": 698081,
+    "basemap.pmtiles": 752307,
+    "heights.pmtiles": 806171,
+    "landcover.pmtiles": 81134,
+    "baked-light.pmtiles": 186945,
+    "roads.pmtiles": 148905,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 62,
+    "bytes": 668361,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": false,
+   "intentToHandover": 1305,
+   "intentToSettled": 24341,
+   "descent": 23035,
+   "totalBytes": 5611774,
+   "roofmeshBytes": 683622,
+   "byClass": {
+    "other": 1641203,
+    "html": 758001,
+    "css": 85078,
+    "js": 442607,
+    "roofmesh.bin": 683622,
+    "basemap.pmtiles": 761215,
+    "heights.pmtiles": 782799,
+    "landcover.pmtiles": 82649,
+    "baked-light.pmtiles": 186769,
+    "roads.pmtiles": 144114,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 58,
+    "bytes": 655761,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": false,
+   "intentToHandover": 1881,
+   "intentToSettled": 24830,
+   "descent": 22948,
+   "totalBytes": 5581785,
+   "roofmeshBytes": 684727,
+   "byClass": {
+    "html": 758001,
+    "other": 1629515,
+    "css": 85078,
+    "js": 442607,
+    "roofmesh.bin": 684727,
+    "basemap.pmtiles": 742167,
+    "heights.pmtiles": 778061,
+    "landcover.pmtiles": 81134,
+    "baked-light.pmtiles": 185700,
+    "roads.pmtiles": 151078,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 58,
+    "bytes": 656865,
+    "failures": 0
+   }
+  }
+ ],
+ "without": [
+  {
+   "blockMesh": true,
+   "intentToHandover": 1349,
+   "intentToSettled": 24180,
+   "descent": 22831,
+   "totalBytes": 5970769,
+   "roofmeshBytes": 0,
+   "byClass": {
+    "html": 758001,
+    "other": 1651383,
+    "css": 85078,
+    "js": 442607,
+    "basemap.pmtiles": 1317707,
+    "heights.pmtiles": 1169066,
+    "landcover.pmtiles": 97266,
+    "baked-light.pmtiles": 187890,
+    "roads.pmtiles": 218054,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": true,
+   "intentToHandover": 1610,
+   "intentToSettled": 24501,
+   "descent": 22890,
+   "totalBytes": 5964690,
+   "roofmeshBytes": 0,
+   "byClass": {
+    "html": 758001,
+    "other": 1639801,
+    "css": 85078,
+    "js": 442607,
+    "basemap.pmtiles": 1317707,
+    "heights.pmtiles": 1175621,
+    "landcover.pmtiles": 94777,
+    "baked-light.pmtiles": 191034,
+    "roads.pmtiles": 216347,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": true,
+   "intentToHandover": 1561,
+   "intentToSettled": 24649,
+   "descent": 23088,
+   "totalBytes": 6120926,
+   "roofmeshBytes": 0,
+   "byClass": {
+    "html": 758001,
+    "other": 1639801,
+    "css": 85078,
+    "js": 442607,
+    "basemap.pmtiles": 1302794,
+    "heights.pmtiles": 1339661,
+    "landcover.pmtiles": 97266,
+    "baked-light.pmtiles": 198102,
+    "roads.pmtiles": 213899,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": true,
+   "intentToHandover": 1387,
+   "intentToSettled": 24366,
+   "descent": 22978,
+   "totalBytes": 5964119,
+   "roofmeshBytes": 0,
+   "byClass": {
+    "html": 758001,
+    "other": 1651485,
+    "css": 85078,
+    "js": 442607,
+    "basemap.pmtiles": 1324100,
+    "heights.pmtiles": 1155387,
+    "landcover.pmtiles": 94777,
+    "baked-light.pmtiles": 190175,
+    "roads.pmtiles": 218792,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": true,
+   "intentToHandover": 1379,
+   "intentToSettled": 24528,
+   "descent": 23148,
+   "totalBytes": 5970265,
+   "roofmeshBytes": 0,
+   "byClass": {
+    "html": 758001,
+    "other": 1651485,
+    "css": 85078,
+    "js": 442607,
+    "basemap.pmtiles": 1327203,
+    "heights.pmtiles": 1155387,
+    "landcover.pmtiles": 97266,
+    "baked-light.pmtiles": 189590,
+    "roads.pmtiles": 219931,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 0
+   }
+  },
+  {
+   "blockMesh": true,
+   "intentToHandover": 1579,
+   "intentToSettled": 24811,
+   "descent": 23232,
+   "totalBytes": 5965824,
+   "roofmeshBytes": 0,
+   "byClass": {
+    "html": 758001,
+    "other": 1651485,
+    "css": 85078,
+    "js": 442607,
+    "basemap.pmtiles": 1309601,
+    "heights.pmtiles": 1172172,
+    "landcover.pmtiles": 97266,
+    "baked-light.pmtiles": 189292,
+    "roads.pmtiles": 216605,
+    "glyphs": 43717
+   },
+   "stats": {
+    "visible": 0,
+    "drawn": 0,
+    "triangles": 0,
+    "draws": 0,
+    "fetched": 0,
+    "bytes": 0,
+    "failures": 0
+   }
+  }
+ ],
+ "summary": {
+  "withMesh": {
+   "n": 6,
+   "handover": {
+    "p50": 1397,
+    "p75": 1437,
+    "max": 1881
+   },
+   "settled": {
+    "p50": 24488,
+    "p75": 24695
+   },
+   "totalBytes": {
+    "p50": 5611774
+   },
+   "roofmeshBytes": {
+    "p50": 687137,
+    "all": [
+     698081,
+     687137,
+     635450,
+     698081,
+     683622,
+     684727
+    ]
+   }
+  },
+  "without": {
+   "n": 6,
+   "handover": {
+    "p50": 1561,
+    "p75": 1579,
+    "max": 1610
+   },
+   "settled": {
+    "p50": 24528,
+    "p75": 24649
+   },
+   "totalBytes": {
+    "p50": 5970265
+   },
+   "roofmeshBytes": {
+    "p50": 0,
+    "all": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ }
+}

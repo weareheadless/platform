@@ -1,0 +1,205 @@
+{
+ "base": "http://127.0.0.1:4341",
+ "rows": [
+  {
+   "zoom": 13,
+   "pitch": 50,
+   "tileZoom": 13,
+   "baseline": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 46,
+    "bytes": 589066,
+    "failures": 0
+   },
+   "stats": {
+    "visible": 19,
+    "drawn": 19,
+    "triangles": 9753,
+    "draws": 19,
+    "fetched": 65,
+    "bytes": 658378,
+    "failures": 0
+   },
+   "pose": {
+    "wireBytes": 78099,
+    "requests": 19,
+    "statuses": [
+     206
+    ],
+    "bytes": 69312,
+    "fetched": 19
+   },
+   "draws": 19,
+   "triangles": 9753,
+   "visible": 19
+  },
+  {
+   "zoom": 14,
+   "pitch": 50,
+   "tileZoom": 14,
+   "baseline": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 49,
+    "bytes": 580447,
+    "failures": 0
+   },
+   "stats": {
+    "visible": 30,
+    "drawn": 30,
+    "triangles": 37844,
+    "draws": 30,
+    "fetched": 79,
+    "bytes": 832760,
+    "failures": 0
+   },
+   "pose": {
+    "wireBytes": 266258,
+    "requests": 30,
+    "statuses": [
+     206
+    ],
+    "bytes": 252313,
+    "fetched": 30
+   },
+   "draws": 30,
+   "triangles": 37844,
+   "visible": 30
+  },
+  {
+   "zoom": 15,
+   "pitch": 52,
+   "tileZoom": 15,
+   "baseline": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 46,
+    "bytes": 577328,
+    "failures": 0
+   },
+   "stats": {
+    "visible": 43,
+    "drawn": 43,
+    "triangles": 70576,
+    "draws": 43,
+    "fetched": 55,
+    "bytes": 586300,
+    "failures": 0
+   },
+   "pose": {
+    "wireBytes": 13151,
+    "requests": 9,
+    "statuses": [
+     206
+    ],
+    "bytes": 8972,
+    "fetched": 9
+   },
+   "draws": 43,
+   "triangles": 70576,
+   "visible": 43
+  },
+  {
+   "zoom": 16.3,
+   "pitch": 60,
+   "tileZoom": 15,
+   "baseline": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 52,
+    "bytes": 605079,
+    "failures": 0
+   },
+   "stats": {
+    "visible": 30,
+    "drawn": 30,
+    "triangles": 67931,
+    "draws": 30,
+    "fetched": 52,
+    "bytes": 605079,
+    "failures": 0
+   },
+   "pose": {
+    "wireBytes": 0,
+    "requests": 0,
+    "statuses": [],
+    "bytes": 0,
+    "fetched": 0
+   },
+   "draws": 30,
+   "triangles": 67931,
+   "visible": 30
+  },
+  {
+   "zoom": 17.5,
+   "pitch": 55,
+   "tileZoom": 15,
+   "baseline": {
+    "visible": 40,
+    "drawn": 40,
+    "triangles": 72482,
+    "draws": 40,
+    "fetched": 49,
+    "bytes": 586878,
+    "failures": 0
+   },
+   "stats": {
+    "visible": 12,
+    "drawn": 12,
+    "triangles": 54602,
+    "draws": 12,
+    "fetched": 49,
+    "bytes": 586878,
+    "failures": 0
+   },
+   "pose": {
+    "wireBytes": 0,
+    "requests": 0,
+    "statuses": [],
+    "bytes": 0,
+    "fetched": 0
+   },
+   "draws": 12,
+   "triangles": 54602,
+   "visible": 12
+  }
+ ],
+ "container": {
+  "13": {
+   "tiles": 217,
+   "trisP50": 64,
+   "trisP95": 5422,
+   "trisMax": 14037,
+   "bytesP50": 602,
+   "bytesP95": 35874,
+   "bytesMax": 92228
+  },
+  "14": {
+   "tiles": 577,
+   "trisP50": 80,
+   "trisP95": 6313,
+   "trisMax": 16219,
+   "bytesP50": 658,
+   "bytesP95": 41408,
+   "bytesMax": 106701
+  },
+  "15": {
+   "tiles": 1502,
+   "trisP50": 82,
+   "trisP95": 4680,
+   "trisMax": 14785,
+   "bytesP50": 650,
+   "bytesP95": 29610,
+   "bytesMax": 90036
+  }
+ }
+}

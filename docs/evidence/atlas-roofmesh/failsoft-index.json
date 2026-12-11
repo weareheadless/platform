@@ -1,0 +1,48 @@
+{
+ "base": "http://127.0.0.1:4341",
+ "mode": "index",
+ "result": {
+  "map": true,
+  "styleLoaded": true,
+  "sources": [
+   "basemap",
+   "heights",
+   "landcover-coarse",
+   "landcover",
+   "canopy-grain",
+   "baked-light",
+   "roads-merged",
+   "listings",
+   "pois",
+   "hoods"
+  ],
+  "stats": {
+   "visible": 0,
+   "drawn": 0,
+   "triangles": 0,
+   "draws": 0,
+   "fetched": 0,
+   "bytes": 0,
+   "failures": 1
+  },
+  "renders": 53,
+  "features": 30883
+ },
+ "mean": [
+  160.2,
+  155.2,
+  137.7
+ ],
+ "spread": [
+  61.6,
+  57.8,
+  53.6
+ ],
+ "meshWarnings": [
+  "warning: roofmesh index failed Error: range 404"
+ ],
+ "consoleErrors": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "warning: roofmesh index failed Error: range 404"
+ ]
+}
