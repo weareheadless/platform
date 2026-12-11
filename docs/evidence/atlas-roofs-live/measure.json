@@ -1,0 +1,1456 @@
+{
+  "base": "http://127.0.0.1:4341",
+  "when": "2026-12-11T15:40:24.720Z",
+  "cold": {
+    "with": [
+      {
+        "label": "with detail",
+        "detailBlocked": false,
+        "totalBytes": 6273407,
+        "byClass": {
+          "other": {
+            "bytes": 2426264,
+            "requests": 34
+          },
+          "html": {
+            "bytes": 127927,
+            "requests": 1
+          },
+          "css": {
+            "bytes": 85078,
+            "requests": 37
+          },
+          "js": {
+            "bytes": 449785,
+            "requests": 4
+          },
+          "glyphs": {
+            "bytes": 48349,
+            "requests": 2
+          },
+          "roofmesh.bin": {
+            "bytes": 684727,
+            "requests": 60
+          },
+          "basemap.pmtiles": {
+            "bytes": 721387,
+            "requests": 117
+          },
+          "heights.pmtiles": {
+            "bytes": 775399,
+            "requests": 73
+          },
+          "roofs.pmtiles": {
+            "bytes": 543156,
+            "requests": 41
+          },
+          "landcover.pmtiles": {
+            "bytes": 81134,
+            "requests": 17
+          },
+          "baked-light.pmtiles": {
+            "bytes": 186583,
+            "requests": 32
+          },
+          "roads.pmtiles": {
+            "bytes": 143618,
+            "requests": 64
+          }
+        },
+        "rendered": {
+          "rim": 5873,
+          "step": 745,
+          "ridge": 445,
+          "gear": 3484,
+          "openings": 0,
+          "visible": true,
+          "layers": [
+            "roof-rim",
+            "roof-step",
+            "roof-ridge",
+            "roof-gear",
+            "roof-openings"
+          ]
+        },
+        "timing": {
+          "intentToHandover": 1687,
+          "intentToSettled": 24846,
+          "marks": {
+            "atlas:city-feedback": 795,
+            "atlas:city-intent": 796,
+            "atlas:overview-transition-start": 796,
+            "atlas:fragment-request": 799,
+            "atlas:workspace-module": 903,
+            "atlas:map-client-module": 947,
+            "atlas:engine-start": 948,
+            "atlas:engine-loaded": 1150,
+            "atlas:fragment-response": 1635,
+            "atlas:fragment-body": 1659,
+            "atlas:fragment-parsed": 1681,
+            "atlas:fragment-styled": 1683,
+            "atlas:fragment-appended": 1687,
+            "atlas:fragment-init": 1720,
+            "atlas:map-created": 1785,
+            "atlas:tiles-requested": 1817,
+            "atlas:style-loaded": 1836,
+            "atlas:tiles-loaded": 1999,
+            "atlas:tile-first": 2027,
+            "atlas:geography-painted": 2275,
+            "atlas:handover": 2483,
+            "atlas:descent-start": 2484,
+            "atlas:city-settled": 25642,
+            "atlas:arrival-settled": 25642
+          }
+        },
+        "errors": []
+      },
+      {
+        "label": "with detail",
+        "detailBlocked": false,
+        "totalBytes": 6356398,
+        "byClass": {
+          "other": {
+            "bytes": 2284679,
+            "requests": 35
+          },
+          "html": {
+            "bytes": 127927,
+            "requests": 1
+          },
+          "css": {
+            "bytes": 85078,
+            "requests": 37
+          },
+          "js": {
+            "bytes": 449785,
+            "requests": 4
+          },
+          "glyphs": {
+            "bytes": 48349,
+            "requests": 2
+          },
+          "roofmesh.bin": {
+            "bytes": 638632,
+            "requests": 60
+          },
+          "basemap.pmtiles": {
+            "bytes": 733402,
+            "requests": 115
+          },
+          "heights.pmtiles": {
+            "bytes": 775514,
+            "requests": 72
+          },
+          "roofs.pmtiles": {
+            "bytes": 761956,
+            "requests": 41
+          },
+          "landcover.pmtiles": {
+            "bytes": 81134,
+            "requests": 17
+          },
+          "baked-light.pmtiles": {
+            "bytes": 187652,
+            "requests": 33
+          },
+          "roads.pmtiles": {
+            "bytes": 182290,
+            "requests": 63
+          }
+        },
+        "rendered": {
+          "rim": 5873,
+          "step": 745,
+          "ridge": 445,
+          "gear": 3484,
+          "openings": 0,
+          "visible": true,
+          "layers": [
+            "roof-rim",
+            "roof-step",
+            "roof-ridge",
+            "roof-gear",
+            "roof-openings"
+          ]
+        },
+        "timing": {
+          "intentToHandover": 1487,
+          "intentToSettled": 24503,
+          "marks": {
+            "atlas:city-feedback": 546,
+            "atlas:city-intent": 546,
+            "atlas:overview-transition-start": 546,
+            "atlas:fragment-request": 547,
+            "atlas:workspace-module": 580,
+            "atlas:map-client-module": 600,
+            "atlas:engine-start": 600,
+            "atlas:engine-loaded": 720,
+            "atlas:fragment-response": 1312,
+            "atlas:fragment-body": 1329,
+            "atlas:fragment-parsed": 1346,
+            "atlas:fragment-styled": 1349,
+            "atlas:fragment-appended": 1353,
+            "atlas:fragment-init": 1392,
+            "atlas:map-created": 1469,
+            "atlas:tiles-requested": 1532,
+            "atlas:style-loaded": 1558,
+            "atlas:tiles-loaded": 1697,
+            "atlas:tile-first": 1705,
+            "atlas:geography-painted": 1924,
+            "atlas:handover": 2033,
+            "atlas:descent-start": 2033,
+            "atlas:city-settled": 25049,
+            "atlas:arrival-settled": 25049
+          }
+        },
+        "errors": []
+      },
+      {
+        "label": "with detail",
+        "detailBlocked": false,
+        "totalBytes": 6330207,
+        "byClass": {
+          "other": {
+            "bytes": 2272991,
+            "requests": 34
+          },
+          "html": {
+            "bytes": 127927,
+            "requests": 1
+          },
+          "css": {
+            "bytes": 85078,
+            "requests": 37
+          },
+          "js": {
+            "bytes": 449785,
+            "requests": 4
+          },
+          "glyphs": {
+            "bytes": 48349,
+            "requests": 2
+          },
+          "roofmesh.bin": {
+            "bytes": 683622,
+            "requests": 60
+          },
+          "basemap.pmtiles": {
+            "bytes": 876019,
+            "requests": 118
+          },
+          "heights.pmtiles": {
+            "bytes": 800323,
+            "requests": 77
+          },
+          "roofs.pmtiles": {
+            "bytes": 571213,
+            "requests": 44
+          },
+          "landcover.pmtiles": {
+            "bytes": 81134,
+            "requests": 17
+          },
+          "baked-light.pmtiles": {
+            "bytes": 186583,
+            "requests": 32
+          },
+          "roads.pmtiles": {
+            "bytes": 147183,
+            "requests": 65
+          }
+        },
+        "rendered": {
+          "rim": 5873,
+          "step": 745,
+          "ridge": 445,
+          "gear": 3484,
+          "openings": 0,
+          "visible": true,
+          "layers": [
+            "roof-rim",
+            "roof-step",
+            "roof-ridge",
+            "roof-gear",
+            "roof-openings"
+          ]
+        },
+        "timing": {
+          "intentToHandover": 1374,
+          "intentToSettled": 24451,
+          "marks": {
+            "atlas:city-feedback": 514,
+            "atlas:city-intent": 515,
+            "atlas:overview-transition-start": 515,
+            "atlas:fragment-request": 515,
+            "atlas:workspace-module": 553,
+            "atlas:map-client-module": 566,
+            "atlas:engine-start": 566,
+            "atlas:engine-loaded": 665,
+            "atlas:fragment-response": 1221,
+            "atlas:fragment-body": 1233,
+            "atlas:fragment-parsed": 1251,
+            "atlas:fragment-styled": 1254,
+            "atlas:fragment-appended": 1257,
+            "atlas:fragment-init": 1282,
+            "atlas:map-created": 1336,
+            "atlas:tiles-requested": 1385,
+            "atlas:style-loaded": 1409,
+            "atlas:tiles-loaded": 1532,
+            "atlas:tile-first": 1552,
+            "atlas:geography-painted": 1756,
+            "atlas:handover": 1889,
+            "atlas:descent-start": 1890,
+            "atlas:city-settled": 24966,
+            "atlas:arrival-settled": 24966
+          }
+        },
+        "errors": []
+      }
+    ],
+    "without": [
+      {
+        "label": "without detail",
+        "detailBlocked": true,
+        "totalBytes": 6604942,
+        "byClass": {
+          "html": {
+            "bytes": 127927,
+            "requests": 1
+          },
+          "other": {
+            "bytes": 2283273,
+            "requests": 32
+          },
+          "css": {
+            "bytes": 85078,
+            "requests": 37
+          },
+          "js": {
+            "bytes": 449785,
+            "requests": 4
+          },
+          "glyphs": {
+            "bytes": 48349,
+            "requests": 2
+          },
+          "basemap.pmtiles": {
+            "bytes": 1327726,
+            "requests": 117
+          },
+          "roofmesh.bin": {
+            "bytes": 623813,
+            "requests": 54
+          },
+          "heights.pmtiles": {
+            "bytes": 1158908,
+            "requests": 71
+          },
+          "landcover.pmtiles": {
+            "bytes": 94777,
+            "requests": 16
+          },
+          "baked-light.pmtiles": {
+            "bytes": 187692,
+            "requests": 29
+          },
+          "roads.pmtiles": {
+            "bytes": 217614,
+            "requests": 64
+          }
+        },
+        "rendered": {
+          "rim": 0,
+          "step": 0,
+          "ridge": 0,
+          "gear": 0,
+          "openings": 0,
+          "visible": true,
+          "layers": [
+            "roof-rim",
+            "roof-step",
+            "roof-ridge",
+            "roof-gear",
+            "roof-openings"
+          ]
+        },
+        "timing": {
+          "intentToHandover": 1667,
+          "intentToSettled": 24607,
+          "marks": {
+            "atlas:city-feedback": 694,
+            "atlas:city-intent": 694,
+            "atlas:overview-transition-start": 694,
+            "atlas:fragment-request": 695,
+            "atlas:workspace-module": 743,
+            "atlas:map-client-module": 788,
+            "atlas:engine-start": 788,
+            "atlas:engine-loaded": 974,
+            "atlas:fragment-response": 1555,
+            "atlas:fragment-body": 1571,
+            "atlas:fragment-parsed": 1593,
+            "atlas:fragment-styled": 1597,
+            "atlas:fragment-appended": 1602,
+            "atlas:fragment-init": 1634,
+            "atlas:map-created": 1707,
+            "atlas:tiles-requested": 1764,
+            "atlas:style-loaded": 1789,
+            "atlas:tiles-loaded": 1947,
+            "atlas:tile-first": 1996,
+            "atlas:geography-painted": 2253,
+            "atlas:handover": 2361,
+            "atlas:descent-start": 2361,
+            "atlas:city-settled": 25301,
+            "atlas:arrival-settled": 25302
+          }
+        },
+        "errors": []
+      },
+      {
+        "label": "without detail",
+        "detailBlocked": true,
+        "totalBytes": 6607287,
+        "byClass": {
+          "other": {
+            "bytes": 2283277,
+            "requests": 32
+          },
+          "html": {
+            "bytes": 127927,
+            "requests": 1
+          },
+          "css": {
+            "bytes": 85078,
+            "requests": 37
+          },
+          "js": {
+            "bytes": 449785,
+            "requests": 4
+          },
+          "glyphs": {
+            "bytes": 48349,
+            "requests": 2
+          },
+          "roofmesh.bin": {
+            "bytes": 635450,
+            "requests": 58
+          },
+          "basemap.pmtiles": {
+            "bytes": 1309663,
+            "requests": 115
+          },
+          "heights.pmtiles": {
+            "bytes": 1169066,
+            "requests": 73
+          },
+          "landcover.pmtiles": {
+            "bytes": 94777,
+            "requests": 16
+          },
+          "baked-light.pmtiles": {
+            "bytes": 189462,
+            "requests": 29
+          },
+          "roads.pmtiles": {
+            "bytes": 214453,
+            "requests": 63
+          }
+        },
+        "rendered": {
+          "rim": 0,
+          "step": 0,
+          "ridge": 0,
+          "gear": 0,
+          "openings": 0,
+          "visible": true,
+          "layers": [
+            "roof-rim",
+            "roof-step",
+            "roof-ridge",
+            "roof-gear",
+            "roof-openings"
+          ]
+        },
+        "timing": {
+          "intentToHandover": 1603,
+          "intentToSettled": 24878,
+          "marks": {
+            "atlas:city-feedback": 499,
+            "atlas:city-intent": 499,
+            "atlas:overview-transition-start": 499,
+            "atlas:fragment-request": 500,
+            "atlas:workspace-module": 581,
+            "atlas:map-client-module": 597,
+            "atlas:engine-start": 597,
+            "atlas:engine-loaded": 713,
+            "atlas:fragment-response": 1189,
+            "atlas:fragment-body": 1204,
+            "atlas:fragment-parsed": 1222,
+            "atlas:fragment-styled": 1225,
+            "atlas:fragment-appended": 1228,
+            "atlas:fragment-init": 1255,
+            "atlas:map-created": 1325,
+            "atlas:tiles-requested": 1430,
+            "atlas:style-loaded": 1455,
+            "atlas:tiles-loaded": 1614,
+            "atlas:tile-first": 1620,
+            "atlas:geography-painted": 1910,
+            "atlas:handover": 2102,
+            "atlas:descent-start": 2102,
+            "atlas:city-settled": 25377,
+            "atlas:arrival-settled": 25377
+          }
+        },
+        "errors": []
+      },
+      {
+        "label": "without detail",
+        "detailBlocked": true,
+        "totalBytes": 6646254,
+        "byClass": {
+          "html": {
+            "bytes": 127927,
+            "requests": 1
+          },
+          "other": {
+            "bytes": 2301079,
+            "requests": 35
+          },
+          "css": {
+            "bytes": 85078,
+            "requests": 37
+          },
+          "js": {
+            "bytes": 449785,
+            "requests": 4
+          },
+          "glyphs": {
+            "bytes": 48349,
+            "requests": 2
+          },
+          "roofmesh.bin": {
+            "bytes": 631568,
+            "requests": 58
+          },
+          "basemap.pmtiles": {
+            "bytes": 1324100,
+            "requests": 117
+          },
+          "heights.pmtiles": {
+            "bytes": 1172135,
+            "requests": 75
+          },
+          "landcover.pmtiles": {
+            "bytes": 97266,
+            "requests": 17
+          },
+          "baked-light.pmtiles": {
+            "bytes": 190175,
+            "requests": 31
+          },
+          "roads.pmtiles": {
+            "bytes": 218792,
+            "requests": 65
+          }
+        },
+        "rendered": {
+          "rim": 0,
+          "step": 0,
+          "ridge": 0,
+          "gear": 0,
+          "openings": 0,
+          "visible": true,
+          "layers": [
+            "roof-rim",
+            "roof-step",
+            "roof-ridge",
+            "roof-gear",
+            "roof-openings"
+          ]
+        },
+        "timing": {
+          "intentToHandover": 1374,
+          "intentToSettled": 24667,
+          "marks": {
+            "atlas:city-feedback": 581,
+            "atlas:city-intent": 582,
+            "atlas:overview-transition-start": 582,
+            "atlas:fragment-request": 583,
+            "atlas:workspace-module": 658,
+            "atlas:map-client-module": 675,
+            "atlas:engine-start": 675,
+            "atlas:engine-loaded": 795,
+            "atlas:fragment-response": 1292,
+            "atlas:fragment-body": 1304,
+            "atlas:fragment-parsed": 1322,
+            "atlas:fragment-styled": 1325,
+            "atlas:fragment-appended": 1328,
+            "atlas:fragment-init": 1354,
+            "atlas:map-created": 1411,
+            "atlas:tiles-requested": 1462,
+            "atlas:style-loaded": 1481,
+            "atlas:tiles-loaded": 1567,
+            "atlas:tile-first": 1651,
+            "atlas:geography-painted": 1858,
+            "atlas:handover": 1956,
+            "atlas:descent-start": 1957,
+            "atlas:city-settled": 25249,
+            "atlas:arrival-settled": 25249
+          }
+        },
+        "errors": []
+      }
+    ]
+  },
+  "poses": [
+    {
+      "name": "z15.8-tulum",
+      "zoom": 15.8,
+      "pitch": 52,
+      "bearing": 0,
+      "rendered": {
+        "rim": 3015,
+        "step": 357,
+        "ridge": 222,
+        "gear": 1808,
+        "openings": 0,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 30,
+        "drawn": 30,
+        "triangles": 67931,
+        "draws": 30,
+        "fetched": 49,
+        "bytes": 580775,
+        "failures": 0
+      },
+      "on": {
+        "calls": 496,
+        "tris": 1346897,
+        "samples": [
+          [
+            496,
+            1346897
+          ],
+          [
+            496,
+            1346897
+          ],
+          [
+            496,
+            1346897
+          ],
+          [
+            496,
+            1346897
+          ],
+          [
+            496,
+            1346897
+          ]
+        ]
+      },
+      "off": {
+        "calls": 426,
+        "tris": 951914,
+        "samples": [
+          [
+            426,
+            951914
+          ],
+          [
+            426,
+            951914
+          ],
+          [
+            426,
+            951914
+          ],
+          [
+            426,
+            951914
+          ],
+          [
+            426,
+            951914
+          ]
+        ]
+      },
+      "added": {
+        "calls": 70,
+        "tris": 394983
+      },
+      "restored": {
+        "calls": 426,
+        "tris": 951914
+      }
+    },
+    {
+      "name": "z16.3-tulum",
+      "zoom": 16.3,
+      "pitch": 60,
+      "bearing": 0,
+      "rendered": {
+        "rim": 2279,
+        "step": 271,
+        "ridge": 166,
+        "gear": 1334,
+        "openings": 6476,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 30,
+        "drawn": 30,
+        "triangles": 67931,
+        "draws": 30,
+        "fetched": 49,
+        "bytes": 580775,
+        "failures": 0
+      },
+      "on": {
+        "calls": 499,
+        "tris": 1652405,
+        "samples": [
+          [
+            499,
+            1652405
+          ],
+          [
+            499,
+            1652405
+          ],
+          [
+            499,
+            1652405
+          ],
+          [
+            499,
+            1652405
+          ],
+          [
+            499,
+            1652405
+          ]
+        ]
+      },
+      "off": {
+        "calls": 420,
+        "tris": 945278,
+        "samples": [
+          [
+            420,
+            945278
+          ],
+          [
+            420,
+            945278
+          ],
+          [
+            420,
+            945278
+          ],
+          [
+            420,
+            945278
+          ],
+          [
+            420,
+            945278
+          ]
+        ]
+      },
+      "added": {
+        "calls": 79,
+        "tris": 707127
+      },
+      "restored": {
+        "calls": 420,
+        "tris": 945278
+      }
+    },
+    {
+      "name": "z17.5-tulum",
+      "zoom": 17.5,
+      "pitch": 55,
+      "bearing": 0,
+      "rendered": {
+        "rim": 1122,
+        "step": 130,
+        "ridge": 95,
+        "gear": 652,
+        "openings": 3347,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 12,
+        "drawn": 12,
+        "triangles": 54602,
+        "draws": 12,
+        "fetched": 49,
+        "bytes": 580775,
+        "failures": 0
+      },
+      "on": {
+        "calls": 276,
+        "tris": 1431258,
+        "samples": [
+          [
+            276,
+            1431258
+          ],
+          [
+            276,
+            1431258
+          ],
+          [
+            276,
+            1431258
+          ],
+          [
+            276,
+            1431258
+          ],
+          [
+            276,
+            1431258
+          ]
+        ]
+      },
+      "off": {
+        "calls": 238,
+        "tris": 830004,
+        "samples": [
+          [
+            238,
+            830004
+          ],
+          [
+            238,
+            830004
+          ],
+          [
+            238,
+            830004
+          ],
+          [
+            238,
+            830004
+          ],
+          [
+            238,
+            830004
+          ]
+        ]
+      },
+      "added": {
+        "calls": 38,
+        "tris": 601254
+      },
+      "restored": {
+        "calls": 238,
+        "tris": 830004
+      }
+    },
+    {
+      "name": "z16.3-playa",
+      "zoom": 16.3,
+      "pitch": 60,
+      "bearing": 0,
+      "rendered": {
+        "rim": 3156,
+        "step": 508,
+        "ridge": 285,
+        "gear": 1895,
+        "openings": 10022,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 21,
+        "drawn": 21,
+        "triangles": 78135,
+        "draws": 21,
+        "fetched": 70,
+        "bytes": 1080157,
+        "failures": 0
+      },
+      "on": {
+        "calls": 600,
+        "tris": 2380868,
+        "samples": [
+          [
+            600,
+            2380868
+          ],
+          [
+            600,
+            2380868
+          ],
+          [
+            600,
+            2380868
+          ],
+          [
+            600,
+            2380868
+          ],
+          [
+            600,
+            2380868
+          ]
+        ]
+      },
+      "off": {
+        "calls": 502,
+        "tris": 1127586,
+        "samples": [
+          [
+            502,
+            1127586
+          ],
+          [
+            502,
+            1127586
+          ],
+          [
+            502,
+            1127586
+          ],
+          [
+            502,
+            1127586
+          ],
+          [
+            502,
+            1127586
+          ]
+        ]
+      },
+      "added": {
+        "calls": 98,
+        "tris": 1253282
+      },
+      "restored": {
+        "calls": 502,
+        "tris": 1127586
+      }
+    },
+    {
+      "name": "z17.5-playa",
+      "zoom": 17.5,
+      "pitch": 55,
+      "bearing": 0,
+      "rendered": {
+        "rim": 851,
+        "step": 151,
+        "ridge": 80,
+        "gear": 499,
+        "openings": 3039,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 15,
+        "drawn": 15,
+        "triangles": 58622,
+        "draws": 15,
+        "fetched": 70,
+        "bytes": 1080157,
+        "failures": 0
+      },
+      "on": {
+        "calls": 335,
+        "tris": 1550271,
+        "samples": [
+          [
+            335,
+            1550271
+          ],
+          [
+            335,
+            1550271
+          ],
+          [
+            335,
+            1550271
+          ],
+          [
+            335,
+            1550271
+          ],
+          [
+            335,
+            1550271
+          ]
+        ]
+      },
+      "off": {
+        "calls": 283,
+        "tris": 738619,
+        "samples": [
+          [
+            283,
+            738619
+          ],
+          [
+            283,
+            738619
+          ],
+          [
+            283,
+            738619
+          ],
+          [
+            283,
+            738619
+          ],
+          [
+            283,
+            738619
+          ]
+        ]
+      },
+      "added": {
+        "calls": 52,
+        "tris": 811652
+      },
+      "restored": {
+        "calls": 283,
+        "tris": 738619
+      }
+    }
+  ],
+  "closeUp": {
+    "target": {
+      "area": 6.093614501878619e-11,
+      "lngLat": [
+        -87.46199995279312,
+        20.212327554782647
+      ],
+      "kind": "window",
+      "screen": [
+        917,
+        394
+      ]
+    },
+    "close-z18.2": {
+      "zoom": 18.2,
+      "pitch": 62,
+      "bearing": 35,
+      "center": [
+        -87.46199995279312,
+        20.212327554782647
+      ],
+      "rendered": {
+        "rim": 0,
+        "step": 0,
+        "ridge": 0,
+        "gear": 0,
+        "openings": 0,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      }
+    },
+    "close-z17.4": {
+      "zoom": 17.4,
+      "pitch": 58,
+      "bearing": 35,
+      "center": [
+        -87.46199995279312,
+        20.212327554782647
+      ],
+      "rendered": {
+        "rim": 0,
+        "step": 0,
+        "ridge": 0,
+        "gear": 0,
+        "openings": 0,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      }
+    }
+  },
+  "phone": [
+    {
+      "name": "phone-z15.8-tulum",
+      "zoom": 15.8,
+      "pitch": 52,
+      "bearing": 0,
+      "rendered": {
+        "rim": 839,
+        "step": 96,
+        "ridge": 68,
+        "gear": 472,
+        "openings": 0,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 12,
+        "drawn": 12,
+        "triangles": 54602,
+        "draws": 12,
+        "fetched": 37,
+        "bytes": 753056,
+        "failures": 0
+      },
+      "on": {
+        "calls": 313,
+        "tris": 1156488,
+        "samples": [
+          [
+            313,
+            1156488
+          ],
+          [
+            313,
+            1156488
+          ],
+          [
+            313,
+            1156488
+          ],
+          [
+            313,
+            1156488
+          ],
+          [
+            313,
+            1156488
+          ]
+        ]
+      },
+      "off": {
+        "calls": 271,
+        "tris": 824270,
+        "samples": [
+          [
+            271,
+            824270
+          ],
+          [
+            271,
+            824270
+          ],
+          [
+            271,
+            824270
+          ],
+          [
+            271,
+            824270
+          ],
+          [
+            271,
+            824270
+          ]
+        ]
+      },
+      "added": {
+        "calls": 42,
+        "tris": 332218
+      },
+      "restored": {
+        "calls": 271,
+        "tris": 824270
+      }
+    },
+    {
+      "name": "phone-z16.3-tulum",
+      "zoom": 16.3,
+      "pitch": 60,
+      "bearing": 0,
+      "rendered": {
+        "rim": 667,
+        "step": 73,
+        "ridge": 52,
+        "gear": 383,
+        "openings": 1791,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 16,
+        "drawn": 16,
+        "triangles": 55636,
+        "draws": 16,
+        "fetched": 41,
+        "bytes": 759423,
+        "failures": 0
+      },
+      "on": {
+        "calls": 340,
+        "tris": 1460899,
+        "samples": [
+          [
+            340,
+            1460899
+          ],
+          [
+            340,
+            1460899
+          ],
+          [
+            340,
+            1460899
+          ],
+          [
+            340,
+            1460899
+          ],
+          [
+            340,
+            1460899
+          ]
+        ]
+      },
+      "off": {
+        "calls": 286,
+        "tris": 840630,
+        "samples": [
+          [
+            286,
+            840630
+          ],
+          [
+            286,
+            840630
+          ],
+          [
+            286,
+            840630
+          ],
+          [
+            286,
+            840630
+          ],
+          [
+            286,
+            840630
+          ]
+        ]
+      },
+      "added": {
+        "calls": 54,
+        "tris": 620269
+      },
+      "restored": {
+        "calls": 286,
+        "tris": 840630
+      }
+    },
+    {
+      "name": "phone-z16.3-playa",
+      "zoom": 16.3,
+      "pitch": 60,
+      "bearing": 0,
+      "rendered": {
+        "rim": 633,
+        "step": 105,
+        "ridge": 59,
+        "gear": 372,
+        "openings": 2305,
+        "visible": true,
+        "layers": [
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings"
+        ]
+      },
+      "mesh": {
+        "visible": 11,
+        "drawn": 11,
+        "triangles": 40899,
+        "draws": 11,
+        "fetched": 52,
+        "bytes": 1022454,
+        "failures": 0
+      },
+      "on": {
+        "calls": 199,
+        "tris": 972840,
+        "samples": [
+          [
+            199,
+            972840
+          ],
+          [
+            199,
+            972840
+          ],
+          [
+            199,
+            972840
+          ],
+          [
+            199,
+            972840
+          ],
+          [
+            199,
+            972840
+          ]
+        ]
+      },
+      "off": {
+        "calls": 166,
+        "tris": 441268,
+        "samples": [
+          [
+            166,
+            441268
+          ],
+          [
+            166,
+            441268
+          ],
+          [
+            166,
+            441268
+          ],
+          [
+            166,
+            441268
+          ],
+          [
+            166,
+            441268
+          ]
+        ]
+      },
+      "added": {
+        "calls": 33,
+        "tris": 531572
+      },
+      "restored": {
+        "calls": 166,
+        "tris": 441268
+      }
+    }
+  ],
+  "idle": {
+    "before": {
+      "renders": 223,
+      "mesh": {
+        "visible": 30,
+        "drawn": 30,
+        "triangles": 67931,
+        "draws": 30,
+        "fetched": 70,
+        "bytes": 1080157,
+        "failures": 0
+      }
+    },
+    "after": {
+      "renders": 223,
+      "mesh": {
+        "visible": 30,
+        "drawn": 30,
+        "triangles": 67931,
+        "draws": 30,
+        "fetched": 70,
+        "bytes": 1080157,
+        "failures": 0
+      }
+    },
+    "delta": 0
+  },
+  "wire": [
+    {
+      "name": "z15.8-tulum",
+      "zoom": 15.8,
+      "roofsBytes": 0,
+      "roofsRequests": 0,
+      "heightsBytes": 0
+    },
+    {
+      "name": "z16.3-tulum",
+      "zoom": 16.3,
+      "roofsBytes": 13625,
+      "roofsRequests": 9,
+      "heightsBytes": 8750
+    },
+    {
+      "name": "z17.5-tulum",
+      "zoom": 17.5,
+      "roofsBytes": 267736,
+      "roofsRequests": 4,
+      "heightsBytes": 63156
+    },
+    {
+      "name": "z16.3-playa",
+      "zoom": 16.3,
+      "roofsBytes": 552778,
+      "roofsRequests": 10,
+      "heightsBytes": 308380
+    },
+    {
+      "name": "z17.5-playa",
+      "zoom": 17.5,
+      "roofsBytes": 348714,
+      "roofsRequests": 5,
+      "heightsBytes": 182473
+    }
+  ],
+  "consoleErrors": [],
+  "__done": true
+}
