@@ -19,6 +19,7 @@ import { clockPalette, shadeStrength, type ClockPalette } from "./clock.mjs";
 import { WALK_MAX_PITCH } from "./journey";
 import { REGION_VIEW } from "./region";
 import { createBloomLayer } from "./bloom-layer.mjs";
+import { createMiniatureLayer, createAmbientDriver } from "./miniature-layer.mjs";
 import { parseEnhance, choosePixelRatio, BLOOM, GRAIN, type Enhance, type RatioPick } from "./enhance";
 
 type Town = { name: string; lng: number; lat: number; n: number };
@@ -1813,6 +1814,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const MODEL_LOOK = new URLSearchParams(window.location.search).get("look") !== "landscape";
 	// The tree layer's harness door. It is read once, has no UI and ships on by default.
 	const TREES_ENABLED = new URLSearchParams(window.location.search).get("trees") !== "0";
+	// The living miniature (lens, grade, grounding, ambient sea) is the shipped model look.
+	// `?miniature=off` is the paired-comparison door: nothing of it is added, no driver runs,
+	// and the frame is the pre-miniature frame exactly.
+	const MINIATURE = MODEL_LOOK && new URLSearchParams(window.location.search).get("miniature") !== "off";
+	let miniatureLayer: any = null;
+	let ambient: any = null;
 	// The prototype shade is 2.3 MB and has no strength at most hours. Resolve the clock before
 	// the style is built so its source is not even registered when the bake would be invisible;
 	// that is what keeps a midday cold start from requesting its header.
@@ -2230,10 +2237,22 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			// only where its mask is water, so it sits after every ground layer and before the
 			// first volume. It costs one colour copy and one full-screen draw; measured in
 			// `docs/evidence/atlas-first-light/`.
+			// The one ambient render driver: ~30 fps at rest while the sea pass has water to move,
+			// paused when hidden, under reduced motion or on a low battery. The scripted camera is
+			// never driven by it; while the map moves it only advances its clock.
+			if (MINIATURE && !ambient) {
+				ambient = createAmbientDriver({
+					map,
+					fps: 30,
+					wants: () => Boolean(seaLayer) && map.getZoom() >= 13.4 && !travelling && (window as any).__atlasMap?.descending !== true,
+					busy: () => travelling || map.isMoving() || (window as any).__atlasMap?.descending === true,
+				});
+			}
 			if (!map.getLayer("atlas-sea") && map.getLayer("buildings-flat")) {
 				try {
 					seaLayer = createSeaLayer({
 						sunAzimuth: 110,
+						time: ambient ? () => ambient.time() : undefined,
 						// A settled-frame look: the pass copies the whole framebuffer, so it is skipped
 						// while the camera is in a flight or a walk. The sea is the one part of the
 						// frame that can wait for rest; the town and its shadows never do.
@@ -2306,6 +2325,48 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					bloomLayer = null;
 				}
 			}
+			if (MINIATURE) {
+				// Grounding: a soft dark contact line on every footprint, under the walls, from
+				// the heights archive the volumes already draw. The inner half is hidden by the
+				// wall; the outer half is the ambient-occlusion halo on the ground. Its width is
+				// metres-like (doubles per zoom) and grows a little with the building's height.
+				if (!map.getLayer("buildings-ao") && map.getLayer("buildings-wall")) {
+					const tall = ["min", 1.6, ["max", 0.7, ["/", ["coalesce", ["get", "height"], 6], 8]]];
+					map.addLayer(
+						{
+							id: "buildings-ao",
+							type: "line",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: 13.4,
+							layout: { "line-join": "round" },
+							paint: {
+								"line-color": "#000000",
+								"line-opacity": 0,
+								"line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, ["*", 1.4, tall], 18, ["*", 22, tall]],
+								"line-blur": ["interpolate", ["exponential", 2], ["zoom"], 14, ["*", 1.2, tall], 18, ["*", 19, tall]],
+							},
+						},
+						"buildings-wall",
+					);
+				}
+				// The lens and grade sit after the roof mesh and the bloom, immediately before the
+				// first label layer: every label is drawn after it and stays sharp. The street
+				// names are the one symbol layer drawn under the volumes; they move up with it.
+				if (!map.getLayer("atlas-miniature") && map.getLayer("places")) {
+					try {
+						miniatureLayer = createMiniatureLayer({
+							reduced,
+							lensEnabled: () => !travelling && (window as any).__atlasMap?.descending !== true,
+						});
+						map.addLayer(miniatureLayer, "places");
+						if (map.getLayer("road-names")) map.moveLayer("road-names", "places");
+					} catch (error) {
+						console.warn("miniature layer failed", error);
+						miniatureLayer = null;
+					}
+				}
+			}
 		}
 
 		if (!pendingDescent) frame();
@@ -2347,8 +2408,24 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						const moonPath = celestial.source === "moon" ? 0.06 + 0.34 * celestial.moon.fraction : 0;
 						const pathGain = celestial.source === "sun" ? clock.sea.pathGain : Math.max(afterglow * 0.35, moonPath);
 						const seaAz = afterglow > 0.05 ? celestial.sun.azimuth : celestial.source === "ambient" ? 0 : celestial.azimuth;
-						seaLayer.setPalette({ ...clock.sea, pathGain, skyGain: 1, skyTop: color01(clock.sky.skyColor), skyHorizon: color01(clock.sky.horizonColor) });
+						seaLayer.setPalette({
+							...clock.sea,
+							pathGain,
+							skyGain: 1,
+							skyTop: color01(clock.sky.skyColor),
+							skyHorizon: color01(clock.sky.horizonColor),
+							sparkle: clock.miniature.sparkle,
+							swell: clock.miniature.swell,
+						});
 						seaLayer.setSunAzimuth(seaAz);
+					}
+					if (MINIATURE) {
+						miniatureLayer?.setGrade(clock.miniature);
+						if (map.getLayer("buildings-ao")) {
+							const m = clock.miniature;
+							map.setPaintProperty("buildings-ao", "line-color", m.ao);
+							map.setPaintProperty("buildings-ao", "line-opacity", ["interpolate", ["linear"], ["zoom"], 13.4, 0, 14.4, m.aoOpacity]);
+						}
 					}
 					// The opening slabs are the one geometry that reads as light after dark; the
 					// bloom, when the enhancement asks for it, is retried only at night.
@@ -2438,6 +2515,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			},
 			raw: map,
 			renders: () => (window as any).__atlasRenders ?? 0,
+			// The living miniature as it is in force: lens/grade stats and the ambient driver's
+			// state (running, or why it is paused), for the cost harness.
+			miniature: {
+				on: MINIATURE,
+				stats: () => ({
+					layer: miniatureLayer ? miniatureLayer.getStats() : null,
+					driver: ambient ? ambient.stats() : null,
+					ao: Boolean(map.getLayer("buildings-ao")),
+				}),
+			},
 			// The enhancement switch as it is actually in force, for a capture harness: what the
 			// ratio pick decided and why, what the bloom is set to, and one call that changes any
 			// lever on a live map so a pair of frames shares one camera and one set of tiles.

@@ -50,6 +50,22 @@ export interface ClockPalette {
 	emissive: number;
 	emissiveColor: string;
 	shadeBase: number;
+	miniature: {
+		tint: number[];
+		lift: number[];
+		vignette: number;
+		lens: number;
+		band: number;
+		rampUp: number;
+		rampDown: number;
+		spread: number;
+		disc: number;
+		ao: string;
+		aoOpacity: number;
+		aoWidth: number;
+		sparkle: number;
+		swell: number;
+	};
 }
 
 export declare function clockPalette(elevation: number, options?: { day?: "sunny" | "model" | "landscape" }): ClockPalette;

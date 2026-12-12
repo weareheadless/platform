@@ -15,8 +15,10 @@
  * never tinted. At city zoom it is disabled (nothing to treat under a 12 km camera).
  *
  * Idle. `render` is called only when the map paints; this layer starts no rAF and requests no
- * repaint, so the settled map stays at 0 renders. The warm path is static: no time uniform, so
- * a still and a live frame are the same frame.
+ * repaint. With `?miniature=off` there is no clock (`opts.time` absent), the swell and glint
+ * terms are 0, and a still and a live frame are the same frame, as shipped. With the miniature
+ * on, the one ambient driver (`miniature-layer.mjs`) supplies `time` and asks for ~30 repaints
+ * a second while the page is visible; the swell rolls and the sun path glints.
  */
 
 const VERT = `#version 300 es
@@ -49,7 +51,16 @@ uniform vec3 u_edge;       // the luminous line where the sea meets the sky
 uniform vec3 u_skyTop;      // the screen sky band above the horizon (the model sky)
 uniform vec3 u_skyHorizon;
 uniform float u_skyGain;
+uniform float u_time;      // ambient seconds (0 when the miniature is off: today's still frame)
+uniform float u_swell;     // swell drift, rad/s
+uniform float u_sparkle;   // sun glints on the path, 0 off
 out vec4 fragColor;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
 
 void main() {
   vec3 src = texture(u_src, v_uv).rgb;
@@ -79,7 +90,10 @@ void main() {
   vec3 sea = mix(u_deep, u_far, smoothstep(0.45, 1.0, t));
   // A little surface structure, not a texture: long, low-contrast bands that read as swell at
   // this distance and cost one sine.
-  sea *= 1.0 + 0.028 * sin(v_uv.y * 420.0 + sin(v_uv.x * 36.0) * 2.2) * (1.0 - t);
+  // With the ambient driver the bands roll slowly towards the reader (u_time * u_swell); with
+  // the driver off both are 0 and this is the shipped still exactly.
+  float swellPhase = u_time * u_swell;
+  sea *= 1.0 + 0.028 * sin(v_uv.y * 420.0 + sin(v_uv.x * 36.0 + swellPhase * 0.23) * 2.2 + swellPhase) * (1.0 - t);
   // The sun path: a soft vertical column at the sun's screen bearing, widening towards the
   // reader and fading before it reaches the near water. It is a screen treatment because the
   // sun is fixed in the world and the camera only changes where it lands.
@@ -88,6 +102,17 @@ void main() {
   float path = exp(-dx * dx);
   float nearHorizon = pow(smoothstep(0.18, 1.0, t), 2.0);
   sea = mix(sea, u_warm, path * nearHorizon * u_pathGain);
+  // Sun glints: sparse screen cells along a wider sun column, each twinkling on its own phase.
+  // Cells shrink towards the horizon so the glitter keeps its perspective.
+  if (u_sparkle > 0.0) {
+    float cell = mix(5.0, 2.0, t);
+    vec2 id = floor(gl_FragCoord.xy / cell);
+    float h = hash(id);
+    float gate = step(0.965, hash(id + 17.0));
+    float tw = pow(max(0.0, sin(u_time * (1.6 + 2.6 * h) + h * 6.2832)), 6.0);
+    float column = (0.25 + 0.75 * exp(-pow((v_uv.x - u_sun) / (spread * 2.2), 2.0))) * smoothstep(0.05, 0.6, t);
+    sea = mix(sea, vec3(1.0, 0.97, 0.9), gate * tw * column * u_sparkle * u_pathGain * 1.6);
+  }
   // The far edge: a thin luminous line where the plane meets the sky, and a little haze just
   // under it so the sea does not end in a cut. The clock narrows the line; the landscape keeps
   // its shipped band exactly.
@@ -177,6 +202,9 @@ export function createSeaLayer(options) {
 				u_skyTop: gl.getUniformLocation(prog, "u_skyTop"),
 				u_skyHorizon: gl.getUniformLocation(prog, "u_skyHorizon"),
 				u_skyGain: gl.getUniformLocation(prog, "u_skyGain"),
+				u_time: gl.getUniformLocation(prog, "u_time"),
+				u_swell: gl.getUniformLocation(prog, "u_swell"),
+				u_sparkle: gl.getUniformLocation(prog, "u_sparkle"),
 			};
 			state.quad = gl.createBuffer();
 			gl.bindBuffer(gl.ARRAY_BUFFER, state.quad);
@@ -269,6 +297,11 @@ export function createSeaLayer(options) {
 			gl.uniform3f(state.loc.u_skyTop, skyTop[0], skyTop[1], skyTop[2]);
 			gl.uniform3f(state.loc.u_skyHorizon, skyHorizon[0], skyHorizon[1], skyHorizon[2]);
 			gl.uniform1f(state.loc.u_skyGain, look.skyGain || 0);
+			// Ambient motion: only when a driver supplies a clock. Without one every term is 0.
+			const time = typeof opts.time === "function" ? Number(opts.time()) || 0 : 0;
+			gl.uniform1f(state.loc.u_time, time);
+			gl.uniform1f(state.loc.u_swell, typeof opts.time === "function" ? Number(look.swell) || 0 : 0);
+			gl.uniform1f(state.loc.u_sparkle, typeof opts.time === "function" ? Number(look.sparkle) || 0 : 0);
 
 			gl.bindBuffer(gl.ARRAY_BUFFER, state.quad);
 			gl.enableVertexAttribArray(state.loc.a_pos);

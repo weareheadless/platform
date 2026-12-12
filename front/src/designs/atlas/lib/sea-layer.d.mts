@@ -7,6 +7,8 @@ export interface SeaLayerOptions {
 	id?: string;
 	enabled?: () => boolean;
 	sunAzimuth?: number;
+	/** Ambient clock in seconds (the miniature's driver); absent = the still, shipped sea. */
+	time?: () => number;
 }
 
 export interface SeaLayerStats {

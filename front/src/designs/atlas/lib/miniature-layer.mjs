@@ -1,0 +1,416 @@
+/**
+ * The living miniature, phase 1: a tilt-shift lens and a warm model grade, as one MapLibre
+ * custom layer, plus the one ambient render driver the rest of the motion plugs into.
+ *
+ * Lens. The frame drawn so far (ground, sea pass, volumes, roof mesh) is copied once, blurred
+ * at half resolution with a separable Gaussian (two half-res draws), and composited back with
+ * a sharp horizontal band through the camera's focus: the map centre's own screen row, read
+ * from `map.project(map.getCenter())`, so the padding the page reserves is respected without
+ * ever being re-sent. The blur grows towards the top and the bottom of the frame, and its
+ * strength follows the pitch (none below 30 deg, full by 60 deg), so a top-down map is
+ * untouched. The layer sits immediately before the first label layer: place names, prices,
+ * POI labels and listing dots are drawn after it and stay sharp; pins are DOM.
+ *
+ * Grade. A gentle warm gain + lift + vignette, `out = g * (src + lift)` with `g = tint * vig`.
+ * When the lens is active the composite applies it in the same draw; otherwise it is one
+ * blended quad (`blendFunc(CONSTANT_COLOR, SRC_COLOR)` evaluates exactly that formula), so
+ * the grade costs no copy and is never skipped, not even in a flight.
+ *
+ * Settled only. The lens copies the whole framebuffer, so - like the sea pass - it is skipped
+ * while the scripted camera flies or walks. When the camera comes to rest the lens racks in
+ * over ~0.6 s (one bounded run of repaints); with reduced motion it is simply on.
+ *
+ * Numbers. Every colour and strength comes from the clock (`clock.miniature`), never from
+ * this file; the defaults below are only the identity.
+ */
+
+const VERT = `#version 300 es
+precision highp float;
+in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+  v_uv = a_pos;
+  gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+// One program, three modes: 0 horizontal blur (full -> half), 1 vertical blur (half -> half),
+// 2 composite (sharp band + blur + grade), 3 grade gain for the blended path.
+const FRAG = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 v_uv;
+uniform sampler2D u_src;
+uniform sampler2D u_blur;
+uniform int u_mode;
+uniform vec2 u_texel;      // source texel of the blur input
+uniform float u_spread;    // blur tap spacing in source texels
+uniform float u_focus;     // focus row, uv (0 bottom)
+uniform float u_band;      // half-height of the sharp band, uv
+uniform float u_rampUp;    // distance above the band to full blur
+uniform float u_rampDown;  // distance below the band to full blur
+uniform float u_strength;  // 0..1, pitch x rack-in x clock
+uniform vec2 u_px;         // 1 / frame size
+uniform float u_disc;      // extra disc radius at full blur, frame px
+uniform vec3 u_tint;
+uniform vec3 u_lift;
+uniform float u_vignette;
+uniform float u_aspect;
+out vec4 fragColor;
+
+vec3 gauss(vec2 uv, vec2 dir) {
+  // 9-tap Gaussian folded into 5 bilinear fetches.
+  vec2 o1 = dir * u_texel * 1.3846153846 * u_spread;
+  vec2 o2 = dir * u_texel * 3.2307692308 * u_spread;
+  vec3 c = texture(u_src, uv).rgb * 0.2270270270;
+  c += (texture(u_src, uv + o1).rgb + texture(u_src, uv - o1).rgb) * 0.3162162162;
+  c += (texture(u_src, uv + o2).rgb + texture(u_src, uv - o2).rgb) * 0.0702702703;
+  return c;
+}
+
+vec3 gain() {
+  vec2 d = (v_uv - 0.5) * vec2(u_aspect, 1.0);
+  float r = length(d) / length(vec2(u_aspect, 1.0) * 0.5);
+  float vig = 1.0 - u_vignette * pow(smoothstep(0.38, 1.0, r), 1.25);
+  return clamp(u_tint * vig, 0.0, 1.0);
+}
+
+void main() {
+  if (u_mode == 0) { fragColor = vec4(gauss(v_uv, vec2(1.0, 0.0)), 1.0); return; }
+  if (u_mode == 1) { fragColor = vec4(gauss(v_uv, vec2(0.0, 1.0)), 1.0); return; }
+  if (u_mode == 3) { fragColor = vec4(gain(), 1.0); return; }
+  vec3 src = texture(u_src, v_uv).rgb;
+  float dy = v_uv.y - u_focus;
+  float k = dy > 0.0
+    ? smoothstep(u_band, u_band + u_rampUp, dy)
+    : smoothstep(u_band, u_band + u_rampDown, -dy);
+  k *= u_strength;
+  vec3 col = src;
+  if (k > 0.002) {
+    // The half-res Gaussian is the base blur; a small disc over it, growing with k, makes the
+    // far edges softer than the shoulders so the falloff reads as depth of field, not a mix.
+    float r = u_disc * k;
+    vec2 p = u_px * r;
+    vec3 b = texture(u_blur, v_uv).rgb * 0.36;
+    b += texture(u_blur, v_uv + vec2( p.x, 0.0)).rgb * 0.16;
+    b += texture(u_blur, v_uv + vec2(-p.x, 0.0)).rgb * 0.16;
+    b += texture(u_blur, v_uv + vec2(0.0,  p.y)).rgb * 0.16;
+    b += texture(u_blur, v_uv + vec2(0.0, -p.y)).rgb * 0.16;
+    col = mix(src, b, smoothstep(0.0, 0.55, k));
+  }
+  fragColor = vec4(gain() * (col + u_lift), 1.0);
+}`;
+
+function compile(gl, type, src) {
+	const sh = gl.createShader(type);
+	gl.shaderSource(sh, src);
+	gl.compileShader(sh);
+	if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+	return sh;
+}
+
+const smooth = (a, b, x) => {
+	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+	return t * t * (3 - 2 * t);
+};
+
+/** The lens strength for a pitch: none at top-down, full at a model-maker's eye height. */
+export function lensForPitch(pitch) {
+	return smooth(30, 60, pitch);
+}
+
+const IDENTITY = {
+	tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0,
+	lens: 1, band: 0.09, rampUp: 0.30, rampDown: 0.38, spread: 1.6, disc: 5,
+};
+
+export function createMiniatureLayer(options) {
+	const opts = Object.assign({ id: "atlas-miniature", lensEnabled: () => true, reduced: false }, options || {});
+	const state = {
+		map: null, program: null, loc: {}, quad: null,
+		srcTex: null, aTex: null, bTex: null, aFbo: null, bFbo: null,
+		width: 0, height: 0, hw: 0, hh: 0,
+		grade: { ...IDENTITY },
+		rack: opts.reduced ? 1 : 0, rackAt: 0, lensWas: false,
+		stats: { frames: 0, lensFrames: 0, gradeFrames: 0, copies: 0, draws: 0, strength: 0, focus: 0, failures: 0 },
+	};
+
+	function texture(gl, w, h) {
+		const t = gl.createTexture();
+		gl.bindTexture(gl.TEXTURE_2D, t);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		return t;
+	}
+	function fbo(gl, tex) {
+		const f = gl.createFramebuffer();
+		gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+		const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		if (!ok) throw new Error("miniature framebuffer incomplete");
+		return f;
+	}
+	function allocate(gl, width, height) {
+		if (state.width === width && state.height === height && state.aFbo) return;
+		for (const t of [state.srcTex, state.aTex, state.bTex]) if (t) gl.deleteTexture(t);
+		for (const f of [state.aFbo, state.bFbo]) if (f) gl.deleteFramebuffer(f);
+		state.width = width;
+		state.height = height;
+		state.hw = Math.max(1, Math.floor(width / 2));
+		state.hh = Math.max(1, Math.floor(height / 2));
+		state.srcTex = texture(gl, width, height);
+		state.aTex = texture(gl, state.hw, state.hh);
+		state.bTex = texture(gl, state.hw, state.hh);
+		state.aFbo = fbo(gl, state.aTex);
+		state.bFbo = fbo(gl, state.bTex);
+	}
+
+	function setCommon(gl, g, width, height) {
+		const L = state.loc;
+		gl.uniform3f(L.u_tint, g.tint[0], g.tint[1], g.tint[2]);
+		gl.uniform3f(L.u_lift, g.lift[0], g.lift[1], g.lift[2]);
+		gl.uniform1f(L.u_vignette, g.vignette);
+		gl.uniform1f(L.u_aspect, width / Math.max(1, height));
+	}
+
+	const layer = {
+		id: opts.id,
+		type: "custom",
+		renderingMode: "2d",
+
+		onAdd(map, gl) {
+			state.map = map;
+			const prog = gl.createProgram();
+			gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
+			gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+			gl.linkProgram(prog);
+			if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+			state.program = prog;
+			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_aspect"];
+			state.loc = { a_pos: gl.getAttribLocation(prog, "a_pos") };
+			for (const n of names) state.loc[n] = gl.getUniformLocation(prog, n);
+			state.quad = gl.createBuffer();
+			gl.bindBuffer(gl.ARRAY_BUFFER, state.quad);
+			gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
+		},
+
+		render(gl) {
+			if (!state.program) return;
+			const map = state.map;
+			const width = gl.drawingBufferWidth;
+			const height = gl.drawingBufferHeight;
+			if (!width || !height) return;
+			const g = state.grade;
+			const L = state.loc;
+
+			// The lens: pitch x clock x rack-in, and only when the camera is not flying.
+			const pitchLens = lensForPitch(map.getPitch());
+			const lensOn = pitchLens > 0.001 && (g.lens ?? 1) > 0.001 && opts.lensEnabled();
+			if (lensOn && !state.lensWas) state.rackAt = performance.now();
+			if (!lensOn) state.rack = opts.reduced ? 1 : 0;
+			state.lensWas = lensOn;
+			if (lensOn && state.rack < 1) {
+				const since = (performance.now() - state.rackAt) / 600;
+				state.rack = opts.reduced ? 1 : smooth(0, 1, since);
+				if (state.rack < 1) map.triggerRepaint();
+			}
+			const strength = lensOn ? pitchLens * (g.lens ?? 1) * state.rack : 0;
+			state.stats.strength = +strength.toFixed(3);
+
+			gl.useProgram(state.program);
+			gl.bindBuffer(gl.ARRAY_BUFFER, state.quad);
+			gl.enableVertexAttribArray(L.a_pos);
+			gl.vertexAttribPointer(L.a_pos, 2, gl.FLOAT, false, 8, 0);
+			gl.disable(gl.DEPTH_TEST);
+			gl.depthMask(false);
+			gl.disable(gl.CULL_FACE);
+			gl.disable(gl.STENCIL_TEST);
+
+			if (strength > 0.002) {
+				try {
+					allocate(gl, width, height);
+				} catch (error) {
+					state.stats.failures++;
+					opts.lensEnabled = () => false;
+					console.warn("atlas miniature lens disabled:", String(error));
+				}
+			}
+			if (strength > 0.002 && state.aFbo) {
+				const canvas = map.getCanvas();
+				const c = map.project(map.getCenter());
+				const focus = 1 - c.y / Math.max(1, canvas.clientHeight);
+				state.stats.focus = +focus.toFixed(3);
+				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+				gl.activeTexture(gl.TEXTURE0);
+				gl.bindTexture(gl.TEXTURE_2D, state.srcTex);
+				gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+				state.stats.copies++;
+				gl.disable(gl.BLEND);
+				gl.uniform1i(L.u_src, 0);
+				gl.uniform1i(L.u_blur, 1);
+				gl.uniform1f(L.u_spread, g.spread);
+				// Horizontal: full -> half.
+				gl.bindFramebuffer(gl.FRAMEBUFFER, state.aFbo);
+				gl.viewport(0, 0, state.hw, state.hh);
+				// Taps are spaced in half-res texels on both axes so the kernel is round.
+				gl.uniform1i(L.u_mode, 0);
+				gl.uniform2f(L.u_texel, 1 / state.hw, 1 / state.hh);
+				gl.drawArrays(gl.TRIANGLES, 0, 6);
+				// Vertical: half -> half.
+				gl.bindFramebuffer(gl.FRAMEBUFFER, state.bFbo);
+				gl.bindTexture(gl.TEXTURE_2D, state.aTex);
+				gl.uniform1i(L.u_mode, 1);
+				gl.uniform2f(L.u_texel, 1 / state.hw, 1 / state.hh);
+				gl.drawArrays(gl.TRIANGLES, 0, 6);
+				// Composite + grade, back on the frame.
+				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+				gl.viewport(0, 0, width, height);
+				gl.activeTexture(gl.TEXTURE1);
+				gl.bindTexture(gl.TEXTURE_2D, state.bTex);
+				gl.activeTexture(gl.TEXTURE0);
+				gl.bindTexture(gl.TEXTURE_2D, state.srcTex);
+				gl.uniform1i(L.u_mode, 2);
+				gl.uniform1f(L.u_focus, focus);
+				gl.uniform1f(L.u_band, g.band);
+				gl.uniform1f(L.u_rampUp, g.rampUp);
+				gl.uniform1f(L.u_rampDown, g.rampDown);
+				gl.uniform1f(L.u_strength, strength);
+				gl.uniform2f(L.u_px, 1 / width, 1 / height);
+				gl.uniform1f(L.u_disc, g.disc * (width / Math.max(1, canvas.clientWidth)));
+				setCommon(gl, g, width, height);
+				gl.drawArrays(gl.TRIANGLES, 0, 6);
+				state.stats.draws += 3;
+				state.stats.lensFrames++;
+			} else {
+				// Grade only: out = src * gain + gain * lift, in one blended quad, no copy.
+				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+				gl.viewport(0, 0, width, height);
+				gl.enable(gl.BLEND);
+				gl.blendColor(g.lift[0], g.lift[1], g.lift[2], 0);
+				gl.blendFunc(gl.CONSTANT_COLOR, gl.SRC_COLOR);
+				gl.colorMask(true, true, true, false);
+				gl.uniform1i(L.u_mode, 3);
+				setCommon(gl, g, width, height);
+				gl.drawArrays(gl.TRIANGLES, 0, 6);
+				gl.colorMask(true, true, true, true);
+				gl.blendColor(0, 0, 0, 0);
+				state.stats.draws += 1;
+				state.stats.gradeFrames++;
+			}
+			state.stats.frames++;
+
+			gl.disable(gl.BLEND);
+			gl.enable(gl.DEPTH_TEST);
+			gl.depthMask(true);
+		},
+
+		/** Merge the clock's miniature numbers; the next frame reads them. */
+		setGrade(next) {
+			state.grade = { ...state.grade, ...(next || {}) };
+			state.map?.triggerRepaint();
+		},
+		getStats() {
+			return { ...state.stats, grade: { ...state.grade }, rack: +state.rack.toFixed(3) };
+		},
+		onRemove(map, gl) {
+			for (const t of [state.srcTex, state.aTex, state.bTex]) if (t) gl.deleteTexture(t);
+			for (const f of [state.aFbo, state.bFbo]) if (f) gl.deleteFramebuffer(f);
+			if (state.quad) gl.deleteBuffer(state.quad);
+			if (state.program) gl.deleteProgram(state.program);
+		},
+	};
+	return layer;
+}
+
+/**
+ * The one ambient render driver. It asks MapLibre for a repaint at ~30 fps while something at
+ * rest wants motion, and stops - no rAF, no repaint - when the page is hidden, the reader asks
+ * for reduced motion, or the battery is discharging below 20%. Camera motion is not its job:
+ * while the map is moving it only advances the clock, the engine is painting anyway.
+ *
+ * `time()` is the ambient clock in seconds; it advances only while the driver runs, so a
+ * pause freezes the sea where it was and a resume continues from there.
+ */
+export function createAmbientDriver(options) {
+	const opts = Object.assign({ fps: 30, wants: () => true, busy: () => false }, options || {});
+	const map = opts.map;
+	const interval = 1000 / opts.fps;
+	const state = {
+		raf: 0, last: 0, prev: 0, time: 0,
+		hidden: typeof document !== "undefined" ? document.hidden : false,
+		reduced: false, battery: false, disposed: false,
+		ticks: 0, requests: 0,
+	};
+	const mq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+	state.reduced = Boolean(mq?.matches);
+
+	const reason = () => {
+		if (state.disposed) return "disposed";
+		if (state.hidden) return "hidden";
+		if (state.reduced) return "reduced-motion";
+		if (state.battery) return "battery";
+		if (!opts.wants()) return "idle";
+		return null;
+	};
+	const loop = (now) => {
+		state.raf = 0;
+		if (reason()) { state.prev = 0; return; }
+		state.raf = requestAnimationFrame(loop);
+		if (now - state.last < interval - 2) return;
+		const dt = state.prev ? Math.min(0.1, (now - state.prev) / 1000) : 0;
+		state.prev = now;
+		state.last = now;
+		state.time += dt;
+		state.ticks++;
+		if (!opts.busy()) {
+			state.requests++;
+			map.triggerRepaint();
+		}
+	};
+	const update = () => {
+		if (reason()) {
+			if (state.raf) cancelAnimationFrame(state.raf);
+			state.raf = 0;
+			state.prev = 0;
+		} else if (!state.raf) {
+			state.raf = requestAnimationFrame(loop);
+		}
+	};
+	const onVisibility = () => { state.hidden = document.hidden; update(); };
+	const onMotion = () => { state.reduced = Boolean(mq?.matches); update(); };
+	document.addEventListener("visibilitychange", onVisibility);
+	mq?.addEventListener?.("change", onMotion);
+	try {
+		navigator.getBattery?.().then((battery) => {
+			const read = () => {
+				state.battery = !battery.charging && battery.level < 0.2;
+				update();
+			};
+			battery.addEventListener("chargingchange", read);
+			battery.addEventListener("levelchange", read);
+			read();
+		}).catch(() => {});
+	} catch {}
+	// A camera that comes to rest (or a style change that makes motion wanted again) re-arms
+	// the loop; `idle` is MapLibre's own "nothing left to draw" signal.
+	map.on("idle", update);
+	map.on("moveend", update);
+	update();
+
+	return {
+		time: () => state.time,
+		update,
+		stats: () => ({ running: Boolean(state.raf), paused: reason(), ticks: state.ticks, requests: state.requests, time: +state.time.toFixed(2), fps: opts.fps }),
+		dispose() {
+			state.disposed = true;
+			update();
+			document.removeEventListener("visibilitychange", onVisibility);
+			mq?.removeEventListener?.("change", onMotion);
+			map.off("idle", update);
+			map.off("moveend", update);
+		},
+	};
+}
