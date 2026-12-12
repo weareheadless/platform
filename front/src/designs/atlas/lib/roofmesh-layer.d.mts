@@ -29,6 +29,8 @@ export interface RoofMeshOptions {
 	url: string;
 	minzoom?: number;
 	light?: RoofLight;
+	/** The cool sky fill used on faces turned from the sun. */
+	sky?: { color: string; fill: number };
 	/** Called every frame: false draws nothing and fetches nothing. */
 	enabled?: () => boolean;
 	fetchImpl?: typeof fetch;

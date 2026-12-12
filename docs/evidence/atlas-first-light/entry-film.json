@@ -1,0 +1,168 @@
+{
+  "when": "2026-12-12T00:08:58.876Z",
+  "descendingSamples": 54,
+  "zoomFrom": 9.1,
+  "zoomTo": 15.385,
+  "maxZoom": 16.282,
+  "first": {
+    "ms": 1880,
+    "zoom": 9.1,
+    "pitch": 0,
+    "bearing": 0,
+    "descending": false,
+    "travelling": false
+  },
+  "settled": {
+    "zoom": 15.35,
+    "pitch": 56,
+    "descending": false,
+    "travelling": false
+  },
+  "samples": [
+    {
+      "ms": 1880,
+      "zoom": 9.1,
+      "pitch": 0,
+      "bearing": 0,
+      "descending": false,
+      "travelling": false
+    },
+    {
+      "ms": 2417,
+      "zoom": 9.1,
+      "pitch": 0,
+      "bearing": 0,
+      "descending": false,
+      "travelling": false
+    },
+    {
+      "ms": 4057,
+      "zoom": 9.1,
+      "pitch": 0,
+      "bearing": 0,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 4547,
+      "zoom": 9.733,
+      "pitch": 3.73,
+      "bearing": -0.78,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 5993,
+      "zoom": 10.514,
+      "pitch": 8.85,
+      "bearing": -1.94,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 7119,
+      "zoom": 11.034,
+      "pitch": 12.82,
+      "bearing": -2.95,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 8168,
+      "zoom": 11.537,
+      "pitch": 17.04,
+      "bearing": -3.99,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 9306,
+      "zoom": 12.099,
+      "pitch": 22.19,
+      "bearing": -5.22,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 10596,
+      "zoom": 12.824,
+      "pitch": 29.03,
+      "bearing": -7.27,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 11839,
+      "zoom": 13.63,
+      "pitch": 36.81,
+      "bearing": -9.93,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 12781,
+      "zoom": 14.464,
+      "pitch": 44.79,
+      "bearing": -12.84,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 13727,
+      "zoom": 15.148,
+      "pitch": 51.28,
+      "bearing": -15.36,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 15289,
+      "zoom": 15.842,
+      "pitch": 57.87,
+      "bearing": -15.74,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 17496,
+      "zoom": 16.139,
+      "pitch": 59.41,
+      "bearing": -8.96,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 20237,
+      "zoom": 16.261,
+      "pitch": 59.64,
+      "bearing": 8.68,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 23310,
+      "zoom": 15.863,
+      "pitch": 57.77,
+      "bearing": -1.77,
+      "descending": true,
+      "travelling": false
+    },
+    {
+      "ms": 26536,
+      "zoom": 15.35,
+      "pitch": 56,
+      "bearing": 0,
+      "descending": false,
+      "travelling": false
+    },
+    {
+      "ms": 30301,
+      "zoom": 15.35,
+      "pitch": 56,
+      "bearing": 0,
+      "descending": false,
+      "travelling": false
+    }
+  ],
+  "errors": []
+}

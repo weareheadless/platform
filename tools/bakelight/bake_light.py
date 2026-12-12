@@ -85,6 +85,11 @@ def exaggeration(z):
     return float(np.interp(z, xs, ys))
 
 
+def feet_world(lon, lat):
+    """lon/lat -> web-mercator metres (y north). Same frame as feet.world_xy."""
+    return (R * math.radians(lon), R * math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
+
+
 def tile_merc(z, tx, ty):
     size = WORLD / 2 ** z
     x0 = tx * size - HALF
@@ -306,7 +311,27 @@ def main():
     ap.add_argument("--probe", action="store_true")
     ap.add_argument("--tile", nargs=2, type=int)
     ap.add_argument("--zoom", type=int)
+    # The prototype's sun and window. The shipped bake stays the default when these are absent.
+    ap.add_argument("--azimuth", type=float, default=None, help="sun compass bearing, degrees")
+    ap.add_argument("--elevation", type=float, default=None, help="sun height, degrees")
+    ap.add_argument("--bbox", default=None, help="minlon,minlat,maxlon,maxlat: bake only the tiles over this window")
+    ap.add_argument("--name", default="Riviera Maya baked light (cast shadow + ambient occlusion)")
+    ap.add_argument("--first-light", action="store_true", help="stronger ink and longer shade for the 20 deg prototype")
     a = ap.parse_args()
+
+    global AZIMUTH, ELEVATION, SHADOW_AZ, TAN_ELEV, ZMIN, ZMAX, AO_MAX, SHADOW_MAX, ALPHA_CAP, INK
+    if a.azimuth is not None:
+        AZIMUTH = a.azimuth
+    if a.elevation is not None:
+        ELEVATION = a.elevation
+    SHADOW_AZ = (AZIMUTH + 180.0) % 360.0
+    TAN_ELEV = math.tan(math.radians(ELEVATION))
+    zoom_list = [int(s) for s in a.zooms.split(",")]
+    ZMIN, ZMAX = min(zoom_list), max(zoom_list)
+    if a.first_light:
+        # The prototype's ink is deeper and its shade is allowed to reach further than the shipped
+        # 35 deg bake; the shipped defaults above are untouched.
+        AO_MAX, SHADOW_MAX, ALPHA_CAP, INK = 0.46, 0.66, 0.88, (10, 36, 50)
 
     cached = os.path.join(HERE, "out", "feet15.pkl")
     if os.path.exists(cached):
@@ -317,6 +342,19 @@ def main():
     print(f"{len(geoms)} footprints, max height {max(heights):.0f} m", flush=True)
     tree = STRtree(geoms)
     bboxes = np.array([g.bounds for g in geoms], dtype=np.float64)
+
+    window = None
+    if a.bbox:
+        lo0, la0, lo1, la1 = [float(v) for v in a.bbox.split(",")]
+        window = (lo0, la0, lo1, la1)
+        # A shadow is cast by a footprint outside the window too: keep the footprints whose bbox
+        # reaches the window plus the longest shadow of the window's tallest building.
+        x0, y0 = feet_world(lo0, la0)
+        x1, y1 = feet_world(lo1, la1)
+        reach = max(heights) / TAN_ELEV * 2.6 + 64.0
+        keep = (bboxes[:, 2] >= x0 - reach) & (bboxes[:, 0] <= x1 + reach) & (bboxes[:, 3] >= y0 - reach) & (bboxes[:, 1] <= y1 + reach)
+        bboxes = bboxes[keep]
+        print(f"window {window}: {len(bboxes)} footprints within reach", flush=True)
 
     if a.probe:
         z, (tx, ty) = a.zoom, a.tile
@@ -336,7 +374,7 @@ def main():
     stats, sizes = {}, {}
     with open(a.out, "wb") as f:
         w = Writer(f)
-        for z in [int(s) for s in a.zooms.split(",")]:
+        for z in zoom_list:
             todo = sorted(candidates(z, bboxes), key=lambda p: zxy_to_tileid(z, *p))
             n = 0
             tz = time.time()
@@ -364,9 +402,9 @@ def main():
             "center_lat_e7": 200000000,
         }
         w.finalize(header, {
-            "name": "Riviera Maya baked light (cast shadow + ambient occlusion)",
+            "name": a.name,
             "description": "Shadow and street-canyon occlusion baked from heights.pmtiles; "
-                           "one sun, azimuth 140 deg, 35 deg above the horizon (look C)",
+                           f"one sun, azimuth {AZIMUTH:.0f} deg, {ELEVATION:.0f} deg above the horizon",
             "attribution": "Derived from OpenStreetMap (ODbL), Google Open Buildings 2.5D, "
                            "GHSL and Overture Maps building footprints",
         })

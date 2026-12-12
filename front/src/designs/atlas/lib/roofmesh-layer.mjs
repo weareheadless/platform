@@ -24,8 +24,18 @@ export const TERRACOTTA = "#dd7448";
 export const WALL_STOPS = [0, 0.45, 0.72, 0.89, 1];
 export const WALL_HEX = ["#f4ead7", "#e9d6b6", "#dcc39c", "#c9a170", "#b07f52"];
 
-// the coast style's light block
-export const COAST_LIGHT = { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 55] };
+// The coast style's light block: one sun fixed in the world.
+//
+// First light over the Caribbean: azimuth 110 deg (east-south-east, sunrise over the sea),
+// elevation 20 deg (MapLibre packs position as [radial, azimuth, polar], so polar = 90 - 20).
+// `anchor: "map"` is the whole point: the sun belongs to the ground, not to the camera. A
+// viewport-anchored light rotates the town's shading as the reader turns, which is what made
+// the roofs read as a model on a turntable. The same numbers are repeated in map-client.ts
+// (the style's fill-extruded walls and caps) and in the bake (`tools/bakelight`).
+//
+// The colour is warm pale rather than orange: limestone in first light is peach-white, and the
+// shade is not the sun's colour at all — it is the cool sky, carried by the fill term below.
+export const COAST_LIGHT = { anchor: "map", color: "#ffebd2", intensity: 0.38, position: [1.3, 110, 70] };
 
 function hexRgb(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -100,7 +110,9 @@ uniform sampler2D u_roofRamp;
 uniform sampler2D u_wallRamp;
 uniform vec3 u_lightpos;
 uniform vec3 u_lightcolor;
+uniform vec3 u_skycolor;     // the cool fill: open sky at first light
 uniform float u_intensity;
+uniform float u_skyfill;     // how much of the sky reaches a face turned from the sun
 uniform float u_hideWalls;   // palette gate reads roof planes only
 uniform float u_normals;     // gate 5: colour each fragment by its own normal
 uniform float u_values;      // gate 5a: colour each fragment by the value it was drawn with
@@ -132,9 +144,17 @@ void main() {
     ? texture(u_wallRamp, vec2((v_value + 0.5) / 256.0, 0.5))
     : texture(u_roofRamp, vec2((v_value + 0.5) / 256.0, 0.5));
   float lum = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
-  float d = clamp(dot(n, u_lightpos), 0.0, 1.0);
-  d = mix(1.0 - u_intensity, max(1.0 - lum + u_intensity, 1.0), d);
-  vec3 c = clamp((col.rgb + 0.03) * d * u_lightcolor, 0.0, 1.0);
+  // A low sun has a soft terminator: wrap the last 10 deg of the geometric dot so a roof
+  // plane that is just past the sun does not fall off a cliff into a black facet.
+  float ndl = dot(n, u_lightpos);
+  float wrap = clamp((ndl + 0.18) / 1.18, 0.0, 1.0);
+  float d = mix(1.0 - u_intensity, max(1.0 - lum + u_intensity, 1.0), clamp(ndl, 0.0, 1.0));
+  vec3 sunlit = (col.rgb + 0.03) * d * u_lightcolor;
+  // The shade is the sky, not a dimmer sun. Without this term a map-anchored light has no
+  // ambient and every face turned from the sun falls to brown-black; that is the failure the
+  // first prototype hit. Sky fill is cool and never zero.
+  vec3 shade = (col.rgb + 0.02) * u_skyfill * u_skycolor;
+  vec3 c = clamp(mix(shade, sunlit, wrap), 0.0, 1.0);
   fragColor = vec4(c, 1.0);
 }`;
 
@@ -200,6 +220,8 @@ export function createRoofMeshLayer(options) {
     url: "/roofmesh/roofmesh.bin",
     minzoom: 13,
     light: COAST_LIGHT,
+    // The shade's own light: cool open sky, carrying about half of the ambient a roof sees.
+    sky: { color: "#aec4e0", fill: 0.78 },
     fetchImpl: (u, o) => fetch(u, o),
   }, options || {});
 
@@ -423,7 +445,9 @@ export function createRoofMeshLayer(options) {
 
         u_lightpos: gl.getUniformLocation(prog, "u_lightpos"),
         u_lightcolor: gl.getUniformLocation(prog, "u_lightcolor"),
+        u_skycolor: gl.getUniformLocation(prog, "u_skycolor"),
         u_intensity: gl.getUniformLocation(prog, "u_intensity"),
+        u_skyfill: gl.getUniformLocation(prog, "u_skyfill"),
         u_hideWalls: gl.getUniformLocation(prog, "u_hideWalls"),
         u_normals: gl.getUniformLocation(prog, "u_normals"),
         u_values: gl.getUniformLocation(prog, "u_values"),
@@ -491,6 +515,8 @@ export function createRoofMeshLayer(options) {
       const light = opts.light;
       const L = lightVector(light, map.transform.bearingInRadians || (map.getBearing() * DEG));
       const lc = hexRgb(light.color).map((v) => v / 255);
+      const sky = opts.sky || { color: "#aec4e0", fill: 0.78 };
+      const sc = hexRgb(sky.color).map((v) => v / 255);
 
       const base = args.modelViewProjectionMatrix;
       const worldSize = map.transform.worldSize;
@@ -518,7 +544,9 @@ export function createRoofMeshLayer(options) {
         // the matrix's own z scale, so the normal's units match
         gl.uniform3f(state.loc.u_lightpos, L[0], L[1], L[2]);
         gl.uniform3f(state.loc.u_lightcolor, lc[0], lc[1], lc[2]);
+        gl.uniform3f(state.loc.u_skycolor, sc[0], sc[1], sc[2]);
         gl.uniform1f(state.loc.u_intensity, light.intensity);
+        gl.uniform1f(state.loc.u_skyfill, sky.fill);
         gl.uniform1f(state.loc.u_hideWalls, opts.hideWalls ? 1 : 0);
         gl.uniform1f(state.loc.u_normals, opts.debugNormals ? 1 : 0);
         gl.uniform1f(state.loc.u_values, opts.debugValues ? 1 : 0);

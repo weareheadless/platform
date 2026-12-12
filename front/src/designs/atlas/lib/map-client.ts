@@ -12,6 +12,7 @@ import { initPoiOverlay } from "./poi-overlay";
 import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
+import { createSeaLayer } from "./sea-layer.mjs";
 import { WALK_MAX_PITCH } from "./journey";
 import { REGION_VIEW } from "./region";
 import { createBloomLayer } from "./bloom-layer.mjs";
@@ -75,22 +76,22 @@ const PALETTE = {
  * like a beige photocopy. Same tiles, same geometry, different argument.
  */
 const COAST = {
-	background: "#e7efea",
+	background: "#f3ddc8",
 	// The ground is a real classification, not a wash: `landcover.pmtiles` paints ESA
 	// WorldCover's 10 m classes (tree, shrub, grass, built, bare, wetland, mangrove, water).
 	// `land` is only the fallback outside that raster's corridor, so it matches its tree class.
-	land: "#a9c69b",
+	land: "#42604a",
 	// The Caribbean is turquoise over sand, not a pale grey-blue. This is a stated stylistic
 	// choice, not bathymetry: one flat sea colour plus the existing shallow line, no depth map.
-	water: "#2fb7c2",
-	shallow: "#9fe4dc",
+	water: "#17727f",
+	shallow: "#7fd0cc",
 	beach: "#f2e6c8",
 	// The three greens the workspace's vector vegetation draws under the canopy. The coast
 	// keeps its cooler family; `land` is the fallback outside the WorldCover corridor and
 	// matches the middle green so the split does not band at its edge.
-	vegDark: "#7f9c72",
-	vegMid: "#a9c69b",
-	vegPark: "#c2d5a5",
+	vegDark: "#2f4a37",
+	vegMid: "#42604a",
+	vegPark: "#57705a",
 	// The town's built fabric at city scale. OSM's own residential polygons, painted warm:
 	// a settlement is the one thing on this map that must not be the same colour as the
 	// jungle beside it. It is a wash, not a roof, so it stays translucent and hands over to
@@ -114,18 +115,121 @@ const COAST = {
 	roadService: "rgba(18,49,59,0.12)",
 	// Landuse the map never drew: a mown pitch, a playground's sand, a cemetery's grey-green, bare
 	// rock, a pier's planking. These are OSM's own kinds in the shipped basemap, not new data.
-	pitch: "#b4c98d",
+	pitch: "#8aa06b",
 	playground: "#e9d6b2",
-	cemetery: "#aabfa6",
+	cemetery: "#7d9479",
 	rock: "#d6d0c2",
 	pier: "#d7c9b0",
 	// Street trees. WorldCover paints the canopy areas; a mapped tree is the one standing on a
 	// street, so it is a canopy blob with its own ground shadow, never a pin.
-	treeDot: "#5f7d55",
+	treeDot: "#2f4a37",
 	edge: "rgba(18,49,59,0.34)",
 	ink: "#12313b",
 	coral: "#e0644a",
 };
+
+/**
+ * The model-material prototype: the same map, the same fixed low sun and the same long shadows,
+ * drawn as a luminous architectural model instead of a landscape.
+ *
+ * It is a paint pass, not a second style: the town keeps its measured roof values, the mesh
+ * keeps its sky fill, and the baked shade is untouched. The classified raster is switched off
+ * so no bright land class survives; the ground is a dark ink field, the canopy stays a very
+ * dark green with its grain, the sea becomes black glass, and the roads are thin light lines.
+ * One thin warm line on the footprints gives the volumes their edge light; the bloom layer, off
+ * by default, is available at a low strength and is measured separately.
+ */
+function applyModelLook(map: any, centre: [number, number]) {
+	const set = (id: string, property: string, value: any) => {
+		if (!map.getLayer(id)) return;
+		try {
+			map.setPaintProperty(id, property, value);
+		} catch (error) {
+			console.warn("[atlas] model paint skipped", id, property, String(error).slice(0, 80));
+		}
+	};
+	set("bg", "background-color", "#070d11");
+	set("earth", "fill-color", "#0a1418");
+	for (const id of ["landcover-coarse", "landcover"]) {
+		// The model's base is an ink field, not a classified wash: the raster is turned off and
+		// the ground is the earth fill plus the canopy grain, so no bright land class survives.
+		set(id, "raster-opacity", 0);
+	}
+	set("vegetation-dark", "fill-color", "#0b1a14");
+	set("vegetation-mid", "fill-color", "#10201a");
+	set("vegetation-park", "fill-color", "#14251e");
+	for (const id of ["vegetation-dark", "vegetation-mid", "vegetation-park"]) set(id, "fill-opacity", 0.9);
+	// The landscape's canopy images are generated from the daylight greens and are bound as
+	// `fill-pattern`, which outranks `fill-color`. The model needs its own dark tiles, or the
+	// park strip along the coast stays a bright green band in an otherwise ink field.
+	const modelCanopies: [string, string, string][] = [
+		["vegetation-dark", "model-canopy-dark", "#0b1a14"],
+		["vegetation-mid", "model-canopy-mid", "#10201a"],
+		["vegetation-park", "model-canopy-park", "#14251e"],
+	];
+	for (const [layer, image, background] of modelCanopies) {
+		if (!map.hasImage(image)) map.addImage(image, canopyPattern(background));
+		set(layer, "fill-pattern", image);
+	}
+	set("canopy-grain", "raster-opacity", 0.6);
+	set("canopy-grain", "raster-brightness-min", 0.0);
+	set("canopy-grain", "raster-brightness-max", 0.11);
+	set("canopy-grain", "raster-contrast", 0.36);
+	for (const id of ["landuse-pitch", "landuse-playground", "landuse-cemetery", "landuse-rock"]) {
+		set(id, "fill-color", "#101c18");
+		set(id, "fill-opacity", 0.35);
+	}
+	set("beach", "fill-color", "#e8dfcc");
+	set("water", "fill-color", "#0a2028");
+	set("shallow", "line-color", "#1b3138");
+	set("sand-band", "line-color", "#e6dbc6");
+	set("surf", "line-color", "rgba(238,232,216,0.45)");
+	set("coast", "line-color", "rgba(190,215,225,0.35)");
+	// Roads: the casings disappear into the field, the carriageways are thin light lines.
+	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) set(id, "line-color", "#0a1418");
+	for (const id of ["roads-service", "roads-minor", "roads-major", "roads-path", "roads-cycleway", "roads-track"]) {
+		set(id, "line-color", "#d9d2c2");
+		set(id, "line-opacity", 0.55);
+	}
+	set("road-walk", "line-color", "#efe8d8");
+	set("road-walk-edge", "line-color", "rgba(240,232,214,0.30)");
+	// The volume's edge: one warm hairline on the footprint, the model's own rim light.
+	set("buildings-edge", "line-color", "#ffd3a2");
+	set("buildings-edge", "line-opacity", 0.9);
+	set("buildings-edge", "line-width", 1.1);
+	// The model's plinth: a slate disc under the town, in world coordinates. The dark jungle
+	// cannot show a cast shadow, so the town sits on the one plane in the frame that can. The
+	// shade layer is added after it and before the roads, exactly as it is on the landscape;
+	// its opacity is dialled back so the shade reads as blue on the plinth instead of black.
+	if (!map.getSource("model-plinth")) {
+		const ring: [number, number][] = [];
+		for (let i = 0; i <= 72; i += 1) {
+			const a = (i / 72) * Math.PI * 2;
+			ring.push([centre[0] + Math.cos(a) * 0.0135, centre[1] + Math.sin(a) * 0.0127]);
+		}
+		map.addSource("model-plinth", {
+			type: "geojson",
+			data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } },
+		});
+		map.addLayer(
+			{ id: "model-plinth", type: "fill", source: "model-plinth", paint: { "fill-color": "#4a524e", "fill-opacity": 0.92 } },
+			map.getLayer("first-light-shade") ? "first-light-shade" : undefined,
+		);
+	}
+	// The flat roofs before the volumes are the same bone as the caps, not a warm wash.
+	set("buildings-flat", "fill-color", "#e6dcc6");
+	set("first-light-shade", "raster-opacity", 0.55);
+	// The sky: a cold dark field with a pale band at the horizon, so the black glass sea has an
+	// edge to meet and the volumes read as the only lit thing in the frame.
+	map.setSky?.({
+		"sky-color": "#0c141c",
+		"horizon-color": "#4c5f70",
+		"fog-color": "#1a2730",
+		"sky-horizon-blend": 0.55,
+		"horizon-fog-blend": 0.8,
+		"atmosphere-blend": 0.65,
+	});
+}
 
 /**
  * The baked light: the shade the footprints cast and the shade their lanes hold, computed from
@@ -140,13 +244,6 @@ const BAKED_LIGHT = {
 	attribution:
 		"Shadow and street shade computed from OpenStreetMap, Overture, Google Open Buildings and Microsoft ML Buildings",
 	strength: 1,
-	// The bake is world-fixed at bearing 0 while the map's light is viewport-anchored. Under a
-	// few degrees the mismatch is invisible; past these, the ground shade would sit on the
-	// wrong side of its own wall, so the layer fades out. The journey's own bank reaches the
-	// cap (18 deg) between homes, so the shade must stay full through that: a fade that
-	// answered the scroll would read as shadows breathing in and out of the ground.
-	showBelow: 20,
-	hideFrom: 34,
 };
 
 /**
@@ -159,7 +256,7 @@ const BAKED_LIGHT = {
 const CANOPY_GRAIN = {
 	url: "/atlas-map/6a74f6eb53d9/canopy-grain.pmtiles",
 	attribution: "Canopy texture derived from ESA WorldCover 2021 v200 tree cover (CC BY 4.0)",
-	opacity: 0.8,
+	opacity: 0.95,
 };
 
 /**
@@ -410,12 +507,14 @@ function styleFor(payload: MapPayload, phone: boolean) {
 		version: 8,
 		name: "Atlas",
 		glyphs: `${MAP_BASE}glyphs/{fontstack}/{range}.pbf`,
-		// A warm, low sun on the volumes. The workspace wants a lower sun and more contrast than
-		// the reading pages, because there the volumes are the point of the camera: the light is
-		// what separates a roof from its wall. Polar 55° is elevation 35° (MapLibre packs
-		// position as [radial, azimuth, polar]), the same vector the 35° bake uses. `/` keeps the
-		// light it was proved with.
-		light: coast ? { anchor: "viewport", color: "#fff6ea", intensity: 0.56, position: [1.3, 140, 55] } : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
+		// One sun fixed in the world: azimuth 110° (east-south-east, sunrise over the sea),
+		// 20° above the horizon. Polar 70° is elevation 20° (MapLibre packs position as
+		// [radial, azimuth, polar]); `anchor: "map"` makes the sun belong to the ground, not to
+		// the camera. It is the same vector the roof mesh draws with (`COAST_LIGHT` in
+		// roofmesh-layer.mjs) and the same one the bake uses. The style has no sky-fill term, so
+		// the wall ramp is warm-neutral and the intensity leaves enough ambient for the shade
+		// side to stay a blue-grey tan rather than go brown; the mesh carries the cool fill.
+		light: coast ? COAST_LIGHT : { anchor: "viewport", color: "#fff4e4", intensity: 0.32, position: [1.2, 200, 40] },
 		sources: {
 			basemap: { type: "vector", url: `pmtiles://${MAP_BASE}basemap.pmtiles`, attribution: "© OpenStreetMap · Protomaps" },
 			// The floor belongs to the coast workspace: it draws footprints from z12.2 out of the
@@ -465,6 +564,17 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							maxzoom: 15,
 							attribution: BAKED_LIGHT.attribution,
 						},
+						// The prototype's first-light shade: a window over Aldea Zama at z15-17,
+						// baked from the same heights archive by `tools/bakelight` at the map's own
+						// sun. It is a local file, not a published asset, and only this branch names it.
+						"first-light-shade": {
+							type: "raster",
+							url: "pmtiles:///atlas-first-light/baked-light.pmtiles",
+							tileSize: 256,
+							minzoom: 15,
+							maxzoom: 17,
+							attribution: "Prototype shade from the heights archive; OSM, Overture, Google Open Buildings",
+						},
 						// The roads above z14: the shipped basemap's own roads layer, rebuilt with a
 						// street that OSM maps as two one-way carriageways collapsed to one
 						// centreline. Only where a pair is wide enough to read as two roads — from
@@ -502,7 +612,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							id: "landcover-coarse",
 							type: "raster",
 							source: "landcover-coarse",
-							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.2, 1, 14, 0], "raster-fade-duration": 0 },
+							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.2, 1, 14, 0], "raster-fade-duration": 0, "raster-brightness-min": 0.04, "raster-brightness-max": 0.44, "raster-contrast": 0.16, "raster-saturation": 0.05 },
 						},
 						{
 							// The same classification at full 10 m detail. At the city view a 10 m
@@ -512,7 +622,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "raster",
 							source: "landcover",
 							minzoom: 13.4,
-							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.2, 1], "raster-fade-duration": 0 },
+							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.2, 1], "raster-fade-duration": 0, "raster-brightness-min": 0.04, "raster-brightness-max": 0.44, "raster-contrast": 0.16, "raster-saturation": 0.05 },
 						},
 					]
 				: []),
@@ -586,7 +696,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "raster",
 							source: "canopy-grain",
 							minzoom: 14,
-							paint: { "raster-opacity": CANOPY_GRAIN.opacity, "raster-fade-duration": 0 },
+							paint: { "raster-opacity": CANOPY_GRAIN.opacity, "raster-fade-duration": 0, "raster-brightness-min": 0.03, "raster-brightness-max": 0.30, "raster-contrast": 0.24, "raster-saturation": -0.15 },
 						},
 					]
 				: []),
@@ -623,8 +733,26 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "raster",
 							source: "baked-light",
 							minzoom: 13.6,
+							// Hidden in the first-light build: its 35 deg sun no longer matches the map's
+							// 20 deg sun, and a mismatched ground shadow is worse than none. The prototype
+							// layer below replaces it inside the Aldea Zama window.
+							layout: { visibility: "none" },
 							paint: {
 								"raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.4, BAKED_LIGHT.strength],
+								"raster-fade-duration": 0,
+							},
+						},
+						{
+							// Prototype: the same bake at first light (azimuth 110, 20 deg, shadow 2.75 h)
+							// over the Aldea Zama window only. Production would republish the archive for
+							// the whole corridor at this sun and delete the old one; the tool is unchanged
+							// except for `--azimuth`, `--elevation` and `--bbox`.
+							id: "first-light-shade",
+							type: "raster",
+							source: "first-light-shade",
+							minzoom: 14.6,
+							paint: {
+								"raster-opacity": ["interpolate", ["linear"], ["zoom"], 14.6, 0, 15.2, 1],
 								"raster-fade-duration": 0,
 							},
 						},
@@ -1535,13 +1663,18 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let tileFirstMarked = false;
 	let tilesLoadedMarked = false;
 	let geographyMarked = false;
-	// The baked light's current strength. It is world-fixed and the map's light is not, so the
-	// layer fades out by bearing; the coast block below owns the rule, the api reports it.
+	// The baked light's current strength. Both the bake and the map's light are world-fixed now,
+	// so the layer no longer fades by bearing; the coast block below owns the rule.
 	let shadeValue = BAKED_LIGHT.strength;
 	let roofMeshLayer: any = null;
+	let seaLayer: any = null;
 	// The enhancement switch (`./enhance`): parsed once, and every lever reads its flag here,
 	// so a frame is baseline or enhanced by one decision rather than by three scattered ones.
 	const enhance: Enhance = parseEnhance(window.location.search);
+	// The model-material prototype is a boot-time look, like the enhancement switch: one query
+	// flag selects a different set of paints on the same map, the same sun and the same shadows.
+	// It is not a release skin; `?look=model` exists so the comparison is one camera, one build.
+	const MODEL_LOOK = new URLSearchParams(window.location.search).get("look") === "model";
 	let bloomLayer: any = null;
 	// The bloom's knobs are mutable so a harness can sweep a strength on one camera instead of
 	// reloading the page for each value; they are the defaults from `./enhance` until then.
@@ -1638,11 +1771,14 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		const applySky = () => {
 			try {
 				(map as any).setSky({
-					"sky-color": "#dde8ee",
-					"horizon-color": COAST.background,
-					"fog-color": "#e2ebe5",
-					"sky-horizon-blend": 0.4,
-					"horizon-fog-blend": 0.7,
+					// First light: a pale warm band on the horizon under a cool, luminous blue.
+					// The peach is the sun's haze, not a sunset orange, and the blue stays pale so
+					// the dark canopy and the lit town have the frame's few hard values.
+					"sky-color": "#b9cde2",
+					"horizon-color": "#ffd9b6",
+					"fog-color": "#f8ddc2",
+					"sky-horizon-blend": 0.62,
+					"horizon-fog-blend": 0.86,
 					"atmosphere-blend": 0.5,
 				});
 			} catch (error) {
@@ -1938,6 +2074,25 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				if (!map.hasImage(image)) map.addImage(image, canopyPattern(backgrounds[image]!));
 				if (map.getLayer(layer)) map.setPaintProperty(layer, "fill-pattern", image);
 			}
+			// The sea treatment reads the water the ground has already painted and writes back
+			// only where its mask is water, so it sits after every ground layer and before the
+			// first volume. It costs one colour copy and one full-screen draw; measured in
+			// `docs/evidence/atlas-first-light/`.
+			if (!map.getLayer("atlas-sea") && map.getLayer("buildings-flat")) {
+				try {
+					seaLayer = createSeaLayer({
+						sunAzimuth: 110,
+						// A settled-frame look: the pass copies the whole framebuffer, so it is skipped
+						// while the camera is in a flight or a walk. The sea is the one part of the
+						// frame that can wait for rest; the town and its shadows never do.
+						enabled: () => map.getZoom() >= 13.4 && !travelling && (window as any).__atlasMap?.descending !== true,
+					});
+					map.addLayer(seaLayer, "buildings-flat");
+				} catch (error) {
+					console.warn("sea layer failed", error);
+					seaLayer = null;
+				}
+			}
 			// The mesh sits on top of the existing flat roof-cap boxes. It is a coast-only
 			// custom layer, kept out of the reading-page style and all other map variants.
 			// The same immutable set that supplies the heights archive supplies its tiles.
@@ -1959,6 +2114,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			// The bloom sits immediately before the first symbol layer, so what it copies is
 			// ground, roofs and sea only: no label is ever sampled into a glow, and nothing the
 			// glow draws can cover text, the pins or the drawer.
+			if (MODEL_LOOK) bloomSettings.strength = 0.12;
 			if (enhance.bloom && !map.getLayer("atlas-bloom") && map.getLayer("places")) {
 				try {
 					bloomLayer = createBloomLayer({
@@ -1978,9 +2134,18 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 
 		if (!pendingDescent) frame();
 		markSelected();
+		if (MODEL_LOOK) {
+			try {
+				applyModelLook(map, cameraFor(payload, phone).center as [number, number]);
+				seaLayer?.setLook("model");
+			} catch (error) {
+				console.warn("[atlas] model look not applied", error);
+			}
+		}
 
 		(window as any).__atlasMap = {
 			mode: payload.mode,
+			look: MODEL_LOOK ? "model" : "landscape",
 			layers: map.getStyle().layers.map((layer: any) => layer.id),
 			patterns: (payload.variant === "coast"
 				? [Boolean(map.getLayer("landcover")), ...["canopy-dark", "canopy-mid", "canopy-park"].map((name) => map.hasImage(name))]
@@ -2002,6 +2167,14 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						},
 					}
 				: null,
+			sea: seaLayer
+				? {
+						layer: true,
+						stats: () => seaLayer.getStats(),
+						setLook: (name: "landscape" | "model") => seaLayer.setLook(name),
+						setSunAzimuth: (deg: number) => seaLayer.setSunAzimuth(deg),
+					}
+				: { layer: false },
 			// The detail archive's own layers, for the capture harness: hidden in one call, so a
 			// pose can be shot with the same camera and the same tiles, with and without.
 			roofDetail: {
@@ -2372,43 +2545,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	if (payload.variant === "coast") {
 		// An instrument says how long a kilometre is.
 		map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: "metric" }), "bottom-left");
-		// The bake is world-fixed at bearing 0; the map's light is `anchor: "viewport"` and the
-		// reader may rotate. The region-to-city crane drifts 5°, which is invisible, so the layer
-		// keeps full strength below 8° and fades to nothing by 20°: past that the ground shade
-		// would land on the wrong side of its own wall. The fade is a 160 ms tween so a drag
-		// does not blink it, and reduced motion jumps.
-		let shadeFrame = 0;
-		const shadeFor = (bearing: number) => {
-			const turn = Math.abs(((bearing + 540) % 360) - 180);
-			if (turn <= BAKED_LIGHT.showBelow) return BAKED_LIGHT.strength;
-			if (turn >= BAKED_LIGHT.hideFrom) return 0;
-			const t = (turn - BAKED_LIGHT.showBelow) / (BAKED_LIGHT.hideFrom - BAKED_LIGHT.showBelow);
-			return BAKED_LIGHT.strength * (1 - t * t * (3 - 2 * t));
-		};
+		// The bake is world-fixed and the map's light is now world-fixed too (`anchor: "map"`),
+		// so the ground shade follows the wall at every bearing. The reader may still rotate;
+		// there is nothing to fade, and the shade never breathes with the scroll.
+		const shadeFor = () => BAKED_LIGHT.strength;
 		const paintShade = (value: number) => {
 			if (Math.abs(value - shadeValue) < 0.001) return;
 			shadeValue = value;
 			if (map.getLayer("baked-light")) map.setPaintProperty("baked-light", "raster-opacity", value);
 		};
-		const followShade = () => {
-			cancelAnimationFrame(shadeFrame);
-			const target = shadeFor(map.getBearing());
-			if (reduced || Math.abs(target - shadeValue) < 0.001) {
-				paintShade(target);
-				return;
-			}
-			const from = shadeValue;
-			const start = performance.now();
-			const step = (now: number) => {
-				const t = Math.min(1, (now - start) / 160);
-				paintShade(from + (target - from) * (1 - Math.pow(1 - t, 2)));
-				if (t < 1) shadeFrame = requestAnimationFrame(step);
-			};
-			shadeFrame = requestAnimationFrame(step);
-		};
-		map.on("rotate", followShade);
-		map.on("rotateend", followShade);
-		map.on("moveend", followShade);
+		paintShade(shadeFor());
 		let focused: string | null = null;
 		let nearIds: { id: number; lng: number; lat: number }[] = [];
 		let edgesReady = false;
