@@ -287,52 +287,60 @@ material to ship, with one condition.
 
 ### The day question
 
-The landscape day fails the brief. At 10:00, 12:30 and 16:00 the ground is the same green
-landcover wash, the town is beige on green, and the frame is flat: 10:00 has already lost the
-light, and 12:30 reads as a board game. `?look=model&day=model` keeps the real sun but swaps the
-day's material for the model's: ink/slate ground at 0.55 landcover opacity (no pale wash), very
-dark green jungle, light roads, the same bone walls and roof value ramp, and a black-glass sea
-with the bright horizon. The model stills are `clock/model-day/{10-00,12-30,16-00}-model.jpg`;
-the landscape stills of the same pose and times are the `*-landscape.jpg` files beside them,
-copied from `clock/` with their md5s in `model-day/metrics.json`.
+The first model-day test was the night palette warmed, and it read as night with the lights on:
+earth `#1a2020`, sea near-black, light intensity 0.30 at noon. It has been replaced with a true
+daylight model (`?look=model&day=model`):
 
-| time | model-day draws / tris | landscape draws / tris | sun path x |
-|---|---|---|---|
-| 10:00 | 611 / 843,164 | 432 / 823,830 | 0.954 |
-| 12:30 | 544 / 841,862 | 546 / 838,249 | 1.4 (off-frame) |
-| 16:00 | 551 / 970,544 | 389 / 859,866 | −0.4 (off-frame) |
+- **Ground** slate `#2a3130`, landcover at 0.72 opacity, brightness 0.08–0.34, saturation −0.40;
+  canopy dark green; roads light `#f0e4c8`. The terrain and jungle read, but there is no pale
+  green wash.
+- **Sea** deep teal: `deep` 0.02/0.09/0.10, `far` 0.06/0.22/0.24, edge 0.82/0.92/0.90. Black
+  glass is the night rule only. The dark band in the old test was the near-black sea, not the
+  sky; the sky band is the sampled daylight sky.
+- **Town** bone wall ramp `#fbf6ec … #c6b79e`, roof mesh desaturation 0.55; the roof value ramp
+  is unchanged.
+- **Light** is where the fill-extrusion shader fights the obvious knob. Its shader does
+  `directional = mix(1 - u_lightintensity, max(1 - colorvalue + u_lightintensity, 1),
+  directional)`, so `intensity` is an **ambient subtraction**, not a gain. Raising it takes
+  ambient out of the shade faces and darkens the walls — exactly the result measured at night.
+  The daylight model lowers it to **0.18**: a wall turned from the sun gets 0.82 of its base
+  instead of 0.70, and the bone ramp does the rest. The light colour is also whitened toward
+  `#fffaf4` as the sun climbs: `#fff7eb` at 12:30, `#fff1de` at 16:00. The shader still has no
+  ambient-colour control; this is the closest the style can get to a high-sun wall lift without
+  a custom pass.
 
-All are one settled repaint; the counts include tile/LOD variation, so the two columns are not
-a like-for-like delta. The model-day adds no pass; the sea is still one draw + one copy. The
-10:00 model frame logged the same intermittent site 404 as the earlier captures; no map asset,
-style or shader failed. The 10:00 sun path is a narrow gold column at the right edge. At 12:30
-the sun is south of the camera and at 16:00 it is south-west, so the path leaves the frame and
-the sea is a black band with a bright horizon; that is the real geometry, not a missing shader.
+`clock/model-day/12-30-day.jpg` and `16-00-day.jpg` are the new stills. `*-landscape.jpg` is
+the delivered green day; `*-night.jpg` is the previous night-warmed test. All same pose:
+z16.3, pitch 70°, bearing 100.68°, 1440×900, UI hidden, 2× SS + grain.
 
-At high sun the model material holds the **frame** but not the **town's form**. The ink ground
-and bone volumes are a stronger image than the wash — the 12:30 town crop (1100×550 at +220+250)
-measures 0.236 luminance standard deviation against 0.174 for the landscape, and 0.048 Laplacian
-edge detail against 0.041 — but with the sun overhead there is no cast shade, so the buildings
-still read as pieces on a dark table. 16:00 is the best of the three: the lower sun separates
-the walls a little, the light is warmer, and the town sits on the dark terrain rather than
-floating on a green field; it is still a model, not a street. I would ship the **model-day**, not the
-landscape wash — and I would not call the day finished until cast shade lands. Without that
-pass, the afternoon is a beautiful board game; with it, the day would be worth the clock.
+| time | draws / frame | triangles / frame | roof sample | lit wall | shade wall | lit gap | shade gap |
+|---|---|---|---|---|---|---|---|
+| 12:30 | 506 | 840,805 | `#e8e5e0` (232,229,224), luma 229 | `#b2ac9c` (178,172,156), 172 | `#84745b` (132,116,91), 118 | −25% | −49% |
+| 16:00 | 557 | 974,920 | `#dfd7ca` (223,215,202), 216 | `#b7ac98` (183,172,152), 173 | `#806c51` (128,108,81), 110 | −20% | −49% |
 
-**The night walls, one cheap move.** The single light intensity was raised from 0.32 to 0.38,
-0.44 and 0.50 at 23:00. It did not lift the walls toward the roofs; it darkened them while the
-roof stayed put, widening the gap:
+One settled repaint each; the counts include tile/LOD variation and the model adds no pass. The
+12:30 frame logged the same intermittent site 404 as the earlier captures; no map asset failed.
+The wall samples are the same three pixels used for the night report, so the numbers compare
+directly: the night is roof 235 / lit wall 158 / shade 99 (−33% / −58%). The day model is
+brighter and the roof gap is smaller, but the town still has no cast shade of its own.
 
-| light I | roof luma | lit wall | shade wall | lit gap | shade gap |
-|---|---|---|---|---|---|
-| 0.32 | 235 | 158 | 99 | −33% | −58% |
-| 0.38 | 233 | 146 | 88 | −37% | −62% |
-| 0.44 | 231 | 135 | 81 | −41% | −65% |
-| 0.50 | 230 | 126 | 77 | −45% | −66% |
+**Contact.** A single soft raster gradient under the town was tried: one 512² radial image, one
+raster draw, alpha to zero at the edge; the control and the gradient are in
+`clock/model-day/contact-test/`. It darkens the town mass, but it reads as a vignette, not a
+contact shadow — it is not tied to the building footprints and it dims the roads and terrain
+under it. It was not kept. A real contact term needs a depth/AO pass of the building geometry
+(the runtime shadow pass estimated at +45–70 draws and +0.6M triangles) or a footprint-mask
+raster generated from the roof archive (one draw, but a mask build); a uniform screen or world
+gradient is not enough.
 
-A uniform 6% and 12% white lift of the wall ramp moved the same samples by only 1–2 luma, so it
-was not a real lift either. The night is left exactly as delivered; the 23:00 still was
-recaptured after the day work and is byte-identical (`compare -metric AE` → 0).
+At 12:30 the new material reads as **midday at first glance**: cream daylight band, deep teal
+sea, slate terrain, bright bone town. It is stronger than the green landscape — the same town
+crop measures 0.243 luminance standard deviation against 0.174, with 0.044 Laplacian edge detail
+against 0.041 — and it keeps the atlas identity instead of returning to the wash. What it does
+not do is give the town its own form: at high sun the only depth is the roof ramp and the wall
+shading, so the blocks still read as a model rather than a street. 16:00 is slightly warmer and
+the lower sun separates the walls a little more. I would ship the **day model** over the
+landscape day; cast shade remains the condition for calling the day finished.
 
 ### Clock stills
 
@@ -342,7 +350,7 @@ as `after/z16.3.jpg`:
 `clock/06-00.jpg`, `07-10.jpg`, `08-00.jpg`, `10-00.jpg`, `12-30.jpg`, `14-00.jpg`,
 `16-00.jpg`, `17-20.jpg`, `18-10.jpg`, `19-00.jpg`, `21-00.jpg`, `23-00.jpg`, the full-moon
 `23-00-full.jpg`, and the bloom pair. `filmstrip.jpg` is the 12-frame horizontal strip;
-`filmstrip-grid.jpg` is the same 4×3. `model-day/` is the high-sun model/landscape A/B;
+`filmstrip-grid.jpg` is the same 4×3. `model-day/` is the 12:30/16:00 day/landscape/night A/B;
 `landscape-ab/` is the byte-identical landscape check. `metrics.json`, `sun.json`,
 `palette.json`, `bloom.json`, `bloom-cost.json` carry the numbers.
 
@@ -440,9 +448,9 @@ full-frame copy.
   and 0.025 at 10:00, and 0 at every other delivered time. A runtime shadow pass is estimated
   at +45–70 draws and +0.6M triangles, not measured.
 - The **model-day is not the default yet**: it is behind `?day=model`, and the default day
-  remains the landscape palette. Without the cast-shade pass it still reads as a board game at
-  10:00–12:30, and at 12:30/16:00 the real sun is behind the camera, so the sea has no path.
-  The next lever is the shadow pass, not another palette tweak.
+  remains the landscape palette. Without the cast-shade pass it still reads as a model rather
+  than a street at 12:30, and at 12:30/16:00 the real sun is behind the camera, so the sea has
+  no path. The next lever is the shadow pass, not another palette tweak.
 - The moon is a **low-precision Meeus series** and its intensity is a hand-shaped curve
   (`0.05 + 0.10 × fraction`), not a photometric calibration. The 23:00 Dec 11 moon is below
   the horizon; the still is the ambient/window case, not a moonlit one.
@@ -477,8 +485,8 @@ Changed:
   palettes, sky band, sun/moon path, colour mask, stats.
 - `scripts/capture-clock.mjs` — **new**: the 12-frame day, the full-moon still, the bloom pair,
   draw/triangle/idle numbers, the sun/moon table.
-- `scripts/capture-model-day.mjs` — **new**: the 10:00/12:30/16:00 model-day stills, the
-  landscape A/B copies, draws/triangles, the model-day palette.
+- `scripts/capture-model-day.mjs` — **new**: the 12:30/16:00 day-model stills, the
+  landscape/night A/B copies, draws/triangles, the model-day palette.
 - `tools/bakelight/bake_light.py` — `--azimuth`, `--elevation`, `--bbox`, `--name`; stronger
   ink for the prototype; no change to the shipped defaults.
 - `scripts/capture-first-light.mjs` — **new**: the five poses for both looks, draw/triangle/

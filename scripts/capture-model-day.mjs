@@ -4,9 +4,10 @@
  *
  *   xvfb-run -a node scripts/capture-model-day.mjs [base] [date]
  *
- * Three times at the first-light hero pose, `?look=model&day=model`, 1440x900 with 2x SS and
- * grain. The landscape stills already delivered for the same times are copied beside them as
- * `*-landscape.jpg`, so the pair is an A/B rather than two sessions of UI chance.
+ * Two times at the first-light hero pose, `?look=model&day=model`, 1440x900 with 2x SS and
+ * grain. The landscape and previous model-night stills for the same times sit beside them as
+ * `*-landscape.jpg` and `*-night.jpg`, so each time is an A/B rather than two sessions of UI
+ * chance.
  *
  * Draw calls and triangles are counted at the WebGL context over one settled repaint, the same
  * method as `capture-clock.mjs`.
@@ -22,7 +23,7 @@ const { chromium } = require("playwright");
 const base = (process.argv[2] ?? "http://127.0.0.1:4348").replace(/\/$/, "");
 const date = process.argv[3] ?? "2026-12-11";
 const out = "/home/admin/hp-atlas-living-light/docs/evidence/atlas-first-light/clock/model-day";
-const TIMES = ["10:00", "12:30", "16:00"];
+const TIMES = ["12:30", "16:00"];
 const HIDE = ".cw__rail,.cw__context,.cw__poi-card,.cw__places-card,.cw__bloom,.ca-map__hud,.ca-inst,.cw__trail,.cw__stage-note,.cw__stage-height,.cw__stage-tool,.cw__stage-bar,.cw__note,.maplibregl-ctrl-scale";
 const name = (time) => time.replace(":", "-");
 mkdirSync(out, { recursive: true });
@@ -55,7 +56,7 @@ let errors = [];
 page.on("pageerror", (e) => errors.push(String(e).slice(0, 240)));
 page.on("console", (m) => { if (m.type() === "error") errors.push(`console ${m.text().slice(0, 200)}`); });
 
-const metrics = { base, date, when: new Date().toISOString(), look: "model", day: "model", frames: [], errors: [] };
+const metrics = { base, date, when: new Date().toISOString(), look: "model", day: "day", frames: [], errors: [] };
 
 async function open(time) {
 	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&look=model&day=model&enhance=ss,grain&t=${time}&date=${date}`, {
@@ -104,7 +105,7 @@ async function shot(time) {
 	const c = await cost();
 	const sea = await page.evaluate(() => window.__atlasMap.sea?.stats?.() ?? null);
 	const mesh = await page.evaluate(() => window.__atlasMap.roofmesh?.stats?.() ?? null);
-	const file = `${name(time)}-model.jpg`;
+	const file = `${name(time)}-day.jpg`;
 	await page.locator(".ca-map").first().screenshot({ path: `${out}/${file}`, type: "jpeg", quality: 93 });
 	const frame = { time, date, name: name(time), pose, clock, cost: c, sea, mesh, errors: [...new Set(errors)].slice(0, 8) };
 	metrics.frames = metrics.frames.filter((f) => f.name !== frame.name);
@@ -116,20 +117,27 @@ async function shot(time) {
 
 for (const time of TIMES) await shot(time);
 
-// The landscape versions of the same pose and times, already delivered by capture-clock.mjs.
-// Copy them beside the model stills and record the hash, so the A/B pair is auditable.
-const landscape = {};
+// The landscape and model-night versions of the same pose and times, kept beside the new day
+// stills. The landscape pair is copied from the delivered clock still; the night pair is the
+// previous model-day test (night palette warmed), already renamed to *-night.jpg.
+const ab = { landscape: {}, night: {} };
 for (const time of TIMES) {
 	const from = `${out}/../${name(time)}.jpg`;
 	const to = `${out}/${name(time)}-landscape.jpg`;
 	copyFileSync(from, to);
-	landscape[name(time)] = {
+	ab.landscape[name(time)] = {
 		source: `clock/${name(time)}.jpg`,
 		bytes: readFileSync(to).length,
 		md5: createHash("md5").update(readFileSync(to)).digest("hex"),
 	};
+	const night = `${out}/${name(time)}-night.jpg`;
+	ab.night[name(time)] = {
+		source: `clock/model-day/${name(time)}-night.jpg`,
+		bytes: readFileSync(night).length,
+		md5: createHash("md5").update(readFileSync(night)).digest("hex"),
+	};
 }
-metrics.landscape = landscape;
+metrics.ab = ab;
 metrics.errors = [...new Set(metrics.frames.flatMap((f) => f.errors))].slice(0, 10);
 writeFileSync(`${out}/metrics.json`, `${JSON.stringify(metrics, null, 2)}\n`);
 
@@ -158,12 +166,14 @@ for (const time of TIMES) {
 		canopy: p.canopy,
 		road: p.road,
 		walls: p.walls,
+		flat: p.flat,
 		light: p.light,
+		mesh: p.mesh,
 		sea: p.sea,
 		labels: p.labels,
 	};
 }
 writeFileSync(`${out}/sun.json`, `${JSON.stringify(table, null, 2)}\n`);
 writeFileSync(`${out}/palette.json`, `${JSON.stringify(palette, null, 2)}\n`);
-console.log(JSON.stringify({ landscape, errors: metrics.errors }, null, 1));
+console.log(JSON.stringify({ ab, errors: metrics.errors }, null, 1));
 await browser.close();

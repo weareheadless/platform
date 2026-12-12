@@ -157,27 +157,29 @@ const DAY = {
 	emissive: 0,
 };
 
-// The model-day test material (`?day=model`): the model's ink/slate ground, dark jungle and
-// black-glass sea under the day sun. It overrides the material fields only; the sampled light,
-// sky, walls, roof mesh and tone stay on the clock, so 16:00 keeps the warmer sun.
+// The model-day test material (`?day=model`): the model's slate ground, dark green jungle and
+// deep-teal sea under the day sun. It overrides the material fields only; the sampled sky and
+// light colour stay on the clock, so 16:00 keeps the warmer sun.
 const MODEL_DAY = {
 	name: "model-day",
-	bg: "#0a1112",
-	earth: "#1a2020",
-	landcover: { opacity: 0.55, min: 0.04, max: 0.26, contrast: 0.22, saturation: -0.45 },
-	vegetation: { dark: "#14261c", mid: "#1a2f22", park: "#21382a", opacity: 0.9 },
-	canopy: { opacity: 0.6, min: 0.0, max: 0.15, contrast: 0.3 },
-	beach: "#d2c9b7",
-	water: "#051119",
-	shallow: "#0f262c",
-	sand: "#d2c9b7",
-	surf: "#c6cfcc",
-	coast: "#84989c",
-	casing: "#080f11",
-	road: "#eadfc7",
-	walk: "#f7eedb",
-	walkEdge: "#6b6253",
-	sea: { deep: [0.003, 0.008, 0.010], far: [0.025, 0.055, 0.065], warm: [1.0, 0.70, 0.42], edge: [0.88, 0.85, 0.76], pathGain: 0.55, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
+	bg: "#1c2422",
+	earth: "#2a3130",
+	landcover: { opacity: 0.72, min: 0.08, max: 0.34, contrast: 0.2, saturation: -0.4 },
+	vegetation: { dark: "#1d3327", mid: "#284634", park: "#34553f", opacity: 0.86 },
+	canopy: { opacity: 0.68, min: 0.0, max: 0.18, contrast: 0.3 },
+	beach: "#d8cfbb",
+	water: "#0a2a30",
+	shallow: "#17505a",
+	sand: "#d8cfbb",
+	surf: "#d8e4de",
+	coast: "#b8d4d2",
+	casing: "#1b2422",
+	road: "#f0e4c8",
+	walk: "#f8efd9",
+	walkEdge: "#7a6f5c",
+	walls: ["#fbf6ec", "#f6eedf", "#ede2cd", "#dbcdb6", "#c6b79e"],
+	flat: "#f6ebd8",
+	sea: { deep: [0.02, 0.09, 0.10], far: [0.06, 0.22, 0.24], warm: [1.0, 0.82, 0.55], edge: [0.82, 0.92, 0.90], pathGain: 0.55, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
 };
 
 const KEYS = [
@@ -227,6 +229,13 @@ export function clockPalette(elevation, options = {}) {
 	out.windows = 1 - smoothstep(2, 10, elevation);
 	if (options.modelDay && elevation > 8) {
 		Object.assign(out, MODEL_DAY);
+		// MapLibre's fill-extrusion `intensity` is an ambient subtraction, not a gain:
+		// `directional = mix(1 - I, ..., directional)`. At 0.30 a wall turned from the sun gets
+		// 0.70 of its base; 0.18 gives 0.82, which is the cheap wall lift. The light colour
+		// stays on the clock, so 16:00 keeps its warmer sun.
+		const highSun = clamp((elevation - 24) / 28, 0, 1);
+		out.light = { ...out.light, color: mixHex(out.light.color, "#fffaf4", highSun * 0.65), intensity: 0.18 };
+		out.mesh = { ...out.mesh, desat: Math.max(0.55, out.mesh.desat) };
 		out.name = "model-day";
 		out.elevation = elevation;
 		out.night = 0;

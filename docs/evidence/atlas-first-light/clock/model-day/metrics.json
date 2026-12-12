@@ -1,81 +1,10 @@
 {
   "base": "http://127.0.0.1:4348",
   "date": "2026-12-11",
-  "when": "2026-12-12T03:35:43.415Z",
+  "when": "2026-12-12T04:00:34.613Z",
   "look": "model",
-  "day": "model",
+  "day": "day",
   "frames": [
-    {
-      "time": "10:00",
-      "date": "2026-12-11",
-      "name": "10-00",
-      "pose": {
-        "zoom": 16.3,
-        "pitch": 70,
-        "bearing": 100.68,
-        "center": [
-          -87.46195,
-          20.19861
-        ]
-      },
-      "clock": {
-        "label": "2026-12-11 10:00",
-        "state": "model-day",
-        "sun": {
-          "azimuth": 135.31,
-          "elevation": 31.24
-        },
-        "moon": {
-          "azimuth": 120.25,
-          "elevation": 6.69,
-          "fraction": 0.0567
-        },
-        "source": "sun",
-        "light": {
-          "color": "#fff3e0",
-          "intensity": 0.3,
-          "azimuth": 135.31,
-          "elevation": 31.24
-        },
-        "meshLight": {
-          "color": "#fff3e0",
-          "intensity": 0.3,
-          "azimuth": 135.31,
-          "elevation": 31.24
-        }
-      },
-      "cost": {
-        "draws": 611,
-        "triangles": 843164,
-        "frames": 1,
-        "drawsPerFrame": 611,
-        "trianglesPerFrame": 843164
-      },
-      "sea": {
-        "frames": 48,
-        "copies": 48,
-        "draws": 48,
-        "width": 2880,
-        "height": 1800,
-        "enabled": true,
-        "sunX": 0.954,
-        "horizon": 0.965,
-        "look": "model",
-        "sunAzimuth": 135.31060708528491
-      },
-      "mesh": {
-        "visible": 55,
-        "drawn": 35,
-        "triangles": 68007,
-        "draws": 35,
-        "fetched": 46,
-        "bytes": 592652,
-        "failures": 0
-      },
-      "errors": [
-        "console Failed to load resource: the server responded with a status of 404 (Not Found)"
-      ]
-    },
     {
       "time": "12:30",
       "date": "2026-12-11",
@@ -103,29 +32,29 @@
         },
         "source": "sun",
         "light": {
-          "color": "#fff3e0",
-          "intensity": 0.3,
+          "color": "#fff7eb",
+          "intensity": 0.18,
           "azimuth": 175.57,
           "elevation": 46.63
         },
         "meshLight": {
-          "color": "#fff3e0",
-          "intensity": 0.3,
+          "color": "#fff7eb",
+          "intensity": 0.18,
           "azimuth": 175.57,
           "elevation": 46.63
         }
       },
       "cost": {
-        "draws": 544,
-        "triangles": 841862,
+        "draws": 506,
+        "triangles": 840805,
         "frames": 1,
-        "drawsPerFrame": 544,
-        "trianglesPerFrame": 841862
+        "drawsPerFrame": 506,
+        "trianglesPerFrame": 840805
       },
       "sea": {
-        "frames": 44,
-        "copies": 44,
-        "draws": 44,
+        "frames": 47,
+        "copies": 47,
+        "draws": 47,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -136,14 +65,16 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 34,
-        "triangles": 66837,
-        "draws": 34,
-        "fetched": 56,
-        "bytes": 611595,
+        "drawn": 36,
+        "triangles": 68125,
+        "draws": 36,
+        "fetched": 53,
+        "bytes": 622468,
         "failures": 0
       },
-      "errors": []
+      "errors": [
+        "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
     },
     {
       "time": "16:00",
@@ -172,29 +103,29 @@
         },
         "source": "sun",
         "light": {
-          "color": "#fff1dd",
-          "intensity": 0.305,
+          "color": "#fff1de",
+          "intensity": 0.18,
           "azimuth": 230.44,
           "elevation": 25.42
         },
         "meshLight": {
-          "color": "#fff1dd",
-          "intensity": 0.305,
+          "color": "#fff1de",
+          "intensity": 0.18,
           "azimuth": 230.44,
           "elevation": 25.42
         }
       },
       "cost": {
-        "draws": 551,
-        "triangles": 970544,
+        "draws": 557,
+        "triangles": 974920,
         "frames": 1,
-        "drawsPerFrame": 551,
-        "trianglesPerFrame": 970544
+        "drawsPerFrame": 557,
+        "trianglesPerFrame": 974920
       },
       "sea": {
-        "frames": 43,
-        "copies": 43,
-        "draws": 43,
+        "frames": 49,
+        "copies": 49,
+        "draws": 49,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -205,11 +136,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 36,
-        "triangles": 68125,
-        "draws": 36,
+        "drawn": 42,
+        "triangles": 72501,
+        "draws": 42,
         "fetched": 53,
-        "bytes": 676611,
+        "bytes": 662997,
         "failures": 0
       },
       "errors": []
@@ -218,21 +149,30 @@
   "errors": [
     "console Failed to load resource: the server responded with a status of 404 (Not Found)"
   ],
-  "landscape": {
-    "10-00": {
-      "source": "clock/10-00.jpg",
-      "bytes": 621880,
-      "md5": "edb2334360ea2282f5eebe3d8bb30369"
+  "ab": {
+    "landscape": {
+      "12-30": {
+        "source": "clock/12-30.jpg",
+        "bytes": 627087,
+        "md5": "325414434916d364e7ecd5a8edf8da0a"
+      },
+      "16-00": {
+        "source": "clock/16-00.jpg",
+        "bytes": 627149,
+        "md5": "407a87eb9993e7be425c7e1e1747ad1f"
+      }
     },
-    "12-30": {
-      "source": "clock/12-30.jpg",
-      "bytes": 627087,
-      "md5": "325414434916d364e7ecd5a8edf8da0a"
-    },
-    "16-00": {
-      "source": "clock/16-00.jpg",
-      "bytes": 627149,
-      "md5": "407a87eb9993e7be425c7e1e1747ad1f"
+    "night": {
+      "12-30": {
+        "source": "clock/model-day/12-30-night.jpg",
+        "bytes": 585251,
+        "md5": "c5e9f0ade81dfee2b4c96212ea6e5406"
+      },
+      "16-00": {
+        "source": "clock/model-day/16-00-night.jpg",
+        "bytes": 587338,
+        "md5": "c0c3aeb7e2756116113cf71b403a9395"
+      }
     }
   }
 }

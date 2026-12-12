@@ -1,128 +1,64 @@
 {
-  "10:00": {
-    "state": "model-day",
-    "earth": "#1a2020",
-    "landcover": {
-      "opacity": 0.55,
-      "min": 0.04,
-      "max": 0.26,
-      "contrast": 0.22,
-      "saturation": -0.45
-    },
-    "vegetation": {
-      "dark": "#14261c",
-      "mid": "#1a2f22",
-      "park": "#21382a",
-      "opacity": 0.9
-    },
-    "canopy": {
-      "opacity": 0.6,
-      "min": 0,
-      "max": 0.15,
-      "contrast": 0.3
-    },
-    "road": "#eadfc7",
-    "walls": [
-      "#f3ecdd",
-      "#e9e1d0",
-      "#dcd2bf",
-      "#cbc0aa",
-      "#b5a98f"
-    ],
-    "light": {
-      "color": "#fff3e0",
-      "intensity": 0.3
-    },
-    "sea": {
-      "deep": [
-        0.003,
-        0.008,
-        0.01
-      ],
-      "far": [
-        0.025,
-        0.055,
-        0.065
-      ],
-      "warm": [
-        1,
-        0.7,
-        0.42
-      ],
-      "edge": [
-        0.88,
-        0.85,
-        0.76
-      ],
-      "pathGain": 0.55,
-      "horizonGain": 1,
-      "greenInvert": 0,
-      "waterLo": 0.005,
-      "waterHi": 0.022,
-      "greenLo": 0.02,
-      "greenHi": 0.06
-    },
-    "labels": {
-      "text": "#f6e8d2",
-      "halo": "#0a0f12",
-      "roadText": "#e8cfa8",
-      "roadHalo": "#0a0f12"
-    }
-  },
   "12:30": {
     "state": "model-day",
-    "earth": "#1a2020",
+    "earth": "#2a3130",
     "landcover": {
-      "opacity": 0.55,
-      "min": 0.04,
-      "max": 0.26,
-      "contrast": 0.22,
-      "saturation": -0.45
+      "opacity": 0.72,
+      "min": 0.08,
+      "max": 0.34,
+      "contrast": 0.2,
+      "saturation": -0.4
     },
     "vegetation": {
-      "dark": "#14261c",
-      "mid": "#1a2f22",
-      "park": "#21382a",
-      "opacity": 0.9
+      "dark": "#1d3327",
+      "mid": "#284634",
+      "park": "#34553f",
+      "opacity": 0.86
     },
     "canopy": {
-      "opacity": 0.6,
+      "opacity": 0.68,
       "min": 0,
-      "max": 0.15,
+      "max": 0.18,
       "contrast": 0.3
     },
-    "road": "#eadfc7",
+    "road": "#f0e4c8",
     "walls": [
-      "#f3ecdd",
-      "#e9e1d0",
-      "#dcd2bf",
-      "#cbc0aa",
-      "#b5a98f"
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
     ],
+    "flat": "#f6ebd8",
     "light": {
-      "color": "#fff3e0",
-      "intensity": 0.3
+      "color": "#fff7eb",
+      "intensity": 0.18
+    },
+    "mesh": {
+      "skyColor": "#aec4e0",
+      "skyFill": 0.78,
+      "desat": 0.55
     },
     "sea": {
       "deep": [
-        0.003,
-        0.008,
-        0.01
+        0.02,
+        0.09,
+        0.1
       ],
       "far": [
-        0.025,
-        0.055,
-        0.065
+        0.06,
+        0.22,
+        0.24
       ],
       "warm": [
         1,
-        0.7,
-        0.42
+        0.82,
+        0.55
       ],
       "edge": [
-        0.88,
-        0.85,
-        0.76
+        0.82,
+        0.92,
+        0.9
       ],
       "pathGain": 0.55,
       "horizonGain": 1,
@@ -141,58 +77,64 @@
   },
   "16:00": {
     "state": "model-day",
-    "earth": "#1a2020",
+    "earth": "#2a3130",
     "landcover": {
-      "opacity": 0.55,
-      "min": 0.04,
-      "max": 0.26,
-      "contrast": 0.22,
-      "saturation": -0.45
+      "opacity": 0.72,
+      "min": 0.08,
+      "max": 0.34,
+      "contrast": 0.2,
+      "saturation": -0.4
     },
     "vegetation": {
-      "dark": "#14261c",
-      "mid": "#1a2f22",
-      "park": "#21382a",
-      "opacity": 0.9
+      "dark": "#1d3327",
+      "mid": "#284634",
+      "park": "#34553f",
+      "opacity": 0.86
     },
     "canopy": {
-      "opacity": 0.6,
+      "opacity": 0.68,
       "min": 0,
-      "max": 0.15,
+      "max": 0.18,
       "contrast": 0.3
     },
-    "road": "#eadfc7",
+    "road": "#f0e4c8",
     "walls": [
-      "#f3ecdb",
-      "#eae0cd",
-      "#dcd1bc",
-      "#cbbea6",
-      "#b5a78b"
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
     ],
+    "flat": "#f6ebd8",
     "light": {
-      "color": "#fff1dd",
-      "intensity": 0.30475640165485995
+      "color": "#fff1de",
+      "intensity": 0.18
+    },
+    "mesh": {
+      "skyColor": "#afc4df",
+      "skyFill": 0.7609743933805602,
+      "desat": 0.55
     },
     "sea": {
       "deep": [
-        0.003,
-        0.008,
-        0.01
+        0.02,
+        0.09,
+        0.1
       ],
       "far": [
-        0.025,
-        0.055,
-        0.065
+        0.06,
+        0.22,
+        0.24
       ],
       "warm": [
         1,
-        0.7,
-        0.42
+        0.82,
+        0.55
       ],
       "edge": [
-        0.88,
-        0.85,
-        0.76
+        0.82,
+        0.92,
+        0.9
       ],
       "pathGain": 0.55,
       "horizonGain": 1,
