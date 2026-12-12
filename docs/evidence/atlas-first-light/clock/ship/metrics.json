@@ -1,7 +1,7 @@
 {
   "base": "http://127.0.0.1:4348",
   "date": "2026-12-11",
-  "when": "2026-12-12T13:05:00.103Z",
+  "when": "2026-12-12T15:12:24.576Z",
   "pose": {
     "zoom": 16.3,
     "pitch": 70,
@@ -49,16 +49,16 @@
         }
       },
       "cost": {
-        "draws": 1080,
-        "triangles": 1682760,
+        "draws": 982,
+        "triangles": 1654097,
         "frames": 2,
-        "drawsPerFrame": 540,
-        "trianglesPerFrame": 841380
+        "drawsPerFrame": 491,
+        "trianglesPerFrame": 827049
       },
       "sea": {
-        "frames": 55,
-        "copies": 55,
-        "draws": 55,
+        "frames": 56,
+        "copies": 56,
+        "draws": 56,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -69,11 +69,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 34,
-        "triangles": 66837,
-        "draws": 34,
-        "fetched": 51,
-        "bytes": 585608,
+        "drawn": 36,
+        "triangles": 68125,
+        "draws": 36,
+        "fetched": 47,
+        "bytes": 622468,
         "failures": 0
       },
       "errors": [
@@ -121,16 +121,16 @@
         }
       },
       "cost": {
-        "draws": 341,
-        "triangles": 671935,
+        "draws": 416,
+        "triangles": 825221,
         "frames": 1,
-        "drawsPerFrame": 341,
-        "trianglesPerFrame": 671935
+        "drawsPerFrame": 416,
+        "trianglesPerFrame": 825221
       },
       "sea": {
-        "frames": 51,
-        "copies": 51,
-        "draws": 51,
+        "frames": 47,
+        "copies": 47,
+        "draws": 47,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -141,11 +141,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 30,
-        "triangles": 66524,
-        "draws": 30,
-        "fetched": 47,
-        "bytes": 604254,
+        "drawn": 36,
+        "triangles": 68125,
+        "draws": 36,
+        "fetched": 45,
+        "bytes": 603527,
         "failures": 0
       },
       "errors": []
@@ -191,16 +191,16 @@
         }
       },
       "cost": {
-        "draws": 612,
-        "triangles": 843282,
+        "draws": 390,
+        "triangles": 784225,
         "frames": 1,
-        "drawsPerFrame": 612,
-        "trianglesPerFrame": 843282
+        "drawsPerFrame": 390,
+        "trianglesPerFrame": 784225
       },
       "sea": {
-        "frames": 44,
-        "copies": 44,
-        "draws": 44,
+        "frames": 39,
+        "copies": 39,
+        "draws": 39,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -211,11 +211,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 36,
-        "triangles": 68125,
-        "draws": 36,
-        "fetched": 53,
-        "bytes": 603214,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 45,
+        "bytes": 603225,
         "failures": 0
       },
       "errors": []
@@ -261,16 +261,16 @@
         }
       },
       "cost": {
-        "draws": 546,
-        "triangles": 843150,
-        "frames": 1,
-        "drawsPerFrame": 546,
-        "trianglesPerFrame": 843150
+        "draws": 990,
+        "triangles": 1672226,
+        "frames": 2,
+        "drawsPerFrame": 495,
+        "trianglesPerFrame": 836113
       },
       "sea": {
-        "frames": 57,
-        "copies": 57,
-        "draws": 57,
+        "frames": 50,
+        "copies": 50,
+        "draws": 50,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -281,11 +281,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 36,
-        "triangles": 68125,
-        "draws": 36,
+        "drawn": 31,
+        "triangles": 66741,
+        "draws": 31,
         "fetched": 47,
-        "bytes": 622468,
+        "bytes": 594560,
         "failures": 0
       },
       "errors": []
@@ -331,16 +331,16 @@
         }
       },
       "cost": {
-        "draws": 551,
-        "triangles": 970544,
-        "frames": 1,
-        "drawsPerFrame": 551,
-        "trianglesPerFrame": 970544
+        "draws": 1096,
+        "triangles": 1939487,
+        "frames": 2,
+        "drawsPerFrame": 548,
+        "trianglesPerFrame": 969744
       },
       "sea": {
-        "frames": 47,
-        "copies": 47,
-        "draws": 47,
+        "frames": 53,
+        "copies": 53,
+        "draws": 53,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -351,11 +351,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 42,
-        "triangles": 72501,
-        "draws": 42,
-        "fetched": 53,
-        "bytes": 661970,
+        "drawn": 36,
+        "triangles": 68125,
+        "draws": 36,
+        "fetched": 52,
+        "bytes": 610722,
         "failures": 0
       },
       "errors": []
@@ -401,16 +401,16 @@
         }
       },
       "cost": {
-        "draws": 551,
-        "triangles": 970544,
-        "frames": 1,
-        "drawsPerFrame": 551,
-        "trianglesPerFrame": 970544
+        "draws": 1086,
+        "triangles": 1923102,
+        "frames": 2,
+        "drawsPerFrame": 543,
+        "trianglesPerFrame": 961551
       },
       "sea": {
-        "frames": 57,
-        "copies": 57,
-        "draws": 57,
+        "frames": 50,
+        "copies": 50,
+        "draws": 50,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -425,7 +425,7 @@
         "triangles": 68125,
         "draws": 36,
         "fetched": 47,
-        "bytes": 647141,
+        "bytes": 594560,
         "failures": 0
       },
       "errors": []
@@ -471,16 +471,16 @@
         }
       },
       "cost": {
-        "draws": 546,
-        "triangles": 843150,
+        "draws": 442,
+        "triangles": 826037,
         "frames": 1,
-        "drawsPerFrame": 546,
-        "trianglesPerFrame": 843150
+        "drawsPerFrame": 442,
+        "trianglesPerFrame": 826037
       },
       "sea": {
-        "frames": 47,
-        "copies": 47,
-        "draws": 47,
+        "frames": 51,
+        "copies": 51,
+        "draws": 51,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -494,8 +494,8 @@
         "drawn": 36,
         "triangles": 68125,
         "draws": 36,
-        "fetched": 52,
-        "bytes": 631202,
+        "fetched": 47,
+        "bytes": 604411,
         "failures": 0
       },
       "errors": []
@@ -541,16 +541,16 @@
         }
       },
       "cost": {
-        "draws": 548,
-        "triangles": 847044,
-        "frames": 1,
-        "drawsPerFrame": 548,
-        "trianglesPerFrame": 847044
+        "draws": 895,
+        "triangles": 1656860,
+        "frames": 2,
+        "drawsPerFrame": 448,
+        "trianglesPerFrame": 828430
       },
       "sea": {
-        "frames": 49,
-        "copies": 49,
-        "draws": 49,
+        "frames": 53,
+        "copies": 53,
+        "draws": 53,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -561,11 +561,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 42,
-        "triangles": 72501,
-        "draws": 42,
-        "fetched": 59,
-        "bytes": 692467,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 47,
+        "bytes": 576503,
         "failures": 0
       },
       "errors": []
@@ -611,16 +611,16 @@
         }
       },
       "cost": {
-        "draws": 1098,
-        "triangles": 1690676,
-        "frames": 2,
-        "drawsPerFrame": 549,
-        "trianglesPerFrame": 845338
+        "draws": 345,
+        "triangles": 671943,
+        "frames": 1,
+        "drawsPerFrame": 345,
+        "trianglesPerFrame": 671943
       },
       "sea": {
-        "frames": 60,
-        "copies": 60,
-        "draws": 60,
+        "frames": 48,
+        "copies": 48,
+        "draws": 48,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -631,11 +631,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 42,
-        "triangles": 72501,
-        "draws": 42,
-        "fetched": 59,
-        "bytes": 646914,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 41,
+        "bytes": 619233,
         "failures": 0
       },
       "errors": []
@@ -681,16 +681,16 @@
         }
       },
       "cost": {
-        "draws": 1098,
-        "triangles": 1690676,
+        "draws": 1076,
+        "triangles": 1668314,
         "frames": 2,
-        "drawsPerFrame": 549,
-        "trianglesPerFrame": 845338
+        "drawsPerFrame": 538,
+        "trianglesPerFrame": 834157
       },
       "sea": {
-        "frames": 54,
-        "copies": 54,
-        "draws": 54,
+        "frames": 55,
+        "copies": 55,
+        "draws": 55,
         "width": 2880,
         "height": 1800,
         "enabled": true,
@@ -701,11 +701,11 @@
       },
       "mesh": {
         "visible": 55,
-        "drawn": 42,
-        "triangles": 72501,
-        "draws": 42,
-        "fetched": 64,
-        "bytes": 646914,
+        "drawn": 36,
+        "triangles": 68125,
+        "draws": 36,
+        "fetched": 47,
+        "bytes": 576503,
         "failures": 0
       },
       "errors": []
@@ -718,11 +718,12 @@
     "file": "/home/admin/.cache/opencode-tmp/opencode/ship-23-00.jpg",
     "reference": "clock/23-00.jpg",
     "metric": "AE",
-    "value": 0,
-    "identical": true,
+    "value": 10800,
+    "identical": false,
     "md5": {
-      "captured": "18f69dad57549f0d58a3956d355ce336",
+      "captured": "ab24cdf43bf68db78080a4147bf1d86f",
       "reference": "18f69dad57549f0d58a3956d355ce336"
-    }
+    },
+    "note": "Material unchanged; the only pixel differences are two live price labels (see docs/evidence/atlas-first-light/ship/night-check/)."
   }
 }

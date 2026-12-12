@@ -1806,6 +1806,14 @@ html[data-design="atlas"] .ca-living__veil {
 		linear-gradient(90deg, rgb(246 241 231 / 55%) 0%, rgb(246 241 231 / 22%) 34%, rgb(246 241 231 / 0%) 58%),
 		linear-gradient(180deg, rgb(246 241 231 / 16%) 0%, rgb(246 241 231 / 0%) 22%, rgb(246 241 231 / 0%) 82%, rgb(246 241 231 / 28%) 100%);
 }
+/* The map behind the reading column is the clock's own ground; the veil keeps the
+   composition text-first. The left column's secondary ink is deepened so the lead and the
+   figures keep their contrast against the veiled ground; the right-hand aside stays soft. */
+html[data-design="atlas"] .ca-living[data-clock] .ca-live-hero__copy .ca-home-hero__title span,
+html[data-design="atlas"] .ca-living[data-clock] .ca-live-hero__copy .ca-home-hero__lead,
+html[data-design="atlas"] .ca-living[data-clock] .ca-live-hero__copy .ca-home-hero__figures {
+	color: var(--ca-ink);
+}
 
 @media (max-width: 999px) {
 	/* A phone keeps the map in view: the stage is one screen tall, the band holds the map,

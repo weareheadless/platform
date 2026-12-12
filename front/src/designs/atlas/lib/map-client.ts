@@ -155,6 +155,23 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 			console.warn("[atlas] model paint skipped", id, property, String(error).slice(0, 80));
 		}
 	};
+	// The reading pages' dot matrix is a fill pattern, so a fill-color alone would leave the
+	// ivory landscape dots on top of the clock's slate. Rebuild the same four tiles in the
+	// hour's colours; the pattern stays the reading pages' texture, only its palette moves.
+	// A new image name per colour, not `updateImage`: the pattern texture is cached by layer,
+	// so re-pointing the paint is what makes the new hour visible. The coast workspace has no
+	// dots image and must keep its plain classified ground.
+	const dotLook = map.hasImage("dots-land");
+	const dots = (layer: string, background: string, dot: string, size: number, radius: number) => {
+		if (!dotLook || !map.getLayer(layer)) return;
+		const image = `model-${layer}-${background.slice(1)}`;
+		if (!map.hasImage(image)) map.addImage(image, dotPattern(background, dot, size, radius));
+		map.setPaintProperty(layer, "fill-pattern", image);
+	};
+	dots("earth", clock.earth, "rgba(255,255,255,0.16)", 12, 0.9);
+	dots("water", clock.water, "rgba(255,255,255,0.16)", 8, 1.1);
+	dots("vegetation", clock.vegetation.dark, "rgba(255,255,255,0.12)", 9, 1.0);
+	dots("beach", clock.beach, "rgba(10,15,18,0.14)", 6, 0.9);
 	set("bg", "background-color", clock.bg);
 	set("earth", "fill-color", clock.earth);
 	// Ground: the classified raster is kept but graded to the hour's slate/ink. At night it is
@@ -223,7 +240,12 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 	set("roof-openings", "fill-extrusion-opacity", clock.openings.opacity);
 	set("roof-openings", "fill-extrusion-height", ["+", ["/", ["get", "t"], 100], 4.2 * clock.windows]);
 	set("roof-openings", "fill-extrusion-translate", [0, -3.5 * clock.windows]);
-	// The sun bake is only honest near its own sun; otherwise no cast shade this hour.
+	// The sun bake is only honest near its own sun; otherwise no cast shade this hour. The
+	// layer is hidden, not merely transparent, when the bake has no strength: an opacity of 0
+	// still asks the source for tiles, and the prototype archive is 2.3 MB.
+	if (map.getLayer("first-light-shade")) {
+		map.setLayoutProperty("first-light-shade", "visibility", shade > 0.02 ? "visible" : "none");
+	}
 	set("first-light-shade", "raster-opacity", shade);
 	// Labels: the map's own type flips to warm light at night; the HTML UI stays ivory.
 	const nightType = clock.night > 0.5;
@@ -515,7 +537,7 @@ function canopyPattern(background: string, size = 64): ImageData {
 	return context.getImageData(0, 0, size, size);
 }
 
-function styleFor(payload: MapPayload, phone: boolean) {
+function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) {
 	const mono = ["costa-mono"];
 	const coast = payload.variant === "coast";
 	const waterFilter = ["in", ["get", "kind"], ["literal", ["water", "ocean", "lake", "river", "stream", "strait", "bay", "lagoon"]]];
@@ -643,15 +665,19 @@ function styleFor(payload: MapPayload, phone: boolean) {
 						},
 						// The prototype's first-light shade: a window over Aldea Zama at z15-17,
 						// baked from the same heights archive by `tools/bakelight` at the map's own
-						// sun. It is a local file, not a published asset, and only this branch names it.
-						"first-light-shade": {
-							type: "raster",
-							url: "pmtiles:///atlas-first-light/baked-light.pmtiles",
-							tileSize: 256,
-							minzoom: 15,
-							maxzoom: 17,
-							attribution: "Prototype shade from the heights archive; OSM, Overture, Google Open Buildings",
-						},
+						// sun. It is a local file, not a published asset, and only this branch names
+						// it. Registered only when the clock gives it strength, so a midday or night
+						// frame never even requests its header.
+						...(firstLightShade ? {
+							"first-light-shade": {
+								type: "raster",
+								url: "pmtiles:///atlas-first-light/baked-light.pmtiles",
+								tileSize: 256,
+								minzoom: 15,
+								maxzoom: 17,
+								attribution: "Prototype shade from the heights archive; OSM, Overture, Google Open Buildings",
+							},
+						} : {}),
 						// The roads above z14: the shipped basemap's own roads layer, rebuilt with a
 						// street that OSM maps as two one-way carriageways collapsed to one
 						// centreline. Only where a pair is wide enough to read as two roads — from
@@ -819,7 +845,7 @@ function styleFor(payload: MapPayload, phone: boolean) {
 								"raster-fade-duration": 0,
 							},
 						},
-						{
+						...(firstLightShade ? [{
 							// Prototype: the same bake at first light (azimuth 110, 20 deg, shadow 2.75 h)
 							// over the Aldea Zama window only. Production would republish the archive for
 							// the whole corridor at this sun and delete the old one; the tool is unchanged
@@ -828,11 +854,14 @@ function styleFor(payload: MapPayload, phone: boolean) {
 							type: "raster",
 							source: "first-light-shade",
 							minzoom: 14.6,
+							// Hidden until the clock says the bake has strength: a midday or night
+							// frame must not fetch the 2.3 MB prototype archive for an opacity of 0.
+							layout: { visibility: "none" },
 							paint: {
 								"raster-opacity": ["interpolate", ["linear"], ["zoom"], 14.6, 0, 15.2, 1],
 								"raster-fade-duration": 0,
 							},
-						},
+						}] : []),
 					]
 				: []),
 			{ id: "water", type: "fill", source: "basemap", "source-layer": "water", filter: waterFilter, paint: { "fill-color": coast ? COAST.water : PALETTE.water } },
@@ -1748,10 +1777,19 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// The enhancement switch (`./enhance`): parsed once, and every lever reads its flag here,
 	// so a frame is baseline or enhanced by one decision rather than by three scattered ones.
 	const enhance: Enhance = parseEnhance(window.location.search);
-	// The model-material prototype is a boot-time look, like the enhancement switch: one query
-	// flag selects a different set of paints on the same map, the same sun and the same shadows.
-	// It is not a release skin; `?look=model` exists so the comparison is one camera, one build.
-	const MODEL_LOOK = new URLSearchParams(window.location.search).get("look") === "model";
+	// The model material is the shipped look. The query flag is only the A/B door: `?look=landscape`
+	// selects the old landscape paints on the same map, the same sun and the same shadows.
+	const MODEL_LOOK = new URLSearchParams(window.location.search).get("look") !== "landscape";
+	// The prototype shade is 2.3 MB and has no strength at most hours. Resolve the clock before
+	// the style is built so its source is not even registered when the bake would be invisible;
+	// that is what keeps a midday cold start from requesting its header.
+	const search = new URLSearchParams(window.location.search);
+	const landscapeDay = search.get("day") === "landscape";
+	const initialMoment = resolveMoment(window.location.search);
+	const initialCelestial = celestialLight(initialMoment.utc);
+	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: landscapeDay ? "landscape" : "model" });
+	const initialShade = MODEL_LOOK ? initialClock.shadeBase * shadeStrength(initialCelestial.sun.elevation, initialCelestial.sun.azimuth) : 0;
+	const firstLightShade = MODEL_LOOK && initialShade > 0.02;
 	let bloomLayer: any = null;
 	// The bloom's knobs are mutable so a harness can sweep a strength on one camera instead of
 	// reloading the page for each value; they are the defaults from `./enhance` until then.
@@ -1814,7 +1852,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 
 	const map = new maplibregl.Map({
 		container: mount,
-		style: styleFor(payload, payload.variant === "coast" ? band : phone),
+		style: styleFor(payload, payload.variant === "coast" ? band : phone, firstLightShade),
 		attributionControl: false,
 		// Browsing is free: the reader can drag and rotate the one map themselves.
 		dragRotate: true,
@@ -2129,7 +2167,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			map.addImage("dots-jungle", dotPattern(PALETTE.vegetation, "#8aa874", 9, 1.0));
 			map.addImage("dots-beach", dotPattern(PALETTE.beach, "#c9a86f", 6, 0.9));
 			map.setPaintProperty("earth", "fill-pattern", "dots-land");
-			map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
+			if (map.getLayer("vegetation")) map.setPaintProperty("vegetation", "fill-pattern", "dots-jungle");
 			map.setPaintProperty("water", "fill-pattern", "dots-sea");
 			map.setPaintProperty("beach", "fill-pattern", "dots-beach");
 		}
@@ -2217,14 +2255,18 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				// The clock: one real moment in Tulum, or `?t=HH:MM&date=YYYY-MM-DD` for a still.
 				// It is read at load and again on visibility/focus return, never on a timer, so a
 				// settled map stays at zero idle renders.
-				let moment = resolveMoment(window.location.search);
-				let celestial = celestialLight(moment.utc);
+				let moment = initialMoment;
+				let celestial = initialCelestial;
 				// The day key is the model material by default. `?day=landscape` swaps it for
 				// the old green day for the A/B; it does not change the night or the landscape
 				// look.
-				const landscapeDay = new URLSearchParams(window.location.search).get("day") === "landscape";
-				let clock = clockPalette(celestial.sun.elevation, { day: landscapeDay ? "landscape" : "model" });
+				let clock = initialClock;
 				const paintClock = () => {
+					// The living background is the one page surface that sits under the reading
+					// column; mark its hour so the type can keep its contrast without changing
+					// the veiled, text-first composition.
+					const living = root.closest<HTMLElement>(".ca-living");
+					if (living) living.dataset.clock = clock.night > 0.5 ? "night" : "day";
 					const shade = clock.shadeBase * shadeStrength(celestial.sun.elevation, celestial.sun.azimuth);
 					applyModelLook(map, clock, shade);
 					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer);

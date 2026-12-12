@@ -1,0 +1,439 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "date": "2026-12-11",
+  "method": {
+    "cache": "new browser context per run, CDP Network.setCacheDisabled",
+    "motion": "prefers-reduced-motion: reduce, so both looks open at the destination camera",
+    "start": "performance.now() at __atlasMap.usefulAt (handover), not Playwright wall time",
+    "bytes": "PerformanceResourceTiming encodedBodySize; total is every resource, map is pmtiles and /atlas-map/ + /atlas-first-light/",
+    "runs": 3
+  },
+  "summary": {
+    "noon-model": {
+      "runs": 3,
+      "usefulAt": 3563,
+      "styleAt": 1781,
+      "totalEncoded": 4422102,
+      "mapEncoded": 2167773,
+      "firstEncoded": 0,
+      "firstRequests": 0,
+      "layer": [
+        null,
+        null,
+        null
+      ]
+    },
+    "noon-landscape": {
+      "runs": 3,
+      "usefulAt": 3507,
+      "styleAt": 1740,
+      "totalEncoded": 4422102,
+      "mapEncoded": 2167773,
+      "firstEncoded": 0,
+      "firstRequests": 0,
+      "layer": [
+        null,
+        null,
+        null
+      ]
+    },
+    "golden-model": {
+      "runs": 3,
+      "usefulAt": 3747,
+      "styleAt": 1682,
+      "totalEncoded": 5196414,
+      "mapEncoded": 2942085,
+      "firstEncoded": 782188,
+      "firstRequests": 76,
+      "layer": [
+        {
+          "visibility": "visible",
+          "opacity": 0.6599249076656339
+        },
+        {
+          "visibility": "visible",
+          "opacity": 0.6599249076656339
+        },
+        {
+          "visibility": "visible",
+          "opacity": 0.6599249076656339
+        }
+      ]
+    },
+    "golden-landscape": {
+      "runs": 3,
+      "usefulAt": 3981,
+      "styleAt": 1872,
+      "totalEncoded": 4422102,
+      "mapEncoded": 2167773,
+      "firstEncoded": 0,
+      "firstRequests": 0,
+      "layer": [
+        null,
+        null,
+        null
+      ]
+    }
+  },
+  "deltas": {
+    "noon": {
+      "usefulMs": 56,
+      "totalBytes": 0,
+      "mapBytes": 0,
+      "firstBytes": 0
+    },
+    "golden": {
+      "usefulMs": -234,
+      "totalBytes": 774312,
+      "mapBytes": 774312,
+      "firstBytes": 782188
+    }
+  },
+  "rows": [
+    {
+      "pass": 0,
+      "case": "noon-model",
+      "look": "model",
+      "state": "day",
+      "label": "2026-12-11 12:30",
+      "styleAt": 2210,
+      "usefulAt": 4011,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 177,
+        "encoded": 4576286,
+        "transfer": 4629386
+      },
+      "errors": []
+    },
+    {
+      "pass": 0,
+      "case": "noon-landscape",
+      "look": "landscape",
+      "styleAt": 1740,
+      "usefulAt": 3833,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 0,
+      "case": "golden-model",
+      "look": "model",
+      "state": "golden",
+      "label": "2026-12-11 08:00",
+      "styleAt": 1682,
+      "usefulAt": 3921,
+      "layer": {
+        "visibility": "visible",
+        "opacity": 0.6599249076656339
+      },
+      "first": {
+        "n": 76,
+        "encoded": 782188,
+        "transfer": 804988
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 166,
+        "encoded": 2942085
+      },
+      "total": {
+        "n": 250,
+        "encoded": 5196414,
+        "transfer": 5271414
+      },
+      "errors": []
+    },
+    {
+      "pass": 0,
+      "case": "golden-landscape",
+      "look": "landscape",
+      "styleAt": 2201,
+      "usefulAt": 4646,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 1,
+      "case": "noon-model",
+      "look": "model",
+      "state": "day",
+      "label": "2026-12-11 12:30",
+      "styleAt": 1781,
+      "usefulAt": 3563,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 1,
+      "case": "noon-landscape",
+      "look": "landscape",
+      "styleAt": 1745,
+      "usefulAt": 3403,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 1,
+      "case": "golden-model",
+      "look": "model",
+      "state": "golden",
+      "label": "2026-12-11 08:00",
+      "styleAt": 1684,
+      "usefulAt": 3595,
+      "layer": {
+        "visibility": "visible",
+        "opacity": 0.6599249076656339
+      },
+      "first": {
+        "n": 74,
+        "encoded": 755658,
+        "transfer": 777858
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 166,
+        "encoded": 2923431
+      },
+      "total": {
+        "n": 250,
+        "encoded": 5177760,
+        "transfer": 5252760
+      },
+      "errors": []
+    },
+    {
+      "pass": 1,
+      "case": "golden-landscape",
+      "look": "landscape",
+      "styleAt": 1685,
+      "usefulAt": 3506,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 2,
+      "case": "noon-model",
+      "look": "model",
+      "state": "day",
+      "label": "2026-12-11 12:30",
+      "styleAt": 1519,
+      "usefulAt": 3044,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 2,
+      "case": "noon-landscape",
+      "look": "landscape",
+      "styleAt": 1565,
+      "usefulAt": 3507,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    },
+    {
+      "pass": 2,
+      "case": "golden-model",
+      "look": "model",
+      "state": "golden",
+      "label": "2026-12-11 08:00",
+      "styleAt": 1663,
+      "usefulAt": 3747,
+      "layer": {
+        "visibility": "visible",
+        "opacity": 0.6599249076656339
+      },
+      "first": {
+        "n": 79,
+        "encoded": 799534,
+        "transfer": 823234
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 166,
+        "encoded": 2952390
+      },
+      "total": {
+        "n": 250,
+        "encoded": 5206719,
+        "transfer": 5281719
+      },
+      "errors": []
+    },
+    {
+      "pass": 2,
+      "case": "golden-landscape",
+      "look": "landscape",
+      "styleAt": 1872,
+      "usefulAt": 3981,
+      "layer": null,
+      "first": {
+        "n": 0,
+        "encoded": 0,
+        "transfer": 0
+      },
+      "shipped": {
+        "n": 1,
+        "encoded": 16384
+      },
+      "map": {
+        "n": 92,
+        "encoded": 2167773
+      },
+      "total": {
+        "n": 176,
+        "encoded": 4422102,
+        "transfer": 4474902
+      },
+      "errors": []
+    }
+  ]
+}

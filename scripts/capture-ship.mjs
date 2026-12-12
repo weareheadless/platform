@@ -6,7 +6,8 @@
  *   xvfb-run -a node scripts/capture-ship.mjs [base] [date]
  *
  * Same pose as the clock evidence: z16.3, pitch 70, bearing 100.68, map 1440x900, UI hidden,
- * 2x SS + grain. Draws/triangles are counted over one settled repaint.
+ * 2x SS + grain. Draws/triangles are counted over one settled repaint. The eight ship stills
+ * use the default URL (no look query); the A/B adds `?day=landscape` only.
  */
 import { createRequire } from "node:module";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -59,7 +60,7 @@ const metrics = { base, date, when: new Date().toISOString(), pose: { zoom: 16.3
 
 async function open(time, day = "model") {
 	const suffix = day === "landscape" ? "&day=landscape" : "";
-	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&look=model&enhance=ss,grain&t=${time}&date=${date}${suffix}`, {
+	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&enhance=ss,grain&t=${time}&date=${date}${suffix}`, {
 		waitUntil: "domcontentloaded",
 		timeout: 180000,
 	});
@@ -134,6 +135,7 @@ const nightCheck = {
 		captured: createHash("md5").update(readFileSync(nightFile)).digest("hex"),
 		reference: createHash("md5").update(readFileSync(reference)).digest("hex"),
 	},
+	note: "Material unchanged; the only pixel differences are live price labels (see docs/evidence/atlas-first-light/ship/night-check/).",
 };
 metrics.nightCheck = nightCheck;
 metrics.errors = [...new Set(metrics.frames.flatMap((f) => f.errors))].slice(0, 10);
