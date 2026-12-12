@@ -231,7 +231,7 @@ const SUNNY_DAY = {
 	flat: "#e9e2d2",
 	light: { color: "#fff6ea", intensity: 0.20 },
 	mesh: { skyColor: "#aec4e0", skyFill: 0.78, desat: 0.42 },
-	sea: { deep: [0.10, 0.55, 0.60], far: [0.28, 0.78, 0.80], warm: [1.0, 0.82, 0.55], edge: [0.80, 0.90, 0.88], pathGain: 0.5, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
+	sea: { deep: [0.231, 0.722, 0.757], far: [0.231, 0.722, 0.757], warm: [1.0, 0.82, 0.55], edge: [0.80, 0.90, 0.88], pathGain: 0.45, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
 	openings: { color: "#5b564d", door: "#46423b", opacity: 1 },
 	labels: { text: "#141413", halo: "#f6f1e7", roadText: "#141413", roadHalo: "#f6f1e7" },
 	emissive: 0,
@@ -256,7 +256,7 @@ const SUNNY_GOLDEN = {
 	shallow: "#7fc8bc",
 	road: "#c0b09a",
 	light: { color: "#ffe2c4", intensity: 0.26 },
-	sea: { ...SUNNY_DAY.sea, deep: [0.06, 0.30, 0.33], far: [0.16, 0.52, 0.54], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
+	sea: { ...SUNNY_DAY.sea, deep: [0.225, 0.705, 0.741], far: [0.225, 0.705, 0.741], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
 	labels: { text: "#6a6258", halo: "#8a8274", roadText: "#6a6258", roadHalo: "#8a8274" },
 };
 
