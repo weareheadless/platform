@@ -1,0 +1,943 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "date": "2026-12-12",
+  "when": "2026-12-12T17:58:51.135Z",
+  "center": [
+    -87.4619,
+    20.1986
+  ],
+  "times": [
+    "10:00",
+    "12:30",
+    "16:00"
+  ],
+  "poses": [
+    "area",
+    "z16.3",
+    "z17.5"
+  ],
+  "frames": [
+    {
+      "time": "10:00",
+      "pose": "area",
+      "before": {
+        "frame": {
+          "n": 324000,
+          "lumaMean": 51.91,
+          "lumaP50": 46.88,
+          "lumaP95": 97.66,
+          "chromaMean": 10.12,
+          "hueMean": 122.9,
+          "under30": 25.5,
+          "under20": 19,
+          "over250": 21
+        },
+        "map": {
+          "n": 122850,
+          "lumaMean": 50.89,
+          "lumaP50": 46.92,
+          "lumaP95": 95.03,
+          "chromaMean": 13.59,
+          "hueMean": 103.2,
+          "under30": 11.5,
+          "under20": 0.4,
+          "over250": 5
+        },
+        "ground": {
+          "n": 3607,
+          "lumaMean": 38.15,
+          "lumaP50": 35.07,
+          "lumaP95": 73.51,
+          "chromaMean": 13.96,
+          "hueMean": 121.3,
+          "under30": 22.2,
+          "under20": 0.3,
+          "over250": 3.1
+        },
+        "sea": null
+      },
+      "after": {
+        "frame": {
+          "n": 324000,
+          "lumaMean": 64.66,
+          "lumaP50": 71.36,
+          "lumaP95": 97.66,
+          "chromaMean": 13.39,
+          "hueMean": 124.9,
+          "under30": 19.8,
+          "under20": 18.2,
+          "over250": 21.3
+        },
+        "map": {
+          "n": 122850,
+          "lumaMean": 71.21,
+          "lumaP50": 71.25,
+          "lumaP95": 95.77,
+          "chromaMean": 18.68,
+          "hueMean": 105.4,
+          "under30": 0.9,
+          "under20": 0.4,
+          "over250": 5.6
+        },
+        "ground": {
+          "n": 3607,
+          "lumaMean": 68.24,
+          "lumaP50": 69.15,
+          "lumaP95": 83.6,
+          "chromaMean": 23.9,
+          "hueMean": 121.5,
+          "under30": 0.3,
+          "under20": 0.2,
+          "over250": 3.8
+        },
+        "sea": null
+      },
+      "fileBefore": "area-10-00-before.jpg",
+      "fileAfter": "area-10-00-after.jpg",
+      "mask": {
+        "ground": 3607,
+        "sea": 0,
+        "bounds": [
+          420,
+          100,
+          1050,
+          880
+        ]
+      }
+    },
+    {
+      "time": "10:00",
+      "pose": "z16.3",
+      "before": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 46.01,
+          "lumaP50": 42.34,
+          "lumaP95": 75.72,
+          "chromaMean": 14.39,
+          "hueMean": 116.7,
+          "under30": 9.2,
+          "under20": 0.1,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 46.01,
+          "lumaP50": 42.34,
+          "lumaP95": 75.72,
+          "chromaMean": 14.39,
+          "hueMean": 116.7,
+          "under30": 9.2,
+          "under20": 0.1,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 8546,
+          "lumaMean": 36.33,
+          "lumaP50": 35.74,
+          "lumaP95": 47.69,
+          "chromaMean": 14.37,
+          "hueMean": 124.2,
+          "under30": 17.6,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 14674,
+          "lumaMean": 54.85,
+          "lumaP50": 55.06,
+          "lumaP95": 61.92,
+          "chromaMean": 16.91,
+          "hueMean": 202.7,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 32.2
+        }
+      },
+      "after": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 70.33,
+          "lumaP50": 70.89,
+          "lumaP95": 88.32,
+          "chromaMean": 21.49,
+          "hueMean": 120.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 70.33,
+          "lumaP50": 70.89,
+          "lumaP95": 88.32,
+          "chromaMean": 21.49,
+          "hueMean": 120.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 8546,
+          "lumaMean": 68.71,
+          "lumaP50": 70.03,
+          "lumaP95": 79.85,
+          "chromaMean": 25.27,
+          "hueMean": 123.8,
+          "under30": 0,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 14674,
+          "lumaMean": 75.78,
+          "lumaP50": 75.19,
+          "lumaP95": 82.78,
+          "chromaMean": 29.22,
+          "hueMean": 193.1,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 83.5
+        }
+      },
+      "fileBefore": "z16.3-10-00-before.jpg",
+      "fileAfter": "z16.3-10-00-after.jpg",
+      "mask": {
+        "ground": 8546,
+        "sea": 14674,
+        "bounds": [
+          0,
+          0,
+          1440,
+          833
+        ]
+      },
+      "seaMask": "before-frame turquoise (H 170-230, C>=12, top 30%)"
+    },
+    {
+      "time": "10:00",
+      "pose": "z17.5",
+      "before": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 46.91,
+          "lumaP50": 43.53,
+          "lumaP95": 76.27,
+          "chromaMean": 14.38,
+          "hueMean": 101.5,
+          "under30": 6.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 46.91,
+          "lumaP50": 43.53,
+          "lumaP95": 76.27,
+          "chromaMean": 14.38,
+          "hueMean": 101.5,
+          "under30": 6.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 9083,
+          "lumaMean": 38.44,
+          "lumaP50": 37.53,
+          "lumaP95": 52.3,
+          "chromaMean": 14.03,
+          "hueMean": 117.7,
+          "under30": 10.9,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 4551,
+          "lumaMean": 57.2,
+          "lumaP50": 57.23,
+          "lumaP95": 63.47,
+          "chromaMean": 16.74,
+          "hueMean": 199.9,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 50.1
+        }
+      },
+      "after": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 70.37,
+          "lumaP50": 70.59,
+          "lumaP95": 89.35,
+          "chromaMean": 19.78,
+          "hueMean": 105.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 70.37,
+          "lumaP50": 70.59,
+          "lumaP95": 89.35,
+          "chromaMean": 19.78,
+          "hueMean": 105.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 9083,
+          "lumaMean": 70.32,
+          "lumaP50": 71.45,
+          "lumaP95": 80.39,
+          "chromaMean": 24.2,
+          "hueMean": 118,
+          "under30": 0,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 4551,
+          "lumaMean": 75.49,
+          "lumaP50": 75.52,
+          "lumaP95": 79.42,
+          "chromaMean": 30.82,
+          "hueMean": 195.9,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 95.7
+        }
+      },
+      "fileBefore": "z17.5-10-00-before.jpg",
+      "fileAfter": "z17.5-10-00-after.jpg",
+      "mask": {
+        "ground": 9083,
+        "sea": 4551,
+        "bounds": [
+          0,
+          0,
+          1440,
+          833
+        ]
+      },
+      "seaMask": "before-frame turquoise (H 170-230, C>=12, top 30%)"
+    },
+    {
+      "time": "12:30",
+      "pose": "area",
+      "before": {
+        "frame": {
+          "n": 324000,
+          "lumaMean": 51.86,
+          "lumaP50": 46.73,
+          "lumaP95": 97.66,
+          "chromaMean": 10.11,
+          "hueMean": 123,
+          "under30": 25.5,
+          "under20": 19,
+          "over250": 21
+        },
+        "map": {
+          "n": 122850,
+          "lumaMean": 50.89,
+          "lumaP50": 46.92,
+          "lumaP95": 95.03,
+          "chromaMean": 13.59,
+          "hueMean": 103.2,
+          "under30": 11.5,
+          "under20": 0.4,
+          "over250": 5
+        },
+        "ground": {
+          "n": 3607,
+          "lumaMean": 38.15,
+          "lumaP50": 35.07,
+          "lumaP95": 73.51,
+          "chromaMean": 13.96,
+          "hueMean": 121.3,
+          "under30": 22.2,
+          "under20": 0.3,
+          "over250": 3.1
+        },
+        "sea": null
+      },
+      "after": {
+        "frame": {
+          "n": 324000,
+          "lumaMean": 64.94,
+          "lumaP50": 71.78,
+          "lumaP95": 97.66,
+          "chromaMean": 13.42,
+          "hueMean": 124.7,
+          "under30": 19.8,
+          "under20": 18.2,
+          "over250": 21.4
+        },
+        "map": {
+          "n": 122850,
+          "lumaMean": 71.81,
+          "lumaP50": 71.8,
+          "lumaP95": 95.91,
+          "chromaMean": 18.76,
+          "hueMean": 105.2,
+          "under30": 0.9,
+          "under20": 0.4,
+          "over250": 5.8
+        },
+        "ground": {
+          "n": 3607,
+          "lumaMean": 68.47,
+          "lumaP50": 69.37,
+          "lumaP95": 84.41,
+          "chromaMean": 23.99,
+          "hueMean": 121.4,
+          "under30": 0.3,
+          "under20": 0.2,
+          "over250": 3.8
+        },
+        "sea": null
+      },
+      "fileBefore": "area-12-30-before.jpg",
+      "fileAfter": "area-12-30-after.jpg",
+      "mask": {
+        "ground": 3607,
+        "sea": 0,
+        "bounds": [
+          420,
+          100,
+          1050,
+          880
+        ]
+      }
+    },
+    {
+      "time": "12:30",
+      "pose": "z16.3",
+      "before": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 46.01,
+          "lumaP50": 42.34,
+          "lumaP95": 75.72,
+          "chromaMean": 14.39,
+          "hueMean": 116.7,
+          "under30": 9.2,
+          "under20": 0.1,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 46.01,
+          "lumaP50": 42.34,
+          "lumaP95": 75.72,
+          "chromaMean": 14.39,
+          "hueMean": 116.7,
+          "under30": 9.2,
+          "under20": 0.1,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 8546,
+          "lumaMean": 36.33,
+          "lumaP50": 35.74,
+          "lumaP95": 47.69,
+          "chromaMean": 14.37,
+          "hueMean": 124.2,
+          "under30": 17.6,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 14674,
+          "lumaMean": 54.85,
+          "lumaP50": 55.06,
+          "lumaP95": 61.92,
+          "chromaMean": 16.91,
+          "hueMean": 202.7,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 32.2
+        }
+      },
+      "after": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 71.15,
+          "lumaP50": 71.61,
+          "lumaP95": 91.3,
+          "chromaMean": 21.75,
+          "hueMean": 120.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.2
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 71.15,
+          "lumaP50": 71.61,
+          "lumaP95": 91.3,
+          "chromaMean": 21.75,
+          "hueMean": 120.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.2
+        },
+        "ground": {
+          "n": 8546,
+          "lumaMean": 69,
+          "lumaP50": 70.36,
+          "lumaP95": 80.11,
+          "chromaMean": 25.39,
+          "hueMean": 123.7,
+          "under30": 0,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 14674,
+          "lumaMean": 75.47,
+          "lumaP50": 75.09,
+          "lumaP95": 82.4,
+          "chromaMean": 30.07,
+          "hueMean": 196.1,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 88.9
+        }
+      },
+      "fileBefore": "z16.3-12-30-before.jpg",
+      "fileAfter": "z16.3-12-30-after.jpg",
+      "mask": {
+        "ground": 8546,
+        "sea": 14674,
+        "bounds": [
+          0,
+          0,
+          1440,
+          833
+        ]
+      },
+      "seaMask": "before-frame turquoise (H 170-230, C>=12, top 30%)"
+    },
+    {
+      "time": "12:30",
+      "pose": "z17.5",
+      "before": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 46.91,
+          "lumaP50": 43.53,
+          "lumaP95": 76.27,
+          "chromaMean": 14.38,
+          "hueMean": 101.5,
+          "under30": 6.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 46.91,
+          "lumaP50": 43.53,
+          "lumaP95": 76.27,
+          "chromaMean": 14.38,
+          "hueMean": 101.5,
+          "under30": 6.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 9083,
+          "lumaMean": 38.44,
+          "lumaP50": 37.53,
+          "lumaP95": 52.3,
+          "chromaMean": 14.03,
+          "hueMean": 117.7,
+          "under30": 10.9,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 4551,
+          "lumaMean": 57.2,
+          "lumaP50": 57.23,
+          "lumaP95": 63.47,
+          "chromaMean": 16.74,
+          "hueMean": 199.9,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 50.1
+        }
+      },
+      "after": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 71.62,
+          "lumaP50": 71.8,
+          "lumaP95": 92.28,
+          "chromaMean": 20.02,
+          "hueMean": 105.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.3
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 71.62,
+          "lumaP50": 71.8,
+          "lumaP95": 92.28,
+          "chromaMean": 20.02,
+          "hueMean": 105.4,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0.3
+        },
+        "ground": {
+          "n": 9083,
+          "lumaMean": 70.74,
+          "lumaP50": 71.83,
+          "lumaP95": 80.91,
+          "chromaMean": 24.34,
+          "hueMean": 117.9,
+          "under30": 0,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 4551,
+          "lumaMean": 75.47,
+          "lumaP50": 75.52,
+          "lumaP95": 79.42,
+          "chromaMean": 30.94,
+          "hueMean": 196.2,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 95.3
+        }
+      },
+      "fileBefore": "z17.5-12-30-before.jpg",
+      "fileAfter": "z17.5-12-30-after.jpg",
+      "mask": {
+        "ground": 9083,
+        "sea": 4551,
+        "bounds": [
+          0,
+          0,
+          1440,
+          833
+        ]
+      },
+      "seaMask": "before-frame turquoise (H 170-230, C>=12, top 30%)"
+    },
+    {
+      "time": "16:00",
+      "pose": "area",
+      "before": {
+        "frame": {
+          "n": 324000,
+          "lumaMean": 51.91,
+          "lumaP50": 46.88,
+          "lumaP95": 97.66,
+          "chromaMean": 10.12,
+          "hueMean": 122.9,
+          "under30": 25.5,
+          "under20": 19,
+          "over250": 21
+        },
+        "map": {
+          "n": 122850,
+          "lumaMean": 50.89,
+          "lumaP50": 46.92,
+          "lumaP95": 95.03,
+          "chromaMean": 13.59,
+          "hueMean": 103.2,
+          "under30": 11.5,
+          "under20": 0.4,
+          "over250": 5
+        },
+        "ground": {
+          "n": 3607,
+          "lumaMean": 38.15,
+          "lumaP50": 35.07,
+          "lumaP95": 73.51,
+          "chromaMean": 13.96,
+          "hueMean": 121.3,
+          "under30": 22.2,
+          "under20": 0.3,
+          "over250": 3.1
+        },
+        "sea": null
+      },
+      "after": {
+        "frame": {
+          "n": 324000,
+          "lumaMean": 64.21,
+          "lumaP50": 70.83,
+          "lumaP95": 97.66,
+          "chromaMean": 13.46,
+          "hueMean": 124.5,
+          "under30": 19.8,
+          "under20": 18.2,
+          "over250": 21.2
+        },
+        "map": {
+          "n": 122850,
+          "lumaMean": 70.53,
+          "lumaP50": 70.81,
+          "lumaP95": 95.72,
+          "chromaMean": 18.83,
+          "hueMean": 104.8,
+          "under30": 0.9,
+          "under20": 0.3,
+          "over250": 5.6
+        },
+        "ground": {
+          "n": 3607,
+          "lumaMean": 68.44,
+          "lumaP50": 69.37,
+          "lumaP95": 83.8,
+          "chromaMean": 23.99,
+          "hueMean": 121.3,
+          "under30": 0.3,
+          "under20": 0.2,
+          "over250": 3.8
+        },
+        "sea": null
+      },
+      "fileBefore": "area-16-00-before.jpg",
+      "fileAfter": "area-16-00-after.jpg",
+      "mask": {
+        "ground": 3607,
+        "sea": 0,
+        "bounds": [
+          420,
+          100,
+          1050,
+          880
+        ]
+      }
+    },
+    {
+      "time": "16:00",
+      "pose": "z16.3",
+      "before": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 46.01,
+          "lumaP50": 42.34,
+          "lumaP95": 75.72,
+          "chromaMean": 14.39,
+          "hueMean": 116.7,
+          "under30": 9.2,
+          "under20": 0.1,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 46.01,
+          "lumaP50": 42.34,
+          "lumaP95": 75.72,
+          "chromaMean": 14.39,
+          "hueMean": 116.7,
+          "under30": 9.2,
+          "under20": 0.1,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 8546,
+          "lumaMean": 36.33,
+          "lumaP50": 35.74,
+          "lumaP95": 47.69,
+          "chromaMean": 14.37,
+          "hueMean": 124.2,
+          "under30": 17.6,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 14674,
+          "lumaMean": 54.85,
+          "lumaP50": 55.06,
+          "lumaP95": 61.92,
+          "chromaMean": 16.91,
+          "hueMean": 202.7,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 32.2
+        }
+      },
+      "after": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 71.26,
+          "lumaP50": 71.7,
+          "lumaP95": 86.88,
+          "chromaMean": 22.22,
+          "hueMean": 119.9,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 71.26,
+          "lumaP50": 71.7,
+          "lumaP95": 86.88,
+          "chromaMean": 22.22,
+          "hueMean": 119.9,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0
+        },
+        "ground": {
+          "n": 8546,
+          "lumaMean": 68.96,
+          "lumaP50": 70.36,
+          "lumaP95": 80.25,
+          "chromaMean": 25.43,
+          "hueMean": 123.6,
+          "under30": 0,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 14674,
+          "lumaMean": 73.35,
+          "lumaP50": 72.8,
+          "lumaP95": 81.14,
+          "chromaMean": 29.29,
+          "hueMean": 196.4,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 93.8
+        }
+      },
+      "fileBefore": "z16.3-16-00-before.jpg",
+      "fileAfter": "z16.3-16-00-after.jpg",
+      "mask": {
+        "ground": 8546,
+        "sea": 14674,
+        "bounds": [
+          0,
+          0,
+          1440,
+          833
+        ]
+      },
+      "seaMask": "before-frame turquoise (H 170-230, C>=12, top 30%)"
+    },
+    {
+      "time": "16:00",
+      "pose": "z17.5",
+      "before": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 46.91,
+          "lumaP50": 43.53,
+          "lumaP95": 76.27,
+          "chromaMean": 14.38,
+          "hueMean": 101.5,
+          "under30": 6.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 46.91,
+          "lumaP50": 43.53,
+          "lumaP95": 76.27,
+          "chromaMean": 14.38,
+          "hueMean": 101.5,
+          "under30": 6.1,
+          "under20": 0,
+          "over250": 0.1
+        },
+        "ground": {
+          "n": 9085,
+          "lumaMean": 38.44,
+          "lumaP50": 37.53,
+          "lumaP95": 52.3,
+          "chromaMean": 14.03,
+          "hueMean": 117.7,
+          "under30": 10.9,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 4551,
+          "lumaMean": 57.2,
+          "lumaP50": 57.23,
+          "lumaP95": 63.47,
+          "chromaMean": 16.74,
+          "hueMean": 199.9,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 50.1
+        }
+      },
+      "after": {
+        "frame": {
+          "n": 300240,
+          "lumaMean": 72.08,
+          "lumaP50": 72.38,
+          "lumaP95": 87.61,
+          "chromaMean": 20.77,
+          "hueMean": 104.7,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0
+        },
+        "map": {
+          "n": 300240,
+          "lumaMean": 72.08,
+          "lumaP50": 72.38,
+          "lumaP95": 87.61,
+          "chromaMean": 20.77,
+          "hueMean": 104.7,
+          "under30": 0.1,
+          "under20": 0,
+          "over250": 0
+        },
+        "ground": {
+          "n": 9085,
+          "lumaMean": 70.69,
+          "lumaP50": 71.88,
+          "lumaP95": 80.85,
+          "chromaMean": 24.42,
+          "hueMean": 117.6,
+          "under30": 0,
+          "under20": 0,
+          "over250": 0
+        },
+        "sea": {
+          "n": 4551,
+          "lumaMean": 73.24,
+          "lumaP50": 73.2,
+          "lumaP95": 77.18,
+          "chromaMean": 29.88,
+          "hueMean": 196.5,
+          "under30": 0,
+          "under20": 0,
+          "turquoise": 94.6
+        }
+      },
+      "fileBefore": "z17.5-16-00-before.jpg",
+      "fileAfter": "z17.5-16-00-after.jpg",
+      "mask": {
+        "ground": 9085,
+        "sea": 4551,
+        "bounds": [
+          0,
+          0,
+          1440,
+          833
+        ]
+      },
+      "seaMask": "before-frame turquoise (H 170-230, C>=12, top 30%)"
+    }
+  ],
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "seaMethod": "Sea mask from the before frame's turquoise pixels in the top 30% (LCh H 170-230, C>=12, L 25-90); the same pixels are sampled in the after frame. The map query cannot see the z16.3 sea because it is a screen pass over the background."
+}

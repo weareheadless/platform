@@ -1,0 +1,92 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "tag": "after",
+  "when": "2026-12-12T19:55:10.516Z",
+  "method": "fully settled tiles; warm-night paint measured, then the same layers set back to the delivered night's paint values on the same page and tiles",
+  "pose": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+  },
+  "clock": {
+    "label": "2026-12-12 23:00",
+    "state": "night",
+    "sun": {
+      "azimuth": 258.32,
+      "elevation": -65.72
+    },
+    "moon": {
+      "azimuth": 255.06,
+      "elevation": -20.97,
+      "fraction": 0.1408
+    },
+    "source": "ambient",
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.32,
+      "azimuth": 0,
+      "elevation": 72
+    },
+    "meshLight": {
+      "color": "#fff4e4",
+      "intensity": 0.34,
+      "azimuth": 0,
+      "elevation": 72
+    }
+  },
+  "settled": {
+    "loaded": false,
+    "tiles": false,
+    "zoom": 16.3
+  },
+  "warm": [
+    {
+      "draws": 571,
+      "triangles": 849786,
+      "frames": 1,
+      "drawsPerFrame": 571,
+      "trianglesPerFrame": 849786
+    },
+    {
+      "draws": 571,
+      "triangles": 849786,
+      "frames": 1,
+      "drawsPerFrame": 571,
+      "trianglesPerFrame": 849786
+    },
+    {
+      "draws": 1142,
+      "triangles": 1699572,
+      "frames": 2,
+      "drawsPerFrame": 571,
+      "trianglesPerFrame": 849786
+    }
+  ],
+  "oldPaint": [
+    {
+      "draws": 571,
+      "triangles": 849786,
+      "frames": 1,
+      "drawsPerFrame": 571,
+      "trianglesPerFrame": 849786
+    },
+    {
+      "draws": 571,
+      "triangles": 849786,
+      "frames": 1,
+      "drawsPerFrame": 571,
+      "trianglesPerFrame": 849786
+    },
+    {
+      "draws": 571,
+      "triangles": 849786,
+      "frames": 1,
+      "drawsPerFrame": 571,
+      "trianglesPerFrame": 849786
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+ok   path: every home is reached exactly, the ends are clamped
+ok   path: one tangent and one heading through every home (worst 0.172°), no jumps along it
+ok   framing: wide and open between homes, close and steep at each one
+ok   tour: nearest-neighbour seed then 2-opt, 6.50 km vs the list's 17.89 km, worst turn 115.9°
+ok   heading: a new side at every home (least 10.0°), looking down the leg mid-way (0.00° off)
+ok   flight: one arc and one pin to row 7, 1.06× the direct 251 m, 66° arrival turn
+ok   rise: the pin starts from nothing, overshoots and stands at exactly its size
+ok   pins: three at most, and the next arrives before the last leaves
+ok   scroll: 3.20 s per home at a normal rate, 70 s for a 22-home hood
+ok   jump: 11.90 s for eight homes at 0.7 homes/s, no cut
+ok   smoothstep and clamping: the journey cannot leave its own path
+
+3675 journey assertions passed (the original 22 check groups kept, plus the geographic tour, the direct flight and the heading)

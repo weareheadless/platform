@@ -41,48 +41,53 @@ function mixHexArray(a, b, t) {
 
 const NIGHT = {
 	name: "night",
-	sky: { skyColor: "#0d1a2c", horizonColor: "#1a2436", fogColor: "#2a2226", skyHorizonBlend: 0.55, horizonFogBlend: 0.8, atmosphereBlend: 0.35 },
-	bg: "#060b0e",
-	earth: "#0a1114",
-	landcover: { opacity: 0.30, min: 0.02, max: 0.18, contrast: 0.26, saturation: -0.72 },
-	vegetation: { dark: "#08140f", mid: "#0b1913", park: "#0e1d16", opacity: 0.92 },
-	canopy: { opacity: 0.55, min: 0.0, max: 0.12, contrast: 0.32 },
+	sky: { skyColor: "#2a2148", horizonColor: "#7a422c", fogColor: "#4a2e28", skyHorizonBlend: 0.55, horizonFogBlend: 0.8, atmosphereBlend: 0.35 },
+	bg: "#120e16",
+	earth: "#52351f",
+	land: "#52351f",
+	landcover: { opacity: 0.35, min: 0.08, max: 0.24, contrast: 0.2, saturation: -0.7 },
+	vegetation: { dark: "#5f3f22", mid: "#704a28", park: "#805630", opacity: 0.65 },
+	canopy: { opacity: 0.35, min: 0.0, max: 0.13, contrast: 0.3 },
 	beach: "#c9c2b2",
-	water: "#020b12",
+	water: "#071018",
 	shallow: "#0e2028",
 	sand: "#c9c2b2",
 	surf: "#b9c6ca",
 	coast: "#5d7480",
-	casing: "#070d10",
-	road: "#f0d9b0",
-	walk: "#f8e8c8",
-	walkEdge: "#6a5f50",
+	casing: "#8a4a22",
+	road: "#ffd08a",
+	walk: "#ffd9a0",
+	walkEdge: "#8a5a2a",
 	walls: ["#fbf6ec", "#f6eedf", "#ede2cd", "#dbcdb6", "#c6b79e"],
 	flat: "#f6ebd8",
 	light: { color: "#fff4e4", intensity: 0.32 },
 	mesh: { skyColor: "#aebfd6", skyFill: 0.38, desat: 0.2 },
 	sea: { deep: [0.0002, 0.0004, 0.0007], far: [0.002, 0.005, 0.009], warm: [0.72, 0.80, 0.96], edge: [0.62, 0.55, 0.45], pathGain: 0.28, horizonGain: 1.0, greenInvert: 1, waterLo: 0.012, waterHi: 0.040, greenLo: 0.055, greenHi: 0.075 },
-	openings: { color: "#ffe0a8", door: "#e0a060", opacity: 1 },
+	openings: { color: "#ffd27a", door: "#e08a3c", opacity: 1 },
 	labels: { text: "#f6e8d2", halo: "#0a0f12", roadText: "#e8cfa8", roadHalo: "#0a0f12" },
 	emissive: 1,
-	emissiveColor: "#fff0d6",
+	emissiveColor: "#ffcf8a",
 	shadeBase: 0.82,
 };
 
 const DUSK = {
 	...NIGHT,
 	name: "dusk",
-	sky: { skyColor: "#415270", horizonColor: "#d5764a", fogColor: "#6e5b5d", skyHorizonBlend: 0.55, horizonFogBlend: 0.8, atmosphereBlend: 0.4 },
-	bg: "#0b1218",
-	earth: "#10181b",
-	landcover: { opacity: 0.55, min: 0.04, max: 0.30, contrast: 0.22, saturation: -0.25 },
-	vegetation: { dark: "#1f3528", mid: "#2b4534", park: "#385540", opacity: 0.9 },
-	canopy: { opacity: 0.65, min: 0.0, max: 0.15, contrast: 0.32 },
-	water: "#04101a",
+	sky: { skyColor: "#4a4060", horizonColor: "#d5764a", fogColor: "#6e5b5d", skyHorizonBlend: 0.55, horizonFogBlend: 0.8, atmosphereBlend: 0.4 },
+	bg: "#161016",
+	earth: "#5a3a20",
+	land: "#5a3a20",
+	landcover: { opacity: 0.42, min: 0.08, max: 0.26, contrast: 0.2, saturation: -0.7 },
+	vegetation: { dark: "#684422", mid: "#784e28", park: "#885830", opacity: 0.7 },
+	canopy: { opacity: 0.4, min: 0.0, max: 0.14, contrast: 0.32 },
+	water: "#0a1a20",
 	shallow: "#122630",
 	surf: "#cfc6b6",
 	coast: "#7a8078",
-	road: "#c9c3b2",
+	casing: "#e0a060",
+	road: "#e8c9a0",
+	walk: "#f0d8b0",
+	walkEdge: "#7a5a3a",
 	walls: ["#f6ead5", "#ecdcbf", "#dfcba8", "#cbb58e", "#b59d77"],
 	flat: "#e6dcc8",
 	light: { color: "#ffe0c4", intensity: 0.30 },
@@ -96,14 +101,18 @@ const SUNSET = {
 	...DUSK,
 	name: "sunset",
 	sky: { skyColor: "#7f93b2", horizonColor: "#ff9f60", fogColor: "#c99277", skyHorizonBlend: 0.6, horizonFogBlend: 0.85, atmosphereBlend: 0.35 },
-	bg: "#0d151b",
-	earth: "#141c1e",
-	landcover: { opacity: 0.75, min: 0.05, max: 0.34, contrast: 0.2, saturation: -0.18 },
-	vegetation: { dark: "#263e2e", mid: "#344f3c", park: "#426049", opacity: 0.88 },
+	bg: "#171116",
+	earth: "#221916",
+	land: "#221916",
+	landcover: { opacity: 0.65, min: 0.06, max: 0.34, contrast: 0.2, saturation: -0.22 },
+	vegetation: { dark: "#2a3b2a", mid: "#3a4c34", park: "#4a5c40", opacity: 0.88 },
 	canopy: { opacity: 0.7, min: 0.0, max: 0.17, contrast: 0.3 },
-	water: "#061520",
+	water: "#0c2026",
 	shallow: "#16303a",
-	road: "#d8d0bf",
+	casing: "#c98a5a",
+	road: "#e8c9a0",
+	walk: "#f0d8b0",
+	walkEdge: "#7a5a3a",
 	walls: ["#f8ecd6", "#f0dfc0", "#e3ceab", "#d0b88f", "#b9a078"],
 	flat: "#eee2cc",
 	light: { color: "#ffd0a8", intensity: 0.32 },
@@ -117,14 +126,18 @@ const GOLDEN = {
 	...SUNSET,
 	name: "golden",
 	sky: { skyColor: "#a9c0d8", horizonColor: "#ffcf9a", fogColor: "#f5d2b0", skyHorizonBlend: 0.62, horizonFogBlend: 0.7, atmosphereBlend: 0.18 },
-	bg: "#0c1418",
-	earth: "#182123",
-	landcover: { opacity: 0.9, min: 0.06, max: 0.40, contrast: 0.18, saturation: -0.14 },
-	vegetation: { dark: "#2a4331", mid: "#3a5742", park: "#4a6550", opacity: 0.86 },
+	bg: "#17120f",
+	earth: "#2a2118",
+	land: "#2a2118",
+	landcover: { opacity: 0.8, min: 0.06, max: 0.40, contrast: 0.18, saturation: -0.1 },
+	vegetation: { dark: "#33452f", mid: "#43573a", park: "#536546", opacity: 0.86 },
 	canopy: { opacity: 0.74, min: 0.0, max: 0.18, contrast: 0.3 },
-	water: "#061724",
+	water: "#0a2228",
 	shallow: "#19323c",
-	road: "#e2d8c2",
+	casing: "#8a6a48",
+	road: "#d8c0a0",
+	walk: "#f4ecda",
+	walkEdge: "#6a5a40",
 	walls: ["#f6e9d0", "#eedcba", "#e0c9a2", "#ccb285", "#b59a6f"],
 	flat: "#eadfc9",
 	light: { color: "#ffe2c4", intensity: 0.34 },
@@ -140,6 +153,7 @@ const LANDSCAPE_DAY = {
 	sky: { skyColor: "#bed6e8", horizonColor: "#f2e6d4", fogColor: "#f4e9da", skyHorizonBlend: 0.62, horizonFogBlend: 0.6, atmosphereBlend: 0.16 },
 	bg: "#0b1418",
 	earth: "#20291f",
+	land: "#20291f",
 	landcover: { opacity: 1, min: 0.08, max: 0.46, contrast: 0.16, saturation: -0.08 },
 	vegetation: { dark: "#2f4a37", mid: "#42604a", park: "#57705a", opacity: 0.84 },
 	canopy: { opacity: 0.76, min: 0.0, max: 0.2, contrast: 0.28 },
@@ -147,7 +161,10 @@ const LANDSCAPE_DAY = {
 	shallow: "#1a4a4a",
 	surf: "#eee8d8",
 	coast: "#c8dceb",
+	casing: "#070d10",
 	road: "#e8dfc9",
+	walk: "#f8e8c8",
+	walkEdge: "#6a5f50",
 	walls: ["#f3ecdd", "#e9e1d0", "#dcd2bf", "#cbc0aa", "#b5a98f"],
 	flat: "#e9e2d2",
 	light: { color: "#fff3e0", intensity: 0.30 },
@@ -165,6 +182,7 @@ const MODEL_DAY = {
 	name: "day",
 	bg: "#1c2422",
 	earth: "#2a3130",
+	land: "#2a3130",
 	landcover: { opacity: 0.72, min: 0.08, max: 0.34, contrast: 0.2, saturation: -0.4 },
 	vegetation: { dark: "#1d3327", mid: "#284634", park: "#34553f", opacity: 0.86 },
 	canopy: { opacity: 0.68, min: 0.0, max: 0.18, contrast: 0.3 },
@@ -185,17 +203,70 @@ const MODEL_DAY = {
 	sea: { deep: [0.02, 0.09, 0.10], far: [0.06, 0.22, 0.24], warm: [1.0, 0.82, 0.55], edge: [0.82, 0.92, 0.90], pathGain: 0.55, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
 };
 
+// The default day is the pre-first-light Caribbean, not a new palette: turquoise water, warm
+// sand and salmon ground, sunlit greens and warm limestone. The clock adds only the sun's
+// warmth and its path on the sea; it may not darken, desaturate or cool this key. The values
+// are the shipped `before` style's coast palette (front fd54ebae8abd), carried into the clock.
+const SUNNY_DAY = {
+	...GOLDEN,
+	name: "day",
+	sky: { skyColor: "#cfe3e8", horizonColor: "#f2ece0", fogColor: "#f2ece0", skyHorizonBlend: 0.62, horizonFogBlend: 0.6, atmosphereBlend: 0.16 },
+	bg: "#e7efea",
+	earth: "#f4ecdd",
+	land: "#a9c69b",
+	landcover: { opacity: 1, min: 0.0, max: 1.0, contrast: 0.0, saturation: 0.0 },
+	vegetation: { dark: "#7f9c72", mid: "#a9c69b", park: "#c2d5a5", opacity: 0.55 },
+	canopy: { opacity: 0.8, min: 0.03, max: 0.30, contrast: 0.24 },
+	beach: "#f2e6c8",
+	water: "#2fb7c2",
+	shallow: "#9fe4dc",
+	sand: "#f2e6c8",
+	surf: "#eee8d8",
+	coast: "#c8dceb",
+	casing: "#6f7f78",
+	road: "#b7afa0",
+	walk: "#f4ecda",
+	walkEdge: "#12313b",
+	walls: ["#f4ead7", "#e9d6b6", "#dcc39c", "#c9a170", "#b07f52"],
+	flat: "#e9e2d2",
+	light: { color: "#fff6ea", intensity: 0.20 },
+	mesh: { skyColor: "#aec4e0", skyFill: 0.78, desat: 0.42 },
+	sea: { deep: [0.10, 0.55, 0.60], far: [0.28, 0.78, 0.80], warm: [1.0, 0.82, 0.55], edge: [0.80, 0.90, 0.88], pathGain: 0.5, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
+	openings: { color: "#5b564d", door: "#46423b", opacity: 1 },
+	labels: { text: "#141413", halo: "#f6f1e7", roadText: "#141413", roadHalo: "#f6f1e7" },
+	emissive: 0,
+};
+
 // The 16-degree golden key keeps its warm material. The shipped model starts its light ramp at
 // 0.30 there; the landscape A/B keeps the old 0.34 so its day frames still reproduce.
 const GOLDEN_16 = { ...GOLDEN, light: { ...GOLDEN.light, intensity: 0.30 } };
 
+// The sunny day does not begin at 28 degrees: Tulum at 16:00 is 25.5 degrees, and the owner's
+// acceptance is that hour. The 16-degree key therefore keeps the bright Caribbean ground and
+// sea and only warms the light; the dark golden key stays below it, at 6 degrees, for sunrise
+// and sunset. This is the clock adding warmth, not taking daylight away.
+const SUNNY_GOLDEN = {
+	...SUNNY_DAY,
+	name: "golden",
+	bg: "#6a5a4a",
+	earth: "#b8a88a",
+	land: "#9aa77e",
+	sky: { skyColor: "#b8d4e0", horizonColor: "#ffd9a8", fogColor: "#f6d6b0", skyHorizonBlend: 0.62, horizonFogBlend: 0.7, atmosphereBlend: 0.18 },
+	beach: "#f6e2c0",
+	shallow: "#7fc8bc",
+	road: "#c0b09a",
+	light: { color: "#ffe2c4", intensity: 0.26 },
+	sea: { ...SUNNY_DAY.sea, deep: [0.06, 0.30, 0.33], far: [0.16, 0.52, 0.54], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
+	labels: { text: "#6a6258", halo: "#8a8274", roadText: "#6a6258", roadHalo: "#8a8274" },
+};
+
 const keysFor = (day) => {
-	const sixteen = day === "landscape" ? GOLDEN : GOLDEN_16;
-	const dayKey = day === "landscape" ? LANDSCAPE_DAY : MODEL_DAY;
+	const sixteen = day === "sunny" ? SUNNY_GOLDEN : day === "model" ? GOLDEN_16 : GOLDEN;
+	const dayKey = day === "landscape" ? LANDSCAPE_DAY : day === "model" ? MODEL_DAY : SUNNY_DAY;
 	return [
 		{ at: -90, ...NIGHT },
-		{ at: -18, ...NIGHT },
-		{ at: -6, ...DUSK },
+		{ at: -22, ...NIGHT },
+		{ at: -12, ...DUSK },
 		{ at: 0, ...SUNSET },
 		{ at: 6, ...GOLDEN },
 		{ at: 16, ...sixteen },
@@ -203,6 +274,7 @@ const keysFor = (day) => {
 		{ at: 90, ...dayKey },
 	];
 };
+const KEYS_SUNNY = keysFor("sunny");
 const KEYS_MODEL = keysFor("model");
 const KEYS_LANDSCAPE = keysFor("landscape");
 
@@ -222,12 +294,13 @@ function mixValue(a, b, t) {
 
 /**
  * @param {number} elevation sun elevation in degrees
- * @param {{ day?: "model" | "landscape" }} [options] `day` selects the day key: the shipped
- *   model material (default) or the old landscape wash for the A/B.
+ * @param {{ day?: "sunny" | "model" | "landscape" }} [options] `day` selects the day key: the
+ *   shipped sunny Caribbean (default), the earlier slate/teal model day for reference, or the
+ *   old landscape wash for the A/B.
  * @returns the material state at that elevation
  */
 export function clockPalette(elevation, options = {}) {
-	const KEYS = options.day === "landscape" ? KEYS_LANDSCAPE : KEYS_MODEL;
+	const KEYS = options.day === "landscape" ? KEYS_LANDSCAPE : options.day === "model" ? KEYS_MODEL : KEYS_SUNNY;
 	const e = clamp(elevation, -90, 90);
 	let i = 0;
 	while (i < KEYS.length - 2 && e > KEYS[i + 1].at) i++;

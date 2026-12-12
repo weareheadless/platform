@@ -566,6 +566,9 @@ export type JourneyFlight = {
 	bow: number;
 	ms: number;
 	start: number;
+	/** The leg's accumulated clock, advanced at most a quarter second per frame. */
+	elapsed?: number;
+	clock?: number;
 };
 
 const FLIGHT_IN = 0.16;

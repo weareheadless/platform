@@ -173,7 +173,7 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 	dots("vegetation", clock.vegetation.dark, "rgba(255,255,255,0.12)", 9, 1.0);
 	dots("beach", clock.beach, "rgba(10,15,18,0.14)", 6, 0.9);
 	set("bg", "background-color", clock.bg);
-	set("earth", "fill-color", clock.earth);
+	set("earth", "fill-color", dotLook ? clock.earth : clock.land);
 	// Ground: the classified raster is kept but graded to the hour's slate/ink. At night it is
 	// held back rather than switched off, so the base still has detail under the roads.
 	for (const id of ["landcover-coarse", "landcover"]) {
@@ -215,11 +215,16 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 	set("coast", "line-color", clock.coast);
 	set("coast", "line-opacity", 0.35);
 	// Roads: the casings disappear into the hour's field; the carriageways stay thin light
-	// lines, warmer by day, cooler and dimmer at night.
-	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) set(id, "line-color", clock.casing);
+	// lines, warmer by day, cooler and dimmer at night. After dark the casing is the pool of
+	// street light under the road line: the same existing line, blurred wider, not a new pass.
+	const glow = clock.windows;
+	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) {
+		set(id, "line-color", clock.casing);
+		set(id, "line-blur", 4 * glow);
+	}
 	for (const id of ["roads-service", "roads-minor", "roads-major", "roads-path", "roads-cycleway", "roads-track"]) {
 		set(id, "line-color", clock.road);
-		set(id, "line-opacity", 0.7);
+		set(id, "line-opacity", 0.7 + 0.25 * glow);
 	}
 	set("road-walk", "line-color", clock.walk);
 	set("road-walk-edge", "line-color", clock.walkEdge);
@@ -238,8 +243,8 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 	const openingColor = ["match", ["get", "kind"], "window", clock.openings.color, "door", clock.openings.door, clock.openings.color];
 	set("roof-openings", "fill-extrusion-color", openingColor);
 	set("roof-openings", "fill-extrusion-opacity", clock.openings.opacity);
-	set("roof-openings", "fill-extrusion-height", ["+", ["/", ["get", "t"], 100], 4.2 * clock.windows]);
-	set("roof-openings", "fill-extrusion-translate", [0, -3.5 * clock.windows]);
+	set("roof-openings", "fill-extrusion-height", ["+", ["/", ["get", "t"], 100], (4.2 + 1.0 * glow) * clock.windows]);
+	set("roof-openings", "fill-extrusion-translate", [0, -(3.5 + 0.7 * glow) * clock.windows]);
 	// The sun bake is only honest near its own sun; otherwise no cast shade this hour. The
 	// layer is hidden, not merely transparent, when the bake has no strength: an opacity of 0
 	// still asks the source for tiles, and the prototype archive is 2.3 MB.
@@ -1784,10 +1789,11 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// the style is built so its source is not even registered when the bake would be invisible;
 	// that is what keeps a midday cold start from requesting its header.
 	const search = new URLSearchParams(window.location.search);
-	const landscapeDay = search.get("day") === "landscape";
+	const dayParam = search.get("day");
+	const dayKey = dayParam === "landscape" ? "landscape" : dayParam === "model" ? "model" : "sunny";
 	const initialMoment = resolveMoment(window.location.search);
 	const initialCelestial = celestialLight(initialMoment.utc);
-	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: landscapeDay ? "landscape" : "model" });
+	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: dayKey });
 	const initialShade = MODEL_LOOK ? initialClock.shadeBase * shadeStrength(initialCelestial.sun.elevation, initialCelestial.sun.azimuth) : 0;
 	const firstLightShade = MODEL_LOOK && initialShade > 0.02;
 	let bloomLayer: any = null;
