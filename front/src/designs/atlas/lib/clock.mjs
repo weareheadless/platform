@@ -157,6 +157,29 @@ const DAY = {
 	emissive: 0,
 };
 
+// The model-day test material (`?day=model`): the model's ink/slate ground, dark jungle and
+// black-glass sea under the day sun. It overrides the material fields only; the sampled light,
+// sky, walls, roof mesh and tone stay on the clock, so 16:00 keeps the warmer sun.
+const MODEL_DAY = {
+	name: "model-day",
+	bg: "#0a1112",
+	earth: "#1a2020",
+	landcover: { opacity: 0.55, min: 0.04, max: 0.26, contrast: 0.22, saturation: -0.45 },
+	vegetation: { dark: "#14261c", mid: "#1a2f22", park: "#21382a", opacity: 0.9 },
+	canopy: { opacity: 0.6, min: 0.0, max: 0.15, contrast: 0.3 },
+	beach: "#d2c9b7",
+	water: "#051119",
+	shallow: "#0f262c",
+	sand: "#d2c9b7",
+	surf: "#c6cfcc",
+	coast: "#84989c",
+	casing: "#080f11",
+	road: "#eadfc7",
+	walk: "#f7eedb",
+	walkEdge: "#6b6253",
+	sea: { deep: [0.003, 0.008, 0.010], far: [0.025, 0.055, 0.065], warm: [1.0, 0.70, 0.42], edge: [0.88, 0.85, 0.76], pathGain: 0.55, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
+};
+
 const KEYS = [
 	{ at: -90, ...NIGHT },
 	{ at: -18, ...NIGHT },
@@ -184,9 +207,11 @@ function mixValue(a, b, t) {
 
 /**
  * @param {number} elevation sun elevation in degrees
+ * @param {{ modelDay?: boolean }} [options] `modelDay` swaps the day's landscape ground/sea
+ *   for the model's ink/slate material; the sampled light, walls, sky and roofs stay.
  * @returns the material state at that elevation
  */
-export function clockPalette(elevation) {
+export function clockPalette(elevation, options = {}) {
 	const e = clamp(elevation, -90, 90);
 	let i = 0;
 	while (i < KEYS.length - 2 && e > KEYS[i + 1].at) i++;
@@ -200,6 +225,13 @@ export function clockPalette(elevation) {
 	out.elevation = elevation;
 	out.night = 1 - smoothstep(-8, 0, elevation);
 	out.windows = 1 - smoothstep(2, 10, elevation);
+	if (options.modelDay && elevation > 8) {
+		Object.assign(out, MODEL_DAY);
+		out.name = "model-day";
+		out.elevation = elevation;
+		out.night = 0;
+		out.windows = 0;
+	}
 	return out;
 }
 
