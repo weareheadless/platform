@@ -2219,10 +2219,11 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				// settled map stays at zero idle renders.
 				let moment = resolveMoment(window.location.search);
 				let celestial = celestialLight(moment.utc);
-				// `?day=model` swaps the day's landscape ground and sea for the model's
-				// ink/slate material; it does not change the night or the landscape look.
-				const modelDay = new URLSearchParams(window.location.search).get("day") === "model";
-				let clock = clockPalette(celestial.sun.elevation, { modelDay });
+				// The day key is the model material by default. `?day=landscape` swaps it for
+				// the old green day for the A/B; it does not change the night or the landscape
+				// look.
+				const landscapeDay = new URLSearchParams(window.location.search).get("day") === "landscape";
+				let clock = clockPalette(celestial.sun.elevation, { day: landscapeDay ? "landscape" : "model" });
 				const paintClock = () => {
 					const shade = clock.shadeBase * shadeStrength(celestial.sun.elevation, celestial.sun.azimuth);
 					applyModelLook(map, clock, shade);
@@ -2257,7 +2258,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					if (Math.abs(nextCelestial.sun.elevation - celestial.sun.elevation) < 0.01) return;
 					moment = nextMoment;
 					celestial = nextCelestial;
-					clock = clockPalette(celestial.sun.elevation, { modelDay });
+					clock = clockPalette(celestial.sun.elevation, { day: landscapeDay ? "landscape" : "model" });
 					paintClock();
 					map.triggerRepaint();
 				};

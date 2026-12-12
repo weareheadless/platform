@@ -145,15 +145,16 @@ does not prove a full-corpus bake.
 ## From two model passes to the clock
 
 The first model pass is now the **night state**: ink ground, black-glass sea, a bone town that
-lights itself, warm windows. The second pass supplied the **day state**, but its slate ground
-and cold sea were the grey model the owner rejected; the clock warms that sample toward the
-landscape — green ground, teal sea, the same bone town — instead of shipping the second pass as
-it was. The owner kept the first as the contrasting study; rather than choosing one, both are
-samples of one material system, sampled by the sun's elevation in
-`front/src/designs/atlas/lib/clock.mjs`.
+lights itself, warm windows. The second pass supplied the **day state**, and the owner's
+material study supplied the correction: slate earth, dark-green canopy, deep-teal sea and the
+bone town, not the green landscape wash. The model day is now the shipped default; the old green
+day stays behind `?day=landscape` as the A/B. Both are samples of one material system, sampled
+by the sun's elevation in `front/src/designs/atlas/lib/clock.mjs`.
 
-`?look=model` follows the real clock at Tulum. `?t=HH:MM&date=YYYY-MM-DD` freezes a moment for
-a still. The landscape look never calls the clock; its first-light stills are unchanged. An A/B
+`?look=model` follows the real clock at Tulum and ships the model day by default;
+`?day=landscape` swaps the day key for the old green day. `?t=HH:MM&date=YYYY-MM-DD` freezes a
+moment for a still. The landscape look never calls the clock; its first-light stills are
+unchanged. An A/B
 capture at z16.3 and at the sea pose — HEAD's sea shader against the clock's — produced
 byte-identical JPEGs (equal md5; `clock/landscape-ab/`).
 
@@ -206,11 +207,11 @@ after dark so the town holds its bone value; the mesh takes the silver moon when
 |---|---|---|---|---|---|
 | 06:00 | ambient | `#fff4e4` | 0.32 | `#fff4e4` | 0.34 |
 | 07:10 | ambient | `#fff4e4` | 0.32 | `#fff4e4` | 0.34 |
-| 08:00 | sun | `#ffe2c4` | 0.34 | `#ffe2c4` | 0.34 |
-| 10:00 | sun | `#fff3e0` | 0.30 | `#fff3e0` | 0.30 |
-| 12:30 | sun | `#fff3e0` | 0.30 | `#fff3e0` | 0.30 |
-| 14:00 | sun | `#fff3e0` | 0.30 | `#fff3e0` | 0.30 |
-| 16:00 | sun | `#fff1dd` | 0.30 | `#fff1dd` | 0.30 |
+| 08:00 | sun | `#ffe2c4` | 0.333 | `#ffe2c4` | 0.333 |
+| 10:00 | sun | `#fffaf4` | 0.18 | `#fffaf4` | 0.18 |
+| 12:30 | sun | `#fffaf4` | 0.18 | `#fffaf4` | 0.18 |
+| 14:00 | sun | `#fffaf4` | 0.18 | `#fffaf4` | 0.18 |
+| 16:00 | sun | `#fff7ee` | 0.194 | `#fff7ee` | 0.194 |
 | 17:20 | sun | `#ffe2c4` | 0.34 | `#ffe2c4` | 0.34 |
 | 18:10 | moon | `#fff4e4` | 0.32 | `#b9cbe8` | 0.06 |
 | 19:00 | moon | `#fff4e4` | 0.32 | `#b9cbe8` | 0.06 |
@@ -238,14 +239,16 @@ name.
   exaggeration, not new geometry. No point lights and no street lamps were added.
 - **Ground.** Ink/slate, not black: the classified raster is kept at 0.30 opacity and graded
   dark; the jungle stays a very dark green; the roads are thin warm lines (`#e8cfa4` night,
-  `#e8dfc9` day) with casings dropped into the field.
+  `#f0e4c8` model day, `#e8dfc9` landscape A/B) with casings dropped into the field.
 - **Sea.** Black glass with one bright horizon and a silver moon path at full moon; a warm sun
-  path by day and a faint afterglow for the first degrees after sunset. The day state is a
-  dark teal glass (`deep` 0.03/0.10/0.11, `far` 0.10/0.28/0.30), not the model2 black.
+  path by day and a faint afterglow for the first degrees after sunset. The shipped day is deep
+  teal glass (`deep` 0.02/0.09/0.10, `far` 0.06/0.22/0.24), not the model2 black; the landscape
+  A/B keeps its old 0.03/0.10/0.11 and 0.10/0.28/0.30.
 - **Sky.** Deep blue at night (`#0d1a2c`) with a faint warm horizon (`#1a2436` above the sea
-  edge, `#2a2226` fog); the pale dawn band returns at sunset and the day is the landscape's
-  pale blue. At a 70° pitch the geometric sky is just above the canvas, so the model paints
-  its own thin sky band in the sea quad, using the clock's colours. No extra pass.
+  edge, `#2a2226` fog); the pale dawn band returns at sunset and the day key keeps the sampled
+  daylight sky (`#bed6e8`, horizon `#f2e6d4`). At a 70° pitch the geometric sky is just above
+  the canvas, so the model paints its own thin sky band in the sea quad, using the clock's
+  colours. No extra pass.
 - **Labels.** The map's own type flips to warm light (`#f6e8d2`) with a thin dark halo at night;
   the HTML UI stays ivory, the pins stay coral. The light type is legible in the 23:00 still.
 - **Shadows.** The bake is sun-only, at azimuth 110° and 20° elevation. Its opacity is
@@ -281,15 +284,15 @@ walls another third to a half darker, and the windows read as warm vertical slat
 the study's bright scattered lights. It reads as a carefully lit architectural model rather than
 a town that is the light source. The full moon reads as night, not blue day: the silver path stays on the sea, the roofs
 take a cool rim, the ground stays ink and the windows stay warm; the light is dim and
-directional enough that it never becomes a blue daylight. The day state proves the cycle, but
-the high-sun test below shows the landscape day is still a wash; the model-day is the day
-material to ship, with one condition.
+directional enough that it never becomes a blue daylight. The day state proves the cycle; the
+model day is now the shipped default, with the landscape day kept behind `?day=landscape` for
+the A/B, and one condition below.
 
 ### The day question
 
 The first model-day test was the night palette warmed, and it read as night with the lights on:
 earth `#1a2020`, sea near-black, light intensity 0.30 at noon. It has been replaced with a true
-daylight model (`?look=model&day=model`):
+daylight model, now the shipped default (`?look=model`; `?day=landscape` for the old green day):
 
 - **Ground** slate `#2a3130`, landcover at 0.72 opacity, brightness 0.08–0.34, saturation −0.40;
   canopy dark green; roads light `#f0e4c8`. The terrain and jungle read, but there is no pale
@@ -303,26 +306,48 @@ daylight model (`?look=model&day=model`):
   `directional = mix(1 - u_lightintensity, max(1 - colorvalue + u_lightintensity, 1),
   directional)`, so `intensity` is an **ambient subtraction**, not a gain. Raising it takes
   ambient out of the shade faces and darkens the walls — exactly the result measured at night.
-  The daylight model lowers it to **0.18**: a wall turned from the sun gets 0.82 of its base
-  instead of 0.70, and the bone ramp does the rest. The light colour is also whitened toward
-  `#fffaf4` as the sun climbs: `#fff7eb` at 12:30, `#fff1de` at 16:00. The shader still has no
-  ambient-colour control; this is the closest the style can get to a high-sun wall lift without
-  a custom pass.
+  The shipped day ramps it **0.30 at 16° down to 0.18 by 28°** and whitens the colour to
+  `#fffaf4`: at 16:00 (25.4°) that is 0.194 and `#fff7ee`, at 12:30 0.18 and `#fffaf4`. The
+  shade wall brightens monotonically through the ramp — 5×5 mean luma 109 at 15.9°, 111 at
+  18.1°, 117 at 20.0°, 126 at 21.9°, 136 at 24.0°, 144 at 26.0°, 148 at 28.1° — so no degree of
+  the climb darkens the town again. The shader still has no ambient-colour control; this is the
+  closest the style can get to a high-sun wall lift without a custom pass.
 
-`clock/model-day/12-30-day.jpg` and `16-00-day.jpg` are the new stills. `*-landscape.jpg` is
-the delivered green day; `*-night.jpg` is the previous night-warmed test. All same pose:
-z16.3, pitch 70°, bearing 100.68°, 1440×900, UI hidden, 2× SS + grain.
+`clock/ship/12-30.jpg` and `16-00.jpg` are the shipped stills. `clock/model-day/12-30-day.jpg`
+and `16-00-day.jpg` keep the earlier flat-0.18 hard-cut test. `*-landscape.jpg` is the delivered
+green day; `*-night.jpg` is the previous night-warmed test. All same pose: z16.3, pitch 70°,
+bearing 100.68°, 1440×900, UI hidden, 2× SS + grain.
 
 | time | draws / frame | triangles / frame | roof sample | lit wall | shade wall | lit gap | shade gap |
 |---|---|---|---|---|---|---|---|
-| 12:30 | 506 | 840,805 | `#e8e5e0` (232,229,224), luma 229 | `#b2ac9c` (178,172,156), 172 | `#84745b` (132,116,91), 118 | −25% | −49% |
-| 16:00 | 557 | 974,920 | `#dfd7ca` (223,215,202), 216 | `#b7ac98` (183,172,152), 173 | `#806c51` (128,108,81), 110 | −20% | −49% |
+| 12:30 | 546 | 843,150 | `#e7e7e5` (231,231,229), luma 231 | `#b7b1a5` (183,177,165), 177 | `#7f735b` (127,115,91), 116 | −23% | −50% |
+| 16:00 | 551 | 970,544 | `#e0dbd5` (224,219,213), 220 | `#b4ad9b` (180,173,155), 173 | `#7b6b51` (123,107,81), 109 | −21% | −50% |
 
 One settled repaint each; the counts include tile/LOD variation and the model adds no pass. The
 12:30 frame logged the same intermittent site 404 as the earlier captures; no map asset failed.
 The wall samples are the same three pixels used for the night report, so the numbers compare
 directly: the night is roof 235 / lit wall 158 / shade 99 (−33% / −58%). The day model is
 brighter and the roof gap is smaller, but the town still has no cast shade of its own.
+
+**Continuity.** The model day is not an elevation override. `clockPalette` samples one key list,
+and the day material lives in the `at 28` and `at 90` keys; the 16→28° interpolation carries
+golden into model day exactly as it carried the landscape day. `?day=landscape` only swaps
+those two keys, and the old hard cut (`elevation > 8`) is gone.
+
+`scripts/measure-clock-continuity.mjs` samples `clockPalette` at 1° steps from 4° to 22° and
+renders the real map at the minutes whose solar elevation is closest to each step. Across
+4→22° the largest per-channel material change in one degree is **0.0706** (`openings.color.r`,
+22→23°) — identical for model and landscape, because that ramp is shared. The largest rendered
+mean-luma step is **−0.0255** for model (8→9°) against **−0.0263** for landscape: the model day
+is no less continuous than the landscape day. The 8→9° step is the window band fading, not a
+material switch; at the old cut the model frame is 0.36427 at 7.96° and 0.33880 at 8.99°, and
+the landscape frame is 0.36355 and 0.33724. The model is slightly brighter between 6° and 16°
+because its golden key starts the light ramp at 0.30 instead of 0.34. Model and landscape are
+pixel-identical at 07:10 and 18:10 (AE 0), so the day key changes nothing below 16°; dawn and
+dusk are untouched. `clock/ship/continuity.json` carries every row. The dawn handover reads as
+light changing rather than the map switching: the 07:10 still is the warm pre-sunrise palette,
+the 10:00 still is model day, and the ground moves green→slate through the 16–28° ramp
+(08:37–09:41 local) with no frame where a second material set appears.
 
 **Contact.** A single soft raster gradient under the town was tried: one 512² radial image, one
 raster draw, alpha to zero at the edge; the control and the gradient are in
@@ -339,20 +364,22 @@ crop measures 0.243 luminance standard deviation against 0.174, with 0.044 Lapla
 against 0.041 — and it keeps the atlas identity instead of returning to the wash. What it does
 not do is give the town its own form: at high sun the only depth is the roof ramp and the wall
 shading, so the blocks still read as a model rather than a street. 16:00 is slightly warmer and
-the lower sun separates the walls a little more. I would ship the **day model** over the
-landscape day; cast shade remains the condition for calling the day finished.
+the lower sun separates the walls a little more. The model day is shipped as the default;
+`?day=landscape` keeps the old green day for comparison. Cast shade remains the condition for
+calling the day finished.
 
 ### Clock stills
 
-All are 1440×900, UI hidden, 2× SS + grain, at the same z16.3 / pitch 70 / bearing 100.68 pose
-as `after/z16.3.jpg`:
+`clock/ship/` is the delivered default set: `06-00.jpg`, `07-10.jpg`, `10-00.jpg`, `12-30.jpg`,
+`16-00.jpg`, `17-20.jpg`, `18-10.jpg`, `19-00.jpg`, plus the landscape A/B
+`07-10-landscape.jpg` and `18-10-landscape.jpg`. All are 1440×900, UI hidden, 2× SS + grain, at
+the same z16.3 / pitch 70 / bearing 100.68 pose as `after/z16.3.jpg`. `metrics.json`,
+`sun.json`, `palette.json` and `continuity.json` carry the numbers.
 
-`clock/06-00.jpg`, `07-10.jpg`, `08-00.jpg`, `10-00.jpg`, `12-30.jpg`, `14-00.jpg`,
-`16-00.jpg`, `17-20.jpg`, `18-10.jpg`, `19-00.jpg`, `21-00.jpg`, `23-00.jpg`, the full-moon
-`23-00-full.jpg`, and the bloom pair. `filmstrip.jpg` is the 12-frame horizontal strip;
-`filmstrip-grid.jpg` is the same 4×3. `model-day/` is the 12:30/16:00 day/landscape/night A/B;
-`landscape-ab/` is the byte-identical landscape check. `metrics.json`, `sun.json`,
-`palette.json`, `bloom.json`, `bloom-cost.json` carry the numbers.
+The earlier `clock/*.jpg` set is the landscape-day clock. `clock/23-00.jpg` remains the frozen
+night reference; the ship recapture is byte-identical (md5 `18f69dad57549f0d58a3956d355ce336`,
+AE 0). `model-day/` is the earlier 12:30/16:00 day/landscape/night A/B; `landscape-ab/` is the
+byte-identical landscape check.
 
 ## Numbers
 
@@ -387,7 +414,29 @@ plinth (~321 triangles) is gone.
   16.283**, settles at z15.35/pitch 56, no page errors. The walk band and the home pose are
   unchanged (`before/` and `after/` poses are identical).
 
-### The clock
+### The shipped day
+
+Same pose, 1440×900 CSS at 2× (2880×1800 device), one settled repaint. The count includes the
+map's own tile/LOD variation; the clock itself adds no pass.
+
+| time | state / source | draws / frame | triangles / frame |
+|---|---|---|---|
+| 06:00 | night / ambient | 540 | 841,380 |
+| 07:10 | sunset / ambient | 341 | 671,935 |
+| 10:00 | day / sun | 612 | 843,282 |
+| 12:30 | day / sun | 546 | 843,150 |
+| 16:00 | day / sun | 551 | 970,544 |
+| 17:20 | golden / sun | 551 | 970,544 |
+| 18:10 | sunset / moon | 546 | 843,150 |
+| 19:00 | dusk / moon | 548 | 847,044 |
+| 07:10 landscape | sunset / ambient | 549 | 845,338 |
+| 18:10 landscape | sunset / moon | 549 | 845,338 |
+
+The three day frames are **612 / 843,282** at 10:00, **546 / 843,150** at 12:30 and
+**551 / 970,544** at 16:00. The sea pass is one draw and one full-frame copy per settled frame;
+the roof mesh is 30–42 draws and 66–73k triangles in these runs.
+
+### The landscape-day clock (previous set)
 
 Same pose, 1440×900 CSS at 2× (2880×1800 device), one settled repaint. The count includes the
 map's own tile/LOD variation, so the state is not the only variable; the clock itself adds no
@@ -424,9 +473,9 @@ full-frame copy.
 - **Tests**: `node scripts/test-atlas-journey.mjs` → **0**, 3,675 assertions;
   `node scripts/test-atlas-arrival.mjs` → **0** (22.8 s, close pass z16.28/pitch 60);
   `verify-atlas-workspace.mjs http://127.0.0.1:4348` → printed **11 workspace checks passed**
-  on the clean rerun. (The first run hit the test's journey-flight frame-sampler flake —
-  `0 of 1 travelling frames` on this shared software renderer; the same check passed on the
-  rerun. It is recorded rather than hidden.)
+  on the clean rerun. (The first workspace run hit the `es` home-selection travel check —
+  "the click left dev the-curve, progress −1" on this shared software renderer; the same check
+  passed on the rerun. It is recorded rather than hidden.)
 
 ## What is not done
 
@@ -445,12 +494,13 @@ full-frame copy.
   the model paints 3.4% of the frame (about 30 px at 900) with its own sky colours. A lower
   pitch would show more sky, but the brief fixes the pose at 70.
 - **No cast shade at noon or night.** The bake is sun-only at 110°/20°; it is 0.66 at 08:00
-  and 0.025 at 10:00, and 0 at every other delivered time. A runtime shadow pass is estimated
-  at +45–70 draws and +0.6M triangles, not measured.
-- The **model-day is not the default yet**: it is behind `?day=model`, and the default day
-  remains the landscape palette. Without the cast-shade pass it still reads as a model rather
-  than a street at 12:30, and at 12:30/16:00 the real sun is behind the camera, so the sea has
-  no path. The next lever is the shadow pass, not another palette tweak.
+  in the earlier landscape set, 0.025 at 10:00, and 0 at the other seven ship times. A runtime
+  shadow pass is estimated at +45–70 draws and +0.6M triangles, not measured.
+- The **model day is the default**; `?day=landscape` keeps the old green day for the A/B. The
+  dawn/dusk keys are shared, so the two are pixel-identical at 07:10 and 18:10 (AE 0). Without
+  the cast-shade pass it still reads as a model rather than a street at 12:30, and at
+  12:30/16:00 the real sun is behind the camera, so the sea has no path. The next lever is the
+  shadow pass, not another palette tweak.
 - The moon is a **low-precision Meeus series** and its intensity is a hand-shaped curve
   (`0.05 + 0.10 × fraction`), not a photometric calibration. The 23:00 Dec 11 moon is below
   the horizon; the still is the ambient/window case, not a moonlit one.
@@ -474,19 +524,24 @@ Changed:
   wrap term, `u_skycolor` / `u_skyfill`, the emissive floor (`u_emissive`, `u_emissiveColor`,
   `u_emissiveGain`), `setLight` / `setSky` / `setDesat` / `setEmissive` runtime setters.
 - `front/src/designs/atlas/lib/clock.mjs` — **new**: the elevation-sampled material system
-  (night, dusk, sunset, golden, day), the model-day test material (`?day=model`), the
-  shade-angle rule, the wheel of sky/ground/sea colours and the warm night ambient.
+  (night, dusk, sunset, golden, day), the shipped model day, the `?day=landscape` A/B key, the
+  0.30→0.18 light ramp, the shade-angle rule, the wheel of sky/ground/sea colours and the warm
+  night ambient.
 - `front/src/designs/atlas/lib/sun.mjs` — **new**: NOAA solar position, Meeus moon position and
   illuminated fraction, the Tulum clock (`?t`, `?date`), and the sun/moon/ambient decision.
 - `front/src/designs/atlas/lib/map-client.ts` — first-light style, sea layer creation, the
   clock wiring, the emissive/window/light application, label night colours, shade fade, model
-  paint (no plinth), and the `?day=model` day-material switch.
+  paint (no plinth), the model day as default and the `?day=landscape` switch.
 - `front/src/designs/atlas/lib/sea-layer.mjs` — the framebuffer sea pass: landscape and model
   palettes, sky band, sun/moon path, colour mask, stats.
 - `scripts/capture-clock.mjs` — **new**: the 12-frame day, the full-moon still, the bloom pair,
   draw/triangle/idle numbers, the sun/moon table.
-- `scripts/capture-model-day.mjs` — **new**: the 12:30/16:00 day-model stills, the
-  landscape/night A/B copies, draws/triangles, the model-day palette.
+- `scripts/capture-model-day.mjs` — the 12:30/16:00 day-model stills, the landscape/night A/B
+  copies, draws/triangles, the model-day palette (now the shipped default).
+- `scripts/capture-ship.mjs` — **new**: the eight shipped stills, the two landscape A/B stills,
+  draws/triangles, the night byte check, `ship/metrics.json`, `sun.json`, `palette.json`.
+- `scripts/measure-clock-continuity.mjs` — **new**: the 1° material sweep, the rendered luma
+  through the old 8° cut, the 16–28° ramp and the shade-wall monotonicity check.
 - `tools/bakelight/bake_light.py` — `--azimuth`, `--elevation`, `--bbox`, `--name`; stronger
   ink for the prototype; no change to the shipped defaults.
 - `scripts/capture-first-light.mjs` — **new**: the five poses for both looks, draw/triangle/
@@ -495,8 +550,8 @@ Changed:
 - `front/public/atlas-first-light/baked-light.pmtiles` — **new prototype asset** (2.2 MB,
   390 tiles, not published).
 - `docs/evidence/atlas-first-light/` — this README, `before/`, `after/`, `model/`, `model2/`,
-  `clock/` (stills, filmstrip, model-day, metrics, sun, palette, bloom), `entry-film.json`,
-  `entry-film-mid.jpg`.
+  `clock/` (stills, filmstrip, model-day, ship, metrics, sun, palette, bloom, continuity),
+  `entry-film.json`, `entry-film-mid.jpg`.
 
 Read-only references used: `/home/admin/atlas-live-check/light-look.mjs` (adapted into
 `scripts/capture-first-light.mjs`), `scripts/capture-atlas-walk-tilt.mjs` (the walk band and

@@ -4,7 +4,7 @@
  *
  *   xvfb-run -a node scripts/capture-model-day.mjs [base] [date]
  *
- * Two times at the first-light hero pose, `?look=model&day=model`, 1440x900 with 2x SS and
+ * Two times at the first-light hero pose, `?look=model` (the shipped model day), 1440x900 with 2x SS and
  * grain. The landscape and previous model-night stills for the same times sit beside them as
  * `*-landscape.jpg` and `*-night.jpg`, so each time is an A/B rather than two sessions of UI
  * chance.
@@ -59,7 +59,7 @@ page.on("console", (m) => { if (m.type() === "error") errors.push(`console ${m.t
 const metrics = { base, date, when: new Date().toISOString(), look: "model", day: "day", frames: [], errors: [] };
 
 async function open(time) {
-	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&look=model&day=model&enhance=ss,grain&t=${time}&date=${date}`, {
+	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&look=model&enhance=ss,grain&t=${time}&date=${date}`, {
 		waitUntil: "domcontentloaded",
 		timeout: 180000,
 	});
@@ -147,7 +147,7 @@ const palette = {};
 for (const time of TIMES) {
 	const moment = resolveMoment(`?t=${time}&date=${date}`);
 	const c = celestialLight(moment.utc);
-	const p = clockPalette(c.sun.elevation, { modelDay: true });
+	const p = clockPalette(c.sun.elevation, { day: "model" });
 	table.push({
 		date,
 		time,

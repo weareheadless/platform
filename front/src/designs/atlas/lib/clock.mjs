@@ -134,7 +134,7 @@ const GOLDEN = {
 	emissive: 0.25,
 };
 
-const DAY = {
+const LANDSCAPE_DAY = {
 	...GOLDEN,
 	name: "day",
 	sky: { skyColor: "#bed6e8", horizonColor: "#f2e6d4", fogColor: "#f4e9da", skyHorizonBlend: 0.62, horizonFogBlend: 0.6, atmosphereBlend: 0.16 },
@@ -157,11 +157,12 @@ const DAY = {
 	emissive: 0,
 };
 
-// The model-day test material (`?day=model`): the model's slate ground, dark green jungle and
-// deep-teal sea under the day sun. It overrides the material fields only; the sampled sky and
-// light colour stay on the clock, so 16:00 keeps the warmer sun.
+// The shipped day: the model's slate ground, dark green canopy and deep-teal sea in the clock's
+// own day key. It is not an elevation override; the 16 -> 28 degree interpolation carries the
+// material from golden to this key. `?day=landscape` swaps this key for LANDSCAPE_DAY.
 const MODEL_DAY = {
-	name: "model-day",
+	...LANDSCAPE_DAY,
+	name: "day",
 	bg: "#1c2422",
 	earth: "#2a3130",
 	landcover: { opacity: 0.72, min: 0.08, max: 0.34, contrast: 0.2, saturation: -0.4 },
@@ -179,19 +180,31 @@ const MODEL_DAY = {
 	walkEdge: "#7a6f5c",
 	walls: ["#fbf6ec", "#f6eedf", "#ede2cd", "#dbcdb6", "#c6b79e"],
 	flat: "#f6ebd8",
+	light: { color: "#fffaf4", intensity: 0.18 },
+	mesh: { skyColor: "#aec4e0", skyFill: 0.78, desat: 0.55 },
 	sea: { deep: [0.02, 0.09, 0.10], far: [0.06, 0.22, 0.24], warm: [1.0, 0.82, 0.55], edge: [0.82, 0.92, 0.90], pathGain: 0.55, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
 };
 
-const KEYS = [
-	{ at: -90, ...NIGHT },
-	{ at: -18, ...NIGHT },
-	{ at: -6, ...DUSK },
-	{ at: 0, ...SUNSET },
-	{ at: 6, ...GOLDEN },
-	{ at: 16, ...SUNSET, ...GOLDEN, name: "golden" },
-	{ at: 28, ...DAY },
-	{ at: 90, ...DAY },
-];
+// The 16-degree golden key keeps its warm material. The shipped model starts its light ramp at
+// 0.30 there; the landscape A/B keeps the old 0.34 so its day frames still reproduce.
+const GOLDEN_16 = { ...GOLDEN, light: { ...GOLDEN.light, intensity: 0.30 } };
+
+const keysFor = (day) => {
+	const sixteen = day === "landscape" ? GOLDEN : GOLDEN_16;
+	const dayKey = day === "landscape" ? LANDSCAPE_DAY : MODEL_DAY;
+	return [
+		{ at: -90, ...NIGHT },
+		{ at: -18, ...NIGHT },
+		{ at: -6, ...DUSK },
+		{ at: 0, ...SUNSET },
+		{ at: 6, ...GOLDEN },
+		{ at: 16, ...sixteen },
+		{ at: 28, ...dayKey },
+		{ at: 90, ...dayKey },
+	];
+};
+const KEYS_MODEL = keysFor("model");
+const KEYS_LANDSCAPE = keysFor("landscape");
 
 // A keyframe's fields are flat except for the named groups. `sample` interpolates the groups
 // recursively so a new field in a group is picked up without a second switch.
@@ -209,11 +222,12 @@ function mixValue(a, b, t) {
 
 /**
  * @param {number} elevation sun elevation in degrees
- * @param {{ modelDay?: boolean }} [options] `modelDay` swaps the day's landscape ground/sea
- *   for the model's ink/slate material; the sampled light, walls, sky and roofs stay.
+ * @param {{ day?: "model" | "landscape" }} [options] `day` selects the day key: the shipped
+ *   model material (default) or the old landscape wash for the A/B.
  * @returns the material state at that elevation
  */
 export function clockPalette(elevation, options = {}) {
+	const KEYS = options.day === "landscape" ? KEYS_LANDSCAPE : KEYS_MODEL;
 	const e = clamp(elevation, -90, 90);
 	let i = 0;
 	while (i < KEYS.length - 2 && e > KEYS[i + 1].at) i++;
@@ -227,20 +241,6 @@ export function clockPalette(elevation, options = {}) {
 	out.elevation = elevation;
 	out.night = 1 - smoothstep(-8, 0, elevation);
 	out.windows = 1 - smoothstep(2, 10, elevation);
-	if (options.modelDay && elevation > 8) {
-		Object.assign(out, MODEL_DAY);
-		// MapLibre's fill-extrusion `intensity` is an ambient subtraction, not a gain:
-		// `directional = mix(1 - I, ..., directional)`. At 0.30 a wall turned from the sun gets
-		// 0.70 of its base; 0.18 gives 0.82, which is the cheap wall lift. The light colour
-		// stays on the clock, so 16:00 keeps its warmer sun.
-		const highSun = clamp((elevation - 24) / 28, 0, 1);
-		out.light = { ...out.light, color: mixHex(out.light.color, "#fffaf4", highSun * 0.65), intensity: 0.18 };
-		out.mesh = { ...out.mesh, desat: Math.max(0.55, out.mesh.desat) };
-		out.name = "model-day";
-		out.elevation = elevation;
-		out.night = 0;
-		out.windows = 0;
-	}
 	return out;
 }
 
