@@ -1,0 +1,909 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "date": "2026-12-11",
+  "when": "2026-12-12T02:18:20.724Z",
+  "frames": [
+    {
+      "time": "06:00",
+      "date": "2026-12-11",
+      "name": "06-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 06:00",
+        "state": "night",
+        "sun": {
+          "azimuth": 108.78,
+          "elevation": -17.25
+        },
+        "moon": {
+          "azimuth": 106.85,
+          "elevation": -43.74,
+          "fraction": 0.0498
+        },
+        "source": "ambient",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 0,
+          "elevation": 72
+        },
+        "meshLight": {
+          "color": "#fff4e4",
+          "intensity": 0.34,
+          "azimuth": 0,
+          "elevation": 72
+        }
+      },
+      "cost": {
+        "draws": 1066,
+        "triangles": 1681720,
+        "frames": 2,
+        "drawsPerFrame": 533,
+        "trianglesPerFrame": 840860
+      },
+      "sea": {
+        "frames": 49,
+        "copies": 49,
+        "draws": 49,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 0
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 27,
+        "triangles": 66317,
+        "draws": 27,
+        "fetched": 44,
+        "bytes": 585657,
+        "failures": 0
+      },
+      "errors": [
+        "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "time": "07:10",
+      "date": "2026-12-11",
+      "name": "07-10",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 07:10",
+        "state": "sunset",
+        "sun": {
+          "azimuth": 113.85,
+          "elevation": -1.95
+        },
+        "moon": {
+          "azimuth": 109,
+          "elevation": -28.61,
+          "fraction": 0.0518
+        },
+        "source": "ambient",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 0,
+          "elevation": 72
+        },
+        "meshLight": {
+          "color": "#fff4e4",
+          "intensity": 0.34,
+          "azimuth": 0,
+          "elevation": 72
+        }
+      },
+      "cost": {
+        "draws": 341,
+        "triangles": 671935,
+        "frames": 1,
+        "drawsPerFrame": 341,
+        "trianglesPerFrame": 671935
+      },
+      "sea": {
+        "frames": 45,
+        "copies": 45,
+        "draws": 45,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": 0.663,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 113.8541521000115
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 47,
+        "bytes": 589770,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "08:00",
+      "date": "2026-12-11",
+      "name": "08-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 08:00",
+        "state": "golden",
+        "sun": {
+          "azimuth": 118.49,
+          "elevation": 8.58
+        },
+        "moon": {
+          "azimuth": 111.41,
+          "elevation": -17.95,
+          "fraction": 0.0532
+        },
+        "source": "sun",
+        "light": {
+          "color": "#ffe2c4",
+          "intensity": 0.34,
+          "azimuth": 118.49,
+          "elevation": 8.58
+        },
+        "meshLight": {
+          "color": "#ffe2c4",
+          "intensity": 0.34,
+          "azimuth": 118.49,
+          "elevation": 8.58
+        }
+      },
+      "cost": {
+        "draws": 888,
+        "triangles": 1634037,
+        "frames": 2,
+        "drawsPerFrame": 444,
+        "trianglesPerFrame": 817019
+      },
+      "sea": {
+        "frames": 41,
+        "copies": 41,
+        "draws": 41,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": 0.722,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 118.48947053825304
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 29,
+        "triangles": 66508,
+        "draws": 29,
+        "fetched": 46,
+        "bytes": 593719,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "10:00",
+      "date": "2026-12-11",
+      "name": "10-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 10:00",
+        "state": "day",
+        "sun": {
+          "azimuth": 135.31,
+          "elevation": 31.24
+        },
+        "moon": {
+          "azimuth": 120.25,
+          "elevation": 6.69,
+          "fraction": 0.0567
+        },
+        "source": "sun",
+        "light": {
+          "color": "#fff3e0",
+          "intensity": 0.3,
+          "azimuth": 135.31,
+          "elevation": 31.24
+        },
+        "meshLight": {
+          "color": "#fff3e0",
+          "intensity": 0.3,
+          "azimuth": 135.31,
+          "elevation": 31.24
+        }
+      },
+      "cost": {
+        "draws": 864,
+        "triangles": 1647660,
+        "frames": 2,
+        "drawsPerFrame": 432,
+        "trianglesPerFrame": 823830
+      },
+      "sea": {
+        "frames": 47,
+        "copies": 47,
+        "draws": 47,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": 0.954,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 135.31060708528491
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 47,
+        "bytes": 576503,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "12:30",
+      "date": "2026-12-11",
+      "name": "12-30",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 12:30",
+        "state": "day",
+        "sun": {
+          "azimuth": 175.57,
+          "elevation": 46.63
+        },
+        "moon": {
+          "azimuth": 141.17,
+          "elevation": 32.98,
+          "fraction": 0.0613
+        },
+        "source": "sun",
+        "light": {
+          "color": "#fff3e0",
+          "intensity": 0.3,
+          "azimuth": 175.57,
+          "elevation": 46.63
+        },
+        "meshLight": {
+          "color": "#fff3e0",
+          "intensity": 0.3,
+          "azimuth": 175.57,
+          "elevation": 46.63
+        }
+      },
+      "cost": {
+        "draws": 1092,
+        "triangles": 1676498,
+        "frames": 2,
+        "drawsPerFrame": 546,
+        "trianglesPerFrame": 838249
+      },
+      "sea": {
+        "frames": 41,
+        "copies": 41,
+        "draws": 41,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": 1.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 175.56907290811466
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 26,
+        "triangles": 65165,
+        "draws": 26,
+        "fetched": 43,
+        "bytes": 560310,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "14:00",
+      "date": "2026-12-11",
+      "name": "14-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 14:00",
+        "state": "day",
+        "sun": {
+          "azimuth": 204.37,
+          "elevation": 42.87
+        },
+        "moon": {
+          "azimuth": 162.89,
+          "elevation": 42.85,
+          "fraction": 0.0641
+        },
+        "source": "sun",
+        "light": {
+          "color": "#fff3e0",
+          "intensity": 0.3,
+          "azimuth": 204.37,
+          "elevation": 42.87
+        },
+        "meshLight": {
+          "color": "#fff3e0",
+          "intensity": 0.3,
+          "azimuth": 204.37,
+          "elevation": 42.87
+        }
+      },
+      "cost": {
+        "draws": 341,
+        "triangles": 671935,
+        "frames": 1,
+        "drawsPerFrame": 341,
+        "trianglesPerFrame": 671935
+      },
+      "sea": {
+        "frames": 46,
+        "copies": 46,
+        "draws": 46,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": 1.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 204.37356277352103
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 41,
+        "bytes": 576503,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "16:00",
+      "date": "2026-12-11",
+      "name": "16-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 16:00",
+        "state": "day",
+        "sun": {
+          "azimuth": 230.44,
+          "elevation": 25.42
+        },
+        "moon": {
+          "azimuth": 198.95,
+          "elevation": 42.62,
+          "fraction": 0.068
+        },
+        "source": "sun",
+        "light": {
+          "color": "#fff1dd",
+          "intensity": 0.305,
+          "azimuth": 230.44,
+          "elevation": 25.42
+        },
+        "meshLight": {
+          "color": "#fff1dd",
+          "intensity": 0.305,
+          "azimuth": 230.44,
+          "elevation": 25.42
+        }
+      },
+      "cost": {
+        "draws": 1167,
+        "triangles": 2579597,
+        "frames": 3,
+        "drawsPerFrame": 389,
+        "trianglesPerFrame": 859866
+      },
+      "sea": {
+        "frames": 52,
+        "copies": 52,
+        "draws": 52,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 230.4414019093549
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 41,
+        "bytes": 576503,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "17:20",
+      "date": "2026-12-11",
+      "name": "17-20",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 17:20",
+        "state": "golden",
+        "sun": {
+          "azimuth": 240.81,
+          "elevation": 9.89
+        },
+        "moon": {
+          "azimuth": 218.48,
+          "elevation": 33.93,
+          "fraction": 0.0706
+        },
+        "source": "sun",
+        "light": {
+          "color": "#ffe2c4",
+          "intensity": 0.34,
+          "azimuth": 240.81,
+          "elevation": 9.89
+        },
+        "meshLight": {
+          "color": "#ffe2c4",
+          "intensity": 0.34,
+          "azimuth": 240.81,
+          "elevation": 9.89
+        }
+      },
+      "cost": {
+        "draws": 334,
+        "triangles": 669595,
+        "frames": 1,
+        "drawsPerFrame": 334,
+        "trianglesPerFrame": 669595
+      },
+      "sea": {
+        "frames": 38,
+        "copies": 38,
+        "draws": 38,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 240.8075534050315
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 23,
+        "triangles": 64184,
+        "draws": 23,
+        "fetched": 40,
+        "bytes": 581020,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "18:10",
+      "date": "2026-12-11",
+      "name": "18-10",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 18:10",
+        "state": "sunset",
+        "sun": {
+          "azimuth": 245.57,
+          "elevation": -0.58
+        },
+        "moon": {
+          "azimuth": 227.57,
+          "elevation": 26.23,
+          "fraction": 0.0723
+        },
+        "source": "moon",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 227.57,
+          "elevation": 26.23
+        },
+        "meshLight": {
+          "color": "#b9cbe8",
+          "intensity": 0.057,
+          "azimuth": 227.57,
+          "elevation": 26.23
+        }
+      },
+      "cost": {
+        "draws": 804,
+        "triangles": 1500105,
+        "frames": 2,
+        "drawsPerFrame": 402,
+        "trianglesPerFrame": 750053
+      },
+      "sea": {
+        "frames": 45,
+        "copies": 45,
+        "draws": 45,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 245.56925240655414
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 41,
+        "bytes": 566809,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "19:00",
+      "date": "2026-12-11",
+      "name": "19-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 19:00",
+        "state": "dusk",
+        "sun": {
+          "azimuth": 249.43,
+          "elevation": -11.42
+        },
+        "moon": {
+          "azimuth": 234.71,
+          "elevation": 17.44,
+          "fraction": 0.074
+        },
+        "source": "moon",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 234.71,
+          "elevation": 17.44
+        },
+        "meshLight": {
+          "color": "#b9cbe8",
+          "intensity": 0.057,
+          "azimuth": 234.71,
+          "elevation": 17.44
+        }
+      },
+      "cost": {
+        "draws": 337,
+        "triangles": 671453,
+        "frames": 1,
+        "drawsPerFrame": 337,
+        "trianglesPerFrame": 671453
+      },
+      "sea": {
+        "frames": 45,
+        "copies": 45,
+        "draws": 45,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 234.71485844494543
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 30,
+        "triangles": 66524,
+        "draws": 30,
+        "fetched": 41,
+        "bytes": 576503,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "21:00",
+      "date": "2026-12-11",
+      "name": "21-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 21:00",
+        "state": "night",
+        "sun": {
+          "azimuth": 256.05,
+          "elevation": -38.32
+        },
+        "moon": {
+          "azimuth": 246.49,
+          "elevation": -6.27,
+          "fraction": 0.0781
+        },
+        "source": "ambient",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 0,
+          "elevation": 72
+        },
+        "meshLight": {
+          "color": "#fff4e4",
+          "intensity": 0.34,
+          "azimuth": 0,
+          "elevation": 72
+        }
+      },
+      "cost": {
+        "draws": 717,
+        "triangles": 1489395,
+        "frames": 2,
+        "drawsPerFrame": 359,
+        "trianglesPerFrame": 744698
+      },
+      "sea": {
+        "frames": 47,
+        "copies": 47,
+        "draws": 47,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 0
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 28,
+        "triangles": 66370,
+        "draws": 28,
+        "fetched": 39,
+        "bytes": 567452,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "23:00",
+      "date": "2026-12-11",
+      "name": "23-00",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-11 23:00",
+        "state": "night",
+        "sun": {
+          "azimuth": 258.49,
+          "elevation": -65.83
+        },
+        "moon": {
+          "azimuth": 253.71,
+          "elevation": -31.86,
+          "fraction": 0.0823
+        },
+        "source": "ambient",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 0,
+          "elevation": 72
+        },
+        "meshLight": {
+          "color": "#fff4e4",
+          "intensity": 0.34,
+          "azimuth": 0,
+          "elevation": 72
+        }
+      },
+      "cost": {
+        "draws": 450,
+        "triangles": 837594,
+        "frames": 1,
+        "drawsPerFrame": 450,
+        "trianglesPerFrame": 837594
+      },
+      "sea": {
+        "frames": 51,
+        "copies": 51,
+        "draws": 51,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": -0.4,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 0
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 32,
+        "triangles": 66523,
+        "draws": 32,
+        "fetched": 49,
+        "bytes": 608364,
+        "failures": 0
+      },
+      "errors": []
+    },
+    {
+      "time": "23:00",
+      "date": "2026-12-24",
+      "name": "23-00-full",
+      "pose": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.46195,
+          20.19861
+        ]
+      },
+      "clock": {
+        "label": "2026-12-24 23:00",
+        "state": "night",
+        "sun": {
+          "azimuth": 257.83,
+          "elevation": -64.36
+        },
+        "moon": {
+          "azimuth": 74.45,
+          "elevation": 48.6,
+          "fraction": 0.9817
+        },
+        "source": "moon",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 74.45,
+          "elevation": 48.6
+        },
+        "meshLight": {
+          "color": "#b9cbe8",
+          "intensity": 0.148,
+          "azimuth": 74.45,
+          "elevation": 48.6
+        }
+      },
+      "cost": {
+        "draws": 442,
+        "triangles": 838255,
+        "frames": 1,
+        "drawsPerFrame": 442,
+        "trianglesPerFrame": 838255
+      },
+      "sea": {
+        "frames": 41,
+        "copies": 41,
+        "draws": 41,
+        "width": 2880,
+        "height": 1800,
+        "enabled": true,
+        "sunX": 0.168,
+        "horizon": 0.965,
+        "look": "model",
+        "sunAzimuth": 74.45083898817768
+      },
+      "mesh": {
+        "visible": 55,
+        "drawn": 36,
+        "triangles": 68125,
+        "draws": 36,
+        "fetched": 47,
+        "bytes": 621364,
+        "failures": 0
+      },
+      "errors": []
+    }
+  ],
+  "idle": {},
+  "bloom": {},
+  "errors": []
+}

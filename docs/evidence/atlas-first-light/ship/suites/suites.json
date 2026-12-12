@@ -1,0 +1,37 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "default": "no look query; ?t/?date only where a still needs a fixed moment",
+  "journey": {
+    "command": "node scripts/test-atlas-journey.mjs",
+    "result": "pass",
+    "assertions": 3675,
+    "log": "journey.log"
+  },
+  "arrival": {
+    "command": "node scripts/test-atlas-arrival.mjs",
+    "result": "pass",
+    "seconds": 22.8,
+    "log": "arrival.log"
+  },
+  "workspace": {
+    "command": "node scripts/verify-atlas-workspace.mjs http://127.0.0.1:4348",
+    "result": "pass on rerun",
+    "checks": 11,
+    "log": "workspace.log",
+    "firstRun": {
+      "result": "flake",
+      "assertion": "en: the camera was seen leaving the frame it started from (0 of 1 travelling frames)",
+      "log": "workspace-first-run-flake.log",
+      "note": "the known shared-renderer journey-flight frame sampler; the rerun passed all 11 checks"
+    }
+  },
+  "capture": {
+    "command": "xvfb-run -a node scripts/capture-ship.mjs http://127.0.0.1:4348 2026-12-11",
+    "result": "8/8 stills",
+    "log": "capture.log",
+    "nightCheck": {
+      "result": "material unchanged; two live price labels differ",
+      "detail": "../night-check/night-check.json"
+    }
+  }
+}

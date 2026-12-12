@@ -1,0 +1,154 @@
+{
+  "12:30": {
+    "state": "model-day",
+    "earth": "#2a3130",
+    "landcover": {
+      "opacity": 0.72,
+      "min": 0.08,
+      "max": 0.34,
+      "contrast": 0.2,
+      "saturation": -0.4
+    },
+    "vegetation": {
+      "dark": "#1d3327",
+      "mid": "#284634",
+      "park": "#34553f",
+      "opacity": 0.86
+    },
+    "canopy": {
+      "opacity": 0.68,
+      "min": 0,
+      "max": 0.18,
+      "contrast": 0.3
+    },
+    "road": "#f0e4c8",
+    "walls": [
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
+    ],
+    "flat": "#f6ebd8",
+    "light": {
+      "color": "#fff7eb",
+      "intensity": 0.18
+    },
+    "mesh": {
+      "skyColor": "#aec4e0",
+      "skyFill": 0.78,
+      "desat": 0.55
+    },
+    "sea": {
+      "deep": [
+        0.02,
+        0.09,
+        0.1
+      ],
+      "far": [
+        0.06,
+        0.22,
+        0.24
+      ],
+      "warm": [
+        1,
+        0.82,
+        0.55
+      ],
+      "edge": [
+        0.82,
+        0.92,
+        0.9
+      ],
+      "pathGain": 0.55,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.005,
+      "waterHi": 0.022,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "16:00": {
+    "state": "model-day",
+    "earth": "#2a3130",
+    "landcover": {
+      "opacity": 0.72,
+      "min": 0.08,
+      "max": 0.34,
+      "contrast": 0.2,
+      "saturation": -0.4
+    },
+    "vegetation": {
+      "dark": "#1d3327",
+      "mid": "#284634",
+      "park": "#34553f",
+      "opacity": 0.86
+    },
+    "canopy": {
+      "opacity": 0.68,
+      "min": 0,
+      "max": 0.18,
+      "contrast": 0.3
+    },
+    "road": "#f0e4c8",
+    "walls": [
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
+    ],
+    "flat": "#f6ebd8",
+    "light": {
+      "color": "#fff1de",
+      "intensity": 0.18
+    },
+    "mesh": {
+      "skyColor": "#afc4df",
+      "skyFill": 0.7609743933805602,
+      "desat": 0.55
+    },
+    "sea": {
+      "deep": [
+        0.02,
+        0.09,
+        0.1
+      ],
+      "far": [
+        0.06,
+        0.22,
+        0.24
+      ],
+      "warm": [
+        1,
+        0.82,
+        0.55
+      ],
+      "edge": [
+        0.82,
+        0.92,
+        0.9
+      ],
+      "pathGain": 0.55,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.005,
+      "waterHi": 0.022,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  }
+}

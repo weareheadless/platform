@@ -1,0 +1,22 @@
+{
+  "why": "The clock must not change the landscape look. This A/B swaps only sea-layer.mjs: HEAD's shipped sea shader against the clock's sea shader, with the current map-client in both runs.",
+  "base": "http://127.0.0.1:4348",
+  "look": "landscape (no look=model)",
+  "viewport": { "width": 1440, "height": 900, "deviceScaleFactor": 1, "map": [1440, 833] },
+  "pose": {
+    "z16.3": { "zoom": 16.3, "pitch": 70, "bearing": 100.68, "center": [-87.45815, 20.19819] },
+    "sea": { "zoom": 16, "pitch": 78, "bearing": 100, "center": [-87.45815, 20.19819] }
+  },
+  "method": "Same page, same browser session settings, both runs after the map settled; screenshots of .ca-map at JPEG quality 93. The shipped-sea run used `git show HEAD:front/src/designs/atlas/lib/sea-layer.mjs`; the clock-sea run used the branch file.",
+  "result": "byte-identical at both poses",
+  "md5": {
+    "z16.3": "56d0de15227a5687fa86b2a2b6e66b47",
+    "sea": "78a529c01efc86d10959fc8f8cd0e4e6"
+  },
+  "files": {
+    "z16.3-shipped-sea.jpg": "HEAD sea layer",
+    "z16.3-clock-sea.jpg": "clock sea layer",
+    "sea-shipped-sea.jpg": "HEAD sea layer",
+    "sea-clock-sea.jpg": "clock sea layer"
+  }
+}

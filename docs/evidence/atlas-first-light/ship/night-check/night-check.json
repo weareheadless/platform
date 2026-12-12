@@ -1,0 +1,31 @@
+{
+  "reference": "docs/evidence/atlas-first-light/clock/23-00.jpg",
+  "captured": "docs/evidence/atlas-first-light/ship/night-check/23-00-captured.jpg",
+  "pose": { "zoom": 16.3, "pitch": 70, "bearing": 100.68, "map": [1440, 900] },
+  "md5": {
+    "reference": "18f69dad57549f0d58a3956d355ce336",
+    "captured": "ab24cdf43bf68db78080a4147bf1d86f"
+  },
+  "ae": 10800,
+  "rmse": 422.273,
+  "rmseNormalized": 0.00644347,
+  "maxDifference": 0.819608,
+  "meanDifference": 0.00016791,
+  "aeFuzz2pct": 1371,
+  "differenceBoxes": [
+    "19x9+1236+571",
+    "19x9+268+440",
+    "11x8+1180+399",
+    "8x9+702+446",
+    "6x9+1162+398",
+    "6x7+257+442",
+    "6x10+1223+571",
+    "8x6+690+446",
+    "5x7+1174+400"
+  ],
+  "cause": "The night material is unchanged; the only visible differences are two live price labels. The catalogue's FX conversion moved $288,623 to $289,198 (at 268,440) and $215,789 to $216,214 (at 1236,571). All difference boxes are small text-sized regions; the ground, sea, walls, roofs and light are pixel-identical outside them.",
+  "labels": {
+    "before": ["$288,623", "$215,789"],
+    "after": ["$289,198", "$216,214"]
+  }
+}

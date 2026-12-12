@@ -1,0 +1,36 @@
+[
+  {
+    "date": "2026-12-11",
+    "time": "12:30",
+    "label": "2026-12-11 12:30",
+    "sun": {
+      "azimuth": 175.57,
+      "elevation": 46.63
+    },
+    "moon": {
+      "azimuth": 141.17,
+      "elevation": 32.98,
+      "fraction": 0.0613
+    },
+    "source": "sun",
+    "state": "model-day",
+    "shade": 0
+  },
+  {
+    "date": "2026-12-11",
+    "time": "16:00",
+    "label": "2026-12-11 16:00",
+    "sun": {
+      "azimuth": 230.44,
+      "elevation": 25.42
+    },
+    "moon": {
+      "azimuth": 198.95,
+      "elevation": 42.62,
+      "fraction": 0.068
+    },
+    "source": "sun",
+    "state": "model-day",
+    "shade": 0
+  }
+]

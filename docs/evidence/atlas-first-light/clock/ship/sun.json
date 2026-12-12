@@ -1,0 +1,130 @@
+[
+  {
+    "time": "06:00",
+    "label": "2026-12-11 06:00",
+    "sun": {
+      "azimuth": 108.78,
+      "elevation": -17.25
+    },
+    "moon": {
+      "azimuth": 106.85,
+      "elevation": -43.74,
+      "fraction": 0.0498
+    },
+    "source": "ambient",
+    "state": "night",
+    "shade": 0
+  },
+  {
+    "time": "07:10",
+    "label": "2026-12-11 07:10",
+    "sun": {
+      "azimuth": 113.85,
+      "elevation": -1.95
+    },
+    "moon": {
+      "azimuth": 109,
+      "elevation": -28.61,
+      "fraction": 0.0518
+    },
+    "source": "ambient",
+    "state": "sunset",
+    "shade": 0
+  },
+  {
+    "time": "10:00",
+    "label": "2026-12-11 10:00",
+    "sun": {
+      "azimuth": 135.31,
+      "elevation": 31.24
+    },
+    "moon": {
+      "azimuth": 120.25,
+      "elevation": 6.69,
+      "fraction": 0.0567
+    },
+    "source": "sun",
+    "state": "day",
+    "shade": 0.025
+  },
+  {
+    "time": "12:30",
+    "label": "2026-12-11 12:30",
+    "sun": {
+      "azimuth": 175.57,
+      "elevation": 46.63
+    },
+    "moon": {
+      "azimuth": 141.17,
+      "elevation": 32.98,
+      "fraction": 0.0613
+    },
+    "source": "sun",
+    "state": "day",
+    "shade": 0
+  },
+  {
+    "time": "16:00",
+    "label": "2026-12-11 16:00",
+    "sun": {
+      "azimuth": 230.44,
+      "elevation": 25.42
+    },
+    "moon": {
+      "azimuth": 198.95,
+      "elevation": 42.62,
+      "fraction": 0.068
+    },
+    "source": "sun",
+    "state": "day",
+    "shade": 0
+  },
+  {
+    "time": "17:20",
+    "label": "2026-12-11 17:20",
+    "sun": {
+      "azimuth": 240.81,
+      "elevation": 9.89
+    },
+    "moon": {
+      "azimuth": 218.48,
+      "elevation": 33.93,
+      "fraction": 0.0706
+    },
+    "source": "sun",
+    "state": "golden",
+    "shade": 0
+  },
+  {
+    "time": "18:10",
+    "label": "2026-12-11 18:10",
+    "sun": {
+      "azimuth": 245.57,
+      "elevation": -0.58
+    },
+    "moon": {
+      "azimuth": 227.57,
+      "elevation": 26.23,
+      "fraction": 0.0723
+    },
+    "source": "moon",
+    "state": "sunset",
+    "shade": 0
+  },
+  {
+    "time": "19:00",
+    "label": "2026-12-11 19:00",
+    "sun": {
+      "azimuth": 249.43,
+      "elevation": -11.42
+    },
+    "moon": {
+      "azimuth": 234.71,
+      "elevation": 17.44,
+      "fraction": 0.074
+    },
+    "source": "moon",
+    "state": "dusk",
+    "shade": 0
+  }
+]
