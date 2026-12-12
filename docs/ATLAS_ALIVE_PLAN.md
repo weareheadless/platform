@@ -12,6 +12,16 @@ nothing moves. This plan makes the map look alive with **real data and motion fi
 uses generative AI only for a few fixed cinematic frames, made once and served as static files.
 No model runs per visitor. Gaussian splats are out of scope — do not propose them.
 
+## North star (owner, 2026-12-12)
+
+This is the Caribbean: by day the map reads **warm and sunny** — turquoise sea, white/warm sand,
+lush sunlit greens, warm limestone town. Light and motion exist to *enhance* that warmth and
+make it lively, never to darken, cool or desaturate it. The daytime reference frame is
+`docs/evidence/atlas-first-light/before/z16.3.jpg`. Every visual change is judged at the
+owner's camera (the area page `/explore?city=tulum&hood=aldea%20zama`, UI on) and must not
+lower frame luma, chroma or sea turquoise against that reference. Contrast or edge metrics
+never justify a darker frame. Night is the only dark state.
+
 ## Ground rules (read before any code)
 
 1. **Base branch.** Start from `feat/ship-flight` *after* `feat/first-light` (the day/night
@@ -88,7 +98,8 @@ a forest. Not generative. Highest value; do it first.
 - Zoom: no trees below z14.5; fade in z14.5 → 15.2 (opacity and scale from 0), full from 15.2.
   Thin with the per-tile priority order: draw `N(z)` trees per tile, all of them from z16.
 - Colour and light come from the clock: add a `trees` group to the clock keyframes in
-  `clock.mjs` (dark canopy green by day, near-black at night; crown top lighter than the base)
+  `clock.mjs` (lush sunlit green by day — saturated, warm, crown tops catching the sun clearly
+  lighter than the ground under them; deep green at night, never black)
   and light the crowns with the same light vector the roof mesh receives
   (`applyClockLight` in `map-client.ts`). Per-tree hue/value jitter from `seed`, small (±4% L).
 - Contact: draw a soft dark disc under each crown (same instance, flat quad, alpha ≤ 0.35).
