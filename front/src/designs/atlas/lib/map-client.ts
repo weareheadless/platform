@@ -13,6 +13,8 @@ import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
 import { createSeaLayer } from "./sea-layer.mjs";
+import { resolveMoment, celestialLight } from "./sun.mjs";
+import { clockPalette, shadeStrength, type ClockPalette } from "./clock.mjs";
 import { WALK_MAX_PITCH } from "./journey";
 import { REGION_VIEW } from "./region";
 import { createBloomLayer } from "./bloom-layer.mjs";
@@ -128,18 +130,23 @@ const COAST = {
 	coral: "#e0644a",
 };
 
+const color01 = (hex: string): [number, number, number] => {
+	const n = parseInt(hex.slice(1), 16);
+	return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+
 /**
- * The model-material prototype: the same map, the same fixed low sun and the same long shadows,
- * drawn as a luminous architectural model instead of a landscape.
+ * The model-material prototype, now on the clock.
  *
- * It is a paint pass, not a second style: the town keeps its measured roof values, the mesh
- * keeps its sky fill, and the baked shade is untouched. The classified raster is switched off
- * so no bright land class survives; the ground is a dark ink field, the canopy stays a very
- * dark green with its grain, the sea becomes black glass, and the roads are thin light lines.
- * One thin warm line on the footprints gives the volumes their edge light; the bloom layer, off
- * by default, is available at a low strength and is measured separately.
+ * The first model pass is the night state: ink ground, black glass sea, a bone town and warm
+ * windows. The second pass is the day state: pale sky, slate ground, the same bone volumes.
+ * They are two samples of one material system in `clock.mjs`, sampled by the sun's elevation,
+ * not two skins. The map's light, the roof mesh and the sea are driven from the same celestial
+ * light in `applyClockLight`, so the sun (and after sunset the moon) lights every material.
+ *
+ * The landscape look does not call this function; its first-light stills are unchanged.
  */
-function applyModelLook(map: any, centre: [number, number]) {
+function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 	const set = (id: string, property: string, value: any) => {
 		if (!map.getLayer(id)) return;
 		try {
@@ -148,87 +155,157 @@ function applyModelLook(map: any, centre: [number, number]) {
 			console.warn("[atlas] model paint skipped", id, property, String(error).slice(0, 80));
 		}
 	};
-	set("bg", "background-color", "#070d11");
-	set("earth", "fill-color", "#0a1418");
+	set("bg", "background-color", clock.bg);
+	set("earth", "fill-color", clock.earth);
+	// Ground: the classified raster is kept but graded to the hour's slate/ink. At night it is
+	// held back rather than switched off, so the base still has detail under the roads.
 	for (const id of ["landcover-coarse", "landcover"]) {
-		// The model's base is an ink field, not a classified wash: the raster is turned off and
-		// the ground is the earth fill plus the canopy grain, so no bright land class survives.
-		set(id, "raster-opacity", 0);
+		set(id, "raster-opacity", clock.landcover.opacity);
+		set(id, "raster-brightness-min", clock.landcover.min);
+		set(id, "raster-brightness-max", clock.landcover.max);
+		set(id, "raster-contrast", clock.landcover.contrast);
+		set(id, "raster-saturation", clock.landcover.saturation);
 	}
-	set("vegetation-dark", "fill-color", "#0b1a14");
-	set("vegetation-mid", "fill-color", "#10201a");
-	set("vegetation-park", "fill-color", "#14251e");
-	for (const id of ["vegetation-dark", "vegetation-mid", "vegetation-park"]) set(id, "fill-opacity", 0.9);
-	// The landscape's canopy images are generated from the daylight greens and are bound as
-	// `fill-pattern`, which outranks `fill-color`. The model needs its own dark tiles, or the
-	// park strip along the coast stays a bright green band in an otherwise ink field.
+	// The landscape's canopy images are daylight greens and outrank `fill-color`; each state
+	// gets its own tiny mottled tile in the hour's vegetation colour. The name carries the
+	// colour, so a focus-return repaint reuses it instead of stacking a new image.
 	const modelCanopies: [string, string, string][] = [
-		["vegetation-dark", "model-canopy-dark", "#0b1a14"],
-		["vegetation-mid", "model-canopy-mid", "#10201a"],
-		["vegetation-park", "model-canopy-park", "#14251e"],
+		["vegetation-dark", "model-clock-canopy-dark", clock.vegetation.dark],
+		["vegetation-mid", "model-clock-canopy-mid", clock.vegetation.mid],
+		["vegetation-park", "model-clock-canopy-park", clock.vegetation.park],
 	];
-	for (const [layer, image, background] of modelCanopies) {
+	for (const [layer, prefix, background] of modelCanopies) {
+		const image = `${prefix}-${background.slice(1)}`;
 		if (!map.hasImage(image)) map.addImage(image, canopyPattern(background));
+		set(layer, "fill-color", background);
+		set(layer, "fill-opacity", clock.vegetation.opacity);
 		set(layer, "fill-pattern", image);
 	}
-	set("canopy-grain", "raster-opacity", 0.6);
-	set("canopy-grain", "raster-brightness-min", 0.0);
-	set("canopy-grain", "raster-brightness-max", 0.11);
-	set("canopy-grain", "raster-contrast", 0.36);
+	set("canopy-grain", "raster-opacity", clock.canopy.opacity);
+	set("canopy-grain", "raster-brightness-min", clock.canopy.min);
+	set("canopy-grain", "raster-brightness-max", clock.canopy.max);
+	set("canopy-grain", "raster-contrast", clock.canopy.contrast);
 	for (const id of ["landuse-pitch", "landuse-playground", "landuse-cemetery", "landuse-rock"]) {
-		set(id, "fill-color", "#101c18");
+		set(id, "fill-color", clock.vegetation.park);
 		set(id, "fill-opacity", 0.35);
 	}
-	set("beach", "fill-color", "#e8dfcc");
-	set("water", "fill-color", "#0a2028");
-	set("shallow", "line-color", "#1b3138");
-	set("sand-band", "line-color", "#e6dbc6");
-	set("surf", "line-color", "rgba(238,232,216,0.45)");
-	set("coast", "line-color", "rgba(190,215,225,0.35)");
-	// Roads: the casings disappear into the field, the carriageways are thin light lines.
-	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) set(id, "line-color", "#0a1418");
+	set("beach", "fill-color", clock.beach);
+	set("water", "fill-color", clock.water);
+	set("shallow", "line-color", clock.shallow);
+	set("sand-band", "line-color", clock.sand);
+	set("surf", "line-color", clock.surf);
+	set("surf", "line-opacity", 0.5);
+	set("coast", "line-color", clock.coast);
+	set("coast", "line-opacity", 0.35);
+	// Roads: the casings disappear into the hour's field; the carriageways stay thin light
+	// lines, warmer by day, cooler and dimmer at night.
+	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) set(id, "line-color", clock.casing);
 	for (const id of ["roads-service", "roads-minor", "roads-major", "roads-path", "roads-cycleway", "roads-track"]) {
-		set(id, "line-color", "#d9d2c2");
-		set(id, "line-opacity", 0.55);
+		set(id, "line-color", clock.road);
+		set(id, "line-opacity", 0.7);
 	}
-	set("road-walk", "line-color", "#efe8d8");
-	set("road-walk-edge", "line-color", "rgba(240,232,214,0.30)");
-	// The volume's edge: one warm hairline on the footprint, the model's own rim light.
-	set("buildings-edge", "line-color", "#ffd3a2");
-	set("buildings-edge", "line-opacity", 0.9);
-	set("buildings-edge", "line-width", 1.1);
-	// The model's plinth: a slate disc under the town, in world coordinates. The dark jungle
-	// cannot show a cast shadow, so the town sits on the one plane in the frame that can. The
-	// shade layer is added after it and before the roads, exactly as it is on the landscape;
-	// its opacity is dialled back so the shade reads as blue on the plinth instead of black.
-	if (!map.getSource("model-plinth")) {
-		const ring: [number, number][] = [];
-		for (let i = 0; i <= 72; i += 1) {
-			const a = (i / 72) * Math.PI * 2;
-			ring.push([centre[0] + Math.cos(a) * 0.0135, centre[1] + Math.sin(a) * 0.0127]);
-		}
-		map.addSource("model-plinth", {
-			type: "geojson",
-			data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } },
-		});
-		map.addLayer(
-			{ id: "model-plinth", type: "fill", source: "model-plinth", paint: { "fill-color": "#4a524e", "fill-opacity": 0.92 } },
-			map.getLayer("first-light-shade") ? "first-light-shade" : undefined,
-		);
+	set("road-walk", "line-color", clock.walk);
+	set("road-walk-edge", "line-color", clock.walkEdge);
+	set("road-walk-edge", "line-opacity", 0.3);
+	// No warm footprint line: the existing edge layer would cost draws and is not a line in the
+	// mesh shader, so the silhouette is left to the bone-against-ink contrast.
+	if (map.getLayer("buildings-edge")) map.setLayoutProperty("buildings-edge", "visibility", "none");
+	// The walls are the hour's bone ramp. The style light and the mesh light are set together
+	// by `applyClockLight`; the openings become warm windows after dark.
+	set("buildings-wall", "fill-extrusion-color", ramp(["get", "wall"], WALL_STOPS, clock.walls));
+	set("buildings-flat", "fill-color", clock.flat);
+	// The openings are the town's real city lighting. Amber windows, a dimmer door tone; the
+	// data expression is one paint, not a second layer. After dark the 0.30 m slab is grown
+	// upward and lifted a few screen pixels so it wins the depth test against the coplanar wall
+	// at z16.3. This is a deliberate prototype exaggeration, stated in the evidence.
+	const openingColor = ["match", ["get", "kind"], "window", clock.openings.color, "door", clock.openings.door, clock.openings.color];
+	set("roof-openings", "fill-extrusion-color", openingColor);
+	set("roof-openings", "fill-extrusion-opacity", clock.openings.opacity);
+	set("roof-openings", "fill-extrusion-height", ["+", ["/", ["get", "t"], 100], 4.2 * clock.windows]);
+	set("roof-openings", "fill-extrusion-translate", [0, -3.5 * clock.windows]);
+	// The sun bake is only honest near its own sun; otherwise no cast shade this hour.
+	set("first-light-shade", "raster-opacity", shade);
+	// Labels: the map's own type flips to warm light at night; the HTML UI stays ivory.
+	const nightType = clock.night > 0.5;
+	for (const id of ["places", "hood-name", "listing-price", "poi-label"]) {
+		set(id, "text-color", clock.labels.text);
+		set(id, "text-halo-color", clock.labels.halo);
+		// A thick dark halo turns 10 px light type into a dark blob at night; thin it.
+		set(id, "text-halo-width", nightType ? 0.9 : 1.7);
 	}
-	// The flat roofs before the volumes are the same bone as the caps, not a warm wash.
-	set("buildings-flat", "fill-color", "#e6dcc6");
-	set("first-light-shade", "raster-opacity", 0.55);
-	// The sky: a cold dark field with a pale band at the horizon, so the black glass sea has an
-	// edge to meet and the volumes read as the only lit thing in the frame.
+	set("road-names", "text-color", clock.labels.roadText);
+	set("road-names", "text-halo-color", clock.labels.roadHalo);
+	set("road-names", "text-halo-width", nightType ? 1.1 : 1.5);
+	for (const id of ["listing-name", "poi-selected-label"]) {
+		set(id, "text-halo-color", clock.labels.halo);
+		set(id, "text-halo-width", nightType ? 1.2 : 1.8);
+	}
 	map.setSky?.({
-		"sky-color": "#0c141c",
-		"horizon-color": "#4c5f70",
-		"fog-color": "#1a2730",
-		"sky-horizon-blend": 0.55,
-		"horizon-fog-blend": 0.8,
-		"atmosphere-blend": 0.65,
+		"sky-color": clock.sky.skyColor,
+		"horizon-color": clock.sky.horizonColor,
+		"fog-color": clock.sky.fogColor,
+		"sky-horizon-blend": clock.sky.skyHorizonBlend,
+		"horizon-fog-blend": clock.sky.horizonFogBlend,
+		"atmosphere-blend": clock.sky.atmosphereBlend,
 	});
+}
+
+/**
+ * The one celestial light: sun by day, moon after sunset, a dim overhead ambient when the moon
+ * is down or new. The same azimuth, elevation, colour and intensity go to MapLibre's light
+ * block, the roof mesh and the sea path — one light, three materials. No cast ground shadows
+ * are drawn from it; the bake is sun-only and is faded by `shadeStrength`.
+ */
+function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: any, sea: any) {
+	const source = celestial.source;
+	const isMoon = source === "moon";
+	const isAmbient = source === "ambient";
+	const az = isAmbient ? 0 : celestial.azimuth;
+	const el = isAmbient ? 72 : celestial.elevation;
+	// Moonlight is dim silver-blue: the colour does the dimming, because MapLibre's intensity
+	// mostly controls contrast, not brightness. A near-new moon falls back to a dim overhead.
+	// At night the fill-extrusion walls take a warm overhead ambient so they hold the same bone
+	// value as the self-lit roofs. The moon is a rim on the roof mesh only (MapLibre has one
+	// light and no ambient colour); the sea path is its other visible trace.
+	const night = isMoon || isAmbient;
+	const wallColor = night ? "#fff4e4" : clock.light.color;
+	const wallIntensity = night ? 0.32 : clock.light.intensity;
+	const wallPosition = night ? [1.3, 0, 18] : [1.3, az, Math.min(90, Math.max(4, 90 - el))];
+	const wallLight = { anchor: "map", color: wallColor, intensity: wallIntensity, position: wallPosition };
+	const meshColor = isMoon ? "#b9cbe8" : isAmbient ? "#fff4e4" : clock.light.color;
+	const meshIntensity = isMoon
+		? 0.05 + 0.10 * celestial.moon.fraction
+		: isAmbient
+			? 0.34
+			: clock.light.intensity;
+	const meshLight = { anchor: "map", color: meshColor, intensity: meshIntensity, position: [1.3, az, Math.min(90, Math.max(4, 90 - el))] };
+	try {
+		map.setLight(wallLight);
+	} catch (error) {
+		console.warn("[atlas] clock light not applied", String(error).slice(0, 80));
+	}
+	mesh?.setLight?.(meshLight);
+	mesh?.setSky?.({ color: clock.mesh.skyColor, fill: clock.mesh.skyFill });
+	mesh?.setDesat?.(clock.mesh.desat);
+	mesh?.setEmissive?.(clock.emissive || 0, clock.emissiveColor || "#ffd9b0");
+	if (sea) {
+		const moonPath = isMoon ? 0.06 + 0.34 * celestial.moon.fraction : 0;
+		sea.setPalette({ ...clock.sea, pathGain: isAmbient ? 0 : isMoon ? moonPath : clock.sea.pathGain });
+		sea.setSunAzimuth(az);
+	}
+	(window as any).__atlasClock = {
+		label: celestial.label,
+		state: clock.name,
+		sun: { azimuth: +celestial.sun.azimuth.toFixed(2), elevation: +celestial.sun.elevation.toFixed(2) },
+		moon: {
+			azimuth: +celestial.moon.azimuth.toFixed(2),
+			elevation: +celestial.moon.elevation.toFixed(2),
+			fraction: +celestial.moon.fraction.toFixed(4),
+		},
+		source,
+		light: { color: wallColor, intensity: +wallIntensity.toFixed(3), azimuth: +az.toFixed(2), elevation: +el.toFixed(2) },
+		meshLight: { color: meshColor, intensity: +meshIntensity.toFixed(3), azimuth: +az.toFixed(2), elevation: +el.toFixed(2) },
+	};
 }
 
 /**
@@ -2102,6 +2179,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						url: mapAsset("roofmesh.bin"),
 						minzoom: 13,
 						light: COAST_LIGHT,
+						desat: MODEL_LOOK ? 0.45 : 0,
 						enabled: () => roofMeshVisible,
 					});
 					map.addLayer(roofMeshLayer, map.getLayer("places") ? "places" : undefined);
@@ -2136,8 +2214,54 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		markSelected();
 		if (MODEL_LOOK) {
 			try {
-				applyModelLook(map, cameraFor(payload, phone).center as [number, number]);
-				seaLayer?.setLook("model");
+				// The clock: one real moment in Tulum, or `?t=HH:MM&date=YYYY-MM-DD` for a still.
+				// It is read at load and again on visibility/focus return, never on a timer, so a
+				// settled map stays at zero idle renders.
+				let moment = resolveMoment(window.location.search);
+				let celestial = celestialLight(moment.utc);
+				let clock = clockPalette(celestial.sun.elevation);
+				const paintClock = () => {
+					const shade = clock.shadeBase * shadeStrength(celestial.sun.elevation, celestial.sun.azimuth);
+					applyModelLook(map, clock, shade);
+					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer);
+					if (seaLayer) {
+						seaLayer.setLook("model");
+						// The sun path does not vanish at the instant of sunset: a faint afterglow
+						// keeps the warm column for the first degrees below the horizon, then the
+						// moon takes the path over (silver) or it goes out under a new moon.
+						const e = celestial.sun.elevation;
+						const afterglow = Math.max(0, Math.min(1, (e + 6) / 6)) * (1 - Math.max(0, Math.min(1, e / 3)));
+						const moonPath = celestial.source === "moon" ? 0.06 + 0.34 * celestial.moon.fraction : 0;
+						const pathGain = celestial.source === "sun" ? clock.sea.pathGain : Math.max(afterglow * 0.35, moonPath);
+						const seaAz = afterglow > 0.05 ? celestial.sun.azimuth : celestial.source === "ambient" ? 0 : celestial.azimuth;
+						seaLayer.setPalette({ ...clock.sea, pathGain, skyGain: 1, skyTop: color01(clock.sky.skyColor), skyHorizon: color01(clock.sky.horizonColor) });
+						seaLayer.setSunAzimuth(seaAz);
+					}
+					// The opening slabs are the one geometry that reads as light after dark; the
+					// bloom, when the enhancement asks for it, is retried only at night.
+					if (clock.night > 0.5) {
+						bloomSettings.strength = Math.min(bloomSettings.strength, 0.10);
+						bloomSettings.threshold = Math.max(bloomSettings.threshold, 0.62);
+						bloomLayer?.setStrength(bloomSettings.strength);
+						bloomLayer?.setThreshold(bloomSettings.threshold);
+					}
+				};
+				paintClock();
+				const resync = () => {
+					if (moment.forced || document.hidden) return;
+					const nextMoment = resolveMoment("");
+					const nextCelestial = celestialLight(nextMoment.utc);
+					if (Math.abs(nextCelestial.sun.elevation - celestial.sun.elevation) < 0.01) return;
+					moment = nextMoment;
+					celestial = nextCelestial;
+					clock = clockPalette(celestial.sun.elevation);
+					paintClock();
+					map.triggerRepaint();
+				};
+				document.addEventListener("visibilitychange", () => {
+					if (!document.hidden) resync();
+				});
+				window.addEventListener("focus", resync);
 			} catch (error) {
 				console.warn("[atlas] model look not applied", error);
 			}

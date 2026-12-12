@@ -29,6 +29,7 @@ export interface SeaLayer {
 	onAdd(map: any, gl: WebGL2RenderingContext): void;
 	render(gl: WebGL2RenderingContext, args: any): void;
 	setLook(name: "landscape" | "model"): void;
+	setPalette(palette: Record<string, any>): void;
 	setSunAzimuth(deg: number): void;
 	getStats(): SeaLayerStats;
 	onRemove(map: any, gl: WebGL2RenderingContext): void;

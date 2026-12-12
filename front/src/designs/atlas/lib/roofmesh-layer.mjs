@@ -113,6 +113,10 @@ uniform vec3 u_lightcolor;
 uniform vec3 u_skycolor;     // the cool fill: open sky at first light
 uniform float u_intensity;
 uniform float u_skyfill;     // how much of the sky reaches a face turned from the sun
+uniform float u_desat;       // model only: pull the roof ramp toward bone without changing its value
+uniform float u_emissive;    // model only: the town carries its own warm light after dark
+uniform vec3 u_emissiveColor;
+uniform float u_emissiveGain;
 uniform float u_hideWalls;   // palette gate reads roof planes only
 uniform float u_normals;     // gate 5: colour each fragment by its own normal
 uniform float u_values;      // gate 5a: colour each fragment by the value it was drawn with
@@ -155,6 +159,15 @@ void main() {
   // first prototype hit. Sky fill is cool and never zero.
   vec3 shade = (col.rgb + 0.02) * u_skyfill * u_skycolor;
   vec3 c = clamp(mix(shade, sunlit, wrap), 0.0, 1.0);
+  // The model keeps the measured roof value but takes the orange out of the lit ramp: a grey
+  // mix of the same luminance, so a roof reads bone rather than tan and no value is blown.
+  float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(c, vec3(grey), u_desat);
+  // The town as its own light source: the material keeps a warm bone value after dark,
+  // independent of the moon. This is the emissive floor the model study has and a lit-model
+  // render does not; it is a mix, not an addition, so a pale roof cannot blow out.
+  vec3 self = (col.rgb + 0.02) * u_emissiveColor * u_emissiveGain;
+  c = clamp(mix(c, self, u_emissive * 0.65), 0.0, 1.0);
   fragColor = vec4(c, 1.0);
 }`;
 
@@ -222,6 +235,10 @@ export function createRoofMeshLayer(options) {
     light: COAST_LIGHT,
     // The shade's own light: cool open sky, carrying about half of the ambient a roof sees.
     sky: { color: "#aec4e0", fill: 0.78 },
+    desat: 0,
+    emissive: 0,
+    emissiveColor: "#ffd9b0",
+    emissiveGain: 1.1,
     fetchImpl: (u, o) => fetch(u, o),
   }, options || {});
 
@@ -448,6 +465,10 @@ export function createRoofMeshLayer(options) {
         u_skycolor: gl.getUniformLocation(prog, "u_skycolor"),
         u_intensity: gl.getUniformLocation(prog, "u_intensity"),
         u_skyfill: gl.getUniformLocation(prog, "u_skyfill"),
+        u_desat: gl.getUniformLocation(prog, "u_desat"),
+        u_emissive: gl.getUniformLocation(prog, "u_emissive"),
+        u_emissiveColor: gl.getUniformLocation(prog, "u_emissiveColor"),
+        u_emissiveGain: gl.getUniformLocation(prog, "u_emissiveGain"),
         u_hideWalls: gl.getUniformLocation(prog, "u_hideWalls"),
         u_normals: gl.getUniformLocation(prog, "u_normals"),
         u_values: gl.getUniformLocation(prog, "u_values"),
@@ -547,6 +568,10 @@ export function createRoofMeshLayer(options) {
         gl.uniform3f(state.loc.u_skycolor, sc[0], sc[1], sc[2]);
         gl.uniform1f(state.loc.u_intensity, light.intensity);
         gl.uniform1f(state.loc.u_skyfill, sky.fill);
+        gl.uniform1f(state.loc.u_desat, opts.desat || 0);
+        gl.uniform1f(state.loc.u_emissive, opts.emissive || 0);
+        gl.uniform3f(state.loc.u_emissiveColor, ...hexRgb(opts.emissiveColor || "#ffd9b0").map((v) => v / 255));
+        gl.uniform1f(state.loc.u_emissiveGain, opts.emissiveGain || 1.05);
         gl.uniform1f(state.loc.u_hideWalls, opts.hideWalls ? 1 : 0);
         gl.uniform1f(state.loc.u_normals, opts.debugNormals ? 1 : 0);
         gl.uniform1f(state.loc.u_values, opts.debugValues ? 1 : 0);
@@ -613,6 +638,31 @@ export function createRoofMeshLayer(options) {
     setDebugValues(on) {
       opts.debugValues = !!on;
       state.map.triggerRepaint();
+    },
+
+    /** Relight at runtime: the clock's sun or moon, same uniforms as the first frame. */
+    setLight(light) {
+      opts.light = { ...opts.light, ...light };
+      state.map?.triggerRepaint();
+    },
+
+    /** The sky fill behind the sun term: cool at night, open blue by day. */
+    setSky(sky) {
+      opts.sky = { ...(opts.sky || {}), ...sky };
+      state.map?.triggerRepaint();
+    },
+
+    /** Pull the roof ramp toward bone; 0 keeps the measured roof colour. */
+    setDesat(value) {
+      opts.desat = Number(value) || 0;
+      state.map?.triggerRepaint();
+    },
+
+    /** The self-lit town floor: 1 at night, 0 by day. */
+    setEmissive(value, color) {
+      opts.emissive = Math.max(0, Math.min(1, Number(value) || 0));
+      if (color) opts.emissiveColor = color;
+      state.map?.triggerRepaint();
     },
 
     /** The light direction used by the frame just drawn, in world axes. */

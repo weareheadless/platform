@@ -31,6 +31,8 @@ export interface RoofMeshOptions {
 	light?: RoofLight;
 	/** The cool sky fill used on faces turned from the sun. */
 	sky?: { color: string; fill: number };
+	/** Pull the final roof colour toward its own luminance (model bone). 0 = unchanged. */
+	desat?: number;
 	/** Called every frame: false draws nothing and fetches nothing. */
 	enabled?: () => boolean;
 	fetchImpl?: typeof fetch;
@@ -46,6 +48,10 @@ export interface RoofMeshLayer {
 	onAdd(map: any, gl: WebGL2RenderingContext): void;
 	render(gl: WebGL2RenderingContext, args: any): void;
 	onRemove(map: any, gl: WebGL2RenderingContext): void;
+	setLight(light: { anchor?: string; color: string; intensity: number; position: [number, number, number] }): void;
+	setSky(sky: { color: string; fill: number }): void;
+	setDesat(value: number): void;
+	setEmissive(value: number, color?: string): void;
 	getStats(): RoofMeshStats;
 	setHideWalls(on: boolean): void;
 	setDebugNormals(on: boolean): void;

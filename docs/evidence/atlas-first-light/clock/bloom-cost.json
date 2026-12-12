@@ -1,0 +1,68 @@
+{
+  "one": {
+    "copies": 2,
+    "draws": 4,
+    "frames": 2,
+    "rendererDraws": null,
+    "rendererTris": null,
+    "renders": 2,
+    "width": 2880,
+    "height": 1800,
+    "glowWidth": 720,
+    "glowHeight": 450
+  },
+  "two": {
+    "copies": 1,
+    "draws": 2,
+    "frames": 1,
+    "rendererDraws": null,
+    "rendererTris": null,
+    "renders": 1,
+    "width": 2880,
+    "height": 1800,
+    "glowWidth": 720,
+    "glowHeight": 450
+  },
+  "a": {
+    "bloom": {
+      "frames": 47,
+      "copies": 47,
+      "draws": 94,
+      "width": 2880,
+      "height": 1800,
+      "glowWidth": 720,
+      "glowHeight": 450,
+      "failures": 0
+    },
+    "renders": 47,
+    "gl": {}
+  },
+  "b": {
+    "bloom": {
+      "frames": 49,
+      "copies": 49,
+      "draws": 98,
+      "width": 2880,
+      "height": 1800,
+      "glowWidth": 720,
+      "glowHeight": 450,
+      "failures": 0
+    },
+    "renders": 49,
+    "gl": {}
+  },
+  "c": {
+    "bloom": {
+      "frames": 50,
+      "copies": 50,
+      "draws": 100,
+      "width": 2880,
+      "height": 1800,
+      "glowWidth": 720,
+      "glowHeight": 450,
+      "failures": 0
+    },
+    "renders": 50,
+    "gl": {}
+  }
+}

@@ -24,15 +24,17 @@ const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admi
 const { chromium } = require("playwright");
 const base = (process.argv[2] ?? "http://127.0.0.1:4348").replace(/\/$/, "");
 const tag = process.argv[3] ?? "before";
-const model = tag === "model";
-const out = `/home/admin/hp-atlas-living-light/docs/evidence/atlas-first-light/${model ? "model" : tag}`;
+const model = tag === "model" || tag === "model2";
+const out = `/home/admin/hp-atlas-living-light/docs/evidence/atlas-first-light/${model ? tag : tag}`;
 mkdirSync(out, { recursive: true });
 
 const HIDE = ".cw__rail,.cw__context,.cw__poi-card,.cw__places-card,.cw__bloom,.ca-map__hud,.ca-inst,.cw__trail,.cw__stage-note,.cw__stage-height,.cw__stage-tool,.cw__stage-bar,.cw__note,.maplibregl-ctrl-scale";
 const errors = [];
 
 const browser = await chromium.launch({ headless: false, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+// The landscape stills are the map element (1440x833 under the site header). The model2
+// delivery is a 1440x900 still of the same element, so its viewport is 67 px taller.
+const context = await browser.newContext({ viewport: { width: 1440, height: tag === "model2" ? 967 : 900 }, deviceScaleFactor: 1 });
 await context.addInitScript(() => {
 	globalThis.__gl = { draws: 0, tris: 0 };
 	const count = (mode, n) => {
@@ -58,7 +60,8 @@ const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(String(e).slice(0, 240)));
 page.on("console", (m) => { if (m.type() === "error") errors.push(`console ${m.text().slice(0, 200)}`); });
 
-await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama${model ? "&look=model&enhance=ss,grain,bloom" : ""}`, { waitUntil: "domcontentloaded", timeout: 180000 });
+const enhanceParam = tag === "model2" ? "ss,grain" : "ss,grain,bloom";
+await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama${model ? `&look=model&enhance=${enhanceParam}` : ""}`, { waitUntil: "domcontentloaded", timeout: 180000 });
 await page.waitForFunction(() => {
 	const a = window.__atlasMap;
 	return Boolean(a) && a.descending !== true && !a.travelling?.() && !a.raw.isMoving();
@@ -152,7 +155,7 @@ metrics.cost.z16_3Mesh = await page.evaluate(() => window.__atlasMap.roofmesh?.s
 metrics.cost.enhance = await page.evaluate(() => window.__atlasMap.enhance?.get() ?? null);
 metrics.cost.light = await page.evaluate(() => window.__atlasMap.raw.getLight?.() ?? null);
 metrics.cost.sea = await page.evaluate(() => window.__atlasMap.sea?.stats?.() ?? null);
-if (model) {
+if (tag === "model") {
 	// The bloom is the model's one optional pass. Count the same settled repaint with it off
 	// and on, and keep a pair of stills so the glow can be judged rather than trusted.
 	await page.evaluate(() => window.__atlasMap.enhance.set({ bloom: false }));

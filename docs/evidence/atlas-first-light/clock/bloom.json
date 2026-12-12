@@ -1,0 +1,90 @@
+{
+  "on": {
+    "draws": 650,
+    "triangles": 1342048,
+    "frames": 2,
+    "drawsPerFrame": 325,
+    "trianglesPerFrame": 671024
+  },
+  "off": {
+    "draws": 1122,
+    "triangles": 1699560,
+    "frames": 2,
+    "drawsPerFrame": 561,
+    "trianglesPerFrame": 849780
+  },
+  "idle": {
+    "draws": 0,
+    "triangles": 0
+  },
+  "clock": {
+    "label": "2026-12-11 23:00",
+    "state": "night",
+    "sun": {
+      "azimuth": 258.49,
+      "elevation": -65.83
+    },
+    "moon": {
+      "azimuth": 253.71,
+      "elevation": -31.86,
+      "fraction": 0.0823
+    },
+    "source": "ambient",
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.32,
+      "azimuth": 0,
+      "elevation": 72
+    },
+    "meshLight": {
+      "color": "#fff4e4",
+      "intensity": 0.34,
+      "azimuth": 0,
+      "elevation": 72
+    }
+  },
+  "enhance": {
+    "levers": {
+      "ss": true,
+      "bloom": false,
+      "grain": true
+    },
+    "pixelRatio": 2,
+    "pick": {
+      "ratio": 2,
+      "baseline": 1,
+      "source": "cap",
+      "reason": "1.30 Mpx CSS, budget 6.0 Mpx -> 2.00x (5.18 Mpx device)",
+      "budget": 6000000,
+      "devicePixels": 5184000
+    },
+    "grain": 0.7,
+    "bloom": {
+      "layer": false
+    }
+  },
+  "sea": {
+    "frames": 59,
+    "copies": 59,
+    "draws": 59,
+    "width": 2880,
+    "height": 1800,
+    "enabled": true,
+    "sunX": -0.4,
+    "horizon": 0.965,
+    "look": "model",
+    "sunAzimuth": 0
+  },
+  "mesh": {
+    "visible": 55,
+    "drawn": 55,
+    "triangles": 75237,
+    "draws": 55,
+    "fetched": 66,
+    "bytes": 641059,
+    "failures": 0
+  },
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

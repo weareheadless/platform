@@ -1,0 +1,860 @@
+{
+  "2026-12-11 06:00": {
+    "state": "night",
+    "sky": {
+      "skyColor": "#0e1b2d",
+      "horizonColor": "#1c2536",
+      "fogColor": "#2b2327",
+      "skyHorizonBlend": 0.55,
+      "horizonFogBlend": 0.8,
+      "atmosphereBlend": 0.35056253445384505
+    },
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.319774986218462
+    },
+    "walls": [
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
+    ],
+    "flat": "#f6ebd8",
+    "emissive": 0.9977498621846198,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffe0a8",
+      "door": "#e0a060",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.00020337520672307035,
+        0.00040900055126152094,
+        0.0007123757579845912
+      ],
+      "far": [
+        0.0020450027563076044,
+        0.00510125620169211,
+        0.009135008268922813
+      ],
+      "warm": [
+        0.7231501929415323,
+        0.7975248484030818,
+        0.9530245727723212
+      ],
+      "edge": [
+        0.6222501378153802,
+        0.5505625344538451,
+        0.449662479327693
+      ],
+      "pathGain": 0.2813500826892282,
+      "horizonGain": 0.999437465546155,
+      "greenInvert": 0.9887493109230989,
+      "waterLo": 0.011977498621846197,
+      "waterHi": 0.03988749310923099,
+      "greenLo": 0.05466247932769297,
+      "greenHi": 0.07488749310923098
+    },
+    "road": "#f0d9b0",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 07:10": {
+    "state": "sunset",
+    "sky": {
+      "skyColor": "#7083a2",
+      "horizonColor": "#f5955b",
+      "fogColor": "#b28471",
+      "skyHorizonBlend": 0.5875961792517982,
+      "horizonFogBlend": 0.8375961792517982,
+      "atmosphereBlend": 0.3624038207482018
+    },
+    "light": {
+      "color": "#ffd4af",
+      "intensity": 0.3150384717007193
+    },
+    "walls": [
+      "#f8ecd6",
+      "#efdec0",
+      "#e2cdaa",
+      "#cfb78f",
+      "#b89f78"
+    ],
+    "flat": "#ece1cb",
+    "emissive": 0.574422924489211,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffd8a2",
+      "door": "#d99a5e",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.0007255770755107892,
+        0.0016511541510215782,
+        0.0024015388680287708
+      ],
+      "far": [
+        0.007503847170071928,
+        0.017007694340143854,
+        0.02475961792517982
+      ],
+      "warm": [
+        1,
+        0.5574422924489211,
+        0.30992305659856145
+      ],
+      "edge": [
+        0.8951923585035964,
+        0.6300769434014386,
+        0.4275192358503596
+      ],
+      "pathGain": 0.47519235850359637,
+      "horizonGain": 0.9875961792517982,
+      "greenInvert": 0,
+      "waterLo": 0.01,
+      "waterHi": 0.03,
+      "greenLo": 0.025,
+      "greenHi": 0.065
+    },
+    "road": "#d4cdbc",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 08:00": {
+    "state": "golden",
+    "sky": {
+      "skyColor": "#a9c0d8",
+      "horizonColor": "#ffcf9a",
+      "fogColor": "#f5d2b0",
+      "skyHorizonBlend": 0.62,
+      "horizonFogBlend": 0.7,
+      "atmosphereBlend": 0.18
+    },
+    "light": {
+      "color": "#ffe2c4",
+      "intensity": 0.34
+    },
+    "walls": [
+      "#f6e9d0",
+      "#eedcba",
+      "#e0c9a2",
+      "#ccb285",
+      "#b59a6f"
+    ],
+    "flat": "#eadfc9",
+    "emissive": 0.25,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#e8c08a",
+      "door": "#c98d58",
+      "opacity": 0.7
+    },
+    "sea": {
+      "deep": [
+        0.0006,
+        0.0014,
+        0.0022
+      ],
+      "far": [
+        0.007,
+        0.016,
+        0.023
+      ],
+      "warm": [
+        1,
+        0.66,
+        0.4
+      ],
+      "edge": [
+        0.88,
+        0.74,
+        0.56
+      ],
+      "pathGain": 0.46,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.006,
+      "waterHi": 0.024,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "road": "#e2d8c2",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 10:00": {
+    "state": "day",
+    "sky": {
+      "skyColor": "#bed6e8",
+      "horizonColor": "#f2e6d4",
+      "fogColor": "#f4e9da",
+      "skyHorizonBlend": 0.62,
+      "horizonFogBlend": 0.6,
+      "atmosphereBlend": 0.16
+    },
+    "light": {
+      "color": "#fff3e0",
+      "intensity": 0.3
+    },
+    "walls": [
+      "#f3ecdd",
+      "#e9e1d0",
+      "#dcd2bf",
+      "#cbc0aa",
+      "#b5a98f"
+    ],
+    "flat": "#e9e2d2",
+    "emissive": 0,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#5b564d",
+      "door": "#46423b",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.03,
+        0.1,
+        0.11
+      ],
+      "far": [
+        0.1,
+        0.28,
+        0.3
+      ],
+      "warm": [
+        1,
+        0.78,
+        0.5
+      ],
+      "edge": [
+        0.8,
+        0.84,
+        0.8
+      ],
+      "pathGain": 0.5,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.005,
+      "waterHi": 0.022,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "road": "#e8dfc9",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 12:30": {
+    "state": "day",
+    "sky": {
+      "skyColor": "#bed6e8",
+      "horizonColor": "#f2e6d4",
+      "fogColor": "#f4e9da",
+      "skyHorizonBlend": 0.62,
+      "horizonFogBlend": 0.6,
+      "atmosphereBlend": 0.16
+    },
+    "light": {
+      "color": "#fff3e0",
+      "intensity": 0.3
+    },
+    "walls": [
+      "#f3ecdd",
+      "#e9e1d0",
+      "#dcd2bf",
+      "#cbc0aa",
+      "#b5a98f"
+    ],
+    "flat": "#e9e2d2",
+    "emissive": 0,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#5b564d",
+      "door": "#46423b",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.03,
+        0.1,
+        0.11
+      ],
+      "far": [
+        0.1,
+        0.28,
+        0.3
+      ],
+      "warm": [
+        1,
+        0.78,
+        0.5
+      ],
+      "edge": [
+        0.8,
+        0.84,
+        0.8
+      ],
+      "pathGain": 0.5,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.005,
+      "waterHi": 0.022,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "road": "#e8dfc9",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 14:00": {
+    "state": "day",
+    "sky": {
+      "skyColor": "#bed6e8",
+      "horizonColor": "#f2e6d4",
+      "fogColor": "#f4e9da",
+      "skyHorizonBlend": 0.62,
+      "horizonFogBlend": 0.6,
+      "atmosphereBlend": 0.16
+    },
+    "light": {
+      "color": "#fff3e0",
+      "intensity": 0.3
+    },
+    "walls": [
+      "#f3ecdd",
+      "#e9e1d0",
+      "#dcd2bf",
+      "#cbc0aa",
+      "#b5a98f"
+    ],
+    "flat": "#e9e2d2",
+    "emissive": 0,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#5b564d",
+      "door": "#46423b",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.03,
+        0.1,
+        0.11
+      ],
+      "far": [
+        0.1,
+        0.28,
+        0.3
+      ],
+      "warm": [
+        1,
+        0.78,
+        0.5
+      ],
+      "edge": [
+        0.8,
+        0.84,
+        0.8
+      ],
+      "pathGain": 0.5,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.005,
+      "waterHi": 0.022,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "road": "#e8dfc9",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 16:00": {
+    "state": "day",
+    "sky": {
+      "skyColor": "#bcd3e6",
+      "horizonColor": "#f4e3cd",
+      "fogColor": "#f4e6d5",
+      "skyHorizonBlend": 0.62,
+      "horizonFogBlend": 0.6118910041371499,
+      "atmosphereBlend": 0.16237820082742999
+    },
+    "light": {
+      "color": "#fff1dd",
+      "intensity": 0.30475640165485995
+    },
+    "walls": [
+      "#f3ecdb",
+      "#eae0cd",
+      "#dcd1bc",
+      "#cbbea6",
+      "#b5a78b"
+    ],
+    "flat": "#e9e2d1",
+    "emissive": 0.029727510342874852,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#6c6354",
+      "door": "#564b3e",
+      "opacity": 0.9643269875885502
+    },
+    "sea": {
+      "deep": [
+        0.026504044783677915,
+        0.08827546992077016,
+        0.09718149754015236
+      ],
+      "far": [
+        0.08894136615245056,
+        0.24860774907792416,
+        0.26706191854009464
+      ],
+      "warm": [
+        1,
+        0.7657307950354201,
+        0.48810899586285006
+      ],
+      "edge": [
+        0.80951280330972,
+        0.82810899586285,
+        0.7714615900708401
+      ],
+      "pathGain": 0.49524359834514003,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.005118910041371499,
+      "waterHi": 0.022237820082743,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "road": "#e7dec8",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 17:20": {
+    "state": "golden",
+    "sky": {
+      "skyColor": "#a9c0d8",
+      "horizonColor": "#ffcf9a",
+      "fogColor": "#f5d2b0",
+      "skyHorizonBlend": 0.62,
+      "horizonFogBlend": 0.7,
+      "atmosphereBlend": 0.18
+    },
+    "light": {
+      "color": "#ffe2c4",
+      "intensity": 0.34
+    },
+    "walls": [
+      "#f6e9d0",
+      "#eedcba",
+      "#e0c9a2",
+      "#ccb285",
+      "#b59a6f"
+    ],
+    "flat": "#eadfc9",
+    "emissive": 0.25,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#e8c08a",
+      "door": "#c98d58",
+      "opacity": 0.7
+    },
+    "sea": {
+      "deep": [
+        0.0006,
+        0.0014,
+        0.0022
+      ],
+      "far": [
+        0.007,
+        0.016,
+        0.023
+      ],
+      "warm": [
+        1,
+        0.66,
+        0.4
+      ],
+      "edge": [
+        0.88,
+        0.74,
+        0.56
+      ],
+      "pathGain": 0.46,
+      "horizonGain": 1,
+      "greenInvert": 0,
+      "waterLo": 0.006,
+      "waterHi": 0.024,
+      "greenLo": 0.02,
+      "greenHi": 0.06
+    },
+    "road": "#e2d8c2",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 18:10": {
+    "state": "sunset",
+    "sky": {
+      "skyColor": "#7d91b0",
+      "horizonColor": "#fe9e5f",
+      "fogColor": "#c79176",
+      "skyHorizonBlend": 0.5986770424598984,
+      "horizonFogBlend": 0.8486770424598984,
+      "atmosphereBlend": 0.3513229575401015
+    },
+    "light": {
+      "color": "#ffd0a9",
+      "intensity": 0.3194708169839594
+    },
+    "walls": [
+      "#f8ecd6",
+      "#f0dfc0",
+      "#e3ceab",
+      "#d0b88f",
+      "#b9a078"
+    ],
+    "flat": "#eee2cc",
+    "emissive": 0.5079377452406092,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffd9a4",
+      "door": "#d99a5e",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.0007920622547593908,
+        0.0017841245095187815,
+        0.0025788326793583756
+      ],
+      "far": [
+        0.007947081698395938,
+        0.017894163396791875,
+        0.025867704245989845
+      ],
+      "warm": [
+        1,
+        0.550793774524061,
+        0.3010583660320812
+      ],
+      "edge": [
+        0.917354084919797,
+        0.6389416339679188,
+        0.42973540849197966
+      ],
+      "pathGain": 0.49735408491979693,
+      "horizonGain": 0.9986770424598985,
+      "greenInvert": 0,
+      "waterLo": 0.01,
+      "waterHi": 0.03,
+      "greenLo": 0.025,
+      "greenHi": 0.065
+    },
+    "road": "#d8d0bf",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 19:00": {
+    "state": "dusk",
+    "sky": {
+      "skyColor": "#2b3a53",
+      "horizonColor": "#855341",
+      "fogColor": "#514345",
+      "skyHorizonBlend": 0.55,
+      "horizonFogBlend": 0.8,
+      "atmosphereBlend": 0.37861173482612837
+    },
+    "light": {
+      "color": "#ffe9d2",
+      "intensity": 0.3085553060695487
+    },
+    "walls": [
+      "#f8efdf",
+      "#f0e4cd",
+      "#e5d5b8",
+      "#d2bf9f",
+      "#bca888"
+    ],
+    "flat": "#ede2cf",
+    "emissive": 0.8855530606954867,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffd9a0",
+      "door": "#dc9d5f",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.0003716704089567701,
+        0.0008577877572180534,
+        0.0013294581661748234
+      ],
+      "far": [
+        0.004288938786090267,
+        0.0101501122687031,
+        0.0158668163582708
+      ],
+      "warm": [
+        0.8802257150263186,
+        0.6741083667650353,
+        0.6052144881560086
+      ],
+      "edge": [
+        0.7344469393045133,
+        0.5786117348261284,
+        0.432832959104323
+      ],
+      "pathGain": 0.348668163582708,
+      "horizonGain": 0.9713882651738717,
+      "greenInvert": 0.42776530347743325,
+      "waterLo": 0.010855530606954867,
+      "waterHi": 0.034277653034774334,
+      "greenLo": 0.037832959104322994,
+      "greenHi": 0.06927765303477433
+    },
+    "road": "#daccb1",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 21:00": {
+    "state": "night",
+    "sky": {
+      "skyColor": "#0d1a2c",
+      "horizonColor": "#1a2436",
+      "fogColor": "#2a2226",
+      "skyHorizonBlend": 0.55,
+      "horizonFogBlend": 0.8,
+      "atmosphereBlend": 0.35
+    },
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.32
+    },
+    "walls": [
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
+    ],
+    "flat": "#f6ebd8",
+    "emissive": 1,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffe0a8",
+      "door": "#e0a060",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.0002,
+        0.0004,
+        0.0007
+      ],
+      "far": [
+        0.002,
+        0.005,
+        0.009
+      ],
+      "warm": [
+        0.72,
+        0.8,
+        0.96
+      ],
+      "edge": [
+        0.62,
+        0.55,
+        0.45
+      ],
+      "pathGain": 0.28,
+      "horizonGain": 1,
+      "greenInvert": 1,
+      "waterLo": 0.012,
+      "waterHi": 0.04,
+      "greenLo": 0.055,
+      "greenHi": 0.075
+    },
+    "road": "#f0d9b0",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-11 23:00": {
+    "state": "night",
+    "sky": {
+      "skyColor": "#0d1a2c",
+      "horizonColor": "#1a2436",
+      "fogColor": "#2a2226",
+      "skyHorizonBlend": 0.55,
+      "horizonFogBlend": 0.8,
+      "atmosphereBlend": 0.35
+    },
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.32
+    },
+    "walls": [
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
+    ],
+    "flat": "#f6ebd8",
+    "emissive": 1,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffe0a8",
+      "door": "#e0a060",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.0002,
+        0.0004,
+        0.0007
+      ],
+      "far": [
+        0.002,
+        0.005,
+        0.009
+      ],
+      "warm": [
+        0.72,
+        0.8,
+        0.96
+      ],
+      "edge": [
+        0.62,
+        0.55,
+        0.45
+      ],
+      "pathGain": 0.28,
+      "horizonGain": 1,
+      "greenInvert": 1,
+      "waterLo": 0.012,
+      "waterHi": 0.04,
+      "greenLo": 0.055,
+      "greenHi": 0.075
+    },
+    "road": "#f0d9b0",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  },
+  "2026-12-24 23:00": {
+    "state": "night",
+    "sky": {
+      "skyColor": "#0d1a2c",
+      "horizonColor": "#1a2436",
+      "fogColor": "#2a2226",
+      "skyHorizonBlend": 0.55,
+      "horizonFogBlend": 0.8,
+      "atmosphereBlend": 0.35
+    },
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.32
+    },
+    "walls": [
+      "#fbf6ec",
+      "#f6eedf",
+      "#ede2cd",
+      "#dbcdb6",
+      "#c6b79e"
+    ],
+    "flat": "#f6ebd8",
+    "emissive": 1,
+    "emissiveColor": "#fff0d6",
+    "openings": {
+      "color": "#ffe0a8",
+      "door": "#e0a060",
+      "opacity": 1
+    },
+    "sea": {
+      "deep": [
+        0.0002,
+        0.0004,
+        0.0007
+      ],
+      "far": [
+        0.002,
+        0.005,
+        0.009
+      ],
+      "warm": [
+        0.72,
+        0.8,
+        0.96
+      ],
+      "edge": [
+        0.62,
+        0.55,
+        0.45
+      ],
+      "pathGain": 0.28,
+      "horizonGain": 1,
+      "greenInvert": 1,
+      "waterLo": 0.012,
+      "waterHi": 0.04,
+      "greenLo": 0.055,
+      "greenHi": 0.075
+    },
+    "road": "#f0d9b0",
+    "labels": {
+      "text": "#f6e8d2",
+      "halo": "#0a0f12",
+      "roadText": "#e8cfa8",
+      "roadHalo": "#0a0f12"
+    }
+  }
+}

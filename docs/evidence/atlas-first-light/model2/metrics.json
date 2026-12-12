@@ -1,0 +1,124 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "tag": "model2",
+  "when": "2026-12-12T00:41:55.482Z",
+  "shots": {
+    "home": {
+      "zoom": 16.4,
+      "pitch": 70,
+      "bearing": 84.38,
+      "center": [
+        -87.46076,
+        20.19872
+      ],
+      "progress": 0
+    },
+    "midleg": {
+      "zoom": 15.74,
+      "pitch": 78,
+      "bearing": 100.68,
+      "center": [
+        -87.45815,
+        20.19819
+      ],
+      "progress": 0.5
+    },
+    "z16.3": {
+      "zoom": 16.3,
+      "pitch": 70,
+      "bearing": 100.68,
+      "center": [
+        -87.45815,
+        20.19819
+      ],
+      "progress": 0.5
+    },
+    "z17.5": {
+      "zoom": 17.5,
+      "pitch": 70,
+      "bearing": 100.68,
+      "center": [
+        -87.45815,
+        20.19819
+      ],
+      "progress": 0.5
+    },
+    "sea": {
+      "zoom": 16,
+      "pitch": 78,
+      "bearing": 100,
+      "center": [
+        -87.45815,
+        20.19819
+      ],
+      "progress": 0.5
+    }
+  },
+  "cost": {
+    "z16.3": {
+      "draws": 1806,
+      "triangles": 2852214,
+      "frames": 3,
+      "drawsPerFrame": 602,
+      "trianglesPerFrame": 950738
+    },
+    "z16_3Mesh": {
+      "visible": 35,
+      "drawn": 35,
+      "triangles": 61858,
+      "draws": 35,
+      "fetched": 82,
+      "bytes": 651948,
+      "failures": 0
+    },
+    "enhance": {
+      "levers": {
+        "ss": true,
+        "bloom": false,
+        "grain": true
+      },
+      "pixelRatio": 2,
+      "pick": {
+        "ratio": 2,
+        "baseline": 1,
+        "source": "cap",
+        "reason": "1.30 Mpx CSS, budget 6.0 Mpx -> 2.00x (5.18 Mpx device)",
+        "budget": 6000000,
+        "devicePixels": 5184000
+      },
+      "grain": 0.7,
+      "bloom": {
+        "layer": false
+      }
+    },
+    "light": {
+      "anchor": "map",
+      "color": "#e6ecf8",
+      "intensity": 0.3,
+      "position": [
+        1.3,
+        110,
+        70
+      ]
+    },
+    "sea": {
+      "frames": 91,
+      "copies": 91,
+      "draws": 91,
+      "width": 2880,
+      "height": 1800,
+      "enabled": true,
+      "sunX": 0.476,
+      "horizon": 0.965,
+      "look": "model",
+      "sunAzimuth": 110
+    }
+  },
+  "idle": {
+    "draws": 0,
+    "triangles": 0
+  },
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
