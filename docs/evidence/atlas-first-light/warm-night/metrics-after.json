@@ -1,0 +1,240 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "tag": "after",
+  "when": "2026-12-12T17:41:10.361Z",
+  "center": [
+    -87.4619,
+    20.1986
+  ],
+  "cases": [
+    {
+      "key": "19-00",
+      "time": "19:00",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "21-00",
+      "time": "21:00",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "23-00",
+      "time": "23:00",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "full-moon-23-00",
+      "time": "23:00",
+      "date": "2026-12-24"
+    }
+  ],
+  "poses": [
+    "area",
+    "z16.3"
+  ],
+  "frames": [
+    {
+      "case": "19-00",
+      "pose": "area",
+      "tag": "after",
+      "file": "area-19-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 7742,
+          "lumaMean": 46.01,
+          "lumaP50": 43.7,
+          "lumaP95": 95.03,
+          "chromaMean": 9.66,
+          "hueMean": 81.6,
+          "warmShare": 37.4,
+          "glowShare": 0.4,
+          "under20": 8.7,
+          "under30": 41.5
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 7742,
+        "water": 0
+      }
+    },
+    {
+      "case": "19-00",
+      "pose": "z16.3",
+      "tag": "after",
+      "file": "z16.3-19-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 14925,
+          "lumaMean": 41.05,
+          "lumaP50": 29.95,
+          "lumaP95": 82.07,
+          "chromaMean": 10.78,
+          "hueMean": 80,
+          "warmShare": 45.7,
+          "glowShare": 0.4,
+          "under20": 6.3,
+          "under30": 50.2
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 16365,
+        "water": 0
+      }
+    },
+    {
+      "case": "21-00",
+      "pose": "area",
+      "tag": "after",
+      "file": "area-21-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 7742,
+          "lumaMean": 46.1,
+          "lumaP50": 45.64,
+          "lumaP95": 95.17,
+          "chromaMean": 9.3,
+          "hueMean": 77.2,
+          "warmShare": 57.4,
+          "glowShare": 0.3,
+          "under20": 14.5,
+          "under30": 42.4
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 7742,
+        "water": 0
+      }
+    },
+    {
+      "case": "21-00",
+      "pose": "z16.3",
+      "tag": "after",
+      "file": "z16.3-21-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 14925,
+          "lumaMean": 41.05,
+          "lumaP50": 28.61,
+          "lumaP95": 82.52,
+          "chromaMean": 10.33,
+          "hueMean": 75,
+          "warmShare": 68.4,
+          "glowShare": 0.3,
+          "under20": 12.1,
+          "under30": 51.5
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 16365,
+        "water": 0
+      }
+    },
+    {
+      "case": "23-00",
+      "pose": "area",
+      "tag": "after",
+      "file": "area-23-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 7742,
+          "lumaMean": 46.64,
+          "lumaP50": 45.59,
+          "lumaP95": 95.22,
+          "chromaMean": 9.45,
+          "hueMean": 77.2,
+          "warmShare": 56.9,
+          "glowShare": 0.3,
+          "under20": 14.6,
+          "under30": 42.4
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 7742,
+        "water": 0
+      }
+    },
+    {
+      "case": "23-00",
+      "pose": "z16.3",
+      "tag": "after",
+      "file": "z16.3-23-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 14925,
+          "lumaMean": 41.47,
+          "lumaP50": 28.59,
+          "lumaP95": 84.56,
+          "chromaMean": 10.39,
+          "hueMean": 75,
+          "warmShare": 68,
+          "glowShare": 0.3,
+          "under20": 12,
+          "under30": 51.5
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 16365,
+        "water": 0
+      }
+    },
+    {
+      "case": "full-moon-23-00",
+      "pose": "area",
+      "tag": "after",
+      "file": "area-full-moon-23-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 7742,
+          "lumaMean": 46.37,
+          "lumaP50": 45.8,
+          "lumaP95": 95.22,
+          "chromaMean": 9.2,
+          "hueMean": 77.2,
+          "warmShare": 57.6,
+          "glowShare": 0.3,
+          "under20": 14.4,
+          "under30": 42.4
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 7742,
+        "water": 0
+      }
+    },
+    {
+      "case": "full-moon-23-00",
+      "pose": "z16.3",
+      "tag": "after",
+      "file": "z16.3-full-moon-23-00-after.jpg",
+      "metrics": {
+        "land": {
+          "n": 14925,
+          "lumaMean": 41.31,
+          "lumaP50": 28.45,
+          "lumaP95": 83.37,
+          "chromaMean": 10.24,
+          "hueMean": 75,
+          "warmShare": 68.1,
+          "glowShare": 0.4,
+          "under20": 12.1,
+          "under30": 51.5
+        },
+        "water": null
+      },
+      "mask": {
+        "land": 16365,
+        "water": 0
+      }
+    }
+  ],
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

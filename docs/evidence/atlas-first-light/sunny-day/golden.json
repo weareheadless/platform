@@ -1,0 +1,135 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "date": "2026-12-12",
+  "when": "2026-12-12T18:15:54.659Z",
+  "noon": {
+    "file": "z16.3-12-30-after.jpg",
+    "n": 133440,
+    "lumaMean": 71.26,
+    "chromaMean": 21.77,
+    "hueMean": 120.5,
+    "under20": 0
+  },
+  "frames": [
+    {
+      "time": "07:10",
+      "file": "golden-07-10.jpg",
+      "clock": {
+        "label": "2026-12-12 07:10",
+        "state": "sunset",
+        "sun": {
+          "azimuth": 113.89,
+          "elevation": -2.08
+        },
+        "moon": {
+          "azimuth": 103.64,
+          "elevation": -38.62,
+          "fraction": 0.1006
+        },
+        "source": "ambient",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 0,
+          "elevation": 72
+        },
+        "meshLight": {
+          "color": "#fff4e4",
+          "intensity": 0.34,
+          "azimuth": 0,
+          "elevation": 72
+        }
+      },
+      "frame": {
+        "n": 133440,
+        "lumaMean": 40.29,
+        "chromaMean": 10.38,
+        "hueMean": 103.2,
+        "under20": 14.6
+      },
+      "hueShift": -17.3,
+      "lumaVsNoon": -30.97
+    },
+    {
+      "time": "17:20",
+      "file": "golden-17-20.jpg",
+      "clock": {
+        "label": "2026-12-12 17:20",
+        "state": "golden",
+        "sun": {
+          "azimuth": 240.69,
+          "elevation": 9.95
+        },
+        "moon": {
+          "azimuth": 209.97,
+          "elevation": 42.62,
+          "fraction": 0.1257
+        },
+        "source": "sun",
+        "light": {
+          "color": "#ffe2c4",
+          "intensity": 0.312,
+          "azimuth": 240.69,
+          "elevation": 9.95
+        },
+        "meshLight": {
+          "color": "#ffe2c4",
+          "intensity": 0.312,
+          "azimuth": 240.69,
+          "elevation": 9.95
+        }
+      },
+      "frame": {
+        "n": 133440,
+        "lumaMean": 51.83,
+        "chromaMean": 17.1,
+        "hueMean": 114.2,
+        "under20": 0.2
+      },
+      "hueShift": -6.3,
+      "lumaVsNoon": -19.43
+    },
+    {
+      "time": "18:10",
+      "file": "golden-18-10.jpg",
+      "clock": {
+        "label": "2026-12-12 18:10",
+        "state": "sunset",
+        "sun": {
+          "azimuth": 245.46,
+          "elevation": -0.51
+        },
+        "moon": {
+          "azimuth": 221.84,
+          "elevation": 36.03,
+          "fraction": 0.1279
+        },
+        "source": "moon",
+        "light": {
+          "color": "#fff4e4",
+          "intensity": 0.32,
+          "azimuth": 221.84,
+          "elevation": 36.03
+        },
+        "meshLight": {
+          "color": "#b9cbe8",
+          "intensity": 0.063,
+          "azimuth": 221.84,
+          "elevation": 36.03
+        }
+      },
+      "frame": {
+        "n": 133440,
+        "lumaMean": 40.08,
+        "chromaMean": 10.42,
+        "hueMean": 105.6,
+        "under20": 15.1
+      },
+      "hueShift": -14.9,
+      "lumaVsNoon": -31.18
+    }
+  ],
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

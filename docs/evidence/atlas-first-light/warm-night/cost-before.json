@@ -1,0 +1,50 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "tag": "before",
+  "when": "2026-12-12T17:22:45.511Z",
+  "pose": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+  },
+  "clock": {
+    "label": "2026-12-12 23:00",
+    "state": "night",
+    "sun": {
+      "azimuth": 258.32,
+      "elevation": -65.72
+    },
+    "moon": {
+      "azimuth": 255.06,
+      "elevation": -20.97,
+      "fraction": 0.1408
+    },
+    "source": "ambient",
+    "light": {
+      "color": "#fff4e4",
+      "intensity": 0.32,
+      "azimuth": 0,
+      "elevation": 72
+    },
+    "meshLight": {
+      "color": "#fff4e4",
+      "intensity": 0.34,
+      "azimuth": 0,
+      "elevation": 72
+    }
+  },
+  "cost": {
+    "draws": 963,
+    "triangles": 1998264,
+    "frames": 3,
+    "drawsPerFrame": 321,
+    "trianglesPerFrame": 666088
+  },
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

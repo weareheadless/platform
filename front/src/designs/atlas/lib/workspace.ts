@@ -699,6 +699,17 @@ export function initWorkspace() {
 		});
 	};
 
+	/**
+	 * The flight's own clock, capped per frame like the walk's: a stalled tab must see the arc,
+	 * not teleport across it because one frame took longer than the whole leg.
+	 */
+	const advanceFlight = (leg: JourneyFlight, now: number) => {
+		const dt = Math.min(250, Math.max(0, now - (leg.clock ?? leg.start)));
+		leg.elapsed = (leg.elapsed ?? 0) + dt;
+		leg.clock = now;
+		return leg.ms <= 0 ? 1 : Math.min(1, Math.max(0, leg.elapsed / leg.ms));
+	};
+
 	const poseAt = (at: number): JourneyPose => (path ? journeyPose(path, framing(), at) : { center: data.center ?? [0, 0], zoom: 14.6, pitch: 54, bearing: 0 });
 
 	/** The pose the map should have right now, including the tail of a re-anchor after a gesture. */
@@ -826,7 +837,7 @@ export function initWorkspace() {
 		journeyClock = now;
 		if (flight) {
 			// A choice is one leg, not a walk: its own clock, its own arc, and one pin.
-			const t = flight.ms <= 0 ? 1 : Math.min(1, Math.max(0, (now - flight.start) / flight.ms));
+			const t = advanceFlight(flight, now);
 			if (t < 1) {
 				root.dataset.journey = "moving";
 				sendPose(flightPose(flight, t), { travelling: true, pins: flightPinViews(flight, t) });
@@ -996,8 +1007,6 @@ export function initWorkspace() {
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-pose", { detail: { camera: false, final: true, pins: [], progress }, bubbles: false }));
 	};
 
-	const flightTime = (leg: JourneyFlight, now: number) => (leg.ms <= 0 ? 1 : Math.min(1, Math.max(0, (now - leg.start) / leg.ms)));
-
 	/** The home whose ground the camera is standing over: where an interrupted leg hands back to the walk. */
 	const nearestHomeIndex = (center: [number, number]) => {
 		if (!path) return -1;
@@ -1019,7 +1028,7 @@ export function initWorkspace() {
 			// The wheel ends a choice. The camera is somewhere over the arc, so the walk resumes
 			// at the home it is nearest, and the offset between the two is blended out rather than
 			// snapped — scrolling is still one continuous camera.
-			const at = nearestHomeIndex(flightPose(flight, flightTime(flight, performance.now())).center);
+			const at = nearestHomeIndex(flightPose(flight, advanceFlight(flight, performance.now())).center);
 			flight = null;
 			blend = null;
 			if (at >= 0) progress = goal = at;

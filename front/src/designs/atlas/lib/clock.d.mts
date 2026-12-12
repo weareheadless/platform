@@ -13,6 +13,7 @@ export interface ClockPalette {
 	};
 	bg: string;
 	earth: string;
+	land: string;
 	landcover: { opacity: number; min: number; max: number; contrast: number; saturation: number };
 	vegetation: { dark: string; mid: string; park: string; opacity: number };
 	canopy: { opacity: number; min: number; max: number; contrast: number };
@@ -50,5 +51,5 @@ export interface ClockPalette {
 	shadeBase: number;
 }
 
-export declare function clockPalette(elevation: number, options?: { day?: "model" | "landscape" }): ClockPalette;
+export declare function clockPalette(elevation: number, options?: { day?: "sunny" | "model" | "landscape" }): ClockPalette;
 export declare function shadeStrength(elevation: number, azimuth: number): number;

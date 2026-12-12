@@ -1,0 +1,221 @@
+{
+  "when": "2026-12-12T17:49:03.302Z",
+  "rows": [
+    {
+      "key": "19-00/area",
+      "before": {
+        "n": 7742,
+        "lumaMean": 42.85,
+        "lumaP50": 42.58,
+        "lumaP95": 94.95,
+        "chromaMean": 6.41,
+        "hueMean": 103,
+        "warmShare": 10.3,
+        "glowShare": 0.2,
+        "under20": 39,
+        "under30": 44.9
+      },
+      "after": {
+        "n": 7742,
+        "lumaMean": 46.01,
+        "lumaP50": 43.7,
+        "lumaP95": 95.03,
+        "chromaMean": 9.66,
+        "hueMean": 81.6,
+        "warmShare": 37.4,
+        "glowShare": 0.4,
+        "under20": 8.7,
+        "under30": 41.5
+      }
+    },
+    {
+      "key": "19-00/z16.3",
+      "before": {
+        "n": 14925,
+        "lumaMean": 36.28,
+        "lumaP50": 20.44,
+        "lumaP95": 82.93,
+        "chromaMean": 6.66,
+        "hueMean": 109.5,
+        "warmShare": 8,
+        "glowShare": 0.2,
+        "under20": 49.1,
+        "under30": 57.6
+      },
+      "after": {
+        "n": 14925,
+        "lumaMean": 41.05,
+        "lumaP50": 29.95,
+        "lumaP95": 82.07,
+        "chromaMean": 10.78,
+        "hueMean": 80,
+        "warmShare": 45.7,
+        "glowShare": 0.4,
+        "under20": 6.3,
+        "under30": 50.2
+      }
+    },
+    {
+      "key": "21-00/area",
+      "before": {
+        "n": 7742,
+        "lumaMean": 39.34,
+        "lumaP50": 41.2,
+        "lumaP95": 94.87,
+        "chromaMean": 5,
+        "hueMean": 89,
+        "warmShare": 11.2,
+        "glowShare": 0.2,
+        "under20": 43.4,
+        "under30": 46.8
+      },
+      "after": {
+        "n": 7742,
+        "lumaMean": 46.1,
+        "lumaP50": 45.64,
+        "lumaP95": 95.17,
+        "chromaMean": 9.3,
+        "hueMean": 77.2,
+        "warmShare": 57.4,
+        "glowShare": 0.3,
+        "under20": 14.5,
+        "under30": 42.4
+      }
+    },
+    {
+      "key": "21-00/z16.3",
+      "before": {
+        "n": 14925,
+        "lumaMean": 31.75,
+        "lumaP50": 12.5,
+        "lumaP95": 81.81,
+        "chromaMean": 4.83,
+        "hueMean": 88.1,
+        "warmShare": 10.1,
+        "glowShare": 0.2,
+        "under20": 57.1,
+        "under30": 58.7
+      },
+      "after": {
+        "n": 14925,
+        "lumaMean": 41.05,
+        "lumaP50": 28.61,
+        "lumaP95": 82.52,
+        "chromaMean": 10.33,
+        "hueMean": 75,
+        "warmShare": 68.4,
+        "glowShare": 0.3,
+        "under20": 12.1,
+        "under30": 51.5
+      }
+    },
+    {
+      "key": "23-00/area",
+      "before": {
+        "n": 7742,
+        "lumaMean": 39.85,
+        "lumaP50": 41.28,
+        "lumaP95": 94.92,
+        "chromaMean": 5.12,
+        "hueMean": 89.1,
+        "warmShare": 10.1,
+        "glowShare": 0.2,
+        "under20": 43.3,
+        "under30": 46.9
+      },
+      "after": {
+        "n": 7742,
+        "lumaMean": 46.64,
+        "lumaP50": 45.59,
+        "lumaP95": 95.22,
+        "chromaMean": 9.45,
+        "hueMean": 77.2,
+        "warmShare": 56.9,
+        "glowShare": 0.3,
+        "under20": 14.6,
+        "under30": 42.4
+      }
+    },
+    {
+      "key": "23-00/z16.3",
+      "before": {
+        "n": 14925,
+        "lumaMean": 32.43,
+        "lumaP50": 12.8,
+        "lumaP95": 86.55,
+        "chromaMean": 4.88,
+        "hueMean": 88.1,
+        "warmShare": 10.1,
+        "glowShare": 0.2,
+        "under20": 56.7,
+        "under30": 58.3
+      },
+      "after": {
+        "n": 14925,
+        "lumaMean": 41.47,
+        "lumaP50": 28.59,
+        "lumaP95": 84.56,
+        "chromaMean": 10.39,
+        "hueMean": 75,
+        "warmShare": 68,
+        "glowShare": 0.3,
+        "under20": 12,
+        "under30": 51.5
+      }
+    },
+    {
+      "key": "full-moon-23-00/area",
+      "before": {
+        "n": 7742,
+        "lumaMean": 39.61,
+        "lumaP50": 41.09,
+        "lumaP95": 94.87,
+        "chromaMean": 4.93,
+        "hueMean": 88.9,
+        "warmShare": 11.3,
+        "glowShare": 0.2,
+        "under20": 43.3,
+        "under30": 46.9
+      },
+      "after": {
+        "n": 7742,
+        "lumaMean": 46.37,
+        "lumaP50": 45.8,
+        "lumaP95": 95.22,
+        "chromaMean": 9.2,
+        "hueMean": 77.2,
+        "warmShare": 57.6,
+        "glowShare": 0.3,
+        "under20": 14.4,
+        "under30": 42.4
+      }
+    },
+    {
+      "key": "full-moon-23-00/z16.3",
+      "before": {
+        "n": 14925,
+        "lumaMean": 29.1,
+        "lumaP50": 15.88,
+        "lumaP95": 71.6,
+        "chromaMean": 5.83,
+        "hueMean": 89.9,
+        "warmShare": 19.6,
+        "glowShare": 0.1,
+        "under20": 54.9,
+        "under30": 59
+      },
+      "after": {
+        "n": 14925,
+        "lumaMean": 41.31,
+        "lumaP50": 28.45,
+        "lumaP95": 83.37,
+        "chromaMean": 10.24,
+        "hueMean": 75,
+        "warmShare": 68.1,
+        "glowShare": 0.4,
+        "under20": 12.1,
+        "under30": 51.5
+      }
+    }
+  ]
+}

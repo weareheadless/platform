@@ -1,0 +1,13 @@
+ok   en 1440: city → area → record → close → record position → comparison → history
+ok   es 1440: city → area → record → close → record position → comparison → history
+ok   camera: coalesced choices, manual pan, recenter
+ok   reduced motion: immediate camera
+ok   no WebGL: area, places and complete record stay useful
+ok   missing coordinates: readable, no invented pin
+ok   city: one map across a switch (playa-del-carmen)
+ok   map pin: click opens the complete record and travels
+ok   phone 390: full map, dock, places sheet, home sheet, reading
+ok   keyboard: area, home record and Escape
+ok   no-JS: opening, area page and home record are complete
+
+11 workspace checks passed

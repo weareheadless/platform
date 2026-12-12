@@ -1,0 +1,877 @@
+{
+  "when": "2026-12-12T19:47:54.380Z",
+  "method": "largest per-channel material change between consecutive 1-degree samples; `at`, `name`, `elevation`, `night` and `windows` excluded",
+  "sunny": {
+    "biggest": {
+      "from": -17,
+      "to": -16,
+      "delta": 0.148,
+      "field": "sea.greenInvert"
+    },
+    "duskNightBiggest": {
+      "from": -18,
+      "to": -17,
+      "delta": 0.148,
+      "field": "sea.greenInvert"
+    },
+    "rows": [
+      {
+        "from": -40,
+        "to": -39,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -39,
+        "to": -38,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -38,
+        "to": -37,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -37,
+        "to": -36,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -36,
+        "to": -35,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -35,
+        "to": -34,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -34,
+        "to": -33,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -33,
+        "to": -32,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -32,
+        "to": -31,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -31,
+        "to": -30,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -30,
+        "to": -29,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -29,
+        "to": -28,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -28,
+        "to": -27,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -27,
+        "to": -26,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -26,
+        "to": -25,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -25,
+        "to": -24,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -24,
+        "to": -23,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -23,
+        "to": -22,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -22,
+        "to": -21,
+        "delta": 0.028,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -21,
+        "to": -20,
+        "delta": 0.076,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -20,
+        "to": -19,
+        "delta": 0.112,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -19,
+        "to": -18,
+        "delta": 0.136,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -18,
+        "to": -17,
+        "delta": 0.148,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -17,
+        "to": -16,
+        "delta": 0.148,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -16,
+        "to": -15,
+        "delta": 0.136,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -15,
+        "to": -14,
+        "delta": 0.112,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -14,
+        "to": -13,
+        "delta": 0.076,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -13,
+        "to": -12,
+        "delta": 0.028,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -12,
+        "to": -11,
+        "delta": 0.00944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -11,
+        "to": -10,
+        "delta": 0.02611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -10,
+        "to": -9,
+        "delta": 0.03944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -9,
+        "to": -8,
+        "delta": 0.04944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -8,
+        "to": -7,
+        "delta": 0.05611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -7,
+        "to": -6,
+        "delta": 0.05944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -6,
+        "to": -5,
+        "delta": 0.05944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -5,
+        "to": -4,
+        "delta": 0.05611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -4,
+        "to": -3,
+        "delta": 0.04944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -3,
+        "to": -2,
+        "delta": 0.03944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -2,
+        "to": -1,
+        "delta": 0.02611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -1,
+        "to": 0,
+        "delta": 0.00944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": 0,
+        "to": 1,
+        "delta": 0.02222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "delta": 0.05556,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "delta": 0.07222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "delta": 0.07222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 4,
+        "to": 5,
+        "delta": 0.05556,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 5,
+        "to": 6,
+        "delta": 0.02222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 6,
+        "to": 7,
+        "delta": 0.0168,
+        "field": "landcover.max"
+      },
+      {
+        "from": 7,
+        "to": 8,
+        "delta": 0.04706,
+        "field": "shallow.g"
+      },
+      {
+        "from": 8,
+        "to": 9,
+        "delta": 0.0672,
+        "field": "landcover.max"
+      },
+      {
+        "from": 9,
+        "to": 10,
+        "delta": 0.08235,
+        "field": "water.b"
+      },
+      {
+        "from": 10,
+        "to": 11,
+        "delta": 0.0902,
+        "field": "water.g"
+      },
+      {
+        "from": 11,
+        "to": 12,
+        "delta": 0.0902,
+        "field": "water.b"
+      },
+      {
+        "from": 12,
+        "to": 13,
+        "delta": 0.08235,
+        "field": "shallow.g"
+      },
+      {
+        "from": 13,
+        "to": 14,
+        "delta": 0.0672,
+        "field": "landcover.max"
+      },
+      {
+        "from": 14,
+        "to": 15,
+        "delta": 0.04706,
+        "field": "water.b"
+      },
+      {
+        "from": 15,
+        "to": 16,
+        "delta": 0.0168,
+        "field": "landcover.max"
+      },
+      {
+        "from": 16,
+        "to": 17,
+        "delta": 0.01176,
+        "field": "bg.g"
+      },
+      {
+        "from": 17,
+        "to": 18,
+        "delta": 0.03529,
+        "field": "bg.b"
+      },
+      {
+        "from": 18,
+        "to": 19,
+        "delta": 0.05098,
+        "field": "bg.b"
+      },
+      {
+        "from": 19,
+        "to": 20,
+        "delta": 0.06275,
+        "field": "bg.g"
+      },
+      {
+        "from": 20,
+        "to": 21,
+        "delta": 0.07451,
+        "field": "bg.b"
+      },
+      {
+        "from": 21,
+        "to": 22,
+        "delta": 0.07843,
+        "field": "bg.b"
+      },
+      {
+        "from": 22,
+        "to": 23,
+        "delta": 0.07843,
+        "field": "bg.b"
+      },
+      {
+        "from": 23,
+        "to": 24,
+        "delta": 0.07451,
+        "field": "bg.b"
+      },
+      {
+        "from": 24,
+        "to": 25,
+        "delta": 0.06275,
+        "field": "bg.g"
+      },
+      {
+        "from": 25,
+        "to": 26,
+        "delta": 0.05098,
+        "field": "bg.b"
+      },
+      {
+        "from": 26,
+        "to": 27,
+        "delta": 0.03529,
+        "field": "bg.b"
+      },
+      {
+        "from": 27,
+        "to": 28,
+        "delta": 0.01176,
+        "field": "bg.g"
+      },
+      {
+        "from": 28,
+        "to": 29,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 29,
+        "to": 30,
+        "delta": 0,
+        "field": ""
+      }
+    ]
+  },
+  "landscape": {
+    "biggest": {
+      "from": -17,
+      "to": -16,
+      "delta": 0.148,
+      "field": "sea.greenInvert"
+    },
+    "duskNightBiggest": {
+      "from": -18,
+      "to": -17,
+      "delta": 0.148,
+      "field": "sea.greenInvert"
+    },
+    "rows": [
+      {
+        "from": -40,
+        "to": -39,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -39,
+        "to": -38,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -38,
+        "to": -37,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -37,
+        "to": -36,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -36,
+        "to": -35,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -35,
+        "to": -34,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -34,
+        "to": -33,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -33,
+        "to": -32,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -32,
+        "to": -31,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -31,
+        "to": -30,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -30,
+        "to": -29,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -29,
+        "to": -28,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -28,
+        "to": -27,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -27,
+        "to": -26,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -26,
+        "to": -25,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -25,
+        "to": -24,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -24,
+        "to": -23,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -23,
+        "to": -22,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": -22,
+        "to": -21,
+        "delta": 0.028,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -21,
+        "to": -20,
+        "delta": 0.076,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -20,
+        "to": -19,
+        "delta": 0.112,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -19,
+        "to": -18,
+        "delta": 0.136,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -18,
+        "to": -17,
+        "delta": 0.148,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -17,
+        "to": -16,
+        "delta": 0.148,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -16,
+        "to": -15,
+        "delta": 0.136,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -15,
+        "to": -14,
+        "delta": 0.112,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -14,
+        "to": -13,
+        "delta": 0.076,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -13,
+        "to": -12,
+        "delta": 0.028,
+        "field": "sea.greenInvert"
+      },
+      {
+        "from": -12,
+        "to": -11,
+        "delta": 0.00944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -11,
+        "to": -10,
+        "delta": 0.02611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -10,
+        "to": -9,
+        "delta": 0.03944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -9,
+        "to": -8,
+        "delta": 0.04944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -8,
+        "to": -7,
+        "delta": 0.05611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -7,
+        "to": -6,
+        "delta": 0.05944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -6,
+        "to": -5,
+        "delta": 0.05944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -5,
+        "to": -4,
+        "delta": 0.05611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -4,
+        "to": -3,
+        "delta": 0.04944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -3,
+        "to": -2,
+        "delta": 0.03944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -2,
+        "to": -1,
+        "delta": 0.02611,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": -1,
+        "to": 0,
+        "delta": 0.00944,
+        "field": "landcover.saturation"
+      },
+      {
+        "from": 0,
+        "to": 1,
+        "delta": 0.02222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "delta": 0.05556,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "delta": 0.07222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "delta": 0.07222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 4,
+        "to": 5,
+        "delta": 0.05556,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 5,
+        "to": 6,
+        "delta": 0.02222,
+        "field": "openings.opacity"
+      },
+      {
+        "from": 6,
+        "to": 7,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 7,
+        "to": 8,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 8,
+        "to": 9,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 9,
+        "to": 10,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 10,
+        "to": 11,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 11,
+        "to": 12,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 12,
+        "to": 13,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 13,
+        "to": 14,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 14,
+        "to": 15,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 15,
+        "to": 16,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 16,
+        "to": 17,
+        "delta": 0.01176,
+        "field": "casing.r"
+      },
+      {
+        "from": 17,
+        "to": 18,
+        "delta": 0.02745,
+        "field": "casing.r"
+      },
+      {
+        "from": 18,
+        "to": 19,
+        "delta": 0.04706,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 19,
+        "to": 20,
+        "delta": 0.05882,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 20,
+        "to": 21,
+        "delta": 0.06275,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 21,
+        "to": 22,
+        "delta": 0.06667,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 22,
+        "to": 23,
+        "delta": 0.07059,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 23,
+        "to": 24,
+        "delta": 0.06275,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 24,
+        "to": 25,
+        "delta": 0.05882,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 25,
+        "to": 26,
+        "delta": 0.04706,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 26,
+        "to": 27,
+        "delta": 0.02745,
+        "field": "coast.b"
+      },
+      {
+        "from": 27,
+        "to": 28,
+        "delta": 0.01176,
+        "field": "openings.color.r"
+      },
+      {
+        "from": 28,
+        "to": 29,
+        "delta": 0,
+        "field": ""
+      },
+      {
+        "from": 29,
+        "to": 30,
+        "delta": 0,
+        "field": ""
+      }
+    ]
+  },
+  "pass": true
+}
