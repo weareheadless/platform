@@ -48,6 +48,10 @@ const NIGHT = {
 	landcover: { opacity: 0.35, min: 0.08, max: 0.24, contrast: 0.2, saturation: -0.7 },
 	vegetation: { dark: "#5f3f22", mid: "#704a28", park: "#805630", opacity: 0.65 },
 	canopy: { opacity: 0.35, min: 0.0, max: 0.13, contrast: 0.3 },
+	// The real canopy crowns. Night is a deep green with a floor that keeps it off black; the
+	// warm window and street light stay the frame's only bright values. `ambient` is the floor
+	// as a fraction of the leaf, `topGain` the extra leaf on upward faces (the sunlit top).
+	trees: { leaf: "#2f5838", trunk: "#3d3428", contact: "#0a100c", contactAlpha: 0.34, ambient: 0.62, topGain: 0.04 },
 	beach: "#c9c2b2",
 	water: "#071018",
 	shallow: "#0e2028",
@@ -107,6 +111,7 @@ const SUNSET = {
 	landcover: { opacity: 0.65, min: 0.06, max: 0.34, contrast: 0.2, saturation: -0.22 },
 	vegetation: { dark: "#2a3b2a", mid: "#3a4c34", park: "#4a5c40", opacity: 0.88 },
 	canopy: { opacity: 0.7, min: 0.0, max: 0.17, contrast: 0.3 },
+	trees: { leaf: "#3f5c34", trunk: "#4a3d2d", contact: "#101810", contactAlpha: 0.32, ambient: 0.38, topGain: 0.06 },
 	water: "#0c2026",
 	shallow: "#16303a",
 	casing: "#c98a5a",
@@ -132,6 +137,7 @@ const GOLDEN = {
 	landcover: { opacity: 0.8, min: 0.06, max: 0.40, contrast: 0.18, saturation: -0.1 },
 	vegetation: { dark: "#33452f", mid: "#43573a", park: "#536546", opacity: 0.86 },
 	canopy: { opacity: 0.74, min: 0.0, max: 0.18, contrast: 0.3 },
+	trees: { leaf: "#6f8c45", trunk: "#6a553d", contact: "#1a2618", contactAlpha: 0.30, ambient: 0.14, topGain: 0.10 },
 	water: "#0a2228",
 	shallow: "#19323c",
 	casing: "#8a6a48",
@@ -217,6 +223,10 @@ const SUNNY_DAY = {
 	landcover: { opacity: 1, min: 0.0, max: 1.0, contrast: 0.0, saturation: 0.0 },
 	vegetation: { dark: "#7f9c72", mid: "#a9c69b", park: "#c2d5a5", opacity: 0.55 },
 	canopy: { opacity: 0.8, min: 0.03, max: 0.30, contrast: 0.24 },
+	// Lush, saturated, warm: L* ~80 with chroma ~48 in the raw leaf, against the measured
+	// ground's L* ~69 and chroma ~25. The upward term takes the lit top past 80, so a crown
+	// reads lighter than the ground it stands on.
+	trees: { leaf: "#a8d47d", trunk: "#7d6a52", contact: "#233a22", contactAlpha: 0.28, ambient: 0.03, topGain: 0.24 },
 	beach: "#f2e6c8",
 	water: "#2fb7c2",
 	shallow: "#9fe4dc",
@@ -255,6 +265,7 @@ const SUNNY_GOLDEN = {
 	beach: "#f6e2c0",
 	shallow: "#7fc8bc",
 	road: "#c0b09a",
+	trees: { leaf: "#7fa64d", trunk: "#766046", contact: "#1f3320", contactAlpha: 0.28, ambient: 0.08, topGain: 0.12 },
 	light: { color: "#ffe2c4", intensity: 0.26 },
 	sea: { ...SUNNY_DAY.sea, deep: [0.06, 0.30, 0.33], far: [0.16, 0.52, 0.54], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
 	labels: { text: "#6a6258", halo: "#8a8274", roadText: "#6a6258", roadHalo: "#8a8274" },

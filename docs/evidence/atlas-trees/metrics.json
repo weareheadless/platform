@@ -1,0 +1,101 @@
+{
+  "base": "http://127.0.0.1:4351",
+  "date": "2026-12-12",
+  "pose": {
+    "zoom163": 16.3,
+    "zoom175": 17.5,
+    "center": [
+      -87.4619,
+      20.1986
+    ]
+  },
+  "frames": [
+    {
+      "pose": "home",
+      "time": "12:30",
+      "trees": true,
+      "file": "home-12-30-on.jpg",
+      "stats": {
+        "visible": 9,
+        "tiles": 9,
+        "instances": 19998,
+        "triangles": 439956,
+        "draws": 1,
+        "fetched": 15,
+        "pending": 0,
+        "bytes": 159984,
+        "indexBytes": 52547,
+        "failures": 0,
+        "zoom": 15.35,
+        "perTile": 2375,
+        "ready": true,
+        "failed": false
+      },
+      "bytes": {
+        "bin": {
+          "transfer": 0,
+          "encoded": 159984,
+          "requests": 15
+        },
+        "index": {
+          "transfer": 0,
+          "encoded": 11188,
+          "requests": 1
+        }
+      },
+      "cost": {
+        "draws": 740,
+        "triangles": 1427431,
+        "renders": 1
+      },
+      "idle": 0,
+      "camera": {
+        "zoom": 15.35,
+        "pitch": 56,
+        "bearing": 0
+      }
+    },
+    {
+      "pose": "home",
+      "time": "12:30",
+      "trees": false,
+      "file": "home-12-30-off.jpg",
+      "stats": {
+        "ready": false,
+        "failed": true,
+        "draws": 0,
+        "instances": 0,
+        "triangles": 0
+      },
+      "bytes": {
+        "bin": {
+          "transfer": 0,
+          "encoded": 0,
+          "requests": 0
+        },
+        "index": {
+          "transfer": 0,
+          "encoded": 0,
+          "requests": 0
+        }
+      },
+      "cost": {
+        "draws": 781,
+        "triangles": 1499915,
+        "renders": 1
+      },
+      "idle": 0,
+      "camera": {
+        "zoom": 15.35,
+        "pitch": 56,
+        "bearing": 0
+      }
+    }
+  ],
+  "masks": [],
+  "bytes": [],
+  "idle": [],
+  "errors": [
+    "console Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
