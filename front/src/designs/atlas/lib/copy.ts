@@ -285,8 +285,8 @@ export function copy(locale: Locale) {
 			),
 			sourcesTitle: t("Sources", "Fuentes"),
 			sources: t(
-				"Listing facts and updates: the catalogue's published records. Map: OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0; building footprints from Google Open Buildings, CC BY 4.0, and Microsoft ML Buildings, ODbL), Foursquare Open Source Places (Apache-2.0). Building heights: Google Open Buildings 2.5D Temporal and GHSL (both CC BY 4.0) and OpenStreetMap. Ground cover: ESA WorldCover 10 m 2021 (CC BY 4.0), containing modified Copernicus Sentinel data processed by ESA. Basemap: Protomaps.",
-				"Datos y cambios de listados: los registros publicados del catálogo. Mapa: colaboradores de OpenStreetMap (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0; huellas de edificios de Google Open Buildings, CC BY 4.0, y Microsoft ML Buildings, ODbL), Foursquare Open Source Places (Apache-2.0). Alturas de edificios: Google Open Buildings 2.5D Temporal y GHSL (ambos CC BY 4.0) y OpenStreetMap. Cobertura del suelo: ESA WorldCover 10 m 2021 (CC BY 4.0), con datos Copernicus Sentinel modificados y procesados por ESA. Mapa base: Protomaps.",
+				"Listing facts and updates: the catalogue's published records. Map: OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0; building footprints from Google Open Buildings, CC BY 4.0, and Microsoft ML Buildings, ODbL), Foursquare Open Source Places (Apache-2.0). Building heights: Google Open Buildings 2.5D Temporal and GHSL (both CC BY 4.0) and OpenStreetMap. Ground cover: ESA WorldCover 10 m 2021 (CC BY 4.0), containing modified Copernicus Sentinel data processed by ESA. Canopy trees: High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM © 2016 Maxar. Basemap: Protomaps.",
+				"Datos y cambios de listados: los registros publicados del catálogo. Mapa: colaboradores de OpenStreetMap (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0; huellas de edificios de Google Open Buildings, CC BY 4.0, y Microsoft ML Buildings, ODbL), Foursquare Open Source Places (Apache-2.0). Alturas de edificios: Google Open Buildings 2.5D Temporal y GHSL (ambos CC BY 4.0) y OpenStreetMap. Cobertura del suelo: ESA WorldCover 10 m 2021 (CC BY 4.0), con datos Copernicus Sentinel modificados y procesados por ESA. Arbolado: High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM © 2016 Maxar. Mapa base: Protomaps.",
 			),
 			asOf: t("This page describes the rules, not a snapshot.", "Esta página describe las reglas, no una instantánea."),
 		},
@@ -383,10 +383,10 @@ export function copy(locale: Locale) {
 			// carries the licence's exact string in the title. `/map` and `/towns` keep their
 			// own line (`t.map.attribution*`).
 			attribution: t(
-				"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings · Foursquare · ESA WorldCover · INEGI — roof palette: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024); transformación no realizada por INEGI.",
-				"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings · Foursquare · ESA WorldCover · INEGI — paleta de azoteas: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024); transformación no realizada por INEGI.",
+				"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings · Foursquare · ESA WorldCover · INEGI — roof palette: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024); transformación no realizada por INEGI. · Canopy trees: High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM © 2016 Maxar.",
+				"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings · Foursquare · ESA WorldCover · INEGI — paleta de azoteas: Fuente: INEGI, Ortoimágenes con 20 cm de resolución del proyecto Mapa topográfico en la península de Yucatán (edición 2024); transformación no realizada por INEGI. · Arbolado: High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM © 2016 Maxar.",
 			),
-			attributionShort: t("© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI", "© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI"),
+			attributionShort: t("© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI · WRI/Meta canopy", "© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI · arbolado WRI/Meta"),
 			homes: t("homes", "casas"),
 			neighbourhoods: t("neighbourhoods", "colonias"),
 			allHoods: t("All", "Todas"),

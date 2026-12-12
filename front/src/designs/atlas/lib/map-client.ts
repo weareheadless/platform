@@ -12,6 +12,7 @@ import { initPoiOverlay } from "./poi-overlay";
 import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
+import { createTreesLayer } from "./trees-layer.mjs";
 import { createSeaLayer } from "./sea-layer.mjs";
 import { resolveMoment, celestialLight } from "./sun.mjs";
 import { clockPalette, shadeStrength, type ClockPalette } from "./clock.mjs";
@@ -146,7 +147,7 @@ const color01 = (hex: string): [number, number, number] => {
  *
  * The landscape look does not call this function; its first-light stills are unchanged.
  */
-function applyModelLook(map: any, clock: ClockPalette, shade: number) {
+function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any = null) {
 	const set = (id: string, property: string, value: any) => {
 		if (!map.getLayer(id)) return;
 		try {
@@ -198,7 +199,7 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
 		set(layer, "fill-opacity", clock.vegetation.opacity);
 		set(layer, "fill-pattern", image);
 	}
-	set("canopy-grain", "raster-opacity", clock.canopy.opacity);
+	set("canopy-grain", "raster-opacity", grain ?? clock.canopy.opacity);
 	set("canopy-grain", "raster-brightness-min", clock.canopy.min);
 	set("canopy-grain", "raster-brightness-max", clock.canopy.max);
 	set("canopy-grain", "raster-contrast", clock.canopy.contrast);
@@ -283,7 +284,7 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number) {
  * block, the roof mesh and the sea path — one light, three materials. No cast ground shadows
  * are drawn from it; the bake is sun-only and is faded by `shadeStrength`.
  */
-function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: any, sea: any) {
+function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: any, sea: any, trees: any = null) {
 	const source = celestial.source;
 	const isMoon = source === "moon";
 	const isAmbient = source === "ambient";
@@ -315,6 +316,11 @@ function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: an
 	mesh?.setSky?.({ color: clock.mesh.skyColor, fill: clock.mesh.skyFill });
 	mesh?.setDesat?.(clock.mesh.desat);
 	mesh?.setEmissive?.(clock.emissive || 0, clock.emissiveColor || "#ffd9b0");
+	// The canopy receives the same sun/moon vector as the roofs, the same sky fill, and the
+	// clock's own leaf palette. Three triggers inside one frame coalesce into one repaint.
+	trees?.setLight?.(meshLight);
+	trees?.setSky?.({ color: clock.mesh.skyColor, fill: clock.mesh.skyFill });
+	trees?.setPalette?.(clock.trees);
 	if (sea) {
 		const moonPath = isMoon ? 0.06 + 0.34 * celestial.moon.fraction : 0;
 		sea.setPalette({ ...clock.sea, pathGain: isAmbient ? 0 : isMoon ? moonPath : clock.sea.pathGain });
@@ -361,6 +367,18 @@ const CANOPY_GRAIN = {
 	url: "/atlas-map/6a74f6eb53d9/canopy-grain.pmtiles",
 	attribution: "Canopy texture derived from ESA WorldCover 2021 v200 tree cover (CC BY 4.0)",
 	opacity: 0.95,
+};
+
+/**
+ * The real tree inventory: `trees.bin` + `trees.index.json`, its own content-addressed pair
+ * (`docs/CANOPY_TREES.md`), not a member of the map asset set. The renderer is
+ * `trees-layer.mjs`; a 404 leaves the map exactly as it was, so this prefix can be deployed
+ * before the files exist.
+ */
+const TREES = {
+	url: "/atlas-map/2b8e9b70bd0a/trees.bin",
+	indexUrl: "/atlas-map/2b8e9b70bd0a/trees.index.json",
+	attribution: "High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM © 2016 Maxar",
 };
 
 /**
@@ -1779,12 +1797,22 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let shadeValue = BAKED_LIGHT.strength;
 	let roofMeshLayer: any = null;
 	let seaLayer: any = null;
+	let treesLayer: any = null;
+	// The custom layer has no layout visibility in this engine, so its own gate is the on/off.
+	// `?trees=0` is the harness door, not a shipped feature switch; the default is on.
+	let treesVisible = true;
+	// The grain fades under the real crowns only once a tree tile has actually landed, so a 404
+	// leaves the map pixel-identical to the build without this layer.
+	let treesGrainFade = false;
+	let repaintClock: () => void = () => {};
 	// The enhancement switch (`./enhance`): parsed once, and every lever reads its flag here,
 	// so a frame is baseline or enhanced by one decision rather than by three scattered ones.
 	const enhance: Enhance = parseEnhance(window.location.search);
 	// The model material is the shipped look. The query flag is only the A/B door: `?look=landscape`
 	// selects the old landscape paints on the same map, the same sun and the same shadows.
 	const MODEL_LOOK = new URLSearchParams(window.location.search).get("look") !== "landscape";
+	// The tree layer's harness door. It is read once, has no UI and ships on by default.
+	const TREES_ENABLED = new URLSearchParams(window.location.search).get("trees") !== "0";
 	// The prototype shade is 2.3 MB and has no strength at most hours. Resolve the clock before
 	// the style is built so its source is not even registered when the bake would be invisible;
 	// that is what keeps a midday cold start from requesting its header.
@@ -1794,6 +1822,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const initialMoment = resolveMoment(window.location.search);
 	const initialCelestial = celestialLight(initialMoment.utc);
 	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: dayKey });
+	// The hour currently painted, for the one asynchronous consumer (the tree index landing)
+	// that has to set a zoom-graded grain opacity without waiting for the next clock tick.
+	let clockNow: ClockPalette = initialClock;
 	const initialShade = MODEL_LOOK ? initialClock.shadeBase * shadeStrength(initialCelestial.sun.elevation, initialCelestial.sun.azimuth) : 0;
 	const firstLightShade = MODEL_LOOK && initialShade > 0.02;
 	let bloomLayer: any = null;
@@ -2214,6 +2245,29 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					seaLayer = null;
 				}
 			}
+			// The real canopy: instanced crowns from the measured tree inventory, drawn below the
+			// volumes and above the classified ground. Its own content-addressed pair; a 404
+			// draws nothing and logs one warning (the grain fade stays off with it).
+			if (TREES_ENABLED && !map.getLayer("atlas-trees") && map.getLayer("buildings-flat")) {
+				try {
+					treesLayer = createTreesLayer({
+						binUrl: TREES.url,
+						indexUrl: TREES.indexUrl,
+						light: COAST_LIGHT,
+						enabled: () => treesVisible,
+						onReady: () => {
+							treesGrainFade = true;
+							repaintClock();
+							map.triggerRepaint();
+						},
+					});
+					map.addLayer(treesLayer, "buildings-flat");
+				} catch (error) {
+					// A shader that cannot compile must cost the canopy, not the map.
+					console.warn("trees layer failed", error);
+					treesLayer = null;
+				}
+			}
 			// The mesh sits on top of the existing flat roof-cap boxes. It is a coast-only
 			// custom layer, kept out of the reading-page style and all other map variants.
 			// The same immutable set that supplies the heights archive supplies its tiles.
@@ -2268,14 +2322,21 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				// look.
 				let clock = initialClock;
 				const paintClock = () => {
+					clockNow = clock;
 					// The living background is the one page surface that sits under the reading
 					// column; mark its hour so the type can keep its contrast without changing
 					// the veiled, text-first composition.
 					const living = root.closest<HTMLElement>(".ca-living");
 					if (living) living.dataset.clock = clock.night > 0.5 ? "night" : "day";
 					const shade = clock.shadeBase * shadeStrength(celestial.sun.elevation, celestial.sun.azimuth);
-					applyModelLook(map, clock, shade);
-					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer);
+					// Under the real crowns the canopy grain steps back to 0.4 of its hour opacity:
+					// the floor reads under the trees instead of instead of them. Only once a tree
+					// tile has landed; a 404 keeps today's opacity exactly.
+					const grain = treesGrainFade && treesLayer
+						? ["interpolate", ["linear"], ["zoom"], 15.5, clock.canopy.opacity, 16.0, clock.canopy.opacity * 0.4]
+						: clock.canopy.opacity;
+					applyModelLook(map, clock, shade, grain);
+					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer, treesLayer);
 					if (seaLayer) {
 						seaLayer.setLook("model");
 						// The sun path does not vanish at the instant of sunset: a faint afterglow
@@ -2299,6 +2360,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					}
 				};
 				paintClock();
+				repaintClock = paintClock;
 				const resync = () => {
 					if (moment.forced || document.hidden) return;
 					const nextMoment = resolveMoment("");
@@ -2306,7 +2368,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					if (Math.abs(nextCelestial.sun.elevation - celestial.sun.elevation) < 0.01) return;
 					moment = nextMoment;
 					celestial = nextCelestial;
-					clock = clockPalette(celestial.sun.elevation, { day: landscapeDay ? "landscape" : "model" });
+					clock = clockPalette(celestial.sun.elevation, { day: dayKey });
 					paintClock();
 					map.triggerRepaint();
 				};
@@ -2343,6 +2405,17 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						},
 					}
 				: null,
+			trees: {
+				enabled: TREES_ENABLED,
+				layer: treesLayer,
+				stats: () => (treesLayer ? treesLayer.getStats() : { ready: false, failed: !TREES_ENABLED, draws: 0, instances: 0, triangles: 0 }),
+				setVisible: (visible: boolean) => {
+					treesVisible = Boolean(visible);
+					map.triggerRepaint();
+				},
+				// Harness instrumentation only: crown mask / crown-top mask for the stills' proof.
+				setDebug: (mode: 0 | 1 | 2) => treesLayer?.setDebug?.(mode),
+			},
 			sea: seaLayer
 				? {
 						layer: true,
