@@ -10,7 +10,8 @@
  *
  * The set is the files that are identical for every site using the design:
  * the MapLibre bundle and stylesheet, the basemap, building-height and rebuilt-roads PMTiles,
- * the pitched-roof mesh and the roof-detail PMTiles, the glyphs and the sprites. `poi/` is not
+ * the pitched-roof mesh and the roof-detail PMTiles, the sun-shadow hulls and their index, the
+ * glyphs and the sprites. `poi/` is not
  * in it: a POI layer is a site's own data, not a shared immutable asset.
  *
  *   node front/scripts/atlas-map/manifest.mjs --write     # after changing a file in the set
@@ -36,7 +37,7 @@ const option = (name, fallback) => {
 const assetsDir = option("assets", join(repo, ".map-assets"));
 
 /** Files at the root of the set. */
-const FILES = ["maplibre-atlas.js", "maplibre-atlas.css", "basemap.pmtiles", "heights.pmtiles", "landcover.pmtiles", "roads.pmtiles", "roofmesh.bin", "roofs.pmtiles"];
+const FILES = ["maplibre-atlas.js", "maplibre-atlas.css", "basemap.pmtiles", "heights.pmtiles", "landcover.pmtiles", "roads.pmtiles", "roofmesh.bin", "roofs.pmtiles", "shadows.bin", "shadows.index.json"];
 /** Directories of the set, walked recursively. */
 const DIRS = ["glyphs", "sprites"];
 /** The base the pack reads; the deployment maps this prefix to the shared bucket. */
