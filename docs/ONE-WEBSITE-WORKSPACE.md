@@ -194,8 +194,10 @@ SSR release probe. Do not substitute a customer Wix release for a probe.
   a verified owned resource, never duplicate, overwrite or delete one.
 - For existing hosted sites, build a read-only fleet inventory of installed
   engine/front, repo mapping and provable source. Match by stored provenance
-  or verified historical rebuild. Earlier manifests contain modules and
-  assets, not source. Never seed today's front over an unknown version,
+  or verified historical rebuild. Earlier manifests keep the *built* module
+  text (`fronts/<front>/modules.json.gz`) and assets — a bundle, with no
+  package.json, lockfile or authored `.astro` sources — so a standalone repo
+  cannot be reconstructed from them. Never seed today's front over an unknown version,
   decompile it or silently change the design. Report unmatched sites and
   preserve their current experience. No cutover until all required mappings
   and compatibility proofs exist. One idempotent fleet mechanism, dry-run by
