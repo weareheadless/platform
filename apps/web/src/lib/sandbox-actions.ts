@@ -42,6 +42,12 @@ export type PrepareResult = { error: string | null };
  * that same identity (lib/review-content.ts). The write is part of preparing, and a failed one is
  * returned rather than swallowed: the owner must see that the review cannot show this change, not
  * the previous review's content presented as this one.
+ *
+ * `recordWorkingCopy` freezes the revision a turn records, so this is not the only writer — but it
+ * stays, because an ask can arrive for an identity the record path never saw: a container replaced
+ * since the turn re-prepares the checkout on this call, and the revision it builds then (a moved
+ * base, a newer preparation) has no row that recorded it. Preparing is the only moment that
+ * identity exists, so the content has to be written here too.
  */
 export async function preparePreviewAction(customerId: string, siteId: string): Promise<PrepareResult> {
   await requireAccess(customerId);

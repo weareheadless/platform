@@ -33,6 +33,7 @@ import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
+import { writeReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
 import { firstSentence } from "./site-history";
@@ -1783,6 +1784,52 @@ function businessBlock(profile: BusinessProfile | null): string {
 }
 
 /**
+ * A review whose content could not be frozen, said where the owner already reads what the window
+ * could not do.
+ *
+ * The turn is not undone by this: its answer is already stored, the revision is prepared and the
+ * row still names it, and the next preparation of the preview writes the content again. So this is
+ * a report — logged for us, and noted in the conversation the way a refused press is noted — not a
+ * new state, a new column or a break in the turn. It is written after the answer and never before
+ * it, so a message the owner has already had answered is not made to look unanswered.
+ */
+async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity: string, error: unknown): Promise<void> {
+  console.error(`[webmaster] ${site.id} could not freeze revision ${identity}'s content`, error);
+  const said = error instanceof Error ? error.message.trim() : String(error).trim();
+  /* Bounded and without the workspace's own internals: what she can act on is that the window is
+     not drawing this change yet, and that it is tried again. */
+  await saveMessage(
+    database,
+    site.id,
+    "assistant",
+    `Your change was prepared, but the content this preview should show could not be frozen just now${
+      said ? ` (${said.slice(0, 200)})` : ""
+    }, so the window is not drawing it. It is written again the next time the preview is prepared.`,
+    [],
+    "webmaster",
+  ).catch((failure) => {
+    console.error(`[webmaster] ${site.id} could not note that revision ${identity}'s content was not frozen`, failure);
+  });
+}
+
+/**
+ * Give one prepared revision the content it renders, and report a refusal rather than swallow it.
+ *
+ * Called from the one place every recording of a working copy goes through, so a revision the turn
+ * prepared has its content before the window can draw it — not only a revision the window asked
+ * for itself. A revision that cannot take content yet (still preparing, per the runtime's own
+ * refusal) is retried by the next recording; nothing here is remembered between calls.
+ */
+async function freezeRevisionContent(database: D1Database, site: SiteRow, identity: string | null | undefined): Promise<void> {
+  if (!identity) return;
+  try {
+    await writeReviewContent(database, site, identity);
+  } catch (error) {
+    await noteUnfrozenReview(database, site, identity, error);
+  }
+}
+
+/**
  * The change a workspace turn left in the checkout, recorded where the design window looks.
  *
  * The turn edits a repository; the owner looks at a page built from it — so what is recorded is
@@ -1805,6 +1852,12 @@ export async function recordWorkingCopy(
   const preview = patch ? { css: patch.css ?? undefined, html: patch.html ?? [] } : null;
   const drew = Boolean(preview?.css?.trim()) || Boolean(preview?.html?.length);
   const diff = (working.diff || "").slice(0, 8_000);
+  /* The revision is prepared before this is called, so its content is frozen here — once, before
+     either way of recording the row, because the turn's own revision is the one the window opens
+     on and a prepared revision with no content is a review the runtime answers with its "no
+     snapshot" refusal instead of the site. Both callers (the inline turn and the collecting job)
+     come through this function, so the turn is covered as well as the window's own ask. */
+  await freezeRevisionContent(database, site, revision?.identity);
   /* Asked to look at the change it already made, the turn leaves the same working copy behind.
      That is the same change, not a second one: it keeps its row and its place in the list, and the
      row is pointed at whatever has been prepared since — a revision recorded while it was still

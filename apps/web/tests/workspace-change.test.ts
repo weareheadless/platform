@@ -22,6 +22,10 @@ const LIVE = `<!doctype html><html><head><link rel="stylesheet" href="/_astro/si
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
   vi.stubGlobal("fetch", async () => new Response(LIVE, { status: 200 }));
+  /* A recording that carries a revision also freezes that revision's content, and these fixtures
+     have no workspace to freeze it in. That report is `tests/turn-review-content.test.ts`'s subject;
+     here it is only noise on a suite about the row. */
+  vi.spyOn(console, "error").mockImplementation(() => {});
   const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
