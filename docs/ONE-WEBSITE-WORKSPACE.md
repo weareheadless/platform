@@ -1,0 +1,330 @@
+# One website workspace — coding-agent implementation plan
+
+Decision: one private source repository per editable website, one workspace
+runtime, one frozen review, one Publish action. A site repository owns the
+public website, **not** the shared CMS engine, production database or platform
+credentials. Every supported site goes through the same orchestration. The
+repository supplies the renderer and its release workflow; CMS operations use
+the same held-change interface. No Wix/EmDash switch in the editor.
+
+This replaces `PREVIEW-PUBLISH-IMPLEMENTATION.md`, especially the proposal to
+build an independent hosted preview renderer. It is a plan, not evidence that
+an isolated front build, private edge transport or CMS publish has passed.
+
+## Start here
+
+Read both checkouts' applicable instructions, `docs/SPEC.md`, `DEPLOYMENT.md`,
+`docs/SANDBOX-PLAN.md`, `docs/PREVIEW-REVISION.md`,
+`docs/PUBLISH-FROM-THE-EDITOR.md` and the previous brief's failure cases.
+Dashboard, engine and packaging paths below are relative to
+`/home/admin/headless-platform`; `runtime/` below means
+`/srv/headless-platform/apps/platform-workspace/platform_workspace/` and
+`sandbox/` is under `/srv/headless-platform`. Check both Git roots and dirty
+files before editing. Use DeepSeek V4.1 Flash for coding; keep the existing
+tools, timing guards and process kill paths. One tested commit per slice.
+No customer changes, repo creation, deployment or release during investigation.
+Use local fixtures first; authorized live proofs only on disposable sites.
+
+**First assignment:** do 0 and 1, report evidence, then proceed in order only
+if the gates pass. Don't start with DNS, a dashboard redesign or mass repo
+creation. Stop at a failed gate with the smallest reproduction. Never silently
+substitute a live page, a screenshot, placeholder data or a text patch.
+
+## What exists and what must change
+
+| Verified in source | Implementation consequence |
+|---|---|
+| `packages/sites/src/provision.ts` uploads `wh-site-${siteId}` with site-specific D1 and R2, `ENGINE_VERSION` and `FRONT_VERSION`. `compose/main.mjs` imports engine and front, passes the Worker environment to the front and stamps version headers. | No shared customer Worker to split. Preserve the existing resources. Treat production front code as privileged; do not deploy arbitrary unreviewed server code. |
+| `packages/sites/scripts/update-sites.mjs` reads the installed front and keeps it on engine updates. `release-front.mjs` fingerprints built modules/assets, writes R2 manifests and normally changes `current.json`. | Keep fleet engine updates. A site publish must never promote the default front or replace another site. Built artifacts are not recoverable Git source. |
+| `front/scripts/link-deps.sh` borrows `../site/node_modules`; `front/` has no lockfile. `front/src/kit/engine.ts` requires `Symbol.for("weareheadless:engine")`, including `siteOnce`; the composed Worker attaches it. | A copy of `front/` will not run standalone today. Prove both clean install and real content before wiring provisioning. |
+| `site/src/pages/wh-content-v1.ts` exposes settings, menus, entry and collection reads internally, published only. The front aliases EmDash imports to its own kit. | Keep this frozen contract. Supply the same response shapes in the sandbox, with the review's changes. Do not expose the internal endpoint publicly. |
+| `runtime/revisions.py` installs from npm lockfiles, invokes Astro directly for live and snapshot servers, rewrites mounted URLs. `runtime/sandbox_cloudflare.py` boots a repository from tenant identity. | Both current examples are Astro. Keep that working path first. Don't claim support for arbitrary frameworks or assume `npm run dev` is what runs. |
+| `apps/web/src/lib/webmaster.ts` chooses `agentTurn` when `readSiteAgent` succeeds. `sites.code_repo`, `site_agents`, and coordinator `runtime/config.py` are separate lookups. | A GitHub repo alone does not enable editing. Derive these mappings together and test a fresh workspace with no local checkout. |
+| `site-stage.ts`, `site-release.ts`, `site-jobs.ts` already stage Git trees, dispatch `build.yml` and watch a run. `site-pending.ts` and `site-publish.ts` hold and approve CMS revisions. | Extend these, don't add parallel queues, hosting products or a release service. |
+
+## Fixed product contract
+
+1. Website opens immediately. If nothing is under review, display **Live** and
+   the latest verified release. An edit or an existing review opens the one
+   sandbox; no need to wake one just to see Live. Show real connecting,
+   preparing, ready, publishing, stale and failed states, with retry.
+2. Chat edits the live working copy. The model uses its fast warm browser.
+   At end of turn freeze source and proposed content together. The owner sees
+   that frozen site in an iframe or the same private URL in a new tab. Keep
+   the previous good view labelled while the next one prepares.
+3. Publish approves exactly the visible review. Internally stage, verify,
+   dispatch and reconcile. No separate Stage button. A CMS-only change uses
+   the same approval/job, skipping an empty code build. A code-only change
+   does not rewrite CMS data. A combined change has one approval, not two.
+4. A single control flow does **not** imply a Git commit can atomically update
+   an external CMS. Pin source and CMS inputs independently, verify both and
+   report partial outcomes. Never call a rebuild the identical preview binary.
+
+Use the current proposal record as the review envelope. Before adding columns,
+trace `code-proposals.ts`, pending calls, migrations and release history. Reuse
+existing identifiers; add only missing associations and durable job state.
+
+```ts
+type ReviewInputs = {
+  siteId: string;
+  baseCommit: string;          // clean source the edits started from
+  sourceIdentity: string;      // frozen source, including unchanged source
+  contentBase: string;         // immutable read model identifier, empty if none
+  pending: Array<{ id: string; digest: string }>; // ordered held writes, no secrets
+};
+// reviewVersion = SHA-256(canonical JSON of ReviewInputs)
+// Render, grant, approval and result all carry (siteId, reviewId, reviewVersion).
+```
+
+Use deterministic encoding, preserve operation order and include expected live
+and draft versions in digests. If source identity is unchanged but content
+changes, the runtime cache key and preview URL must still change. Record a
+review's proposed operations privately, not in the site repository. Do not
+hash tokens, time or random request IDs into the input version. A newer turn
+must carry forward still-pending edits or explicitly supersede them; never
+approve unrelated drafts. Validate customer membership and site ownership
+server-side on every action; never trust a URL, client SHA or latest-by-customer.
+
+## 0 — Safety regression and baseline
+
+- Add a failure test around ordinary `finishTurn(..., true)` in `webmaster.ts`.
+  Today a failed `holdDrafts` can return null and `if (!held)` reaches `goLive`.
+  Branch on review intent. Hold failure preserves drafts and reports retry;
+  empty change is a no-op. Missing `expect` after a failed read in
+  `site-pending.ts` is not approvable. Distinguish unknown from known null.
+  Keep explicit first build and unrelated approved publishing flows separate.
+- Trace normal chat, `agentTurn`, menu/settings updates, connector writes,
+  idea runs and manual CMS entry editing. Document which can mutate production.
+  Resolve conflicts with SPEC before changing unrelated workflows. Every
+  ordinary editor mutation must be held; prompts are not enforcement.
+- Capture baseline cold start, warm look, tab shell, frame paint, failed
+  network requests and observed live revisions on disposable fixtures. Include
+  current repo-backed Astro probe and a hosted site with no `code_repo`.
+
+**Gate:** force hold exception, unreadable entry, no-op, and stale approval.
+Zero production writes or deploy dispatches. First-build behavior still passes.
+
+## 1 — Prove a standalone hosted site repository locally
+
+1. Export only tracked `front/` files from a pinned platform commit into a
+   clean directory under `/home/admin`; do not copy symlinks, build output,
+   untracked files, credentials or the engine. Use the same Node major as the
+   sandbox. Generate and commit a real npm lockfile to the canonical seed,
+   fix undeclared dependencies and remove reliance on `link-deps`. Check
+   `astro.config.mjs`, font downloads, design files, media, redirects and
+   `/_front/` asset paths. Require `npm ci` and `npm run build` in isolation.
+2. Add a small **development content reader**, not a second front. Refactor
+   `front/src/kit/engine.ts` so `v1` and `siteOnce` use one resolver. Production
+   continues using the in-process engine. In sandbox development only, use a
+   read-only review snapshot supplied outside Git by the workspace. Prove the
+   Cloudflare Astro dev adapter can read it; if filesystem access isn't available,
+   supply it via the dev integration's server-only virtual module. No browser
+   secrets, public JSON dump, new per-site variables or production fallback.
+   Cache by review, never a process-wide mutable current tenant.
+3. Start with a synthetic fixture matching real `site`, `entry`, `entries`
+   answers. Then export disposable CMS data through existing authenticated
+   server-side reads. Compare the same URLs with the composed Worker: home,
+   nested page, list/detail, empty state, 404, menus, theme, media, SEO.
+   Include paging, order, slugs, image URLs and settings; verify external asset
+   links don't accidentally send requests to the dashboard. Measure snapshot
+   size and capture time. If a complete snapshot is infeasible, report numbers
+   before designing a remote reader.
+4. Run both actual Python runtime paths: warm checkout and frozen revision.
+   Edit a visible CSS rule, then make a content-only change. Confirm independent
+   review versions, correct rendered output and no interaction with live.
+   Verify browser and server shutdown, including timeout/error cases.
+
+**Gate:** clean clone with no sibling `site/`, no live credentials and no
+local dependency symlink works under the existing sandbox launch command.
+Production build contains no fixture, private data or development reader.
+Record exact commands, HTML assertions, screenshots and timing. If the front
+needs a different launcher, standardize a repo command with host/port and
+process-group shutdown for both examples, not a provider condition.
+
+## 2 — Prove publish and rollback before automating repo creation
+
+- Refactor `packages/sites/scripts/release-front.mjs` into reusable packaging
+  functions accepting an explicit build directory. Keep the default template
+  command separate. Website builds **only** produce a front artifact; the
+  trusted platform stores it without promotion. Verify file paths, module
+  namespace, contract, byte hashes, assets and build provenance. Never allow
+  artifacts to supply engine modules, Worker bindings, tenant IDs or scripts
+  executed by the trusted deployer.
+- Add one versioned hosted repo `build.yml` using the existing dispatch
+  interface. Build a pinned SHA in a job with no deployment credentials.
+  A protected platform step validates the authenticated repo → site mapping,
+  approved tree and run artifact before upload. Reuse platform credentials
+  only there. No broad Cloudflare token, service key or production D1 in a
+  site repo, install hook or sandbox. Review the privilege boundary explicitly:
+  composed front code can access `this.env` and Worker bindings. Keep platform
+  code review controls for server changes; if untrusted arbitrary server code
+  is required, stop for a real binding-isolation design before shipping it.
+- Use `sitePlacement`, installed versions, `openRelease(store, engine, front)`
+  and `uploadSiteScript` with existing IDs. Preserve installed compatible
+  engine, DB, bucket, domain, placement, DO bindings and settings. No
+  `createSite`, `deleteSite`, setup, fleet update, default promotion or CMS
+  migration during a front release. Serialize against fleet engine changes
+  and recheck the base before upload. Record immutable repo SHA/tree ↔ front
+  fingerprint ↔ previous front in release history. Verify `x-wh-front`,
+  `x-wh-engine` and changed page, not just Actions success.
+- On a disposable target only, publish A → B, update the engine via the
+  existing release gate, prove B survives, restore A with the compatible
+  installed engine. Another fixture and `current.json` must be unchanged.
+  Verify D1 sentinel rows, R2 object, media and hostname throughout.
+
+**Gate:** a real hosted build can change one public front without cloning or
+rolling back its CMS. Also run the same workflow contract against the existing
+SSR release probe. Do not substitute a customer Wix release for a probe.
+
+## 3 — Provision by inheritance; prove source provenance
+
+- Store a reproducible source archive/commit, lockfile, seed version and
+  digest alongside each **new default** front fingerprint. Keep artifacts
+  immutable. Include the common workflow from trusted template source.
+  Derive every new hosted site's private repo from the matching seed, not
+  the whole monorepo. Keep all designs needed by existing content. Connected
+  sites retain their real source and workflow; never overwrite a repo.
+- In the existing site creation queue (`sites.ts`, `site-jobs.ts`) reconcile
+  repository identity, `code_repo`, site-agent access and coordinator registry
+  via the existing provisioning path. Verify GitHub repo-create and workflow
+  permissions separately from contents/dispatch. Use one app installation,
+  not copied personal credentials. If permissions are missing, report the
+  exact missing capability. Never give a sandbox the fleet read key after
+  checkout; verify access isolation. A retry after each step must adopt only
+  a verified owned resource, never duplicate, overwrite or delete one.
+- For existing hosted sites, build a read-only fleet inventory of installed
+  engine/front, repo mapping and provable source. Match by stored provenance
+  or verified historical rebuild. Earlier manifests contain modules and
+  assets, not source. Never seed today's front over an unknown version,
+  decompile it or silently change the design. Report unmatched sites and
+  preserve their current experience. No cutover until all required mappings
+  and compatibility proofs exist. One idempotent fleet mechanism, dry-run by
+  default; no hand-maintained site list or per-tenant enable switches.
+- A site edited after a branch-only publish must start from its **actual live
+  commit**. Trace the default clone, `site-stage.ts` main-base check and
+  no-PR release path. Either advance canonical main safely after verified
+  release or consistently resolve the verified release SHA in checkout,
+  staging and rollback. Never reset a dirty disk. On stale snapshot compare
+  base and outstanding review; recover or report conflict before editing.
+
+**Gate:** create a disposable site, retry provisioning twice, edit, publish,
+destroy its sandbox after saving state, wake clean, edit again. The second
+edit includes the first. Unknown provenance does not modify anything.
+
+## 4 — One durable review for code and content
+
+- Route editor turns through the existing `agentTurn` once mappings exist.
+  Supply the same CMS tools through a scoped bridge: reads plus proposed writes,
+  with all mutations held by the bridge, not a model instruction. No broad
+  live-write credentials in development. Inspect current preview environment
+  and remove production mutation capability before claiming this guarantee.
+- Reuse `site-pending.ts` held calls and `site-publish.ts` revision reads.
+  Build the read model from published data plus only this review's edits.
+  Apply overlays before list order/pagination; support new items, slug changes,
+  removals, menus, settings, theme/code and referenced assets. Use stable
+  temporary IDs for related new objects. Pin existing draft and live versions.
+  Another person's draft cannot appear. For externally rendered repositories,
+  prove their data layer can consume a staged read model before offering CMS
+  edits. A source-only repo needs no fake CMS. Unsupported writes fail closed
+  with an explanation; never display production as a draft.
+- Freeze source using the existing revision manifest; make approved input
+  recoverable independently of sandbox snapshots. Prefer automatic private
+  staging of a non-deploying immutable branch using existing `stageRevision`
+  plus private review metadata/snapshot storage. Verify branch pushes cannot
+  auto-deploy. If not safe, persist the bounded diff privately and stage only
+  on approval. Test large/binary files against existing limits. Retain only
+  referenced reviews, define expiry/cleanup and preserve rollback data.
+- Use the same content snapshot for agent look and frozen preview. Recover
+  from clean disk by verified base + stored change + matching content; compare
+  digest before serving. If unavailable, report retry, not a new revision.
+
+**Gate:** source-only, content-only and combined turns, successive edits,
+two owners, unrelated draft, failed prepare, stale live data, sleep and
+fresh-disk restore. Verify no customer-facing change before approval.
+
+## 5 — One private preview URL and toolbar
+
+- First wire the common review through the existing frame to decouple
+  correctness from transport. In `workspace.tsx` replace independent `newest`
+  and `shown` with one site-scoped resolver. Share `site-frame.tsx` and toolbar
+  across layouts. Publish is bound to the rendered review version, not latest
+  chat. Keep Live site separate. Same href for iframe and fullscreen.
+- Stream the shell before remote calls. One bounded status loop, not multiple
+  page refreshers. Wake through the existing queue/control path, deduplicate,
+  show actual connection and preparation states, retry errors and cancel
+  superseded requests. `prepared` is not serving; require a matching successful
+  document, not merely iframe `load`. A last-good frame cannot approve the
+  pending change. No blocking builds in requests or `waitUntil`.
+- For speed, prove one private root origin per review via existing wildcard
+  `dispatch/src/index.js` → `sandbox/src/sandbox.ts` → `tenant-sandbox.ts`
+  → frozen runtime. Verify DNS, TLS, route precedence, service binding and
+  permissions on a disposable host first. Use one DNS label, reserved before
+  public routing/canonical redirects. The dashboard and box are control only.
+  No per-site DNS. If blocked, retain the known working transport and report
+  the gap rather than building another path-rewriting system.
+- Authorize **every** request, including assets. Use an expiring high-entropy
+  review grant bound to site and version, never a predictable hostname or
+  tenant token. Test iframe with third-party cookies blocked and fullscreen.
+  Keep grants out of logs/referrers and shared caches. Restrict framing to
+  dashboard, isolate origins, noindex, deny admin/control routes, arbitrary
+  filesystem access, unsafe redirects and mutations. Do not expose raw Vite.
+  Test root imports, CSS, fonts, image URLs, query strings, redirects and deep
+  links. Remove old mount rewrites only after equivalent browser proof.
+- Visible preview activity keeps the workspace available. Stop on hide/close,
+  preserve existing idle snapshot policy and explicit kill paths. Verify
+  restored disks run compatible runtime code; never destroy the only copy
+  of an outstanding review to install an image.
+
+**Gate:** same browser test for both fixtures, no broken requests or preview
+assets through the box after transport switch. Cross-site and expired requests
+denied. Target shell/status <1 s, warm first paint <3 s, warm agent look <2 s.
+Report cold start separately and actual timings, not inferred request sums.
+
+## 6 — One publish transaction from the owner's perspective
+
+1. Authenticate, resolve the visible review and atomically claim its version
+   in D1. Enqueue existing job type or extend `site-jobs.ts` with one typed
+   job. Include idempotency key and recorded phases. Recover an enqueue
+   failure; do not strand a claim. Repeated clicks return the same job.
+2. Preflight **all** base commits, tree, live/draft expectations and content
+   dependencies before writing. Missing or changed inputs mean stale. Verify
+   conditional writes at the CMS boundary: `publishEntry` currently posts
+   `{}` after a read, which alone cannot prevent concurrent draft changes.
+   Prove a version conflict at the actual write is rejected.
+3. If source changed, stage/reuse exactly the reviewed tree. For `build.yml`
+   pin checkout to the SHA even in the no-PR path; `site-release.ts` currently
+   sends a mutable branch there. Distinguish dispatch ref, workflow run head
+   and actual build checkout. Bind run ID and provenance, reconcile lost
+   dispatch responses instead of sending another release. Verify output.
+4. Apply held CMS changes only after successful compatible source deployment,
+   in dependency order, recording each result. For combined changes require
+   the new code to tolerate old data during transition. If not possible,
+   block before any write until the destination supports atomic promotion.
+   Never promise atomicity across two APIs. On partial failure state exactly
+   which changes landed; resume only unmet matching operations. Do not blindly
+   undo newer manual edits. CMS-only approvals skip the build.
+5. Confirm both live source and content. Record previous verified release and
+   content IDs for the existing undo flow, advance the workspace base, mark
+   the review live and refresh the window. Rollback checks intervening edits
+   and restores the intended front/content, not engine, database or bucket.
+
+**Gate:** double click, queue redelivery, moved branch, changed draft mid-job,
+failed build, lost response, partial CMS write, reload during publish, rollback
+and a subsequent edit. One visible outcome and no duplicate live operation.
+
+## Completion checklist for the implementing agent
+
+Run `npx tsc --noEmit` and affected Vitest suites from `apps/web`; add tests
+for the new invariants, run the actual workspace Python and sandbox Worker
+suites, isolated `npm ci`/build, hosted content contract and engine update
+gates. Follow checkout instructions for exact commands. No live release as
+part of unit testing. Record pre-existing failures separately.
+
+Deliver a two-column proof (disposable SSR repo / disposable hosted EmDash)
+for cold open, warm edit, fullscreen, publish, undo and second edit. Include
+review ID, source/tree, content versions, verified deployment, latency and
+anonymous live checks before/after. Include a second isolated site as control.
+List proof gaps explicitly. Retire legacy staging UI, duplicate pollers,
+proxy paths and editor-only alternate turn logic only after their consumers
+are covered. Preserve the CMS admin, shared engine lifecycle, platform first
+build and unrelated connectors. No tenant rollout without explicit approval.

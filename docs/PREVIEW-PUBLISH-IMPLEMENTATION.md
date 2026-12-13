@@ -1,5 +1,8 @@
 # Website editor: one preview, one Publish button
 
+**Superseded by [One website workspace](ONE-WEBSITE-WORKSPACE.md).** Keep the
+failure cases below as reference. Do not build the separate hosted preview lane.
+
 Implementation brief for the coding agent. Start with slice 0. Read `AGENTS.md`,
 `docs/SPEC.md`, `docs/PREVIEW-REVISION.md` and `docs/PUBLISH-FROM-THE-EDITOR.md`.
 Dashboard, hosted front and CMS: `/home/admin/headless-platform`. Coordinator,
