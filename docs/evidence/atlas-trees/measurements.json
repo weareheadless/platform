@@ -1,0 +1,239 @@
+{
+  "captured": "2026-12-12",
+  "build": "atlas dev server, /explore?city=tulum&hood=aldea zama&t=12:30&date=2026-12-12&miniature=off",
+  "viewport": [
+    1280,
+    800
+  ],
+  "notes": [
+    "requestedBytes is the per-pose sum of range lengths asked for; bytes is cumulative for the session.",
+    "Every pose logged contextLost:false.",
+    "Frame cost is map._render() + gl.finish() on SwiftShader, 12 samples in 6 alternating on/off rounds."
+  ],
+  "poses": [
+    {
+      "name": "z13.2",
+      "contextLost": false,
+      "camera": {
+        "zoom": 13.2,
+        "pitch": 60,
+        "bearing": 100,
+        "center": [
+          -87.443,
+          20.185
+        ]
+      },
+      "stats": {
+        "visible": 0,
+        "tiles": 0,
+        "instances": 0,
+        "triangles": 0,
+        "draws": 0,
+        "fetched": 4,
+        "pending": 0,
+        "bytes": 541200,
+        "indexBytes": 52547,
+        "requestedBytes": 0,
+        "failures": 0,
+        "zoom": 13.2,
+        "perTile": 0,
+        "candidates": 0,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "net": {
+        "bin": 541200,
+        "index": 11188,
+        "requests": 5
+      },
+      "renders": 20
+    },
+    {
+      "name": "z14.5",
+      "contextLost": false,
+      "camera": {
+        "zoom": 14.5,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.4619,
+          20.1986
+        ]
+      },
+      "stats": {
+        "visible": 0,
+        "tiles": 0,
+        "instances": 0,
+        "triangles": 0,
+        "draws": 0,
+        "fetched": 4,
+        "pending": 0,
+        "bytes": 541200,
+        "indexBytes": 52547,
+        "requestedBytes": 0,
+        "failures": 0,
+        "zoom": 14.5,
+        "perTile": 0,
+        "candidates": 0,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "net": {
+        "bin": 541200,
+        "index": 11188,
+        "requests": 5
+      },
+      "renders": 41
+    },
+    {
+      "name": "z15.35",
+      "contextLost": false,
+      "camera": {
+        "zoom": 15.35,
+        "pitch": 56,
+        "bearing": 0,
+        "center": [
+          -87.4619,
+          20.1986
+        ]
+      },
+      "stats": {
+        "visible": 10,
+        "tiles": 10,
+        "instances": 14314,
+        "triangles": 429420,
+        "draws": 1,
+        "fetched": 10,
+        "pending": 0,
+        "bytes": 568520,
+        "indexBytes": 52547,
+        "requestedBytes": 320552,
+        "failures": 0,
+        "zoom": 15.35,
+        "perTile": 17250,
+        "candidates": 14314,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "net": {
+        "bin": 541200,
+        "index": 11188,
+        "requests": 5
+      },
+      "renders": 50
+    },
+    {
+      "name": "z16.3",
+      "contextLost": false,
+      "camera": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.4619,
+          20.1986
+        ]
+      },
+      "stats": {
+        "visible": 6,
+        "tiles": 6,
+        "instances": 33993,
+        "triangles": 1019790,
+        "draws": 1,
+        "fetched": 14,
+        "pending": 0,
+        "bytes": 736168,
+        "indexBytes": 52547,
+        "requestedBytes": 565272,
+        "failures": 0,
+        "zoom": 16.3,
+        "perTile": 40000,
+        "candidates": 33993,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "net": {
+        "bin": 541200,
+        "index": 11188,
+        "requests": 5
+      },
+      "renders": 77
+    },
+    {
+      "name": "z17.5",
+      "contextLost": false,
+      "camera": {
+        "zoom": 17.5,
+        "pitch": 70,
+        "bearing": 100.68,
+        "center": [
+          -87.4619,
+          20.1986
+        ]
+      },
+      "stats": {
+        "visible": 6,
+        "tiles": 6,
+        "instances": 34713,
+        "triangles": 1041390,
+        "draws": 1,
+        "fetched": 16,
+        "pending": 0,
+        "bytes": 826200,
+        "indexBytes": 52547,
+        "requestedBytes": 699640,
+        "failures": 0,
+        "zoom": 17.5,
+        "perTile": 40000,
+        "candidates": 34713,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "net": {
+        "bin": 541200,
+        "index": 11188,
+        "requests": 5
+      },
+      "renders": 91
+    }
+  ],
+  "frameCost": {
+    "method": "map._render() + gl.finish(), 12 samples in 6 alternating on/off rounds, close pose",
+    "medianOn": 31.9,
+    "medianOff": 20.8,
+    "deltaMedian": 11.1,
+    "meanOn": 37.6,
+    "meanOff": 20.2,
+    "deltaMean": 17.4,
+    "restRenders": [
+      0,
+      0
+    ],
+    "contextLost": false,
+    "stats": {
+      "visible": 6,
+      "tiles": 6,
+      "instances": 33993,
+      "triangles": 1019790,
+      "draws": 1,
+      "fetched": 8,
+      "pending": 0,
+      "bytes": 718840,
+      "indexBytes": 52547,
+      "requestedBytes": 565272,
+      "failures": 0,
+      "zoom": 16.3,
+      "perTile": 40000,
+      "candidates": 33993,
+      "culled": 0,
+      "ready": true,
+      "failed": false
+    },
+    "driver": null
+  }
+}

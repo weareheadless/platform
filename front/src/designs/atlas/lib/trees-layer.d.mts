@@ -37,9 +37,15 @@ export interface TreesStats {
 	/** bytes of trees.bin read (completed ranges), and of the index. */
 	bytes: number;
 	indexBytes: number;
+	/** bytes of trees.bin this pose's prefixes ask for (sum of range lengths), before fetch. */
+	requestedBytes: number;
 	failures: number;
 	zoom: number;
 	perTile: number;
+	/** Trees that survived the camera-frustum cull, before the instance cap. */
+	candidates: number;
+	/** Candidate trees dropped by the frame-wide instance cap (0 when the cull fits). */
+	culled: number;
 	ready: boolean;
 	failed: boolean;
 }
@@ -52,7 +58,7 @@ export interface TreesOptions {
 	light?: TreeLight;
 	sky?: { color: string; fill: number };
 	palette?: TreePalette;
-	/** The frame-wide instance ceiling; 20,000 is 440k triangles at 22/tree. */
+	/** The frame-wide instance ceiling; 60,000 × 30 = 1.8 M triangles at 30/tree. */
 	maxInstances?: number;
 	/** Called every frame: false draws nothing and fetches nothing. */
 	enabled?: () => boolean;

@@ -1,0 +1,32 @@
+== stills / poses ==
+{"tag":"close-on","contextLost":false,"camera":{"zoom":16.3,"pitch":70,"bearing":100.68,"center":[-87.4619,20.1986]},"trees":{"visible":6,"tiles":6,"instances":33993,"triangles":1019790,"draws":1,"fetched":8,"pending":0,"bytes":718840,"indexBytes":52547,"requestedBytes":565272,"failures":0,"zoom":16.3,"perTile":40000,"candidates":33993,"culled":0,"ready":true,"failed":false},"renders":34}
+shot /home/admin/.cache/opencode-tmp/evidence4/close-on.png
+shot /home/admin/.cache/opencode-tmp/evidence4/close-off.png
+{"tag":"close-off","contextLost":false,"camera":{"zoom":16.3,"pitch":70,"bearing":100.68,"center":[-87.4619,20.1986]},"trees":{"visible":6,"tiles":6,"instances":0,"triangles":0,"draws":0,"fetched":8,"pending":0,"bytes":718840,"indexBytes":52547,"requestedBytes":565272,"failures":0,"zoom":16.3,"perTile":40000,"candidates":33993,"culled":0,"ready":true,"failed":false},"renders":36}
+shot /home/admin/.cache/opencode-tmp/evidence4/close-mask.png
+{"tag":"close-mask","contextLost":false,"camera":{"zoom":16.3,"pitch":70,"bearing":100.68,"center":[-87.4619,20.1986]},"trees":{"visible":6,"tiles":6,"instances":33993,"triangles":1019790,"draws":1,"fetched":8,"pending":0,"bytes":718840,"indexBytes":52547,"requestedBytes":565272,"failures":0,"zoom":16.3,"perTile":40000,"candidates":33993,"culled":0,"ready":true,"failed":false},"renders":38}
+{"tag":"area-on","contextLost":false,"camera":{"zoom":15.35,"pitch":56,"bearing":0,"center":[-87.4619,20.1986]},"trees":{"visible":10,"tiles":10,"instances":14314,"triangles":429420,"draws":1,"fetched":13,"pending":0,"bytes":736168,"indexBytes":52547,"requestedBytes":320552,"failures":0,"zoom":15.35,"perTile":17250,"candidates":14314,"culled":0,"ready":true,"failed":false},"renders":46}
+shot /home/admin/.cache/opencode-tmp/evidence4/area-on.png
+shot /home/admin/.cache/opencode-tmp/evidence4/area-off.png
+{"tag":"area-off","contextLost":false,"camera":{"zoom":15.35,"pitch":56,"bearing":0,"center":[-87.4619,20.1986]},"trees":{"visible":10,"tiles":10,"instances":0,"triangles":0,"draws":0,"fetched":13,"pending":0,"bytes":736168,"indexBytes":52547,"requestedBytes":320552,"failures":0,"zoom":15.35,"perTile":17250,"candidates":14314,"culled":0,"ready":true,"failed":false},"renders":48}
+{"tag":"coast-on","contextLost":false,"camera":{"zoom":13.2,"pitch":60,"bearing":100,"center":[-87.443,20.185]},"trees":{"visible":0,"tiles":0,"instances":0,"triangles":0,"draws":0,"fetched":13,"pending":0,"bytes":736168,"indexBytes":52547,"requestedBytes":0,"failures":0,"zoom":13.2,"perTile":0,"candidates":0,"culled":0,"ready":true,"failed":false},"renders":61}
+shot /home/admin/.cache/opencode-tmp/evidence4/coast-on.png
+shot /home/admin/.cache/opencode-tmp/evidence4/coast-off.png
+{"tag":"coast-off","contextLost":false,"camera":{"zoom":13.2,"pitch":60,"bearing":100,"center":[-87.443,20.185]},"trees":{"visible":0,"tiles":0,"instances":0,"triangles":0,"draws":0,"fetched":13,"pending":0,"bytes":736168,"indexBytes":52547,"requestedBytes":0,"failures":0,"zoom":13.2,"perTile":0,"candidates":0,"culled":0,"ready":true,"failed":false},"renders":63}
+{"tag":"close175-on","contextLost":false,"camera":{"zoom":17.5,"pitch":70,"bearing":100.68,"center":[-87.4619,20.1986]},"trees":{"visible":6,"tiles":6,"instances":34713,"triangles":1041390,"draws":1,"fetched":15,"pending":0,"bytes":826200,"indexBytes":52547,"requestedBytes":699640,"failures":0,"zoom":17.5,"perTile":40000,"candidates":34713,"culled":0,"ready":true,"failed":false},"renders":70}
+shot /home/admin/.cache/opencode-tmp/evidence4/close175-on.png
+shot /home/admin/.cache/opencode-tmp/evidence4/close175-off.png
+{"tag":"close175-off","contextLost":false,"camera":{"zoom":17.5,"pitch":70,"bearing":100.68,"center":[-87.4619,20.1986]},"trees":{"visible":6,"tiles":6,"instances":0,"triangles":0,"draws":0,"fetched":15,"pending":0,"bytes":826200,"indexBytes":52547,"requestedBytes":699640,"failures":0,"zoom":17.5,"perTile":40000,"candidates":34713,"culled":0,"ready":true,"failed":false},"renders":72}
+logs ["error Failed to load resource: the server responded with a status of 404 (Not Found)","warning [.WebGL-0x104c013c7000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels","warning [.WebGL-0x104c013c7000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (thi","warning [atlas] map error Failed to fetch"]
+
+== ?trees=0 close ==
+{"contextLost":false,"camera":{"zoom":16.3,"pitch":70,"bearing":100.68,"center":[-87.4619,20.1986]},"trees":{"enabled":false,"layer":false,"stats":{"ready":false,"failed":true,"draws":0,"instances":0,"triangles":0}},"hasTreeLayer":false}
+
+== frame cost ==
+round 0 {"on":[121.4,16.7],"off":[8.1,12.7]}
+round 1 {"on":[121.4,16.7,8.3,10.6],"off":[8.1,12.7,20.6,19]}
+round 2 {"on":[121.4,16.7,8.3,10.6,36.1,69.9],"off":[8.1,12.7,20.6,19,20.8,12.6]}
+round 3 {"on":[121.4,16.7,8.3,10.6,36.1,69.9,52,18.5],"off":[8.1,12.7,20.6,19,20.8,12.6,14.2,27.8]}
+round 4 {"on":[121.4,16.7,8.3,10.6,36.1,69.9,52,18.5,45.8,31.9],"off":[8.1,12.7,20.6,19,20.8,12.6,14.2,27.8,35.2,21.1]}
+round 5 {"on":[121.4,16.7,8.3,10.6,36.1,69.9,52,18.5,45.8,31.9,22.4,17.2],"off":[8.1,12.7,20.6,19,20.8,12.6,14.2,27.8,35.2,21.1,21.6,28.8]}
+cost {"restOn1":0,"restOn2":0,"on":[121.4,16.7,8.3,10.6,36.1,69.9,52,18.5,45.8,31.9,22.4,17.2],"off":[8.1,12.7,20.6,19,20.8,12.6,14.2,27.8,35.2,21.1,21.6,28.8],"medianOn":31.9,"medianOff":20.8,"meanOn":37.6,"meanOff":20.2,"deltaMedian":11.1,"deltaMean":17.4,"contextLost":false,"stats":{"visible":6,"tiles":6,"instances":33993,"triangles":1019790,"draws":1,"fetched":8,"pending":0,"bytes":718840,"indexBytes":52547,"requestedBytes":565272,"failures":0,"zoom":16.3,"perTile":40000,"candidates":33993,"culled":0,"ready":true,"failed":false},"driver":null}
