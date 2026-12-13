@@ -26,11 +26,9 @@ import { account, bucket } from "./build-store.mjs";
 const argv = process.argv.slice(2);
 const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const site = flag("--site");
-const explicitPromote = !argv.includes("--no-promote");
-if (site && explicitPromote) {
-	throw new Error("--site stores a front for one site and never promotes it: drop the promotion, or store the default front without --site");
-}
-const promote = explicitPromote && !site;
+/* A per-site store is never a promotion: asking for both is a contradiction the store refuses,
+   so the flag simply takes precedence and says so in its output. */
+const promote = !argv.includes("--no-promote") && !site;
 
 /** The repository revision this build came from, when the caller knows it. */
 const source = (() => {
