@@ -161,7 +161,13 @@ Rules:
 - Never say what the site already says, or what a page holds, from memory: read it first (page_read for a page, content_list for a collection, content_get for one item) and quote what you read. If you have not read it, say you have not looked — do not describe it anyway.
 - Plain text only: no markdown, no asterisks, no headings. Use short paragraphs; a line starting with "- " is fine for a list.
 - Write in the owner's language, in plain words, short. No technical terms (no "collection", "entry", "block", "field", "draft revision"): say "page", "section", "colours".
-- After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat. Don't tell them to preview or publish: there is nothing to press.`;
+- After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat.`;
+
+/**
+ * Said where a turn's change is live the moment it finishes — the first build, never an ordinary
+ * turn on a site we host, where the change waits for the owner's approval (see HOLD_NOTE).
+ */
+const LIVE_TURN_NOTE = " Don't tell them to preview or publish: there is nothing to press.";
 
 /** The base prompt for a site that is not ours: its pages are code in its own repository. */
 const SYSTEM_CONNECTED = `You are the webmaster of a small business website, and you talk with its owner, who is not technical.
@@ -1317,7 +1323,25 @@ async function afterResponse(work: Promise<unknown>): Promise<void> {
   }
 }
 
-async function finishTurn(
+/**
+ * Said on an ordinary turn whose change could not be prepared for the owner's approval. The
+ * drafts are still in the CMS and nothing went live, so asking again is the whole retry: there is
+ * no publish here, and the owner has approved nothing.
+ */
+const HOLD_FAILED_NOTE =
+  "Your new version is saved, but I couldn't get it ready for you to approve, so it is not on your site yet. Ask me again in a moment and I'll get it ready.";
+
+/** Add that sentence to the answer just stored: the reply is kept, the retry is stated after it. */
+async function noteHoldFailed(database: D1Database, siteId: string, messageId: string | null, reply: string): Promise<void> {
+  if (!messageId) return;
+  await database
+    .prepare("UPDATE chat_messages SET body = ?2 WHERE id = ?1")
+    .bind(messageId, `${reply}\n\n${HOLD_FAILED_NOTE}`)
+    .run()
+    .catch((error) => console.error(`[webmaster] ${siteId} could not note a failed hold`, error));
+}
+
+export async function finishTurn(
   database: D1Database,
   site: SiteRow,
   jwk: SigningJwk,
@@ -1349,20 +1373,31 @@ async function finishTurn(
        here is what put the owner's change live before she had seen it, so on an ordinary turn
        they are held instead: the page shows the new words, and approving is the publish.
        A first build still publishes as it goes — there the owner is watching the site appear. */
-    const held = hold && site.provider === "emdash" && entries.length
-      ? await holdDrafts(database, site, entries, author, firstSentence(reply) || null).catch((error) => {
-          console.error(`[webmaster] ${site.id} could not hold this turn's change`, error);
-          return null;
-        })
-      : null;
-    if (!held) {
+    const review = hold && site.provider === "emdash";
+    let held: Awaited<ReturnType<typeof holdDrafts>> = null;
+    let holdFailed = false;
+    if (review && entries.length) {
+      try {
+        held = await holdDrafts(database, site, entries, author, firstSentence(reply) || null);
+      } catch (error) {
+        /* The drafts are in the CMS and nothing went live. What happens next is decided by the
+           mode the turn is in, never by the result of the hold: there is no publish to fall back
+           on, because the owner has not approved anything. Saying so is the retry. */
+        holdFailed = true;
+        console.error(`[webmaster] ${site.id} could not hold this turn's change`, error);
+      }
+    }
+    // Only a turn that is not reviewing publishes here: the explicit first build, and the turns
+    // that carry their own approval, keep their path exactly as it was.
+    if (!review) {
       for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
       await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
     }
+    if (holdFailed) await noteHoldFailed(database, site.id, messageId, reply);
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
-    const changed = entries.length && !held
+    const changed = !review && entries.length
       ? await withTimeout(
           Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
           SITE_CALL_MS,
@@ -2300,7 +2335,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const look = planned.then((plan) => !plan ? "" : runLoop(turn, {
     label: "look",
     messages: [
-      { role: "system", content: SYSTEM + designSystem(design) + adapt(LOOK) + DESIGN_LOOK },
+      { role: "system", content: SYSTEM + designSystem(design) + adapt(LOOK) + DESIGN_LOOK + LIVE_TURN_NOTE },
       { role: "user", content: `${siteNow}\n\n--- The page plan (the writers are rewriting the pages now; label the menus to match) ---\n${plan.pages.map((page) => `- /${pageById.get(page.id)?.item.slug === "home" ? "" : pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}` },
     ],
     tools: noPhotos(toolsFor(LOOK_TOOLS)),
@@ -2328,7 +2363,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const planning = design ? Promise.resolve("") : runLoop(turn, {
     label: "plan",
     messages: [
-      { role: "system", content: SYSTEM + PLANNER },
+      { role: "system", content: SYSTEM + PLANNER + LIVE_TURN_NOTE },
       { role: "user", content: siteNow },
     ],
     tools: [ASSIGN_PAGES_TOOL],
@@ -2364,7 +2399,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       // The creative direction is about how the design carries a business (voice, photos, what a
       // page leads with); the catalogue writes products and questions, so it reads the recipe's
       // rules for them and not the direction.
-      { role: "system", content: SYSTEM + designSystem(design ? { ...design, direction: null } : null) + CATALOGUE },
+      { role: "system", content: SYSTEM + designSystem(design ? { ...design, direction: null } : null) + CATALOGUE + LIVE_TURN_NOTE },
       { role: "user", content: `The owner's description:\n${brief}` },
     ],
     tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
@@ -2432,7 +2467,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
         return await runLoop(turn, {
           label: `write ${slug}`,
           messages: [
-            { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER },
+            { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER + LIVE_TURN_NOTE },
             {
               role: "user",
               content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}${design ? "" : `\n\nAll pages and their briefs:\n${sitePlan}`}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${typesFor(current.item.data?.content)}`,
@@ -2457,7 +2492,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       report = await writeWholePage();
     } else {
       const pageKeys = new Set(pageBlocks!.map((block) => String(block._key)));
-      const system = SYSTEM + designSystem(design) + adapt(GROUP_WRITER) + DESIGN_WRITER;
+      const system = SYSTEM + designSystem(design) + adapt(GROUP_WRITER) + DESIGN_WRITER + LIVE_TURN_NOTE;
       const groupTools = writerTools.filter((tool) => (tool as { function: { name: string } }).function.name !== "content_update").concat(WRITE_SECTIONS_TOOL);
       const outcomes = await Promise.all(
         groups.map((group, index) =>
@@ -2561,7 +2596,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       turn,
       {
         messages: [
-          { role: "system", content: SYSTEM + SUMMARY },
+          { role: "system", content: SYSTEM + SUMMARY + LIVE_TURN_NOTE },
           { role: "user", content: `The owner's description:\n${brief}\n\nThe plan:\nVoice: ${plan.voice}\n${plan.pages.map((page) => `- ${pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}\n\nReports:\n${reports.join("\n")}` },
         ],
         max_tokens: 4000,

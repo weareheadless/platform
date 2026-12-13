@@ -221,7 +221,9 @@ export async function holdDrafts(
       view = await gateway.view(database, site, entry.collection, entry.id);
     } catch (error) {
       /* The draft exists whether or not it can be read right now. Record the publish without a
-         check rather than publish it to the live site without the owner: that is the rule. */
+         check rather than publish it to the live site without the owner: that is the rule. The
+         absent `expect` is what says its revisions are unknown, and applyDrafts refuses it — an
+         approval that cannot be checked against the site is not an approval. */
       console.warn(`[pending] ${site.id} could not read ${entry.collection}/${entry.id}`, error);
       calls.push({
         tool: "publish_draft",
@@ -257,7 +259,13 @@ export async function applyDrafts(
   for (const call of change.calls) {
     if (call.tool !== "publish_draft") throw new Error("This change cannot be applied to a site we host");
     const expect = call.expect;
-    if (!expect) continue;
+    /* No expectations means the hold could not read the entry, so there are no revisions to check
+       it against. Refusing is the point: refusing is what keeps "we could not see it" from turning
+       into "we published it anyway". A new entry is not this case — its live revision is known, and
+       null — so the test is the presence of the block, never the value in it. */
+    if (!expect) {
+      throw new Error("This change was prepared while the page could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.");
+    }
     const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
     if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
       await setStatus(database, change.id, "stale");
