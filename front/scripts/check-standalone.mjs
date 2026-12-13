@@ -5,7 +5,7 @@
  *
  *   npm run check:standalone
  *
- * Two runs, both with plain PASS/FAIL lines and a non-zero exit if anything fails:
+ * Three runs, all with plain PASS/FAIL lines and a non-zero exit if anything fails:
  *
  * 1. `npm run build` with WH_REVIEW_SNAPSHOT unset. The built server modules must contain
  *    neither the fixture marker nor the development reader's module id: a production front can
@@ -14,9 +14,14 @@
  *    directory outside this repository. The home page must render that snapshot's own words, an
  *    unknown route must answer 404, and Vite's module URL for the reader must answer 404 as well
  *    (it would otherwise hand the whole snapshot to the browser).
+ * 3. `astro dev` with WH_REVIEW_SNAPSHOT pointing at a path that does not exist yet, which is
+ *    the workspace's real order: it starts the server during prepare and freezes the review's
+ *    content afterwards. The first request must answer 500 carrying the reader's sentence and
+ *    naming that the file is not there (ENOENT); once the fixture is written to that path, the
+ *    server must pick it up on its own and answer 200 with the fixture's own words.
  *
- * The dev server runs in its own process group and is stopped here on success and on failure, so
- * this leaves no orphan behind. Nothing here touches a real site: the fixture is synthetic.
+ * Each dev server runs in its own process group and is stopped here on success and on failure,
+ * so this leaves no orphan behind. Nothing here touches a real site: the fixtures are synthetic.
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -126,9 +131,68 @@ async function get(url) {
 	return { status: response.status, body };
 }
 
+/* ── the dev server: started per run, always stopped ──────────────────────────────────────── */
+
+/** Start `astro dev` with a snapshot path and return its origin; `stopDev()` ends it. */
+async function startDev(snapshotPath) {
+	const port = await freePort();
+	const origin = `http://127.0.0.1:${port}`;
+	const astro = join(root, "node_modules", ".bin", "astro");
+	stopped = false;
+	child = spawn(astro, ["dev", "--host", "127.0.0.1", "--port", String(port), "--ignore-lock"], {
+		cwd: root,
+		env: { ...process.env, WH_REVIEW_SNAPSHOT: snapshotPath },
+		detached: true,
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	const state = { output: "" };
+	child.stdout.on("data", (chunk) => (state.output += chunk));
+	child.stderr.on("data", (chunk) => (state.output += chunk));
+	return { origin, state };
+}
+
+async function stopDev() {
+	const pid = child?.pid ?? null;
+	stopChild();
+	const gone = pid ? await groupGone(pid) : true;
+	child = null;
+	stopped = false;
+	return { pid, gone };
+}
+
+/** The first answer to a real page request, whatever its status: a 500 still means it is up. */
+async function waitForServer(origin, timeoutMs = START_TIMEOUT_MS) {
+	const startedAt = Date.now();
+	while (Date.now() - startedAt < timeoutMs) {
+		try {
+			return { ...(await get(`${origin}/`)), ms: Date.now() - startedAt };
+		} catch {
+			await delay(500);
+		}
+	}
+	return null;
+}
+
+/** Poll a real page request until `accept` takes it, or the deadline passes. */
+async function waitForPage(origin, accept, timeoutMs) {
+	const startedAt = Date.now();
+	let page = null;
+	while (Date.now() - startedAt < timeoutMs) {
+		try {
+			page = await get(`${origin}/`);
+			if (accept(page)) break;
+		} catch {}
+		await delay(250);
+	}
+	return { page, ms: Date.now() - startedAt };
+}
+
 /** The synthetic review snapshot: the shapes the frozen contract answers, and nothing real. */
 const SUBHEADLINE = "Served from a synthetic review snapshot.";
-const snapshot = {
+/** The same snapshot written to the path a running server was already told to read. */
+const LATE_SUBHEADLINE = "Written after the dev server had already started.";
+
+const snapshotFor = (subheadline) => ({
 	settings: { title: "Standalone Check", tagline: "A synthetic review snapshot", seo: { titleSeparator: "·" }, theme: "studio" },
 	menus: {
 		primary: {
@@ -149,7 +213,7 @@ const snapshot = {
 					slug: "home",
 					title: "Standalone home",
 					published_at: "2026-01-01T00:00:00.000Z",
-					content: [{ _type: "marketing_hero", _version: 1, _key: "k1", headline: "Standalone home", subheadline: SUBHEADLINE }],
+					content: [{ _type: "marketing_hero", _version: 1, _key: "k1", headline: "Standalone home", subheadline }],
 				},
 			},
 		],
@@ -165,7 +229,9 @@ const snapshot = {
 			},
 		],
 	},
-};
+});
+
+const snapshot = snapshotFor(SUBHEADLINE);
 
 /* ── 1. the production build has no reader ─────────────────────────────────────────────────── */
 
@@ -194,53 +260,59 @@ mkdirSync(fixtureDir, { recursive: true });
 writeFileSync(fixturePath, `${JSON.stringify(snapshot, null, 2)}\n`);
 info(`dev: synthetic fixture at ${fixturePath} (outside the repository)`);
 
-const port = await freePort();
-const origin = `http://127.0.0.1:${port}`;
-const astro = join(root, "node_modules", ".bin", "astro");
-child = spawn(astro, ["dev", "--host", "127.0.0.1", "--port", String(port), "--ignore-lock"], {
-	cwd: root,
-	env: { ...process.env, WH_REVIEW_SNAPSHOT: fixturePath },
-	detached: true,
-	stdio: ["ignore", "pipe", "pipe"],
-});
-let devOutput = "";
-child.stdout.on("data", (chunk) => (devOutput += chunk));
-child.stderr.on("data", (chunk) => (devOutput += chunk));
-
-let home = null;
-let firstRequestMs = 0;
-const startedAt = Date.now();
-while (Date.now() - startedAt < START_TIMEOUT_MS) {
-	try {
-		const response = await get(`${origin}/`);
-		home = response;
-		firstRequestMs = Date.now() - startedAt;
-		break;
-	} catch {
-		await delay(500);
-	}
-}
-
+const dev = await startDev(fixturePath);
 try {
+	const home = await waitForServer(dev.origin);
 	if (!home) {
 		pass(false, `dev: no answer from astro dev within ${seconds(START_TIMEOUT_MS)}`);
-		info(devOutput.split("\n").slice(-25).join("\n"));
+		info(dev.state.output.split("\n").slice(-25).join("\n"));
 	} else {
-		info(`dev: astro dev first request answered after ${seconds(firstRequestMs)} (${firstRequestMs} ms)`);
-		pass(home.status === 200, `dev: GET / answered ${home.status} in ${seconds(firstRequestMs)}`);
+		info(`dev: astro dev first request answered after ${seconds(home.ms)} (${home.ms} ms)`);
+		pass(home.status === 200, `dev: GET / answered ${home.status} in ${seconds(home.ms)}`);
 		pass(home.body.includes(SUBHEADLINE), "dev: GET / carries the snapshot's own words");
-		const missing = await get(`${origin}/no-such-route-for-the-standalone-check`);
+		const missing = await get(`${dev.origin}/no-such-route-for-the-standalone-check`);
 		pass(missing.status === 404, `dev: GET /no-such-route-for-the-standalone-check answered ${missing.status}`);
 		for (const url of [`/@id/__x00__${VIRTUAL}`, `/@id/${VIRTUAL}`]) {
-			const leaked = await get(`${origin}${url}`);
+			const leaked = await get(`${dev.origin}${url}`);
 			const clean = leaked.status === 404 && !leaked.body.includes(SUBHEADLINE);
 			pass(clean, `dev: GET ${url} answered ${leaked.status}${clean ? "" : " and exposed the snapshot"}`);
 		}
 	}
 } finally {
-	stopChild();
-	const gone = child?.pid ? await groupGone(child.pid) : true;
-	pass(gone, `dev: astro dev process group ${child?.pid ?? "?"} stopped, no orphan left`);
+	const end = await stopDev();
+	pass(end.gone, `dev: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
+}
+
+/* ── 3. a snapshot written after the server started is picked up ─────────────────────────────── */
+
+const lateDir = mkdtempSync(join(tmpdir(), "wh-standalone-late-"));
+const latePath = join(lateDir, "review-snapshot.json");
+info(`late: WH_REVIEW_SNAPSHOT=${latePath} does not exist yet (the workspace writes it after prepare)`);
+
+const late = await startDev(latePath);
+try {
+	const before = await waitForServer(late.origin);
+	if (!before) {
+		pass(false, `late: no answer from astro dev within ${seconds(START_TIMEOUT_MS)}`);
+		info(late.state.output.split("\n").slice(-25).join("\n"));
+	} else {
+		pass(before.status === 500, `late: GET / with no snapshot yet answered ${before.status}`);
+		const sentence = before.body.includes("The development content reader cannot read the review snapshot");
+		pass(sentence, "late: the answer carries the development reader's sentence");
+		pass(before.body.includes(latePath) && before.body.includes("ENOENT"), "late: the sentence names the path and that it does not exist yet (ENOENT)");
+		pass(!/\bat [\w./<>-]+:\d+:\d+/.test(before.body), "late: the answer is the sentence, with no stack frames behind it");
+
+		writeFileSync(latePath, `${JSON.stringify(snapshotFor(LATE_SUBHEADLINE), null, 2)}\n`);
+		const writtenAt = Date.now();
+		const picked = await waitForPage(late.origin, (page) => page.status === 200 && page.body.includes(LATE_SUBHEADLINE), 30_000);
+		const pickupMs = Date.now() - writtenAt;
+		pass(picked.page?.status === 200, `late: GET / answered ${picked.page?.status ?? "nothing"} after the fixture appeared (${pickupMs} ms after it was written)`);
+		pass(!!picked.page?.body.includes(LATE_SUBHEADLINE), `late: the page after pickup carries the new fixture's own words, picked up in ${seconds(pickupMs)} (${pickupMs} ms)`);
+		if (picked.page?.status !== 200 || !picked.page?.body.includes(LATE_SUBHEADLINE)) info(late.state.output.split("\n").slice(-25).join("\n"));
+	}
+} finally {
+	const end = await stopDev();
+	pass(end.gone, `late: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
 }
 
 console.log(`standalone check: ${failed === 0 ? "all PASS" : `${failed} FAIL`}`);

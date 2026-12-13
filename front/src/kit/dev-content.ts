@@ -9,16 +9,21 @@
  * to in development.
  *
  * One input: WH_REVIEW_SNAPSHOT, the absolute path of the review's JSON snapshot. The snapshot is
- * read in Node when the module loads and inlined into the dev module graph, so the dev runtime
- * (workerd or Node, depending on the adapter) never touches the filesystem and nothing is
+ * read in Node each time the module is loaded and inlined into the dev module graph, so the dev
+ * runtime (workerd or Node, depending on the adapter) never touches the filesystem and nothing is
  * reachable over HTTP. The module is served to the browser by Vite's module URL, so the dev
  * server refuses that URL; without that, the whole snapshot would be one request away.
+ *
+ * The workspace starts this server and freezes the review's content afterwards, so the snapshot
+ * usually arrives late: the path is watched, and a snapshot that appears or changes is read on
+ * the next request instead of only at start-up.
  *
  * A production build never imports this file: astro.config.mjs registers it, it no-ops unless
  * `astro dev` is the command, and no snapshot means no fixture, no reader and no fallback.
  * Imported only by astro.config.mjs; never by page, layout, component or kit code.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { AstroIntegration } from "astro";
 
 const VIRTUAL = "virtual:wh-review-content";
@@ -66,12 +71,27 @@ export default async function engine() {
 }
 `;
 
+/**
+ * A snapshot that cannot be read yet (the workspace writes content after it starts the server)
+ * still has to boot and still has to say why in one sentence, so the reader is served with the
+ * sentence rather than the module load failing: a request sees the reason, not a stack trace.
+ */
+const FAILURE = (message: string) => `
+const message = ${JSON.stringify(message)};
+export default async function engine() {
+	const error = new Error(message);
+	error.stack = message;
+	throw error;
+}
+`;
+
 /** Read and parse the review's snapshot, naming the path in the one sentence a failure shows. */
 function readSnapshot(path: string): unknown {
 	try {
 		return JSON.parse(readFileSync(path, "utf8"));
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
+		const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "";
+		const reason = code === "ENOENT" ? "the file does not exist yet (ENOENT: no such file or directory)" : error instanceof Error ? error.message : String(error);
 		throw new Error(`The development content reader cannot read the review snapshot at ${path}: ${reason}`);
 	}
 }
@@ -99,8 +119,51 @@ export default function devContent(): AstroIntegration {
 								},
 								load(id) {
 									if (id !== RESOLVED) return undefined;
-									// Read on every module load, so a replaced snapshot is picked up on the next one.
-									return snapshot ? fixtureSource(readSnapshot(snapshot)) : UNCONFIGURED;
+									// Read on every module load, so an invalidated module gets the snapshot as it
+									// is now: the file can appear, or change, long after this server started.
+									if (!snapshot) return UNCONFIGURED;
+									try {
+										return fixtureSource(readSnapshot(snapshot));
+									} catch (error) {
+										return FAILURE(error instanceof Error ? error.message : String(error));
+									}
+								},
+							},
+							{
+								// The snapshot is written outside the project and usually after this server
+								// starts, so nothing would ever re-run `load`. Watch it and, on a change of
+								// that exact path, invalidate the module and reload the page: the workspace
+								// freezes a review's content while the dev server is already running.
+								name: "wh-dev-content:watch-snapshot",
+								configureServer(server) {
+									if (!snapshot) return;
+									const file = resolve(snapshot);
+									const directory = dirname(file);
+									if (!existsSync(directory)) {
+										logger.warn(`development content: ${directory} does not exist, not watching for the review snapshot`);
+										return;
+									}
+									// chokidar never reports a path it was pointed at before it existed, so a
+									// snapshot that is not there yet is watched through its directory: that is
+									// how its creation is seen.
+									server.watcher.add(existsSync(file) ? file : directory);
+									const reload = (changed: string) => {
+										if (resolve(changed) !== file) return;
+										// A hard invalidation drops the transform result and the SSR module, so
+										// the next request re-runs `load` above and reads the file again.
+										for (const environment of Object.values(server.environments)) {
+											const module = environment.moduleGraph.getModuleById(RESOLVED);
+											if (module) environment.moduleGraph.invalidateModule(module);
+										}
+										server.ws.send({ type: "full-reload" });
+										logger.info(`development content: ${file} changed, reloaded`);
+									};
+									server.watcher.on("add", reload);
+									server.watcher.on("change", reload);
+									server.httpServer?.once("close", () => {
+										server.watcher.off("add", reload);
+										server.watcher.off("change", reload);
+									});
 								},
 							},
 							{
