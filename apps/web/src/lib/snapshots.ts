@@ -20,7 +20,17 @@ type Bucket = {
 
 export type SnapshotRow = { id: string; object_key: string; reason: string; size: number; author: string; created_at: string };
 
-export type SnapshotEntry = { collection: string; id: string; slug: string | null; status: string; data: Record<string, unknown> | null };
+export type SnapshotEntry = {
+  collection: string;
+  id: string;
+  slug: string | null;
+  /* The item's own publication time, stated at the top level by the API. The review's reader
+     orders an `entries` read by `data.published_at`, so `readLive` has to carry it beside the
+     entry for the review to put it where the front looks. A restore snapshot ignores it. */
+  publishedAt: string | null;
+  status: string;
+  data: Record<string, unknown> | null;
+};
 export type SnapshotFile = {
   version: 1;
   siteId: string;
@@ -67,6 +77,7 @@ async function mcpCall(site: SiteRow, token: string, name: string, args: Record<
 type Item = {
   id: string;
   slug?: string | null;
+  published_at?: string | null;
   status: string;
   data?: Record<string, unknown>;
   liveData?: Record<string, unknown> | null;
@@ -158,7 +169,14 @@ export async function readLive(
         const { item } = await siteApi<{ item: Item }>(site.id, key, `/_emdash/api/content/${collection}/${id}`);
         const data = liveOf(item);
         if (item.status === "published" && !data) throw new Error(`Could not read the live version of ${collection}/${item.slug ?? item.id}`);
-        return { collection, id: item.id, slug: item.slug ?? null, status: item.status, data };
+        return {
+          collection,
+          id: item.id,
+          slug: item.slug ?? null,
+          publishedAt: typeof item.published_at === "string" ? item.published_at : null,
+          status: item.status,
+          data,
+        };
       }),
     ),
     (async () =>

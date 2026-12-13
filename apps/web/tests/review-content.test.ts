@@ -46,7 +46,9 @@ vi.mock("@platform/sites", async (importOriginal) => ({
 
 type Entry = {
   id: string;
-  slug: string;
+  /** EmDash states these at the top level of the item, not inside `data`; the fixture does too. */
+  slug?: string | null;
+  published_at?: string | null;
   status: string;
   data?: Record<string, unknown>;
   liveData?: Record<string, unknown> | null;
@@ -54,9 +56,7 @@ type Entry = {
 };
 
 const page = {
-  slug: "home",
   title: "Home",
-  published_at: "2026-01-01T00:00:00.000Z",
   content: [{ _type: "marketing_hero", _version: 1, _key: "k1", headline: "Welcome", subheadline: "Served from the review's own content." }],
 };
 
@@ -170,28 +170,28 @@ beforeEach(() => {
   sqlite = fixture.sqlite;
   world.entries = {
     pages: [
-      { id: "pg_home", slug: "home", status: "published", data: page },
-      { id: "pg_about", slug: "about", status: "published", data: { slug: "about", title: "About" } },
-      { id: "pg_draft", slug: "not-published", status: "draft", data: { slug: "not-published", title: "Not published" } },
+      { id: "pg_about", slug: "about", published_at: "2026-01-02T00:00:00.000Z", status: "published", data: { title: "About" } },
+      { id: "pg_home", slug: "home", published_at: "2026-01-01T00:00:00.000Z", status: "published", data: page },
+      { id: "pg_draft", slug: "not-published", status: "draft", data: { title: "Not published" } },
     ],
+    // Newest first, as the API lists a collection (published_at desc). The ids run the other way,
+    // so these two test orders are not the same thing.
     posts: [
-      {
-        id: "bl_2",
-        slug: "second-post",
-        status: "published",
-        data: { slug: "second-post", title: "Second post", published_at: "2026-02-02T00:00:00.000Z" },
-      },
-      {
-        id: "bl_1",
-        slug: "first-post",
-        status: "published",
-        data: { slug: "first-post", title: "First post", published_at: "2026-02-01T00:00:00.000Z" },
-      },
+      { id: "bl_2", slug: "second-post", published_at: "2026-02-02T00:00:00.000Z", status: "published", data: { title: "Second post" } },
+      { id: "bl_1", slug: "first-post", published_at: "2026-02-01T00:00:00.000Z", status: "published", data: { title: "First post" } },
     ],
     products: [
       {
+        id: "pr_2",
+        slug: "parity-alpha",
+        published_at: "2026-03-02T00:00:00.000Z",
+        status: "published",
+        data: { title: "Parity Alpha", body: "The product the parity run opens.", price: 45 },
+      },
+      {
         id: "pr_1",
         slug: "polish",
+        published_at: "2026-03-01T00:00:00.000Z",
         status: "published",
         data: { title: "An edit nobody approved" },
         liveData: { title: "Polish" },
@@ -239,8 +239,12 @@ describe("the content a review is frozen with", () => {
       ],
     });
     expect(content.body.menus.footer).toEqual({ name: "footer", label: "Footer", items: [{ id: "f1", label: "Contact", url: "/contact" }] });
-    // An entry is its id and its data; a section block arrives unchanged.
-    expect(content.body.entries.pages?.find((entry) => entry.id === "pg_home")).toEqual({ id: "pg_home", data: page });
+    // An entry is its id and its data — with the item's own top-level slug and publication time
+    // inside `data`, where the frozen front looks for them; a section block arrives unchanged.
+    expect(content.body.entries.pages?.find((entry) => entry.id === "pg_home")).toEqual({
+      id: "pg_home",
+      data: { ...page, slug: "home", published_at: "2026-01-01T00:00:00.000Z" },
+    });
     expect((content.body.entries.pages?.find((entry) => entry.id === "pg_home")?.data.content as { _type: string }[])[0]!._type).toBe("marketing_hero");
     expect(content.digest).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -255,7 +259,13 @@ describe("the content a review is frozen with", () => {
     expect(JSON.stringify(content.body.menus)).not.toContain("Not published");
     expect(text).not.toContain("Draft title");
     // An entry with a pending draft revision carries its live version, not the unapproved edit.
-    expect(content.body.entries.products).toEqual([{ id: "pr_1", data: { title: "Polish" } }]);
+    expect(content.body.entries.products).toEqual([
+      {
+        id: "pr_2",
+        data: { title: "Parity Alpha", body: "The product the parity run opens.", price: 45, slug: "parity-alpha", published_at: "2026-03-02T00:00:00.000Z" },
+      },
+      { id: "pr_1", data: { title: "Polish", slug: "polish", published_at: "2026-03-01T00:00:00.000Z" } },
+    ]);
     expect(text).not.toContain("An edit nobody approved");
   });
 
@@ -289,14 +299,60 @@ describe("the content a review is frozen with", () => {
     expect(changed.digest).not.toBe(first.digest);
   });
 
-  it("orders entries, collections and menus the same way on every read", async () => {
+  it("keeps each collection in the API's order, and the same order names the same digest", async () => {
+    const first = await buildReviewContent(database, site);
+    const second = await buildReviewContent(database, site);
+
+    expect(Object.keys(first.body.entries)).toEqual(["pages", "posts", "products"]);
+    // Newest first, as the API lists them; sorting by id would put pr_1/bl_1 first and show the
+    // list production does not. Two reads of the same content are the same bytes and digest.
+    expect(first.body.entries.products?.map((entry) => entry.id)).toEqual(["pr_2", "pr_1"]);
+    expect(first.body.entries.posts?.map((entry) => entry.id)).toEqual(["bl_2", "bl_1"]);
+    expect(second.body.entries).toEqual(first.body.entries);
+    expect(second.digest).toBe(first.digest);
+    expect(Object.keys(first.body.menus)).toEqual(["footer", "primary"]);
+    // The menu's own order is the site's, not sorted here.
+    expect(first.body.menus.primary?.items.map((item) => item.id)).toEqual(["m2", "m1", "m3"]);
+  });
+
+  it("carries the item's top-level slug and published_at into data, and digests the emitted bytes", async () => {
+    const content = await buildReviewContent(database, site);
+    const entry = content.body.entries.products?.find((one) => one.id === "pr_2")!;
+
+    // EmDash states both on the item; the frozen front only ever reads them inside `data`.
+    expect(entry.data.slug).toBe("parity-alpha");
+    expect(entry.data.published_at).toBe("2026-03-02T00:00:00.000Z");
+    // The digest describes what was emitted, not an earlier shape of it.
+    expect(content.digest).toBe(await sha256(canonicalJson(content.body)));
+  });
+
+  it("keeps a slug already in data when the item states none at the top level", async () => {
+    world.entries.pages!.push({
+      id: "pg_legacy",
+      slug: null,
+      status: "published",
+      data: { slug: "legacy-about", title: "Legacy about" },
+    });
+
     const content = await buildReviewContent(database, site);
 
-    expect(Object.keys(content.body.entries)).toEqual(["pages", "posts", "products"]);
-    expect(content.body.entries.posts?.map((entry) => entry.id)).toEqual(["bl_1", "bl_2"]);
-    expect(Object.keys(content.body.menus)).toEqual(["footer", "primary"]);
-    // The menu's own order is the site's, not sorted here.
-    expect(content.body.menus.primary?.items.map((item) => item.id)).toEqual(["m2", "m1", "m3"]);
+    expect(content.body.entries.pages?.find((entry) => entry.id === "pg_legacy")?.data).toEqual({
+      slug: "legacy-about",
+      title: "Legacy about",
+    });
+  });
+
+  it("is what the front's detail route resolves by: data.slug finds the entry in the emitted body", async () => {
+    const content = await buildReviewContent(database, site);
+
+    // front/src/kit/dev-content.ts: entries.find((entry) => entry?.data?.slug === slug)
+    const found = content.body.entries.products?.find((entry) => entry.data.slug === "parity-alpha");
+
+    expect(found?.id).toBe("pr_2");
+    expect(found?.data.published_at).toBe("2026-03-02T00:00:00.000Z");
+    /* This pins only the two facts the frozen reader needs on the emitted body. Whether the route
+       actually answers — and matches production URL by URL — is the parity run's check, not this
+       unit test's. */
   });
 
   it("refuses a site with no webmaster token, in one sentence", async () => {

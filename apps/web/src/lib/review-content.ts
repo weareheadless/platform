@@ -11,17 +11,19 @@
  * Held edits join the read model in slice 4, together with the review that applies them; until
  * then a review must not show one, because the press that publishes it does not.
  *
- * The body is deterministic — entries by id, collections and menus by name, menu items in their
- * own order, no timestamps, no request ids — so two reads of unchanged content name one digest,
- * and that digest is what binds the frozen content to the revision that shows it. The digest is
- * over `canonicalJson`, the runtime's own encoding (see there): any other encoding is a review the
- * runtime refuses.
+ * The body is deterministic — entries keep the API's own collection order, collections and menus
+ * by name, menu items in their own order, no timestamps of its own, no request ids — so two reads
+ * of unchanged content name one digest, and that digest is what binds the frozen content to the
+ * revision that shows it. Determinism holds because that order is a function of the content, not
+ * because anything is sorted here: the same published content is listed in the same order twice.
+ * The digest is over `canonicalJson`, the runtime's own encoding (see there): any other encoding
+ * is a review the runtime refuses.
  */
 import { siteApi, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 
-import { readLive, readMenus, signingJwk, type LiveMenu, type SnapshotFile } from "./snapshots";
+import { readLive, readMenus, signingJwk, type LiveMenu, type SnapshotEntry, type SnapshotFile } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
 import { readSiteAgent, readReviewContent, workspaceCall } from "./site-agent-api";
 
@@ -59,6 +61,28 @@ export type ReviewContent = { contract: typeof REVIEW_CONTENT_CONTRACT; digest: 
  */
 const REVIEW_COLLECTIONS = ["pages", "products", "posts", "faqs", "testimonials", "theme", "code"];
 
+const textOf = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
+
+/**
+ * One entry's `data`, carrying the two fields the frozen front resolves by.
+ *
+ * `front/src/kit/dev-content.ts` answers a detail route with
+ * `entries.find((entry) => entry?.data?.slug === slug)`, so the slug has to be inside `data`: an
+ * entry without one can never be reached in a review, however right its content is. That reader
+ * also orders an `entries` read by `data.published_at`, so a list without it draws in the wrong
+ * order. EmDash states both at the top level of the item; a value already in `data` is kept when
+ * the item has none, and an item with neither stays without one — a missing slug is a fact about
+ * that entry, and the parity gate is what reports it, never a value invented here.
+ */
+function entryData(entry: SnapshotEntry): Record<string, unknown> {
+  const data: Record<string, unknown> = { ...entry.data };
+  const slug = textOf(entry.slug) ?? textOf(data.slug);
+  if (slug) data.slug = slug;
+  const publishedAt = textOf(entry.publishedAt) ?? textOf(data.published_at);
+  if (publishedAt) data.published_at = publishedAt;
+  return data;
+}
+
 /**
  * The body, from the site's published content as `readLive` read it.
  *
@@ -71,17 +95,17 @@ function entriesOf(live: SnapshotFile): ReviewContentBody["entries"] {
   for (const entry of live.entries) {
     if (entry.status !== "published" || !entry.data) continue;
     const list = byCollection.get(entry.collection) ?? [];
-    list.push({ id: entry.id, data: entry.data });
+    list.push({ id: entry.id, data: entryData(entry) });
     byCollection.set(entry.collection, list);
   }
   const entries: ReviewContentBody["entries"] = {};
+  // Collections are named, and each collection keeps the API's own listing order (published_at
+  // desc): that is the order the engine's list page draws, and sorting by id would reverse it.
   for (const collection of [...byCollection.keys()].sort()) {
-    entries[collection] = (byCollection.get(collection) ?? []).sort((a, b) => a.id.localeCompare(b.id));
+    entries[collection] = byCollection.get(collection) ?? [];
   }
   return entries;
 }
-
-const textOf = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 
 /**
  * A menu item's link, in the shape the front draws (`{id,label,url,children}`), from the shape the
