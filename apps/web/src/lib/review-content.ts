@@ -9,45 +9,36 @@
  * **Published content only.** This is not the merged read model: a draft, or a held edit waiting
  * for the owner's approval, is never in the body — it is exactly what a visitor can already see.
  * Held edits join the read model in slice 4, together with the review that applies them; until
- * then a review must not show one, because the press that publishes it does not.
+ * then a review must not show one, because the press that publishes it does not. That rule lives
+ * here, where the site is read: `./review-body.ts` is handed the entries this file has already
+ * chosen as published and has no status logic of its own.
  *
- * The body is deterministic — entries keep the API's own collection order, collections and menus
- * by name, menu items in their own order, no timestamps of its own, no request ids — so two reads
- * of unchanged content name one digest, and that digest is what binds the frozen content to the
- * revision that shows it. Determinism holds because that order is a function of the content, not
- * because anything is sorted here: the same published content is listed in the same order twice.
- * The digest is over `canonicalJson`, the runtime's own encoding (see there): any other encoding
- * is a review the runtime refuses.
+ * The body itself — its assembly, its order and the canonical encoding it is digested in — is
+ * `./review-body.ts`, which imports no framework so the parity script can load it under plain Node
+ * and build the same bytes for a live site. This file is the reading half: it decides which site
+ * data is published, then digests over `canonicalJson`, the runtime's own encoding (see there): any
+ * other encoding is a review the runtime refuses.
  */
 import { siteApi, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 
-import { readLive, readMenus, signingJwk, type LiveMenu, type SnapshotEntry, type SnapshotFile } from "./snapshots";
+import {
+  buildBody,
+  canonicalJson,
+  type ReviewBodyEntry,
+  type ReviewContentBody,
+  type ReviewMenuItem,
+  type ReviewMenu,
+} from "./review-body";
+import { readLive, readMenus, signingJwk, type SnapshotFile } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
 import { readSiteAgent, readReviewContent, workspaceCall } from "./site-agent-api";
 
+export { canonicalJson, type ReviewContentBody, type ReviewMenuItem, type ReviewMenu } from "./review-body";
+
 /** The contract the body is: the one `front/src/kit/dev-content.ts` reads. */
 export const REVIEW_CONTENT_CONTRACT = "content-v1";
-
-/** One menu as the front reads it: named, and its items in the order it stores them. */
-export type ReviewMenuItem = {
-  id: string;
-  label: string;
-  url: string;
-  target?: string;
-  titleAttr?: string;
-  cssClasses?: string;
-  children?: ReviewMenuItem[];
-};
-export type ReviewMenu = { name: string; label?: string; items: ReviewMenuItem[] };
-
-/** The front's content, keyed the way it asks for it: a collection, then an entry's id. */
-export type ReviewContentBody = {
-  settings: Record<string, unknown>;
-  menus: Record<string, ReviewMenu>;
-  entries: Record<string, { id: string; data: Record<string, unknown> }[]>;
-};
 
 export type ReviewContent = { contract: typeof REVIEW_CONTENT_CONTRACT; digest: string; body: ReviewContentBody };
 
@@ -61,104 +52,22 @@ export type ReviewContent = { contract: typeof REVIEW_CONTENT_CONTRACT; digest: 
  */
 const REVIEW_COLLECTIONS = ["pages", "products", "posts", "faqs", "testimonials", "theme", "code"];
 
-const textOf = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
-
 /**
- * One entry's `data`, carrying the two fields the frozen front resolves by.
+ * The published entries of a live read, as `./review-body.ts` takes them.
  *
- * `front/src/kit/dev-content.ts` answers a detail route with
- * `entries.find((entry) => entry?.data?.slug === slug)`, so the slug has to be inside `data`: an
- * entry without one can never be reached in a review, however right its content is. That reader
- * also orders an `entries` read by `data.published_at`, so a list without it draws in the wrong
- * order. EmDash states both at the top level of the item; a value already in `data` is kept when
- * the item has none, and an item with neither stays without one — a missing slug is a fact about
- * that entry, and the parity gate is what reports it, never a value invented here.
+ * This is the one place the published-only rule is applied: a draft carries no live data, and one
+ * with a pending draft revision carries its live data separately (`liveData`); `readLive` has
+ * already chosen the published version, and anything it could not read as published was refused
+ * there rather than guessed here. What is filtered here is what the body may carry, and the
+ * builder never sees a status to decide on.
  */
-function entryData(entry: SnapshotEntry): Record<string, unknown> {
-  const data: Record<string, unknown> = { ...entry.data };
-  const slug = textOf(entry.slug) ?? textOf(data.slug);
-  if (slug) data.slug = slug;
-  const publishedAt = textOf(entry.publishedAt) ?? textOf(data.published_at);
-  if (publishedAt) data.published_at = publishedAt;
-  return data;
-}
-
-/**
- * The body, from the site's published content as `readLive` read it.
- *
- * A draft entry carries no live data, and one with a pending draft revision carries its live data
- * separately (`liveData`); `readLive` has already chosen the published version, and anything it
- * could not read as published was refused there rather than guessed here.
- */
-function entriesOf(live: SnapshotFile): ReviewContentBody["entries"] {
-  const byCollection = new Map<string, { id: string; data: Record<string, unknown> }[]>();
+function publishedEntries(live: SnapshotFile): ReviewBodyEntry[] {
+  const entries: ReviewBodyEntry[] = [];
   for (const entry of live.entries) {
     if (entry.status !== "published" || !entry.data) continue;
-    const list = byCollection.get(entry.collection) ?? [];
-    list.push({ id: entry.id, data: entryData(entry) });
-    byCollection.set(entry.collection, list);
-  }
-  const entries: ReviewContentBody["entries"] = {};
-  // Collections are named, and each collection keeps the API's own listing order (published_at
-  // desc): that is the order the engine's list page draws, and sorting by id would reverse it.
-  for (const collection of [...byCollection.keys()].sort()) {
-    entries[collection] = byCollection.get(collection) ?? [];
+    entries.push({ collection: entry.collection, id: entry.id, slug: entry.slug, publishedAt: entry.publishedAt, data: entry.data });
   }
   return entries;
-}
-
-/**
- * A menu item's link, in the shape the front draws (`{id,label,url,children}`), from the shape the
- * site stores (a custom URL, or a reference to an entry of a collection).
- *
- * The engine resolves a reference through the collection's own `url_pattern`, so this does too,
- * and never invents one: an item whose target is not published, whose collection has no pattern,
- * or whose pattern uses a token not filled here is left out (the engine drops it as well, because
- * a menu link to a route the site does not serve is worse than no link).
- */
-function linkOf(item: Record<string, unknown>, slugs: Map<string, string>, patterns: Map<string, string>): string | null {
-  if (item.type === "custom") return textOf(item.customUrl);
-  const collection = textOf(item.referenceCollection);
-  const id = textOf(item.referenceId);
-  if (!collection || !id) return null;
-  const slug = slugs.get(`${collection}:${id}`);
-  const pattern = patterns.get(collection);
-  if (!slug || !pattern) return null;
-  const url = pattern.replaceAll("{slug}", encodeURIComponent(slug)).replaceAll("{id}", encodeURIComponent(id));
-  // A token this cannot fill (`{year}` and the like) names a route it cannot know: no link, no guess.
-  return url.includes("{") ? null : url;
-}
-
-/** One menu: its items as a tree, in stored order, with each item's link resolved. */
-function menuOf(menu: LiveMenu, slugs: Map<string, string>, patterns: Map<string, string>): ReviewMenu | null {
-  const children = new Map<string | null, Record<string, unknown>[]>();
-  for (const item of menu.items) {
-    const parent = textOf(item.parentId);
-    children.set(parent, [...(children.get(parent) ?? []), item]);
-  }
-  const build = (parent: string | null): ReviewMenuItem[] =>
-    (children.get(parent) ?? []).flatMap((item) => {
-      const id = textOf(item.id);
-      const url = linkOf(item, slugs, patterns);
-      // An item with no id cannot be referenced and one with no link cannot be drawn: either way
-      // it is not part of the document, and an item under it has no parent to hang from.
-      if (!id || !url) return [];
-      const kids = build(id);
-      return [
-        {
-          id,
-          label: textOf(item.label) ?? "",
-          url,
-          ...(textOf(item.target) ? { target: textOf(item.target)! } : {}),
-          ...(textOf(item.titleAttr) ? { titleAttr: textOf(item.titleAttr)! } : {}),
-          ...(textOf(item.cssClasses) ? { cssClasses: textOf(item.cssClasses)! } : {}),
-          ...(kids.length ? { children: kids } : {}),
-        },
-      ];
-    });
-  const items = build(null);
-  const label = textOf(menu.label);
-  return { name: menu.name, ...(label ? { label } : {}), items };
 }
 
 /** The collection URL patterns the site stores, which turn a reference into its own route. */
@@ -169,47 +78,6 @@ async function patternsOf(siteId: string, key: SigningJwk): Promise<Map<string, 
     if (collection.slug && collection.urlPattern) patterns.set(collection.slug, collection.urlPattern);
   }
   return patterns;
-}
-
-/** Code point order, which is what the runtime's `sort_keys=True` sorts by. */
-const byCodePoint = (a: string, b: string): number => {
-  const left = [...a];
-  const right = [...b];
-  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
-    const difference = left[index]!.codePointAt(0)! - right[index]!.codePointAt(0)!;
-    if (difference !== 0) return difference;
-  }
-  return left.length - right.length;
-};
-
-/**
- * The one canonical encoding of the body, byte for byte what the workspace runtime re-encodes
- * before it verifies the digest (`revisions.review_json`):
- *
- *   json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
- *
- * So: object keys sorted by code point at every level (inside arrays of objects too), no
- * whitespace between tokens, strings escaped only where JSON requires and non-ASCII left as raw
- * UTF-8, absent fields not emitted at all. A digest over any other encoding is a review the
- * runtime refuses, so this is the only encoder the digest may use.
- */
-export function canonicalJson(value: unknown): string {
-  if (value === null) return "null";
-  if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new Error("Review content cannot carry a non-finite number.");
-    return JSON.stringify(value);
-  }
-  if (typeof value === "boolean") return value ? "true" : "false";
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const keys = Object.keys(record)
-      .filter((key) => record[key] !== undefined)
-      .sort(byCodePoint);
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
-  }
-  throw new Error(`Review content cannot carry a ${typeof value}.`);
 }
 
 async function sha256(text: string): Promise<string> {
@@ -255,25 +123,10 @@ export async function buildReviewContent(database: D1Database, site: SiteRow): P
     patternsOf(site.id, key),
   ]);
 
-  const entries = entriesOf(live);
-  const slugs = new Map<string, string>();
-  for (const entry of live.entries) {
-    // Only what the review itself carries can be a link target: a draft has no route a visitor
-    // can follow, so an item pointing at one is dropped rather than pointed at a 404.
-    if (entry.status !== "published" || !entry.data) continue;
-    const slug = entry.slug ?? textOf(entry.data.slug);
-    if (slug) slugs.set(`${entry.collection}:${entry.id}`, slug);
-  }
-  /* Menus are keyed by name, the way the front asks for one. A site that publishes two locales of
-     one menu names a different document for each request, and the snapshot has one slot: the
-     later locale in a fixed order wins, so the same site always produces the same body. */
-  const bodyMenus: ReviewContentBody["menus"] = {};
-  for (const menu of [...menus].sort((a, b) => a.name.localeCompare(b.name) || (a.locale ?? "").localeCompare(b.locale ?? ""))) {
-    const built = menuOf(menu, slugs, patterns);
-    if (built) bodyMenus[menu.name] = built;
-  }
-
-  const body: ReviewContentBody = { settings: live.settings, menus: bodyMenus, entries };
+  /* What may be in the body is decided here (published entries only, and a menu link only to one
+     of them); how the body is assembled is the shared builder's, so this file and the parity script
+     cannot disagree about it. */
+  const body = buildBody({ settings: live.settings, menus, entries: publishedEntries(live), patterns });
   const digest = await sha256(canonicalJson(body));
   return { contract: REVIEW_CONTENT_CONTRACT, digest, body };
 }

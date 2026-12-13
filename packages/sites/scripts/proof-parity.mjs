@@ -12,12 +12,12 @@
  *      a nested page (`about/team`), two products, a published post and a draft post, a theme,
  *      a primary menu of three items and a footer menu of one, settings and one uploaded image.
  *   3. Captures the review snapshot exactly as `apps/web/src/lib/review-content.ts` builds it:
- *      published content only, settings + menus + entries, entries by id, collections and menus
- *      by name, menu order preserved, no timestamps or request ids. The assembly and the
- *      canonical encoding are replicated here because `review-content.ts` imports
- *      `@opennextjs/cloudflare` through `snapshots.ts` and cannot load under plain Node; the
- *      functions below are copied from it and `snapshots.ts`, and the digest is over the same
- *      `canonicalJson` bytes.
+ *      published content only, settings + menus + entries, entries in the API's order, collections
+ *      and menus by name, menu order preserved, no timestamps or request ids. The assembly and the
+ *      canonical encoding are not copied here: they are imported from
+ *      `apps/web/src/lib/review-body.ts`, the pure module `review-content.ts` itself uses, so this
+ *      capture cannot drift from what a review freezes. Only the reads are local, because they
+ *      need this fixture's token rather than the dashboard's.
  *   4. Counts every HTTP read the capture costs (by category), and measures its wall time.
  *   5. Saves the live site's own HTML and status for the comparison URLs into <out>/live/.
  *   6. Prints one JSON summary line.
@@ -109,6 +109,10 @@ const { cloudflare } = await import("../src/cloudflare.ts");
 const { createSite, deleteSite, findDatabase, listSites, siteNames, sitePlacement, PLATFORM_IDENTITY } = await import("../src/provision.ts");
 const { openRelease, r2RestStore } = await import("../src/release.ts");
 const { siteToken } = await import("../src/token.ts");
+/* The one assembly a review and this capture share. It imports no framework, so plain Node after
+   the transform above can load it — the reason it lives in its own module rather than inside
+   `review-content.ts`, which reaches `@opennextjs/cloudflare` through `snapshots.ts`. */
+const { buildBody, canonicalJson } = await import("../../../apps/web/src/lib/review-body.ts");
 
 const cf = cloudflare(account);
 const names = siteNames(siteId);
@@ -242,7 +246,8 @@ let frontHeader = null;
 let engineHeader = null;
 const liveResults = [];
 let failure = null;
-const reads = { total: 0, collectionPages: 0, entryDetails: 0, menus: 0, settings: 0, schema: 0 };
+const reads = { collectionPages: 0, entryDetails: 0, menus: 0, settings: 0, schema: 0 };
+let totalReads = 0;
 
 try {
 const seedStarted = Date.now();
@@ -370,15 +375,14 @@ console.log(`seeded in ${seedMs} ms`);
 
 // ---- 3. Capture the review snapshot ------------------------------------------------------
 //
-// Copied from apps/web/src/lib/review-content.ts (buildReviewContent, entriesOf, menuOf,
-// linkOf, textOf, byCodePoint, canonicalJson) and apps/web/src/lib/snapshots.ts (readLive,
-// liveOf, readMenus, patternsOf), because those modules load @opennextjs/cloudflare and cannot
-// be imported under Node. Keep them in step with those files.
+// The reads below are this script's own (they use the fixture's token); the assembly and the
+// canonical encoding are `apps/web/src/lib/review-body.ts`, the module a real review uses, so a
+// body captured here and a body frozen by `review-content.ts` are one function's answer.
 
 const REVIEW_COLLECTIONS = ["pages", "products", "posts", "faqs", "testimonials", "theme", "code"];
 
 async function readApi(path, category) {
-	reads.total += 1;
+	totalReads += 1;
 	reads[category] += 1;
 	const response = await fetch(`${base}${path}`, {
 		headers: {
@@ -395,7 +399,7 @@ async function readApi(path, category) {
 }
 
 async function mcpCall(name, args) {
-	reads.total += 1;
+	totalReads += 1;
 	reads.menus += name === "settings_get" ? 0 : 1;
 	if (name === "settings_get") reads.settings += 1;
 	const response = await fetch(`${base}/_emdash/api/mcp`, {
@@ -455,71 +459,20 @@ async function readLive() {
 				const { item } = await readApi(`/_emdash/api/content/${collection}/${encodeURIComponent(id)}`, "entryDetails");
 				const data = liveOf(item);
 				if (item.status === "published" && !data) throw new Error(`Could not read the live version of ${collection}/${item.slug ?? item.id}`);
-				return { collection, id: item.id, slug: item.slug ?? null, status: item.status, data };
+				return {
+					collection,
+					id: item.id,
+					slug: item.slug ?? null,
+					publishedAt: item.published_at ?? null,
+					status: item.status,
+					data,
+				};
 			}),
 		),
 		readMenus(),
 		mcpCall("settings_get", {}),
 	]);
 	return { version: 1, siteId, takenAt: new Date().toISOString(), entries: entryList, menus: menuList, settings };
-}
-
-const textOf = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
-
-function entriesOf(live) {
-	const byCollection = new Map();
-	for (const entry of live.entries) {
-		if (entry.status !== "published" || !entry.data) continue;
-		const list = byCollection.get(entry.collection) ?? [];
-		list.push({ id: entry.id, data: entry.data });
-		byCollection.set(entry.collection, list);
-	}
-	const entries = {};
-	for (const collection of [...byCollection.keys()].sort()) {
-		entries[collection] = (byCollection.get(collection) ?? []).sort((a, b) => a.id.localeCompare(b.id));
-	}
-	return entries;
-}
-
-function linkOf(item, slugs, patterns) {
-	if (item.type === "custom") return textOf(item.customUrl);
-	const collection = textOf(item.referenceCollection);
-	const id = textOf(item.referenceId);
-	if (!collection || !id) return null;
-	const slug = slugs.get(`${collection}:${id}`);
-	const pattern = patterns.get(collection);
-	if (!slug || !pattern) return null;
-	const url = pattern.replaceAll("{slug}", encodeURIComponent(slug)).replaceAll("{id}", encodeURIComponent(id));
-	return url.includes("{") ? null : url;
-}
-
-function menuOf(menu, slugs, patterns) {
-	const children = new Map();
-	for (const item of menu.items) {
-		const parent = textOf(item.parentId);
-		children.set(parent, [...(children.get(parent) ?? []), item]);
-	}
-	const build = (parent) =>
-		(children.get(parent) ?? []).flatMap((item) => {
-			const id = textOf(item.id);
-			const url = linkOf(item, slugs, patterns);
-			if (!id || !url) return [];
-			const kids = build(id);
-			return [
-				{
-					id,
-					label: textOf(item.label) ?? "",
-					url,
-					...(textOf(item.target) ? { target: textOf(item.target) } : {}),
-					...(textOf(item.titleAttr) ? { titleAttr: textOf(item.titleAttr) } : {}),
-					...(textOf(item.cssClasses) ? { cssClasses: textOf(item.cssClasses) } : {}),
-					...(kids.length ? { children: kids } : {}),
-				},
-			];
-		});
-	const items = build(null);
-	const label = textOf(menu.label);
-	return { name: menu.name, ...(label ? { label } : {}), items };
 }
 
 async function patternsOf() {
@@ -531,36 +484,6 @@ async function patternsOf() {
 	return patterns;
 }
 
-const byCodePoint = (a, b) => {
-	const left = [...a];
-	const right = [...b];
-	for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
-		const difference = left[index].codePointAt(0) - right[index].codePointAt(0);
-		if (difference !== 0) return difference;
-	}
-	return left.length - right.length;
-};
-
-/** json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False), as in review-content.ts. */
-function canonicalJson(value) {
-	if (value === null) return "null";
-	if (typeof value === "string") return JSON.stringify(value);
-	if (typeof value === "number") {
-		if (!Number.isFinite(value)) throw new Error("Review content cannot carry a non-finite number.");
-		return JSON.stringify(value);
-	}
-	if (typeof value === "boolean") return value ? "true" : "false";
-	if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-	if (typeof value === "object") {
-		const record = value;
-		const keys = Object.keys(record)
-			.filter((key) => record[key] !== undefined)
-			.sort(byCodePoint);
-		return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
-	}
-	throw new Error(`Review content cannot carry a ${typeof value}.`);
-}
-
 const sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 
 const captureStarted = Date.now();
@@ -568,18 +491,13 @@ const live = await readLive();
 const menusForBody = await readMenus();
 const patterns = await patternsOf();
 
-const entriesBody = entriesOf(live);
-const slugs = new Map();
-for (const entry of live.entries) {
-	if (entry.status !== "published" || !entry.data) continue;
-	const slug = entry.slug ?? textOf(entry.data.slug);
-	if (slug) slugs.set(`${entry.collection}:${entry.id}`, slug);
-}
-const bodyMenus = {};
-for (const menu of [...menusForBody].sort((a, b) => a.name.localeCompare(b.name) || (a.locale ?? "").localeCompare(b.locale ?? ""))) {
-	bodyMenus[menu.name] = menuOf(menu, slugs, patterns);
-}
-const body = { settings: live.settings, menus: bodyMenus, entries: entriesBody };
+/* Published content only, chosen here the way `review-content.ts` chooses it: a draft has no live
+   data, and an entry with a held edit carries its live data separately. The builder itself has no
+   status logic — a draft handed to it would be emitted — so the filter is the caller's. */
+const entriesBody = live.entries
+	.filter((entry) => entry.status === "published" && entry.data)
+	.map((entry) => ({ collection: entry.collection, id: entry.id, slug: entry.slug, publishedAt: entry.publishedAt, data: entry.data }));
+const body = buildBody({ settings: live.settings, menus: menusForBody, entries: entriesBody, patterns });
 const snapshotText = canonicalJson(body);
 digest = sha256(snapshotText);
 captureMs = Date.now() - captureStarted;
@@ -588,15 +506,15 @@ mkdirSync(join(outDir, "live"), { recursive: true });
 writeFileSync(join(outDir, "snapshot.json"), snapshotText);
 writeFileSync(join(outDir, "digest.txt"), `${digest}\n`);
 
-const draftInBody = Object.values(entriesBody).flat().some((entry) => entry.data?.title === "Parity draft post");
+const draftInBody = Object.values(body.entries).flat().some((entry) => entry.data?.title === "Parity draft post");
 if (draftInBody) throw new Error("the draft post leaked into the snapshot");
 snapshotBytes = Buffer.byteLength(snapshotText);
 
 console.log(`\ncapture`);
-console.log(`  snapshot ${snapshotBytes} bytes, digest ${digest}, ${captureMs} ms, ${reads.total} reads`);
+console.log(`  snapshot ${snapshotBytes} bytes, digest ${digest}, ${captureMs} ms, ${totalReads} reads`);
 console.log(`  reads    collections ${reads.collectionPages}, entries ${reads.entryDetails}, menus ${reads.menus}, settings ${reads.settings}, schema ${reads.schema}`);
-console.log(`  entries  ${Object.entries(entriesBody).map(([collection, list]) => `${collection}=${list.length}`).join(", ")}`);
-console.log(`  menus    ${Object.keys(bodyMenus).join(", ")}`);
+console.log(`  entries  ${Object.entries(body.entries).map(([collection, list]) => `${collection}=${list.length}`).join(", ")}`);
+console.log(`  menus    ${Object.keys(body.menus).join(", ")}`);
 console.log(`  draft    Parity draft post excluded from the snapshot (status draft)`);
 
 // ---- 5. The live site's own HTML ---------------------------------------------------------
@@ -664,7 +582,7 @@ try {
 		snapshotBytes,
 		digest,
 		captureMs,
-		reads: { total: reads.total, collectionPages: reads.collectionPages, entryDetails: reads.entryDetails, menus: reads.menus, settings: reads.settings, schema: reads.schema },
+		reads: { total: totalReads, collectionPages: reads.collectionPages, entryDetails: reads.entryDetails, menus: reads.menus, settings: reads.settings, schema: reads.schema },
 		urls: liveResults,
 		createdMs: created.ms ?? null,
 		creation: { ms: created.ms ?? null, steps: timings, engineRelease: release.manifest.version, frontRelease: front },
