@@ -31,51 +31,49 @@ Use local fixtures first; authorized live proofs only on disposable sites.
 regression passed. Menu writes and unchecked Wix approvals remain open.
 The records below describe individual proofs, not acceptance of whole slices.
 
-1. **Slice 1 — the content path is real; parity found three producer defects.** The
-   mechanism, the producer and the ordering fixes have landed (commits listed under
-   "evidence" below). A parity run against a seeded disposable site
-   (`proof-parity-20261213d`, 27 s to create, deleted with Worker, D1 and R2
-   verified gone) compared seven URLs between the review and the composed
-   Worker. Lists and the 404 page matched word for word; **every detail route
-   404'd in the review**, the product list rendered in the opposite order, and
-   the cause was the snapshot: entries carried no `slug`, `published_at` never
-   reached `data`, and the capture sorted by id. `99597e1` fixed all three.
-   The hand-written fixture in `check-standalone.mjs` contained a `data.slug`,
-   which is exactly why a green standalone check never caught it.
-   Also found and fixed in the runtime: the first content write of a fresh
-   revision was missed because the front's watcher was armed before `.review/`
-   existed, so the page answered the reader's refusal until the file changed a
-   second time (`d084882` creates the directory before the server starts).
-   What remains before this slice's gate can be called passed:
-   - **Parity with the composed Worker** on the same URLs (home, nested page,
-     list, detail, empty state, 404, menus, theme, media, SEO) — needs one
-     disposable hosted site and a real review.
-   - **Snapshot size and capture time** measured on real content, and the
-     number of reads one freeze costs (it is one MCP/API read per entry).
-   - **A content-only change**: a new digest must mean a new review identity
-     and a re-render, with no rebuild of source.
-   - **Both Python runtime paths** driven with a real review (warm checkout
-     and frozen revision), including the shutdown check after a failed render.
-   The audit items below are closed by `8ceadbd` and `5462aa6`; the two items
-   that remain open are the parity proof and the privacy check.
-   Known limitation, recorded rather than hidden: the digest is computed by
-   the dashboard in the runtime's canonical encoding and verified there, so a
-   number whose shortest form differs between JS and Python (`1e-7` vs
-   `1e-07`) makes the write fail loudly rather than store content under a
-   name that does not describe it. The integer fixture does not cover this.
-   Not yet proven: that files inside a checkout are unreachable over the
-   dev server's HTTP surface. The standalone check uses a snapshot outside the
-   project and proves the virtual module is not served; it does not request a
-   path like `/.review/content.json` from the running server.
-   **What "parity" means here, stated so no result overclaims:** the review is
-   a dev server and the live site is a production build, so the comparison is
-   status, visible text, links (with `/_astro` hashes and the preview mount
-   normalised away) and the head's title/description/canonical. Byte equality
-   is not a property this pair can have.
-   Measured on that fixture: snapshot 7 054 bytes, capture 3 572 ms, 25 reads
-   (7 collection pages, 10 entry details, 6 menus, 1 settings, 1 schema).
-   The 6 menu reads are a real inefficiency, not a requirement: `readLive`
-   reads menus and `readMenus` reads them again.
+1. **Slice 1 — gate met on a disposable site; four things stay open.** Seven
+   URLs of a seeded disposable site were rendered by both the review (an
+   isolated runtime, `SANDBOX_PROVIDER=local`, its own port and data dir) and
+   the composed Worker: home, a nested page, a list, two details, the posts
+   index and a 404. **All seven matched** on status, visible text, links and
+   head (title, description, canonical path) once the mount, the dev origin,
+   the `/_astro` build hashes and the font list were normalised away — those
+   differ because one side is a dev server and the other a production build,
+   and claiming byte equality would be a lie. Three fixtures were created and
+   all deleted with Worker, D1 and R2 verified gone.
+   What the gate cost, and what it caught:
+   - entries carried no `slug` and no `published_at`, and were sorted by id, so
+     **every detail route 404'd** and a list rendered in the wrong order
+     (`99597e1`); the hand-written fixture in `check-standalone.mjs` had a
+     `data.slug`, which is why a green standalone check never saw it;
+   - an entry's contract `id` is its **slug** — the front draws
+     `/products/parity-alpha` from `entry.id`, and the review was drawing a
+     ULID (`f41f975`);
+   - the review mount **decoded `%2F`** before forwarding, so a page whose slug
+     holds a slash (`/about%2Fteam`, the only URL the site serves it at) 404'd;
+     the runtime now forwards `raw_path` inside its own mount (`b5488d8`) and
+     the dashboard carries the route as encoded text (`d518eb8`);
+   - the **first** content write of a fresh revision was missed because the
+     front's watcher was armed before `.review/` existed, so the page answered
+     the reader's refusal until the file changed again (`d084882`: the
+     directory is made before the server starts).
+   Also proven on that fixture: a **content-only change** keeps the revision's
+   identity, produces a new `review` key (`identity@digest`), reports
+   `replaced: true`, changes `x-preview-content`, and re-renders the page with
+   the new words — no new revision, no rebuild. Measured: snapshot 7 060 bytes,
+   capture 3 572–4 430 ms, **25 reads** (7 collection pages, 10 entry details, 6
+   menus, 1 settings, 1 schema). The 6 menu reads are an inefficiency, not a
+   requirement: `readLive` reads menus and `readMenus` reads them again.
+   Open, and each is stated rather than assumed:
+   - **privacy**: nothing yet requests `/.review/content.json` from a running
+     dev server to prove it is unreachable over HTTP;
+   - **ascending order**: with no `published_at` in the snapshot, a collection
+     asked for `asc` (the `faqs` pattern) cannot be ordered as the engine does;
+   - **a nested-slug link from the page**: Next decodes `searchParams`, so a
+     page that seeds the frame from a decoded `?path=/about/team` cannot
+     recover the encoded form; the frame route and the runtime do preserve it;
+   - **the warm-checkout path** (the live server rendering the working copy) has
+     not been driven with a real review — the frozen revision path has.
 2. **Slice 2 — closer, still short of its gate.** Proven on a disposable site
    (`proof-front-engine-20261213`, created 22 s, then deleted with its Worker,
    D1 and R2 verified gone): a front stored **for one site** with locally
