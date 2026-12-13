@@ -173,6 +173,17 @@ export async function Workspace({
                       </button>
                     </form>
                   ) : null}
+                  {preview ? (
+                    <a
+                      className="workspaceToolbarButton"
+                      href={preview.src}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open this preview on its own page, full screen"
+                    >
+                      Open preview ↗
+                    </a>
+                  ) : null}
                   <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
                     Live site ↗
                   </a>
@@ -381,6 +392,17 @@ export async function Workspace({
                   Roll back
                 </button>
               </form>
+            ) : null}
+            {preview ? (
+              <a
+                className="workspaceToolbarButton"
+                href={preview.src}
+                target="_blank"
+                rel="noreferrer"
+                title="Open this preview on its own page, full screen"
+              >
+                Open preview ↗
+              </a>
             ) : null}
             <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
             <details className="workspaceOptions">

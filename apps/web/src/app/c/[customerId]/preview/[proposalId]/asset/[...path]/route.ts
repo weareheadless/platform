@@ -1,6 +1,6 @@
 import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
-import { assetPrefix, assetType, bounded, proxied, rewriteStylesheet } from "@/lib/preview-assets";
+import { assetPrefix, assetType, bounded, proxied, rewriteModule, rewriteStylesheet } from "@/lib/preview-assets";
 import { readSiteAgent } from "@/lib/site-agent-api";
 import { readSite } from "@/lib/sites";
 
@@ -56,7 +56,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       } catch {
         return new Response("The prepared revision could not be reached", { status: 502 });
       }
-      if (upstream.ok) return passThrough(upstream, prefix, rest, true);
+      if (upstream.ok) {
+        /* The workspace names the mount its module graph is written against; the files are read
+           back through our own asset proxy, so a module's own imports have to name that too. */
+        const mount = upstream.headers.get("x-preview-mount");
+        return passThrough(upstream, prefix, rest, true, mount);
+      }
       if (upstream.status >= 500) return new Response("The prepared revision could not be reached", { status: 502 });
       // A path the revision does not have is the revision's own answer; nothing falls back to the
       // live site, which would put a file from production inside a preview of the source.
@@ -89,13 +94,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
  * URL happens to end in `.css`, and rewriting that to `text/css` would make the browser refuse it.
  * The live lane keeps the extension heuristic, where a host is what answers.
  */
-async function passThrough(upstream: Response, prefix: string, rest: string, ownRuntime = false): Promise<Response> {
+async function passThrough(
+  upstream: Response,
+  prefix: string,
+  rest: string,
+  ownRuntime = false,
+  mount: string | null = null,
+): Promise<Response> {
   const length = Number(upstream.headers.get("content-length") ?? "0");
   if (length > CAP) return new Response("That file is too large to preview", { status: 413 });
 
   const upstreamType = upstream.headers.get("content-type");
   const type = (ownRuntime && upstreamType) || assetType(rest) || upstreamType || "application/octet-stream";
-  const body = type.startsWith("text/css") ? rewriteStylesheet(await upstream.text(), prefix) : await upstream.arrayBuffer();
+  /* A module graph is written in root-absolute specifiers that the workspace pointed at its own
+     preview mount (`/v1/workspace/preview/<identity>/…`). That path is not ours; pointing it at
+     this proxy is the same file through the origin the rest of the page is read from. */
+  const modules = mount !== null && /(?:java|ecma)script|typescript/i.test(type);
+  const body = type.startsWith("text/css")
+    ? rewriteStylesheet(await upstream.text(), prefix)
+    : modules
+      ? rewriteModule(await upstream.text(), mount ?? "", prefix)
+      : await upstream.arrayBuffer();
   if (body instanceof ArrayBuffer && body.byteLength > CAP) return new Response("That file is too large to preview", { status: 413 });
 
   return new Response(body, {

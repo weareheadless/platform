@@ -124,3 +124,15 @@ export function rewriteStylesheet(css: string, prefix: string): string {
     return local(trimmed) ? `url(${quote}${prefix}${trimmed}${quote})` : `url(${quote}${url}${quote})`;
   });
 }
+
+/**
+ * A module's own imports, from the workspace's preview mount to this proxy.
+ *
+ * The workspace serves one revision under `/v1/workspace/preview/<identity>` and has already
+ * pointed the dev server's root-absolute specifiers at it (`/@id/…`, `/@fs/…`, `/src/…`). That
+ * path does not exist here, so every occurrence is moved to this proxy — the same file, through
+ * the origin the rest of the page is read from.
+ */
+export function rewriteModule(code: string, mount: string, prefix: string): string {
+  return mount ? code.split(mount).join(prefix) : code;
+}
