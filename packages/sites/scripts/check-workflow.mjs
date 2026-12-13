@@ -1,0 +1,299 @@
+#!/usr/bin/env node
+/**
+ * Prove the protected front build workflow is the thing slice 2 says it is, offline.
+ *
+ *   node packages/sites/scripts/check-workflow.mjs
+ *
+ * Two halves, both with plain PASS/FAIL lines and a non-zero exit if anything fails:
+ *
+ * 1. `.github/workflows/build.yml`, read as structure (jobs, steps, `with:`/`env:` values, run
+ *    blocks) rather than by searching the file's text: the build job holds no secret and never
+ *    persists a credential; the publish job is the one behind the front-publish environment, needs
+ *    the build job, and is the only place a secret appears; neither job promotes; the publish job
+ *    checks the artifact's provenance, then the approval token, then the engine's contract, and
+ *    only then stores; and the stored version is asserted against the site's `x-wh-front`
+ *    afterwards. A workflow is a program, so these are asserted in the order they run.
+ *
+ * 2. The artifact path itself, against the real `front/dist`: pack-front.mjs packages it into a
+ *    temporary directory with no credentials, and release-front.mjs --from is shown to refuse an
+ *    artifact whose manifest names a different sha than the flags — and to stop at the credential
+ *    boundary, not at the provenance guard, when the flags agree. No store call is made: the
+ *    children run with CLOUDFLARE_* removed from their environment, and the provenance guard in
+ *    release-front.mjs runs before `account()`/`bucket()` are reached, so the sentence a refusal
+ *    prints says which check spoke.
+ *
+ * Nothing here reaches the network, and nothing here touches a site.
+ */
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const workflowPath = join(root, ".github/workflows/build.yml");
+const packScript = join(root, "packages/sites/scripts/pack-front.mjs");
+const releaseScript = join(root, "packages/sites/scripts/release-front.mjs");
+const dist = join(root, "front/dist");
+const designs = join(root, "front/src/designs");
+
+let failed = 0;
+const pass = (ok, message) => {
+	console.log(`${ok ? "PASS" : "FAIL"} ${message}`);
+	if (!ok) failed += 1;
+	return ok;
+};
+const info = (message) => console.log(`INFO ${message}`);
+
+/* ── a focused reader for the YAML this workflow is written in ─────────────────────────────── */
+
+/**
+ * Mapping and sequence nodes by indentation, with block scalars (`run: |`) kept whole. Enough for
+ * a GitHub workflow: no anchors, no flow mappings, no multi-document. Blank lines and whole-line
+ * comments are dropped, which is why a block scalar loses its blank lines; assertions below only
+ * look at statements, never at layout.
+ */
+function parseStructure(text) {
+	const lines = [];
+	for (const raw of text.split(/\r?\n/)) {
+		const expanded = raw.replace(/\t/g, "  ");
+		const trimmed = expanded.trimStart();
+		if (!trimmed || trimmed.startsWith("#")) continue;
+		lines.push({ indent: expanded.length - trimmed.length, text: trimmed });
+	}
+
+	const unquote = (value) => {
+		const trimmed = value.trim();
+		if (trimmed.length >= 2 && (trimmed.startsWith('"') && trimmed.endsWith('"') || trimmed.startsWith("'") && trimmed.endsWith("'"))) return trimmed.slice(1, -1);
+		return trimmed;
+	};
+	const splitKey = (text) => {
+		const at = text.search(/:(?:\s|$)/);
+		if (at < 0) throw new Error(`not a mapping entry: ${text}`);
+		return { key: unquote(text.slice(0, at)), rest: text.slice(at + 1).trim() };
+	};
+
+	function valueOf(rest, pos, keyIndent) {
+		if (rest === "") {
+			if (pos < lines.length && lines[pos].indent > keyIndent) return block(pos, lines[pos].indent);
+			return { value: null, pos };
+		}
+		if (/^[|>][+-]?$/.test(rest)) {
+			const body = [];
+			while (pos < lines.length && lines[pos].indent > keyIndent) body.push(lines[pos++].text);
+			return { value: body.join("\n"), pos };
+		}
+		return { value: unquote(rest), pos };
+	}
+	function block(pos, indent) {
+		if (lines[pos].text.startsWith("- ")) return sequence(pos, indent);
+		return mapping(pos, indent);
+	}
+	function mapping(pos, indent) {
+		const object = {};
+		while (pos < lines.length && lines[pos].indent === indent && !lines[pos].text.startsWith("- ")) {
+			const { key, rest } = splitKey(lines[pos].text);
+			const value = valueOf(rest, pos + 1, indent);
+			object[key] = value.value;
+			pos = value.pos;
+		}
+		return { value: object, pos };
+	}
+	function sequence(pos, indent) {
+		const items = [];
+		while (pos < lines.length && lines[pos].indent === indent && lines[pos].text.startsWith("- ")) {
+			const rest = lines[pos].text.slice(2);
+			const itemIndent = indent + 2;
+			if (/^[^:\s][^:]*:(\s|$)/.test(rest)) {
+				const { key, rest: value } = splitKey(rest);
+				const first = valueOf(value, pos + 1, itemIndent);
+				const item = { [key]: first.value };
+				let next = first.pos;
+				while (next < lines.length && lines[next].indent === itemIndent && !lines[next].text.startsWith("- ")) {
+					const entry = splitKey(lines[next].text);
+					const read = valueOf(entry.rest, next + 1, itemIndent);
+					item[entry.key] = read.value;
+					next = read.pos;
+				}
+				items.push(item);
+				pos = next;
+			} else {
+				items.push(unquote(rest));
+				pos += 1;
+			}
+		}
+		return { value: items, pos };
+	}
+
+	const parsed = block(0, 0);
+	return parsed.value;
+}
+
+/** Every string a step contributes: its run block, its `with:` and `env:` values, its name. */
+const stepText = (step) => [step.name, step.uses, step.run, JSON.stringify(step.with ?? {}), JSON.stringify(step.env ?? {})].filter(Boolean).join("\n");
+const jobText = (job) => (job.steps ?? []).map(stepText).join("\n");
+const occurrences = (text, needle) => text.split(needle).length - 1;
+
+/* ── 1. the workflow, as structure ────────────────────────────────────────────────────────── */
+
+const workflow = parseStructure(readFileSync(workflowPath, "utf8"));
+const jobs = workflow.jobs ?? {};
+const build = jobs.build;
+const publish = jobs.publish;
+const buildSteps = build?.steps ?? [];
+const publishSteps = publish?.steps ?? [];
+const stepWithId = (id) => publishSteps.find((step) => step.id === id);
+const indexOfStep = (id) => publishSteps.findIndex((step) => step.id === id);
+
+pass(Boolean(build && publish), "build.yml has a build job and a publish job");
+pass(build && build["runs-on"] && build.permissions?.contents === "read", "the build job runs with permissions contents: read");
+pass(publish && publish["runs-on"] && publish.permissions?.contents === "read", "the publish job runs with permissions contents: read");
+
+const dispatch = workflow.on?.workflow_dispatch?.inputs ?? {};
+const wanted = ["site", "repo", "sha", "tree", "approval"];
+pass(
+	wanted.every((name) => dispatch[name]?.required === "true") && Object.keys(dispatch).length === wanted.length,
+	`workflow_dispatch takes exactly site, repo, sha, tree and approval, all required (${Object.keys(dispatch).join(", ")})`,
+);
+
+pass(occurrences(JSON.stringify(build), "secrets.") === 0, "the build job references no secret at all");
+const siteCheckout = buildSteps.find((step) => step.uses?.startsWith("actions/checkout") && step.with?.path === "site-repo");
+pass(
+	Boolean(siteCheckout) && String(siteCheckout.with?.["persist-credentials"]) === "false" && String(siteCheckout.with?.["fetch-depth"]) === "1",
+	"the build job checks the site repository into site-repo/ with persist-credentials: false and fetch-depth: 1",
+);
+pass(siteCheckout?.with?.repository === "${{ inputs.repo }}" && siteCheckout?.with?.ref === "${{ inputs.sha }}", "that checkout uses the dispatched repository and sha, not a branch");
+const platformCheckout = buildSteps.find((step) => step.uses?.startsWith("actions/checkout") && !step.with?.repository);
+pass(platformCheckout?.with?.ref === "${{ github.sha }}" && String(platformCheckout?.with?.["persist-credentials"]) === "false", "the platform repository is checked out at the commit the workflow ran from, with no persisted credential");
+const buildRuns = buildSteps.filter((step) => step.run).map((step) => step.run);
+pass(buildRuns.some((run) => /npm ci/.test(run) && /npm run build/.test(run)), "the build job installs and builds the site source it checked out");
+pass(
+	buildRuns.some((run) => /pack-front\.mjs/.test(run) && /--dist site-repo\/dist/.test(run) && /--designs site-repo\/src\/designs/.test(run) && /--out artifact/.test(run) && /--repo/.test(run) && /--sha/.test(run) && /--tree/.test(run)),
+	"the build job packages site-repo/dist with pack-front.mjs, naming the dispatched revision",
+);
+pass(
+	buildSteps.some((step) => step.uses?.startsWith("actions/upload-artifact") && step.with?.path === "artifact/" && step.with?.name === "front-artifact"),
+	"the build job uploads artifact/ as the front-artifact",
+);
+
+pass(publish?.environment === "front-publish", "the publish job declares environment: front-publish");
+pass(
+	Array.isArray(publish?.needs) ? publish.needs.includes("build") : publish?.needs === "build",
+	"the publish job needs the build job, so it only ever sees a completed artifact",
+);
+const secretsInPublish = occurrences(jobText(publish), "secrets.");
+const otherJobs = Object.entries(jobs).filter(([name]) => name !== "publish").map(([, job]) => jobText(job)).join("\n");
+pass(secretsInPublish > 0 && occurrences(otherJobs, "secrets.") === 0, `secrets. appears only in the publish job (${secretsInPublish} references; build and every other job: 0)`);
+
+const storeIndex = indexOfStep("store");
+const storeStep = stepWithId("store");
+const sourceIndex = indexOfStep("verify-source");
+const approvalIndex = indexOfStep("verify-approval");
+const contractIndex = indexOfStep("verify-contract");
+const servingIndex = indexOfStep("verify-serving");
+const publishById = Object.fromEntries(publishSteps.map((step, index) => [step.id ?? `step-${index}`, step]));
+
+pass(sourceIndex >= 0 && approvalIndex >= 0 && contractIndex >= 0 && storeIndex >= 0 && servingIndex >= 0, "the publish job has the five steps this contract names: verify-source, verify-approval, verify-contract, store, verify-serving");
+pass(sourceIndex >= 0 && approvalIndex > sourceIndex && contractIndex > approvalIndex && storeIndex > contractIndex, "the publish job verifies in order: source, then approval, then contract, then stores");
+pass(
+	/store-front\.mjs|release-front\.mjs/.test(storeStep?.run ?? "") && /--from artifact/.test(storeStep?.run ?? "") && /--site/.test(storeStep?.run ?? "") && /\$SITE|inputs\.site/.test(storeStep?.run ?? ""),
+	"the store step hands the downloaded artifact to release-front.mjs --from, for one site",
+);
+pass(/manifest\.source/.test(publishById["verify-source"]?.run ?? "") && /repo/.test(publishById["verify-source"]?.run ?? ""), "verify-source compares the artifact's manifest.source with the dispatched repo/sha/tree");
+pass(
+	/ES256/.test(publishById["verify-approval"]?.run ?? "") &&
+		/front-release/.test(publishById["verify-approval"]?.run ?? "") &&
+		/createPublicKey/.test(publishById["verify-approval"]?.run ?? "") &&
+		/vars\.FRONT_APPROVAL_JWK/.test(JSON.stringify(publishById["verify-approval"]?.env ?? {})),
+	"verify-approval checks an ES256 signature against the public JWK from vars, with no private key in the workflow",
+);
+pass(
+	/aud/.test(publishById["verify-approval"]?.run ?? "") && /claims\[field\]|claims\.site|claims\.repo/.test(publishById["verify-approval"]?.run ?? ""),
+	"verify-approval then compares the token's site/repo/sha/tree claims with the dispatch",
+);
+pass(
+	/releases\/\$\{engine\}|releases\//.test(publishById["verify-contract"]?.run ?? "") &&
+		/contracts/.test(publishById["verify-contract"]?.run ?? "") &&
+		/not front modules|front\//.test(publishById["verify-contract"]?.run ?? ""),
+	"verify-contract reads releases/<engine>/manifest.json and refuses a file that is not a front module",
+);
+pass(servingIndex > storeIndex && /x-wh-front/.test(publishById["verify-serving"]?.run ?? "") && /front-release\.txt/.test(publishById["verify-serving"]?.run ?? ""), "verify-serving asserts the site's x-wh-front equals the FRONT= version the store step printed, after storing");
+pass(/FRONT=/.test(publishById["store"]?.run ?? "") && /grep -q/.test(publishById["store"]?.run ?? "") && /front-release\.txt/.test(publishById["store"]?.run ?? ""), "the store step keeps the printed FRONT= version for the step that verifies the site");
+
+const promotes = publishSteps.filter((step) => /--promote\b/.test(step.run ?? "")).length + buildSteps.filter((step) => /--promote\b/.test(step.run ?? "")).length;
+const frontCalls = [...buildSteps, ...publishSteps].filter((step) => /release-front\.mjs/.test(step.run ?? ""));
+pass(promotes === 0 && frontCalls.every((step) => /--site/.test(step.run)), "neither job promotes: no --promote anywhere, and every release-front.mjs call is --site (which never writes current.json)");
+pass(
+	[...buildSteps, ...publishSteps].every((step) => !/node\s+\S*(create-site|delete-site|update-sites|scripts\/release)\.mjs/.test(step.run ?? "")),
+	"neither job invokes a site create/delete, a fleet update or an engine release",
+);
+
+
+/* ── 2. the artifact, built for real and refused for real, offline ────────────────────────── */
+
+const cleanEnv = { ...process.env };
+delete cleanEnv.CLOUDFLARE_API_TOKEN;
+delete cleanEnv.CLOUDFLARE_ACCOUNT_ID;
+const run = (script, args, env = cleanEnv) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env, cwd: root });
+
+const haveDist = (() => {
+	try {
+		return statSync(dist).isDirectory();
+	} catch {
+		return false;
+	}
+})();
+if (!pass(haveDist, `front/dist exists, so the artifact can be packaged from a real build (${dist})`)) {
+	console.log(`\n${failed} failed; build front/ first (cd front && npm run build)`);
+	process.exit(1);
+}
+
+const work = mkdtempSync(join(tmpdir(), "wh-workflow-"));
+const artifact = join(work, "artifact");
+const repo = "weareheadless/platform";
+const sha = "0000000000000000000000000000000000000000";
+const tree = "0000000000000000000000000000000000000000";
+
+try {
+	const packed = run(packScript, ["--dist", dist, "--designs", designs, "--out", artifact, "--repo", repo, "--sha", sha, "--tree", tree]);
+	pass(packed.status === 0, `pack-front.mjs packages front/dist with no credentials and no store (exit ${packed.status})`);
+	const manifestText = packed.status === 0 ? readFileSync(join(artifact, "manifest.json"), "utf8") : "{}";
+	const manifest = JSON.parse(manifestText);
+	pass(/^FRONT=[0-9a-f]{12}$/m.test(packed.stdout ?? ""), `pack-front.mjs prints FRONT=<fingerprint> (${(packed.stdout ?? "").match(/^FRONT=.*$/m)?.[0] ?? "none"})`);
+	pass(/content-v1/.test(packed.stdout ?? "") && manifest.contract === "content-v1", "the artifact's contract is the one the build declared, not a flag");
+	pass(manifest.source?.repo === repo && manifest.source?.sha === sha && manifest.source?.tree === tree, "manifest.json names the revision the flags gave");
+	const files = readdirSync(artifact).sort();
+	const assetFiles = readdirSync(join(artifact, "assets"));
+	const hashes = new Set(Object.values(manifest.assets ?? {}).map((entry) => entry.hash));
+	const modules = JSON.parse(gunzipSync(readFileSync(join(artifact, "modules.json.gz"))).toString("utf8"));
+	pass(files.includes("manifest.json") && files.includes("modules.json.gz") && files.includes("assets"), `the artifact is manifest.json, modules.json.gz and assets/ (${files.join(", ")})`);
+	pass(assetFiles.length > 0 && assetFiles.every((name) => hashes.has(name)), `assets/ holds the ${assetFiles.length} files the manifest names by hash, under the key the store uses`);
+	pass(Object.keys(modules).every((name) => name.startsWith("front/")), `modules.json.gz holds ${Object.keys(modules).length} front modules and nothing outside front/`);
+
+	const noProvenance = run(packScript, ["--dist", dist, "--designs", designs, "--out", join(work, "no-source")]);
+	pass(noProvenance.status !== 0 && /--no-source/.test(`${noProvenance.stdout}${noProvenance.stderr}`), "pack-front.mjs refuses a build that names no revision, and says --no-source is how to say so deliberately");
+
+	/* The refusal under test: an artifact whose manifest names a different commit than the flags. */
+	const tampered = join(work, "tampered");
+	cpSync(artifact, tampered, { recursive: true });
+	const changed = JSON.parse(readFileSync(join(tampered, "manifest.json"), "utf8"));
+	changed.source = { ...changed.source, sha: "1111111111111111111111111111111111111111" };
+	writeFileSync(join(tampered, "manifest.json"), JSON.stringify(changed, null, 2));
+	const refused = run(releaseScript, ["--from", tampered, "--site", "proof-site", "--repo", repo, "--sha", sha, "--tree", tree]);
+	const refusal = `${refused.stdout ?? ""}${refused.stderr ?? ""}`;
+	pass(refused.status !== 0, "release-front.mjs --from exits non-zero for an artifact whose manifest.source disagrees with the flags");
+	pass(/refusing to store it under a provenance it does not have/.test(refusal) && /sha 1111111111111111111111111111111111111111/.test(refusal), "it refuses in the sentence that names the mismatched field and says so before the store");
+	pass(!/CLOUDFLARE_ACCOUNT_ID/.test(refusal) && !/^FRONT=/m.test(refused.stdout ?? ""), "the refusal came from the provenance guard, before account()/bucket(): no credential was read and no store was called");
+
+	/* The control: same artifact, flags that agree. It reaches the credential boundary, which is
+	   exactly where this offline check has to stop, and prints no FRONT=. */
+	const control = run(releaseScript, ["--from", artifact, "--site", "proof-site", "--repo", repo, "--sha", sha, "--tree", tree]);
+	const controlText = `${control.stdout ?? ""}${control.stderr ?? ""}`;
+	pass(control.status !== 0 && /CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required/.test(controlText) && !/^FRONT=/m.test(control.stdout ?? ""), "the same artifact with matching flags passes the provenance guard and stops at the credential boundary, so the refusal above is about provenance");
+} finally {
+	rmSync(work, { recursive: true, force: true });
+}
+
+console.log(failed === 0 ? "\nall checks passed" : `\n${failed} ${failed === 1 ? "check" : "checks"} failed`);
+process.exit(failed === 0 ? 0 : 1);
