@@ -396,3 +396,41 @@ provider is `cloudflare` (`/preview`, `/working-copy`, `/prepare`, `/render`,
 `/preview/<id>/<route>`), so the dashboard's URLs do not change. The live flip still waits for
 two things: a staging dashboard built with the wake/status line, and a release path from a
 sandbox revision (nothing here pushes; a change lives in the container until that exists).
+
+## 15. The release path, proven 13 Dec
+
+A change that a turn writes in a container is not on the box, and the release code reads the
+reviewed tree over the site-agent API. Two places still assumed otherwise:
+
+* the coordinator had no `/revision/{identity}/files` route, so staging would have answered "the
+  revision could not be read" for every sandbox revision;
+* the Worker let `/preview`, `/working-copy`, `/prepare` and `/render` through with the tenant's
+  token, but not the revision read, which fell through to the service-token check (401).
+
+Both are one line each now, and the coordinator's turn thread no longer tries to prepare a
+revision on a host that has no checkout (`site` guards the block; the container prepares its own).
+
+The proof runs on a repository that is not a customer's: `weareheadless/release-probe`, a copy of
+a site's source whose `build.yml` only prints the commit it was asked to build. The probe tenant
+`release-probe` (port 3027, `~/.cache/opencode-tmp/release-probe`) clones it through the platform's
+read key, and `sandbox/scripts/release-probe.py` does wake → a turn that writes one file →
+prepare → reading that revision's files back **through the coordinator and the Worker**. The
+dashboard's own `stageRevision` then commits those files over the revision's base commit
+(`apps/web/tests/release-probe.integration.test.ts`, run only with `RELEASE_PROBE_RESULT` and
+`RELEASE_PROBE_TOKEN` set).
+
+| Measured | Value |
+| --- | --- |
+| wake from snapshot | 3.40 s |
+| one turn, "write `release-probe.txt` containing probe" | 14.30 s |
+| revision read through the Worker | `rev-b03a44792bf13842`, `release-probe.txt` = `probe`, 5 bytes |
+| staging: blobs, tree, commit, branch | 4.36 s, branch `webmaster/add-the-release-probe-file-b03a4479` |
+
+Staging is the half that was missing, and it is proven. The press itself (`startRelease`) merges
+the staged tree and dispatches `build.yml`; on this host the platform GitHub token has Actions
+**read** but not write, so the dispatch answers 403 and the second case of the integration test
+is skipped until a token with Actions write is used. Nothing in the path touches a customer's
+repository, workflow or website: the probe repository is the only remote it writes to.
+
+The live flip still waits for: that dispatch, a staging dashboard built with the wake/status
+line (the line is committed on `main` of the dashboard — `01fc01a`), and the user's go.
