@@ -1417,3 +1417,18 @@ table.queries { max-width: 980px; }
     animation: none !important; transition: none !important; scroll-behavior: auto !important;
   }
 }
+
+/* The window before there is a page in it: a workspace starting, then its preview. The frame is
+   deliberately absent — an iframe that has to cross two services to answer would hold the page's
+   own load event open for as long as the container takes to come up. */
+.init { margin: auto; max-width: 46ch; padding: 2rem; display: grid; gap: 0.55rem; place-items: center; text-align: center; }
+.init b { font-size: 1.02rem; letter-spacing: 0.01em; color: var(--ink); }
+.init p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.6; }
+.init-pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 18px rgba(34, 230, 240, 0.55); animation: init-pulse 1.4s ease-in-out infinite; }
+.viewer[data-phase="failed"] .init-pulse { background: var(--bad); box-shadow: 0 0 18px rgba(255, 143, 143, 0.45); animation: none; }
+@keyframes init-pulse { 50% { opacity: 0.25; transform: scale(0.82); } }
+.init-steps { list-style: none; display: flex; gap: 0.45rem; padding: 0; margin: 0.7rem 0 0; font: 0.68rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.init-steps li { padding: 0.35rem 0.6rem; border: 1px solid var(--hair); border-radius: 999px; }
+.init-steps li[data-state="now"] { color: var(--ink); border-color: var(--line-2); background: var(--glass); }
+.init-steps li[data-state="done"] { color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.init-steps li[data-state="failed"] { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }

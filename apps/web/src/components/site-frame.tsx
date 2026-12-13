@@ -55,12 +55,15 @@ export function SiteFrame({
   working,
   actions,
   preview = null,
+  placeholder = null,
 }: {
   url: string;
   version: string;
   working: boolean;
   actions?: React.ReactNode;
   preview?: PreviewFrame | null;
+  /** Drawn in the window instead of the frame while the workspace or the change is coming up. */
+  placeholder?: React.ReactNode;
 }) {
   const [path, setPath] = useState("/");
   const [phone, setPhone] = useState(false);
@@ -104,8 +107,16 @@ export function SiteFrame({
 
   /* While editing, the sweep says the site is being worked on; the static "change not live" label
      does not take it away. An error is its own message in the chat, never the sweep. */
-  const label = working ? "Updating" : showing ? "Preview · change not live" : flash ? "Updated · preview" : "Preview";
-  const state = working ? "working" : showing ? "preview" : flash ? "fresh" : "preview";
+  const label = placeholder
+    ? "Starting"
+    : working
+      ? "Updating"
+      : showing
+        ? "Preview · change not live"
+        : flash
+          ? "Updated · preview"
+          : "Preview";
+  const state = placeholder ? "starting" : working ? "working" : showing ? "preview" : flash ? "fresh" : "preview";
 
   return (
     <div className="viewer" data-phone={phone ? "true" : undefined} data-preview="true" data-revision={preview?.preparedRevision ?? undefined}>
@@ -144,12 +155,14 @@ export function SiteFrame({
           {/* A change is drawn by our own document, so the frame sandboxes it: the page's scripts
               run (the hero is a custom element) in an opaque origin that cannot reach the app. The
               live site is its own origin and needs none of that. */}
-          <iframe
-            src={held.src}
-            title={showing ? "Preview of the proposed change" : "Preview of your site"}
-            sandbox={showing ? "allow-scripts" : undefined}
-          />
-          {working ? <div className="scan" aria-hidden="true" /> : null}
+          {placeholder ?? (
+            <iframe
+              src={held.src}
+              title={showing ? "Preview of the proposed change" : "Preview of your site"}
+              sandbox={showing ? "allow-scripts" : undefined}
+            />
+          )}
+          {working && !placeholder ? <div className="scan" aria-hidden="true" /> : null}
         </div>
       </div>
     </div>

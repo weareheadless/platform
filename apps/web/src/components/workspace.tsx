@@ -2,15 +2,17 @@ import { buyDomainAction, checkDomainAction, connectDomainAction, deleteSiteActi
 import { ActionButton } from "@/components/action-button";
 import { planPrice } from "@/components/plan-note";
 import { SiteFrame } from "@/components/site-frame";
+import { WorkspaceStarting, type StartPhase } from "@/components/workspace-starting";
 import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { latestProposal, releaseBranch } from "@/lib/code-proposals";
 import { publishRevisionAction, rollbackReleaseAction, stageRevisionAction } from "@/app/c/[customerId]/preview/actions";
+import { preparePreviewAction } from "@/lib/sandbox-actions";
 import { latestRelease, previousRelease } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
-import { readSandbox, readSiteAgent } from "@/lib/site-agent-api";
+import { readPreviewState, readSandbox, readSiteAgent } from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestPending, pendingSketch } from "@/lib/site-pending";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -124,6 +126,27 @@ export async function Workspace({
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
      The most recent change is offered as one click, whichever turn made it. */
   const last = site.provider !== "emdash" ? await lastChange(database, site.id).catch(() => null) : null;
+  /* What the window has to say before it can show the change: the workspace itself waking, or the
+     change's preview being built. Read from the workspace on the load, so the panel is about the
+     real state and not a guess from the proposal's own row. */
+  const previewState = agent && preview ? await readPreviewState(agent) : null;
+  const startPhase: StartPhase | null =
+    sandbox?.state === "failed"
+      ? "failed"
+      : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
+        ? "workspace"
+        : preview && newest?.revision?.identity && previewState?.identity === newest.revision.identity && previewState.state !== "prepared"
+          ? "preview"
+          : null;
+  const placeholder = startPhase ? (
+    <WorkspaceStarting
+      phase={startPhase}
+      cold={!sandbox?.warm}
+      prepare={preparePreviewAction.bind(null, customerId, site.id)}
+      preview={offer?.message ?? null}
+    />
+  ) : null;
+
   // A connected site is somebody else's site: we did not provision it, its domain is theirs,
   // and there is no plan of ours to sell. The same screen, without the parts that would be
   // about hosting it.
@@ -139,6 +162,7 @@ export async function Workspace({
               version={version}
               working={working}
               preview={preview}
+              placeholder={placeholder}
               actions={
                 <div className="workspaceToolbarActions">
                   {last ? (
@@ -369,7 +393,7 @@ export async function Workspace({
       {notice === "cancelled" ? <p className="notice">Checkout was cancelled. Your site stays online for free.</p> : null}
       {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
       <WorkspaceSurfaces
-        site={<SiteFrame url={site.url} version={version} working={working} preview={preview} actions={
+        site={<SiteFrame url={site.url} version={version} working={working} preview={preview} placeholder={placeholder} actions={
           <div className="workspaceToolbarActions">
             {shown ? (
               shown.staged ? (

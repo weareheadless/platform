@@ -2,7 +2,7 @@
 
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { readSiteAgent, wakeSandbox } from "@/lib/site-agent-api";
+import { prepareWorkspace, readSiteAgent, wakeSandbox } from "@/lib/site-agent-api";
 import { readSiteForCustomer } from "@/lib/sites";
 
 /**
@@ -19,4 +19,21 @@ export async function wakeSandboxAction(customerId: string, siteId: string): Pro
   if (!site) return;
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   if (agent) await wakeSandbox(agent);
+}
+
+/**
+ * Build the preview of the change the page is showing, from the owner's own window.
+ *
+ * The workspace prepares a revision after every turn, but a container that was replaced since then
+ * holds the same checkout without that revision's runtime. The window asks for it once, when it
+ * finds exactly that: the workspace holds this change and has not built it yet. Idempotent by
+ * content, so a second ask is the same revision.
+ */
+export async function preparePreviewAction(customerId: string, siteId: string): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) return;
+  const agent = await readSiteAgent(database, site.id).catch(() => null);
+  if (agent) await prepareWorkspace(agent);
 }

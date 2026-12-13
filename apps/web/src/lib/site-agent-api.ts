@@ -356,6 +356,38 @@ export async function wakeSandbox(agent: SiteAgent): Promise<void> {
   await call(`${agent.baseUrl}/wake`, agent.token, { method: "POST", timeout: 10_000 }).catch(() => undefined);
 }
 
+/** What the workspace's own preview is doing, as it says it: the revision it holds, and whether
+ *  that revision's runtime is prepared or still being built. Read on the page load so the window
+ *  can say "preparing" instead of drawing a page that is not there yet. */
+export type PreviewState = { identity: string | null; state: string; serving: string | null };
+
+export async function readPreviewState(agent: SiteAgent): Promise<PreviewState | null> {
+  const answered = await call(`${agent.baseUrl}/preview`, agent.token, { timeout: 3_000 }).catch(() => null);
+  if (!answered?.ok) return null;
+  const body = (await answered.json().catch(() => null)) as
+    | { attempt?: { identity?: string | null; state?: string | null }; serving?: string | null }
+    | null;
+  if (!body) return null;
+  const attempt = body.attempt ?? {};
+  return {
+    identity: attempt.identity ?? null,
+    state: String(attempt.state ?? "absent"),
+    serving: body.serving ?? null,
+  };
+}
+
+/** Ask the workspace to prepare the revision the checkout holds, and ignore the answer.
+ *
+ *  The page does this when it finds a change whose revision is not on the workspace yet — the
+ *  container may have been replaced since the change was made. `prepare` is idempotent by content,
+ *  so a second ask is the same revision, and a failed one is reported by the state the page polls.
+ */
+export async function prepareWorkspace(agent: SiteAgent): Promise<void> {
+  await call(`${agent.baseUrl}/prepare`, agent.token, { method: "POST", body: { serve: true }, timeout: 90_000 }).catch(
+    () => undefined,
+  );
+}
+
 /** What the checkout holds now, read from the workspace rather than taken from the answer: a turn
  *  that says "done" still has to be drawn from the files it actually wrote. */
 async function readWorkingCopy(agent: SiteAgent): Promise<WorkingCopy | null> {
