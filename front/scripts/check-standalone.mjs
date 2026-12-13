@@ -24,6 +24,7 @@
  * so this leaves no orphan behind. Nothing here touches a real site: the fixtures are synthetic.
  */
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -111,6 +112,16 @@ function files(dir, out = []) {
 		else out.push(path);
 	}
 	return out;
+}
+
+/** Every file under `dir`, sorted, hashed together: the bytes one build produced, as one value. */
+function treeHash(dir) {
+	const digest = createHash("sha256");
+	for (const path of files(dir).sort()) {
+		digest.update(path.slice(dir.length));
+		digest.update(readFileSync(path));
+	}
+	return digest.digest("hex");
 }
 
 function freePort() {
@@ -247,6 +258,8 @@ const serverDir = join(root, "dist", "server");
 const modules = files(serverDir).filter((path) => !path.endsWith(".map") && /\.(mjs|js|cjs)$/.test(path));
 const sources = modules.map((path) => ({ path, text: readFileSync(path, "utf8") }));
 pass(modules.length > 0, `build: ${modules.length} server modules to scan under dist/server`);
+const firstTree = treeHash(join(root, "dist"));
+info(`build: this build's tree ${firstTree.slice(0, 16)}`);
 for (const needle of [MARKER, VIRTUAL]) {
 	const hits = sources.filter((file) => file.text.includes(needle)).map((file) => file.path.slice(root.length));
 	pass(hits.length === 0, `build: no ${needle} in dist/server${hits.length ? ` (found in ${hits.slice(0, 3).join(", ")})` : ""}`);
@@ -314,6 +327,22 @@ try {
 	const end = await stopDev();
 	pass(end.gone, `late: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
 }
+
+/* ── 4. the same source builds the same bytes ─────────────────────────────────────────────── */
+
+/* A stored front is named by the fingerprint of its bytes, and provenance is only checkable if a
+   rebuild from the same source produces the same bytes. Astro embedded a random manifest key in
+   dist/server/entry.mjs, which made every build a different version; astro.config.mjs now sets a
+   fixed one. This run is what keeps that true. */
+info("rebuild: same source, a second time");
+const rebuild = await run("npm", ["run", "build"], buildEnv);
+const rebuiltOk = pass(rebuild.code === 0, `rebuild: npm run build exited ${rebuild.code} in ${seconds(rebuild.ms)}`);
+if (!rebuiltOk) info(rebuild.output.split("\n").slice(-25).join("\n"));
+const secondTree = treeHash(join(root, "dist"));
+pass(
+	secondTree === firstTree,
+	`rebuild: the same source built the same tree (${firstTree.slice(0, 16)} both times)`,
+);
 
 console.log(`standalone check: ${failed === 0 ? "all PASS" : `${failed} FAIL`}`);
 process.exit(failed === 0 ? 0 : 1);

@@ -9,6 +9,23 @@ import devContent from "./src/kit/dev-content.ts";
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 
 /**
+ * A fixed manifest key, so the same source builds the same bytes.
+ *
+ * Astro generates a random AES key per build and embeds it, encoded, in the server manifest, which
+ * made every build of unchanged source a different front version: `dist/server/entry.mjs` differed
+ * in that one value and nothing else. A stored front is named by the fingerprint of its bytes and
+ * provenance is meant to be checkable, so a rebuild from the same commit has to produce the same
+ * version — otherwise nothing can ever confirm that the artifact a site runs came from the tree
+ * that was approved.
+ *
+ * This is not a secret: the key ships inside the bundle it encrypts, and the runtime that renders
+ * these pages carries it too. It is only ever *our* manifest. If a design ever reads a value
+ * through `astro:env`, revisit this: a build-time key that is public in one repository must not be
+ * what encrypts anything that has to stay private.
+ */
+process.env.ASTRO_KEY ||= "JAmC3tzD3Dz6lSbW+D0odysUWKWZLRYC3isKG7AiMsE=";
+
+/**
  * The content contract this front reads, declared once in package.json. It is not a build
  * setting: every build copies it into dist/content-contract.txt, and packages/sites stores a
  * build only when that file says which contract it reads, and refuses one whose declaration is
