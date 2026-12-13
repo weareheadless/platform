@@ -18,6 +18,7 @@ export interface ClockPalette {
 	vegetation: { dark: string; mid: string; park: string; opacity: number };
 	canopy: { opacity: number; min: number; max: number; contrast: number };
 	trees: { leaf: string; trunk: string; contact: string; contactAlpha: number; ambient: number; topGain: number };
+	shadow: { color: string; alpha: number };
 	beach: string;
 	water: string;
 	shallow: string;

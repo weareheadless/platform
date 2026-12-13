@@ -52,6 +52,10 @@ const NIGHT = {
 	// warm window and street light stay the frame's only bright values. `ambient` is the floor
 	// as a fraction of the leaf, `topGain` the extra leaf on upward faces (the sunlit top).
 	trees: { leaf: "#2f5838", trunk: "#3d3428", contact: "#0a100c", contactAlpha: 0.34, ambient: 0.62, topGain: 0.04 },
+	// The real cast shadows (`shadow-layer.mjs`): one colour and one alpha per keyframe, nothing
+	// hard-coded in the layer. Night has no sun to cast from, so the alpha is 0 and the layer
+	// draws and fetches nothing.
+	shadow: { color: "#1e2228", alpha: 0 },
 	beach: "#c9c2b2",
 	water: "#071018",
 	shallow: "#0e2028",
@@ -92,6 +96,7 @@ const DUSK = {
 	landcover: { opacity: 0.42, min: 0.08, max: 0.26, contrast: 0.2, saturation: -0.7 },
 	vegetation: { dark: "#684422", mid: "#784e28", park: "#885830", opacity: 0.7 },
 	canopy: { opacity: 0.4, min: 0.0, max: 0.14, contrast: 0.32 },
+	shadow: { color: "#1e2228", alpha: 0 },
 	water: "#0a1a20",
 	shallow: "#122630",
 	surf: "#cfc6b6",
@@ -120,6 +125,7 @@ const SUNSET = {
 	vegetation: { dark: "#2a3b2a", mid: "#3a4c34", park: "#4a5c40", opacity: 0.88 },
 	canopy: { opacity: 0.7, min: 0.0, max: 0.17, contrast: 0.3 },
 	trees: { leaf: "#3f5c34", trunk: "#4a3d2d", contact: "#101810", contactAlpha: 0.32, ambient: 0.38, topGain: 0.06 },
+	shadow: { color: "#221f1c", alpha: 0.05 },
 	water: "#0c2026",
 	shallow: "#16303a",
 	casing: "#c98a5a",
@@ -147,6 +153,7 @@ const GOLDEN = {
 	vegetation: { dark: "#33452f", mid: "#43573a", park: "#536546", opacity: 0.86 },
 	canopy: { opacity: 0.74, min: 0.0, max: 0.18, contrast: 0.3 },
 	trees: { leaf: "#6f8c45", trunk: "#6a553d", contact: "#1a2618", contactAlpha: 0.30, ambient: 0.14, topGain: 0.10 },
+	shadow: { color: "#242220", alpha: 0.17 },
 	water: "#0a2228",
 	shallow: "#19323c",
 	casing: "#8a6a48",
@@ -173,6 +180,7 @@ const LANDSCAPE_DAY = {
 	landcover: { opacity: 1, min: 0.08, max: 0.46, contrast: 0.16, saturation: -0.08 },
 	vegetation: { dark: "#2f4a37", mid: "#42604a", park: "#57705a", opacity: 0.84 },
 	canopy: { opacity: 0.76, min: 0.0, max: 0.2, contrast: 0.28 },
+	shadow: { color: "#242220", alpha: 0.20 },
 	water: "#0a2a30",
 	shallow: "#1a4a4a",
 	surf: "#eee8d8",
@@ -202,6 +210,7 @@ const MODEL_DAY = {
 	landcover: { opacity: 0.72, min: 0.08, max: 0.34, contrast: 0.2, saturation: -0.4 },
 	vegetation: { dark: "#1d3327", mid: "#284634", park: "#34553f", opacity: 0.86 },
 	canopy: { opacity: 0.68, min: 0.0, max: 0.18, contrast: 0.3 },
+	shadow: { color: "#242220", alpha: 0.20 },
 	beach: "#d8cfbb",
 	water: "#0a2a30",
 	shallow: "#17505a",
@@ -237,6 +246,7 @@ const SUNNY_DAY = {
 	// ground's L* ~69 and chroma ~25. The upward term takes the lit top past 80, so a crown
 	// reads lighter than the ground it stands on.
 	trees: { leaf: "#a8d47d", trunk: "#7d6a52", contact: "#233a22", contactAlpha: 0.28, ambient: 0.03, topGain: 0.24 },
+	shadow: { color: "#242220", alpha: 0.20 },
 	beach: "#f2e6c8",
 	water: "#2fb7c2",
 	shallow: "#9fe4dc",
@@ -279,6 +289,7 @@ const SUNNY_GOLDEN = {
 	shallow: "#7fc8bc",
 	road: "#c0b09a",
 	trees: { leaf: "#7fa64d", trunk: "#766046", contact: "#1f3320", contactAlpha: 0.28, ambient: 0.08, topGain: 0.12 },
+	shadow: { color: "#242220", alpha: 0.19 },
 	light: { color: "#ffe2c4", intensity: 0.26 },
 	sea: { ...SUNNY_DAY.sea, deep: [0.225, 0.705, 0.741], far: [0.225, 0.705, 0.741], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
 	labels: { text: "#6a6258", halo: "#8a8274", roadText: "#6a6258", roadHalo: "#8a8274" },

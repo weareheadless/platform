@@ -1,0 +1,176 @@
+{
+ "brief": "R2 runtime sun shadows",
+ "date": "2026-12-12",
+ "assetSet": "14cb526d9801",
+ "layer": {
+  "id": "atlas-shadows",
+  "module": "front/src/designs/atlas/lib/shadow-layer.mjs",
+  "renderingMode": "3d",
+  "drawnBefore": "buildings-wall",
+  "sun": "setSun(azimuth, elevation) from applyClockLight; <= 2 deg draws nothing",
+  "palette": "clock.shadow { color, alpha } on every key; no art value in the layer",
+  "harnessDoor": "?shadows=off adds no layer, no index request and no range request",
+  "zoom": "fade 13.4 -> 14.2, nothing below 13.4 (the map's own volume floor is 13.4)",
+  "lod": "60 % byte prefix at z14.5, 100 % from z15.6; frame budget 400 KB below z15.8, 250 KB above"
+ },
+ "poses": [
+  {
+   "time": "09:00",
+   "file": "close-09-00.jpg",
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "query": "?miniature=off",
+   "sun": {
+    "azimuth": 125.65,
+    "elevation": 20.39
+   },
+   "shadowDirection": "away from the sun: north-west",
+   "shadowLengthFor10mBuilding": 26.9,
+   "stats": {
+    "visible": 33,
+    "tiles": 32,
+    "records": 6288,
+    "triangles": 27076,
+    "draws": 1,
+    "requestedBytes": 120880,
+    "failures": 0
+   },
+   "contextLost": 0
+  },
+  {
+   "time": "12:30",
+   "file": "close-12-30.jpg",
+   "fileShadowsOff": "close-12-30-shadows-off.jpg",
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "query": "?miniature=off",
+   "sun": {
+    "azimuth": 175.42,
+    "elevation": 46.55
+   },
+   "shadowDirection": "away from the sun: north",
+   "shadowLengthFor10mBuilding": 9.5,
+   "stats": {
+    "visible": 33,
+    "tiles": 32,
+    "records": 6288,
+    "triangles": 27076,
+    "draws": 1,
+    "requestedBytes": 120880,
+    "failures": 0
+   },
+   "contextLost": 0,
+   "pairDifferingPixels": 651722
+  },
+  {
+   "time": "16:30",
+   "file": "close-16-30.jpg",
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "query": "?miniature=off",
+   "sun": {
+    "azimuth": 234.69,
+    "elevation": 19.87
+   },
+   "shadowDirection": "away from the sun: north-east",
+   "shadowLengthFor10mBuilding": 27.7,
+   "stats": {
+    "visible": 33,
+    "tiles": 32,
+    "records": 6288,
+    "triangles": 27076,
+    "draws": 1,
+    "requestedBytes": 120880,
+    "failures": 0
+   },
+   "contextLost": 0
+  },
+  {
+   "time": "12:30",
+   "pose": "area z14.5",
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 14.5,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "query": "?miniature=off",
+   "sun": {
+    "azimuth": 175.42,
+    "elevation": 46.55
+   },
+   "stats": {
+    "visible": 80,
+    "tiles": 79,
+    "records": 16511,
+    "triangles": 71553,
+    "draws": 1,
+    "requestedBytes": 222896,
+    "fetchedBytes": 322348,
+    "failures": 0
+   },
+   "contextLost": 0
+  }
+ ],
+ "budgets": {
+  "requestedBytesClose": 120880,
+  "requestedBytesArea": 222896,
+  "closeLimit": 250000,
+  "areaLimit": 400000,
+  "addedDraws": 1,
+  "addedTrianglesClose": 27076,
+  "addedTrianglesAreaMeasuredDelta": 34858,
+  "rendersAtRestPerSecondClose": 0,
+  "rendersAtRestPerSecondArea": 0,
+  "appCodeBytesAdded": "one module, 28,372 B source, inside the already-loaded map-client chunk (no new request)"
+ },
+ "v4": {
+  "pose": "01-close-day at 12:30, ?miniature=off",
+  "command": "node scripts/compare-art-reference.mjs http://127.0.0.1:4348 --query miniature=off --poses 01 --skip-motion --out docs/evidence/atlas-shadows/compare",
+  "before": {
+   "app": 14.92,
+   "ref": 11.84,
+   "rel": 0.26,
+   "verdict": "PASS"
+  },
+  "after": {
+   "app": 15.02,
+   "ref": 11.84,
+   "rel": 0.268,
+   "verdict": "PASS"
+  },
+  "tolerance": "within +-30% of the reference",
+  "alphaSweep": "0.3 / 0.4 / 0.55 were also rendered at the same pose: V4 moves about 0.1 of a point across the whole range, so the metric cannot choose the alpha"
+ },
+ "provenance": {
+  "closeAndHourStills": "headed chromium under xvfb, swiftshader, --disable-gpu-watchdog, 1440x900, .ca-map element, UI hidden, ?miniature=off; the shadow layer waited for pending=0 before the shutter",
+  "pair": "the compare instrument's own app frames at the 01 camera, one run with ?shadows=off and one without, same tile set and camera",
+  "area": "same harness, z14.5/60/100 at the close centre",
+  "note": "scripts/capture-atlas-shadows.mjs reproduces all of it; its own four-session run could not complete while this box was out of memory (Chrome returned net::ERR_INSUFFICIENT_RESOURCES), so the frames were taken one pose per session",
+  "appCode": "front/dist/client/_front/map-client.BJf1aiZ2.js carries the layer; gzip of the whole chunk is 53,950 B, so the layer's share is the module itself and no extra file"
+ }
+}

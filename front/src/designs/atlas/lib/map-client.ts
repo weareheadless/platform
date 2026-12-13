@@ -13,6 +13,7 @@ import { createJourneyPins, type PinView } from "./journey-pins";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
 import { createTreesLayer } from "./trees-layer.mjs";
+import { createShadowLayer } from "./shadow-layer.mjs";
 import { createSeaLayer } from "./sea-layer.mjs";
 import { resolveMoment, celestialLight } from "./sun.mjs";
 import { clockPalette, shadeStrength, type ClockPalette } from "./clock.mjs";
@@ -282,10 +283,11 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 /**
  * The one celestial light: sun by day, moon after sunset, a dim overhead ambient when the moon
  * is down or new. The same azimuth, elevation, colour and intensity go to MapLibre's light
- * block, the roof mesh and the sea path — one light, three materials. No cast ground shadows
- * are drawn from it; the bake is sun-only and is faded by `shadeStrength`.
+ * block, the roof mesh and the sea path — one light, four materials. The cast ground shadows are
+ * the fourth: `shadow-layer.mjs` projects the published z16 hulls along this same azimuth and
+ * elevation, so the ground's shade turns with the one light the rest of the frame obeys.
  */
-function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: any, sea: any, trees: any = null) {
+function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: any, sea: any, trees: any = null, shadows: any = null) {
 	const source = celestial.source;
 	const isMoon = source === "moon";
 	const isAmbient = source === "ambient";
@@ -322,6 +324,10 @@ function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: an
 	trees?.setLight?.(meshLight);
 	trees?.setSky?.({ color: clock.mesh.skyColor, fill: clock.mesh.skyFill });
 	trees?.setPalette?.(clock.trees);
+	// The ground's cast shadows follow the same light the walls and the crowns do, projected along
+	// the arc, with the clock's own shadow key as their only colour and alpha.
+	shadows?.setSun?.(az, el);
+	shadows?.setPalette?.(clock.shadow);
 	if (sea) {
 		const moonPath = isMoon ? 0.06 + 0.34 * celestial.moon.fraction : 0;
 		sea.setPalette({ ...clock.sea, pathGain: isAmbient ? 0 : isMoon ? moonPath : clock.sea.pathGain });
@@ -1799,12 +1805,16 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let roofMeshLayer: any = null;
 	let seaLayer: any = null;
 	let treesLayer: any = null;
+	let shadowLayer: any = null;
 	// The custom layer has no layout visibility in this engine, so its own gate is the on/off.
 	// `?trees=0` is the harness door, not a shipped feature switch; the default is on.
 	let treesVisible = true;
 	// The grain fades under the real crowns only once a tree tile has actually landed, so a 404
 	// leaves the map pixel-identical to the build without this layer.
 	let treesGrainFade = false;
+	// The cast shadows have no layout visibility in this engine either; their own gate is the
+	// on/off. `?shadows=off` is the harness door (no source, no fetch, no layer); default on.
+	let shadowsVisible = true;
 	let repaintClock: () => void = () => {};
 	// The enhancement switch (`./enhance`): parsed once, and every lever reads its flag here,
 	// so a frame is baseline or enhanced by one decision rather than by three scattered ones.
@@ -1814,6 +1824,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const MODEL_LOOK = new URLSearchParams(window.location.search).get("look") !== "landscape";
 	// The tree layer's harness door. It is read once, has no UI and ships on by default.
 	const TREES_ENABLED = new URLSearchParams(window.location.search).get("trees") !== "0";
+	// The shadow layer's harness door. Read once, no UI, on by default.
+	const SHADOWS_ENABLED = new URLSearchParams(window.location.search).get("shadows") !== "off";
 	// The living miniature (lens, grade, grounding, ambient sea) is the shipped model look.
 	// `?miniature=off` is the paired-comparison door: nothing of it is added, no driver runs,
 	// and the frame is the pre-miniature frame exactly.
@@ -2287,6 +2299,24 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					treesLayer = null;
 				}
 			}
+			// The town's real cast shadows: the published z16 hulls swept along the live sun, one
+			// blended draw, drawn immediately under the volumes so a wall occludes a shadow behind
+			// it. `?shadows=off` adds no layer, no index request and no range request.
+			if (SHADOWS_ENABLED && !map.getLayer("atlas-shadows") && map.getLayer("buildings-wall")) {
+				try {
+					shadowLayer = createShadowLayer({
+						binUrl: mapAsset("shadows.bin"),
+						indexUrl: mapAsset("shadows.index.json"),
+						enabled: () => shadowsVisible,
+						onReady: () => map.triggerRepaint(),
+					});
+					map.addLayer(shadowLayer, "buildings-wall");
+				} catch (error) {
+					// A shader that cannot compile must cost the shadows, not the map.
+					console.warn("shadow layer failed", error);
+					shadowLayer = null;
+				}
+			}
 			// The mesh sits on top of the existing flat roof-cap boxes. It is a coast-only
 			// custom layer, kept out of the reading-page style and all other map variants.
 			// The same immutable set that supplies the heights archive supplies its tiles.
@@ -2399,7 +2429,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						? ["interpolate", ["linear"], ["zoom"], 15.5, clock.canopy.opacity, 16.0, clock.canopy.opacity * 0.4]
 						: clock.canopy.opacity;
 					applyModelLook(map, clock, shade, grain);
-					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer, treesLayer);
+					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer, treesLayer, shadowLayer);
 					if (seaLayer) {
 						seaLayer.setLook("model");
 						// The sun path does not vanish at the instant of sunset: a faint afterglow
@@ -2494,6 +2524,17 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				},
 				// Harness instrumentation only: crown mask / crown-top mask for the stills' proof.
 				setDebug: (mode: 0 | 1 | 2) => treesLayer?.setDebug?.(mode),
+			},
+			// The cast shadows: a custom layer, so `map.getStyle().layers` cannot see it; this is
+			// the handle the harness reads for tiles, records, triangles, bytes and failures.
+			shadows: {
+				enabled: SHADOWS_ENABLED,
+				layer: shadowLayer,
+				stats: () => (shadowLayer ? shadowLayer.getStats() : { ready: false, failed: !SHADOWS_ENABLED, tiles: 0, records: 0, triangles: 0, draws: 0, requestedBytes: 0, visible: 0, failures: 0, elevation: null, azimuth: null }),
+				setVisible: (visible: boolean) => {
+					shadowsVisible = Boolean(visible);
+					map.triggerRepaint();
+				},
 			},
 			sea: seaLayer
 				? {
