@@ -64,7 +64,12 @@ const COAST = { center: [-87.443, 20.185], zoom: 13.2, pitch: 60, bearing: 100 }
 const REF = (f) => path.join(repo, "docs/art-direction/concepts", f);
 const DATE = "2026-12-12";
 
-const browser = await chromium.launch({ headless: false, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+// `--disable-gpu-watchdog` is part of the instrument, not a local workaround: on this shared box
+// SwiftShader's tree draw at the close pose can exceed the watchdog's patience, the context is
+// lost and restored, and a restored MapLibre style carries no custom layer — the sea, the lens
+// and the canopy are then simply absent from every capture while the script reports success.
+// The flag keeps the context; the counter below still fails the step if one is lost anyway.
+const browser = await chromium.launch({ headless: false, args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-watchdog"] });
 const consoleErrors = [];
 
 async function open({ time, reducedMotion = "no-preference", battery = null }) {
@@ -82,7 +87,18 @@ async function open({ time, reducedMotion = "no-preference", battery = null }) {
 	const q = query ? `&${query}` : "";
 	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&t=${time}&date=${DATE}${q}`, { waitUntil: "domcontentloaded", timeout: 400000 });
 	await page.waitForFunction(() => Boolean(window.__atlasMap?.usefulAt), null, { timeout: 300000 });
+	await page.evaluate(() => {
+		const w = window;
+		if (w.__glLost !== undefined) return;
+		w.__glLost = 0;
+		w.__atlasMap.raw.getCanvas().addEventListener("webglcontextlost", () => { w.__glLost += 1; }, false);
+	});
 	await page.waitForFunction(() => !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling(), null, { timeout: 120000 }).catch(() => {});
+	// A lost context is the instrument's one silent failure mode; every capture checks this.
+	await page.evaluate(() => {
+		window.__glLost = 0;
+		window.__atlasMap.raw.getCanvas().addEventListener("webglcontextlost", () => { window.__glLost += 1; }, false);
+	});
 	await page.waitForTimeout(2200);
 	await page.evaluate((css) => {
 		const s = document.createElement("style");
@@ -107,7 +123,13 @@ async function pose(page, p) {
 	});
 }
 
-const shot = (page, file) => page.locator(".ca-map").first().screenshot({ path: file, type: "png", timeout: 120000 });
+const shot = async (page, file) => {
+	// A frame captured after a context loss is not the app: the custom layers are gone and the
+	// score silently describes a map nobody ships. Fail the step so it retries instead.
+	const lost = await page.evaluate(() => window.__glLost || 0).catch(() => 0);
+	if (lost) throw new Error(`WebGL context lost ${lost}x before ${path.basename(file)}`);
+	await page.locator(".ca-map").first().screenshot({ path: file, type: "png", timeout: 120000 });
+};
 
 // One solo render pass: only `group` layers draw; background + sky painted `color`.
 async function soloPrepare(page, group, color) {
