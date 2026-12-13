@@ -1,9 +1,9 @@
 # compare-art-reference: notes
 
 Instrument for PLAN.md section V: `scripts/compare-art-reference.mjs` (capture, solo-render
-masks, V.9 render counts) + `scripts/compare-art-reference.py` (metrics, sheets, report.json,
-README). Run it only when the branch is quiet: a dev-server HMR reload restarts the step
-(up to 3 tries), and edits landing mid-run give a mixed build.
+masks, V.9 render counts) + `scripts/compare-art-reference.py` (registration, metrics, sheets,
+report.json, README). Run it only when the branch is quiet: a dev-server HMR reload restarts
+a step (up to 3 tries), and edits landing mid-run give a mixed build.
 
 Full run (R0 baseline):
 
@@ -23,31 +23,53 @@ lamp = amber (C* > 20) local peak (L* > 15 over a 15 px median) within 12 px of 
 (V.10). Masks are eroded 2 px. "Land" = rendered ground minus sea; "ground" = land minus
 buildings.
 
-## Tolerance findings (measured on the reference; tolerances not changed)
+## Registration (reference -> capture)
 
-1. **Masks do not transfer exactly.** The references are restyles, not pixel-faithful: app sea
-   mask vs the reference's own turquoise has IoU 0.77 (01, 02) and 0.58 (04; its horizon sits
-   higher). Shore-based and sea metrics read the wrong pixels on the reference. Proposed fix:
-   register each reference to its capture (ECC homography on edges) before applying masks, or
-   for sea metrics use the reference's own colour-segmented sea.
-2. **V.7 shallow band is degenerate at 02.** With the app mask the reference reads -36.6 L*
-   (the mask's shore lands on the reference's dark canopy); with the reference's own sea mask
-   it reads -0.6 L*. The reference does not meet 6-15 L* either way: its offshore sea is
-   brightened by haze and glitter. Proposed fix: measure the band on chroma/hue (shallow =
-   lighter *and* less saturated), or as "within ±X of the reference's value" after fix 1. At
-   01 it is unmeasurable (no sea 190+ px from land).
-3. **V.7 glitter is mask-sensitive.** Reference 2.12% with the app mask (includes misaligned
-   beach/foam), 0.04% with its own sea mask (which drops the white glitter by its chroma
-   floor). Fix 1 settles it.
-4. **V.10 street lights is degenerate at 03.** The reference reaches 0.39 coverage of primary
-   road pixels (0.53 at 20 px), below the ≥ 0.70 tolerance. Proposed fix: ≥ 0.7x the
-   reference's own coverage measured the same way, after fix 1.
-5. **V.3 lens ratios sit on a near-zero floor.** Reference top/mid 0.001-0.002, bottom/mid
-   0.010-0.012: the top band is near textureless (heavy blur + sea/sky). ±25% of 0.002 is a
-   band of 0.001 that resampling noise alone can cross. Proposed fix: measure on land pixels
-   only (reference 0.015 / 0.010 at 01) or compare log-ratios (±0.3 in ln).
-6. **V.10 warm-lit counts pale walls.** L* > 60, hue 40-90 with no chroma floor gives the app
-   9.9% (bone walls) vs reference 1.4%; with C* > 20 the app is 0.13% vs 1.36%. Reported as
-   specified; a chroma floor would make it a lit-window metric.
-7. **V.1 buildings at 02 does not apply**: at z13.2 there are no extrusions and the flat
-   footprints cover 98 px. 02 compares whole, ground and sea only.
+The PNG references carry no metadata (no pose, no text chunks). Their frame geometry is known
+from the plan and the concept-base captures: 1440x833 map element, restyled to 1536x864; the
+plain resize back to 1440x833 undoes that. What remains is the restyle's own drift (horizon
+height, coast line, town extent). The .py removes it with a bounded affine (shift <= 120 px,
+per-axis scale 0.85-1.18, rotation <= 3 deg), chosen to maximise 0.5 x sea IoU + 0.5 x
+boundary NCC against the app's own sea and building masks, at 1/4 resolution, grid start +
+Nelder-Mead. Pixels the warp pulls from outside the reference are excluded from every metric.
+
+Tried and rejected: SIFT + RANSAC homography against the concept-base captures (6 inliers at
+02 and 04, the fit flips the frame), unbounded ECC homography on class images (stretches the
+02 coast over the frame: sea IoU 0.99 with the town gone), dense optical flow on top (raises
+edge correlation but lowers sea IoU at 01 and 03, so it invents correspondences).
+
+Overlap, plain resize -> registered (from the trial captures at the same poses):
+
+| pose | sea IoU | boundary NCC | affine |
+|---|---|---|---|
+| 01 | 0.777 -> 0.837 | 0.172 -> 0.169 | tx 41, sx 0.858, sy 1.002 |
+| 02 | 0.752 -> 0.917 | 0.288 -> 0.337 | ty -45, sx 0.851, sy 0.917 |
+| 03 | 0.655 -> 0.677 | 0.268 -> 0.283 | sx 0.994, sy 1.027 |
+| 04 | 0.582 -> 0.772 | 0.121 -> 0.204 | tx 43, sx 0.931, sy 1.061 |
+
+Limits: (a) the x-scale sits on its 0.85 bound at 01 and 02; (b) 03's sea IoU is capped by
+segmenting a dark-blue night sea on the reference, not by alignment; (c) building outlines do
+not overlap at any alignment (boundary NCC <= 0.34): the restyle redrew and densified the town,
+so building/road masks select "the same region", not the same buildings. Per-mask palette and
+share metrics are distribution comparisons and survive that; nothing in V compares buildings
+one to one.
+
+## Redefined because the reference fails the absolute form (or the plan form is unmeasurable)
+
+The .py checks each absolute criterion on the reference itself. If the reference fails it, the
+applied criterion becomes "app within the reference's own value +- the stated tolerance" and
+the README row says REDEFINED. The rules are fixed in code; no tolerance number was widened.
+
+| metric | plan form | applied form when the reference fails it | status after registration |
+|---|---|---|---|
+| V3 lens ratios | +-25% of ref, full res | measured at 1/4 res (full-res reference ratio moves 48-118% under resampling/JPEG alone; 4-28% at 1/4). If the reference band is below the 0.02 noise floor (textureless), the criterion is app <= 0.02. | always redefined (resolution); floor rule active at 01 top (ref 0.008) and 02 top (ref 0.001) |
+| V7 shallow band | 6..15 L* | \|app - ref\| <= 4.5 L* (half the band) | reference 7.21 after registration: absolute form applies. Was -36.6 before registration (mask on canopy) |
+| V7 glitter | >= 0.3% | \|app - ref\| <= 0.3 points | reference 1.09% after registration: absolute form applies |
+| V10 street lights | >= 0.70 of primary-road length | app >= 0.70 x reference coverage | redefined: reference 0.42 |
+| V10 warm-lit | L* > 60, hue 40-90, app/ref 0.5..1.5 | same with a saturation floor C* > 20 (reference passes; without it the app's pale walls read 9.9% vs 1.4%). Plan form kept in report info. | always redefined |
+| V6 grey share | <= 3% and <= ref + 2 | <= ref + 2 only | reference 0-0.6%: absolute form applies |
+
+V.1 stays a distance metric: its reference value is 0 by construction.
+
+V.1 buildings at 02 does not apply: at z13.2 there are no extrusions and the flat footprints
+cover 98 px. 02 compares whole, ground and sea only.
