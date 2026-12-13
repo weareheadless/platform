@@ -19,7 +19,7 @@
 import { cloudflare } from "../src/cloudflare.ts";
 import { readFileSync } from "node:fs";
 
-import { applyDesign, findDatabase, listSites, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { applyDesign, findDatabase, listSites, siteEngine, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { currentVersions, openRelease, r2RestStore } from "../src/release.ts";
 
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
@@ -63,16 +63,22 @@ for (const { siteId, placement } of sites) {
 		if (!front && forUnsplit) front = forUnsplit === "current" ? current.front : forUnsplit;
 		const release = await releaseFor(front);
 		if (release.manifest.contracts && !front) throw new Error("site from before the split: pass --front-for-unsplit <version|current> to give it a front");
+		const installedEngine = await siteEngine(cf, siteId, placement);
 		await uploadSiteScript(cf, release, { siteId, databaseId, placement, url });
-		const sync = await syncSiteSchema(siteId, signingJwk, 90_000, url, release.manifest.version);
+		/* A sync reconciles the engine's schema with the site's database. A front-only change has
+		   nothing to reconcile: the engine is the one the site already ran, so the upload above
+		   changed the site's pages and touched nothing it owns. Running it anyway rewrote section
+		   types on every front release, which is a CMS write nobody asked for. */
+		const sync = installedEngine && installedEngine === release.manifest.version ? null : await syncSiteSchema(siteId, signingJwk, 90_000, url, release.manifest.version);
 		const added = [
-			...sync.createdCollections.map((slug) => `collection ${slug}`),
-			sync.schema.fields.created && `${sync.schema.fields.created} fields in new collections`,
-			...(sync.addedFields ?? []).map((field) => `field ${field}`),
-			sync.schema.blockTypes.created && `${sync.schema.blockTypes.created} section types`,
-			...(sync.updatedBlockTypes ?? []).length ? [`${sync.updatedBlockTypes.length} section types updated`] : [],
-			...(sync.incompatibleBlockTypes ?? []).length ? [`INCOMPATIBLE section types: ${sync.incompatibleBlockTypes.join("; ")}`] : [],
-			...sync.widened,
+			sync ? null : "engine unchanged: no schema sync",
+			...((sync?.createdCollections ?? []).map((slug) => `collection ${slug}`)),
+			sync?.schema.fields.created && `${sync.schema.fields.created} fields in new collections`,
+			...((sync?.addedFields ?? []).map((field) => `field ${field}`)),
+			sync?.schema.blockTypes.created && `${sync.schema.blockTypes.created} section types`,
+			...((sync?.updatedBlockTypes ?? []).length ? [`${sync.updatedBlockTypes.length} section types updated`] : []),
+			...((sync?.incompatibleBlockTypes ?? []).length ? [`INCOMPATIBLE section types: ${sync.incompatibleBlockTypes.join("; ")}`] : []),
+			...(sync?.widened ?? []),
 		].filter(Boolean);
 		if (design) {
 			const applied = await applyDesign(siteId, signingJwk, design, 1, url, release.manifest.version);

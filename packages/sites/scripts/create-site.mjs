@@ -21,7 +21,7 @@ const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: proces
 const cf = cloudflare(account);
 const signingJwk = JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private;
 
-const release = await openRelease(r2RestStore(account), flag("--release"));
+const release = await openRelease(r2RestStore(account), flag("--release"), flag("--front"));
 console.log(`release ${release.manifest.version}`);
 try {
 	const site = await createSite(cf, release, { siteId, title, signingJwk, placement: flags.includes("--namespace") ? "namespace" : undefined, url: flag("--url"), log: ({ step, ms }) => console.log(`  ${step}${ms ? `: ${ms} ms` : ""}`) });

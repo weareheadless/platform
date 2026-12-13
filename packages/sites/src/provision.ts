@@ -165,6 +165,13 @@ export async function siteFront(cf: Cloudflare, siteId: string, placement?: Plac
 	return settings.bindings.find((binding) => binding.name === "FRONT_VERSION")?.text ?? null;
 }
 
+/** The engine version a site's Worker carries (its ENGINE_VERSION binding), or null before the split. */
+export async function siteEngine(cf: Cloudflare, siteId: string, placement?: Placement): Promise<string | null> {
+	const where = placement ?? (await sitePlacement(cf, siteId)) ?? "namespace";
+	const settings = await cf.call<{ bindings: { name: string; type: string; text?: string }[] }>("GET", `${scriptPath(siteNames(siteId).script, where)}/settings`);
+	return settings.bindings.find((binding) => binding.name === "ENGINE_VERSION")?.text ?? null;
+}
+
 /** Upload the release as the site's Worker. Used for creation and for every template update. */
 export async function uploadSiteScript(
 	cf: Cloudflare,
