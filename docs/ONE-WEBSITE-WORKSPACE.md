@@ -27,6 +27,28 @@ Use local fixtures first; authorized live proofs only on disposable sites.
 
 ### Progress (orchestrator-verified)
 
+- **Slice 1 — mechanism landed**, commits `7084b70`, `82bab1a`. `front/`
+  installs itself (`npm ci` from its own lockfile, `@types/node` override,
+  `link-deps.sh` deleted), `engine.ts` has one resolver, and
+  `src/kit/dev-content.ts` answers the frozen contract from a review snapshot
+  under `astro dev` only. `npm run check:standalone` proves both halves;
+  `release-front.mjs` refuses a bundle carrying a dev reader. I re-ran it:
+  build 8.4 s, `/` 200 with the fixture's words, unknown route 404, both
+  `/@id/…` module URLs 404, process group stopped. Two corrections were mine:
+  the check needed `--ignore-lock` (a foreign dev server on the same project
+  made Astro refuse to start) and `virtual:wh-review-content` needed an ambient
+  type.
+- **Measured cost of the first render:** 11.7–22 s for the first real request
+  after the dev server answers `/@vite/client`, because that probe does not
+  render. Warm requests are ~0.15–0.2 s. So "ready" has to mean "the document
+  rendered", or the owner sees exactly the slow preview this work exists to
+  remove. The runtime change does the warm.
+- **Offline build risk:** with `fetch` blocked the build exits 0 and ships 2 of
+  27 fonts. Designs already support `"provider": "local"`. A hermetic build
+  needs vendored fonts; today a sandbox build needs egress.
+- **Disk:** `front/node_modules` is now a real 1.1 GB install, not a symlink.
+  The box was at 100% (2.5 GB free) mid-run; cleaned to 5.8 GB. A standalone
+  checkout per revision must share one install or it will not fit.
 - **Slice 0 — landed**, commit `601c9e7`. `finishTurn` now branches on review
   mode, not on the hold result; a failed hold keeps the drafts, publishes
   nothing and asks the owner to ask again; a hold with no `expect` is refused
