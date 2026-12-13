@@ -14,8 +14,17 @@
 import type { AssetEntry, DesignManifest, FrontManifest, FrontSource } from "./release.ts";
 import { frontFingerprint, gunzip } from "./release.ts";
 
-/** The content contract a front reads (front/src/kit/engine.ts). The engine serves it; a front may not invent another. */
+/**
+ * The content contract a front reads (front/src/kit/engine.ts). The engine serves it; a front may
+ * not invent another. A front declares the contract it reads in its own package.json, and that
+ * declaration travels into every build (`dist/content-contract.txt`): a build that does not say
+ * which contract it reads is refused, so an artifact can never be stored under a contract it was
+ * not built for.
+ */
 export const FRONT_CONTRACT = "content-v1";
+
+/** Where a build carries its own declaration, written by front/astro.config.mjs. One line. */
+const CONTRACT_DECLARATION = "content-contract.txt";
 
 /**
  * Markers only the development content reader carries. A stored front answers content from the
@@ -48,7 +57,11 @@ export type PackageFrontInput = {
 	designs?: Record<string, DesignManifest>;
 	/** The repository revision the build came from, recorded in the manifest. */
 	source?: FrontSource;
-	/** The contract the build reads. Only `content-v1` is stored. */
+	/**
+	 * The contract the build reads, when the caller holds the build without a directory. A build
+	 * directory always declares it itself (`dist/content-contract.txt`); against a directory this
+	 * is only a check that may repeat the declaration, never a value that stands in for it.
+	 */
 	contract?: string;
 };
 
@@ -97,6 +110,46 @@ function plainAssets(assets: Record<string, PackagedAsset>): Record<string, Asse
 	return Object.fromEntries(Object.entries(assets).map(([path, { file: _file, bytes: _bytes, ...entry }]) => [path, entry]));
 }
 
+/** Base64 of bytes, the way a Buffer encodes them, without needing a Buffer in a Worker. */
+function base64(bytes: Uint8Array): string {
+	let text = "";
+	for (let index = 0; index < bytes.length; index += 0x8000) text += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+	return btoa(text);
+}
+
+/**
+ * The hash a static file is named and served by. Identical to `readAssets` in
+ * packages/sites/scripts/build-store.mjs: blake3 over the base64 bytes followed by the extension
+ * without its dot, first 32 hex characters. That script names a file by its bytes; this proves
+ * the bytes still agree with the name. Replicated rather than imported: build-store.mjs loads the
+ * Cloudflare client and synchronous fs at import, and this module must also run in a Worker.
+ */
+async function assetDigest(bytes: Uint8Array, extension: string): Promise<string> {
+	const { createBLAKE3 } = await import("hash-wasm");
+	const blake3 = await createBLAKE3();
+	return blake3.init().update(base64(bytes)).update(extension).digest("hex").slice(0, 32);
+}
+
+/**
+ * The contract a build declares about itself. There is no default: a caller cannot state a
+ * contract on a build's behalf, because a build that reads content-v2 must never be stored as one
+ * that reads content-v1.
+ */
+async function readDeclaration(dist: string): Promise<string> {
+	const { readFile } = await import("node:fs/promises");
+	const { join } = await import("node:path");
+	const file = join(dist, CONTRACT_DECLARATION);
+	let text: string;
+	try {
+		text = await readFile(file, "utf8");
+	} catch {
+		throw new Error(`this build does not say which content contract it reads: ${file} is missing, so build front/ again (front/astro.config.mjs copies the declaration into every build)`);
+	}
+	const declared = (text.split(/\r?\n/)[0] ?? "").trim();
+	if (!declared) throw new Error(`this build does not say which content contract it reads: ${file} is empty`);
+	return declared;
+}
+
 async function readBuild(dist: string): Promise<{ modules: Record<string, string>; assets: Record<string, PackagedAsset> }> {
 	const { readdir, readFile, stat } = await import("node:fs/promises");
 	const { extname, join, relative } = await import("node:path");
@@ -120,14 +173,12 @@ async function readBuild(dist: string): Promise<{ modules: Record<string, string
 	);
 	const sources = Object.fromEntries(await Promise.all(Object.entries(built).map(async ([name, file]) => [name, await readFile(file, "utf8")] as const)));
 
-	const { createBLAKE3 } = await import("hash-wasm");
-	const blake3 = await createBLAKE3();
 	const assets: Record<string, PackagedAsset> = {};
 	for (const file of await walk(clientDir)) {
 		const path = `/${relative(clientDir, file).split("\\").join("/")}`;
 		if (!path.startsWith("/_front/") || NOT_ASSETS.has(path)) continue;
 		const bytes = await readFile(file);
-		const hash = blake3.init().update(bytes.toString("base64")).update(extname(file).slice(1)).digest("hex").slice(0, 32);
+		const hash = await assetDigest(bytes, extname(file).slice(1));
 		assets[path] = { hash, size: bytes.length, contentType: ASSET_TYPES[extname(file).toLowerCase()] ?? "application/octet-stream", file };
 	}
 	return { modules: sources, assets };
@@ -178,8 +229,17 @@ export async function readDesigns(dir: string): Promise<Record<string, DesignMan
  * refusal names the file it is about, because the caller is a build log, not a debugger.
  */
 export async function packageFront(input: PackageFrontInput): Promise<PackagedFront> {
-	const contract = input.contract ?? FRONT_CONTRACT;
-	if (contract !== FRONT_CONTRACT) throw new Error(`front build reads contract ${contract}, not ${FRONT_CONTRACT}: this platform stores only ${FRONT_CONTRACT} fronts`);
+	/* The build declares its own contract; a caller may only repeat it, never stand in for it.
+	   With no build directory the caller has to state it, and still it must be one this platform
+	   stores: there is no default, because a default is how a content-v2 build was once stored as
+	   content-v1 and paired with an engine that could not serve it. */
+	const declared = input.dist ? await readDeclaration(input.dist) : undefined;
+	if (declared !== undefined && input.contract !== undefined && input.contract !== declared) {
+		throw new Error(`front build declares content contract ${declared}, but the caller passed ${input.contract}: the build's own declaration is what it reads`);
+	}
+	const contract = declared ?? input.contract;
+	if (contract === undefined) throw new Error("this build does not say which content contract it reads: package it from its build directory, whose content-contract.txt declares that");
+	if (contract !== FRONT_CONTRACT) throw new Error(`front build reads content contract ${contract}, not ${FRONT_CONTRACT}: this platform stores only ${FRONT_CONTRACT} fronts`);
 
 	if (!input.modules || !input.assets) {
 		if (!input.dist) throw new Error("packageFront has no build directory: pass front/dist, or the modules and assets read from one");
@@ -207,7 +267,7 @@ export async function packageFront(input: PackageFrontInput): Promise<PackagedFr
 	const manifest: FrontManifest = {
 		version,
 		createdAt: new Date().toISOString(),
-		contract: FRONT_CONTRACT,
+		contract: contract,
 		assets: plainAssets(assets),
 		designs,
 		...(input.source ? { source: input.source } : {}),
@@ -247,10 +307,25 @@ async function gzip(text: string): Promise<Uint8Array> {
 	return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** Manifest fields in a fixed order, so two stores of one artifact compare equal despite createdAt. */
+/**
+ * Canonical JSON: keys sorted at every level, no whitespace. Two manifests that differ only inside
+ * a nested design or asset entry must not compare equal; `JSON.stringify(value, keys)` takes a key
+ * *filter*, not an order, so used that way every nested object collapsed to `{}`.
+ */
+function canonical(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map((item) => canonical(item)).join(",")}]`;
+	if (value && typeof value === "object") {
+		const object = value as Record<string, unknown>;
+		const keys = Object.keys(object).filter((key) => object[key] !== undefined).sort();
+		return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(object[key])}`).join(",")}}`;
+	}
+	return JSON.stringify(value) ?? "null";
+}
+
+/** A manifest without its timestamp, so two stores of one artifact compare equal despite createdAt. */
 function manifestText(manifest: FrontManifest): string {
 	const { createdAt: _createdAt, ...rest } = manifest;
-	return JSON.stringify(rest, Object.keys(rest).sort());
+	return canonical(rest);
 }
 
 function mergeSource(stored: FrontSource | undefined, provenance: FrontSource | undefined, version: string): FrontSource | undefined {
@@ -263,52 +338,90 @@ function mergeSource(stored: FrontSource | undefined, provenance: FrontSource | 
 }
 
 /**
+ * Refuse a promotion the engine in current.json could not serve. The store holds that engine's
+ * own manifest (`releases/<engine>/manifest.json`), which lists the content contracts it serves; a
+ * front whose contract is not among them would be named for every new site and then fail to
+ * render. A missing engine manifest is a refusal too: nothing then records what the engine can do.
+ */
+async function checkEngineServes(store: FrontObjectStore, engine: string, contract: string, version: string): Promise<void> {
+	const manifest = await store.get(`releases/${engine}/manifest.json`);
+	if (!manifest) {
+		throw new Error(`front ${version} cannot be promoted: current.json names engine ${engine}, which has no releases/${engine}/manifest.json, so nothing records the contracts it serves`);
+	}
+	const contracts = (JSON.parse(decode(manifest)) as { contracts?: string[] }).contracts ?? [];
+	if (!contracts.includes(contract)) {
+		throw new Error(`front ${version} reads ${contract}; engine ${engine} serves ${contracts.length > 0 ? contracts.join(", ") : "no content contract"}: refusing to make it the front new sites are created with`);
+	}
+}
+
+/**
+ * An asset's bytes, proven to be the ones its hash names. The hash is recomputed exactly as
+ * scripts/build-store.mjs `readAssets` names the file; the same bytes are returned so the upload
+ * cannot read the file again and get different content.
+ */
+async function verifiedAssetBytes(version: string, path: string, asset: PackagedAsset): Promise<Uint8Array> {
+	const bytes = asset.bytes ?? (asset.file ? await readFileBytes(asset.file) : undefined);
+	if (!bytes) throw new Error(`front ${version} asset ${path} has no bytes to store: package it from a build directory`);
+	const { extname } = await import("node:path");
+	const actual = await assetDigest(bytes, extname(asset.file ?? path).slice(1));
+	if (actual !== asset.hash) throw new Error(`front ${version} asset ${path} (${asset.file ?? "supplied bytes"}) hashes to ${actual}, not the ${asset.hash} it is stored under: a site must never serve other bytes at that URL`);
+	return bytes;
+}
+
+/**
  * Write a packaged front as `fronts/<version>/modules.json.gz` + `manifest.json`. Storing changes
  * no site unless `promote` is set; a front stored for one site is never promoted. The same bytes
- * stored twice write nothing; different bytes under an existing version are refused.
+ * stored twice write nothing; different bytes under an existing version are refused. Nothing is
+ * written before every refusal has had its say.
  */
 export async function storeFront(store: FrontObjectStore, packaged: PackagedFront, options: StoreFrontOptions = {}): Promise<StoreFrontResult> {
 	const { version } = packaged;
 	const promote = options.promote === true;
 	if (promote && options.site) throw new Error(`front ${version} is stored for site ${options.site}: it never promotes current.json, which names the front new sites are created with`);
 
+	/* The protected publish step compares an artifact's source revision with the change that was
+	   approved. An artifact that names no revision can never be checked against it, so one stored
+	   for a site, or promoted as the front new sites are created with, must say where it came from. */
 	const source = mergeSource(packaged.manifest.source, options.provenance, version);
+	if (options.site && !source) throw new Error(`front ${version} is stored for site ${options.site} without saying which revision it was built from: the protected publish step compares it with the change that was approved`);
+	if (promote && !source) throw new Error(`front ${version} is promoted as the front new sites are created with without saying which revision it was built from: the protected publish step compares it with the change that was approved`);
+
+	const currentBytes = promote ? await store.get("current.json") : null;
+	const current = currentBytes ? (JSON.parse(decode(currentBytes)) as { version?: string; front?: string }) : {};
+	/* A store that has never had an engine released names none, so there is nothing for a front to
+	   be incompatible with; one that names an engine must record the contracts that engine serves. */
+	if (promote && current.version) await checkEngineServes(store, current.version, packaged.manifest.contract, version);
+
+	const bodies = new Map<string, Uint8Array>();
+	for (const [path, asset] of Object.entries(packaged.assets)) bodies.set(path, await verifiedAssetBytes(version, path, asset));
+
 	const manifest: FrontManifest = { ...packaged.manifest, ...(source ? { source } : {}) };
 	const prefix = `fronts/${version}`;
 	const modulesText = JSON.stringify(packaged.modules);
 
 	const existingModules = await store.get(`${prefix}/modules.json.gz`);
+	const existingManifest = existingModules ? await store.get(`${prefix}/manifest.json`) : null;
+	/* Modules without a manifest are a release that was never written whole. Completing it here
+	   would turn a half-write into a version that looks as if it had been stored in one go. */
+	if (existingModules && !existingManifest) throw new Error(`front ${version} has modules stored but no manifest: the stored release is half-written, so it is refused rather than completed`);
 	let stored = true;
-	if (existingModules) {
-		if ((await gunzip(existingModules)) !== modulesText) {
-			throw new Error(`front ${version} is already stored with different bytes: a stored front never changes`);
-		}
-		const existingManifest = await store.get(`${prefix}/manifest.json`);
-		if (existingManifest) {
-			if (manifestText(JSON.parse(decode(existingManifest)) as FrontManifest) !== manifestText(manifest)) {
-				throw new Error(`front ${version} is already stored with a different manifest: a stored front never changes`);
-			}
-			stored = false;
-		}
+	if (existingModules && existingManifest) {
+		if ((await gunzip(existingModules)) !== modulesText) throw new Error(`front ${version} is already stored with different bytes: a stored front never changes`);
+		if (manifestText(JSON.parse(decode(existingManifest)) as FrontManifest) !== manifestText(manifest)) throw new Error(`front ${version} is already stored with a different manifest: a stored front never changes`);
+		stored = false;
 	}
 	if (stored) {
 		/* Static files are stored by content hash and shared across fronts, so the same file is
 		   written once for every front that carries it. This is the only place a build's bytes are
 		   uploaded; a no-op store writes nothing at all. */
 		for (const [path, asset] of Object.entries(packaged.assets)) {
-			const bytes = asset.bytes ?? (asset.file ? await readFileBytes(asset.file) : null);
-			if (!bytes) throw new Error(`front ${version} asset ${path} has no bytes to store: package it from a build directory`);
-			await store.put(`assets/${asset.hash}`, bytes, asset.contentType);
+			await store.put(`assets/${asset.hash}`, bodies.get(path)!, asset.contentType);
 		}
 		await store.put(`${prefix}/modules.json.gz`, await gzip(modulesText), "application/gzip");
 		await store.put(`${prefix}/manifest.json`, JSON.stringify(manifest), "application/json");
 	}
 
-	if (promote) {
-		const current = await store.get("current.json");
-		const versions = current ? (JSON.parse(decode(current)) as Record<string, unknown>) : {};
-		if (versions.front !== version) await store.put("current.json", JSON.stringify({ ...versions, front: version }), "application/json");
-	}
+	if (promote && current.front !== version) await store.put("current.json", JSON.stringify({ ...current, front: version }), "application/json");
 	return { version, stored, promoted: promote, ...(options.site ? { site: options.site } : {}) };
 }
 

@@ -11,7 +11,11 @@
  * `--site <siteId>` stores the front for that site and never promotes it: a site's own design
  * change must not become the default every new site is created with. It needs a source revision
  * (`--repo`, `--sha`, `--tree`) so the stored artifact says which commit it came from, which is
- * what the protected publish step later checks.
+ * what the protected publish step later checks; a promotion needs one for the same reason.
+ *
+ * The content contract is not a flag: the build declares it (front/package.json, copied into
+ * dist/content-contract.txt) and packaging refuses a build that does not say which contract it
+ * reads, or one whose declaration is not the contract this platform stores.
  *
  * The work is in src/front-artifact.ts: packaging, validation and the store are functions, so a
  * build that is not a front fails with a sentence before anything is written.
@@ -43,7 +47,12 @@ const source = (() => {
 const dist = fileURLToPath(new URL("../../../front/dist/", import.meta.url));
 const designsDir = fileURLToPath(new URL("../../../front/src/designs/", import.meta.url));
 
-// Everything a build must pass is checked here, before the store is touched.
+/* Refused here, before the bucket is even ensured: the store refuses it too, but a CLI that has
+   already created a bucket for a store it will not make is a store call made for nothing. */
+if ((site || promote) && !source) throw new Error("a stored front names the revision it was built from: pass --repo, --sha and --tree, because the protected publish step compares them with the change that was approved");
+
+// Everything a build must pass is checked here, before the store is touched. The contract comes
+// from the build's own declaration; the CLI never supplies one.
 const packaged = await packageFront({ dist, designsDir, source });
 
 console.log(`front ${packaged.version}: ${Object.keys(packaged.modules).length} modules, ${Object.keys(packaged.assets).length} assets`);

@@ -1,7 +1,8 @@
 /**
  * Development-only content integration.
  *
- * The front reads content through the engine's v1 contract and nothing else (src/kit/engine.ts).
+ * The front reads content through the one contract it declares in package.json
+ * (`contentContract`, copied into every build) and nothing else (src/kit/engine.ts).
  * In the composed Worker the engine is attached in process. In a workspace's development
  * sandbox there is no engine and no database, so the review's content arrives instead as a
  * read-only JSON snapshot supplied by the workspace, outside Git, and this integration turns it
@@ -30,7 +31,8 @@ const VIRTUAL = "virtual:wh-review-content";
 const RESOLVED = `\0${VIRTUAL}`;
 
 /**
- * The answers of the frozen contract, site/src/pages/wh-content-v1.ts: `site` (settings and the
+ * The answers of the contract this front declares (package.json `contentContract`; served by
+ * site/src/pages/wh-content-v1.ts): `site` (settings and the
  * requested menus, "all" being every menu), `entry` (one entry of a collection by slug),
  * `entries` (a collection, optionally limited and ordered by published_at), and 400 for anything
  * else. Response shapes are the contract's: { settings, menus }, { entry }, { entries }.
@@ -100,7 +102,7 @@ function fixtureSource(snapshot: unknown): string {
 	return `/* WH_DEV_FIXTURE_MARKER */\nconst fixture = ${JSON.stringify(snapshot)};\n${READER}`;
 }
 
-export default function devContent(): AstroIntegration {
+export default function devContent(contract: string): AstroIntegration {
 	return {
 		name: "wh-dev-content",
 		hooks: {
@@ -108,7 +110,7 @@ export default function devContent(): AstroIntegration {
 				// The only condition: a build has the engine attached and must have no reader at all.
 				if (command !== "dev") return;
 				const snapshot = process.env.WH_REVIEW_SNAPSHOT;
-				logger.info(snapshot ? `development content from ${snapshot}` : "development content: WH_REVIEW_SNAPSHOT is not set");
+				logger.info(snapshot ? `development content (${contract}) from ${snapshot}` : `development content (${contract}): WH_REVIEW_SNAPSHOT is not set`);
 				updateConfig({
 					vite: {
 						plugins: [
@@ -152,8 +154,8 @@ export default function devContent(): AstroIntegration {
 										// A hard invalidation drops the transform result and the SSR module, so
 										// the next request re-runs `load` above and reads the file again.
 										for (const environment of Object.values(server.environments)) {
-											const module = environment.moduleGraph.getModuleById(RESOLVED);
-											if (module) environment.moduleGraph.invalidateModule(module);
+											const stale = environment.moduleGraph.getModuleById(RESOLVED);
+											if (stale) environment.moduleGraph.invalidateModule(stale);
 										}
 										server.ws.send({ type: "full-reload" });
 										logger.info(`development content: ${file} changed, reloaded`);

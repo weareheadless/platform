@@ -25,7 +25,7 @@ import { frontFingerprint } from "@platform/sites";
 const FRONT_ENTRY = "export default { fetch() { return new Response('ok'); } };\n";
 
 /** A build directory with the two halves a front has: server modules and `_front/` static files. */
-async function build(files: { modules?: Record<string, string>; assets?: Record<string, string> } = {}) {
+async function build(files: { modules?: Record<string, string>; assets?: Record<string, string>; contract?: string | null } = {}) {
   const root = await mkdtemp(join(tmpdir(), "wh-front-"));
   const dist = join(root, "dist");
   const modules = files.modules ?? { "entry.mjs": FRONT_ENTRY };
@@ -40,6 +40,9 @@ async function build(files: { modules?: Record<string, string>; assets?: Record<
     await mkdir(join(path, ".."), { recursive: true });
     await writeFile(path, body);
   }
+  await mkdir(dist, { recursive: true });
+  // What front/astro.config.mjs writes from package.json: the build's own contract declaration.
+  if (files.contract !== null) await writeFile(join(dist, "content-contract.txt"), `${files.contract ?? "content-v1"}\n`);
   return { dist, root };
 }
 
@@ -93,9 +96,19 @@ describe("a build is packaged only when it is a front", () => {
     await expect(packageFront({ dist })).rejects.toThrow(/development content reader/);
   });
 
-  it("refuses a contract it does not serve", async () => {
+  it("refuses a build that does not say which contract it reads", async () => {
+    const { dist } = await build({ contract: null });
+    await expect(packageFront({ dist })).rejects.toThrow(/does not say which content contract it reads/);
+  });
+
+  it("refuses a build that declares a contract this platform does not store", async () => {
+    const { dist } = await build({ contract: "content-v2" });
+    await expect(packageFront({ dist })).rejects.toThrow(/reads content contract content-v2/);
+  });
+
+  it("refuses an override that disagrees with the build's declaration", async () => {
     const { dist } = await build();
-    await expect(packageFront({ dist, contract: "content-v2" })).rejects.toThrow(/content-v2/);
+    await expect(packageFront({ dist, contract: "content-v2" })).rejects.toThrow(/declares content contract content-v1, but the caller passed content-v2/);
   });
 
   it("refuses an asset path that is not the front's own", async () => {
@@ -132,7 +145,7 @@ describe("storing a front", () => {
 
   it("never makes a front the default unless it is told to", async () => {
     const { dist } = await build();
-    const packaged = await packageFront({ dist });
+    const packaged = await packageFront({ dist, source });
     const store = memoryStore();
     await storeFront(store, packaged);
     expect(store.objects.has("current.json")).toBe(false);
@@ -146,9 +159,26 @@ describe("storing a front", () => {
     const { dist } = await build();
     const packaged = await packageFront({ dist });
     const store = memoryStore();
-    const result = await storeFront(store, packaged, { site: "site-a" });
+    const result = await storeFront(store, packaged, { site: "site-a", provenance: source });
     expect(result).toMatchObject({ site: "site-a", promoted: false });
     expect(store.objects.has("current.json")).toBe(false);
+    expect(store.written.some((key) => key.startsWith("fronts/"))).toBe(true);
+  });
+
+  it("refuses to store a front for one site without the revision it came from", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist });
+    const store = memoryStore();
+    await expect(storeFront(store, packaged, { site: "site-a" })).rejects.toThrow(/without saying which revision it was built from/);
+    expect(store.written).toEqual([]);
+  });
+
+  it("refuses to promote a front without the revision it came from", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist });
+    const store = memoryStore();
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/promoted as the front new sites are created with without saying which revision/);
+    expect(store.written).toEqual([]);
   });
 
   it("refuses to promote a front stored for one site", async () => {
@@ -185,6 +215,78 @@ describe("storing a front", () => {
     await expect(
       storeFront(store, packaged, { provenance: { repo: source.repo, sha: "c".repeat(40), tree: source.tree } }),
     ).rejects.toThrow(/refusing to store it under a provenance it does not have/);
+  });
+
+  it("refuses a manifest that differs only inside a nested asset entry", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = memoryStore();
+    await storeFront(store, packaged);
+    const path = Object.keys(packaged.assets)[0]!;
+    const rewritten: PackagedFront = {
+      ...packaged,
+      manifest: { ...packaged.manifest, assets: { [path]: { ...packaged.assets[path]!, contentType: "text/plain" } } },
+    };
+    await expect(storeFront(store, rewritten)).rejects.toThrow(/already stored with a different manifest/);
+  });
+
+  it("refuses a manifest that differs only inside a design", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = memoryStore();
+    await storeFront(store, packaged);
+    const rewritten: PackagedFront = {
+      ...packaged,
+      manifest: {
+        ...packaged.manifest,
+        designs: { alpha: { name: "Alpha", tagline: "one", bestFor: [], ecommerce: false, pages: [], recipe: "" } },
+      },
+    };
+    await expect(storeFront(store, rewritten)).rejects.toThrow(/already stored with a different manifest/);
+  });
+
+  it("refuses asset bytes that do not hash to the name they are stored under", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist });
+    const path = Object.keys(packaged.assets)[0]!;
+    const broken: PackagedFront = {
+      ...packaged,
+      assets: { [path]: { ...packaged.assets[path]!, bytes: new TextEncoder().encode(".a{color:blue}\n") } },
+    };
+    const store = memoryStore();
+    await expect(storeFront(store, broken)).rejects.toThrow(/asset \/_front\/app\.css \(.*app\.css\) hashes to [0-9a-f]{32}, not the/);
+    expect(store.written).toEqual([]);
+  });
+
+  it("refuses to promote a front the current engine does not serve", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = memoryStore();
+    await store.put("current.json", JSON.stringify({ version: "engine-a", front: "older" }), "application/json");
+    await store.put("releases/engine-a/manifest.json", JSON.stringify({ version: "engine-a", contracts: ["content-v2"] }), "application/json");
+    const before = store.written.length;
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/engine-a serves content-v2/);
+    expect(store.written.length).toBe(before);
+  });
+
+  it("refuses to promote under an engine that has no manifest", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = memoryStore();
+    await store.put("current.json", JSON.stringify({ version: "engine-b" }), "application/json");
+    const before = store.written.length;
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/has no releases\/engine-b\/manifest\.json/);
+    expect(store.written.length).toBe(before);
+  });
+
+  it("refuses a front whose modules are stored but whose manifest is not", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist });
+    const store = memoryStore();
+    await store.put(`fronts/${packaged.version}/modules.json.gz`, new TextEncoder().encode("half-written"), "application/gzip");
+    const before = store.written.length;
+    await expect(storeFront(store, packaged)).rejects.toThrow(/modules stored but no manifest/);
+    expect(store.written.length).toBe(before);
   });
 });
 
