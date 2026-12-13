@@ -500,8 +500,8 @@ const CANOPY_GRAIN = {
  * before the files exist.
  */
 const TREES = {
-	url: "/atlas-map/2b8e9b70bd0a/trees.bin",
-	indexUrl: "/atlas-map/2b8e9b70bd0a/trees.index.json",
+	url: "/atlas-map/a462a1a40b5c/trees.bin",
+	indexUrl: "/atlas-map/a462a1a40b5c/trees.index.json",
 	attribution: "High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM © 2016 Maxar",
 };
 
