@@ -490,3 +490,40 @@ workspace moves.
 
 What is left is her first real turn in the container, and then the same flip is already true for
 every tenant: nothing in it is per-tenant but the identity in the config.
+
+## 17. The preview's scripts, and a way out of the frame
+
+Two things the owner reported from the live site, both in the design window.
+
+**The preview's module graph 404'd.** The document arrived, the page's own HTML and CSS were
+right, but the scripts never ran: the dev server writes its module specifiers root-absolute
+(`import "/@id/astro:env/client"`, `from "/@fs/…/node_modules/…"`, `import "/src/scripts/x.ts"`,
+and `url(/fonts/…)` inside a style module), and a root-absolute path resolves against whoever
+served the document — the dashboard's own root, where none of those exist. The workspace now
+points them at the revision's mount (`/v1/workspace/preview/<identity>/…`) in the document and in
+every JS/CSS body it serves, and the dashboard's asset proxy moves that mount to its own asset
+path (`rewriteModule`). Measured on her change: 22 failed requests before, **0 after**, 13 module
+scripts running, the header lockup, hero motion and WhatsApp button all alive.
+
+The trap in the fix is worth knowing: the document's attribute rewrite already mounts a
+stylesheet's `url(/fonts/…)`, so the module pass must not prefix it again (a double-mounted URL
+404s, which is what the first attempt did). A sentinel holds the mount aside while the patterns
+run, and `test_revisions.py` pins both that and the escaped `url(\"/fonts/…\")` form Astro's dev
+style modules use.
+
+**A way out of the frame.** The window is one panel; the owner asked to see a preview full
+screen. The toolbar now carries `Open preview ↗` beside `Live site ↗`, pointing at the frame
+document itself (same token, same revision) in a new tab. It is offered only while a change is
+being previewed.
+
+### What the image deploy taught us
+
+Replacing the site role's code means deploying the image, and an image deploy does **not** reach a
+container that is later restored from a snapshot: the snapshot is a disk, and the disk holds
+`/opt/platform/app` as well as the checkout, so a snapshot taken before the deploy restores the old
+code. Observed directly: after the deploy, a snapshot wake still answered with the previous
+revisions.py (no sentinel); a fresh start (stop, then wake) answered with the new one. The cost of a
+fresh start is the disk: the checkout is re-cloned and uncommitted work has to be carried again
+(§16). So: stage or carry a tenant's working copy before an image deploy, or accept the cold
+bootstrap. A marker that drops a snapshot taken with an older image is the obvious follow-up; it is
+not built.
