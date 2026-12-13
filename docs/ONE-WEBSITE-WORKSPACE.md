@@ -48,18 +48,43 @@ The records below describe individual proofs, not acceptance of whole slices.
    number whose shortest form differs between JS and Python (`1e-7` vs
    `1e-07`) makes the write fail loudly rather than store content under a
    name that does not describe it. No such value exists in current content.
-2. **Slice 2 — partial.** The fixture used a local `--site` CLI change,
-   supplied source metadata and the fleet update script. It proved a header
-   swap and SQL preservation, not a reviewed build or visible page change.
-   Test and commit the CLI fix, enforce provenance, verify nested manifests
-   and asset bytes, and check engine compatibility before default promotion.
-   Then prove the protected platform workflow from pinned source, visible
-   A → B, engine update retaining B, rollback to A, D1/R2 sentinels and an
-   unchanged control fixture and default. A live workflow run needs a
-   published workflow; no push is authorized.
+2. **Slice 2 — closer, still short of its gate.** Proven on a disposable site
+   (`proof-front-engine-20261213`, created 22 s, then deleted with its Worker,
+   D1 and R2 verified gone): a front stored **for one site** with real
+   provenance (`weareheadless/platform` `f8478e9` / tree `292978e`), created
+   with that front, `x-wh-front: f7555edad447` while `current.json` stayed on
+   `52bf893aacca`; engine `ffedbf761b99` → `9ae20b9697d4` → back to
+   `ffedbf761b99` with the **front unchanged and the page byte-identical**
+   (`5ce58fda3f313b9f` before and after), a D1 sentinel row surviving both
+   switches. Still missing: the protected platform workflow (needs a push that
+   is not authorized), the rollout check against the SSR release probe, and a
+   front rollback A → B → A measured in the same run.
+   Two findings from that run, neither introduced here: an engine update
+   rewrote **75 section types** and reported `studio_hero` as an incompatible
+   stored contract, and the exported SQL moves with the engine (331 927 →
+   332 061 → 332 186 bytes) because the two engines declare different schema.
+   So "the engine update preserves the front" is the property to hold; "the
+   database is unchanged" is not one it can have.
+   The earlier fixture result stands only in part: its source metadata was
+   supplied by hand, which is why provenance is now required and checked.
 3. **Slices 3–6.** Only after both gates pass, provision from verified source,
    combine held edits, prove private preview and finish queued Publish.
    The existing toolbar selects a record, not a frozen source+content version.
+
+- **Front artifact hardened** (`fe2aa67`): a build now declares the content
+  contract it reads (`front/package.json` → `dist/content-contract.txt`) and
+  the store refuses a build without one, an override that disagrees, a
+  per-site or promoted front with no provenance, a manifest that differs only
+  inside a nested asset or design, asset bytes that do not hash to the name
+  they are stored under, a promotion the current engine cannot serve, a
+  promotion under an engine with no manifest, and a half-written release.
+- **Reproducible builds** (`f8478e9`): Astro embedded a random manifest key per
+  build, so identical source produced a different front every time
+  (`62f563ee`, `e0d46c35`, `6d093b10`) and a stored front's provenance could
+  never be confirmed from source. A fixed key in `astro.config.mjs` makes the
+  bytes a function of the source; `check:standalone` now rebuilds and compares
+  the whole tree (one hash, `6b1731c9f573bac7`), and current source packages
+  as `f7555edad447`.
 
 ### Evidence by component
 
