@@ -25,7 +25,31 @@ tools, timing guards and process kill paths. One tested commit per slice.
 No customer changes, repo creation, deployment or release during investigation.
 Use local fixtures first; authorized live proofs only on disposable sites.
 
-### Progress (orchestrator-verified)
+### Acceptance status — 13 December 2026
+
+**Resume at slice 1, step 3. Hold slice 3.** The slice 0 failed-hold
+regression passed. Menu writes and unchecked Wix approvals remain open.
+The records below describe individual proofs, not acceptance of whole slices.
+
+1. **Slice 1 — partial.** Runtime `b58d665` reads a manually supplied
+   snapshot. Generate it from authenticated disposable CMS reads, feed both
+   runtime paths and bind the content digest to the review. Prove parity
+   with the composed Worker, content-only invalidation, privacy and shutdown.
+   A warm HTTP response can be an error; assert the expected document.
+2. **Slice 2 — partial.** The fixture used a local `--site` CLI change,
+   supplied source metadata and the fleet update script. It proved a header
+   swap and SQL preservation, not a reviewed build or visible page change.
+   Test and commit the CLI fix, enforce provenance, verify nested manifests
+   and asset bytes, and check engine compatibility before default promotion.
+   Then prove the protected platform workflow from pinned source, visible
+   A → B, engine update retaining B, rollback to A, D1/R2 sentinels and an
+   unchanged control fixture and default. A live workflow run needs a
+   published workflow; no push is authorized.
+3. **Slices 3–6.** Only after both gates pass, provision from verified source,
+   combine held edits, prove private preview and finish queued Publish.
+   The existing toolbar selects a record, not a frozen source+content version.
+
+### Evidence by component
 
 - **Slice 2, live proof on a disposable site** (`proof-front-20261213`, created
   21.9 s, then deleted: Worker, D1 and R2 verified gone). Storing a front with
@@ -41,9 +65,8 @@ Use local fixtures first; authorized live proofs only on disposable sites.
   creation failed** — dashboard and CLI alike, before any of this work.
   Repointed to front `52bf893aacca` (content-v1, already live on
   weareheadless-com) with the owner's word; `openRelease` now resolves.
-  Provenance: `front dd5b…` had been promoted from a content-v2 build, and the
-  old `release-front.mjs` hardcoded the contract string, so a build's manifest
-  could not be trusted to name the contract it really reads.
+  The original cause is unknown. The manifest said content-v2. A defaulted
+  contract is a separate risk, not evidence of how that pair was promoted.
 - **Found, not fixed — deleting a site leaves its pages cached.**
   Immediately after deletion the hostname still answered 200 from the edge
   cache (`x-wh-cache: HIT`) with the old Worker's content; it 500s once the
@@ -129,7 +152,7 @@ substitute a live page, a screenshot, placeholder data or a text patch.
 |---|---|
 | `packages/sites/src/provision.ts` uploads `wh-site-${siteId}` with site-specific D1 and R2, `ENGINE_VERSION` and `FRONT_VERSION`. `compose/main.mjs` imports engine and front, passes the Worker environment to the front and stamps version headers. | No shared customer Worker to split. Preserve the existing resources. Treat production front code as privileged; do not deploy arbitrary unreviewed server code. |
 | `packages/sites/scripts/update-sites.mjs` reads the installed front and keeps it on engine updates. `release-front.mjs` fingerprints built modules/assets, writes R2 manifests and normally changes `current.json`. | Keep fleet engine updates. A site publish must never promote the default front or replace another site. Built artifacts are not recoverable Git source. |
-| `front/scripts/link-deps.sh` borrows `../site/node_modules`; `front/` has no lockfile. `front/src/kit/engine.ts` requires `Symbol.for("weareheadless:engine")`, including `siteOnce`; the composed Worker attaches it. | A copy of `front/` will not run standalone today. Prove both clean install and real content before wiring provisioning. |
+| `front/` has its own lockfile and a development snapshot reader. Production uses the composed Worker's engine. | Standalone install passed; prove real content before provisioning. |
 | `site/src/pages/wh-content-v1.ts` exposes settings, menus, entry and collection reads internally, published only. The front aliases EmDash imports to its own kit. | Keep this frozen contract. Supply the same response shapes in the sandbox, with the review's changes. Do not expose the internal endpoint publicly. |
 | `runtime/revisions.py` installs from npm lockfiles, invokes Astro directly for live and snapshot servers, rewrites mounted URLs. `runtime/sandbox_cloudflare.py` boots a repository from tenant identity. | Both current examples are Astro. Keep that working path first. Don't claim support for arbitrary frameworks or assume `npm run dev` is what runs. |
 | `apps/web/src/lib/webmaster.ts` chooses `agentTurn` when `readSiteAgent` succeeds. `sites.code_repo`, `site_agents`, and coordinator `runtime/config.py` are separate lookups. | A GitHub repo alone does not enable editing. Derive these mappings together and test a fresh workspace with no local checkout. |
@@ -277,7 +300,7 @@ SSR release probe. Do not substitute a customer Wix release for a probe.
 
 - Store a reproducible source archive/commit, lockfile, seed version and
   digest alongside each **new default** front fingerprint. Keep artifacts
-  immutable. Include the common workflow from trusted template source.
+  immutable. Keep the hosted workflow in the platform repository.
   Derive every new hosted site's private repo from the matching seed, not
   the whole monorepo. Keep all designs needed by existing content. Connected
   sites retain their real source and workflow; never overwrite a repo.
