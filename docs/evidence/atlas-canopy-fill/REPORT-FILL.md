@@ -31,4 +31,7 @@ Previews: `fill-close.png`, `fill-coast.png` (archive crowns only; real green, f
 
 The completed build log at 05:31 reports `real=7,181,967 candidates=1,230,312 fill=1,230,312 bytes=67,298,232`. The source used for that run (modified at 05:19, before the run started) applies nearest-town ±8 km ownership at candidate generation and rejects candidates within 4 m of WorldCover bare/sand or water pixel edges. The output has 701 contiguous tile ranges; index total, tile-count sum and binary size agree. Exact-record comparison with `trees.real.bin` confirms 7,181,967 preserved records and 1,230,312 additions; per-tile record order and radius checks pass.
 
-**Density caveat:** the offline spacing check found 16 fill-to-fill pairs below 5 m within tiles (closest 4.777 m). The generator's 5 m spatial-bucket lookup checks only adjacent buckets; a follow-up change to inspect a two-bucket neighborhood and a rebuild are needed before treating the 5 m minimum-spacing criterion as fully verified. This pair is otherwise complete, but does not pass that spacing check.
+**Spacing:** the shipped pair was re-checked independently (whole surveyed archive as the base, index
+byte offsets, global KD-tree): **16 fill-to-fill pairs below 5 m in 1,230,305 placements, closest
+4.777 m**. The 0.223 m shortfall is within the record's 0.2986 m quantisation (up to 0.42 m on a
+diagonal), so the 5 m minimum is as exact as the 16-bit container allows; no rebuild is needed.

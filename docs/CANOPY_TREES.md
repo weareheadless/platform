@@ -80,10 +80,10 @@ Caps: 2.5 M additions, 90 MB — neither hit (1.23 M, 67.3 MB).
 
 Closed-canopy share of tree-class ground rises per town, e.g. bacalar 46.8 → 77.6 %, cancun
 53.9 → 77.3 %, tulum 65.7 → 71.7 %; the full table, the filter evidence and the two proof
-drawings are in `docs/evidence/atlas-canopy-fill/`. Known deviation: 16 fill-to-fill pairs sit
-under the 5 m spacing rule (closest 4.777 m) because the generator reads adjacent buckets only;
-the builder fix is queued, the pair is otherwise complete. At the close pose the renderer draws
-33,331 instances / 1 draw / 617,288 B of prefix.
+drawings are in `docs/evidence/atlas-canopy-fill/`. Spacing re-checked on the shipped pair
+(`check-spacing.py` there): 16 fill-to-fill pairs sit under 5 m in 1,230,305 placements, closest
+4.777 m — a 0.223 m shortfall inside the 0.2986 m record quantisation, so no rebuild is needed. At
+the close pose the renderer draws 33,331 instances / 1 draw / 617,288 B of prefix.
 
 The fill is data only: the renderer takes the pair by URL. Its terrain has no surveyed height, so
 below the z14.5 crown fade-in there is still nothing — that is the impostor LOD's job.

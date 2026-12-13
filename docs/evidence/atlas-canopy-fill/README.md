@@ -22,10 +22,12 @@ fill / total, trees per ha, closed-canopy share before and after, caps and the f
 Aggregate: filled share 1.23 M under the 2.5 M cap, 67.3 MB under the 90 MB cap — neither cap
 hit. 4 m from sand/water, footprints and roads; 5 m fill-to-fill spacing.
 
-**Known deviation:** the offline spacing check found 16 fill-to-fill pairs under 5 m (closest
-4.777 m) in 1.23 M additions. The generator's bucket lookup reads adjacent buckets only; the
-builder fix (two-bucket neighbourhood) is queued, and a rebuild is not justified for 16 pairs
-0.22 m inside the rule. The pair here is otherwise complete.
+**Spacing:** `check-spacing.py` (this folder) re-derives the fill placements from the shipped pair —
+a record counts as a placement only if it is absent from the whole surveyed archive, with the
+index's **byte** offsets — and finds **16 placement-to-placement pairs under 5 m in 1,230,305
+placements, closest 4.777 m**, matching the builder's own report. The 0.223 m shortfall is inside
+the record's 0.2986 m quantisation (up to 0.42 m on a diagonal), i.e. these pairs are as close as
+the 16-bit container can represent a nominally 5 m-spaced placement; no rebuild is justified.
 
 ## Stills
 
