@@ -56,6 +56,15 @@ Use local fixtures first; authorized live proofs only on disposable sites.
   fail on the pre-fix logic (`expected [ 'pages/home' ] to deeply equal []`),
   `tsc --noEmit` 0, eslint 0, 8 new + 54 existing tests pass. The full suite's
   one failure (`content-job-real-clients`) is pre-existing.
+- **Workspace half of slice 5 — landed**, `756772c`, `033d9b3`. One resolver
+  (`lib/site-review.ts`) chooses the site's review; `latestPending` and
+  `latestProposalForSite` are site-scoped; the frame, the full-screen link and
+  the one toolbar press are built from that choice; approve, publish, release
+  and stage all re-check on the server and refuse a stale tab. Verified here:
+  `tsc` 0, 32 tests in the three touched suites, 48 in the wider set.
+- **Slice 2 design amended** — see the bullet in slice 2: hosted fronts build
+  from one platform-owned workflow, so a site repository holds source and a
+  lockfile and no workflow or token.
 - **Found, not fixed — menus write live.** `menu_set_items`/`menu_update` are
   in `WEBMASTER_TOOLS` but not in `DRAFT_TOOLS`, and the engine's
   `handleMenuSetItems` writes `MenuRepository.setItems` directly with no draft
@@ -201,12 +210,16 @@ process-group shutdown for both examples, not a provider condition.
   namespace, contract, byte hashes, assets and build provenance. Never allow
   artifacts to supply engine modules, Worker bindings, tenant IDs or scripts
   executed by the trusted deployer.
-- Add one versioned hosted repo `build.yml` using the existing dispatch
-  interface. Build a pinned SHA in a job with no deployment credentials.
-  A protected platform step validates the authenticated repo → site mapping,
-  approved tree and run artifact before upload. Reuse platform credentials
-  only there. No broad Cloudflare token, service key or production D1 in a
-  site repo, install hook or sandbox. Review the privilege boundary explicitly:
+- Build hosted fronts with **one workflow in the platform repository**, not a
+  copy in every site repository: `build.yml` dispatched with `{repo, sha}`, a
+  job that checks that repository out at that SHA with no deployment
+  credentials, and a protected publish step that validates the verified
+  repo → site mapping, the approved tree and the artifact before uploading.
+  A hosted site repository then carries source and a lockfile only, so there is
+  no workflow or token in it to drift; a connected site keeps its own
+  repository's workflow because its publisher (Wix, its own CI) is what builds
+  it. Reuse platform credentials only in that protected step. Review the
+  privilege boundary explicitly:
   composed front code can access `this.env` and Worker bindings. Keep platform
   code review controls for server changes; if untrusted arbitrary server code
   is required, stop for a real binding-isolation design before shipping it.
