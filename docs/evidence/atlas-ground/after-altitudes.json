@@ -1,0 +1,55 @@
+{
+ "base": "http://127.0.0.1:4348",
+ "tag": "after",
+ "when": "2026-12-13T07:28:00.816Z",
+ "query": "miniature=off",
+ "poses": [
+  {
+   "zoom": 9,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 9,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "file": "docs/evidence/atlas-ground/after-z9-entry.jpg"
+  },
+  {
+   "zoom": 10.5,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 10.5,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "file": "docs/evidence/atlas-ground/after-z10-5-entry.jpg"
+  },
+  {
+   "zoom": 11.5,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 11.5,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "file": "docs/evidence/atlas-ground/after-z11-5-entry.jpg"
+  }
+ ],
+ "errors": [
+  "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "idle": {
+  "pose": "13.2",
+  "seconds": 4,
+  "rendersPerSecond": 0
+ }
+}

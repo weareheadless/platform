@@ -1,0 +1,61 @@
+{
+ "query": "default page (miniature on)",
+ "poses": {
+  "01-close-day": {
+   "camera": null,
+   "register": {
+    "tx": 40.9,
+    "ty": 0.0,
+    "sx": 0.8658,
+    "sy": 1.0038,
+    "rot_deg": 0.0,
+    "score": 0.501,
+    "identity_score": 0.4595
+   },
+   "look": {
+    "L": 47.05,
+    "a": -1.79,
+    "b": 20.84
+   },
+   "sharp": {
+    "L": 52.53,
+    "a": -5.15,
+    "b": 15.7
+   },
+   "ref": {
+    "L": 43.68,
+    "a": -0.34,
+    "b": 23.69
+   },
+   "land_px": 1002646
+  },
+  "02-coast-day": {
+   "camera": null,
+   "register": {
+    "tx": -0.0,
+    "ty": -44.9,
+    "sx": 0.8503,
+    "sy": 0.9125,
+    "rot_deg": 0.0,
+    "score": 0.6217,
+    "identity_score": 0.5138
+   },
+   "look": {
+    "L": 38.54,
+    "a": -3.32,
+    "b": 19.8
+   },
+   "sharp": {
+    "L": 40.87,
+    "a": -6.34,
+    "b": 15.44
+   },
+   "ref": {
+    "L": 40.22,
+    "a": -6.67,
+    "b": 25.46
+   },
+   "land_px": 570486
+  }
+ }
+}

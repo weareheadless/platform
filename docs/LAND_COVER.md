@@ -22,10 +22,28 @@ Classes kept as colour: tree cover, shrubland, grassland, cropland, built-up, ba
 (sand), water, herbaceous wetland, mangroves. Snow and moss never occur in the corridor and
 fall back to tree.
 
-**Built-up is warm clay (`214, 176, 146`), not near-white.** It used to be `230, 223, 206`,
-which made every settlement a pale grey patch indistinguishable from sand at city scale — the
-user's "the bird view shows nothing". The class is the same; only its colour changed. With it,
-the town reads as a town from 12 km before a single roof is drawn.
+**The class colour is the ground's final colour (R6).** The style draws this archive at
+identity — the clock's `landcover` group is `max 1, min 0`, no contrast, no saturation — so a
+class hex is what that class measures on the frame. One uniform scale cannot do the job: it can
+take the jungle down or keep the town pale, never both (built-up and tree cover are within one
+L\* of each other in ESA's own colours). So the palette lives here and nowhere else.
+
+| class | hex | sRGB | CIELAB |
+|---|---|---|---|
+| tree cover | `#464c2c` | 70, 76, 44 | L\* 31.0, a\* -8.5, b\* 18.2 |
+| shrubland | `#55573b` | 85, 87, 59 | L\* 36.1, a\* -6.0, b\* 16.1 |
+| grassland | `#656344` | 101, 99, 68 | L\* 41.4, a\* -4.6, b\* 17.9 |
+| cropland | `#716d4c` | 113, 109, 76 | L\* 45.6, a\* -4.1, b\* 19.0 |
+| built-up | `#d0c5b6` | 208, 197, 182 | L\* 80.0, a\* 1.3, b\* 8.9 |
+| bare / sparse | `#dbcfba` | 219, 207, 186 | L\* 83.6, a\* 0.7, b\* 11.9 |
+| herbaceous wetland | `#585c44` | 88, 92, 68 | L\* 38.1, a\* -6.2, b\* 13.3 |
+| mangroves | `#4c503a` | 76, 80, 58 | L\* 33.1, a\* -6.0, b\* 12.5 |
+| water | `#8ecbd0` | 142, 203, 208 | the vector water layer's colour |
+
+Tree cover is deep olive jungle — not mint, not black — and built-up is warm pale sand, the
+reference's town fabric: lighter than every vegetation class, cooler than bare so a town cannot
+read as a beach, and far from the clay it was before R6 (which read as a rust-red patch at the
+coast pose). The classes stay ordered by lightness, so the mosaic still reads as land.
 
 Water is painted rather than left transparent, in the same colour as the vector water layer:
 WorldCover fills lagoons and cenotes OSM has not mapped, so a lagoon is water whether or not
@@ -46,10 +64,12 @@ Above z13 the raster is overzoomed (z16 is 8×), which reads as a soft ground un
 roads and pins — deliberately, because the alternative is a 40 MB archive of ground nobody
 looks at directly.
 
-The style reads the archive through **two sources**. `landcover-coarse` (z9-z10) is drawn at
-every zoom under the fine one, so the first frame has ground within a couple of requests
-instead of waiting for the forty a z12 screen needs; `landcover` (z11-z13) fades in over it
-from 11.6 and is the ground from 12.35 up. Same file, same classes, two levels of detail.
+The style reads the archive through **two sources**. `landcover-coarse` (z9) is drawn at every
+zoom under the fine one, so the first frame has ground within a couple of requests instead of
+waiting for the forty a z12 screen needs; `landcover` (z13) takes over from 13.4 and is the
+ground from 14.2 up. Same file, same classes, two levels of detail. At the coast pose (z13.2)
+the coarse z9 tile is what paints, overzoomed 18× — that flatness is why its ground texture is
+6.5 L\* sd against the reference's 10.6 (`docs/evidence/atlas-ground/README.md`).
 
 ## Rebuild
 
@@ -65,8 +85,13 @@ node /home/admin/hp-atlas-living/front/scripts/atlas-map/manifest.mjs --write --
 hash: the whole set is uploaded under the new hash and the front that names it is released
 after. A page must never mix an old style with a new ground.
 
-The set shipped with this layer is `a07d87a4219a` (built-up recoloured; the coarse/fine split
-is a style change, not an archive change).
+The set shipped with this layer is `857163f0c0d1` (R6: the class colours above, built-up pale
+sand, tree cover deep olive — 9.62 MB, the same 4,608 tiles). The R4+R5 set was `14cb526d9801`
+(built-up warm clay; one scale in the clock) and the earlier one `a07d87a4219a`.
+
+The clock no longer scales this archive: `landcover` in `clock.mjs` is the identity map
+(`max 1, min 0, contrast 0, saturation 0`), and the vector greens that sit over the raster fade
+out above z12.9, so from the area view up the ground is exactly the classes above.
 
 ## Not covered
 

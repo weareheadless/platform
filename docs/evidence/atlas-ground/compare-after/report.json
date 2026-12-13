@@ -1,0 +1,1309 @@
+{
+ "generated": "2026-12-13T07:17:28.964Z",
+ "base": "http://127.0.0.1:4348",
+ "query": "miniature=off",
+ "tolerances": {
+  "V1_whole_dE": 10.0,
+  "V1_mask_dE": 12.0,
+  "V2_dL": 5.0,
+  "V2_db": 4.0,
+  "V2_da": 3.0,
+  "V3_ratio_rel": 0.25,
+  "V3_flat_min": 0.9,
+  "V3_flat_pitch": 30,
+  "V4_rel": 0.3,
+  "V4_dark_L": 12.0,
+  "V5_green_pts": 8.0,
+  "V5_texture_rel": 0.25,
+  "V6_abs_max": 3.0,
+  "V6_over_ref_pts": 2.0,
+  "V7_hue_deg": 6.0,
+  "V7_shallow_min": 6.0,
+  "V7_shallow_max": 15.0,
+  "V7_glitter_min_pct": 0.3,
+  "V10_lit_lo": 0.5,
+  "V10_lit_hi": 1.5,
+  "V10_dots_min": 0.7
+ },
+ "params": {
+  "kmeans_k": 8,
+  "kmeans_sample": 120000,
+  "kmeans_seed": 7,
+  "band_top": 0.15,
+  "band_bottom": 0.15,
+  "band_mid": 0.15,
+  "median_window_px": 31,
+  "texture_window_px": 9,
+  "green_hue": [
+   75,
+   150
+  ],
+  "green_C": 12,
+  "grey_ab": 4,
+  "grey_L": [
+   55,
+   85
+  ],
+  "shore_px": [
+   0,
+   12
+  ],
+  "offshore_px": [
+   190,
+   210
+  ],
+  "glitter_L": 90,
+  "lit_L": 60,
+  "lit_hue": [
+   40,
+   90
+  ],
+  "dot_radius_px": 12,
+  "lamp_C": 20,
+  "lamp_peak_L": 15,
+  "lamp_peak_window_px": 15,
+  "mask_erode_px": 2,
+  "reg_scale": [
+   0.85,
+   1.18
+  ],
+  "reg_shift_px": 120,
+  "reg_rot_deg": 3,
+  "reg_work_scale": 0.25,
+  "lens_downscale": 4,
+  "lens_floor": 0.02
+ },
+ "cover_diff": 128,
+ "poses": [
+  {
+   "pose": "01-close-day",
+   "size": [
+    1440,
+    833
+   ],
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "time": "12:30",
+   "card_box": null,
+   "registration": {
+    "params": {
+     "tx": 40.9,
+     "ty": 0.0,
+     "sx": 0.8658,
+     "sy": 1.0038,
+     "rot_deg": 0.0,
+     "score": 0.501,
+     "identity_score": 0.4595
+    },
+    "overlap_before": {
+     "sea_iou": 0.777,
+     "boundary_ncc": 0.172
+    },
+    "overlap_after": {
+     "sea_iou": 0.832,
+     "boundary_ncc": 0.174
+    }
+   },
+   "metrics": {
+    "V1.whole": {
+     "app": 11.01,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 10.0",
+     "verdict": "FAIL",
+     "detail": {
+      "mean_dE": 11.009851455688477,
+      "share_weighted_dE": 11.032857360333205,
+      "app": [
+       [
+        31.0,
+        -10.5,
+        15.3,
+        0.243
+       ],
+       [
+        43.0,
+        -8.7,
+        15.4,
+        0.171
+       ],
+       [
+        74.3,
+        0.3,
+        11.2,
+        0.162
+       ],
+       [
+        62.9,
+        0.5,
+        17.7,
+        0.121
+       ],
+       [
+        71.5,
+        -28.2,
+        -10.4,
+        0.119
+       ],
+       [
+        88.7,
+        -0.2,
+        9.3,
+        0.098
+       ],
+       [
+        57.6,
+        -20.9,
+        25.8,
+        0.05
+       ],
+       [
+        45.6,
+        16.4,
+        28.0,
+        0.036
+       ]
+      ],
+      "ref": [
+       [
+        19.2,
+        -6.5,
+        15.4,
+        0.157
+       ],
+       [
+        32.1,
+        -7.4,
+        27.1,
+        0.151
+       ],
+       [
+        61.4,
+        6.8,
+        26.4,
+        0.141
+       ],
+       [
+        66.9,
+        -19.5,
+        -12.1,
+        0.128
+       ],
+       [
+        47.6,
+        -5.7,
+        37.3,
+        0.127
+       ],
+       [
+        82.0,
+        1.9,
+        9.1,
+        0.112
+       ],
+       [
+        45.2,
+        2.4,
+        15.9,
+        0.106
+       ],
+       [
+        36.3,
+        15.6,
+        30.7,
+        0.076
+       ]
+      ]
+     }
+    },
+    "V1.buildings": {
+     "app": 16.32,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 12.0",
+     "verdict": "FAIL",
+     "detail": {
+      "mean_dE": 16.31529998779297,
+      "share_weighted_dE": 16.829523606212934,
+      "app": [
+       [
+        71.8,
+        0.7,
+        12.8,
+        0.228
+       ],
+       [
+        68.3,
+        1.8,
+        19.7,
+        0.192
+       ],
+       [
+        79.8,
+        0.9,
+        13.7,
+        0.144
+       ],
+       [
+        45.3,
+        16.9,
+        28.3,
+        0.13
+       ],
+       [
+        60.2,
+        3.9,
+        22.0,
+        0.126
+       ],
+       [
+        90.3,
+        1.1,
+        11.6,
+        0.11
+       ],
+       [
+        72.5,
+        0.0,
+        -1.8,
+        0.06
+       ],
+       [
+        40.7,
+        -11.8,
+        14.7,
+        0.009
+       ]
+      ],
+      "ref": [
+       [
+        52.5,
+        9.7,
+        29.0,
+        0.17
+       ],
+       [
+        65.5,
+        6.6,
+        23.7,
+        0.151
+       ],
+       [
+        21.9,
+        -5.1,
+        18.9,
+        0.144
+       ],
+       [
+        82.5,
+        3.4,
+        11.7,
+        0.136
+       ],
+       [
+        38.2,
+        4.8,
+        19.4,
+        0.113
+       ],
+       [
+        41.9,
+        -6.5,
+        35.2,
+        0.111
+       ],
+       [
+        33.0,
+        19.5,
+        32.7,
+        0.102
+       ],
+       [
+        55.8,
+        2.7,
+        7.9,
+        0.074
+       ]
+      ]
+     }
+    },
+    "V1.ground": {
+     "app": 11.16,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 12.0",
+     "verdict": "PASS",
+     "detail": {
+      "mean_dE": 11.159765243530273,
+      "share_weighted_dE": 10.804496807274221,
+      "app": [
+       [
+        30.1,
+        -8.1,
+        16.7,
+        0.234
+       ],
+       [
+        38.6,
+        -7.1,
+        15.4,
+        0.204
+       ],
+       [
+        30.4,
+        -14.5,
+        13.1,
+        0.16
+       ],
+       [
+        48.3,
+        -6.2,
+        13.9,
+        0.1
+       ],
+       [
+        44.7,
+        -17.3,
+        19.4,
+        0.092
+       ],
+       [
+        79.2,
+        -0.1,
+        10.9,
+        0.089
+       ],
+       [
+        63.2,
+        -3.6,
+        11.4,
+        0.063
+       ],
+       [
+        60.5,
+        -21.8,
+        27.3,
+        0.058
+       ]
+      ],
+      "ref": [
+       [
+        26.8,
+        -7.5,
+        21.5,
+        0.191
+       ],
+       [
+        37.2,
+        -7.7,
+        31.5,
+        0.171
+       ],
+       [
+        16.4,
+        -7.4,
+        13.3,
+        0.156
+       ],
+       [
+        49.7,
+        -5.7,
+        38.8,
+        0.134
+       ],
+       [
+        60.5,
+        5.0,
+        28.2,
+        0.115
+       ],
+       [
+        45.2,
+        0.5,
+        16.6,
+        0.114
+       ],
+       [
+        78.7,
+        2.4,
+        11.9,
+        0.063
+       ],
+       [
+        35.9,
+        13.4,
+        28.9,
+        0.056
+       ]
+      ]
+     }
+    },
+    "V1.sea": {
+     "app": 11.05,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 12.0",
+     "verdict": "PASS",
+     "detail": {
+      "mean_dE": 11.048357009887695,
+      "share_weighted_dE": 9.371761112764478,
+      "app": [
+       [
+        71.3,
+        -28.6,
+        -10.8,
+        0.441
+       ],
+       [
+        68.6,
+        -28.9,
+        -11.0,
+        0.263
+       ],
+       [
+        74.0,
+        -28.1,
+        -10.3,
+        0.21
+       ],
+       [
+        88.0,
+        -8.9,
+        1.7,
+        0.03
+       ],
+       [
+        83.5,
+        -15.0,
+        -2.2,
+        0.023
+       ],
+       [
+        78.2,
+        -21.0,
+        -5.2,
+        0.022
+       ],
+       [
+        71.4,
+        -0.2,
+        14.9,
+        0.008
+       ],
+       [
+        50.3,
+        10.9,
+        23.4,
+        0.003
+       ]
+      ],
+      "ref": [
+       [
+        65.5,
+        -17.7,
+        -12.0,
+        0.225
+       ],
+       [
+        61.3,
+        -20.9,
+        -16.1,
+        0.211
+       ],
+       [
+        63.8,
+        -26.4,
+        -16.6,
+        0.161
+       ],
+       [
+        69.1,
+        -12.2,
+        -8.3,
+        0.134
+       ],
+       [
+        70.5,
+        -30.1,
+        -13.0,
+        0.102
+       ],
+       [
+        74.0,
+        -7.7,
+        -4.3,
+        0.089
+       ],
+       [
+        74.3,
+        -23.1,
+        -8.4,
+        0.051
+       ],
+       [
+        86.0,
+        -5.4,
+        2.6,
+        0.027
+       ]
+      ]
+     }
+    },
+    "V2.L": {
+     "app": 52.55,
+     "ref": 43.68,
+     "delta": 8.87,
+     "tol": "|dL*| <= 5.0",
+     "verdict": "FAIL"
+    },
+    "V2.a": {
+     "app": -5.15,
+     "ref": -0.34,
+     "delta": -4.81,
+     "tol": "|da*| <= 3.0",
+     "verdict": "FAIL"
+    },
+    "V2.b": {
+     "app": 15.71,
+     "ref": 23.69,
+     "delta": -7.99,
+     "tol": "|db*| <= 4.0",
+     "verdict": "FAIL"
+    },
+    "V3.top_over_mid": {
+     "app": 0.162,
+     "ref": 0.0081,
+     "tol": "ref below noise floor 0.02: app <= 0.02 (1/4 res)",
+     "verdict": "FAIL",
+     "redefined": "reference band is textureless; +-25% of a value inside the resampling noise is not measurable"
+    },
+    "V3.bottom_over_mid": {
+     "app": 0.5542,
+     "ref": 0.1626,
+     "rel": 2.408,
+     "tol": "within +-25% of ref (1/4 res)",
+     "verdict": "FAIL",
+     "redefined": "measured at 1/4 resolution (full-res ratio is resampling noise)"
+    },
+    "V4.shadow_share": {
+     "app": 10.37,
+     "ref": 11.86,
+     "rel": -0.125,
+     "tol": "within +-30% of ref (% land px > 12 L* under local median)",
+     "verdict": "PASS"
+    },
+    "V5.green_share": {
+     "app": 79.29,
+     "ref": 64.42,
+     "delta": 14.87,
+     "tol": "within +-8 points",
+     "verdict": "FAIL"
+    },
+    "V5.ground_texture": {
+     "app": 8.31,
+     "ref": 7.71,
+     "rel": 0.078,
+     "tol": "within +-25% of ref (mean 9px local L* sd, ground)",
+     "verdict": "PASS"
+    },
+    "V6.grey_share": {
+     "app": 2.05,
+     "ref": 0.59,
+     "tol": "<= 3% and <= ref + 2 points",
+     "verdict": "PASS"
+    },
+    "V7.sea_hue": {
+     "app": 198.6,
+     "ref": 211.3,
+     "delta": -12.7,
+     "tol": "within +-6 deg",
+     "verdict": "FAIL"
+    }
+   },
+   "info": {
+    "mask_px": {
+     "land": 1002646,
+     "sea": 144824,
+     "buildings": 256277,
+     "ground": 586568,
+     "roads": 25654,
+     "primary": 7858
+    },
+    "road_share_of_land_pct": 2.56,
+    "V3_bands_app": {
+     "top": 793.7862,
+     "mid": 4900.0773,
+     "bottom": 2715.6146,
+     "top_over_mid": 0.162,
+     "bottom_over_mid": 0.5542
+    },
+    "V3_bands_ref": {
+     "top": 58.7057,
+     "mid": 7256.5614,
+     "bottom": 1180.19,
+     "top_over_mid": 0.0081,
+     "bottom_over_mid": 0.1626
+    },
+    "V3_full_res_plan_form": {
+     "app": {
+      "top_over_mid": 0.1406,
+      "bottom_over_mid": 0.484
+     },
+     "ref": {
+      "top_over_mid": 0.0014,
+      "bottom_over_mid": 0.0085
+     }
+    },
+    "V3_land_only_app": {
+     "top_over_mid": 0.8092,
+     "bottom_over_mid": 0.5542
+    },
+    "V3_land_only_ref": {
+     "top_over_mid": 0.2487,
+     "bottom_over_mid": 0.1626
+    },
+    "V6_grey_within_road_mask_app": 0.05,
+    "V6_grey_within_road_mask_ref": 0.4,
+    "V7_sun": {
+     "azimuth": 175.4,
+     "elevation": 46.6,
+     "screen_side": "right"
+    },
+    "V7_ref_own_sea_mask": {
+     "hue": 211.812,
+     "sea_px": 138156,
+     "shore_px_count": 34467,
+     "offshore_px_count": 0,
+     "shallow_dL": null,
+     "glitter_pct": 0.0
+    },
+    "V7_app": {
+     "hue": 198.614,
+     "sea_px": 144824,
+     "shore_px_count": 11318,
+     "offshore_px_count": 0,
+     "shallow_dL": null,
+     "glitter_pct": 0.16
+    },
+    "V7_ref": {
+     "hue": 211.273,
+     "sea_px": 144824,
+     "shore_px_count": 11318,
+     "offshore_px_count": 0,
+     "shallow_dL": null,
+     "glitter_pct": 0.0
+    }
+   }
+  },
+  {
+   "pose": "02-coast-day",
+   "size": [
+    1440,
+    833
+   ],
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "time": "12:30",
+   "card_box": null,
+   "registration": {
+    "params": {
+     "tx": -0.0,
+     "ty": -44.9,
+     "sx": 0.8503,
+     "sy": 0.9125,
+     "rot_deg": 0.0,
+     "score": 0.6217,
+     "identity_score": 0.5138
+    },
+    "overlap_before": {
+     "sea_iou": 0.752,
+     "boundary_ncc": 0.289
+    },
+    "overlap_after": {
+     "sea_iou": 0.916,
+     "boundary_ncc": 0.338
+    }
+   },
+   "metrics": {
+    "V1.whole": {
+     "app": 8.45,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 10.0",
+     "verdict": "PASS",
+     "detail": {
+      "mean_dE": 8.452557563781738,
+      "share_weighted_dE": 6.25760495540897,
+      "app": [
+       [
+        67.7,
+        -30.3,
+        -14.7,
+        0.26
+       ],
+       [
+        71.3,
+        -30.5,
+        -12.8,
+        0.253
+       ],
+       [
+        28.3,
+        -7.7,
+        16.5,
+        0.165
+       ],
+       [
+        32.8,
+        -8.7,
+        18.9,
+        0.145
+       ],
+       [
+        68.6,
+        -2.5,
+        11.3,
+        0.052
+       ],
+       [
+        38.3,
+        -6.9,
+        13.4,
+        0.048
+       ],
+       [
+        80.2,
+        -0.2,
+        9.0,
+        0.044
+       ],
+       [
+        53.8,
+        -6.0,
+        11.7,
+        0.033
+       ]
+      ],
+      "ref": [
+       [
+        76.7,
+        -23.2,
+        -10.2,
+        0.285
+       ],
+       [
+        68.6,
+        -30.1,
+        -11.9,
+        0.185
+       ],
+       [
+        17.8,
+        -10.7,
+        12.7,
+        0.127
+       ],
+       [
+        30.5,
+        -9.8,
+        23.6,
+        0.121
+       ],
+       [
+        45.1,
+        -4.6,
+        32.5,
+        0.108
+       ],
+       [
+        70.4,
+        3.4,
+        27.0,
+        0.066
+       ],
+       [
+        60.7,
+        -7.2,
+        44.6,
+        0.056
+       ],
+       [
+        84.6,
+        -6.5,
+        3.2,
+        0.052
+       ]
+      ]
+     }
+    },
+    "V1.ground": {
+     "app": 10.22,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 12.0",
+     "verdict": "PASS",
+     "detail": {
+      "mean_dE": 10.224285125732422,
+      "share_weighted_dE": 8.204589493741592,
+      "app": [
+       [
+        30.2,
+        -8.3,
+        17.9,
+        0.334
+       ],
+       [
+        33.9,
+        -8.9,
+        19.3,
+        0.202
+       ],
+       [
+        26.7,
+        -7.4,
+        15.9,
+        0.172
+       ],
+       [
+        34.5,
+        -6.4,
+        13.1,
+        0.097
+       ],
+       [
+        68.4,
+        -2.4,
+        12.0,
+        0.059
+       ],
+       [
+        45.2,
+        -6.8,
+        12.8,
+        0.049
+       ],
+       [
+        77.6,
+        0.2,
+        10.4,
+        0.044
+       ],
+       [
+        57.5,
+        -5.0,
+        11.8,
+        0.043
+       ]
+      ],
+      "ref": [
+       [
+        25.7,
+        -10.8,
+        19.3,
+        0.229
+       ],
+       [
+        15.9,
+        -10.7,
+        11.0,
+        0.215
+       ],
+       [
+        35.6,
+        -10.1,
+        29.1,
+        0.169
+       ],
+       [
+        48.7,
+        -8.9,
+        39.0,
+        0.13
+       ],
+       [
+        62.6,
+        4.1,
+        31.8,
+        0.075
+       ],
+       [
+        46.0,
+        0.5,
+        24.6,
+        0.07
+       ],
+       [
+        65.8,
+        -9.3,
+        46.7,
+        0.063
+       ],
+       [
+        80.3,
+        1.8,
+        21.6,
+        0.049
+       ]
+      ]
+     }
+    },
+    "V1.sea": {
+     "app": 8.78,
+     "ref": 0,
+     "tol": "mean matched dE2000 <= 12.0",
+     "verdict": "PASS",
+     "detail": {
+      "mean_dE": 8.77733325958252,
+      "share_weighted_dE": 7.811643452040851,
+      "app": [
+       [
+        69.1,
+        -31.0,
+        -15.0,
+        0.192
+       ],
+       [
+        67.1,
+        -30.2,
+        -15.1,
+        0.172
+       ],
+       [
+        71.1,
+        -29.8,
+        -11.9,
+        0.149
+       ],
+       [
+        70.0,
+        -30.4,
+        -13.6,
+        0.127
+       ],
+       [
+        71.8,
+        -31.8,
+        -14.3,
+        0.116
+       ],
+       [
+        68.3,
+        -29.8,
+        -12.4,
+        0.103
+       ],
+       [
+        73.8,
+        -30.0,
+        -11.6,
+        0.076
+       ],
+       [
+        64.8,
+        -29.4,
+        -15.5,
+        0.065
+       ]
+      ],
+      "ref": [
+       [
+        77.1,
+        -23.7,
+        -10.9,
+        0.31
+       ],
+       [
+        73.5,
+        -28.4,
+        -13.4,
+        0.254
+       ],
+       [
+        76.8,
+        -17.2,
+        -7.9,
+        0.112
+       ],
+       [
+        62.5,
+        -28.6,
+        -13.6,
+        0.1
+       ],
+       [
+        68.5,
+        -32.5,
+        -8.7,
+        0.1
+       ],
+       [
+        80.9,
+        -10.4,
+        -1.3,
+        0.058
+       ],
+       [
+        75.9,
+        -29.7,
+        -1.4,
+        0.041
+       ],
+       [
+        88.6,
+        -3.3,
+        6.1,
+        0.026
+       ]
+      ]
+     }
+    },
+    "V2.L": {
+     "app": 40.92,
+     "ref": 40.22,
+     "delta": 0.7,
+     "tol": "|dL*| <= 5.0",
+     "verdict": "PASS"
+    },
+    "V2.a": {
+     "app": -6.57,
+     "ref": -6.67,
+     "delta": 0.1,
+     "tol": "|da*| <= 3.0",
+     "verdict": "PASS"
+    },
+    "V2.b": {
+     "app": 15.39,
+     "ref": 25.46,
+     "delta": -10.07,
+     "tol": "|db*| <= 4.0",
+     "verdict": "FAIL"
+    },
+    "V3.top_over_mid": {
+     "app": 0.0131,
+     "ref": 0.0011,
+     "tol": "ref below noise floor 0.02: app <= 0.02 (1/4 res)",
+     "verdict": "PASS",
+     "redefined": "reference band is textureless; +-25% of a value inside the resampling noise is not measurable"
+    },
+    "V3.bottom_over_mid": {
+     "app": 2.213,
+     "ref": 1.0159,
+     "rel": 1.178,
+     "tol": "within +-25% of ref (1/4 res)",
+     "verdict": "FAIL",
+     "redefined": "measured at 1/4 resolution (full-res ratio is resampling noise)"
+    },
+    "V5.green_share": {
+     "app": 84.22,
+     "ref": 93.46,
+     "delta": -9.24,
+     "tol": "within +-8 points",
+     "verdict": "FAIL"
+    },
+    "V5.ground_texture": {
+     "app": 6.42,
+     "ref": 10.56,
+     "rel": -0.392,
+     "tol": "within +-25% of ref (mean 9px local L* sd, ground)",
+     "verdict": "FAIL"
+    },
+    "V6.grey_share": {
+     "app": 0.71,
+     "ref": 0.0,
+     "tol": "<= 3% and <= ref + 2 points",
+     "verdict": "PASS"
+    },
+    "V7.sea_hue": {
+     "app": 204.4,
+     "ref": 200.7,
+     "delta": 3.7,
+     "tol": "within +-6 deg",
+     "verdict": "PASS"
+    },
+    "V7.shallow_band_dL": {
+     "app": -0.28,
+     "ref": 7.61,
+     "tol": "6..15 L* (shore 0-12px vs 190-210px offshore)",
+     "verdict": "FAIL"
+    },
+    "V7.glitter_pct": {
+     "app": 0.001,
+     "ref": 1.099,
+     "tol": ">= 0.3% of sun-side sea px above L* 90",
+     "verdict": "FAIL"
+    }
+   },
+   "info": {
+    "mask_px": {
+     "land": 570486,
+     "sea": 607794,
+     "buildings": 98,
+     "ground": 481386,
+     "roads": 59670,
+     "primary": 13722
+    },
+    "road_share_of_land_pct": 10.46,
+    "V3_bands_app": {
+     "top": 11.7523,
+     "mid": 895.785,
+     "bottom": 1982.3655,
+     "top_over_mid": 0.0131,
+     "bottom_over_mid": 2.213
+    },
+    "V3_bands_ref": {
+     "top": 3.528,
+     "mid": 3327.4134,
+     "bottom": 3380.3779,
+     "top_over_mid": 0.0011,
+     "bottom_over_mid": 1.0159
+    },
+    "V3_full_res_plan_form": {
+     "app": {
+      "top_over_mid": 0.3609,
+      "bottom_over_mid": 2.5401
+     },
+     "ref": {
+      "top_over_mid": 0.0012,
+      "bottom_over_mid": 0.0842
+     }
+    },
+    "V3_land_only_app": {
+     "top_over_mid": null,
+     "bottom_over_mid": 1.4329
+    },
+    "V3_land_only_ref": {
+     "top_over_mid": null,
+     "bottom_over_mid": 0.4308
+    },
+    "V6_grey_within_road_mask_app": 0.01,
+    "V6_grey_within_road_mask_ref": 0.0,
+    "V7_sun": {
+     "azimuth": 175.4,
+     "elevation": 46.7,
+     "screen_side": "right"
+    },
+    "V7_ref_own_sea_mask": {
+     "hue": 202.923,
+     "sea_px": 572454,
+     "shore_px_count": 74981,
+     "offshore_px_count": 25025,
+     "shallow_dL": -0.173,
+     "glitter_pct": 0.038
+    },
+    "V7_app": {
+     "hue": 204.376,
+     "sea_px": 607794,
+     "shore_px_count": 10889,
+     "offshore_px_count": 29560,
+     "shallow_dL": -0.281,
+     "glitter_pct": 0.001
+    },
+    "V7_ref": {
+     "hue": 200.676,
+     "sea_px": 607794,
+     "shore_px_count": 10889,
+     "offshore_px_count": 29560,
+     "shallow_dL": 7.608,
+     "glitter_pct": 1.099
+    }
+   }
+  }
+ ],
+ "motion": {},
+ "not_yet": {
+  "V8.reveal": "NOT-YET: no lantern, photo card or beacon exists (R7). Needs the R7 hooks (hero lit, lantern, card rect, card shown-at time) to wire the scroll/click/deep-link/phone checks.",
+  "V11.cost": "NOT-YET: per-round deltas (draws, frame ms, cold bytes, opening flight) against this R0; use measure-atlas-cold.mjs / measure-fps.mjs, to be folded in when R1 reports its deltas."
+ },
+ "functional": {
+  "motion": {},
+  "retries": [],
+  "reveal_pick": {
+   "slug": "itza-selva-2",
+   "id": 60,
+   "d": 43,
+   "x": 724,
+   "y": 563,
+   "how": "feature-state"
+  },
+  "layer_groups": {
+   "ground": [
+    "earth",
+    "landcover-coarse",
+    "landcover",
+    "water",
+    "atlas-sea"
+   ],
+   "sea": [
+    "water",
+    "atlas-sea"
+   ],
+   "buildings": [
+    "buildings-flat",
+    "buildings-wall",
+    "buildings-bevel",
+    "buildings",
+    "roof-rim",
+    "roof-step",
+    "roof-ridge",
+    "roof-gear",
+    "roof-openings",
+    "roofmesh"
+   ],
+   "roads": [
+    "road-casing-service",
+    "road-casing-minor",
+    "road-casing-major",
+    "roads-service",
+    "roads-minor",
+    "roads-major",
+    "road-walk-edge",
+    "road-walk",
+    "road-casing-path",
+    "roads-path",
+    "roads-cycleway",
+    "roads-track",
+    "road-casing-service--merged",
+    "road-casing-minor--merged",
+    "road-casing-major--merged",
+    "roads-service--merged",
+    "roads-minor--merged",
+    "roads-major--merged",
+    "road-walk-edge--merged",
+    "road-walk--merged",
+    "road-casing-path--merged",
+    "roads-path--merged",
+    "roads-cycleway--merged",
+    "roads-track--merged"
+   ],
+   "primary": [
+    "road-casing-major",
+    "roads-major",
+    "road-casing-major--merged",
+    "roads-major--merged"
+   ],
+   "custom": [
+    "atlas-sea",
+    "atlas-trees",
+    "atlas-shadows",
+    "roofmesh"
+   ]
+  },
+  "console_errors": [
+   "12:30 console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "capture_seconds": 508,
+  "step_seconds": {
+   "01+04": 439,
+   "02": 69,
+   "03": null
+  }
+ }
+}

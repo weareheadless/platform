@@ -239,20 +239,17 @@ const SUNNY_DAY = {
 	bg: "#e7efea",
 	earth: "#f4ecdd",
 	land: "#a9c69b",
-	// R4: the classified ground, re-keyed. The archive paints ESA WorldCover's tree class as
-	// (155,186,133), a pale sage (L* 72): read raw it is the mint wash the reference does not
-	// have. This engine's raster brightness is a scale, not a level (`out = in * (max - min) +
-	// min`, measured on the frame this round started from), so `max` is the one knob that can
-	// take the class down and saturation is what puts the chroma back.
-	//
-	// Measured on the archive's own class colours with these values: tree (155,186,133) -> L* 28,
-	// hue 130, C* 19 (deep jungle, against the reference's canopy at L* 20, C* 19); built-up
-	// (214,176,146) -> a muted warm clay; bare (240,226,196) -> olive, which is why the beach is
-	// drawn by its own `beach` layer and the surf line, not by this class. `region` is the same
-	// group at the z9 entry, where the shipped frame keeps the archive's own class colours; the
-	// style interpolates region -> these values over z12.2-12.9.
-	landcover: { opacity: 1, min: 0.0, max: 0.44, contrast: 0.08, saturation: 0.36, region: { opacity: 1, min: 0.0, max: 1.0, contrast: 0.0, saturation: 0.0 } },
-	vegetation: { dark: "#7f9c72", mid: "#a9c69b", park: "#c2d5a5", opacity: 0.55 },
+	// R6: the classified ground, at identity. The archive now carries the reference's ground
+	// colours itself — deep olive tree cover, pale warm built-up, sand bare (see
+	// `docs/LAND_COVER.md`), because one scale can keep the town pale or the jungle dark, never
+	// both. So this group is the identity map: a class hex is its colour on the frame, and the
+	// z9 region entry (the reviewed first frame) is the same material as the area view, so the
+	// descent no longer re-keys anything.
+	landcover: { opacity: 1, min: 0.0, max: 1.0, contrast: 0.0, saturation: 0.0 },
+	// A wash of OSM's landuse polygons over the classification, keyed to the archive's own tree
+	// class: it must not be a pale green patch on dark olive ground. Three close shades of the
+	// same material, so a polygon edge still reads as a change of canopy, not as a tint.
+	vegetation: { dark: "#3c4226", mid: "#474d2c", park: "#525a36", opacity: 0.45 },
 	// The tree-only mottle (`canopy-grain.pmtiles`, RGB 18,49,59 at alpha 0.30). Its paint used
 	// to stretch the ink to (38,153,190) — a bright cyan wash on the canopy. Identity levels and
 	// the archive's own dark ink make it what it is: shade between the crowns.

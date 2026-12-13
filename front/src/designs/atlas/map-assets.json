@@ -1,6 +1,6 @@
 {
 	"base": "/atlas-map/",
-	"hash": "14cb526d9801",
+	"hash": "857163f0c0d1",
 	"files": {
 		"maplibre-atlas.js": {
 			"size": 1067111,
@@ -23,8 +23,8 @@
 			"contentType": "application/octet-stream"
 		},
 		"landcover.pmtiles": {
-			"size": 10079177,
-			"sha256": "e76d658b7b2bce3df402ea0dcb99516945863894ea1e625adb9f64a5d407e81d",
+			"size": 10086822,
+			"sha256": "4e3e1e8edf9d3d2d1ee32965f92a215987ed56937f76b2b1785dc088b2467e23",
 			"contentType": "application/octet-stream"
 		},
 		"roads.pmtiles": {

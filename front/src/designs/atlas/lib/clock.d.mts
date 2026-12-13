@@ -20,9 +20,6 @@ export interface ClockPalette {
 		max: number;
 		contrast: number;
 		saturation: number;
-		/** The same group at the z9 region entry, where the shipped frame keeps the archive's own
-		 *  class colours (R4). Absent on the hours that are not re-keyed. */
-		region?: { opacity: number; min: number; max: number; contrast: number; saturation: number };
 	};
 	vegetation: { dark: string; mid: string; park: string; opacity: number };
 	canopy: { opacity: number; min: number; max: number; contrast: number };

@@ -182,20 +182,16 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	// Ground: the classified raster is kept but graded to the hour's slate/ink. At night it is
 	// held back rather than switched off, so the base still has detail under the roads.
 	//
-	// R4: where the ground is the subject (z12.5 up) the day key re-keys the class colours; the
-	// z9 region entry is a shipped, reviewed frame and keeps the archive's own wash, so each
-	// value is interpolated from the key's `region` sample to its re-keyed one over the descent
-	// into the area view. The keys that carry no `region` are painted exactly as before.
+	// R6: the archive carries the ground's own colours (`docs/LAND_COVER.md`), so the day key is
+	// the identity map here — the same class colour at the z9 entry, on the descent and at the
+	// area view. No zoom interpolation: a class is one material at every distance.
 	const lc = clock.landcover;
-	const region = lc.region;
-	const scoped = (value: any, atRegion: any) =>
-		region && atRegion !== undefined ? ["interpolate", ["linear"], ["zoom"], 12.2, atRegion, 12.9, value] : value;
 	for (const id of ["landcover-coarse", "landcover"]) {
-		set(id, "raster-opacity", scoped(lc.opacity, region?.opacity));
-		set(id, "raster-brightness-min", scoped(lc.min, region?.min));
-		set(id, "raster-brightness-max", scoped(lc.max, region?.max));
-		set(id, "raster-contrast", scoped(lc.contrast, region?.contrast));
-		set(id, "raster-saturation", scoped(lc.saturation, region?.saturation));
+		set(id, "raster-opacity", lc.opacity);
+		set(id, "raster-brightness-min", lc.min);
+		set(id, "raster-brightness-max", lc.max);
+		set(id, "raster-contrast", lc.contrast);
+		set(id, "raster-saturation", lc.saturation);
 	}
 	// The landscape's canopy images are daylight greens and outrank `fill-color`; each state
 	// gets its own tiny mottled tile in the hour's vegetation colour. The name carries the
@@ -205,7 +201,7 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	// lighten it toward mint. They stay for the region entry (the reviewed z9 frame) and fade
 	// out over the same window the raster is re-keyed in, so from the area view up the ground is
 	// one material — the classification — with the canopy's own layers on top of it.
-	const vegFade = ["interpolate", ["linear"], ["zoom"], 12.2, 1, 12.9, 0];
+	const vegOpacity = ["interpolate", ["linear"], ["zoom"], 12.2, clock.vegetation.opacity, 12.9, 0];
 	const modelCanopies: [string, string, string][] = [
 		["vegetation-dark", "model-clock-canopy-dark", clock.vegetation.dark],
 		["vegetation-mid", "model-clock-canopy-mid", clock.vegetation.mid],
@@ -215,11 +211,22 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		const image = `${prefix}-${background.slice(1)}`;
 		if (!map.hasImage(image)) map.addImage(image, canopyPattern(background));
 		set(layer, "fill-color", background);
-		set(layer, "fill-opacity", ["*", clock.vegetation.opacity, vegFade]);
+		// R6: the wash is the region entry's, and it must be gone by the area view — the ground
+		// from 12.9 up is the archive alone, so a dark olive wash is not lifted by a pale one.
+		// One top-level interpolate: the previous product with a zoom expression was rejected by
+		// the style validator, so the wash never actually faded.
+		set(layer, "fill-opacity", vegOpacity);
 		set(layer, "fill-pattern", image);
 	}
 	// The tree-only mottle is the archive's own dark ink (`canopy-grain.pmtiles`), so it takes
 	// identity levels and the hour's opacity: a shade between crowns, never a bright wash.
+	//
+	// R6 measured the lane of drawing it at the coast pose (minzoom 12.2, overzoomed) and it does
+	// not pay: the frame's 9 px local L* sd reads 6.42 with no layer and 6.49 / 6.61 / 6.90 at
+	// opacity 0.23 / 0.55 / 1.0, against the 7.92 the coast pose needs — and at the 13.2 camera
+	// the mottle's 18-72 m clumps are 1-4 screen px, i.e. grain rather than canopy (stills:
+	// docs/evidence/atlas-ground/). The layer keeps its z14 floor; the coast pose's texture is
+	// the coarse raster's, and closing that gap is the fill-crown lane, not this one.
 	set("canopy-grain", "raster-opacity", grain ?? clock.canopy.opacity);
 	set("canopy-grain", "raster-brightness-min", clock.canopy.min);
 	set("canopy-grain", "raster-brightness-max", clock.canopy.max);
@@ -751,7 +758,8 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 						// Tree-only canopy grain, its own content-addressed raster. z14 only: at
 						// the city landing one source pixel is ~1.5 screen px; the style overzooms
 						// it at area and home. Declared minzoom 14 so it never asks for a tile the
-						// archive does not have.
+						// archive does not have. R6 tested drawing it at the coast pose and the
+						// numbers did not pay (see `applyModelLook`).
 						"canopy-grain": {
 							type: "raster",
 							url: `pmtiles://${CANOPY_GRAIN.url}`,
