@@ -1717,12 +1717,27 @@ export function initWorkspace() {
 		measure();
 		map?.dispatchEvent(new CustomEvent("atlas:workspace-nudge"));
 	};
+	// The lantern is a second way into the record it anchors: it brings the reading surface
+	// forward and puts focus on its action, so a reader who clicked the light is at the listing.
+	on(map, "atlas:reveal-activate", (event: any) => {
+		const slug = event.detail?.slug;
+		if (!slug || state.home !== slug) return;
+		openReading();
+		requestAnimationFrame(() => context?.querySelector<HTMLAnchorElement>(".cw__subject .cw__action--solid")?.focus({ preventScroll: true }));
+	});
 	on(root.querySelector("[data-sheet-close]"), "click", () => {
 		if (state.home) commitCloseHome({ history: "push" });
 		else closeReading();
 	});
 	on(document, "keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
+		// The reveal folds first: the card is a layer over the record, so Escape puts the card
+		// away and leaves the home being read; a second Escape closes the record.
+		if (root.dataset.reveal) {
+			event.preventDefault();
+			map?.dispatchEvent(new CustomEvent("atlas:reveal-fold"));
+			return;
+		}
 		if (previewKey) {
 			hidePreview();
 			return;
@@ -2100,10 +2115,12 @@ export function initWorkspace() {
 		}
 		if (scopeOf(state) === "home" && state.home) {
 			// A home link opens at its own stop on the path: the journey is armed there, so the
-			// first scroll in either direction continues from that home.
+			// first scroll in either direction continues from that home. The selection is told to
+			// the map before the pose: the reveal reads the settled pose for the home that is
+			// already selected, rather than meeting a pose with no subject (R7).
 			if (syncJourney()) {
-				sendPose(poseAt(progress), { travelling: false, final: true });
 				sendSelection();
+				sendPose(poseAt(progress), { travelling: false, final: true });
 				return;
 			}
 			sendSelection({ camera: true });

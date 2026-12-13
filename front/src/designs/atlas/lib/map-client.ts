@@ -10,6 +10,8 @@
 import { MAP_BASE, mapAsset } from "./map-assets";
 import { initPoiOverlay } from "./poi-overlay";
 import { createJourneyPins, type PinView } from "./journey-pins";
+import { createReveal, type Reveal } from "./reveal";
+import { createBeaconLayer, beaconMetrics } from "./beacon-layer.mjs";
 import { flightPlan, sampleFlight, redirectFlight, DESKTOP_FLIGHT, PHONE_FLIGHT, type FlightKnot } from "./arrival";
 import { createRoofMeshLayer, COAST_LIGHT } from "./roofmesh-layer.mjs";
 import { createTreesLayer } from "./trees-layer.mjs";
@@ -37,6 +39,11 @@ type MapPayload = {
 	pitch: number | null;
 	points: [number, number, number | null, string, string, string, string, number, string][];
 	photos?: Record<string, string>;
+	/**
+	 * The workspace's reveal card data, by slug: what the card says and the photograph it asks
+	 * for at 2×. Only the workspace sends it; no other map variant has a reveal.
+	 */
+	reveal?: Record<string, { price: string; beds: string | null; area: string | null; href: string; hood: string | null; photo: { src: string; width: number; height: number } | null }>;
 	towns: Town[];
 	homeTown: Town | null;
 	poiUrl: string | null;
@@ -1589,19 +1596,23 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				source: "listings",
 				filter: ["!", ["has", "point_count"]],
 				paint: {
+					// R7: the revealed home's warm glow rides this layer rather than adding one, so the
+					// selection costs no draw of its own. Sized by zoom like the halo it replaces; the
+					// blur turns the coral ring into the reference's soft light on the roof.
 					"circle-radius": [
 						"interpolate",
 						["linear"],
 						["zoom"],
 						12,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 14, ["boolean", ["feature-state", "hover"], false], 9, 0],
+						["case", ["boolean", ["feature-state", "reveal"], false], 26, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 14, ["boolean", ["feature-state", "hover"], false], 9, 0],
 						16,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 22, ["boolean", ["feature-state", "hover"], false], 9, 0],
+						["case", ["boolean", ["feature-state", "reveal"], false], 44, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 22, ["boolean", ["feature-state", "hover"], false], 9, 0],
 						18,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 30, ["boolean", ["feature-state", "hover"], false], 9, 0],
+						["case", ["boolean", ["feature-state", "reveal"], false], 50, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 30, ["boolean", ["feature-state", "hover"], false], 9, 0],
 					],
-					"circle-color": PALETTE.coral,
-					"circle-opacity": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 0.22, 0.18],
+					"circle-color": ["case", ["boolean", ["feature-state", "reveal"], false], "#ffdcaa", PALETTE.coral],
+					"circle-opacity": ["case", ["boolean", ["feature-state", "reveal"], false], 0.2, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 0.22, 0.18],
+					"circle-blur": ["case", ["boolean", ["feature-state", "reveal"], false], 1, 0],
 				},
 			},
 			{
@@ -1611,27 +1622,31 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				minzoom: coast ? 13.4 : 0,
 				filter: ["!", ["has", "point_count"]],
 				paint: {
+					// R7: the revealed home's dot becomes its outline — a warm ring large enough to
+					// circle the building's footprint, over the soft glow in `listing-halo`. It is
+					// still the click target, and it is still one draw.
 					"circle-radius": [
 						"interpolate",
 						["linear"],
 						["zoom"],
 						6,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 5, 3],
+						["case", ["boolean", ["feature-state", "reveal"], false], 8, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 5, 3],
 						12,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 6, 2.4],
+						["case", ["boolean", ["feature-state", "reveal"], false], 14, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 6, 2.4],
 						16,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 9, 3.2],
+						["case", ["boolean", ["feature-state", "reveal"], false], 22, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 9, 3.2],
 						18,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 11, 3.6],
+						["case", ["boolean", ["feature-state", "reveal"], false], 26, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 11, 3.6],
 					],
-					"circle-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, coast ? COAST.ink : PALETTE.ink],
+					"circle-color": ["case", ["boolean", ["feature-state", "reveal"], false], "rgba(255, 229, 176, 0.12)", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, coast ? COAST.ink : PALETTE.ink],
 					// A town has more homes than a screen can tell apart. The ones with a
 					// published price carry the screen; the rest wait until the map is close.
 					"circle-opacity": coast
-						? ["interpolate", ["linear"], ["zoom"], 13.4, ["case", ["==", ["get", "priced"], 1], 0.7, 0.12], 14.6, ["case", ["==", ["get", "priced"], 1], 0.72, 0.28], 15.6, 0.62]
+						? ["interpolate", ["linear"], ["zoom"], 13.4, ["case", ["boolean", ["feature-state", "reveal"], false], 1, ["==", ["get", "priced"], 1], 0.7, 0.12], 14.6, ["case", ["boolean", ["feature-state", "reveal"], false], 1, ["==", ["get", "priced"], 1], 0.72, 0.28], 15.6, ["case", ["boolean", ["feature-state", "reveal"], false], 1, 0.62]]
 						: 1,
-					"circle-stroke-width": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1],
-					"circle-stroke-color": PALETTE.ivory,
+					"circle-stroke-width": ["case", ["boolean", ["feature-state", "reveal"], false], 1.6, ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1],
+					"circle-stroke-color": ["case", ["boolean", ["feature-state", "reveal"], false], "#ffe9c4", PALETTE.ivory],
+					"circle-stroke-opacity": ["case", ["boolean", ["feature-state", "reveal"], false], 0.95, 1],
 				},
 			},
 			{
@@ -2042,10 +2057,32 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const MINIATURE = MODEL_LOOK && new URLSearchParams(window.location.search).get("miniature") !== "off";
 	let miniatureLayer: any = null;
 	let ambient: any = null;
+	// R7: the reveal (beacon glow, lantern, card) and the lens pass's spot. `revealSpot` is a
+	// closure so the miniature layer, created before the workspace block, can ask for the
+	// revealed home's screen point on every frame it composites.
+	let revealView: Reveal | null = null;
+	let revealHome: { lng: number; lat: number } | null = null;
+	let revealId: number | null = null;
+	let revealSpot: () => { x: number; y: number; veil: number } | null = () => null;
+	// R7's beacons: the homes the workspace can open, and the one whose beacon its lantern
+	// replaces. Both are written by the workspace wiring and read by the custom layer.
+	let beaconPoints: { lng: number; lat: number; slug: string }[] = [];
+	let beaconRevealed: () => string | null = () => null;
+	let beaconLayer: any = null;
+	// The reveal's harness surface, built by the workspace wiring below and read by `ready()`,
+	// which owns `window.__atlasMap` (it can run before or after that block).
+	let revealApi: (() => Record<string, any>) | null = null;
 	// The prototype shade is 2.3 MB and has no strength at most hours. Resolve the clock before
 	// the style is built so its source is not even registered when the bake would be invisible;
 	// that is what keeps a midday cold start from requesting its header.
 	const search = new URLSearchParams(window.location.search);
+	// R7's reveal switch. `?reveal=off` is the art-switch door: no beacon layer, no hero glow, no
+	// lantern, no card, no desaturation — the pre-reveal page exactly, so the four reference poses
+	// can be shot with the reveal absent. Independent of `?miniature=off`.
+	const REVEAL = search.get("reveal") !== "off";
+	// The reveal belongs to the workspace: the explorer and reading maps have no journey and no
+	// selection to read, and the brief keeps beacons off every reading page.
+	const REVEAL_PAGE = REVEAL && initial.variant === "coast" && Boolean(root.closest("[data-workspace]"));
 	const dayParam = search.get("day");
 	const dayKey = dayParam === "landscape" ? "landscape" : dayParam === "model" ? "model" : "sunny";
 	const initialMoment = resolveMoment(window.location.search);
@@ -2301,6 +2338,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 
 	let hoveredId: number | null = null;
 	let hoveredHood: string | null = null;
+	// The beacon is the same target as the dot (R7): a click on its stem or its light opens the
+	// home through the arc a dot opens. The beacon exists only on the workspace's coast map, so
+	// the list is built from what the style actually has.
+	// `atlas-beacon` is a custom layer (R7): it has no queryable features, so the catalogue's
+	// dot is the only vector target here. The beacon's stem above the roof is hit by its own
+	// screen-space rule, in the reveal's wiring.
+	const listingHitLayers = () => ["listing-dot"];
 	const setHoodHover = (key: string | null, point?: { x: number; y: number }) => {
 		if (key === hoveredHood) return;
 		hoveredHood = key;
@@ -2324,7 +2368,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				return;
 			}
 		}
-		const feature = map.queryRenderedFeatures(event.point, { layers: ["listing-dot"] })[0];
+		const feature = map.queryRenderedFeatures(event.point, { layers: listingHitLayers() })[0];
 		const id = feature ? Number(feature.id) : null;
 		if (id !== hoveredId) {
 			if (hoveredId !== null) map.setFeatureState({ source: "listings", id: hoveredId }, { hover: false });
@@ -2355,7 +2399,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				return;
 			}
 		}
-		const feature = map.queryRenderedFeatures(event.point, { layers: ["listing-dot"] })[0];
+		const feature = map.queryRenderedFeatures(event.point, { layers: listingHitLayers() })[0];
 		if (!feature) return;
 		if (payload.explorer) {
 			const base = payload.locale === "es" ? "/es" : "/";
@@ -2555,6 +2599,28 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					roofMeshLayer = null;
 				}
 			}
+			// R7's beacons: every home the workspace can open, one thin stem with a small dim light on
+			// its roof, drawn in the map so it takes the lens and the tilt (a DOM dot would not). A
+			// custom layer, not a symbol layer: the GeoJSON source is split into tiles and a symbol
+			// layer would draw once per tile (measured +4 at the close pose), while this draws every
+			// beacon in one call (+1, the round's whole budget). The revealed home's beacon is not
+			// drawn — its DOM lantern stands there — and the halo/outline are feature-state paint on
+			// `listing-halo` and `listing-dot`, so the selection adds no layer at all.
+			if (REVEAL_PAGE && !map.getLayer("atlas-beacon") && map.getLayer("places")) {
+				try {
+					beaconLayer = createBeaconLayer({
+						points: () => beaconPoints,
+						revealed: () => beaconRevealed(),
+						enabled: () => map.getZoom() >= 13.4,
+					});
+					map.addLayer(beaconLayer, "places");
+				} catch (error) {
+					// The reveal is a moment, not the map: a shader this engine refuses must cost the
+					// beacons, not the ground.
+					console.warn("reveal beacons failed", error);
+					beaconLayer = null;
+				}
+			}
 			// The bloom sits immediately before the first symbol layer, so what it copies is
 			// ground, roofs and sea only: no label is ever sampled into a glow, and nothing the
 			// glow draws can cover text, the pins or the drawer.
@@ -2609,6 +2675,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							// The miniature starts where the model does: the region overview (z9) is the
 							// entry still, not a model; the area and town views (z12+) take the look.
 							lensEnabled: () => !travelling && (window as any).__atlasMap?.descending !== true && map.getZoom() >= 12,
+							// R7: the revealed home, in screen pixels, and how far the town outside it
+							// loses saturation. 0 outside a reveal, so the pass is the R1 pass exactly.
+							spot: () => revealSpot(),
 						});
 						map.addLayer(miniatureLayer, "places");
 						if (map.getLayer("road-names")) map.moveLayer("road-names", "places");
@@ -2832,6 +2901,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			progress: () => lastProgress,
 			pose: () => (lastPose ? { ...lastPose } : null),
 			pins: () => journeyPinsLayer.count(),
+			// R7: the reveal's own state for the harness (see the coast block); `on: false` with
+			// `?reveal=off` or on a map that has no reveal.
+			reveal: revealApi ? revealApi() : { on: false },
 			following: () => following,
 			counts: { points: payload.points.length, towns: payload.towns.length },
 		};
@@ -3316,6 +3388,214 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				if (edgesReady) markEdges();
 			}
 		});
+
+		/* ---------- R7: the listing reveal ---------- */
+
+		// The lantern and the card are DOM (`./reveal`); the map keeps the beacons, the hero glow
+		// and the town's quiet. This block is the wiring: a settled camera reveals the home being
+		// read, travel and a gesture fold it, the selection changing folds it, and `?reveal=off`
+		// adds none of it.
+		const sheetQuery = matchMedia("(max-width: 1023px)");
+		const workspaceRoot = root.closest<HTMLElement>("[data-workspace]");
+		const revealHost = root.closest(".cw")?.querySelector<HTMLElement>("[data-reveal]") ?? null;
+		const readingSheet = root.closest(".cw")?.querySelector<HTMLElement>(".cw__context") ?? null;
+		const sheetScroll = root.closest(".cw")?.querySelector<HTMLElement>(".cw__context-scroll") ?? null;
+		/** The reading sheet's box in stage pixels: the card docks to it on a phone. */
+		const sheetBox = () => {
+			if (!sheetQuery.matches || !readingSheet || !readingSheet.classList.contains("is-open")) return null;
+			const stage = map.getCanvas().getBoundingClientRect();
+			const box = readingSheet.getBoundingClientRect();
+			if (!box.width || !box.height) return null;
+			return { left: box.left - stage.left, top: box.top - stage.top, right: box.right - stage.left, bottom: box.bottom - stage.top };
+		};
+		if (REVEAL_PAGE && revealHost) {
+			revealView = createReveal(
+				revealHost,
+				{
+					project: (lng, lat) => {
+						const point = map.project([lng, lat]);
+						return { x: point.x, y: point.y };
+					},
+					safe: () => safeRect(),
+					dock: () => sheetBox(),
+					dockHost: () => (sheetBox() ? sheetScroll : null),
+					reduced: () => reduced,
+				},
+				{
+					openLabel: payload.locale === "es" ? "Abrir listado ↗" : "Open listing ↗",
+					activateLabel: payload.locale === "es" ? "Abrir la ficha de esta casa" : "Open this home's record",
+					onActivate: (slug) => root.dispatchEvent(new CustomEvent("atlas:reveal-activate", { detail: { slug } })),
+				},
+			);
+			revealSpot = () => {
+				if (!revealView || !revealHome) return null;
+				if (!revealView.state().open) return null;
+				const point = map.project([revealHome.lng, revealHome.lat]);
+				return { x: point.x, y: point.y, veil: 0.15 };
+			};
+		}
+		let revealFrame = 0;
+		const clearReveal = (reason: string) => {
+			if (!revealView) return;
+			const wasOpen = revealView.state().open;
+			revealView.fold(reason);
+			if (revealId !== null) {
+				try {
+					map.setFeatureState({ source: "listings", id: revealId }, { reveal: false });
+				} catch {
+					// a style still loading re-applies nothing; the fold is what matters
+				}
+				revealId = null;
+			}
+			revealHome = null;
+			if (workspaceRoot) delete workspaceRoot.dataset.reveal;
+			if (wasOpen) map.triggerRepaint();
+		};
+		const showReveal = (settledAt: number) => {
+			if (!revealView) return;
+			// The camera is the gate: a pose that is still walking, a descent, or an ease is not a
+			// settle, and a card that appeared mid-flight would name the wrong ground.
+			if (travelling || descentRunning || pendingDescent || map.isMoving()) return;
+			const slug = focused;
+			if (!slug) {
+				clearReveal("none");
+				return;
+			}
+			const open = revealView.state();
+			if (open.open && open.slug === slug) return;
+			const point = payload.points.find((entry) => entry[3] === slug);
+			const data = payload.reveal?.[slug];
+			if (!point || !data) {
+				clearReveal("nodata");
+				return;
+			}
+			const projected = map.project([point[0], point[1]]);
+			const rect = safeRect();
+			// A home under a panel is not revealed: the card would have to leave the safe area or
+			// cover the panel to point at it. On a phone the card is docked to the sheet, so the
+			// test is only that the home is in the free band above it, not that a card would fit
+			// there.
+			const margin = sheetBox() ? 6 : 16;
+			if (projected.x < rect.left + margin || projected.x > rect.right - margin || projected.y < rect.top + margin || projected.y > rect.bottom - margin) {
+				clearReveal("outside");
+				return;
+			}
+			const index = payload.points.findIndex((entry) => entry[3] === slug);
+			if (index >= 0) {
+				if (revealId !== null && revealId !== index) {
+					try {
+						map.setFeatureState({ source: "listings", id: revealId }, { reveal: false });
+					} catch {
+						// the source was replaced under us
+					}
+				}
+				revealId = index;
+				try {
+					map.setFeatureState({ source: "listings", id: index }, { reveal: true });
+				} catch {
+					// the next settle re-applies it
+				}
+			}
+			revealHome = { lng: point[0], lat: point[1] };
+			revealView.show(
+				{
+					slug,
+					lng: point[0],
+					lat: point[1],
+					name: String(point[4] ?? ""),
+					hood: data.hood,
+					price: data.price,
+					beds: data.beds,
+					area: data.area,
+					href: data.href,
+					photo: data.photo,
+				},
+				settledAt,
+			);
+			map.triggerRepaint();
+			if (workspaceRoot) workspaceRoot.dataset.reveal = slug;
+			root.dispatchEvent(new CustomEvent("atlas:reveal", { detail: { slug, settledAt, state: revealView.state() } }));
+		};
+		/** The camera has settled: the reveal starts from the pose that settled it. */
+		const settleReveal = (stamp: number) => {
+			if (!revealView) return;
+			showReveal(stamp);
+		};
+		const renderReveal = () => {
+			if (!revealView || revealFrame) return;
+			revealFrame = requestAnimationFrame(() => {
+				revealFrame = 0;
+				if (!revealView || !revealView.state().open) return;
+				if (revealView.away()) {
+					clearReveal("away");
+					return;
+				}
+				revealView.render();
+			});
+		};
+		map.on("move", renderReveal);
+		map.on("resize", renderReveal);
+		root.addEventListener("atlas:reveal-fold", () => clearReveal("escape"));
+		root.addEventListener("atlas:arrival-settled", () => settleReveal(performance.now()));
+		map.on("moveend", () => {
+			if (!travelling && !descentRunning) settleReveal(performance.now());
+		});
+		// The beacon layer's data: the homes with a reveal card, and the one the lantern replaces.
+		beaconPoints = payload.points
+			.filter((point) => payload.reveal?.[point[3]] && Number.isFinite(point[0]) && Number.isFinite(point[1]))
+			.map((point) => ({ lng: point[0], lat: point[1], slug: point[3] }));
+		beaconRevealed = () => (revealId !== null ? focused : null);
+
+		// A custom layer is not queryable, so a beacon is hit by the same rule it is drawn by:
+		// the stem's screen box above the roof, in CSS pixels.
+		const beaconHit = (point: { x: number; y: number }) => {
+			if (!beaconLayer || map.getZoom() < 13.4) return null;
+			const metrics = beaconMetrics(map.getZoom());
+			if (!metrics) return null;
+			let best: { slug: string; d: number } | null = null;
+			for (const home of beaconPoints) {
+				if (revealId !== null && home.slug === focused) continue;
+				const at = map.project([home.lng, home.lat]);
+				const dx = Math.abs(at.x - point.x);
+				if (dx > metrics.halo + 4) continue;
+				const above = at.y - point.y;
+				if (above < -(metrics.halo + 2) || above > metrics.stem + metrics.halo + 4) continue;
+				if (!best || dx < best.d) best = { slug: home.slug, d: dx };
+			}
+			return best?.slug ?? null;
+		};
+		if (REVEAL_PAGE) {
+			map.on("click", (event: any) => {
+				// The roof's dot is the existing target and the existing handler owns it. The
+				// stem above the roof is the beacon's: one click, one selection.
+				if (map.queryRenderedFeatures(event.point, { layers: ["listing-dot"] }).length) return;
+				const slug = beaconHit(event.point);
+				if (!slug) return;
+				window.dispatchEvent(new CustomEvent("atlas:select-property", { detail: { slug } }));
+			});
+			map.on("mousemove", (event: any) => {
+				if (beaconHit(event.point)) map.getCanvas().style.cursor = "pointer";
+			});
+		}
+		if (revealView) {
+			revealApi = () => ({
+				on: true,
+				state: () => revealView!.state(),
+				fold: (reason?: string) => clearReveal(reason ?? "api"),
+				/** The home whose halo and outline are in force (feature-state `reveal`). */
+				heroes: () => (revealId !== null ? 1 : 0),
+				beacons: () => (beaconLayer ? beaconLayer.getStats().beacons : 0),
+				lit: () => (revealId !== null ? 1 : 0),
+				layers: () => ["atlas-beacon"].filter((id) => Boolean(map.getLayer(id))),
+				/** The beacon points themselves (lng/lat/slug), for a test that must click one. */
+				points: () => beaconPoints.map((home) => ({ ...home })),
+				spot: () => revealSpot(),
+			});
+			// `ready()` owns the API and may already have run (a style that loads synchronously);
+			// this is the same object, written once more now that the reveal exists.
+			const exposed = (window as any).__atlasMap;
+			if (exposed) exposed.reveal = revealApi();
+		}
 		map.on("moveend", reportFraming);
 		// A settled view is the only moment the subset may change: never per frame. The
 		// controller filters the already-loaded place layer by this box; it does not fetch.
@@ -3359,6 +3639,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			travelling = Boolean(detail.travelling);
 			lastProgress = Number(detail.progress ?? -1);
 			lastPins = Array.isArray(detail.pins) ? (detail.pins as PinView[]) : [];
+			// A walk folds the card: the home being left returns to its beacon, and the next
+			// settle reveals the next home. `?reveal=off` never built a reveal, so this is a no-op.
+			if (detail.travelling) clearReveal("travel");
 			if (detail.camera !== false && Array.isArray(detail.center)) {
 				const target = {
 					center: detail.center as [number, number],
@@ -3384,6 +3667,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				reportFraming();
 				reportView();
 				if (edgesReady) markEdges();
+				settleReveal(performance.now());
 			}
 		});
 
@@ -3455,6 +3739,14 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			}
 			map.getSource("listings")?.setData(data);
 			focused = selected;
+			// The selection is the reveal's subject. A different home folds the old card; no home
+			// folds it outright; a settled camera reveals the new one (the pose that settles it
+			// re-asks, so a selection that is still flying never shows a card over the wrong ground).
+			if (revealView) {
+				const open = revealView.state();
+				if (open.open && open.slug !== selected) clearReveal("select");
+				if (!selected) clearReveal("none");
+			}
 			// In an area or at a home the breadcrumb names the place; the other areas and the
 			// city's own place label must not compete with it.
 			const cityScope = detail.scope === "city";
@@ -3612,6 +3904,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			if (!next) return;
 			scope = "city";
 			clearBloom();
+			clearReveal("city");
 			for (const id of selectedIds) map.setFeatureState({ source: "listings", id }, { selected: false });
 			selectedIds.clear();
 			focused = null;

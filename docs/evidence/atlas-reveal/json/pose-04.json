@@ -1,0 +1,23 @@
+{
+ "pose": {
+  "center": [
+   -87.4619,
+   20.1986
+  ],
+  "zoom": 16.3,
+  "pitch": 70,
+  "bearing": 100.68
+ },
+ "picked": {
+  "slug": "itza-selva-2",
+  "id": 60,
+  "d": 43
+ },
+ "noReveal": {
+  "on": false,
+  "layers": [],
+  "beaconLayer": false,
+  "card": false,
+  "lantern": false
+ }
+}

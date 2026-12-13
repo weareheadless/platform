@@ -1,0 +1,13 @@
+{
+ "slug": "cheen-luum",
+ "cards": 1,
+ "lanterns": 1,
+ "lit": 1,
+ "urlBefore": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea+zama&t=12%3A30&date=2026-12-12&dev=hermitage-keej-tulum",
+ "urlAfter": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea+zama&t=12%3A30&date=2026-12-12&dev=cheen-luum",
+ "pathBefore": "/explore",
+ "pathAfter": "/explore",
+ "navigationsBefore": 1,
+ "navigationsAfter": 1,
+ "cardInsideSafe": true
+}

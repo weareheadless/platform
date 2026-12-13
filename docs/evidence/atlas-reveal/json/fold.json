@@ -1,0 +1,11 @@
+{
+ "cards": 0,
+ "lanterns": 0,
+ "lit": 0,
+ "heroes": 0,
+ "beacons": 6,
+ "cardDom": false,
+ "lanternDom": false,
+ "station": null,
+ "dev": "cheen-luum"
+}

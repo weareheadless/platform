@@ -25,6 +25,10 @@
  *
  * Numbers. Every colour and strength comes from the clock (`clock.miniature`), never from
  * this file; the defaults below are only the identity.
+ *
+ * The listing reveal (`reveal.ts`) rides the composite: `spot()` names the revealed home in
+ * screen pixels and the veil (0.15) mixes the graded frame toward L* everywhere outside a soft
+ * disc around it, so the town quiets without a second pass, a CSS filter or a lost grade.
  */
 
 const VERT = `#version 300 es
@@ -61,6 +65,8 @@ uniform float u_intro;      // 0..1 fade-in after a flight; the grade and lens a
 uniform float u_aspect;
 uniform vec4 u_water;       // b-r lo/hi, g-r lo/hi: the sea pass's own water key
 uniform float u_waterInvert; // 1: the slate sea (greener is not water)
+uniform vec2 u_spot;         // the revealed home, uv (0 bottom); (2,2) when nothing is revealed
+uniform float u_veil;        // 0..0.15: how far the town outside the spot loses saturation
 out vec4 fragColor;
 
 vec3 gauss(vec2 uv, vec2 dir) {
@@ -114,7 +120,17 @@ void main() {
   float greenTest = u_waterInvert > 0.5 ? 1.0 - smoothstep(u_water.z, u_water.w, greenness) : smoothstep(u_water.z, u_water.w, greenness);
   float wet = smoothstep(u_water.x, u_water.y, blueness) * greenTest;
   wet = smoothstep(0.25, 0.75, wet);
-  fragColor = vec4(gain(wet) * (col + u_lift * u_intro * (1.0 - wet)), 1.0);
+  vec3 lit = gain(wet) * (col + u_lift * u_intro * (1.0 - wet));
+  // The listing reveal quiets the town, not the home: L* of the graded frame is mixed back in
+  // everywhere outside a soft disc around the revealed building. Nothing outside the canvas is
+  // touched (this is the map's own composite), the hero area keeps its colour, and the cost is
+  // the uniform it already draws with — no second quad, no CSS filter over the labels.
+  if (u_veil > 0.001) {
+    float far = smoothstep(0.16, 0.55, length((v_uv - u_spot) * vec2(u_aspect, 1.0)));
+    float l = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+    lit = mix(lit, vec3(l), u_veil * far);
+  }
+  fragColor = vec4(lit, 1.0);
 }`;
 
 function compile(gl, type, src) {
@@ -151,7 +167,7 @@ export function createMiniatureLayer(options) {
 		water: [0.012, 0.040, 0.055, 0.075],
 		waterInvert: 1,
 		rack: opts.reduced ? 1 : 0, rackAt: 0, lensWas: false, intro: opts.reduced ? 1 : 0, introAt: 0,
-		stats: { frames: 0, lensFrames: 0, gradeFrames: 0, skipped: 0, copies: 0, draws: 0, strength: 0, blurPx: 0, focus: 0, intro: 0, failures: 0 },
+		stats: { frames: 0, lensFrames: 0, gradeFrames: 0, skipped: 0, copies: 0, draws: 0, strength: 0, blurPx: 0, focus: 0, intro: 0, veil: 0, failures: 0 },
 	};
 
 	function texture(gl, w, h) {
@@ -216,7 +232,7 @@ export function createMiniatureLayer(options) {
 			gl.linkProgram(prog);
 			if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 			state.program = prog;
-			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_aspect", "u_water", "u_waterInvert"];
+			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_aspect", "u_water", "u_waterInvert", "u_spot", "u_veil"];
 			state.loc = { a_pos: gl.getAttribLocation(prog, "a_pos") };
 			for (const n of names) state.loc[n] = gl.getUniformLocation(prog, n);
 			state.quad = gl.createBuffer();
@@ -339,6 +355,13 @@ export function createMiniatureLayer(options) {
 				gl.uniform1f(L.u_strength, strength);
 				gl.uniform2f(L.u_px, 1 / width, 1 / height);
 				gl.uniform1f(L.u_disc, g.disc * (width / Math.max(1, canvas.clientWidth)));
+				// The reveal's spot, in uv (framebuffer origin is the bottom-left). No spot means
+				// a point far outside the frame, which every pixel counts as far from.
+				const spot = typeof opts.spot === "function" ? opts.spot() : null;
+				const veil = spot && spot.veil > 0.001 ? spot.veil : 0;
+				state.stats.veil = +veil.toFixed(3);
+				gl.uniform2f(L.u_spot, spot ? spot.x / Math.max(1, canvas.clientWidth) : 2, spot ? 1 - spot.y / Math.max(1, canvas.clientHeight) : 2);
+				gl.uniform1f(L.u_veil, veil);
 				setCommon(gl, g, width, height);
 				gl.drawArrays(gl.TRIANGLES, 0, 6);
 				state.stats.draws += 3;

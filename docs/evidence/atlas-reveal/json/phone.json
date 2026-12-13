@@ -1,0 +1,27 @@
+{
+ "slug": "the-curve",
+ "cards": 1,
+ "lanterns": 1,
+ "lit": 1,
+ "cardInSheet": true,
+ "cardsInSheetDom": true,
+ "lanternInMap": true,
+ "bulbRect": {
+  "x": 169,
+  "y": 49,
+  "w": 26,
+  "h": 26
+ },
+ "sheet": {
+  "left": 0,
+  "top": 177.328125,
+  "right": 390,
+  "bottom": 785
+ },
+ "cardRect": {
+  "left": 10,
+  "top": 231.328125,
+  "right": 370,
+  "bottom": 317.328125
+ }
+}

@@ -1393,3 +1393,178 @@ html[data-design="atlas"] .cw__bloom-price { font-family: var(--ca-mono); font-s
 	html[data-design="atlas"] .cw__bloom { display: none; }
 	html[data-design="atlas"] .cw__bloom-card { animation: none; }
 }
+
+/* =======================================================================================
+ * R7 — the listing reveal
+ *
+ * The map keeps the beacons, the hero glow and the town's quiet (canvas work, no DOM). What
+ * is here is the lantern that rises from the home's roof and the photo card that unfolds
+ * above it. Both are composited layers anchored by `map.project()`: the rise and the unfold
+ * are transforms and opacities, so a camera frame never costs a reveal frame. The card is
+ * placed by the controller inside the map's safe area (its padding, not the window) and, on
+ * a phone, moves into the reading sheet instead.
+ * ===================================================================================== */
+
+html[data-design="atlas"] .cw__reveal {
+	position: absolute;
+	inset: 0;
+	z-index: 10;
+	pointer-events: none;
+}
+/* While the reveal is open the lantern is the home's marker: the journey pin that would stand
+   in the same spot (and its label, which says what the card says) steps aside. Folding brings
+   it back, so the fold-back state is the beacon the pins were before the reveal. */
+html[data-design="atlas"] .cw[data-reveal] .cw__pin--active { opacity: 0; visibility: hidden; transition: opacity 0.18s var(--ca-ease); }
+html[data-design="atlas"] .cw__lantern {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 0;
+	height: 0;
+	transform: translate3d(0, 0, 0);
+	will-change: transform;
+	pointer-events: none;
+}
+/* The contact shadow on the roof: it widens and darkens with the rise, so the light is attached
+   to the building rather than floating over the town. */
+html[data-design="atlas"] .cw__lantern__shadow {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 30px;
+	height: 11px;
+	margin: -5px 0 0 -15px;
+	border-radius: 50%;
+	background: radial-gradient(ellipse at center, rgba(9, 22, 27, 0.46) 0%, rgba(9, 22, 27, 0.2) 48%, rgba(9, 22, 27, 0) 72%);
+	opacity: 0;
+	will-change: transform, opacity;
+	pointer-events: none;
+}
+/* The stem is a 1 px line from the roof to the light. `transform-origin` at its foot is what
+   makes the rise a growth out of the building rather than a fade. */
+html[data-design="atlas"] .cw__lantern__stem {
+	position: absolute;
+	left: -0.75px;
+	bottom: 0;
+	width: 1.5px;
+	height: 62px;
+	transform-origin: 50% 100%;
+	background: linear-gradient(180deg, rgba(255, 248, 224, 0.98) 0%, rgba(255, 238, 200, 0.72) 22%, rgba(255, 230, 190, 0.34) 70%, rgba(255, 228, 184, 0.12) 100%);
+	box-shadow: 0 0 5px rgba(255, 226, 168, 0.55), 0 0 14px rgba(255, 206, 132, 0.22);
+	will-change: transform;
+	pointer-events: none;
+}
+html[data-design="atlas"] .cw__lantern__glow {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 54px;
+	height: 54px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(255, 238, 196, 0.6) 0%, rgba(255, 216, 150, 0.22) 40%, rgba(255, 206, 134, 0) 70%);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+html[data-design="atlas"] .cw__lantern__bulb {
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	margin: -13px 0 0 -13px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	pointer-events: auto;
+	transform: translate(-50%, -50%);
+}
+html[data-design="atlas"] .cw__lantern__bulb::after {
+	content: "";
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: radial-gradient(circle at 42% 38%, #fffdf2 0%, #fff2cd 55%, #ffdf9e 100%);
+	box-shadow: 0 0 10px 3px rgba(255, 234, 184, 0.88), 0 0 26px 9px rgba(255, 206, 132, 0.4);
+}
+html[data-design="atlas"] .cw__lantern__bulb:focus-visible { outline: none; }
+html[data-design="atlas"] .cw__lantern__bulb:focus-visible::after { outline: 2px solid var(--cw-coral); outline-offset: 5px; }
+
+/* The card: a warm paper surface with the photograph on top and one line of the facts the
+   reference's card carries. It unfolds from its lantern edge. */
+html[data-design="atlas"] .cw__reveal-card {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: grid;
+	gap: 7px;
+	width: 288px;
+	padding: 7px 7px 9px;
+	background: rgba(250, 247, 239, 0.97);
+	border: 1px solid rgba(9, 22, 27, 0.16);
+	box-shadow: 0 22px 50px rgba(9, 22, 27, 0.3), 0 2px 8px rgba(9, 22, 27, 0.14);
+	color: var(--cw-ink);
+	opacity: 0;
+	transform: translateY(9px) scale(0.96);
+	transform-origin: 50% 100%;
+	transition: opacity 0.24s var(--ca-ease) 90ms, transform 0.24s var(--ca-ease) 90ms;
+	pointer-events: auto;
+}
+html[data-design="atlas"] .cw__reveal-card.is-open { opacity: 1; transform: translateY(0) scale(1); }
+html[data-design="atlas"] .cw__reveal-photo {
+	display: block;
+	width: 100%;
+	aspect-ratio: 280 / 190;
+	overflow: hidden;
+	background: var(--cw-mineral);
+}
+html[data-design="atlas"] .cw__reveal-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html[data-design="atlas"] .cw__reveal-body { display: grid; gap: 2px; padding: 0 2px; }
+html[data-design="atlas"] .cw__reveal-kicker { font-size: 12px; line-height: 1.2; letter-spacing: -0.01em; }
+html[data-design="atlas"] .cw__reveal-hood { color: var(--cw-muted); }
+html[data-design="atlas"] .cw__reveal-line {
+	font-family: var(--ca-mono);
+	font-size: 10.5px;
+	line-height: 1.35;
+	letter-spacing: -0.01em;
+	color: var(--cw-ink);
+}
+html[data-design="atlas"] .cw__reveal-open {
+	margin-top: 3px;
+	font-family: var(--ca-mono);
+	font-size: 8.5px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--cw-coral);
+	justify-self: start;
+}
+html[data-design="atlas"] .cw__reveal-open:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 1023px) {
+	/* On a phone the card docks to the reading sheet: it is the sheet's first row, and the
+	   lantern stays in the map above it. */
+	html[data-design="atlas"] .cw__reveal-card--docked {
+		position: relative;
+		top: auto;
+		left: auto;
+		width: auto;
+		margin: 8px 10px 2px;
+		padding: 6px;
+		grid-template-columns: 72px minmax(0, 1fr);
+		align-items: center;
+		gap: 9px;
+		transform: translateY(6px);
+		transform-origin: 50% 0;
+		box-shadow: 0 8px 18px rgba(9, 22, 27, 0.16);
+	}
+	html[data-design="atlas"] .cw__reveal-card--docked.is-open { transform: translateY(0); }
+	html[data-design="atlas"] .cw__reveal-card--docked .cw__reveal-photo { width: 72px; height: 72px; aspect-ratio: auto; }
+	html[data-design="atlas"] .cw__reveal-card--docked .cw__reveal-kicker { font-size: 12.5px; }
+	html[data-design="atlas"] .cw__reveal-card--docked .cw__reveal-line { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .cw__reveal-card { transition: none; }
+}

@@ -1,0 +1,32 @@
+{
+ "layersBefore": 79,
+ "layersAfter": 80,
+ "layersAdded": 1,
+ "sourcesBefore": 11,
+ "sourcesAfter": 11,
+ "sourcesAdded": 0,
+ "drawsOff": 440,
+ "drawsFolded": 441,
+ "drawDeltaFolded": 1,
+ "cardPhoto": {
+  "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=560&h=380&fit=cover&position=center",
+  "start": 120211,
+  "transfer": 29008,
+  "encoded": 28708,
+  "decoded": 28708
+ },
+ "cardPhotoNatural": {
+  "w": 285,
+  "h": 380
+ },
+ "cardPhotoKb": 28.3,
+ "mapDataAssetsOff": 15,
+ "mapDataAssetsOn": 15,
+ "mapDataAssetsAdded": [],
+ "glyphPagesAdded": [
+  "http://127.0.0.1:4348/atlas-map/857163f0c0d1/glyphs/costa-mono/0-255.pbf"
+ ],
+ "mapRequestsAfterSettle": 43,
+ "nonMapRequestsAfterSettle": [],
+ "beaconLayer": true
+}

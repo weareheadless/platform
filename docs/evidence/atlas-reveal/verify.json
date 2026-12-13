@@ -1,0 +1,244 @@
+{
+ "base": "http://127.0.0.1:4348",
+ "when": "2026-12-13T21:59:46.107Z",
+ "viewport": {
+  "desktop": [
+   1440,
+   900
+  ],
+  "phone": [
+   390,
+   844
+  ]
+ },
+ "checks": [
+  {
+   "label": "scroll 1: the-curve",
+   "detail": "settle→DOM 8 ms, unfold end 3002 ms, frame 1750 ms, beacons 12",
+   "ok": true
+  },
+  {
+   "label": "scroll 2: casa-chichil",
+   "detail": "settle→DOM 4 ms, unfold end 3385 ms, frame 13 ms, beacons 6",
+   "ok": true
+  },
+  {
+   "label": "scroll 3: hermitage-keej-tulum",
+   "detail": "settle→DOM 7 ms, unfold end 3362 ms, frame 152 ms, beacons 9",
+   "ok": true
+  },
+  {
+   "label": "V.8 latency",
+   "detail": "the-curve 8 ms, casa-chichil 4 ms, hermitage-keej-tulum 7 ms (DOM); the paint interval is the box's, see frameMs",
+   "ok": true
+  },
+  {
+   "label": "click on a beacon",
+   "detail": "cheen-luum · path /explore · query gains dev=cheen-luum",
+   "ok": true
+  },
+  {
+   "label": "leaving (Escape)",
+   "detail": "0 cards, 0 lanterns, 0 lit heroes; 6 beacons on the map; selection kept (cheen-luum)",
+   "ok": true
+  },
+  {
+   "label": "deep link",
+   "detail": "the-curve arrives revealed, card inside the safe area",
+   "ok": true
+  },
+  {
+   "label": "phone",
+   "detail": "card docked in the sheet, lantern at y 49 above the sheet at 177.328125",
+   "ok": true
+  },
+  {
+   "label": "?reveal=off",
+   "detail": "no beacon layer, no lantern, no card",
+   "ok": true
+  },
+  {
+   "label": "cost",
+   "detail": "+1 layer, +0 sources, draws at rest 440 → 441 (+1), card photo 28.3 KB fetched after the settle, 0 new map data asset(s) over the whole walk (15 with the reveal off; 1 label glyph page)",
+   "ok": true
+  },
+  {
+   "label": "console",
+   "detail": "0 script errors",
+   "ok": true
+  }
+ ],
+ "scroll": [
+  {
+   "slug": "the-curve",
+   "settleToDomMs": 8,
+   "unfoldEndMs": 3002,
+   "frameMs": 1750,
+   "cards": 1,
+   "lanterns": 1,
+   "lit": 1,
+   "heroes": 1,
+   "beacons": 12,
+   "cardInsideSafe": true,
+   "cardInsideViewport": true,
+   "cardOpacity": "1",
+   "photo": "_image",
+   "url": "/explore",
+   "navigations": 1,
+   "release": true,
+   "lost": 0
+  },
+  {
+   "slug": "casa-chichil",
+   "settleToDomMs": 4,
+   "unfoldEndMs": 3385,
+   "frameMs": 13,
+   "cards": 1,
+   "lanterns": 1,
+   "lit": 1,
+   "heroes": 1,
+   "beacons": 6,
+   "cardInsideSafe": true,
+   "cardInsideViewport": true,
+   "cardOpacity": "1",
+   "photo": "_image",
+   "url": "/explore",
+   "navigations": 1,
+   "release": true,
+   "lost": 0
+  },
+  {
+   "slug": "hermitage-keej-tulum",
+   "settleToDomMs": 7,
+   "unfoldEndMs": 3362,
+   "frameMs": 152,
+   "cards": 1,
+   "lanterns": 1,
+   "lit": 1,
+   "heroes": 1,
+   "beacons": 9,
+   "cardInsideSafe": true,
+   "cardInsideViewport": true,
+   "cardOpacity": "1",
+   "photo": "_image",
+   "url": "/explore",
+   "navigations": 1,
+   "release": true,
+   "lost": 0
+  }
+ ],
+ "click": {
+  "slug": "cheen-luum",
+  "cards": 1,
+  "lanterns": 1,
+  "lit": 1,
+  "urlBefore": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea+zama&t=12%3A30&date=2026-12-12&dev=hermitage-keej-tulum",
+  "urlAfter": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea+zama&t=12%3A30&date=2026-12-12&dev=cheen-luum",
+  "pathBefore": "/explore",
+  "pathAfter": "/explore",
+  "navigationsBefore": 1,
+  "navigationsAfter": 1,
+  "cardInsideSafe": true
+ },
+ "deepLink": {
+  "slug": "the-curve",
+  "cards": 1,
+  "lanterns": 1,
+  "lit": 1,
+  "cardInsideSafe": true,
+  "station": "the-curve",
+  "url": "/explore"
+ },
+ "leaving": {
+  "cards": 0,
+  "lanterns": 0,
+  "lit": 0,
+  "heroes": 0,
+  "beacons": 6,
+  "cardDom": false,
+  "lanternDom": false,
+  "station": null,
+  "dev": "cheen-luum"
+ },
+ "phone": {
+  "slug": "the-curve",
+  "cards": 1,
+  "lanterns": 1,
+  "lit": 1,
+  "cardInSheet": true,
+  "cardsInSheetDom": true,
+  "lanternInMap": true,
+  "bulbRect": {
+   "x": 169,
+   "y": 49,
+   "w": 26,
+   "h": 26
+  },
+  "sheet": {
+   "left": 0,
+   "top": 177.328125,
+   "right": 390,
+   "bottom": 785
+  },
+  "cardRect": {
+   "left": 10,
+   "top": 231.328125,
+   "right": 370,
+   "bottom": 317.328125
+  }
+ },
+ "errors": [],
+ "mediaFailures": [],
+ "cost": {
+  "layersBefore": 79,
+  "layersAfter": 80,
+  "layersAdded": 1,
+  "sourcesBefore": 11,
+  "sourcesAfter": 11,
+  "sourcesAdded": 0,
+  "drawsOff": 440,
+  "drawsFolded": 441,
+  "drawDeltaFolded": 1,
+  "cardPhoto": {
+   "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=560&h=380&fit=cover&position=center",
+   "start": 120211,
+   "transfer": 29008,
+   "encoded": 28708,
+   "decoded": 28708
+  },
+  "cardPhotoNatural": {
+   "w": 285,
+   "h": 380
+  },
+  "cardPhotoKb": 28.3,
+  "mapDataAssetsOff": 15,
+  "mapDataAssetsOn": 15,
+  "mapDataAssetsAdded": [],
+  "glyphPagesAdded": [
+   "http://127.0.0.1:4348/atlas-map/857163f0c0d1/glyphs/costa-mono/0-255.pbf"
+  ],
+  "mapRequestsAfterSettle": 43,
+  "nonMapRequestsAfterSettle": [],
+  "beaconLayer": true
+ },
+ "stills": [
+  "desktop-reveal.png",
+  "desktop-reveal-map.png",
+  "click-reveal.png",
+  "fold-back.png",
+  "deep-link.png",
+  "phone-reveal.png",
+  "04-card-hidden.png"
+ ],
+ "notes": [],
+ "stillFiles": [
+  "desktop-reveal.png",
+  "desktop-reveal-map.png",
+  "click-reveal.png",
+  "fold-back.png",
+  "deep-link.png",
+  "phone-reveal.png",
+  "04-card-hidden.png"
+ ],
+ "ok": true
+}

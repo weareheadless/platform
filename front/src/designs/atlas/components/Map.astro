@@ -15,6 +15,8 @@ interface Props {
 	id: string;
 	points: MapPoint[];
 	photos?: Record<string, string>;
+	/** The workspace's reveal card data, by slug (R7). No other variant sends it. */
+	reveal?: Record<string, { price: string; beds: string | null; area: string | null; href: string; hood: string | null; photo: { src: string; width: number; height: number } | null }>;
 	locale: Locale;
 	mode?: "home" | "listings" | "town" | "listing";
 	poiUrl?: string | null;
@@ -52,6 +54,7 @@ const {
 	id,
 	points,
 	photos = {},
+	reveal = {},
 	locale,
 	mode = "home",
 	poiUrl = null,
@@ -101,6 +104,7 @@ const payload = {
 	pitch,
 	points: points.map((point) => [Number(point.lng.toFixed(5)), Number(point.lat.toFixed(5)), point.price, point.slug, point.title, point.town, point.priceLabel, point.coral ? 1 : 0, point.neighbourhood ?? ""]),
 	photos,
+	reveal,
 	towns,
 	homeTown,
 	poiUrl,

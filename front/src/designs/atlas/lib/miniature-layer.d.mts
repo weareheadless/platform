@@ -11,7 +11,7 @@ export interface MiniatureLayer {
 	getStats(): Record<string, any>;
 	onRemove(map: any, gl: WebGL2RenderingContext): void;
 }
-export declare function createMiniatureLayer(options?: { id?: string; lensEnabled?: () => boolean; reduced?: boolean }): MiniatureLayer;
+export declare function createMiniatureLayer(options?: { id?: string; lensEnabled?: () => boolean; reduced?: boolean; spot?: () => { x: number; y: number; veil: number } | null }): MiniatureLayer;
 export interface AmbientDriver {
 	time(): number;
 	update(): void;

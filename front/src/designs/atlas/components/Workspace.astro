@@ -68,7 +68,8 @@ const medianDisplay = medianUsd === null ? null : money(medianUsd, "USD");
 const change = place?.facts?.price_change?.median_change_pct_usd ?? null;
 const townSignals = signals.slice(0, 4);
 const allSignals = townSignals.length > 0;
-const factsFor = (card: ExplorerCard, sizeLimit = 4) => {	const listing = listingOf(card);
+const factsFor = (card: ExplorerCard, sizeLimit = 4) => {
+	const listing = listingOf(card);
 	if (!listing) return [];
 	const size = formatArea(listing.sizeMax ?? listing.sizeMin, units, locale);
 	const beds = listing.bedsMin === null ? null : listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `${listing.bedsMin}–${listing.bedsMax}` : String(listing.bedsMin);
@@ -79,6 +80,15 @@ const factsFor = (card: ExplorerCard, sizeLimit = 4) => {	const listing = listin
 		{ label: t.workspace.delivery, value: delivery },
 	].filter((row): row is { label: string; value: string } => Boolean(row.value)).slice(0, sizeLimit);
 };
+const sizeOf = (card: ExplorerCard) => {
+	const listing = listingOf(card);
+	return listing ? formatArea(listing.sizeMax ?? listing.sizeMin, units, locale) : null;
+};
+const bedsOf = (card: ExplorerCard) => {
+	const listing = listingOf(card);
+	if (!listing || listing.bedsMin === null) return null;
+	return listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `${listing.bedsMin}–${listing.bedsMax}` : String(listing.bedsMin);
+};
 const photoOf = (card: ExplorerCard) => {
 	if (!card.hero) return null;
 	try {
@@ -88,6 +98,28 @@ const photoOf = (card: ExplorerCard) => {
 		return null;
 	}
 };
+/**
+ * R7's reveal card photograph: the same content image, asked for at 2× the card's 280 px slot.
+ * It is a URL only until the reveal creates the `<img>`; the card is the only place that asks.
+ */
+const revealPhotoOf = (card: ExplorerCard) => {
+	if (!card.hero) return null;
+	try {
+		const media = resolveMedia(card.hero as never, 560, 380, undefined, origin);
+		return media?.src ? { src: media.src, width: 560, height: 380 } : null;
+	} catch {
+		return null;
+	}
+};
+/** The reveal card's own data, by slug: what the map's lantern card says about each home. */
+const revealFor = (card: ExplorerCard) => ({
+	price: cardPrice(card),
+	beds: bedsOf(card),
+	area: sizeOf(card),
+	href: card.href,
+	hood: card.hoodLabel,
+	photo: revealPhotoOf(card),
+});
 const workspace = {
 	locale,
 	units,
@@ -284,6 +316,7 @@ const workspace = {
 			id="workspace"
 			points={points}
 			photos={Object.fromEntries(cards.map((card) => [card.slug, photoOf(card)]).filter(([, photo]) => Boolean(photo)))}
+			reveal={Object.fromEntries(cards.map((card) => [card.slug, revealFor(card)]))}
 			locale={locale}
 			mode="home"
 			hoods={hoodPoints}
@@ -296,6 +329,7 @@ const workspace = {
 			caption={t.discovery.chooseHome}
 		/>
 		<div class="cw__pins" data-pins aria-hidden="true"></div>
+		<div class="cw__reveal" data-reveal></div>
 		<div class="cw__stage-top">
 			<nav class="cw__trail" data-trail aria-label={t.workspace.scope}>
 				<a class="cw__trail-root" href={homeHref}>{t.workspace.trailRegion}</a>
