@@ -511,6 +511,13 @@ stylesheet's `url(/fonts/…)`, so the module pass must not prefix it again (a d
 run, and `test_revisions.py` pins both that and the escaped `url(\"/fonts/…\")` form Astro's dev
 style modules use.
 
+**A sleeping workspace is not a broken change.** The container is destroyed after five idle
+minutes, and the owner's page draws the frame before its own wake has finished. That first request
+used to come back 503, fall through to the approximation, and print "this change cannot be drawn"
+about a change that was prepared and fine — likely the rest of what "broken" meant. The frame now
+answers that 503 with "your preview is starting", asks the workspace to come up itself (the same
+`POST /wake` the chat fires, so an open preview tab is enough), and looks again every two seconds.
+
 **A way out of the frame.** The window is one panel; the owner asked to see a preview full
 screen. The toolbar now carries `Open preview ↗` beside `Live site ↗`, pointing at the frame
 document itself (same token, same revision) in a new tab. It is offered only while a change is

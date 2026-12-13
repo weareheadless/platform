@@ -60,6 +60,29 @@ function withNote(html: string, note: string): string {
 }
 
 /**
+ * What the frame shows while the tenant's workspace is coming up.
+ *
+ * The container sleeps after five idle minutes, and the window is drawn before the page's own wake
+ * has finished: a frame fetched in that first moment used to fall through to the approximation and
+ * say the change could not be drawn, which is what the owner saw as "the preview is broken". This
+ * is the honest answer instead — and it looks again by itself, so the change appears in the frame
+ * without the owner reloading anything.
+ */
+function startingDocument(): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="2">
+  <style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
+  .n{max-width:44ch;padding:2rem;display:grid;gap:.6rem}
+  b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
+  .d{width:7px;height:7px;border-radius:50%;background:#7fb3d5;animation:p 1.2s ease-in-out infinite}
+  @keyframes p{50%{opacity:.25}}
+  </style></head><body><div class="n"><div class="d"></div><b>Your preview is starting.</b>
+  <p>Your workspace is coming up. This page will show the change as soon as it is ready.</p>
+  </div></body></html>`;
+}
+
+/**
  * The prepared revision's own document, re-served here.
  *
  * `null` means the workspace could not answer for this revision at all — and then the approximation
@@ -90,7 +113,22 @@ async function fromRevision(input: {
     console.error(`[preview] ${input.proposalId} could not reach the prepared revision`, error);
     return null;
   }
-  if (!answer.ok) return null;
+  if (!answer.ok) {
+    /* 503 is the one answer that means "not yet" rather than "no": the container is asleep. Ask it
+       to come up (the wake answers when it does, so this request is given two seconds and left to
+       finish behind us) and show the starting document, which looks again in two. */
+    if (answer.status === 503) {
+      await fetch(`${agent.baseUrl}/wake`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
+        signal: AbortSignal.timeout(2_000),
+      }).catch(() => undefined);
+      return new Response(startingDocument(), {
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN", "x-preview-source": "starting" },
+      });
+    }
+    return null;
+  }
 
   const served = answer.headers.get("x-preview-revision") || input.identity;
   const state = answer.headers.get("x-preview-state") || "";
