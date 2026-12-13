@@ -1,0 +1,404 @@
+name: Build front artifact
+
+# One protected workflow for every hosted site's front, in the platform repository so no site
+# repository carries a workflow or a token that could drift.
+#
+# Two jobs, one privilege boundary:
+#
+#   build    — holds one credential, GITHUB_CODE_TOKEN, and it exists only inside the site
+#              repository's checkout step: hosted site repositories are private and the platform
+#              holds a PAT, not an app that could mint a short-lived scoped token. `actions/checkout`
+#              never runs repository code; every step that does (npm ci, npm run build,
+#              pack-front.mjs) is given no secret at all. The build job cannot write a front or
+#              touch a site, and a build job that lies is caught by the publish job's provenance
+#              check, which compares the artifact with the signed approval before anything is stored.
+#   publish  — behind the front-publish environment (required reviewers), which is where the
+#              platform's credentials live: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (read the
+#              release bucket, store, install) and PLATFORM_SIGNING_KEY (the CMS signing key
+#              update-sites.mjs reads as a file; a front-only install skips the schema sync that
+#              would use it). vars.FRONT_APPROVAL_JWK is a public key. No private key, and no
+#              credential of any kind, exists in this file or in the build job's environment.
+#
+# Downloads the artifact and refuses it unless its provenance, the approval token, and the engine's
+# own contract all agree with the dispatch; only then does it store the front for the site, refuse
+# an install that would move the site's engine, install the front on that one site, and check the
+# site answers with it.
+#
+# Neither job promotes: a site's front must never become the front every new site is created
+# with, so current.json is never written here (release-front.mjs is only ever called with --site).
+
+#
+# The approval token is an ES256 JWT minted by the dashboard for one dispatch. The only key in
+# this workflow is the public one (vars.FRONT_APPROVAL_JWK): this file can verify an approval and
+# can never create one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: The site id whose front this is (the Worker named wh-site-<id>).
+        required: true
+        type: string
+      repo:
+        description: The site's source repository, owner/name.
+        required: true
+        type: string
+      sha:
+        description: The approved commit in that repository.
+        required: true
+        type: string
+      tree:
+        description: The approved Git tree id for that commit.
+        required: true
+        type: string
+      approval:
+        description: The approval token (ES256 JWT, aud front-release) for exactly this dispatch.
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Package the site's build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this platform repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the platform scripts
+        run: npm ci
+
+      # The one credential the build job holds, and it stops here: `actions/checkout` fetches one
+      # repository at one commit and never executes repository code. persist-credentials stays
+      # false, so the token is not left in the checked-out repository's git configuration for the
+      # steps below, which run that repository's own install and build with no secret in their
+      # environment.
+      - name: Check out the site's source at the approved commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.sha }}
+          path: site-repo
+          token: ${{ secrets.GITHUB_CODE_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Install and build the site
+        working-directory: site-repo
+        run: |
+          npm ci
+          npm run build
+
+      # Every check a front build must pass runs here (packageFront), with no credentials and no
+      # store: contract declaration, module namespace, development reader, asset paths. The
+      # revision is named, so the artifact says where it came from and the publish job can compare
+      # it with the approval.
+      - name: Package the build as an artifact
+        run: |
+          node packages/sites/scripts/pack-front.mjs \
+            --dist site-repo/dist \
+            --designs site-repo/src/designs \
+            --out artifact \
+            --repo "${{ inputs.repo }}" \
+            --sha "${{ inputs.sha }}" \
+            --tree "${{ inputs.tree }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: front-artifact
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Store and verify the front (protected)
+    needs: build
+    runs-on: ubuntu-latest
+    environment: front-publish
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this platform repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the platform scripts
+        run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: front-artifact
+          path: artifact
+
+      # (a) What was built is what was approved. Read from the artifact the build job produced,
+      # before any credential is used, and compared field by field with the dispatch.
+      - name: Verify the artifact was built from the approved revision
+        id: verify-source
+        env:
+          SITE: ${{ inputs.site }}
+          REPO: ${{ inputs.repo }}
+          SHA: ${{ inputs.sha }}
+          TREE: ${{ inputs.tree }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const manifest = JSON.parse(readFileSync("artifact/manifest.json", "utf8"));
+          const want = { repo: process.env.REPO, sha: process.env.SHA, tree: process.env.TREE };
+          const got = manifest.source;
+          const refuse = (why) => {
+            console.error(`REFUSED (a): ${why}. Nothing was stored; the site is unchanged.`);
+            process.exit(1);
+          };
+          if (!got) refuse("the artifact names no source revision, so it cannot be compared with the approval");
+          const differs = Object.keys(want).filter((field) => got[field] !== want[field]).map((field) => `${field} ${got[field]}, not the approved ${want[field]}`);
+          if (differs.length > 0) refuse(`the artifact was not built from the approved revision: ${differs.join("; ")}`);
+          if (!/^[0-9a-f]{12}$/.test(manifest.version)) refuse(`the artifact names front version ${manifest.version}, which is not a fingerprint`);
+          console.log(`artifact front ${manifest.version} was built from ${got.repo}@${got.sha} tree ${got.tree}, as approved for site ${process.env.SITE}`);
+          NODE
+
+      # (b) The dispatch itself was approved. The signature is checked against the public JWK
+      # first, then the claims, so a validly signed token naming a different site, repository,
+      # commit or tree is still refused. No private key exists anywhere in this repository.
+      - name: Verify the approval token
+        id: verify-approval
+        env:
+          SITE: ${{ inputs.site }}
+          REPO: ${{ inputs.repo }}
+          SHA: ${{ inputs.sha }}
+          TREE: ${{ inputs.tree }}
+          APPROVAL: ${{ inputs.approval }}
+          FRONT_APPROVAL_JWK: ${{ vars.FRONT_APPROVAL_JWK }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { createPublicKey, verify } from "node:crypto";
+
+          const refuse = (why) => {
+            console.error(`REFUSED (b): ${why}. Nothing was stored; the site is unchanged.`);
+            process.exit(1);
+          };
+          const token = process.env.APPROVAL ?? "";
+          const jwk = process.env.FRONT_APPROVAL_JWK ?? "";
+          if (!jwk) refuse("vars.FRONT_APPROVAL_JWK is not set, so no approval can be verified");
+          if (!token) refuse("no approval token was given");
+          const parts = token.split(".");
+          if (parts.length !== 3) refuse("the approval token is not a JWT (it does not have three parts)");
+          const [headerPart, payloadPart, signaturePart] = parts;
+          const header = JSON.parse(Buffer.from(headerPart, "base64url").toString("utf8"));
+          if (header.alg !== "ES256") refuse(`the approval token is signed with ${header.alg}, not ES256`);
+          let key;
+          try {
+            const parsed = JSON.parse(jwk);
+            if (parsed.kty !== "EC" || parsed.crv !== "P-256") refuse(`vars.FRONT_APPROVAL_JWK is a ${parsed.kty}/${parsed.crv} key, not an EC P-256 public key`);
+            key = createPublicKey({ key: parsed, format: "jwk" });
+          } catch (error) {
+            refuse(`vars.FRONT_APPROVAL_JWK is not a usable public JWK (${error.message})`);
+          }
+          const signed = Buffer.from(`${headerPart}.${payloadPart}`);
+          const ok = verify("sha256", signed, { key, dsaEncoding: "ieee-p1363" }, Buffer.from(signaturePart, "base64url"));
+          if (!ok) refuse("the approval token's signature does not verify against vars.FRONT_APPROVAL_JWK");
+          const claims = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8"));
+          if (claims.aud !== "front-release") refuse(`the approval token is for audience ${JSON.stringify(claims.aud)}, not front-release`);
+          if (typeof claims.exp === "number" && claims.exp * 1000 <= Date.now()) refuse("the approval token has expired");
+          const want = { site: process.env.SITE, repo: process.env.REPO, sha: process.env.SHA, tree: process.env.TREE };
+          const differs = Object.keys(want).filter((field) => claims[field] !== want[field]).map((field) => `${field} ${JSON.stringify(claims[field])}, not ${JSON.stringify(want[field])}`);
+          if (differs.length > 0) refuse(`the approval token names a different change: ${differs.join("; ")}`);
+          console.log(`approval verified for site ${want.site}: ${want.repo}@${want.sha} tree ${want.tree}`);
+          NODE
+
+      # (c) The engine that will serve this front can read the contract it declares, and the
+      # artifact carries nothing but a front: no engine module, no file this platform did not
+      # write. Both facts come from the release bucket, and from the artifact the publish job
+      # actually holds, not from what the build job said about it.
+      - name: Verify the engine serves the artifact's contract
+        id: verify-contract
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { pathToFileURL } from "node:url";
+          import { gunzipSync } from "node:zlib";
+
+          const refuse = (why) => {
+            console.error(`REFUSED (c): ${why}. Nothing was stored; the site is unchanged.`);
+            process.exit(1);
+          };
+
+          const manifest = JSON.parse(readFileSync(join("artifact", "manifest.json"), "utf8"));
+
+          /* Nothing in the artifact may be anything but the three things pack-front writes, so a
+             file cannot arrive and later be served or handed to the deployer as something else. */
+          const walk = (dir, prefix = "") =>
+            readdirSync(dir).flatMap((name) => {
+              const path = join(dir, name);
+              const key = prefix ? `${prefix}/${name}` : name;
+              return statSync(path).isDirectory() ? walk(path, key) : [key];
+            });
+          const unexpected = walk("artifact").filter((key) => key !== "manifest.json" && key !== "modules.json.gz" && !/^assets\/[0-9a-f]{32}$/.test(key));
+          if (unexpected.length > 0) refuse(`the artifact carries files a front does not have: ${unexpected.slice(0, 5).join(", ")}`);
+
+          const modules = JSON.parse(gunzipSync(readFileSync(join("artifact", "modules.json.gz"))).toString("utf8"));
+
+          /* A front may put modules only under front/: everything the engine composes is its own,
+             and a front that named an engine module would replace it for every visitor. */
+          const notFront = Object.keys(modules).filter((name) => !name.startsWith("front/") || name.split("/").includes("..") || name.startsWith("/"));
+          if (notFront.length > 0) refuse(`the artifact supplies files that are not front modules: ${notFront.slice(0, 5).join(", ")}`);
+          if (!modules["front/entry.mjs"]) refuse("the artifact has no front/entry.mjs");
+
+          const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_API_TOKEN };
+          if (!account.accountId || !account.apiToken) refuse("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required to read the release bucket");
+          const { r2RestStore } = await import(pathToFileURL(join(process.cwd(), "packages/sites/src/release.ts")).href);
+          const store = r2RestStore(account);
+          const decode = (bytes) => new TextDecoder().decode(bytes);
+
+          const currentBytes = await store.get("current.json");
+          if (!currentBytes) refuse("the release bucket has no current.json, so nothing records the engine a site is served by");
+          const engine = JSON.parse(decode(currentBytes)).version;
+          if (!engine) refuse("current.json names no engine version");
+          const engineBytes = await store.get(`releases/${engine}/manifest.json`);
+          if (!engineBytes) refuse(`current.json names engine ${engine}, which has no releases/${engine}/manifest.json: nothing records the contracts it serves`);
+          const contracts = JSON.parse(decode(engineBytes)).contracts ?? [];
+          if (!contracts.includes(manifest.contract)) refuse(`the artifact reads ${manifest.contract}; engine ${engine} serves ${contracts.length > 0 ? contracts.join(", ") : "no content contract"}`);
+          /* Recorded only after every refusal, so a refused run leaves nothing that a later step
+             could mistake for a verified engine. */
+          writeFileSync("engine.txt", `${engine}\n`);
+          console.log(`engine ${engine} serves ${manifest.contract}; artifact front ${manifest.version} carries ${Object.keys(modules).length} front modules and no engine module`);
+          NODE
+
+      # The artifact is handed to the store unchanged. StoreFront verifies every asset's bytes
+      # against the hash it is stored under, and refuses a version already stored with different
+      # bytes. --site keeps this a per-site store: current.json is not written.
+      - name: Store the artifact for this site
+        id: store
+        env:
+          SITE: ${{ inputs.site }}
+          REPO: ${{ inputs.repo }}
+          SHA: ${{ inputs.sha }}
+          TREE: ${{ inputs.tree }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node packages/sites/scripts/release-front.mjs \
+            --from artifact \
+            --site "$SITE" \
+            --repo "$REPO" \
+            --sha "$SHA" \
+            --tree "$TREE" | tee front-release.txt
+          grep -q '^FRONT=' front-release.txt || { echo "REFUSED: the store step printed no FRONT= version, so there is nothing to verify"; exit 1; }
+
+      # The install that follows must not move the engine. update-sites.mjs opens the release with
+      # current.json's engine and uploads the site's composed Worker, so a site whose installed
+      # engine is not the one whose contracts (c) proved would be moved to another engine by the
+      # same call — the mismatched pair that once broke new-site creation. Refuse instead: a front
+      # release changes a site's pages, never its engine.
+      - name: Refuse an install that would move the site's engine
+        id: verify-engine
+        env:
+          SITE: ${{ inputs.site }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { pathToFileURL } from "node:url";
+
+          const refuse = (why) => {
+            console.error(`REFUSED (d): ${why}. Nothing was installed; the site still runs what it ran.`);
+            process.exit(1);
+          };
+          const engine = (() => {
+            try {
+              return readFileSync("engine.txt", "utf8").trim();
+            } catch {
+              return "";
+            }
+          })();
+          if (!engine) refuse("the engine whose contracts (c) verified was not recorded, so no install can be checked against it");
+
+          const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_API_TOKEN };
+          if (!account.accountId || !account.apiToken) refuse("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required to read the site's Worker");
+          const { cloudflare } = await import(pathToFileURL(join(process.cwd(), "packages/sites/src/cloudflare.ts")).href);
+          const { siteEngine } = await import(pathToFileURL(join(process.cwd(), "packages/sites/src/provision.ts")).href);
+
+          const installed = await siteEngine(cloudflare(account), process.env.SITE);
+          if (!installed) refuse(`site ${process.env.SITE} has no installed engine (no ENGINE_VERSION binding), and a front release never gives a site an engine`);
+          if (installed !== engine) refuse(`site ${process.env.SITE} runs engine ${installed}, but this artifact was proven against engine ${engine}; a front release never moves the engine`);
+          console.log(`site ${process.env.SITE} runs engine ${installed}, the engine (c) verified: the install changes its front only`);
+          NODE
+
+      # The release transaction: the artifact is stored for this site (above), and now that one
+      # site's Worker is given that front with the engine it already runs. --set-front names the
+      # front and the site, and nothing else: no --release (the engine), no --front-for-unsplit
+      # (a site from before the split), no --design (theme, menus, pages). update-sites.mjs skips
+      # its schema sync when the installed engine equals the release engine, which verify-engine
+      # has just proved, so this writes no CMS data.
+      #
+      # PLATFORM_SIGNING_KEY is the CMS signing key update-sites.mjs reads as a file. It is written
+      # for this step only, into the runner's temp directory, mode 0600, and removed on exit; the
+      # front-only path never uses it, and no other step is given it.
+      - name: Install the stored front on this site
+        id: install
+        env:
+          SITE: ${{ inputs.site }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLATFORM_SIGNING_KEY: ${{ secrets.PLATFORM_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          front="$(sed -n 's/^FRONT=//p' front-release.txt 2>/dev/null | tail -1 || true)"
+          [ -n "$front" ] || { echo "REFUSED: front-release.txt printed no FRONT= version, so there is no front to install"; exit 1; }
+          [ -n "${PLATFORM_SIGNING_KEY:-}" ] || { echo "REFUSED: the front-publish environment has no PLATFORM_SIGNING_KEY, which update-sites.mjs reads as a file"; exit 1; }
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/front-signing-key.XXXXXX.json")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$PLATFORM_SIGNING_KEY" > "$key"
+          PLATFORM_SIGNING_KEY_FILE="$key" node packages/sites/scripts/update-sites.mjs --set-front "$front" "$SITE"
+
+      # The proof is the site, not the job: a green store that never reached the Worker is the
+      # failure this step exists for. `x-wh-front` is stamped by the composed Worker from its
+      # FRONT_VERSION binding, so it can only answer with this version if the site runs it.
+      - name: Assert the site serves this front
+        id: verify-serving
+        env:
+          SITE: ${{ inputs.site }}
+        run: |
+          set -euo pipefail
+          expected="$(sed -n 's/^FRONT=//p' front-release.txt 2>/dev/null | tail -1 || true)"
+          [ -n "$expected" ] || { echo "REFUSED: front-release.txt has no FRONT= version"; exit 1; }
+          url="https://${SITE}.weareheadless.site/"
+          served=""
+          for attempt in 1 2 3 4 5 6; do
+            served="$(curl -sS -o /dev/null -D - "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "x-wh-front:" { print $2 }' | tail -1 || true)"
+            if [ "$served" = "$expected" ]; then
+              echo "site $url serves front $expected"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "REFUSED: $url answers x-wh-front: '${served}', not the installed front $expected, 30 s after the install returned."
+          exit 1

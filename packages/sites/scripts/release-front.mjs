@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Store the current build of front/ as a front version.
+ * Store a front as a front version: a build of front/, or an artifact packaged elsewhere.
  *
  *   node packages/sites/scripts/release-front.mjs [--no-promote] [--site <siteId>]
+ *        [--from <artifactDir>] [--repo <r> --sha <s> --tree <t>]
  *
  * A front version is named by the fingerprint of its bytes and never changes. Sites keep the
  * front they have: storing a new one changes no site. Unless --no-promote, current.json names
@@ -10,8 +11,23 @@
  *
  * `--site <siteId>` stores the front for that site and never promotes it: a site's own design
  * change must not become the default every new site is created with. It needs a source revision
- * (`--repo`, `--sha`, `--tree`) so the stored artifact says which commit it came from, which is
- * what the protected publish step later checks; a promotion needs one for the same reason.
+ * (`--repo`, `--sha`, `--tree`, or one recorded in the artifact) so the stored artifact says
+ * which commit it came from, which is what the protected publish step later checks; a promotion
+ * needs one for the same reason.
+ *
+ * `--from <dir>` stores an artifact written by pack-front.mjs instead of packaging front/dist:
+ * a hosted site's own checkout is built and packaged by a job with no credentials, and only
+ * this protected step may reach the bucket. The artifact's manifest, modules and asset bytes are
+ * handed to `storeFront` unchanged. Where each check runs, so the two paths cannot disagree:
+ *
+ *   - the build's own declaration of the content contract: pack-front (or this script, for
+ *     front/dist) through `packageFront`; with `--from` the artifact's manifest is held to the
+ *     same contract this platform stores, and nothing on the command line can state one;
+ *   - module namespace, entry module, provenance and fingerprint: `packageFront` for a build,
+ *     `validateFrontArtifact` for an artifact — the same rules, run before the bucket exists;
+ *   - asset bytes against the hash they are stored under, and a stored version never changing:
+ *     `storeFront`, for both paths, because that is where the bytes are written;
+ *   - promotion compatibility with the current engine's manifest: `storeFront`, for both.
  *
  * The content contract is not a flag: the build declares it (front/package.json, copied into
  * dist/content-contract.txt) and packaging refuses a build that does not say which contract it
@@ -22,9 +38,12 @@
  *
  * Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
  */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { packageFront, storeFront } from "../src/front-artifact.ts";
+import { FRONT_CONTRACT, packageFront, storeFront, validateFrontArtifact } from "../src/front-artifact.ts";
+import { gunzip } from "../src/release.ts";
 import { account, bucket } from "./build-store.mjs";
 
 const argv = process.argv.slice(2);
@@ -33,29 +52,71 @@ const site = flag("--site");
 /* A per-site store is never a promotion: asking for both is a contradiction the store refuses,
    so the flag simply takes precedence and says so in its output. */
 const promote = !argv.includes("--no-promote") && !site;
+const from = flag("--from");
+
+/* The contract belongs to the build, never to the caller: a flag that named one could store a
+   content-v2 build as a front this platform serves. */
+if (argv.includes("--contract")) throw new Error("there is no --contract flag: a front build declares the content contract it reads (dist/content-contract.txt), and this script only repeats the declaration it finds");
 
 /** The repository revision this build came from, when the caller knows it. */
-const source = (() => {
+const wantSource = () => {
 	const repo = flag("--repo");
 	const sha = flag("--sha");
 	const tree = flag("--tree");
 	if (!repo && !sha && !tree) return undefined;
 	if (!repo || !sha || !tree) throw new Error("a stored front names its whole source: pass --repo, --sha and --tree together");
 	return { repo, sha, tree };
-})();
+};
+
+/**
+ * The revision an artifact is stored under. An artifact's manifest may carry its own, the caller
+ * may repeat it, and a disagreement is refused in the words `storeFront` uses, because that is
+ * the check it would make a moment later. Both are resolved here, before the bucket is ensured:
+ * a store refused for provenance must not first create a bucket for it.
+ */
+function provenance(stored, supplied) {
+	if (!stored) return supplied;
+	if (!supplied) return stored;
+	for (const field of ["repo", "sha", "tree"]) {
+		if (stored[field] !== supplied[field]) throw new Error(`front was built from ${field} ${stored[field]}, not ${supplied[field]}: refusing to store it under a provenance it does not have`);
+	}
+	return stored;
+}
+
+/** An artifact written by pack-front.mjs: its manifest, its modules and its asset bytes. */
+async function readArtifact(dir) {
+	const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
+	if (manifest.contract !== FRONT_CONTRACT) throw new Error(`the artifact in ${dir} reads contract ${manifest.contract}, not ${FRONT_CONTRACT}: this platform stores only ${FRONT_CONTRACT} fronts`);
+	const modules = JSON.parse(await gunzip(new Uint8Array(await readFile(join(dir, "modules.json.gz")))));
+	const assets = {};
+	for (const [path, entry] of Object.entries(manifest.assets ?? {})) {
+		/* The bytes are attached, not re-read from a build: the artifact is all this step has, and
+		   storeFront checks each one against the hash it is stored under. */
+		assets[path] = { ...entry, bytes: new Uint8Array(await readFile(join(dir, "assets", entry.hash))) };
+	}
+	return { version: manifest.version, modules, assets, designs: manifest.designs ?? {}, manifest };
+}
 
 const dist = fileURLToPath(new URL("../../../front/dist/", import.meta.url));
 const designsDir = fileURLToPath(new URL("../../../front/src/designs/", import.meta.url));
+
+const supplied = wantSource();
+const packaged = from ? await readArtifact(from) : await packageFront({ dist, designsDir, source: supplied });
+const source = provenance(packaged.manifest.source, supplied);
 
 /* Refused here, before the bucket is even ensured: the store refuses it too, but a CLI that has
    already created a bucket for a store it will not make is a store call made for nothing. */
 if ((site || promote) && !source) throw new Error("a stored front names the revision it was built from: pass --repo, --sha and --tree, because the protected publish step compares them with the change that was approved");
 
-// Everything a build must pass is checked here, before the store is touched. The contract comes
-// from the build's own declaration; the CLI never supplies one.
-const packaged = await packageFront({ dist, designsDir, source });
+if (from) {
+	/* The artifact was packaged from a build, but this step holds only what came out of the
+	   artifact, so it proves the same invariants packageFront proves for a build: the contract,
+	   the module namespace, the entry module, the revision, and that the version is the
+	   fingerprint of the bytes it is about to store. */
+	await validateFrontArtifact({ manifest: packaged.manifest, modules: packaged.modules }, source);
+}
 
-console.log(`front ${packaged.version}: ${Object.keys(packaged.modules).length} modules, ${Object.keys(packaged.assets).length} assets`);
+console.log(from ? `artifact ${from}: ${Object.keys(packaged.modules).length} modules, ${Object.keys(packaged.assets).length} assets` : `front ${packaged.version}: ${Object.keys(packaged.modules).length} modules, ${Object.keys(packaged.assets).length} assets`);
 const connection = bucket(account());
 await connection.ensure();
 const stored = await storeFront(
