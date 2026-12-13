@@ -62,7 +62,7 @@ describe("a prepared change", () => {
     const first = await createPending(database, site, "first", [posted], "owner");
     const second = await createPending(database, site, "second", [posted], "owner");
     expect((await readPending(database, first.id))?.status).toBe("superseded");
-    expect((await latestPending(database, "tenant-a"))?.id).toBe(second.id);
+    expect((await latestPending(database, "site-a"))?.id).toBe(second.id);
   });
 
   it("replays the calls in order when the owner approves, and keeps every write", async () => {

@@ -5,16 +5,16 @@ import { SiteFrame } from "@/components/site-frame";
 import { WorkspaceStarting, type StartPhase } from "@/components/workspace-starting";
 import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
 import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
+import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
-import { latestProposal, releaseBranch } from "@/lib/code-proposals";
-import { publishRevisionAction, rollbackReleaseAction, stageRevisionAction } from "@/app/c/[customerId]/preview/actions";
+import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
 import { latestRelease, previousRelease } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { readPreviewState, readSandbox, readSiteAgent } from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
-import { latestPending, pendingSketch } from "@/lib/site-pending";
+import { latestReview, reviewPress } from "@/lib/site-review";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
 import { db } from "@/lib/db";
 import { readDomainPurchase, readOwnedDomain } from "@/lib/domain-purchase";
@@ -71,56 +71,39 @@ export async function Workspace({
   /* The live site's own generation, not the conversation's: a new message is not a new site. The
      frame reloads when the site it shows actually changed (a publish), never on chat progress. */
   const version = publishes[0]?.id ?? "0";
-  /* Something waiting on the owner is the first thing to show: a source change to look at, or a
-     content change to approve. The frame says "Preview" and offers Live. Whichever was prepared
-     last wins; a record without a sketch cannot take over the frame. */
   const database = await db();
   /* The workspace that answers this chat, and how it says it is doing. Read on the load so the
      line above the composer is right before the first message; a workspace that says nothing
      leaves no line, which is what lets this ship before the coordinator states the field. */
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   const sandbox = agent ? await readSandbox(agent).catch(() => null) : null;
-  const [offer, held] = await Promise.all([
-    latestProposal(database, customerId).catch(() => null),
-    latestPending(database, customerId).catch(() => null),
-  ]);
-  /* A change is shown by the window when there is something to show: a prepared revision of the
-     site's own source (what the frame draws now) or, failing that, a sketch. A change that can be
-     shown neither way does not take the window over: the live site stays. */
-  const waiting = [
-    offer && (offer.revision || offer.preview) ? { id: offer.id, at: offer.created_at, revision: offer.revision } : null,
-    held && pendingSketch(held) ? { id: held.id, at: held.created_at, revision: null } : null,
-  ]
-    .flatMap((entry) => (entry ? [entry] : []))
-    .sort((a, b) => b.at.localeCompare(a.at));
-  const newest = waiting[0];
+  /* One review per site, chosen once. A source change and a content change live in different
+     tables, and reading them separately is what once let the window draw one while the press
+     published another — or a change belonging to a different site under the same customer. */
+  const review = await latestReview(database, site.id).catch(() => null);
   /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
-     capability for this one change instead of the session. See lib/preview-frame-token.ts. */
-  const preview = newest
+     capability for this one change instead of the session. See lib/preview-frame-token.ts. A
+     review that cannot be drawn does not take the window over; the live site stays. */
+  const preview = review?.drawable
     ? {
         /* Three identities, kept apart: what the conversation is doing, which prepared change the
            frame draws, and the credential that lets it in. The revision here is the change itself —
            its row and when it was prepared — so a re-minted token or a new message never moves the
            window; only a different prepared change does. */
-        revision: `${newest.id}:${newest.at}`,
+        revision: `${review.id}:${review.created_at}`,
         /* The workspace's own revision identity, which the frame's document carries too: the window
            and a picture the assistant took of the same URL name one revision between them. */
-        preparedRevision: newest.revision?.identity ?? null,
-        src: `/c/${customerId}/preview/${newest.id}/frame?k=${encodeURIComponent(await frameToken(customerId, newest.id))}`,
+        preparedRevision: review.kind === "code" ? (review.proposal.revision?.identity ?? null) : null,
+        src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(await frameToken(customerId, review.id))}`,
         label: `${site.url.replace(/^https?:\/\//, "")}`,
       }
     : null;
-  const previewNote = stateNote(newest?.revision ?? null);
-  /* The press, beside the window it belongs to: what this change's revision is, whether it has been
-     committed, and — once something is live — the release before it to go back to. Nothing here
-     publishes on its own; each button is a form that runs only when it is pressed. */
-  const shown = offer && newest?.id === offer.id && offer.revision?.identity
-    ? {
-        id: offer.id,
-        short: offer.revision.identity.replace(/^rev-/, "").slice(0, 8),
-        staged: Boolean(releaseBranch(offer)),
-      }
-    : null;
+  const revision = review?.kind === "code" ? review.proposal.revision : null;
+  const previewNote = stateNote(revision);
+  /* The press, beside the window it belongs to: the same review the frame and the "Open preview"
+     link were built from, so what is offered is exactly what is on screen. Nothing here publishes
+     on its own; each button is a form that runs only when it is pressed. */
+  const press = reviewPress(review);
   const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
   const back = live?.state === "succeeded" ? await previousRelease(database, site.id, live).catch(() => null) : null;
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
@@ -135,7 +118,7 @@ export async function Workspace({
       ? "failed"
       : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
         ? "workspace"
-        : preview && newest?.revision?.identity && previewState?.identity === newest.revision.identity && previewState.state !== "prepared"
+        : preview && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
           ? "preview"
           : null;
   const placeholder = startPhase ? (
@@ -143,8 +126,16 @@ export async function Workspace({
       phase={startPhase}
       cold={!sandbox?.warm}
       prepare={preparePreviewAction.bind(null, customerId, site.id)}
-      preview={offer?.message ?? null}
+      preview={review?.message ?? null}
     />
+  ) : null;
+  /* Rollback sits beside the window, together with the press and the preview link in one toolbar. */
+  const rollback = back ? (
+    <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
+      <button className="workspaceToolbarButton" type="submit" title="Put the release before this one back">
+        Roll back
+      </button>
+    </form>
   ) : null;
 
   // A connected site is somebody else's site: we did not provision it, its domain is theirs,
@@ -164,54 +155,32 @@ export async function Workspace({
               preview={preview}
               placeholder={placeholder}
               actions={
-                <div className="workspaceToolbarActions">
-                  {last ? (
-                    <form action={undoHistoryAction.bind(null, customerId, site.id, last.ids.join(","))}>
-                      <button className="workspaceToolbarButton" type="submit" title="Put back what the last change changed">
-                        Undo last change
-                      </button>
-                    </form>
-                  ) : null}
-                  <a className="workspaceToolbarButton" href={`/c/${customerId}/site/${site.id}/history`}>
-                    History
-                  </a>
-                  {shown ? (
-                    shown.staged ? (
-                      <form action={publishRevisionAction.bind(null, customerId, site.id, shown.id)}>
-                        <button className="workspaceToolbarButton" type="submit" title={`Publish revision ${shown.short}, the one in this window`}>
-                          Publish {shown.short}
-                        </button>
-                      </form>
-                    ) : (
-                      <form action={stageRevisionAction.bind(null, customerId, site.id, shown.id)}>
-                        <button className="workspaceToolbarButton" type="submit" title="Commit this revision so it can be published">
-                          Stage {shown.short}
-                        </button>
-                      </form>
-                    )
-                  ) : null}
-                  {back ? (
-                    <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
-                      <button className="workspaceToolbarButton" type="submit" title="Put the release before this one back">
-                        Roll back
-                      </button>
-                    </form>
-                  ) : null}
-                  {preview ? (
-                    <a
-                      className="workspaceToolbarButton"
-                      href={preview.src}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Open this preview on its own page, full screen"
-                    >
-                      Open preview ↗
+                <WorkspaceToolbar
+                  customerId={customerId}
+                  siteId={site.id}
+                  press={press}
+                  previewSrc={preview?.src ?? null}
+                  rollback={rollback}
+                  before={
+                    <>
+                      {last ? (
+                        <form action={undoHistoryAction.bind(null, customerId, site.id, last.ids.join(","))}>
+                          <button className="workspaceToolbarButton" type="submit" title="Put back what the last change changed">
+                            Undo last change
+                          </button>
+                        </form>
+                      ) : null}
+                      <a className="workspaceToolbarButton" href={`/c/${customerId}/site/${site.id}/history`}>
+                        History
+                      </a>
+                    </>
+                  }
+                  after={
+                    <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
+                      Live site ↗
                     </a>
-                  ) : null}
-                  <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
-                    Live site ↗
-                  </a>
-                </div>
+                  }
+                />
               }
             />
           }
@@ -394,46 +363,22 @@ export async function Workspace({
       {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
       <WorkspaceSurfaces
         site={<SiteFrame url={site.url} version={version} working={working} preview={preview} placeholder={placeholder} actions={
-          <div className="workspaceToolbarActions">
-            {shown ? (
-              shown.staged ? (
-                <form action={publishRevisionAction.bind(null, customerId, site.id, shown.id)}>
-                  <button className="workspaceToolbarButton" type="submit" title={`Publish revision ${shown.short}, the one in this window`}>
-                    Publish {shown.short}
-                  </button>
-                </form>
-              ) : (
-                <form action={stageRevisionAction.bind(null, customerId, site.id, shown.id)}>
-                  <button className="workspaceToolbarButton" type="submit" title="Commit this revision so it can be published">
-                    Stage {shown.short}
-                  </button>
-                </form>
-              )
-            ) : null}
-            {back ? (
-              <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
-                <button className="workspaceToolbarButton" type="submit" title="Put the release before this one back">
-                  Roll back
-                </button>
-              </form>
-            ) : null}
-            {preview ? (
-              <a
-                className="workspaceToolbarButton"
-                href={preview.src}
-                target="_blank"
-                rel="noreferrer"
-                title="Open this preview on its own page, full screen"
-              >
-                Open preview ↗
-              </a>
-            ) : null}
-            <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
-            <details className="workspaceOptions">
-              <summary aria-label="Site options">Site options</summary>
-              <SurfaceTrigger target={deleteId} destructive>Delete site…</SurfaceTrigger>
-            </details>
-          </div>
+          <WorkspaceToolbar
+            customerId={customerId}
+            siteId={site.id}
+            press={press}
+            previewSrc={preview?.src ?? null}
+            rollback={rollback}
+            after={
+              <>
+                <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
+                <details className="workspaceOptions">
+                  <summary aria-label="Site options">Site options</summary>
+                  <SurfaceTrigger target={deleteId} destructive>Delete site…</SurfaceTrigger>
+                </details>
+              </>
+            }
+          />
         } />}
         conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} sandbox={sandbox} />}
         dialogs={dialogs}

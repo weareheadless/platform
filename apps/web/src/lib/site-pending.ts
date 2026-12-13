@@ -338,12 +338,17 @@ export async function readPending(database: D1Database, id: string): Promise<Pen
   return row ? show(row) : null;
 }
 
-/** The change waiting for this customer right now, if any: what the editor opens on. */
-export async function latestPending(database: D1Database, customerId: string): Promise<PendingChange | null> {
+/**
+ * The change waiting for this site right now, if any: what the editor opens on.
+ *
+ * Scoped by site, never by customer: one customer can own several sites, and a change prepared
+ * for one of them must not be shown — or offered for approval — in the workspace of another.
+ */
+export async function latestPending(database: D1Database, siteId: string): Promise<PendingChange | null> {
   const row = await first<Row>(
     database
-      .prepare("SELECT * FROM pending_changes WHERE customer_id = ?1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1")
-      .bind(customerId),
+      .prepare("SELECT * FROM pending_changes WHERE site_id = ?1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1")
+      .bind(siteId),
   );
   return row ? show(row) : null;
 }

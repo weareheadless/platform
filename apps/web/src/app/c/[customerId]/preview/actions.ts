@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { applyPending, readPending, withdrawPending } from "@/lib/site-pending";
+import { isCurrentReview } from "@/lib/site-review";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
 import { readRelease, startRelease } from "@/lib/site-release";
@@ -38,12 +39,30 @@ export async function approvePendingAction(customerId: string, siteId: string, c
   if (!site) redirect(editorPath(customerId, siteId));
 
   const change = await readPending(database, changeId);
+  /* The press must publish the change the window is showing, checked here and not trusted from
+     the page: the id alone only proves a row exists, and a tab left open can name a change that
+     another site owns, one that is already decided, or one a newer preparation has superseded. */
+  if (!change || change.site_id !== site.id) {
+    await note(site.id, "That change is not on this site, so nothing was applied.");
+    redirect(editorPath(customerId, siteId));
+  }
+  if (change.status !== "pending") {
+    await note(site.id, `That change is ${change.status}, so there is nothing to approve.`);
+    redirect(editorPath(customerId, siteId));
+  }
+  if (!(await isCurrentReview(database, site.id, { kind: "pending", id: changeId }))) {
+    await note(
+      site.id,
+      "That change is no longer the one waiting on this site, so nothing was applied. Look at the change that is waiting now.",
+    );
+    redirect(editorPath(customerId, siteId));
+  }
   try {
     /* A site we host is undone by restoring the whole site as it was just before this publish,
        so the state it replaces is saved first; a connected site's writes are the undo record. */
     const snapshotId =
       site.provider === "emdash"
-        ? await takeSnapshot(database, site, `Before: ${change?.message ?? "an approved change"}`, session.sub)
+        ? await takeSnapshot(database, site, `Before: ${change.message}`, session.sub)
             .then((saved) => saved.snapshotId)
             .catch(() => null)
         : null;
@@ -53,7 +72,7 @@ export async function approvePendingAction(customerId: string, siteId: string, c
       .bind(
         crypto.randomUUID(),
         site.id,
-        `Approved: ${change?.message ?? "your change"}. It is live on the site now.`,
+        `Approved: ${change.message}. It is live on the site now.`,
         "webmaster",
         new Date().toISOString(),
         writes.length ? JSON.stringify(writes) : null,
@@ -118,8 +137,26 @@ export async function publishRevisionAction(customerId: string, siteId: string, 
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) redirect(editorPath(customerId, siteId));
   const proposal = await readProposal(database, proposalId);
-  if (!site || !proposal || proposal.site_id !== site.id) redirect(editorPath(customerId, siteId));
+  /* The form names a site and a change, and both are checked here: a change belonging to another
+     site of the same customer is not this site's to publish, and a stale tab must not publish a
+     change the workspace has moved past or one that is already decided. */
+  if (!proposal || proposal.site_id !== site.id) {
+    await note(site.id, "That change is not on this site, so nothing was published.");
+    redirect(editorPath(customerId, siteId));
+  }
+  if (proposal.status !== "proposed") {
+    const sentence = `That change is ${proposal.status}, so there is nothing to publish.`;
+    await note(site.id, `Publish refused: ${sentence}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
+  }
+  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
+    const sentence =
+      "That change is no longer the one waiting on this site, so nothing was published. Look at the change that is waiting now.";
+    await note(site.id, `Publish refused: ${sentence}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
+  }
 
   const { release, error } = await startRelease(database, site, proposal, session.sub);
   if (error) {
@@ -175,8 +212,23 @@ export async function releaseProposalAction(customerId: string, siteId: string, 
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) redirect(editorPath(customerId, siteId));
   const proposal = await readProposal(database, proposalId);
-  if (!site || !proposal || proposal.site_id !== site.id) redirect(editorPath(customerId, siteId));
+  if (!proposal || proposal.site_id !== site.id) {
+    await note(site.id, "That change is not on this site, so nothing was published.");
+    redirect(editorPath(customerId, siteId));
+  }
+  if (proposal.status !== "proposed") {
+    const sentence = `That change is ${proposal.status}, so there is nothing to publish.`;
+    await note(site.id, `Release refused: ${sentence}`);
+    redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(sentence)}`);
+  }
+  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
+    const sentence =
+      "That change is no longer the one waiting on this site, so nothing was published. Look at the change that is waiting now.";
+    await note(site.id, `Release refused: ${sentence}`);
+    redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(sentence)}`);
+  }
 
   const { release, error } = await startRelease(database, site, proposal, session.sub);
   if (error) {

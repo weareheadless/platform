@@ -1,0 +1,178 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type Database from "better-sqlite3";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The workspace shows one review, and the press beside it is that review.
+ *
+ * The window and the toolbar used to be built from two different reads, so a held content change
+ * could be on screen while the button published a source change (or nothing), and a change
+ * belonging to another site of the same customer could take the window over. These tests render
+ * the real workspace against a real database and hold the choice: the frame, the "Open preview"
+ * link and the one press all name the same change.
+ */
+
+const state = vi.hoisted(() => ({ database: null as unknown as import("@/lib/d1").D1Database, sqlite: null as unknown as Database.Database }));
+
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  db: async () => state.database,
+}));
+vi.mock("@/components/webmaster-chat", () => ({
+  isWorking: () => false,
+  WebmasterChat: () => <div className="chat-stub" />,
+}));
+vi.mock("@/components/plan-note", () => ({ planPrice: async () => null }));
+vi.mock("@/app/c/[customerId]/preview/actions", () => ({
+  approvePendingAction: async () => undefined,
+  publishRevisionAction: async () => undefined,
+  stageRevisionAction: async () => undefined,
+  rollbackReleaseAction: async () => undefined,
+}));
+vi.mock("@/app/c/[customerId]/opportunities/site-actions", () => ({
+  buyDomainAction: async () => undefined,
+  checkDomainAction: async () => undefined,
+  connectDomainAction: async () => undefined,
+  deleteSiteAction: async () => undefined,
+  disconnectDomainAction: async () => undefined,
+  manageBillingAction: async () => undefined,
+  searchDomainAction: async () => undefined,
+  subscribeAction: async () => undefined,
+}));
+vi.mock("@/app/c/[customerId]/site/[siteId]/history/actions", () => ({ undoHistoryAction: async () => undefined }));
+vi.mock("@/lib/sandbox-actions", () => ({ preparePreviewAction: async () => undefined }));
+
+const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
+
+const swap = { find: "Alpha", replace: "Alpha changed", all: true };
+
+function world() {
+  const { database, sqlite } = testDatabase();
+  seedTenant(sqlite, "tenant-a");
+  for (const [id, url] of [
+    ["site-a", "https://a.example.com"],
+    ["site-a2", "https://a2.example.com"],
+  ] as const) {
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES (?, 'tenant-a', ?, 'ready', 'wix')")
+      .run(id, url);
+  }
+  state.database = database;
+  state.sqlite = sqlite;
+  return { database, sqlite };
+}
+
+async function pending(database: import("@/lib/d1").D1Database, siteId: string, at: string) {
+  const { createPending } = await import("@/lib/site-pending");
+  const change = await createPending(
+    database,
+    { id: siteId, customer_id: "tenant-a", provider: "wix" } as never,
+    `A change on ${siteId}`,
+    [{ tool: "content_update", args: { collection: "SiteText", id: "row-1", data: { en: "Alpha changed" } }, swaps: [swap], expect: { en: "Alpha" } }],
+    "owner",
+  );
+  state.sqlite.prepare("UPDATE pending_changes SET created_at = ? WHERE id = ?").run(at, change.id);
+  return change;
+}
+
+async function proposal(database: import("@/lib/d1").D1Database, siteId: string, at: string, identity: string) {
+  const { createProposal } = await import("@/lib/code-proposals");
+  const created = await createProposal(database, {
+    site_id: siteId,
+    customer_id: "tenant-a",
+    message: `A source change on ${siteId}`,
+    branch: "",
+    url: "",
+    pull_request: false,
+    files: [{ path: "src/Header.astro", find: "", replace: "- gap: 14px;\n+ gap: 12px;" }],
+    preview: { html: [] },
+    revision: { identity, state: "prepared", baseCommit: "db6e951", manifest: [], manifestTotal: 0, error: null, preparedAt: null },
+    author: "owner",
+  });
+  state.sqlite.prepare("UPDATE code_proposals SET created_at = ? WHERE id = ?").run(at, created.id);
+  return created;
+}
+
+/** Render the real workspace for one site, as the edit page does. */
+async function render(siteId: string): Promise<string> {
+  const { Workspace } = await import("@/components/workspace");
+  const { readSiteForCustomer } = await import("@/lib/sites");
+  const site = (await readSiteForCustomer(state.database, "tenant-a", siteId))!;
+  const element = await Workspace({
+    customerId: "tenant-a",
+    site,
+    messages: [],
+    publishes: [],
+    snapshots: [],
+    subscription: null,
+  });
+  return renderToStaticMarkup(element);
+}
+
+/** Every change the window or its full-screen link would open. */
+function framed(markup: string): string[] {
+  return [...new Set([...markup.matchAll(/\/preview\/([^/?&"]+)\/frame/g)].map((match) => match[1]!))];
+}
+
+function previewUrls(markup: string): { frame: string; open: string } {
+  const unescape = (value: string) => value.replace(/&amp;/g, "&");
+  const frame = unescape(markup.match(/<iframe[^>]*\ssrc="([^"]+)"/)?.[1] ?? "");
+  const open = unescape(markup.match(/href="([^"]*\/frame\?k=[^"]+)"/)?.[1] ?? "");
+  return { frame, open };
+}
+
+beforeEach(() => {
+  process.env.SESSION_SECRET = "test-secret";
+});
+
+afterEach(() => vi.clearAllMocks());
+
+describe("the workspace's one review", () => {
+  it("shows each site only its own change under the same customer", async () => {
+    const { database } = world();
+    const first = await pending(database, "site-a", "2026-12-01T10:00:00Z");
+    const second = await pending(database, "site-a2", "2026-12-01T11:00:00Z");
+
+    const a = await render("site-a");
+    expect(framed(a)).toEqual([first.id]);
+    expect(a).not.toContain(second.id);
+    expect(a).toContain(">Approve<");
+
+    const b = await render("site-a2");
+    expect(framed(b)).toEqual([second.id]);
+    expect(b).not.toContain(first.id);
+  });
+
+  it("agrees on the newest change: a held change on screen is the one the press approves", async () => {
+    const { database } = world();
+    const source = await proposal(database, "site-a", "2026-12-01T10:00:00Z", "rev-aaaabbbbccccdddd");
+    const content = await pending(database, "site-a", "2026-12-01T11:00:00Z");
+
+    const html = await render("site-a");
+    // The frame and the full-screen link name the held change, and nothing else does.
+    expect(framed(html)).toEqual([content.id]);
+    expect(html).not.toContain(source.id);
+    const { frame, open } = previewUrls(html);
+    expect(frame.startsWith(open)).toBe(true);
+    // The one press is the approval of that same change, not the source change's stage.
+    expect(html).toContain(">Approve<");
+    expect(html).not.toContain("Stage ");
+    expect(html).not.toContain("Publish ");
+  });
+
+  it("agrees the other way: a newer source revision is the frame and the stage", async () => {
+    const { database } = world();
+    const content = await pending(database, "site-a", "2026-12-01T10:00:00Z");
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", "rev-aaaabbbbccccdddd");
+
+    const html = await render("site-a");
+    expect(framed(html)).toEqual([source.id]);
+    expect(html).not.toContain(content.id);
+    const { frame, open } = previewUrls(html);
+    expect(frame.startsWith(open)).toBe(true);
+    // The press names the revision the window is drawing.
+    expect(html).toContain("Stage aaaabbbb");
+    expect(html).not.toContain(">Approve<");
+  });
+});

@@ -189,13 +189,6 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
 }
 
 /**
- * The change this customer is being offered right now, if any: what the frame opens on.
- *
- * A source change has no status of its own after the pull request is merged — nothing here sees
- * the merge — so an old proposal would otherwise open the editor on a sketch forever. Two weeks
- * is long enough to look at a change and short enough that the frame returns to the live site.
- */
-/**
  * The change the owner's workspace is holding right now, if the last one recorded is still it.
  *
  * A workspace turn edits the checkout; the change it leaves is not a new proposal each time the
@@ -210,6 +203,29 @@ export async function latestWorkspaceProposal(database: D1Database, siteId: stri
   return row ? show(row) : null;
 }
 
+/**
+ * The newest change among these rows that the page can actually be shown with.
+ *
+ * A revision of the source is what the frame draws; a change carried only by a CSS rule is drawn
+ * by its sketch; one that only moves something behind a click is neither, and opening the frame on
+ * it would show the live page under a Preview flag — the thing the owner called broken. When none
+ * can be drawn, the newest row is still the change being held.
+ */
+function offered(rows: Row[]): CodeProposal | null {
+  const shown = rows.map(show);
+  return shown.find((proposal) => proposal.revision || proposal.preview) ?? shown[0] ?? null;
+}
+
+/**
+ * The change this customer is being offered right now, if any: what the frame opens on.
+ *
+ * A source change has no status of its own after the pull request is merged — nothing here sees
+ * the merge — so an old proposal would otherwise open the editor on a sketch forever. Two weeks
+ * is long enough to look at a change and short enough that the frame returns to the live site.
+ *
+ * Kept for callers that are about the customer rather than one site. The workspace reads the
+ * site-scoped `latestProposalForSite` instead.
+ */
 export async function latestProposal(database: D1Database, customerId: string): Promise<CodeProposal | null> {
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const { results } = await database
@@ -218,10 +234,23 @@ export async function latestProposal(database: D1Database, customerId: string): 
     )
     .bind(customerId, since)
     .all<Row>();
-  const shown = (results ?? []).map(show);
-  /* The newest change the page can actually be shown with. A revision of the source is what the
-     frame draws; a change carried only by a CSS rule is drawn by its sketch; one that only moves
-     something behind a click is neither, and opening the frame on it would show the live page
-     under a Preview flag — the thing the owner called broken. */
-  return shown.find((proposal) => proposal.revision || proposal.preview) ?? shown[0] ?? null;
+  return offered(results ?? []);
+}
+
+/**
+ * The change this site is being offered right now, if any.
+ *
+ * Scoped by site, not customer: one customer can have several sites, and a change proposed for
+ * one of them is not the change waiting on another. The workspace and the publish press share
+ * this choice (see `lib/site-review.ts`).
+ */
+export async function latestProposalForSite(database: D1Database, siteId: string): Promise<CodeProposal | null> {
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const { results } = await database
+    .prepare(
+      "SELECT * FROM code_proposals WHERE site_id = ?1 AND status = 'proposed' AND created_at > ?2 ORDER BY created_at DESC LIMIT 8",
+    )
+    .bind(siteId, since)
+    .all<Row>();
+  return offered(results ?? []);
 }
