@@ -25,6 +25,35 @@ tools, timing guards and process kill paths. One tested commit per slice.
 No customer changes, repo creation, deployment or release during investigation.
 Use local fixtures first; authorized live proofs only on disposable sites.
 
+### Progress (orchestrator-verified)
+
+- **Slice 0 — landed**, commit `601c9e7`. `finishTurn` now branches on review
+  mode, not on the hold result; a failed hold keeps the drafts, publishes
+  nothing and asks the owner to ask again; a hold with no `expect` is refused
+  at approval; first build unchanged. Verified here: the two new test files
+  fail on the pre-fix logic (`expected [ 'pages/home' ] to deeply equal []`),
+  `tsc --noEmit` 0, eslint 0, 8 new + 54 existing tests pass. The full suite's
+  one failure (`content-job-real-clients`) is pre-existing.
+- **Found, not fixed — menus write live.** `menu_set_items`/`menu_update` are
+  in `WEBMASTER_TOOLS` but not in `DRAFT_TOOLS`, and the engine's
+  `handleMenuSetItems` writes `MenuRepository.setItems` directly with no draft
+  revision. So on a hosted site an ordinary turn can change the live
+  navigation before anyone approves it. Menus must be part of the same held
+  review as content: hold the call, overlay the menu in the read model so the
+  owner sees it, apply it at approval. Until that exists, do **not** hold menu
+  calls without showing them — an unseeable applied change is the same defect.
+  This belongs to slice 4 with content, not a standalone patch.
+- **Found, not fixed — Wix approvals skip unknown checks.** `applyPending`
+  reads `if (!call.expect || !connection) continue;` and then writes the call,
+  so a Wix change recorded without expectations applies unverified.
+- **Found, not fixed — SPEC drift.** `docs/SPEC.md` §7 still says a chat turn
+  "publishes as the owner would". That is now false for a hosted ordinary
+  turn. The spec is the requirement, so it needs an amendment rather than a
+  silent divergence.
+- **Proven front storage limit:** `fronts/<front>/modules.json.gz` holds built
+  module text, so an existing site's repository cannot be reconstructed from
+  the store.
+
 **First assignment:** do 0 and 1, report evidence, then proceed in order only
 if the gates pass. Don't start with DNS, a dashboard redesign or mass repo
 creation. Stop at a failed gate with the smallest reproduction. Never silently
