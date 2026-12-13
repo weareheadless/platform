@@ -31,11 +31,23 @@ Use local fixtures first; authorized live proofs only on disposable sites.
 regression passed. Menu writes and unchecked Wix approvals remain open.
 The records below describe individual proofs, not acceptance of whole slices.
 
-1. **Slice 1 — partial.** Runtime `b58d665` reads a manually supplied
-   snapshot. Generate it from authenticated disposable CMS reads, feed both
-   runtime paths and bind the content digest to the review. Prove parity
-   with the composed Worker, content-only invalidation, privacy and shutdown.
-   A warm HTTP response can be an error; assert the expected document.
+1. **Slice 1 — content path now real.** The mechanism, the producer and the
+   two ordering fixes have landed (commits listed under "evidence" below).
+   What remains before this slice's gate can be called passed:
+   - **Parity with the composed Worker** on the same URLs (home, nested page,
+     list, detail, empty state, 404, menus, theme, media, SEO) — needs one
+     disposable hosted site and a real review.
+   - **Snapshot size and capture time** measured on real content, and the
+     number of reads one freeze costs (it is one MCP/API read per entry).
+   - **A content-only change**: a new digest must mean a new review identity
+     and a re-render, with no rebuild of source.
+   - **Both Python runtime paths** driven with a real review (warm checkout
+     and frozen revision), including the shutdown check after a failed render.
+   Known limitation, recorded rather than hidden: the digest is computed by
+   the dashboard in the runtime's canonical encoding and verified there, so a
+   number whose shortest form differs between JS and Python (`1e-7` vs
+   `1e-07`) makes the write fail loudly rather than store content under a
+   name that does not describe it. No such value exists in current content.
 2. **Slice 2 — partial.** The fixture used a local `--site` CLI change,
    supplied source metadata and the fleet update script. It proved a header
    swap and SQL preservation, not a reviewed build or visible page change.
@@ -50,6 +62,34 @@ The records below describe individual proofs, not acceptance of whole slices.
    The existing toolbar selects a record, not a frozen source+content version.
 
 ### Evidence by component
+
+- **Review content, end to end** (slice 1's missing path):
+  - `68830d8` (dashboard) builds the snapshot from published reads only
+    (`readLive`/`readMenus`, entries by id, collections and menus by name,
+    no timestamps), digests it with the runtime's own canonical encoding and
+    posts it against the revision identity. I checked the encoder against
+    Python by hand: the same body hashes to `d5ebbad5…aa410` on both sides.
+  - `00d044b` + `c2cdfc2` (runtime) accept it at
+    `POST /revision/{id}/review-content`, write it atomically (`os.replace`,
+    0600), and **verify** the digest against the canonical bytes they store,
+    refusing a digest that describes other content.
+  - `3753e00` (runtime) answers `GET /revision/{id}/review-content`, so a
+    caller can ask whether the freeze is already done — one small call
+    instead of a read of the whole live site the next time it needs that
+    revision too.
+  - `3533e55` (runtime) sets `WH_REVIEW_SNAPSHOT` for a **revision** server
+    whether or not the file exists yet, because the server starts during
+    `prepare` and the content arrives after. The live server keeps the old
+    rule: it must render with no review at all.
+  - `9a87b2b` (front) watches that path, invalidates the virtual module and
+    reloads, so a snapshot that arrives late is read without a restart. I
+    re-ran `check:standalone` myself: with no snapshot the page answers 500
+    with the reader's one sentence, and after the fixture appears it answers
+    200 with its words in **1.06 s**, both process groups stopped.
+  - `7e48a07` (dashboard) freezes in `recordWorkingCopy`, the one place every
+    recording goes through, so a turn's own revision is frozen and not only
+    the one the owner's window asks for. A refused freeze is logged and said
+    in the conversation instead of being swallowed.
 
 - **Slice 2, live proof on a disposable site** (`proof-front-20261213`, created
   21.9 s, then deleted: Worker, D1 and R2 verified gone). Storing a front with
