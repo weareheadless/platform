@@ -24,7 +24,7 @@
  * so this leaves no orphan behind. Nothing here touches a real site: the fixtures are synthetic.
  */
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -246,7 +246,8 @@ const snapshot = snapshotFor(SUBHEADLINE);
 
 /* ── 1. the production build has no reader ─────────────────────────────────────────────────── */
 
-const buildEnv = { ...process.env };
+// Share a fresh server-island encryption key only between this check's two builds.
+const buildEnv = { ...process.env, ASTRO_KEY: randomBytes(32).toString("base64") };
 delete buildEnv.WH_REVIEW_SNAPSHOT;
 
 info("build: npm run build with WH_REVIEW_SNAPSHOT unset");
@@ -330,10 +331,7 @@ try {
 
 /* ── 4. the same source builds the same bytes ─────────────────────────────────────────────── */
 
-/* A stored front is named by the fingerprint of its bytes, and provenance is only checkable if a
-   rebuild from the same source produces the same bytes. Astro embedded a random manifest key in
-   dist/server/entry.mjs, which made every build a different version; astro.config.mjs now sets a
-   fixed one. This run is what keeps that true. */
+/* Check repeatability with identical inputs. Release provenance must come from the build job. */
 info("rebuild: same source, a second time");
 const rebuild = await run("npm", ["run", "build"], buildEnv);
 const rebuiltOk = pass(rebuild.code === 0, `rebuild: npm run build exited ${rebuild.code} in ${seconds(rebuild.ms)}`);
@@ -341,7 +339,7 @@ if (!rebuiltOk) info(rebuild.output.split("\n").slice(-25).join("\n"));
 const secondTree = treeHash(join(root, "dist"));
 pass(
 	secondTree === firstTree,
-	`rebuild: the same source built the same tree (${firstTree.slice(0, 16)} both times)`,
+	`rebuild: tree hashes with identical inputs: ${firstTree.slice(0, 16)} / ${secondTree.slice(0, 16)}`,
 );
 
 console.log(`standalone check: ${failed === 0 ? "all PASS" : `${failed} FAIL`}`);

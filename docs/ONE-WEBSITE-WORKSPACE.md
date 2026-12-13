@@ -47,26 +47,33 @@ The records below describe individual proofs, not acceptance of whole slices.
    the dashboard in the runtime's canonical encoding and verified there, so a
    number whose shortest form differs between JS and Python (`1e-7` vs
    `1e-07`) makes the write fail loudly rather than store content under a
-   name that does not describe it. No such value exists in current content.
+   name that does not describe it. The integer fixture does not cover this.
+   Before the disposable proof, test startup without a `.review/` directory:
+   the watcher returns early in that case. The standalone check uses an
+   existing parent and does not prove HTTP privacy of files inside the checkout.
+   `d1c330b` retries missing content but reuses snapshots by source identity
+   and still draws on failure. Bind the expected digest, scope frame lookup
+   to the change's site, distinguish failed collection reads from empty
+   collections and verify connected repositories need no EmDash credentials.
 2. **Slice 2 — closer, still short of its gate.** Proven on a disposable site
    (`proof-front-engine-20261213`, created 22 s, then deleted with its Worker,
-   D1 and R2 verified gone): a front stored **for one site** with real
-   provenance (`weareheadless/platform` `f8478e9` / tree `292978e`), created
+   D1 and R2 verified gone): a front stored **for one site** with locally
+   supplied metadata (`weareheadless/platform` `f8478e9` / tree `292978e`), created
    with that front, `x-wh-front: f7555edad447` while `current.json` stayed on
    `52bf893aacca`; engine `ffedbf761b99` → `9ae20b9697d4` → back to
-   `ffedbf761b99` with the **front unchanged and the page byte-identical**
-   (`5ce58fda3f313b9f` before and after), a D1 sentinel row surviving both
-   switches. Still missing: the protected platform workflow (needs a push that
-   is not authorized), the rollout check against the SSR release probe, and a
-   front rollback A → B → A measured in the same run.
+   `ffedbf761b99` with the same front header throughout. Homepage hash
+   `5ce58fda3f313b9f` was compared only before and after the round trip.
+   D1 sentinel checked only after the first switch. Still missing: protected
+   `build.yml` with verified approval and repository mapping (live test needs
+   push authorization), SSR probe, visible A → B → engine update → A,
+   D1/R2 sentinels at every step, unchanged control fixture and default.
    Two findings from that run, neither introduced here: an engine update
    rewrote **75 section types** and reported `studio_hero` as an incompatible
-   stored contract, and the exported SQL moves with the engine (331 927 →
-   332 061 → 332 186 bytes) because the two engines declare different schema.
+   stored contract. SQL exports on this fixture were 332 061 bytes initially
+   and 332 186 after restoration; the sentinel table was added in between.
    So "the engine update preserves the front" is the property to hold; "the
    database is unchanged" is not one it can have.
-   The earlier fixture result stands only in part: its source metadata was
-   supplied by hand, which is why provenance is now required and checked.
+   Neither fixture independently attested the supplied source metadata.
 3. **Slices 3–6.** Only after both gates pass, provision from verified source,
    combine held edits, prove private preview and finish queued Publish.
    The existing toolbar selects a record, not a frozen source+content version.
@@ -77,14 +84,14 @@ The records below describe individual proofs, not acceptance of whole slices.
   per-site or promoted front with no provenance, a manifest that differs only
   inside a nested asset or design, asset bytes that do not hash to the name
   they are stored under, a promotion the current engine cannot serve, a
-  promotion under an engine with no manifest, and a half-written release.
-- **Reproducible builds** (`f8478e9`): Astro embedded a random manifest key per
-  build, so identical source produced a different front every time
-  (`62f563ee`, `e0d46c35`, `6d093b10`) and a stored front's provenance could
-  never be confirmed from source. A fixed key in `astro.config.mjs` makes the
-  bytes a function of the source; `check:standalone` now rebuilds and compares
-  the whole tree (one hash, `6b1731c9f573bac7`), and current source packages
-  as `f7555edad447`.
+  promotion under an engine with no manifest, and modules without a manifest.
+  Still open: manifest without modules and promotion without a named engine.
+- **Build repeatability:** `f8478e9` pinned Astro's server-island AES key.
+  Keep `f7555edad447` fixture-only. Removed the shared key; `check:standalone`
+  generates a fresh key per test run for its two builds. Both trees matched
+  (`351f3bf0c981884b`); this checks identical local inputs, not provenance
+  or clean-clone reproducibility. Bind approved source to the actual artifact
+  in the protected workflow and retain those bytes for rollback.
 
 ### Evidence by component
 
