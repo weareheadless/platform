@@ -150,6 +150,20 @@ absent until the style reloads. This is the same failure the sea round recorded 
 `docs/evidence/atlas-sea/README.md`; R7 inherits it and does not fix it, per the brief. The
 verifier launches with `--disable-gpu-watchdog` and saw 0 losses in this run.
 
+## On test
+
+Front **`4c73c0aa298c`** (built from `43e62af`) was released to `wh-test-adapter-emdash` on
+13 Dec: `release-front.mjs` then `update-sites.mjs --release 2ec18d13a7ed --set-front
+4c73c0aa298c`, 31.9 s, `x-wh-front: 4c73c0aa298c`. The first browser read found the map dead —
+every `/atlas-map/857163f0c0d1/*` request answered 404 — because that set (R6's recoloured land
+cover) had never been uploaded to the shared `wh-atlas-map` bucket. Dev serves the set from the
+local directory, so the gap was invisible until the front was on a tenant. The set was uploaded
+with `upload_set.sh 857163f0c0d1 …` (18 files, each read back by sha256) and the same front then
+booted; no re-release was needed. **A front release must check its named set is published first.**
+
+`front/scripts/atlas-map/verify-published.mjs <origin>` does that check: it reads
+`map-assets.json` and asks the site for all 18 files. It reports 18/18 at that origin.
+
 ## Re-running
 
 The dev server needs the catalogue token and the shared map-asset set (the trees/roofmesh files
