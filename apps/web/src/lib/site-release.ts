@@ -302,8 +302,10 @@ export async function startRelease(
     }
   } else {
     /* A credential that cannot open pull requests still made the branch; that branch is what the
-       owner was shown, so it is what the run builds. */
-    sha = branch;
+       owner was shown, so it is what the run builds. The row names the staged commit, not the ref:
+       a dispatched run reports the commit its ref pointed at, and `refreshRelease` finds the run by
+       that head. A branch name there would be a release that could never be confirmed. */
+    sha = proposal.staged?.sha ?? null;
   }
 
   /* A squash merge is a different commit with the same tree; a merge that had to resolve something
@@ -324,7 +326,10 @@ export async function startRelease(
 
   const dispatched = await codeGithub(`/repos/${repo}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: "POST",
-    body: { ref: "main", inputs: { reason: proposal.message.slice(0, 200), branch: sha ?? branch } },
+    /* A merged change is built from `main`, where the merge landed. A branch that could not be
+       opened as a pull request is built from itself: the run's head is then the commit that was
+       reviewed, which is also what lets the release be read back and confirmed. */
+    body: { ref: merged ? "main" : branch, inputs: { reason: proposal.message.slice(0, 200), branch: merged ? sha ?? branch : branch } },
   });
   if (!dispatched.ok) {
     return { release: null, error: `The site's build could not be started (${dispatched.status}).` };

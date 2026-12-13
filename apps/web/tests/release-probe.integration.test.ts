@@ -41,9 +41,7 @@ type Probe = {
 const held: Probe | null = RESULT && TOKEN && GITHUB ? (JSON.parse(readFileSync(RESULT, "utf8")) as Probe) : null;
 
 /** The clock is the probe's own: a cold container, one turn, one prepare. Not a unit test budget. */
-const live = held ? describe : describe.skip;
-
-live("a revision written in the sandbox is released by the press", () => {
+if (held) describe("a revision written in the sandbox is released by the press", () => {
   const probe = held as Probe;
   const identity = probe.revision.identity;
   const base = probe.revision.base_commit;
@@ -106,7 +104,10 @@ live("a revision written in the sandbox is released by the press", () => {
     const pressed = await startRelease(made.database, site, proposal, "probe");
     expect(pressed.error).toBeNull();
     expect(pressed.release?.state).toBe("dispatched");
-    expect(pressed.release?.sha).toBe(stagedSha);
+    /* A squash merge is a new commit; a branch that could not be opened as a pull request is
+       built as it stands. Both are the release, and the shas differ only in the first case. */
+    if (!proposal.pull_request) expect(pressed.release?.sha).toBe(stagedSha);
+    else expect(pressed.release?.sha).toBeTruthy();
 
     let release = pressed.release!;
     const deadline = Date.now() + 240_000;
@@ -118,3 +119,9 @@ live("a revision written in the sandbox is released by the press", () => {
     expect(release.runUrl).toBeTruthy();
   }, 300_000);
 });
+
+if (!held) {
+  /* The file must still contain a test, or the suite reader calls it a mistake. One skipped case
+     says why, and the run of the real thing is the one command in the header. */
+  it.skip("releases a sandbox revision once the probe's result is on disk", () => undefined);
+}

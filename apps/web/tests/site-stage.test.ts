@@ -236,8 +236,36 @@ describe("publishing exactly that revision", () => {
     expect(dispatch?.body).toMatchObject({ ref: "main", inputs: { branch: "merge-sha" } });
   });
 
-  it("refuses when the merged source is not the tree she was shown, and dispatches nothing", async () => {
+  it("builds its own branch when the credential could not open a pull request", async () => {
+    /* A credential without `pull requests` write still made the branch. The press must dispatch
+       that branch — not `main`, which does not hold the change — and the row must name the staged
+       commit, because that is the head the run reports and the only way to confirm it later. */
     const { database, sqlite } = world([
+      (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => (call.url.endsWith("/dispatches") ? respond(204) : undefined),
+      (call) =>
+        call.url.endsWith(`/runs?head_sha=${COMMIT}&per_page=5`)
+          ? respond(200, { workflow_runs: [{ id: 9, status: "completed", conclusion: "success", html_url: "https://github.com/run/9", head_sha: COMMIT }] })
+          : undefined,
+    ]);
+    sqlite
+      .prepare("UPDATE code_proposals SET staged_branch = ?, staged_revision = ?, staged_sha = ?, staged_tree = ?, staged_at = 'now', url = ?, pull_request = 0 WHERE id = 'proposal-1'")
+      .run(staged.branch, REVISION, COMMIT, STAGED_TREE, `https://github.com/weareheadless/fixture-site/compare/main...${staged.branch}`);
+
+    const { release, error } = await startRelease(database, site, (await readProposal(database, "proposal-1"))!, "operator");
+
+    expect(error).toBeNull();
+    expect(release?.sha).toBe(COMMIT);
+    expect(release?.branch).toBe(staged.branch);
+    const dispatch = calls.find((call) => call.url.endsWith("/dispatches"));
+    expect(dispatch?.body).toMatchObject({ ref: staged.branch, inputs: { branch: staged.branch } });
+
+    const after = await refreshRelease(database, release!);
+    expect(after.state).toBe("succeeded");
+    expect(after.runUrl).toBe("https://github.com/run/9");
+  });
+
+  it("refuses when the merged source is not the tree she was shown, and dispatches nothing", async () => {    const { database, sqlite } = world([
       (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
       (call) => (call.method === "PUT" && call.url.endsWith("/pulls/12/merge") ? respond(200, { sha: "merge-sha" }) : undefined),
       (call) => (call.url.endsWith("/git/commits/merge-sha") ? respond(200, { sha: "merge-sha", tree: { sha: "tree-somebody-else" } }) : undefined),

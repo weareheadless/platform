@@ -426,11 +426,25 @@ dashboard's own `stageRevision` then commits those files over the revision's bas
 | revision read through the Worker | `rev-b03a44792bf13842`, `release-probe.txt` = `probe`, 5 bytes |
 | staging: blobs, tree, commit, branch | 4.36 s, branch `webmaster/add-the-release-probe-file-b03a4479` |
 
-Staging is the half that was missing, and it is proven. The press itself (`startRelease`) merges
-the staged tree and dispatches `build.yml`; on this host the platform GitHub token has Actions
-**read** but not write, so the dispatch answers 403 and the second case of the integration test
-is skipped until a token with Actions write is used. Nothing in the path touches a customer's
-repository, workflow or website: the probe repository is the only remote it writes to.
+Staging was the half that was missing, and the press works too. `startRelease` merges the staged
+tree and dispatches `build.yml`; without pull-request write on the credential it dispatches the
+branch itself, which the review showed, so nothing weaker is built. The probe's run
+(`49112351401`) is on `webmaster/add-the-release-probe-file-b03a4479` at `08cb05a`, succeeded,
+and its commit contains exactly `release-probe.txt` — the file the turn wrote in the container.
 
-The live flip still waits for: that dispatch, a staging dashboard built with the wake/status
-line (the line is committed on `main` of the dashboard — `01fc01a`), and the user's go.
+| Pressed | Value |
+| --- | --- |
+| staging (blobs, tree, commit, branch) | 1.7 s |
+| release: dispatch, run found, `succeeded` | 12.3 s |
+
+One bug fell out of doing it for real. With no pull request the release row recorded the branch
+*name* as `sha`, and `refreshRelease` looks for the run by `head_sha=<sha>` — a name matches no
+run, so such a release would sit at "dispatched" forever however well the build went. The row now
+names the staged commit and the dispatch uses that branch as its `ref`, so the run's head is the
+commit that was reviewed and the release confirms itself. A test holds that path
+(`site-stage.test.ts`, "builds its own branch…"). The credential needed Actions write, which the
+platform token now has.
+
+Nothing in the path touches a customer's repository, workflow or website: the probe repository
+is the only remote it writes to. The live flip now waits only for a staging dashboard built with
+the wake/status line (committed on `main` of the dashboard — `01fc01a`) and the user's go.
