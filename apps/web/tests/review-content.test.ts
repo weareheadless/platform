@@ -241,11 +241,11 @@ describe("the content a review is frozen with", () => {
     expect(content.body.menus.footer).toEqual({ name: "footer", label: "Footer", items: [{ id: "f1", label: "Contact", url: "/contact" }] });
     // An entry is its id and its data — with the item's own top-level slug and publication time
     // inside `data`, where the frozen front looks for them; a section block arrives unchanged.
-    expect(content.body.entries.pages?.find((entry) => entry.id === "pg_home")).toEqual({
-      id: "pg_home",
+    expect(content.body.entries.pages?.find((entry) => entry.id === "home")).toEqual({
+      id: "home",
       data: { ...page, slug: "home", published_at: "2026-01-01T00:00:00.000Z" },
     });
-    expect((content.body.entries.pages?.find((entry) => entry.id === "pg_home")?.data.content as { _type: string }[])[0]!._type).toBe("marketing_hero");
+    expect((content.body.entries.pages?.find((entry) => entry.id === "home")?.data.content as { _type: string }[])[0]!._type).toBe("marketing_hero");
     expect(content.digest).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -261,10 +261,10 @@ describe("the content a review is frozen with", () => {
     // An entry with a pending draft revision carries its live version, not the unapproved edit.
     expect(content.body.entries.products).toEqual([
       {
-        id: "pr_2",
+        id: "parity-alpha",
         data: { title: "Parity Alpha", body: "The product the parity run opens.", price: 45, slug: "parity-alpha", published_at: "2026-03-02T00:00:00.000Z" },
       },
-      { id: "pr_1", data: { title: "Polish", slug: "polish", published_at: "2026-03-01T00:00:00.000Z" } },
+      { id: "polish", data: { title: "Polish", slug: "polish", published_at: "2026-03-01T00:00:00.000Z" } },
     ]);
     expect(text).not.toContain("An edit nobody approved");
   });
@@ -306,8 +306,8 @@ describe("the content a review is frozen with", () => {
     expect(Object.keys(first.body.entries)).toEqual(["pages", "posts", "products"]);
     // Newest first, as the API lists them; sorting by id would put pr_1/bl_1 first and show the
     // list production does not. Two reads of the same content are the same bytes and digest.
-    expect(first.body.entries.products?.map((entry) => entry.id)).toEqual(["pr_2", "pr_1"]);
-    expect(first.body.entries.posts?.map((entry) => entry.id)).toEqual(["bl_2", "bl_1"]);
+    expect(first.body.entries.products?.map((entry) => entry.id)).toEqual(["parity-alpha", "polish"]);
+    expect(first.body.entries.posts?.map((entry) => entry.id)).toEqual(["second-post", "first-post"]);
     expect(second.body.entries).toEqual(first.body.entries);
     expect(second.digest).toBe(first.digest);
     expect(Object.keys(first.body.menus)).toEqual(["footer", "primary"]);
@@ -317,7 +317,7 @@ describe("the content a review is frozen with", () => {
 
   it("carries the item's top-level slug and published_at into data, and digests the emitted bytes", async () => {
     const content = await buildReviewContent(database, site);
-    const entry = content.body.entries.products?.find((one) => one.id === "pr_2")!;
+    const entry = content.body.entries.products?.find((one) => one.id === "parity-alpha")!;
 
     // EmDash states both on the item; the frozen front only ever reads them inside `data`.
     expect(entry.data.slug).toBe("parity-alpha");
@@ -336,7 +336,7 @@ describe("the content a review is frozen with", () => {
 
     const content = await buildReviewContent(database, site);
 
-    expect(content.body.entries.pages?.find((entry) => entry.id === "pg_legacy")?.data).toEqual({
+    expect(content.body.entries.pages?.find((entry) => entry.data.slug === "legacy-about")?.data).toEqual({
       slug: "legacy-about",
       title: "Legacy about",
     });
@@ -348,7 +348,7 @@ describe("the content a review is frozen with", () => {
     // front/src/kit/dev-content.ts: entries.find((entry) => entry?.data?.slug === slug)
     const found = content.body.entries.products?.find((entry) => entry.data.slug === "parity-alpha");
 
-    expect(found?.id).toBe("pr_2");
+    expect(found?.id).toBe("parity-alpha");
     expect(found?.data.published_at).toBe("2026-03-02T00:00:00.000Z");
     /* This pins only the two facts the frozen reader needs on the emitted body. Whether the route
        actually answers — and matches production URL by URL — is the parity run's check, not this
@@ -392,7 +392,7 @@ describe("the content a review is frozen with", () => {
     const content = await buildReviewContent(database, site);
 
     expect(content.body.entries.posts).toBeUndefined();
-    expect(content.body.entries.pages?.map((entry) => entry.id)).toEqual(["pg_about", "pg_home"]);
+    expect(content.body.entries.pages?.map((entry) => entry.id)).toEqual(["about", "home"]);
     expect(content.body.menus.primary?.items.length).toBeGreaterThan(0);
   });
 

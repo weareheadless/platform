@@ -47,8 +47,8 @@ const fixedInput = {
    no whitespace between tokens, a raw non-ASCII character, integers with no fractional part, a
    reference resolved through its collection's pattern and one with no published target left out. */
 const PINNED_BODY =
-  '{"entries":{"pages":[{"data":{"published_at":"2026-01-01T00:00:00.000Z","slug":"home","title":"Home"},"id":"pg_home"}],"products":[{"data":{"price":20,"published_at":"2026-03-02T00:00:00.000Z","slug":"beta","title":"Beta"},"id":"pr_2"},{"data":{"price":10,"published_at":"2026-03-01T00:00:00.000Z","slug":"alpha","title":"Café"},"id":"pr_1"}]},"menus":{"primary":{"items":[{"id":"m1","label":"Home","url":"/"},{"id":"m2","label":"Beta","url":"/products/beta"}],"label":"Primary","name":"primary"}},"settings":{"tagline":"Über","title":"Parity"}}';
-const PINNED_DIGEST = "1be0a38b401070ab260d6497c61d9e92047f02869d4071462525ac7a184e5d15";
+  '{"entries":{"pages":[{"data":{"published_at":"2026-01-01T00:00:00.000Z","slug":"home","title":"Home"},"id":"home"}],"products":[{"data":{"price":20,"published_at":"2026-03-02T00:00:00.000Z","slug":"beta","title":"Beta"},"id":"beta"},{"data":{"price":10,"published_at":"2026-03-01T00:00:00.000Z","slug":"alpha","title":"Café"},"id":"alpha"}]},"menus":{"primary":{"items":[{"id":"m1","label":"Home","url":"/"},{"id":"m2","label":"Beta","url":"/products/beta"}],"label":"Primary","name":"primary"}},"settings":{"tagline":"Über","title":"Parity"}}';
+const PINNED_DIGEST = "503c780886496a062bd989525c299196fc5b7071928ad155cb71cfc6409abcf4";
 
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -75,8 +75,10 @@ describe("the body a review is frozen with", () => {
     const { entries } = buildBody(fixedInput);
 
     // EmDash states both at the top level of the item; the frozen front only reads them in `data`.
+    // The contract's `id` is the entry's slug, because that is what the front draws and canonicalises
+    // (`${base}/${entry.id}`): production answers `/products/beta`, so a review must too.
     expect(entries.products?.[0]).toEqual({
-      id: "pr_2",
+      id: "beta",
       data: { title: "Beta", price: 20, slug: "beta", published_at: "2026-03-02T00:00:00.000Z" },
     });
 
@@ -92,6 +94,10 @@ describe("the body a review is frozen with", () => {
     });
     expect(legacy.entries.pages?.[0]?.data).toEqual({ slug: "legacy-about", title: "Legacy" });
     expect(legacy.entries.pages?.[1]?.data).toEqual({ title: "Bare" });
+
+    // The id follows the slug when there is one, so a legacy entry whose slug only lives in `data`
+    // is addressable too; an entry with no slug at all keeps the item's own id rather than nothing.
+    expect(legacy.entries.pages?.map((entry) => entry.id)).toEqual(["legacy-about", "pg_bare"]);
   });
 
   it("keeps the API's own order, and sorts only the collections", () => {
@@ -100,7 +106,7 @@ describe("the body a review is frozen with", () => {
     // Collections by name; within one, the API's listing order (published_at desc). Sorting by id
     // would put pr_1 first and draw a list production does not.
     expect(Object.keys(entries)).toEqual(["pages", "products"]);
-    expect(entries.products?.map((entry) => entry.id)).toEqual(["pr_2", "pr_1"]);
+    expect(entries.products?.map((entry) => entry.id)).toEqual(["beta", "alpha"]);
 
     // The menu's own item order is the site's, not sorted here, and only a reference with a
     // published target and a known pattern becomes a link.

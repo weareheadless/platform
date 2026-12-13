@@ -166,7 +166,14 @@ export function buildBody({ settings, menus, entries, patterns = new Map() }: Re
   const byCollection = new Map<string, { id: string; data: Record<string, unknown> }[]>();
   for (const entry of entries) {
     const list = byCollection.get(entry.collection) ?? [];
-    list.push({ id: entry.id, data: entryData(entry) });
+    /* The front draws a detail link as `${base}/${entry.id}` and builds its canonical from the same
+       value (`front/src/components/blocks/Collection.astro`, `[slug].astro`), so what the contract
+       calls an entry's `id` is its **slug** — that is what the engine answers, and the parity run
+       showed the difference: the review drew `/products/01M9RK…` where the site drew
+       `/products/parity-alpha`. An entry with no slug keeps the item's own id: nothing is invented,
+       and a collection that genuinely has no slugs is a fact the parity gate reports. */
+    const slug = textOf(entry.slug) ?? textOf(entry.data.slug);
+    list.push({ id: slug ?? entry.id, data: entryData(entry) });
     byCollection.set(entry.collection, list);
   }
   const entriesBody: ReviewContentBody["entries"] = {};
