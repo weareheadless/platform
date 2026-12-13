@@ -31,8 +31,21 @@ Use local fixtures first; authorized live proofs only on disposable sites.
 regression passed. Menu writes and unchecked Wix approvals remain open.
 The records below describe individual proofs, not acceptance of whole slices.
 
-1. **Slice 1 — content path now real.** The mechanism, the producer and the
-   two ordering fixes have landed (commits listed under "evidence" below).
+1. **Slice 1 — the content path is real; parity found three producer defects.** The
+   mechanism, the producer and the ordering fixes have landed (commits listed under
+   "evidence" below). A parity run against a seeded disposable site
+   (`proof-parity-20261213d`, 27 s to create, deleted with Worker, D1 and R2
+   verified gone) compared seven URLs between the review and the composed
+   Worker. Lists and the 404 page matched word for word; **every detail route
+   404'd in the review**, the product list rendered in the opposite order, and
+   the cause was the snapshot: entries carried no `slug`, `published_at` never
+   reached `data`, and the capture sorted by id. `99597e1` fixed all three.
+   The hand-written fixture in `check-standalone.mjs` contained a `data.slug`,
+   which is exactly why a green standalone check never caught it.
+   Also found and fixed in the runtime: the first content write of a fresh
+   revision was missed because the front's watcher was armed before `.review/`
+   existed, so the page answered the reader's refusal until the file changed a
+   second time (`d084882` creates the directory before the server starts).
    What remains before this slice's gate can be called passed:
    - **Parity with the composed Worker** on the same URLs (home, nested page,
      list, detail, empty state, 404, menus, theme, media, SEO) — needs one
@@ -54,6 +67,15 @@ The records below describe individual proofs, not acceptance of whole slices.
    dev server's HTTP surface. The standalone check uses a snapshot outside the
    project and proves the virtual module is not served; it does not request a
    path like `/.review/content.json` from the running server.
+   **What "parity" means here, stated so no result overclaims:** the review is
+   a dev server and the live site is a production build, so the comparison is
+   status, visible text, links (with `/_astro` hashes and the preview mount
+   normalised away) and the head's title/description/canonical. Byte equality
+   is not a property this pair can have.
+   Measured on that fixture: snapshot 7 054 bytes, capture 3 572 ms, 25 reads
+   (7 collection pages, 10 entry details, 6 menus, 1 settings, 1 schema).
+   The 6 menu reads are a real inefficiency, not a requirement: `readLive`
+   reads menus and `readMenus` reads them again.
 2. **Slice 2 — closer, still short of its gate.** Proven on a disposable site
    (`proof-front-engine-20261213`, created 22 s, then deleted with its Worker,
    D1 and R2 verified gone): a front stored **for one site** with locally
