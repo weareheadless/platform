@@ -157,8 +157,16 @@ pass(
 	`workflow_dispatch takes exactly site, repo, sha, tree and approval, all required (${Object.keys(dispatch).join(", ")})`,
 );
 
-pass(occurrences(JSON.stringify(build), "secrets.") === 0, "the build job references no secret at all");
 const siteCheckout = buildSteps.find((step) => step.uses?.startsWith("actions/checkout") && step.with?.path === "site-repo");
+const secretSteps = buildSteps.filter((step) => occurrences(stepText(step), "secrets.") > 0);
+pass(
+	secretSteps.length === 1 && secretSteps[0] === siteCheckout && occurrences(stepText(siteCheckout), "secrets.") === 1 && siteCheckout?.with?.token === "${{ secrets.GITHUB_CODE_TOKEN }}",
+	"the build job's only secret is GITHUB_CODE_TOKEN, once, as the site checkout's token: (the one private repository it may read)",
+);
+pass(
+	buildSteps.filter((step) => step !== siteCheckout).every((step) => occurrences(stepText(step), "secrets.") === 0),
+	"every other build step — including npm ci, npm run build and pack-front.mjs, which run repository code — has no secret",
+);
 pass(
 	Boolean(siteCheckout) && String(siteCheckout.with?.["persist-credentials"]) === "false" && String(siteCheckout.with?.["fetch-depth"]) === "1",
 	"the build job checks the site repository into site-repo/ with persist-credentials: false and fetch-depth: 1",
@@ -183,19 +191,28 @@ pass(
 	"the publish job needs the build job, so it only ever sees a completed artifact",
 );
 const secretsInPublish = occurrences(jobText(publish), "secrets.");
-const otherJobs = Object.entries(jobs).filter(([name]) => name !== "publish").map(([, job]) => jobText(job)).join("\n");
-pass(secretsInPublish > 0 && occurrences(otherJobs, "secrets.") === 0, `secrets. appears only in the publish job (${secretsInPublish} references; build and every other job: 0)`);
+const otherJobs = Object.entries(jobs).filter(([name]) => name !== "build" && name !== "publish").map(([, job]) => jobText(job)).join("\n");
+pass(
+	secretsInPublish > 0 && occurrences(jobText(build), "secrets.") === 1 && occurrences(otherJobs, "secrets.") === 0,
+	`secrets. appears ${secretsInPublish} times in publish (the store, the Worker read, the install and its signing key) and once in build (the checkout token); no other job uses one`,
+);
 
 const storeIndex = indexOfStep("store");
 const storeStep = stepWithId("store");
 const sourceIndex = indexOfStep("verify-source");
 const approvalIndex = indexOfStep("verify-approval");
 const contractIndex = indexOfStep("verify-contract");
+const engineIndex = indexOfStep("verify-engine");
+const installIndex = indexOfStep("install");
 const servingIndex = indexOfStep("verify-serving");
 const publishById = Object.fromEntries(publishSteps.map((step, index) => [step.id ?? `step-${index}`, step]));
 
-pass(sourceIndex >= 0 && approvalIndex >= 0 && contractIndex >= 0 && storeIndex >= 0 && servingIndex >= 0, "the publish job has the five steps this contract names: verify-source, verify-approval, verify-contract, store, verify-serving");
+pass(
+	[sourceIndex, approvalIndex, contractIndex, storeIndex, engineIndex, installIndex, servingIndex].every((index) => index >= 0),
+	"the publish job has the seven steps this contract names: verify-source, verify-approval, verify-contract, store, verify-engine, install, verify-serving",
+);
 pass(sourceIndex >= 0 && approvalIndex > sourceIndex && contractIndex > approvalIndex && storeIndex > contractIndex, "the publish job verifies in order: source, then approval, then contract, then stores");
+pass(storeIndex < engineIndex && engineIndex < installIndex && installIndex < servingIndex, "the publish job stores, then refuses an engine move, then installs the front on that site, then checks the site");
 pass(
 	/store-front\.mjs|release-front\.mjs/.test(storeStep?.run ?? "") && /--from artifact/.test(storeStep?.run ?? "") && /--site/.test(storeStep?.run ?? "") && /\$SITE|inputs\.site/.test(storeStep?.run ?? ""),
 	"the store step hands the downloaded artifact to release-front.mjs --from, for one site",
@@ -218,15 +235,41 @@ pass(
 		/not front modules|front\//.test(publishById["verify-contract"]?.run ?? ""),
 	"verify-contract reads releases/<engine>/manifest.json and refuses a file that is not a front module",
 );
-pass(servingIndex > storeIndex && /x-wh-front/.test(publishById["verify-serving"]?.run ?? "") && /front-release\.txt/.test(publishById["verify-serving"]?.run ?? ""), "verify-serving asserts the site's x-wh-front equals the FRONT= version the store step printed, after storing");
-pass(/FRONT=/.test(publishById["store"]?.run ?? "") && /grep -q/.test(publishById["store"]?.run ?? "") && /front-release\.txt/.test(publishById["store"]?.run ?? ""), "the store step keeps the printed FRONT= version for the step that verifies the site");
+pass(servingIndex > installIndex && /x-wh-front/.test(publishById["verify-serving"]?.run ?? "") && /front-release\.txt/.test(publishById["verify-serving"]?.run ?? ""), "verify-serving polls the site's x-wh-front against the FRONT= version, after the install");
+pass(/FRONT=/.test(publishById["store"]?.run ?? "") && /grep -q/.test(publishById["store"]?.run ?? "") && /front-release\.txt/.test(publishById["store"]?.run ?? ""), "the store step keeps the printed FRONT= version for the install and the check that follows");
+
+const engineRun = publishById["verify-engine"]?.run ?? "";
+pass(
+	/siteEngine/.test(engineRun) && /installed/.test(engineRun) && /never moves the engine/.test(engineRun) && /engine\.txt/.test(engineRun),
+	"verify-engine reads the site's installed engine and refuses unless it equals the engine verify-contract recorded, before the install",
+);
+const installRun = publishById["install"]?.run ?? "";
+pass(
+	/update-sites\.mjs/.test(installRun) && /--set-front/.test(installRun) && /front="\$\(sed -n 's\/\^FRONT=\/\/p' front-release\.txt/.test(installRun) && /--set-front "\$front" "\$SITE"/.test(installRun),
+	"the install step calls update-sites.mjs --set-front with exactly the stored FRONT= version and exactly the dispatched site",
+);
+pass(
+	!/--release\b/.test(installRun) && !/--front-for-unsplit/.test(installRun) && !/--design\b/.test(installRun) && !/--no-promote\b/.test(installRun) && !/current\.json/.test(installRun),
+	"the install step names no engine, no other site and no fleet flag: not --release, --front-for-unsplit, --design or --no-promote",
+);
+pass(
+	publishById["install"]?.env?.PLATFORM_SIGNING_KEY === "${{ secrets.PLATFORM_SIGNING_KEY }}" &&
+		/PLATFORM_SIGNING_KEY_FILE="\$key"/.test(installRun) &&
+		/mktemp/.test(installRun) &&
+		/trap 'rm -f "\$key"' EXIT/.test(installRun) &&
+		!publishSteps.some((step) => step.id !== "install" && /PLATFORM_SIGNING_KEY/.test(stepText(step))),
+	"the signing key is written as a 0600 temp file for the install step only, removed on exit, and no other step handles it",
+);
+pass(/writeFileSync\("engine\.txt"/.test(publishById["verify-contract"]?.run ?? ""), "verify-contract records the engine it proved, after its own refusals, for the install guard to read");
 
 const promotes = publishSteps.filter((step) => /--promote\b/.test(step.run ?? "")).length + buildSteps.filter((step) => /--promote\b/.test(step.run ?? "")).length;
 const frontCalls = [...buildSteps, ...publishSteps].filter((step) => /release-front\.mjs/.test(step.run ?? ""));
 pass(promotes === 0 && frontCalls.every((step) => /--site/.test(step.run)), "neither job promotes: no --promote anywhere, and every release-front.mjs call is --site (which never writes current.json)");
+const installAgent = [...buildSteps, ...publishSteps].filter((step) => /update-sites\.mjs/.test(step.run ?? ""));
 pass(
-	[...buildSteps, ...publishSteps].every((step) => !/node\s+\S*(create-site|delete-site|update-sites|scripts\/release)\.mjs/.test(step.run ?? "")),
-	"neither job invokes a site create/delete, a fleet update or an engine release",
+	[...buildSteps, ...publishSteps].every((step) => !/node\s+\S*(create-site|delete-site|update-sites|scripts\/release)\.mjs/.test(step.run ?? "") || step === publishById["install"]) &&
+		installAgent.every((step) => /--set-front/.test(step.run)),
+	"neither job creates or deletes a site or releases an engine; update-sites.mjs appears once, as the install, with --set-front",
 );
 
 
