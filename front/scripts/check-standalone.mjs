@@ -197,7 +197,7 @@ info(`dev: synthetic fixture at ${fixturePath} (outside the repository)`);
 const port = await freePort();
 const origin = `http://127.0.0.1:${port}`;
 const astro = join(root, "node_modules", ".bin", "astro");
-child = spawn(astro, ["dev", "--host", "127.0.0.1", "--port", String(port)], {
+child = spawn(astro, ["dev", "--host", "127.0.0.1", "--port", String(port), "--ignore-lock"], {
 	cwd: root,
 	env: { ...process.env, WH_REVIEW_SNAPSHOT: fixturePath },
 	detached: true,
