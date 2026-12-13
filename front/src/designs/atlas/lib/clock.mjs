@@ -239,9 +239,24 @@ const SUNNY_DAY = {
 	bg: "#e7efea",
 	earth: "#f4ecdd",
 	land: "#a9c69b",
-	landcover: { opacity: 1, min: 0.0, max: 1.0, contrast: 0.0, saturation: 0.0 },
+	// R4: the classified ground, re-keyed. The archive paints ESA WorldCover's tree class as
+	// (155,186,133), a pale sage (L* 72): read raw it is the mint wash the reference does not
+	// have. This engine's raster brightness is a scale, not a level (`out = in * (max - min) +
+	// min`, measured on the frame this round started from), so `max` is the one knob that can
+	// take the class down and saturation is what puts the chroma back.
+	//
+	// Measured on the archive's own class colours with these values: tree (155,186,133) -> L* 28,
+	// hue 130, C* 19 (deep jungle, against the reference's canopy at L* 20, C* 19); built-up
+	// (214,176,146) -> a muted warm clay; bare (240,226,196) -> olive, which is why the beach is
+	// drawn by its own `beach` layer and the surf line, not by this class. `region` is the same
+	// group at the z9 entry, where the shipped frame keeps the archive's own class colours; the
+	// style interpolates region -> these values over z12.2-12.9.
+	landcover: { opacity: 1, min: 0.0, max: 0.44, contrast: 0.08, saturation: 0.36, region: { opacity: 1, min: 0.0, max: 1.0, contrast: 0.0, saturation: 0.0 } },
 	vegetation: { dark: "#7f9c72", mid: "#a9c69b", park: "#c2d5a5", opacity: 0.55 },
-	canopy: { opacity: 0.8, min: 0.03, max: 0.30, contrast: 0.24 },
+	// The tree-only mottle (`canopy-grain.pmtiles`, RGB 18,49,59 at alpha 0.30). Its paint used
+	// to stretch the ink to (38,153,190) — a bright cyan wash on the canopy. Identity levels and
+	// the archive's own dark ink make it what it is: shade between the crowns.
+	canopy: { opacity: 0.55, min: 0.0, max: 1.0, contrast: 0.1 },
 	// Lush, saturated, warm: L* ~80 with chroma ~48 in the raw leaf, against the measured
 	// ground's L* ~69 and chroma ~25. The upward term takes the lit top past 80, so a crown
 	// reads lighter than the ground it stands on.
@@ -253,11 +268,13 @@ const SUNNY_DAY = {
 	sand: "#f2e6c8",
 	surf: "#eee8d8",
 	coast: "#c8dceb",
+	// R4: one warm sand for every carriageway (see the style's `roadMinor`), and the casing is
+	// only the night street light's pool by day above z14.
 	casing: "#6f7f78",
-	road: "#b7afa0",
+	road: "#e0cda9",
 	walk: "#f4ecda",
 	walkEdge: "#12313b",
-	walls: ["#f4ead7", "#e9d6b6", "#dcc39c", "#c9a170", "#b07f52"],
+	walls: ["#f5eedd", "#ecd9b5", "#dcc094", "#bf7c4c", "#99552f"],
 	flat: "#e9e2d2",
 	light: { color: "#fff6ea", intensity: 0.20 },
 	mesh: { skyColor: "#aec4e0", skyFill: 0.78, desat: 0.42 },
@@ -287,7 +304,7 @@ const SUNNY_GOLDEN = {
 	sky: { skyColor: "#b8d4e0", horizonColor: "#ffd9a8", fogColor: "#f6d6b0", skyHorizonBlend: 0.62, horizonFogBlend: 0.7, atmosphereBlend: 0.18 },
 	beach: "#f6e2c0",
 	shallow: "#7fc8bc",
-	road: "#c0b09a",
+	road: "#d8c39f",
 	trees: { leaf: "#7fa64d", trunk: "#766046", contact: "#1f3320", contactAlpha: 0.28, ambient: 0.08, topGain: 0.12 },
 	shadow: { color: "#242220", alpha: 0.19 },
 	light: { color: "#ffe2c4", intensity: 0.26 },

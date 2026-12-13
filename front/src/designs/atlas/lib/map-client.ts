@@ -106,18 +106,20 @@ const COAST = {
 	// cooler argument. A tint is shade, so it stays under a fifth; 0.17 is what gives the
 	// blocks mass at the landing without turning the streets black.
 	urban: "rgba(18,49,59,0.17)",
-	// The casing is the darker edge, the carriageway the lighter line inside it. The cool ink
-	// family keeps the road in the map's own argument rather than importing the warm one.
+	// The casing is the darker edge, the carriageway the lighter line inside it. R4: one warm
+	// sand for every carriageway class — the teal ink that used to draw the streets read as a
+	// grey band over the jungle and as a second surface beside the roofs. The casing keeps its
+	// colour but only exists below z14 by day; after dark it is the street light's pool (R9).
 	roadCasing: "rgba(18,49,59,0.30)",
-	roadMinor: "rgba(18,49,59,0.20)",
-	roadMajor: "rgba(18,49,59,0.28)",
+	roadMinor: "#e0cda9",
+	roadMajor: "#e0cda9",
 	// The surfaces behind the streets. A walking street is paving, not carriageway: it is lighter
 	// than a road and wider than an alley, so it reads as the band the town is actually used on.
 	// A promenade is paving, so it is the palest surface on the map and lighter than the
 	// carriageway beside it: the band a town is actually used on.
 	roadWalk: "#f4ecda",
 	roadWalkEdge: "rgba(18,49,59,0.26)",
-	roadService: "rgba(18,49,59,0.12)",
+	roadService: "#e0cda9",
 	// Landuse the map never drew: a mown pitch, a playground's sand, a cemetery's grey-green, bare
 	// rock, a pier's planking. These are OSM's own kinds in the shipped basemap, not new data.
 	pitch: "#8aa06b",
@@ -179,16 +181,31 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	set("earth", "fill-color", dotLook ? clock.earth : clock.land);
 	// Ground: the classified raster is kept but graded to the hour's slate/ink. At night it is
 	// held back rather than switched off, so the base still has detail under the roads.
+	//
+	// R4: where the ground is the subject (z12.5 up) the day key re-keys the class colours; the
+	// z9 region entry is a shipped, reviewed frame and keeps the archive's own wash, so each
+	// value is interpolated from the key's `region` sample to its re-keyed one over the descent
+	// into the area view. The keys that carry no `region` are painted exactly as before.
+	const lc = clock.landcover;
+	const region = lc.region;
+	const scoped = (value: any, atRegion: any) =>
+		region && atRegion !== undefined ? ["interpolate", ["linear"], ["zoom"], 12.2, atRegion, 12.9, value] : value;
 	for (const id of ["landcover-coarse", "landcover"]) {
-		set(id, "raster-opacity", clock.landcover.opacity);
-		set(id, "raster-brightness-min", clock.landcover.min);
-		set(id, "raster-brightness-max", clock.landcover.max);
-		set(id, "raster-contrast", clock.landcover.contrast);
-		set(id, "raster-saturation", clock.landcover.saturation);
+		set(id, "raster-opacity", scoped(lc.opacity, region?.opacity));
+		set(id, "raster-brightness-min", scoped(lc.min, region?.min));
+		set(id, "raster-brightness-max", scoped(lc.max, region?.max));
+		set(id, "raster-contrast", scoped(lc.contrast, region?.contrast));
+		set(id, "raster-saturation", scoped(lc.saturation, region?.saturation));
 	}
 	// The landscape's canopy images are daylight greens and outrank `fill-color`; each state
 	// gets its own tiny mottled tile in the hour's vegetation colour. The name carries the
 	// colour, so a focus-return repaint reuses it instead of stacking a new image.
+	//
+	// R4: the vector greens are a wash *over* the classified raster, and at the shipped day they
+	// lighten it toward mint. They stay for the region entry (the reviewed z9 frame) and fade
+	// out over the same window the raster is re-keyed in, so from the area view up the ground is
+	// one material — the classification — with the canopy's own layers on top of it.
+	const vegFade = ["interpolate", ["linear"], ["zoom"], 12.2, 1, 12.9, 0];
 	const modelCanopies: [string, string, string][] = [
 		["vegetation-dark", "model-clock-canopy-dark", clock.vegetation.dark],
 		["vegetation-mid", "model-clock-canopy-mid", clock.vegetation.mid],
@@ -198,9 +215,11 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		const image = `${prefix}-${background.slice(1)}`;
 		if (!map.hasImage(image)) map.addImage(image, canopyPattern(background));
 		set(layer, "fill-color", background);
-		set(layer, "fill-opacity", clock.vegetation.opacity);
+		set(layer, "fill-opacity", ["*", clock.vegetation.opacity, vegFade]);
 		set(layer, "fill-pattern", image);
 	}
+	// The tree-only mottle is the archive's own dark ink (`canopy-grain.pmtiles`), so it takes
+	// identity levels and the hour's opacity: a shade between crowns, never a bright wash.
 	set("canopy-grain", "raster-opacity", grain ?? clock.canopy.opacity);
 	set("canopy-grain", "raster-brightness-min", clock.canopy.min);
 	set("canopy-grain", "raster-brightness-max", clock.canopy.max);
@@ -217,27 +236,44 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	set("surf", "line-opacity", 0.5);
 	set("coast", "line-color", clock.coast);
 	set("coast", "line-opacity", 0.35);
-	// Roads: the casings disappear into the hour's field; the carriageways stay thin light
-	// lines, warmer by day, cooler and dimmer at night. After dark the casing is the pool of
-	// street light under the road line: the same existing line, blurred wider, not a new pass.
+	// Roads: the casings disappear into the hour's field; the carriageways stay thin sand
+	// lines. R4: above the city frame a road has no casing by day. After dark the casing is the
+	// pool of street light under the road line: the same existing line, blurred wider, not a
+	// new pass, and it is what R9's street lights read — so the clock brings it back at every
+	// zoom while `windows` is high.
 	const glow = clock.windows;
+	const noDayCasing = ["interpolate", ["linear"], ["zoom"], 13.9, 1, 14.4, 0];
+	const casingAt = (base: any) => ["*", base, ["+", ["*", noDayCasing, ["-", 1, glow]], glow]];
 	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) {
 		set(id, "line-color", clock.casing);
 		set(id, "line-blur", 4 * glow);
 	}
-	for (const id of ["roads-service", "roads-minor", "roads-major", "roads-path", "roads-cycleway", "roads-track"]) {
+	set("road-casing-service", "line-opacity", casingAt(["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7]));
+	for (const id of ["road-casing-minor", "road-casing-major"]) {
+		set(id, "line-opacity", casingAt(["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1]));
+	}
+	set("road-casing-path", "line-opacity", casingAt(1));
+	for (const id of ["roads-service", "roads-minor", "roads-major"]) {
 		set(id, "line-color", clock.road);
 		set(id, "line-opacity", 0.7 + 0.25 * glow);
 	}
+	// A footpath or a dirt track through the jungle is not a carriageway: same sand, half the
+	// presence, so the blocks read as one network rather than as a web of pale scratches.
+	for (const id of ["roads-path", "roads-cycleway", "roads-track"]) {
+		set(id, "line-color", clock.road);
+		set(id, "line-opacity", 0.45 + 0.35 * glow);
+	}
 	set("road-walk", "line-color", clock.walk);
 	set("road-walk-edge", "line-color", clock.walkEdge);
-	set("road-walk-edge", "line-opacity", 0.3);
+	set("road-walk-edge", "line-opacity", ["*", 0.3, noDayCasing]);
 	// No warm footprint line: the existing edge layer would cost draws and is not a line in the
 	// mesh shader, so the silhouette is left to the bone-against-ink contrast.
 	if (map.getLayer("buildings-edge")) map.setLayoutProperty("buildings-edge", "visibility", "none");
-	// The walls are the hour's bone ramp. The style light and the mesh light are set together
-	// by `applyClockLight`; the openings become warm windows after dark.
-	set("buildings-wall", "fill-extrusion-color", ramp(["get", "wall"], WALL_STOPS, clock.walls));
+	// The walls are the hour's stucco families (R5), chosen per house by the stable `wall` value;
+	// the bevel band above them is the same family, darker. The style light and the mesh light
+	// are set together by `applyClockLight`; the openings become warm windows after dark.
+	set("buildings-wall", "fill-extrusion-color", stepColor(["get", "wall"], WALL_STOPS, clock.walls));
+	set("buildings-bevel", "fill-extrusion-color", stepColor(["get", "wall"], WALL_STOPS, clock.walls.map((hex) => mixHex(hex, BEVEL_TINT, 0.42))));
 	set("buildings-flat", "fill-color", clock.flat);
 	// The openings are the town's real city lighting. Amber windows, a dimmer door tone; the
 	// data expression is one paint, not a second layer. After dark the 0.30 m slab is grown
@@ -419,14 +455,23 @@ const TREES = {
  * no house has a wall the colour of its roof.
  */
 const ROOF_STOPS = [0, 0.294, 0.577, 0.76, 0.924, 1];
-const ROOF_HEX = ["#f0f8ff", "#e5ebf6", "#d4dae5", "#c4cad4", "#b4bac4", "#a1a6b1"];
+// R5: the ramp is still a value ramp (the measured L* range), but the hexes are warm-neutral
+// instead of cool. Two reasons, both measured: the reference's roofs are warm white and cream,
+// and a roof whose b* is under 4 counts as the near-neutral grey V.6 measures — the close pose
+// carried 5.05% grey, almost all of it roofs. The values are untouched (the light still owns
+// them); only the chroma moves, which is the anchor R5 keeps: roofs neutral in VALUE, walls warm.
+const ROOF_HEX = ["#fbfaf4", "#f2ece0", "#e2dbc9", "#cfc8b6", "#bcb5a3", "#a9a291"];
 // The flat fill is unlit, so it takes the palette's own values without the light compensation:
 // the measured 93 down to 60.
-const ROOF_FLAT_HEX = ["#eff0f1", "#dedfe0", "#cacbcc", "#b6b7b8", "#a2a3a4", "#8f9091"];
-// A town's stucco is mostly light: warm white and cream hold the first 45% of the ramp, so the
-// sand, ochre and clay are a minority (as they are on the street) instead of an even spread.
-const WALL_STOPS = [0, 0.45, 0.72, 0.89, 1];
-const WALL_HEX = ["#f4ead7", "#e9d6b6", "#dcc39c", "#c9a170", "#b07f52"];
+const ROOF_FLAT_HEX = ["#f3f1ea", "#e4ded2", "#d2ccbc", "#bfb9a8", "#aca596", "#999383"];
+// A light rim on the roof edge (`roof-rim`, the parapet ring): the reference's houses have a
+// pale line where the roof meets the sky. Four to six L* over the cap and the same warm chroma.
+const RIM_HEX = ["#ffffff", "#fbf6ea", "#ece5d3", "#d9d2c0", "#c6bfad", "#b3ac9a"];
+// A town's stucco is mostly light: warm white and cream hold the first 65% of the distribution,
+// then sand, terracotta and a brick tail — the shares R5 names (35/30/15/15/5). The stops are
+// cumulative shares of the stable `wall` hash, drawn as a step (a family, not a gradient).
+const WALL_STOPS = [0, 0.35, 0.65, 0.8, 0.95];
+const WALL_HEX = ["#f5eedd", "#ecd9b5", "#dcc094", "#bf7c4c", "#99552f"];
 const TERRACOTTA = { volume: "#dd7448", flat: "#c4643c" };
 
 const ramp = (value: any, stops: number[], hexes: string[]) => [
@@ -435,9 +480,29 @@ const ramp = (value: any, stops: number[], hexes: string[]) => [
 	["/", value, 255],
 	...stops.flatMap((at, index) => [at, hexes[index]]),
 ];
+/** A family choice by the stable `wall` value: a step, because a town's walls are five families
+ *  in shared proportions, not a gradient between two. */
+const stepColor = (value: any, stops: number[], hexes: string[]) => [
+	"step",
+	["/", value, 255],
+	hexes[0],
+	...stops.slice(1).flatMap((at, index) => [at, hexes[index + 1]]),
+];
+const mixHex = (a: string, b: string, t: number) => {
+	const A = color01(a).map((v) => v * 255);
+	const B = color01(b).map((v) => v * 255);
+	const C = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+	return `#${C.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+};
 const roofColor = ["case", ["==", ["get", "roof"], 255], TERRACOTTA.volume, ramp(["get", "roof"], ROOF_STOPS, ROOF_HEX)];
 const roofFlatColor = ["case", ["==", ["get", "roof"], 255], TERRACOTTA.flat, ramp(["get", "roof"], ROOF_STOPS, ROOF_FLAT_HEX)];
-const wallColor = ramp(["get", "wall"], WALL_STOPS, WALL_HEX);
+const rimColor = ["case", ["==", ["get", "roof"], 255], "#e58a5c", ramp(["get", "roof"], ROOF_STOPS, RIM_HEX)];
+const wallColor = stepColor(["get", "wall"], WALL_STOPS, WALL_HEX);
+// R5's darker band at the top of the wall: each family, 42% toward a deep warm brown. It is its
+// own stacked extrusion (see the style), so the band meets the wall only at one horizontal plane
+// and no face is coplanar with another — a second extrusion over the same span would z-fight.
+const BEVEL_TINT = "#4a3324";
+const wallBevelColor = stepColor(["get", "wall"], WALL_STOPS, WALL_HEX.map((hex) => mixHex(hex, BEVEL_TINT, 0.42)));
 
 /**
  * The roof-detail archive (`roofs.pmtiles`, built by `front/scripts/atlas-roofs/build_roofs.py`).
@@ -570,6 +635,10 @@ function canopyPattern(background: string, size = 64): ImageData {
 function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) {
 	const mono = ["costa-mono"];
 	const coast = payload.variant === "coast";
+	// R4's road width is the workspace's, not the reading pages': their stills are a shipped
+	// surface this round did not review, so `RW` carries the −40% on the coast and the shipped
+	// value everywhere else (0.6 of it is its own value).
+	const RW = (coastWidth: number) => (coast ? coastWidth : coastWidth / 0.6);
 	const waterFilter = ["in", ["get", "kind"], ["literal", ["water", "ocean", "lake", "river", "stream", "strait", "bay", "lagoon"]]];
 	const coastFilter = ["in", ["get", "kind"], ["literal", ["ocean", "bay", "strait", "lagoon"]]];
 	// The union is the plate's VEGETATION_KINDS, split into canopy, pasture and park. Every
@@ -611,6 +680,17 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 		["linear"],
 		["zoom"],
 		...RISE.flatMap(([at, factor]) => [at, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor]]),
+	];
+	// R5's bevel: the top half-metre of each wall is a darker band of the same stucco family, so
+	// a wall meets its eave with an edge instead of a flat plane. It is a second extrusion that
+	// starts where the wall stops, not a band drawn over it: two solids over the same span would
+	// share their side faces and z-fight. Written per stop for the same reason the cap is.
+	const BEVEL = 0.5;
+	const wallBodyHeight = [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		...RISE.flatMap(([at, factor]) => [at, ["max", 0, ["-", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], BEVEL]]]),
 	];
 	const roofCapHeight = [
 		"interpolate",
@@ -782,6 +862,8 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							source: "basemap",
 							"source-layer": "landuse",
 							filter: ["in", ["get", "kind"], ["literal", ["pitch", "stadium"]]],
+							// R4: the landuse washes are the region entry's, not the area view's.
+							maxzoom: 12.5,
 							paint: { "fill-color": COAST.pitch, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.4, 0.16, 14, 0.5, 16, 0.66] },
 						},
 						{
@@ -790,6 +872,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							source: "basemap",
 							"source-layer": "landuse",
 							filter: ["in", ["get", "kind"], ["literal", ["playground", "dog_park", "theme_park"]]],
+							maxzoom: 12.5,
 							paint: { "fill-color": COAST.playground, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.2, 14.4, 0.5, 16, 0.62] },
 						},
 						{
@@ -798,6 +881,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							source: "basemap",
 							"source-layer": "landuse",
 							filter: ["==", ["get", "kind"], "cemetery"],
+							maxzoom: 12.5,
 							paint: { "fill-color": COAST.cemetery, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.4, 0.2, 14, 0.5, 16, 0.6] },
 						},
 						{
@@ -806,6 +890,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							source: "basemap",
 							"source-layer": "landuse",
 							filter: ["in", ["get", "kind"], ["literal", ["bare_rock", "scree", "sand"]]],
+							maxzoom: 12.5,
 							paint: { "fill-color": COAST.rock, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.4, 0.2, 14, 0.45, 16, 0.55] },
 						},
 						{
@@ -846,7 +931,9 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							source: "basemap",
 							"source-layer": "landuse",
 							filter: ["in", ["get", "kind"], ["literal", ["residential", "commercial", "retail", "industrial"]]],
-							maxzoom: 15,
+							// R4: a wash on the ground, kept only for the region entry (z9). At the
+							// area view up the fabric is the classified built-up class and the roofs.
+							maxzoom: 12.5,
 							// A tint, not paint: OSM's built extent in the coast's own ink at a
 							// tenth. The roofs and the flat volumes carry the town's colour.
 							paint: { "fill-color": COAST.urban },
@@ -944,7 +1031,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				"source-layer": "roads",
 				filter: ["==", ["get", "kind_detail"], "service"],
 				minzoom: 13,
-				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.9, 16, 2.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7] },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 13, RW(0.54), 16, RW(1.32)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7] },
 			},
 			{
 				// A road needs a casing to read as a road: a bare 1 px line is a hair.
@@ -953,7 +1040,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
-				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 13, 2.1, 16, 4.8], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, RW(0.66), 13, RW(1.26), 16, RW(2.88)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
 			},
 			{
 				id: "road-casing-major",
@@ -961,7 +1048,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.4, 11, 2.6, 16, 6.8], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
+				paint: { "line-color": coast ? "rgba(18,49,59,0.45)" : PALETTE.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 6, RW(0.84), 11, RW(1.56), 16, RW(4.08)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-join": "round" },
 			},
 			{
 				id: "roads-service",
@@ -970,7 +1057,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				"source-layer": "roads",
 				filter: ["==", ["get", "kind_detail"], "service"],
 				minzoom: 13,
-				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 14, "rgba(18,49,59,0.12)", 15.4, "#a89f8f", 16, "#aaa192"] : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.4, 16, 2.0], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.8] }, layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": coast ? COAST.roadService : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13, RW(0.24), 16, RW(1.2)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.8] }, layout: { "line-cap": "round", "line-join": "round" },
 			},
 			{
 				id: "roads-minor",
@@ -978,7 +1065,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["all", ["in", ["get", "kind"], ["literal", ["minor_road", "rail"]]], ["!=", ["get", "kind_detail"], "service"]],
-				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 13, "rgba(18,49,59,0.20)", 14.6, "rgba(18,49,59,0.20)", 15.4, "#b4ac9c", 16, "#b7afa0"] : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1.3, 16, 3.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": coast ? COAST.roadMinor : PALETTE.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 10, RW(0.36), 13, RW(0.78), 16, RW(2.16)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
 			},
 			{
 				id: "roads-major",
@@ -986,7 +1073,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				source: "basemap",
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
-				paint: { "line-color": coast ? ["interpolate", ["linear"], ["zoom"], 12, "rgba(18,49,59,0.28)", 14.6, "rgba(18,49,59,0.28)", 15.4, "#bcb4a4", 16, "#c0b8a9"] : PALETTE.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 11, 1.6, 16, 5.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": coast ? COAST.roadMajor : PALETTE.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, RW(0.48), 11, RW(0.96), 16, RW(3.36)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
 			},
 			...(coast
 				? [
@@ -1001,7 +1088,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roads",
 							filter: ["all", ["in", ["get", "kind"], ["literal", ["path", "other"]]], ["in", ["get", "kind_detail"], ["literal", ["pedestrian", "living_street", "plaza"]]]],
 							minzoom: 13.5,
-							paint: { "line-color": COAST.roadWalkEdge, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 1.8, 16, 8.0, 17, 11] },
+							paint: { "line-color": COAST.roadWalkEdge, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, RW(1.08), 16, RW(4.8), 17, RW(6.6)] },
 						},
 						{
 							id: "road-walk",
@@ -1010,7 +1097,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roads",
 							filter: ["all", ["in", ["get", "kind"], ["literal", ["path", "other"]]], ["in", ["get", "kind_detail"], ["literal", ["pedestrian", "living_street", "plaza"]]]],
 							minzoom: 13.5,
-							paint: { "line-color": COAST.roadWalk, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 1.3, 16, 6.9, 17, 9.6] },
+							paint: { "line-color": COAST.roadWalk, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, RW(0.78), 16, RW(4.14), 17, RW(5.76)] },
 						},
 						{
 							// The plate has a path class the live map never drew. It is a hair
@@ -1021,7 +1108,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roads",
 							filter: ["all", ["==", ["get", "kind"], "path"], ["in", ["get", "kind_detail"], ["literal", ["footway", "sidewalk", "path", "steps", "crossing"]]]],
 							minzoom: 12.5,
-							paint: { "line-color": COAST.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1.5] },
+							paint: { "line-color": COAST.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, RW(0.42), 16, RW(0.9)] },
 						},
 						{
 							id: "roads-path",
@@ -1030,7 +1117,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roads",
 							filter: ["all", ["==", ["get", "kind"], "path"], ["in", ["get", "kind_detail"], ["literal", ["footway", "sidewalk", "path", "steps", "crossing"]]]],
 							minzoom: 12.5,
-							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, 0.3, 16, 0.7] },
+							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 12.5, RW(0.18), 16, RW(0.42)] },
 						},
 						{
 							// A cycleway and a track are what the edge of a Riviera Maya town is made
@@ -1042,7 +1129,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roads",
 							filter: ["==", ["get", "kind_detail"], "cycleway"],
 							minzoom: 13.5,
-							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 0.5, 16, 1.1] },
+							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, RW(0.3), 16, RW(0.66)] },
 						},
 						{
 							id: "roads-track",
@@ -1051,20 +1138,19 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roads",
 							filter: ["==", ["get", "kind_detail"], "track"],
 							minzoom: 13.5,
-							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 0.5, 16, 1.0], "line-dasharray": [2.4, 1.8] },
+							paint: { "line-color": COAST.roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, RW(0.3), 16, RW(0.6)], "line-dasharray": [2.4, 1.8] },
 						},
 						{
-							// Streets have names: 170 of the 211 mapped segments in the three town
-							// centres carry one, and a named grid is what separates a town from a
-							// diagram of blocks. Monospace, uppercase, on the line, and only where
-							// the collision pass leaves room — the map's own label family, so a
-							// street name never shouts louder than a place name.
+							// Streets have names, but R4 keeps them for the two zooms where a name is
+							// read rather than guessed: from z17 up, and only on a primary road. Below
+							// that the town is its streets and its roofs; a name on every segment was
+							// the basemap's furniture, not this map's.
 							id: "road-names",
 							type: "symbol",
 							source: "basemap",
 							"source-layer": "roads",
-							minzoom: 16,
-							filter: ["all", ["has", "name"], ["in", ["get", "kind"], ["literal", ["major_road", "minor_road"]]], ["!=", ["get", "kind_detail"], "service"]],
+							minzoom: 17,
+							filter: ["all", ["has", "name"], ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]]],
 							layout: {
 								"text-field": ["get", "name"],
 								"text-font": mono,
@@ -1177,9 +1263,27 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							minzoom: FLOOR,
 							paint: {
 								"fill-extrusion-color": wallColor,
-								"fill-extrusion-height": volumeHeight,
+								"fill-extrusion-height": wallBodyHeight,
 								"fill-extrusion-opacity": 0.94,
 								"fill-extrusion-vertical-gradient": true,
+							},
+						},
+						{
+							// The bevel: the wall's own top half-metre, in a darker band of its stucco
+							// family. `base` is exactly the body's height, so the two solids meet at one
+							// plane and never overlap; the cap then sits on this band, which reads as the
+							// shadowed edge under the eave.
+							id: "buildings-bevel",
+							type: "fill-extrusion",
+							source: "heights",
+							"source-layer": "buildings",
+							minzoom: FLOOR,
+							paint: {
+								"fill-extrusion-color": wallBevelColor,
+								"fill-extrusion-base": wallBodyHeight,
+								"fill-extrusion-height": volumeHeight,
+								"fill-extrusion-opacity": 0.94,
+								"fill-extrusion-vertical-gradient": false,
 							},
 						},
 						{
@@ -1210,7 +1314,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							"source-layer": "roof-rim",
 							minzoom: 15,
 							paint: {
-								"fill-extrusion-color": roofColor,
+								"fill-extrusion-color": rimColor,
 								"fill-extrusion-base": detailBase,
 								"fill-extrusion-height": detailTop,
 								"fill-extrusion-opacity": 0.94,
@@ -1417,19 +1521,19 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 						6,
 						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 5, 3],
 						12,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 6, 3.6],
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 6, 2.4],
 						16,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 9, 5],
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 9, 3.2],
 						18,
-						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 11, 5.4],
+						["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 11, 3.6],
 					],
 					"circle-color": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], PALETTE.coral, ["==", ["get", "coral"], 1], PALETTE.coral, coast ? COAST.ink : PALETTE.ink],
 					// A town has more homes than a screen can tell apart. The ones with a
 					// published price carry the screen; the rest wait until the map is close.
 					"circle-opacity": coast
-						? ["interpolate", ["linear"], ["zoom"], 13.4, ["case", ["==", ["get", "priced"], 1], 0.85, 0.16], 14.6, ["case", ["==", ["get", "priced"], 1], 0.9, 0.4], 15.6, 0.9]
+						? ["interpolate", ["linear"], ["zoom"], 13.4, ["case", ["==", ["get", "priced"], 1], 0.7, 0.12], 14.6, ["case", ["==", ["get", "priced"], 1], 0.72, 0.28], 15.6, 0.62]
 						: 1,
-					"circle-stroke-width": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1.4],
+					"circle-stroke-width": ["case", ["any", ["boolean", ["feature-state", "selected"], false], ["==", ["get", "focused"], 1]], 2, 1],
 					"circle-stroke-color": PALETTE.ivory,
 				},
 			},
@@ -1640,12 +1744,21 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 			for (const layer of shipped) layer.maxzoom = Math.min(layer.maxzoom ?? 24, 14);
 			style.layers.splice(lastRoad + 1, 0, ...merged);
 		}
+		// R4: the basemap's furniture is off by default. The POI dots with their names, and the
+		// homes' price labels, were a scatter laid over the town that the reference does not
+		// draw; the product affordances that stay are the ones the listing page uses — the
+		// nearby-place chips and links in the drawer, the focused place's own ring and name, and
+		// the selected home's capsule. Prices on other homes come back with R7's beacons.
+		for (const id of ["pois", "poi-label", "listing-price"]) {
+			const layer = style.layers.find((candidate: any) => candidate.id === id);
+			if (layer) layer.layout = { ...(layer.layout ?? {}), visibility: "none" };
+		}
 	}
 	if (phone && payload.variant !== "coast") {
 		// The reading pages keep their flat still on a phone. The workspace does not: the
 		// neighbourhood is explored at close range on a phone too, so its measured volumes stay.
 		style.layers = style.layers.filter(
-			(layer: any) => layer.id !== "buildings" && layer.id !== "buildings-wall" && layer.id !== "buildings-edge",
+			(layer: any) => layer.id !== "buildings" && layer.id !== "buildings-wall" && layer.id !== "buildings-bevel" && layer.id !== "buildings-edge",
 		);
 	}
 	return style;

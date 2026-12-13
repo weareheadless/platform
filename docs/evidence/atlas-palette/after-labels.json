@@ -1,0 +1,222 @@
+{
+ "base": "http://127.0.0.1:4348",
+ "when": "2026-12-13T06:15:38.959Z",
+ "tag": "after",
+ "poses": [
+  {
+   "pose": "01-close",
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "poseHeld": true,
+   "labelLayers": {
+    "places": {
+     "visible": false,
+     "rendered": 0
+    },
+    "hood-name": {
+     "visible": false,
+     "rendered": 0
+    },
+    "road-names": {
+     "visible": true,
+     "rendered": 0
+    },
+    "road-names--merged": {
+     "visible": true,
+     "rendered": 0
+    },
+    "poi-label": {
+     "visible": false,
+     "rendered": 0
+    },
+    "poi-index": {
+     "visible": false,
+     "rendered": null
+    },
+    "poi-index-text": {
+     "visible": false,
+     "rendered": null
+    },
+    "poi-selected-label": {
+     "visible": true,
+     "rendered": 0
+    },
+    "listing-price": {
+     "visible": false,
+     "rendered": 0
+    },
+    "listing-name": {
+     "visible": true,
+     "rendered": 0
+    }
+   },
+   "labelCount": 0,
+   "dotLayers": {
+    "pois": {
+     "visible": false,
+     "rendered": 0
+    },
+    "poi-index": {
+     "visible": false,
+     "rendered": null
+    },
+    "poi-selected": {
+     "visible": true,
+     "rendered": 0
+    },
+    "listing-dot": {
+     "visible": true,
+     "rendered": 29
+    },
+    "street-trees": {
+     "visible": true,
+     "rendered": 30
+    }
+   },
+   "clock": {
+    "label": "2026-12-12 12:30",
+    "state": "day",
+    "sun": {
+     "azimuth": 175.42,
+     "elevation": 46.55
+    },
+    "moon": {
+     "azimuth": 130.13,
+     "elevation": 27.57,
+     "fraction": 0.1135
+    },
+    "source": "sun",
+    "light": {
+     "color": "#fff6ea",
+     "intensity": 0.2,
+     "azimuth": 175.42,
+     "elevation": 46.55
+    },
+    "meshLight": {
+     "color": "#fff6ea",
+     "intensity": 0.2,
+     "azimuth": 175.42,
+     "elevation": 46.55
+    }
+   },
+   "style": 73,
+   "idle": 0
+  },
+  {
+   "pose": "02-coast",
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "poseHeld": true,
+   "labelLayers": {
+    "places": {
+     "visible": false,
+     "rendered": 0
+    },
+    "hood-name": {
+     "visible": false,
+     "rendered": 0
+    },
+    "road-names": {
+     "visible": true,
+     "rendered": 0
+    },
+    "road-names--merged": {
+     "visible": true,
+     "rendered": 0
+    },
+    "poi-label": {
+     "visible": false,
+     "rendered": 0
+    },
+    "poi-index": {
+     "visible": false,
+     "rendered": null
+    },
+    "poi-index-text": {
+     "visible": false,
+     "rendered": null
+    },
+    "poi-selected-label": {
+     "visible": true,
+     "rendered": 0
+    },
+    "listing-price": {
+     "visible": false,
+     "rendered": 0
+    },
+    "listing-name": {
+     "visible": true,
+     "rendered": 0
+    }
+   },
+   "labelCount": 0,
+   "dotLayers": {
+    "pois": {
+     "visible": false,
+     "rendered": 0
+    },
+    "poi-index": {
+     "visible": false,
+     "rendered": null
+    },
+    "poi-selected": {
+     "visible": true,
+     "rendered": 0
+    },
+    "listing-dot": {
+     "visible": true,
+     "rendered": 108
+    },
+    "street-trees": {
+     "visible": true,
+     "rendered": 0
+    }
+   },
+   "clock": {
+    "label": "2026-12-12 12:30",
+    "state": "day",
+    "sun": {
+     "azimuth": 175.42,
+     "elevation": 46.55
+    },
+    "moon": {
+     "azimuth": 130.13,
+     "elevation": 27.57,
+     "fraction": 0.1135
+    },
+    "source": "sun",
+    "light": {
+     "color": "#fff6ea",
+     "intensity": 0.2,
+     "azimuth": 175.42,
+     "elevation": 46.55
+    },
+    "meshLight": {
+     "color": "#fff6ea",
+     "intensity": 0.2,
+     "azimuth": 175.42,
+     "elevation": 46.55
+    }
+   },
+   "style": 73,
+   "idle": null
+  }
+ ],
+ "errors": [
+  "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}
