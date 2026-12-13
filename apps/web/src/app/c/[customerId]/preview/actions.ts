@@ -108,8 +108,27 @@ export async function stageRevisionAction(customerId: string, siteId: string, pr
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) redirect(editorPath(customerId, siteId));
   const proposal = await readProposal(database, proposalId);
-  if (!site || !proposal || proposal.site_id !== site.id) redirect(editorPath(customerId, siteId));
+  /* A branch push is a write to the owner's repository even when nothing deploys, so this press
+     is checked like the publish press: the change has to be this site's, still open, and still
+     the one the workspace is showing. A tab left open must not commit a decided or superseded
+     change. */
+  if (!proposal || proposal.site_id !== site.id) {
+    await note(site.id, "That change is not on this site, so nothing was committed.");
+    redirect(editorPath(customerId, siteId));
+  }
+  if (proposal.status !== "proposed") {
+    await note(site.id, `Staging refused: that change is ${proposal.status}, so there is nothing to commit.`);
+    redirect(editorPath(customerId, siteId));
+  }
+  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
+    await note(
+      site.id,
+      "Staging refused: that change is no longer the one waiting on this site, so nothing was committed. Look at the change that is waiting now.",
+    );
+    redirect(editorPath(customerId, siteId));
+  }
 
   const { staged, error } = await stageRevision(database, site, proposal, session.sub);
   if (error) {

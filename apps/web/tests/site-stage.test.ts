@@ -207,6 +207,18 @@ describe("staging the revision she is looking at", () => {
     expect(error).toContain("not prepared");
     expect(calls.some((call) => call.url.endsWith("/git/refs"))).toBe(false);
   });
+
+  it("refuses a change that is no longer proposed, before it writes a branch", async () => {
+    const { database } = world([githubForStaging(), workspace()]);
+    const proposal = (await readProposal(database, "proposal-1"))!;
+
+    const { staged, error } = await stageRevision(database, site, { ...proposal, status: "released" }, "operator");
+
+    expect(staged).toBeNull();
+    expect(error).toContain("That change is released, so there is nothing to commit.");
+    // Nothing reached GitHub: the guard is before the first write.
+    expect(calls).toHaveLength(0);
+  });
 });
 
 describe("publishing exactly that revision", () => {

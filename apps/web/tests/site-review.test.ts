@@ -288,3 +288,40 @@ describe("the publish press is checked on the server", () => {
     expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toMatchObject({ n: 0 });
   });
 });
+
+describe("the stage press is checked on the server", () => {
+  it("refuses a proposal belonging to another site, and says so", async () => {
+    const { database } = world();
+    const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const other = await proposal(database, "site-a2", "2026-12-01T10:00:00Z");
+
+    await expect(stageRevisionAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("That change is not on this site, so nothing was committed.");
+    expect(state.sqlite.prepare("SELECT staged_revision FROM code_proposals WHERE id = ?").get(other.id)).toMatchObject({ staged_revision: null });
+  });
+
+  it("refuses a proposal that is no longer proposed, and says what it is", async () => {
+    const { database } = world();
+    const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    state.sqlite.prepare("UPDATE code_proposals SET status = 'withdrawn' WHERE id = ?").run(change.id);
+
+    await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("that change is withdrawn, so there is nothing to commit.");
+    expect(state.sqlite.prepare("SELECT staged_revision FROM code_proposals WHERE id = ?").get(change.id)).toMatchObject({ staged_revision: null });
+  });
+
+  it("refuses a proposal the site has moved past, so a stale page cannot branch it", async () => {
+    const { database } = world();
+    const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    await pending(database, "site-a", "2026-12-01T11:00:00Z");
+
+    await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("no longer the one waiting on this site, so nothing was committed.");
+    expect(state.sqlite.prepare("SELECT staged_revision FROM code_proposals WHERE id = ?").get(change.id)).toMatchObject({ staged_revision: null });
+  });
+});

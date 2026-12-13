@@ -76,6 +76,12 @@ export async function stageRevision(
 ): Promise<StageResult> {
   const repo = site.code_repo;
   if (!repo) return { staged: null, error: "This site has no repository mapped, so there is nothing to stage." };
+  /* A stage writes a branch. The action refuses a decided change before reaching here; this is the
+     same guard at the boundary that writes, because no caller needs to stage anything but an open
+     change (publishing reads `staged`, and a rollback stages nothing). */
+  if (proposal.status !== "proposed") {
+    return { staged: null, error: `That change is ${proposal.status}, so there is nothing to commit.` };
+  }
   const revision = proposal.revision;
   if (!revision?.identity || !revision.baseCommit) {
     return { staged: null, error: "This change has no prepared revision yet, so there is nothing to commit." };
