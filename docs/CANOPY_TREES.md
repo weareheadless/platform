@@ -59,14 +59,34 @@ tallest — a pure prefix cut. The client range-requests `[o, o + min(n, N)·8)`
 
 ## Counts
 
-7,181,967 trees, 54.8 MiB. Per town (nearest point; squares overlap): puerto-aventuras 1.73 M,
-playa 822 k, tulum 777 k, cozumel 720 k, cancun 605 k, tulum-country 592 k, bacalar 494 k,
+7,181,967 surveyed trees, 54.8 MiB. Per town (nearest point; squares overlap): puerto-aventuras
+1.73 M, playa 822 k, tulum 777 k, cozumel 720 k, cancun 605 k, tulum-country 592 k, bacalar 494 k,
 puerto-morelos 382 k, tankah 373 k, chemuyil 352 k, mahahual 264 k, holbox 57 k, isla-mujeres
 8.2 k, soliman 2.2 k.
 
-Density 15 trees/ha in the median tile, 39/ha in dense jungle. **Crown coverage p50 4.1 %,
+Survey density 15 trees/ha in the median tile, 39/ha in dense jungle. **Crown coverage p50 4.1 %,
 p95 28.4 %** of the ground: at this crown rule the jungle reads as scattered crowns over the
 grain, not a closed canopy. A denser look is a crown-radius or density decision, not a data bug.
+
+## The fill pass (closed canopy, 2026-12-13)
+
+The rasters show closed jungle over the towns while the survey reads low over roofs and urban
+fabric, so the shipped pair appends **procedural crowns** to the same arrays: 1,230,312 of them
+(8,412,279 records in total), on a seeded ~5 m grid where WorldCover is tree, shrub or grass, the
+smoothed survey density is under 25 trees/ha, the local total is under a 32-44 trees/ha noise
+target, and the point is outside footprints (2 m margin), roads (2 m) and sand/water (4 m). Height
+4-8 m from the same noise, radius by the formula above, seed splitmix64 of the 0.1 m position.
+Caps: 2.5 M additions, 90 MB — neither hit (1.23 M, 67.3 MB).
+
+Closed-canopy share of tree-class ground rises per town, e.g. bacalar 46.8 → 77.6 %, cancun
+53.9 → 77.3 %, tulum 65.7 → 71.7 %; the full table, the filter evidence and the two proof
+drawings are in `docs/evidence/atlas-canopy-fill/`. Known deviation: 16 fill-to-fill pairs sit
+under the 5 m spacing rule (closest 4.777 m) because the generator reads adjacent buckets only;
+the builder fix is queued, the pair is otherwise complete. At the close pose the renderer draws
+33,331 instances / 1 draw / 617,288 B of prefix.
+
+The fill is data only: the renderer takes the pair by URL. Its terrain has no surveyed height, so
+below the z14.5 crown fade-in there is still nothing — that is the impostor LOD's job.
 
 ## Bytes and the cold-view budget
 
@@ -101,10 +121,12 @@ jungle the same rule yields the 39 trees/ha above.
 
 | file | bytes | sha256 |
 |---|---:|---|
-| `trees.bin` | 57,455,736 | `bcdb5b7aa4a5…` |
-| `trees.index.json` | 52,547 | `72da5fe57d01…` |
+| `trees.bin` | 67,298,232 | `9e1c84b17c90…` |
+| `trees.index.json` | 49,316 | `3ae481027e0a…` |
 
-- URL prefix: `/atlas-map/2b8e9b70bd0a/` → `trees.bin`, `trees.index.json`
+- URL prefix: `/atlas-map/a462a1a40b5c/` → `trees.bin`, `trees.index.json`
+- The previous surveyed-only pair (`2b8e9b70bd0a`, 7,181,967 trees) remains in the bucket; the
+  fill pair of 2026-12-13 supersedes it in `map-client.ts` (`bdc4787`).
 - Pair fingerprint: first 12 hex of `sha256("trees.bin:<sha> trees.index.json:<sha>")`; both files
   share the prefix so an index can never pair with a different container.
 - Uploaded and read back by digest on 2026-12-12 (`upload.sh` in the build folder).
