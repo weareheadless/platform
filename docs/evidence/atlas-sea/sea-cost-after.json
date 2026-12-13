@@ -1,0 +1,72 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "tag": "after",
+  "when": "2026-12-13T17:01:04.080Z",
+  "pose": {
+    "center": [
+      -87.443,
+      20.185
+    ],
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100
+  },
+  "frame": {
+    "passOnMs": 576,
+    "passOffMs": 298,
+    "deltaMs": 278,
+    "drawsPerFrame": 1,
+    "copiesPerFrame": 1,
+    "stats": {
+      "frames": 69,
+      "copies": 69,
+      "draws": 69,
+      "width": 2880,
+      "height": 1666,
+      "enabled": true,
+      "sunX": 0.744,
+      "horizon": 0.917,
+      "look": "model",
+      "sunAzimuth": 175.42263745797777
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "buffer": [
+      2880,
+      1666
+    ]
+  },
+  "bytes": {
+    "sources": [
+      "baked-light",
+      "basemap",
+      "canopy-grain",
+      "heights",
+      "hoods",
+      "landcover",
+      "landcover-coarse",
+      "listings",
+      "pois",
+      "roads-merged",
+      "roofs"
+    ],
+    "layers": 73,
+    "fromOpen": {
+      "resources": 250,
+      "transferBytes": 6277070
+    }
+  },
+  "idleRenders": 0,
+  "liveRenders": 1,
+  "liveStats": {
+    "frames": 78,
+    "copies": 78,
+    "draws": 78,
+    "width": 2880,
+    "height": 1666,
+    "enabled": true,
+    "sunX": 0.744,
+    "horizon": 0.917,
+    "look": "model",
+    "sunAzimuth": 175.42263745797777
+  }
+}

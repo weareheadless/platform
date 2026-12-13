@@ -1077,7 +1077,15 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				source: "basemap",
 				"source-layer": "water",
 				filter: coastFilter,
-				paint: { "line-color": coast ? COAST.shallow : "#d8efea", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 16, 15, 36], "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 24], "line-opacity": 0.7 },
+				// The shelf the sea pass reads back: at the coast the band is a real, walked
+				// width ~20 px into the water with a light blur, so the pass's luminance test
+				// finds a band and not a haze. The reading pages keep the shipped line.
+				paint: {
+					"line-color": coast ? COAST.shallow : "#d8efea",
+					"line-width": coast ? ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 22, 15, 40] : ["interpolate", ["linear"], ["zoom"], 8, 8, 12, 16, 15, 36],
+					"line-blur": coast ? ["interpolate", ["linear"], ["zoom"], 8, 2, 12, 4, 15, 8] : ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 24],
+					"line-opacity": coast ? 0.85 : 0.7,
+				},
 			},
 			{
 				id: "sand-band",
@@ -1097,7 +1105,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				filter: coastFilter,
 				paint: {
 					"line-color": "rgba(255,255,255,0.9)",
-					"line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5, 15, 5],
+					"line-width": coast ? ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5.5, 15, 9] : ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5, 15, 5],
 					"line-blur": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 15, 3],
 					"line-opacity": 0.8,
 				},
@@ -2458,7 +2466,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				ambient = createAmbientDriver({
 					map,
 					fps: 30,
-					wants: () => Boolean(seaLayer) && map.getZoom() >= 13.4 && !travelling && (window as any).__atlasMap?.descending !== true,
+					wants: () => Boolean(seaLayer) && map.getZoom() >= 12.6 && !travelling && (window as any).__atlasMap?.descending !== true,
 					busy: () => travelling || map.isMoving() || (window as any).__atlasMap?.descending === true,
 				});
 			}
@@ -2470,9 +2478,18 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						// A settled-frame look: the pass copies the whole framebuffer, so it is skipped
 						// while the camera is in a flight or a walk. The sea is the one part of the
 						// frame that can wait for rest; the town and its shadows never do.
-						enabled: () => map.getZoom() >= 13.4 && !travelling && (window as any).__atlasMap?.descending !== true,
+						enabled: () => map.getZoom() >= 12.6 && !travelling && (window as any).__atlasMap?.descending !== true,
 					});
 					map.addLayer(seaLayer, "buildings-flat");
+					// The pass is skipped while the camera moves (it copies the whole framebuffer, so
+					// it is a settled-frame look). With the miniature on, the ambient driver repaints
+					// after the camera stops; with `?miniature=off` nothing would, and the settled
+					// frame would keep the last moving paint — the sea without its treatment. One
+					// repaint on `moveend` is that settled frame, and it cannot loop: the next paint
+					// finds the pass enabled and draws.
+					map.on("moveend", () => {
+						if (seaLayer && !travelling && map.getZoom() >= 12.6) map.triggerRepaint();
+					});
 				} catch (error) {
 					console.warn("sea layer failed", error);
 					seaLayer = null;
@@ -2650,11 +2667,22 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							skyHorizon: color01(clock.sky.horizonColor),
 							sparkle: clock.miniature.sparkle,
 							swell: clock.miniature.swell,
+							// The shelf and the foam are the style's own `shallow` and `surf` lines,
+							// read back by the pass as luminance; the hour supplies their colours
+							// and lets them fade out with the sun (a night sea has no lit shelf).
+							shelf: [0.529, 0.863, 0.878],
+							shelfGain: 0.9 * (1 - clock.night),
+							foam: color01(clock.surf),
+							foamGain: 0.85 * (1 - clock.night),
+							// One low-frequency shadow field on the water, day only.
+							cloud: 0.11 * (1 - clock.night),
 						});
 						seaLayer.setSunAzimuth(seaAz);
 					}
 					if (MINIATURE) {
 						miniatureLayer?.setGrade(clock.miniature);
+						// The warm grade is the town's material; water keeps the sea palette.
+						miniatureLayer?.setWater?.([clock.sea.waterLo, clock.sea.waterHi, clock.sea.greenLo, clock.sea.greenHi], clock.sea.greenInvert);
 						if (map.getLayer("buildings-ao")) {
 							const m = clock.miniature;
 							map.setPaintProperty("buildings-ao", "line-color", m.ao);
@@ -2744,6 +2772,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						stats: () => seaLayer.getStats(),
 						setLook: (name: "landscape" | "model") => seaLayer.setLook(name),
 						setSunAzimuth: (deg: number) => seaLayer.setSunAzimuth(deg),
+						// Harness only: a paired frame-time at one camera, pass on vs pass off.
+						setEnabled: (on: boolean | null) => seaLayer.setEnabled(on),
 					}
 				: { layer: false },
 			// The detail archive's own layers, for the capture harness: hidden in one call, so a

@@ -78,11 +78,17 @@ const NIGHT = {
 	shadeBase: 0.82,
 	// The living miniature (`miniature-layer.mjs`): lens, grade, grounding and sea motion. The
 	// night keeps its look: no tint, no lift, only the lens's own soft vignette.
+	// R6b, on the owner's verdict: there is no top band any more (the sea and the far shore stay
+	// crisp), the sharp band is wider (0.28 of the frame either side of the focus row), the
+	// near-edge blur is roughly half of what it was (spread 1.15 + disc 4.0 at half-res, 7.7 CSS
+	// px at full strength against 17.4), and full strength is reached only in the last ~2%.
 	miniature: {
 		tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.16,
-		lens: 1, band: 0.09, rampUp: 0.30, rampDown: 0.38, spread: 2.6, disc: 9,
+		lens: 1, band: 0.28, rampUp: 0.30, rampDown: 0.20, spread: 1.15, disc: 4.0,
 		ao: "#05070a", aoOpacity: 0.4, aoWidth: 1,
-		sparkle: 0.5, swell: 0.5,
+		// R6b: the moonlit sea is a dark field with a sprinkle of path glints, not a snowfield
+		// (the day key raises this to 0.8 and the dusk keys to 0.9).
+		sparkle: 0.22, swell: 0.5,
 	},
 };
 
@@ -275,13 +281,13 @@ const SUNNY_DAY = {
 	flat: "#e9e2d2",
 	light: { color: "#fff6ea", intensity: 0.20 },
 	mesh: { skyColor: "#aec4e0", skyFill: 0.78, desat: 0.42 },
-	sea: { deep: [0.231, 0.722, 0.757], far: [0.231, 0.722, 0.757], warm: [1.0, 0.82, 0.55], edge: [0.80, 0.90, 0.88], pathGain: 0.45, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
+	sea: { deep: [103 / 255, 200 / 255, 198 / 255], far: [70 / 255, 178 / 255, 196 / 255], warm: [1.0, 0.82, 0.55], edge: [0.627, 0.847, 0.902], pathGain: 0.16, horizonGain: 1.0, greenInvert: 0, waterLo: 0.005, waterHi: 0.022, greenLo: 0.020, greenHi: 0.060 },
 	openings: { color: "#5b564d", door: "#46423b", opacity: 1 },
 	labels: { text: "#141413", halo: "#f6f1e7", roadText: "#141413", roadHalo: "#f6f1e7" },
 	emissive: 0,
 	// Warm low sun on a model: a little blue out of the mids, a warm lift in the shadows, a soft
 	// lens vignette. Gain is <= 1 per channel (the blend path clamps), the lift restores the key.
-	miniature: { ...NIGHT.miniature, tint: [1.0, 0.94, 0.86], lift: [0.03, 0.018, 0.004], vignette: 0.24, ao: "#3b2c1c", aoOpacity: 0.34, sparkle: 0.8, swell: 0.6 },
+	miniature: { ...NIGHT.miniature, tint: [1.0, 0.975, 0.955], lift: [0.03, 0.018, 0.004], vignette: 0.24, ao: "#3b2c1c", aoOpacity: 0.34, sparkle: 0.8, swell: 0.6 },
 };
 
 // The 16-degree golden key keeps its warm material. The shipped model starts its light ramp at
@@ -305,7 +311,7 @@ const SUNNY_GOLDEN = {
 	trees: { leaf: "#7fa64d", trunk: "#766046", contact: "#1f3320", contactAlpha: 0.28, ambient: 0.08, topGain: 0.12 },
 	shadow: { color: "#242220", alpha: 0.19 },
 	light: { color: "#ffe2c4", intensity: 0.26 },
-	sea: { ...SUNNY_DAY.sea, deep: [0.225, 0.705, 0.741], far: [0.225, 0.705, 0.741], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
+	sea: { ...SUNNY_DAY.sea, deep: [0.305, 0.697, 0.752], far: [0.305, 0.697, 0.752], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.22 },
 	labels: { text: "#6a6258", halo: "#8a8274", roadText: "#6a6258", roadHalo: "#8a8274" },
 	miniature: { ...SUNNY_DAY.miniature, tint: [1.0, 0.935, 0.85], lift: [0.028, 0.016, 0.002], vignette: 0.24, ao: "#30200f" },
 };

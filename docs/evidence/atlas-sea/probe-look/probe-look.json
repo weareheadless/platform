@@ -1,0 +1,160 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "query": "(default: miniature on)",
+  "when": "2026-12-13T16:01:02.146Z",
+  "poses": {
+    "01": {
+      "camera": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68000000000006,
+        "center": {
+          "lng": -87.4619,
+          "lat": 20.1986
+        }
+      },
+      "sea": {
+        "frames": 143,
+        "copies": 143,
+        "draws": 143,
+        "width": 2880,
+        "height": 1666,
+        "enabled": true,
+        "sunX": 1.4,
+        "horizon": 0.966,
+        "look": "model",
+        "sunAzimuth": 175.42263745797777
+      },
+      "mini": {
+        "layer": {
+          "frames": 144,
+          "lensFrames": 143,
+          "gradeFrames": 1,
+          "skipped": 0,
+          "copies": 143,
+          "draws": 430,
+          "strength": 1,
+          "blurPx": 7.7,
+          "focus": 0.47,
+          "intro": 1,
+          "failures": 0,
+          "grade": {
+            "tint": [
+              1,
+              0.975,
+              0.955
+            ],
+            "lift": [
+              0.03,
+              0.018,
+              0.004
+            ],
+            "vignette": 0.24,
+            "lens": 1,
+            "band": 0.28,
+            "rampUp": 0.3,
+            "rampDown": 0.2,
+            "spread": 1.15,
+            "disc": 4,
+            "ao": "#3b2c1c",
+            "aoOpacity": 0.34,
+            "aoWidth": 1,
+            "sparkle": 0.8,
+            "swell": 0.6
+          },
+          "rack": 1
+        },
+        "driver": {
+          "running": true,
+          "paused": null,
+          "ticks": 199,
+          "requests": 199,
+          "time": 13.23,
+          "fps": 30
+        },
+        "ao": true
+      },
+      "renders": 144,
+      "zoom": 16.3,
+      "file": "/home/admin/hp-atlas-living-light/docs/evidence/atlas-sea/probe-look/look-01.png"
+    },
+    "02": {
+      "camera": {
+        "zoom": 13.2,
+        "pitch": 60,
+        "bearing": 100,
+        "center": {
+          "lng": -87.443,
+          "lat": 20.185
+        }
+      },
+      "sea": {
+        "frames": 161,
+        "copies": 161,
+        "draws": 161,
+        "width": 2880,
+        "height": 1666,
+        "enabled": true,
+        "sunX": 0.744,
+        "horizon": 0.917,
+        "look": "model",
+        "sunAzimuth": 175.42263745797777
+      },
+      "mini": {
+        "layer": {
+          "frames": 162,
+          "lensFrames": 161,
+          "gradeFrames": 1,
+          "skipped": 0,
+          "copies": 161,
+          "draws": 484,
+          "strength": 1,
+          "blurPx": 7.7,
+          "focus": 0.47,
+          "intro": 1,
+          "failures": 0,
+          "grade": {
+            "tint": [
+              1,
+              0.975,
+              0.955
+            ],
+            "lift": [
+              0.03,
+              0.018,
+              0.004
+            ],
+            "vignette": 0.24,
+            "lens": 1,
+            "band": 0.28,
+            "rampUp": 0.3,
+            "rampDown": 0.2,
+            "spread": 1.15,
+            "disc": 4,
+            "ao": "#3b2c1c",
+            "aoOpacity": 0.34,
+            "aoWidth": 1,
+            "sparkle": 0.8,
+            "swell": 0.6
+          },
+          "rack": 1
+        },
+        "driver": {
+          "running": true,
+          "paused": null,
+          "ticks": 227,
+          "requests": 227,
+          "time": 15.42,
+          "fps": 30
+        },
+        "ao": true
+      },
+      "renders": 162,
+      "zoom": 13.2,
+      "file": "/home/admin/hp-atlas-living-light/docs/evidence/atlas-sea/probe-look/look-02.png"
+    }
+  },
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

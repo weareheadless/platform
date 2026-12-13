@@ -1,0 +1,110 @@
+{
+  "base": "http://127.0.0.1:4348",
+  "query": "&miniature=off",
+  "when": "2026-12-13T16:11:32.809Z",
+  "poses": {
+    "01": {
+      "camera": {
+        "zoom": 16.3,
+        "pitch": 70,
+        "bearing": 100.68000000000006,
+        "center": {
+          "lng": -87.4619,
+          "lat": 20.1986
+        }
+      },
+      "sea": {
+        "frames": 48,
+        "copies": 48,
+        "draws": 48,
+        "width": 2880,
+        "height": 1666,
+        "enabled": true,
+        "sunX": 1.4,
+        "horizon": 0.966,
+        "look": "model",
+        "sunAzimuth": 175.42263745797777
+      },
+      "mini": {
+        "layer": null,
+        "driver": null,
+        "ao": false
+      },
+      "trees": {
+        "visible": 6,
+        "tiles": 6,
+        "instances": 33331,
+        "triangles": 1799874,
+        "draws": 1,
+        "fetched": 12,
+        "pending": 0,
+        "bytes": 799720,
+        "indexBytes": 49316,
+        "requestedBytes": 617288,
+        "failures": 0,
+        "zoom": 16.3,
+        "perTile": 40000,
+        "candidates": 33331,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "renders": 49,
+      "zoom": 16.3,
+      "file": "/home/admin/hp-atlas-living-light/docs/evidence/atlas-sea/probe/colour-01.png"
+    },
+    "02": {
+      "camera": {
+        "zoom": 13.2,
+        "pitch": 60,
+        "bearing": 100,
+        "center": {
+          "lng": -87.443,
+          "lat": 20.185
+        }
+      },
+      "sea": {
+        "frames": 57,
+        "copies": 57,
+        "draws": 57,
+        "width": 2880,
+        "height": 1666,
+        "enabled": true,
+        "sunX": 0.744,
+        "horizon": 0.917,
+        "look": "model",
+        "sunAzimuth": 175.42263745797777
+      },
+      "mini": {
+        "layer": null,
+        "driver": null,
+        "ao": false
+      },
+      "trees": {
+        "visible": 0,
+        "tiles": 0,
+        "instances": 0,
+        "triangles": 0,
+        "draws": 0,
+        "fetched": 12,
+        "pending": 0,
+        "bytes": 799720,
+        "indexBytes": 49316,
+        "requestedBytes": 0,
+        "failures": 0,
+        "zoom": 13.2,
+        "perTile": 0,
+        "candidates": 0,
+        "culled": 0,
+        "ready": true,
+        "failed": false
+      },
+      "renders": 58,
+      "zoom": 13.2,
+      "file": "/home/admin/hp-atlas-living-light/docs/evidence/atlas-sea/probe/colour-02.png"
+    }
+  },
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

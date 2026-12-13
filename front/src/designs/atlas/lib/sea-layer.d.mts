@@ -33,6 +33,8 @@ export interface SeaLayer {
 	setLook(name: "landscape" | "model"): void;
 	setPalette(palette: Record<string, any>): void;
 	setSunAzimuth(deg: number): void;
+	/** Harness only: force the pass on/off for a paired frame time; null returns to the gate. */
+	setEnabled(on: boolean | null): void;
 	getStats(): SeaLayerStats;
 	onRemove(map: any, gl: WebGL2RenderingContext): void;
 }

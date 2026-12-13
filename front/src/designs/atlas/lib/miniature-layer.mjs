@@ -3,13 +3,14 @@
  * custom layer, plus the one ambient render driver the rest of the motion plugs into.
  *
  * Lens. The frame drawn so far (ground, sea pass, volumes, roof mesh) is copied once, blurred
- * at half resolution with a separable Gaussian (two half-res draws), and composited back with
- * a sharp horizontal band through the camera's focus: the map centre's own screen row, read
- * from `map.project(map.getCenter())`, so the padding the page reserves is respected without
- * ever being re-sent. The blur grows towards the top and the bottom of the frame, and its
- * strength follows the pitch (none below 30 deg, full by 60 deg), so a top-down map is
- * untouched. The layer sits immediately before the first label layer: place names, prices,
- * POI labels and listing dots are drawn after it and stay sharp; pins are DOM.
+ * at half resolution with a separable Gaussian (two half-res draws), and composited back over
+ * the foreground only: the blur is zero above the camera's focus row, so the sea, the horizon
+ * and the far shore stay crisp, and it grows below it with one smooth ramp until full strength
+ * in the last few percent of the frame. The reference softens only the near ground; a top band
+ * smeared the sea like a dirty lens (owner, 13 Dec), so there is no top band. The strength
+ * follows the pitch (none below 30 deg, full by 60 deg), so a top-down map is untouched. The
+ * layer sits immediately before the first label layer: place names, prices, POI labels and
+ * listing dots are drawn after it and stay sharp; pins are DOM.
  *
  * Grade. A gentle warm gain + lift + vignette, `out = g * (src + lift)` with `g = tint * vig`.
  * When the lens is active the composite applies it in the same draw; otherwise it is one
@@ -58,6 +59,8 @@ uniform vec3 u_lift;
 uniform float u_vignette;
 uniform float u_intro;      // 0..1 fade-in after a flight; the grade and lens arrive together
 uniform float u_aspect;
+uniform vec4 u_water;       // b-r lo/hi, g-r lo/hi: the sea pass's own water key
+uniform float u_waterInvert; // 1: the slate sea (greener is not water)
 out vec4 fragColor;
 
 vec3 gauss(vec2 uv, vec2 dir) {
@@ -70,28 +73,31 @@ vec3 gauss(vec2 uv, vec2 dir) {
   return c;
 }
 
-vec3 gain() {
+vec3 gain(float wet) {
   vec2 d = (v_uv - 0.5) * vec2(u_aspect, 1.0);
   float r = length(d) / length(vec2(u_aspect, 1.0) * 0.5);
   float vig = 1.0 - u_vignette * u_intro * pow(smoothstep(0.38, 1.0, r), 1.25);
-  vec3 tint = mix(vec3(1.0), u_tint, u_intro);
+  // The warm tint is the town's material grade. Water keeps its own palette — the clock's sea
+  // key is matched to the reference, and a warm tint on a saturated cyan only reads as green —
+  // so the tint fades out over water and the sea takes the sun's warmth from the sea pass.
+  vec3 tint = mix(vec3(1.0), u_tint, u_intro * (1.0 - wet));
   return clamp(tint * vig, 0.0, 1.0);
 }
 
 void main() {
   if (u_mode == 0) { fragColor = vec4(gauss(v_uv, vec2(1.0, 0.0)), 1.0); return; }
   if (u_mode == 1) { fragColor = vec4(gauss(v_uv, vec2(0.0, 1.0)), 1.0); return; }
-  if (u_mode == 3) { fragColor = vec4(gain(), 1.0); return; }
+  if (u_mode == 3) { fragColor = vec4(gain(0.0), 1.0); return; }
   vec3 src = texture(u_src, v_uv).rgb;
   float dy = v_uv.y - u_focus;
-  float k = dy > 0.0
-    ? smoothstep(u_band, u_band + u_rampUp, dy)
-    : smoothstep(u_band, u_band + u_rampDown, -dy);
-  k *= u_strength;
+  // The lens is a foreground cue only: nothing above the focus row is blurred, so the sea and
+  // the horizon stay crisp, and the falloff below it is one smooth ramp that reaches full
+  // strength only in the last few percent of the frame — no band start, no transition line.
+  float k = (dy < 0.0 ? smoothstep(u_band, u_band + u_rampDown, -dy) : 0.0) * u_strength;
   vec3 col = src;
   if (k > 0.002) {
     // The half-res Gaussian is the base blur; a small disc over it, growing with k, makes the
-    // far edges softer than the shoulders so the falloff reads as depth of field, not a mix.
+    // near edge softer than the shoulder so the falloff reads as depth of field, not a mix.
     float r = u_disc * k;
     vec2 p = u_px * r;
     vec3 b = texture(u_blur, v_uv).rgb * 0.36;
@@ -99,9 +105,16 @@ void main() {
     b += texture(u_blur, v_uv + vec2(-p.x, 0.0)).rgb * 0.16;
     b += texture(u_blur, v_uv + vec2(0.0,  p.y)).rgb * 0.16;
     b += texture(u_blur, v_uv + vec2(0.0, -p.y)).rgb * 0.16;
-    col = mix(src, b, smoothstep(0.0, 0.55, k));
+    col = mix(src, b, k);
   }
-  fragColor = vec4(gain() * (col + u_lift * u_intro), 1.0);
+  // The tint's water test: the same key the sea pass uses to find water, so a graded sea and an
+  // ungraded one are the same pixels.
+  float blueness = src.b - src.r;
+  float greenness = src.g - src.r;
+  float greenTest = u_waterInvert > 0.5 ? 1.0 - smoothstep(u_water.z, u_water.w, greenness) : smoothstep(u_water.z, u_water.w, greenness);
+  float wet = smoothstep(u_water.x, u_water.y, blueness) * greenTest;
+  wet = smoothstep(0.25, 0.75, wet);
+  fragColor = vec4(gain(wet) * (col + u_lift * u_intro * (1.0 - wet)), 1.0);
 }`;
 
 function compile(gl, type, src) {
@@ -124,7 +137,7 @@ export function lensForPitch(pitch) {
 
 const IDENTITY = {
 	tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0,
-	lens: 1, band: 0.09, rampUp: 0.30, rampDown: 0.38, spread: 1.6, disc: 5,
+	lens: 1, band: 0.28, rampUp: 0.30, rampDown: 0.20, spread: 1.15, disc: 4.0,
 };
 
 export function createMiniatureLayer(options) {
@@ -134,6 +147,9 @@ export function createMiniatureLayer(options) {
 		srcTex: null, aTex: null, bTex: null, srcFbo: null, aFbo: null, bFbo: null,
 		width: 0, height: 0, hw: 0, hh: 0,
 		grade: { ...IDENTITY },
+		/** The sea pass's water key, so the material tint leaves water alone. */
+		water: [0.012, 0.040, 0.055, 0.075],
+		waterInvert: 1,
 		rack: opts.reduced ? 1 : 0, rackAt: 0, lensWas: false, intro: opts.reduced ? 1 : 0, introAt: 0,
 		stats: { frames: 0, lensFrames: 0, gradeFrames: 0, skipped: 0, copies: 0, draws: 0, strength: 0, blurPx: 0, focus: 0, intro: 0, failures: 0 },
 	};
@@ -182,6 +198,9 @@ export function createMiniatureLayer(options) {
 		gl.uniform1f(L.u_vignette, g.vignette);
 		gl.uniform1f(L.u_intro, state.intro);
 		gl.uniform1f(L.u_aspect, width / Math.max(1, height));
+		const w = g.water || state.water;
+		gl.uniform4f(L.u_water, w[0], w[1], w[2], w[3]);
+		gl.uniform1f(L.u_waterInvert, state.waterInvert);
 	}
 
 	const layer = {
@@ -197,7 +216,7 @@ export function createMiniatureLayer(options) {
 			gl.linkProgram(prog);
 			if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 			state.program = prog;
-			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_aspect"];
+			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_aspect", "u_water", "u_waterInvert"];
 			state.loc = { a_pos: gl.getAttribLocation(prog, "a_pos") };
 			for (const n of names) state.loc[n] = gl.getUniformLocation(prog, n);
 			state.quad = gl.createBuffer();
@@ -356,6 +375,13 @@ export function createMiniatureLayer(options) {
 		/** Merge the clock's miniature numbers; the next frame reads them. */
 		setGrade(next) {
 			state.grade = { ...state.grade, ...(next || {}) };
+			state.map?.triggerRepaint();
+		},
+
+		/** The sea pass's water key; water keeps its own colour instead of taking the grade. */
+		setWater(water, invert) {
+			if (Array.isArray(water) && water.length >= 4) state.water = [...water.slice(0, 4)];
+			state.waterInvert = invert ? 1 : 0;
 			state.map?.triggerRepaint();
 		},
 		getStats() {

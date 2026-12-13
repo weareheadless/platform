@@ -51,6 +51,16 @@ export interface ClockPalette {
 		waterHi: number;
 		greenLo: number;
 		greenHi: number;
+		/** The clock's `shallow`/`surf` as 0..1, and the shelf's luminance window and gains. */
+		shelf?: number[];
+		shelfFrom?: number[];
+		shelfGain?: number;
+		foam?: number[];
+		foamFrom?: number[];
+		foamGain?: number;
+		cloud?: number;
+		cloudScale?: number;
+		cloudDrift?: number;
 	};
 	openings: { color: string; door: string; opacity: number };
 	labels: { text: string; halo: string; roadText: string; roadHalo: string };

@@ -7,6 +7,7 @@ export interface MiniatureLayer {
 	onAdd(map: any, gl: WebGL2RenderingContext): void;
 	render(gl: WebGL2RenderingContext): void;
 	setGrade(next: Record<string, any>): void;
+	setWater(water: number[], invert: number): void;
 	getStats(): Record<string, any>;
 	onRemove(map: any, gl: WebGL2RenderingContext): void;
 }
