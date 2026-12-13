@@ -1,0 +1,215 @@
+{
+ "base": "http://127.0.0.1:4348",
+ "tag": "r6b",
+ "when": "2026-12-13T08:05:39.470Z",
+ "query": "miniature=off",
+ "poses": [
+  {
+   "zoom": 9,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 9,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "ground": {
+    "requests": 13,
+    "bytes": 41112
+   },
+   "layers": {
+    "coarse": {
+     "maxzoom": 12.3,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      1,
+      12.3,
+      1
+     ]
+    },
+    "detail": {
+     "minzoom": 12,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      0,
+      12.3,
+      1
+     ]
+    }
+   },
+   "file": "docs/evidence/atlas-ground/levels-r6b-z9.jpg"
+  },
+  {
+   "zoom": 12,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 12,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "ground": {
+    "requests": 125,
+    "bytes": 77504
+   },
+   "layers": {
+    "coarse": {
+     "maxzoom": 12.3,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      1,
+      12.3,
+      1
+     ]
+    },
+    "detail": {
+     "minzoom": 12,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      0,
+      12.3,
+      1
+     ]
+    }
+   },
+   "file": "docs/evidence/atlas-ground/levels-r6b-z12.jpg"
+  },
+  {
+   "zoom": 12.6,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 12.6,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "ground": {
+    "requests": 0,
+    "bytes": 0
+   },
+   "layers": {
+    "coarse": {
+     "maxzoom": 12.3,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      1,
+      12.3,
+      1
+     ]
+    },
+    "detail": {
+     "minzoom": 12,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      0,
+      12.3,
+      1
+     ]
+    }
+   },
+   "file": "docs/evidence/atlas-ground/levels-r6b-z12-6.jpg"
+  },
+  {
+   "zoom": 13.2,
+   "camera": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "ground": {
+    "requests": 0,
+    "bytes": 0
+   },
+   "layers": {
+    "coarse": {
+     "maxzoom": 12.3,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      1,
+      12.3,
+      1
+     ]
+    },
+    "detail": {
+     "minzoom": 12,
+     "opacity": [
+      "interpolate",
+      [
+       "linear"
+      ],
+      [
+       "zoom"
+      ],
+      11.8,
+      0,
+      12.3,
+      1
+     ]
+    }
+   },
+   "file": "docs/evidence/atlas-ground/levels-r6b-z13-2.jpg"
+  }
+ ],
+ "errors": [
+  "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

@@ -1,0 +1,315 @@
+{
+ "base": "http://127.0.0.1:4348",
+ "tag": "r6b",
+ "when": "2026-12-13T08:19:45.996Z",
+ "query": "miniature=off",
+ "poses": [
+  {
+   "time": "12:30",
+   "casing": {
+    "road-casing-service": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     0,
+     13.9,
+     0.63,
+     14,
+     0.56,
+     14.4,
+     0
+    ],
+    "road-casing-service--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     0,
+     13.9,
+     0.63,
+     14,
+     0.56,
+     14.4,
+     0
+    ],
+    "road-casing-minor": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1,
+     13.9,
+     1,
+     14.4,
+     0
+    ],
+    "road-casing-minor--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1,
+     13.9,
+     1,
+     14.4,
+     0
+    ],
+    "road-casing-major": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1,
+     13.9,
+     1,
+     14.4,
+     0
+    ],
+    "road-casing-major--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1,
+     13.9,
+     1,
+     14.4,
+     0
+    ],
+    "road-casing-path": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     1,
+     13.9,
+     1,
+     14.4,
+     0
+    ],
+    "road-casing-path--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     1,
+     13.9,
+     1,
+     14.4,
+     0
+    ],
+    "road-walk-edge": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     0.3,
+     13.9,
+     0.3,
+     14.4,
+     0
+    ],
+    "road-walk-edge--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     0.3,
+     13.9,
+     0.3,
+     14.4,
+     0
+    ]
+   },
+   "clock": {},
+   "file": "docs/evidence/atlas-ground/casing-r6b-day.jpg"
+  },
+  {
+   "time": "21:00",
+   "casing": {
+    "road-casing-service": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     0,
+     14,
+     0.7
+    ],
+    "road-casing-service--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     0,
+     14,
+     0.7
+    ],
+    "road-casing-minor": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1
+    ],
+    "road-casing-minor--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1
+    ],
+    "road-casing-major": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1
+    ],
+    "road-casing-major--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.3,
+     10.5,
+     1
+    ],
+    "road-casing-path": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     1
+    ],
+    "road-casing-path--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     1
+    ],
+    "road-walk-edge": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     0.3,
+     13.9,
+     0.3,
+     14.4,
+     0
+    ],
+    "road-walk-edge--merged": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     0,
+     0.3,
+     13.9,
+     0.3,
+     14.4,
+     0
+    ]
+   },
+   "clock": {},
+   "file": "docs/evidence/atlas-ground/casing-r6b-night.jpg"
+  }
+ ],
+ "mapErrors": []
+}

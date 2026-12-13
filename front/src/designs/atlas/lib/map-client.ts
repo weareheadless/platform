@@ -140,6 +140,57 @@ const color01 = (hex: string): [number, number, number] => {
 	return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
+/** A zoom ramp: a sorted list of `[zoom, value]` stops, clamped outside the ends. */
+type Ramp = [number, number][];
+
+/** The value of a ramp at `z` (MapLibre clamps outside the stop range; so does this). */
+function rampAt(stops: Ramp, z: number): number {
+	if (z <= stops[0][0]) return stops[0][1];
+	for (let i = 1; i < stops.length; i++) {
+		if (z <= stops[i][0]) {
+			const [z0, v0] = stops[i - 1];
+			const [z1, v1] = stops[i];
+			return z0 === z1 ? v1 : v0 + ((v1 - v0) * (z - z0)) / (z1 - z0);
+		}
+	}
+	return stops[stops.length - 1][1];
+}
+
+/** A ramp as one *top-level* zoom interpolate, every value multiplied by `scale`.
+ *
+ *  The style validator rejects a `zoom` expression nested inside any other expression ("may only
+ *  be used as input to a top-level step or interpolate"), and a rejected `setPaintProperty` is
+ *  silent apart from a console `map error`. So anything that is a product of a zoom ramp and
+ *  another factor is folded numerically here instead. */
+function rampPaint(stops: Ramp, scale = 1): any {
+	const flat: number[] = [];
+	for (const [z, v] of stops) flat.push(z, +(v * scale).toFixed(4));
+	return ["interpolate", ["linear"], ["zoom"], ...flat];
+}
+
+/** The ground's two raster levels and their one handover (R6b).
+ *
+ *  The coarse z9 pass paints the first frame within a couple of requests; the z13 level is the
+ *  real 10 m classification and is what the coast pose (z13.2) needs — at 13.2 a z9 tile is
+ *  18x overzoomed, which is a flat surface, while z13 is only 1.15x. The handover is half a zoom
+ *  at z12, short enough that the join is one blend, long enough that it is not a step. Both
+ *  levels take the same identity clock group, so only sharpness changes across it, not colour.
+ *
+ *  The coarse is *held at its full opacity* while the detail fades in over it, and is cut at
+ *  12.3 where the detail reaches 1 — a stacked crossfade. Fading both ends toward each other
+ *  (coarse 1->0 while detail 0->1) would leave ~24% of the `earth` fill unpainted at the
+ *  midpoint, which is a pale sage band across the jungle: a colour shift, not a handover. */
+const LANDCOVER_LEVELS = {
+	coarse: { stops: [[11.8, 1], [12.3, 1]] as Ramp, maxzoom: 12.3 },
+	// The layer exists from 12 (a little under the first stop) but its source starts at z13, so
+	// MapLibre overzooms a z13 tile 2x through the crossfade and 1.15x at the coast pose.
+	detail: { stops: [[11.8, 0], [12.3, 1]] as Ramp, minzoom: 12 },
+};
+
+/** Above z13.9 a road has a casing by day; by 14.4 it has none, and after dark the casing is the
+ *  street light's pool at every zoom (R4). */
+const CASING_DAY: Ramp = [[13.9, 1], [14.4, 0]];
+
 /**
  * The model-material prototype, now on the clock.
  *
@@ -184,10 +235,13 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	//
 	// R6: the archive carries the ground's own colours (`docs/LAND_COVER.md`), so the day key is
 	// the identity map here — the same class colour at the z9 entry, on the descent and at the
-	// area view. No zoom interpolation: a class is one material at every distance.
+	// area view. R6b: the two levels hand over once, at z12 (see `LANDCOVER_LEVELS`); the hour's
+	// opacity scales both, folded into the stops because a product with a zoom expression is
+	// rejected by the style validator.
 	const lc = clock.landcover;
+	set("landcover-coarse", "raster-opacity", rampPaint(LANDCOVER_LEVELS.coarse.stops, lc.opacity));
+	set("landcover", "raster-opacity", rampPaint(LANDCOVER_LEVELS.detail.stops, lc.opacity));
 	for (const id of ["landcover-coarse", "landcover"]) {
-		set(id, "raster-opacity", lc.opacity);
 		set(id, "raster-brightness-min", lc.min);
 		set(id, "raster-brightness-max", lc.max);
 		set(id, "raster-contrast", lc.contrast);
@@ -248,18 +302,34 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	// pool of street light under the road line: the same existing line, blurred wider, not a
 	// new pass, and it is what R9's street lights read — so the clock brings it back at every
 	// zoom while `windows` is high.
+	//
+	// R6b: the opacity is `base(z) * (day(z) * (1 - glow) + glow)`. That product cannot be
+	// written as an expression — a zoom ramp inside a product is rejected outright, which is why
+	// no casing opacity had ever applied and the day drop above z14 did not exist. The product is
+	// folded here instead: base and the day factor are sampled at the union of their stops and
+	// emitted as one top-level interpolate. At night the day factor is 1 at every zoom, so the
+	// base ramp is emitted as it stands.
 	const glow = clock.windows;
-	const noDayCasing = ["interpolate", ["linear"], ["zoom"], 13.9, 1, 14.4, 0];
-	const casingAt = (base: any) => ["*", base, ["+", ["*", noDayCasing, ["-", 1, glow]], glow]];
-	for (const id of ["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"]) {
+	const casingAt = (base: Ramp, atGlow: number = glow) => {
+		if (atGlow >= 0.99) return rampPaint(base);
+		const stops = [...new Set([...base.map(([z]) => z), ...CASING_DAY.map(([z]) => z)])].sort((a, b) => a - b);
+		const folded: number[] = [];
+		for (const z of stops) folded.push(z, +(rampAt(base, z) * (rampAt(CASING_DAY, z) * (1 - atGlow) + atGlow)).toFixed(4));
+		return ["interpolate", ["linear"], ["zoom"], ...folded];
+	};
+	// The road group is split at z14: above it the `--merged` copies read the rebuilt source, and
+	// those are the layers a casing is actually drawn from at the close pose. A casing and its
+	// twin are one material, so both take the same paint.
+	const withMerged = (ids: string[]) => ids.flatMap((id) => [id, `${id}--merged`]);
+	for (const id of withMerged(["road-casing-service", "road-casing-minor", "road-casing-major", "road-casing-path"])) {
 		set(id, "line-color", clock.casing);
 		set(id, "line-blur", 4 * glow);
 	}
-	set("road-casing-service", "line-opacity", casingAt(["interpolate", ["linear"], ["zoom"], 13, 0, 14, 0.7]));
-	for (const id of ["road-casing-minor", "road-casing-major"]) {
-		set(id, "line-opacity", casingAt(["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1]));
+	for (const id of withMerged(["road-casing-service"])) set(id, "line-opacity", casingAt([[13, 0], [14, 0.7]]));
+	for (const id of withMerged(["road-casing-minor", "road-casing-major"])) {
+		set(id, "line-opacity", casingAt([[8, 0.3], [10.5, 1]]));
 	}
-	set("road-casing-path", "line-opacity", casingAt(1));
+	for (const id of withMerged(["road-casing-path"])) set(id, "line-opacity", casingAt([[0, 1]]));
 	for (const id of ["roads-service", "roads-minor", "roads-major"]) {
 		set(id, "line-color", clock.road);
 		set(id, "line-opacity", 0.7 + 0.25 * glow);
@@ -271,8 +341,12 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		set(id, "line-opacity", 0.45 + 0.35 * glow);
 	}
 	set("road-walk", "line-color", clock.walk);
-	set("road-walk-edge", "line-color", clock.walkEdge);
-	set("road-walk-edge", "line-opacity", ["*", 0.3, noDayCasing]);
+	// The kerb keeps its own behaviour: 0.3 by day below z13.9, gone above z14.4, and no night
+	// return (unchanged — it is not the street light's pool). Folded with the glow term at 0.
+	for (const id of ["road-walk-edge", "road-walk-edge--merged"]) {
+		set(id, "line-color", clock.walkEdge);
+		set(id, "line-opacity", casingAt([[0, 0.3]], 0));
+	}
 	// No warm footprint line: the existing edge layer would cost draws and is not a line in the
 	// mesh shader, so the silhouette is left to the bone-against-ink contrast.
 	if (map.getLayer("buildings-edge")) map.setLayoutProperty("buildings-edge", "visibility", "none");
@@ -830,20 +904,27 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							// three hand-tinted greens, which painted over land nobody had
 							// surveyed — and painted the beach green with it. This is the coarse
 							// pass: it paints the first frame, so the map is never an empty grid.
+							// R6b: it paints until the z13 level has faded in over it (11.8-12.3)
+							// and stops drawing at 12.3, so the first frame is still ground from
+							// a handful of requests while the detail level is fetched behind it.
 							id: "landcover-coarse",
 							type: "raster",
 							source: "landcover-coarse",
-							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.2, 1, 14, 0], "raster-fade-duration": 0, "raster-brightness-min": 0.04, "raster-brightness-max": 0.44, "raster-contrast": 0.16, "raster-saturation": 0.05 },
+							maxzoom: LANDCOVER_LEVELS.coarse.maxzoom,
+							paint: { "raster-opacity": rampPaint(LANDCOVER_LEVELS.coarse.stops), "raster-fade-duration": 0, "raster-brightness-min": 0.04, "raster-brightness-max": 0.44, "raster-contrast": 0.16, "raster-saturation": 0.05 },
 						},
 						{
-							// The same classification at full 10 m detail. At the city view a 10 m
-							// pixel is under a screen pixel, so the coarse pass is the whole picture;
-							// this source is registered but no layer asks for it until the area view.
+							// The same classification at full 10 m detail, and the ground from the
+							// coast pose up: at 13.2 a z9 tile is 18x overzoomed (flat), a z13 tile
+							// is 1.15x (the classification itself). R6b: minzoom 12 so the layer is
+							// in range through its own crossfade; the source still declares 13, so
+							// MapLibre overzooms its z13 tiles below that and never asks for a tile
+							// the archive does not have.
 							id: "landcover",
 							type: "raster",
 							source: "landcover",
-							minzoom: 13.4,
-							paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.2, 1], "raster-fade-duration": 0, "raster-brightness-min": 0.04, "raster-brightness-max": 0.44, "raster-contrast": 0.16, "raster-saturation": 0.05 },
+							minzoom: LANDCOVER_LEVELS.detail.minzoom,
+							paint: { "raster-opacity": rampPaint(LANDCOVER_LEVELS.detail.stops), "raster-fade-duration": 0, "raster-brightness-min": 0.04, "raster-brightness-max": 0.44, "raster-contrast": 0.16, "raster-saturation": 0.05 },
 						},
 					]
 				: []),

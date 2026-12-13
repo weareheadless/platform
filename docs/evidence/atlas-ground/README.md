@@ -194,3 +194,87 @@ that way:
   behind (1), at the coast pose, opacities 0.23 / 0.55 / 1.0.
 - `compare-after/` and `compare-before/`: `report.json`, the app frames, the registered sheets
   and the masks (`compare-after/masks/`).
+
+---
+
+# R6b addendum: the z13 ground level at the coast pose, and the casing expressions
+
+Two leftovers from the R6a report. `before` here is R6a (`7e4db3e`) and is the `compare-after/`
+report above; this round's report is `compare-r6b/`. Files changed:
+`front/src/designs/atlas/lib/map-client.ts` only — no asset, no archive, no clock key.
+
+## 1. The ground's z13 level
+
+`landcover` (source z9–z13) drew only from 13.4, so the coast pose (z13.2) was the z9 tile
+overzoomed 18×: that is the flat surface V5.5 named as the texture owner. The detail layer now
+starts at 12 and takes over as the z9 coarse pass ends, over z11.8–12.3; the coarse layer is cut
+at 12.3 where the detail is opaque. Both rasters take the same identity clock group, so only
+sharpness crosses the join, not colour.
+
+The coarse is **held at full opacity** while the detail fades in over it: a stacked crossfade.
+Fading both toward each other (coarse 1→0 while detail 0→1) leaves ~24% of the `earth` fill
+unpainted at the midpoint — a pale sage band across the jungle at z12, which is a colour shift,
+not a handover. That was the first build of this change and it is why the ramps are not
+symmetric.
+
+| metric (colour pass) | R6a | R6b | ref | tolerance | verdict |
+|---|---|---|---|---|---|
+| V5 ground texture, 02 | 6.42 | **7.33** | 10.56 | ±25% (≥ 7.92) | FAIL, **−0.59** |
+| V5 green share, 02 | 84.22 | 84.48 | 93.46 | ±8 points | FAIL (low, unchanged in kind) |
+| V1 whole, 02 | 8.45 | **8.25** | 0 | ≤ 10 | PASS |
+| V1 ground, 02 | 10.22 | 10.38 | 0 | ≤ 12 | PASS |
+| V2 L\*, 02 | 40.92 | 41.15 | 40.22 | ±5 | PASS |
+| V2 a\*, 02 | -6.57 | -6.35 | -6.67 | ±3 | PASS |
+| V2 b\*, 02 | 15.39 | 15.52 | 25.46 | ±4 | FAIL (class warmth, R6a §3) |
+
+Guards at the close pose (the level change must not move it, and it does not):
+
+| metric | R6a | R6b | delta |
+|---|---|---|---|
+| V1 whole, 01 | 11.01 | 10.99 | −0.02 |
+| V1 ground, 01 | 11.16 | 11.05 | −0.11 |
+| V1 buildings, 01 | 16.32 | 16.32 | 0 |
+| V2 L\* / a\* / b\*, 01 | 52.55 / -5.15 / 15.71 | 52.62 / -5.13 / 15.77 | +0.07 / +0.02 / +0.06 |
+| V4 shadow, 01 | 10.37 | 10.40 | +0.03 |
+| V6 grey, 01 | 2.05 | 2.04 | −0.01 |
+
+Texture improved by 0.91 and still misses 7.92 by 0.59: stopped there, as instructed — no
+opacity games and no new canopy masking. What the level change also did is visible in the still:
+the town is a street grid again, the beach is a line and the class mosaic is 10 m instead of
+1.2 km.
+
+**Join and entry stills** (`capture-levels.mjs`, coast camera, colour pass):
+
+- `levels-r6b-z9.jpg` is **byte-identical** to R6a's `after-z9-entry.jpg` (md5
+  `890d018df29a9f8ebe65081ecdfacb19`), so the region entry did not move at all.
+- `levels-r6b-z12.jpg` (mid-crossfade, coarse 1.0 + detail 0.4), `levels-r6b-z12-6.jpg` (detail
+  only), `levels-r6b-z13-2.jpg` (the judged pose): no tile grid, no band at the join.
+
+**Cost** (`levels-r6b.json`, browser cache cleared per pose): a cold z12 frame now asks for
+**125 `landcover.pmtiles` range reads / 77,504 B** of z13 tiles (the z9 entry's coarse frame asks
+13 reads / 41,112 B, unchanged in kind). At 12.6 and 13.2 the count is **0**: those z13 tiles are
+already resident from the z12 frame, and the coarse z9 tiles are no longer requested above 12.3
+because its layer is capped there. Draws are unchanged — 73 style layers before and after; at the
+coast pose one raster ground layer draws, the detail instead of the coarse.
+
+## 2. The casing expressions
+
+`casingAt`/`noDayCasing` were a product with a `zoom` interpolate inside it, which the style
+validator rejects, so **no casing opacity had ever applied** and the day drop above z14 did not
+exist. Both are now one top-level interpolate per layer: base and the day factor are sampled at
+the union of their stops plus 13.9 and 14.4 and the product is folded numerically. At night
+(`glow ≥ 0.99`) the base ramp is emitted as it stands, since its multiplier is 1; intermediate
+glow is folded into the same stop list. Applied to `road-casing-service/minor/major/path`,
+`road-walk-edge`, **and their `--merged` twins** — above z14 those twins are the layers that
+actually draw, and without them the first build changed nothing measurable at the close pose
+(V6 stayed at exactly 2.05 and the still kept its casing edges).
+
+- Emitted, by day: service `13:0, 13.9:0.63, 14:0.56, 14.4:0`; minor/major
+  `8:0.3, 10.5:1, 13.9:1, 14.4:0`; path `0:1, 13.9:1, 14.4:0`; kerb `0:0.3, 13.9:0.3, 14.4:0`.
+- **No `map error` about zoom remains**: `casing-r6b.json` records `mapErrors: []` for both
+  page loads (the only console error either page produces is the pre-existing 404, R6a).
+- Stills at the close pose: `casing-r6b-day.jpg` (roads are clean sand lines, no dark casing
+  above z14) and `casing-r6b-night.jpg` (21:00 — casing/street-light pool present).
+  Measured on the road mask's 5 px ring, day: ring L\* 53.25 → 53.92, dark-pixel share
+  40.55% → 39.78%; the road centreline brightens 75.59 → 76.44 as the casing's dark overlap goes.
+- **V6 grey share did not rise**: 2.05 → 2.04 at 01 (02: 0.71 → 0.73), both PASS.
