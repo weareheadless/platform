@@ -23,7 +23,7 @@ import type { D1Database } from "./d1";
 
 import { readLive, readMenus, signingJwk, type LiveMenu, type SnapshotFile } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
-import { readSiteAgent, workspaceCall } from "./site-agent-api";
+import { readSiteAgent, readReviewContent, workspaceCall } from "./site-agent-api";
 
 /** The contract the body is: the one `front/src/kit/dev-content.ts` reads. */
 export const REVIEW_CONTENT_CONTRACT = "content-v1";
@@ -263,4 +263,28 @@ export async function writeReviewContent(
     );
   }
   return { digest, bytes: new TextEncoder().encode(payload).length };
+}
+
+/**
+ * The revision's content, frozen exactly once: what the workspace already holds, or what is built
+ * and written now when it holds nothing.
+ *
+ * The cheap question comes first on purpose — asking the workspace what digest it has for an
+ * identity is one small GET, while a freeze is a read of the whole live site (every published entry
+ * of seven collections, both menus, the schema). Every draw of a revision passes through here, and
+ * a revision's content does not change once prepared, so re-freezing on each draw paid the full
+ * read to write bytes the runtime already had.
+ */
+export async function ensureReviewContent(
+  database: D1Database,
+  site: SiteRow,
+  identity: string,
+): Promise<{ digest: string; bytes: number }> {
+  const agent = await readSiteAgent(database, site.id);
+  if (!agent) throw new Error("This site has no workspace, so there is nowhere to freeze its review content.");
+  const frozen = await readReviewContent(agent, identity);
+  // A digest is what binds the content to the revision; content the workspace cannot name a digest
+  // for is not content this review can claim, so it is built rather than trusted.
+  if (frozen?.digest) return { digest: frozen.digest, bytes: frozen.bytes };
+  return writeReviewContent(database, site, identity);
 }

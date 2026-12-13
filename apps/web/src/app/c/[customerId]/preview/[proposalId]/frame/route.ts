@@ -4,9 +4,10 @@ import type { D1Database } from "@/lib/d1";
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
-import { readSiteAgent } from "@/lib/site-agent-api";
-import { readSite } from "@/lib/sites";
-import { APPROXIMATION_LABEL } from "@/lib/preview-revision";
+import { readReviewContent, readSiteAgent } from "@/lib/site-agent-api";
+import { ensureReviewContent } from "@/lib/review-content";
+import { readSite, type SiteRow } from "@/lib/sites";
+import { APPROXIMATION_LABEL, type PreviewRevision } from "@/lib/preview-revision";
 
 /**
  * The design window's document, on its own, for the frame in the editor.
@@ -153,6 +154,33 @@ async function fromRevision(input: {
   });
 }
 
+/**
+ * The content the revision this frame is about to draw renders, frozen when it is not there yet.
+ *
+ * This is the one place every draw of a review passes through — the owner's window, a reload, a
+ * click through the site's own routes, a picture the assistant takes of the same URL — which is
+ * why the guarantee lives here: a revision the owner is shown has its content by construction, not
+ * because some earlier write happened to succeed. A freeze refused while the revision was still
+ * being prepared is retried at the moment it is drawn.
+ *
+ * Only for a revision the workspace says is prepared: an identity it is still building has no
+ * content to freeze, and asking is the runtime's own refusal. Silent on every failure — this must
+ * never replace the frame with an error page. `fromRevision` already answers for a revision with no
+ * content (the workspace's "not drawing this yet"), and the next draw asks again.
+ */
+async function ensureContentForDraw(database: D1Database, site: SiteRow, revision: PreviewRevision): Promise<void> {
+  if (revision.state !== "prepared") return;
+  try {
+    const agent = await readSiteAgent(database, site.id);
+    if (!agent) return;
+    // The cheap question first: a frozen revision is one GET, never a rebuild of the whole review.
+    if (await readReviewContent(agent, revision.identity)) return;
+    await ensureReviewContent(database, site, revision.identity);
+  } catch (error) {
+    console.error(`[preview] ${site.id} could not freeze revision ${revision.identity}'s content before drawing it`, error);
+  }
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
   const { customerId, proposalId } = await params;
   /* No session: a sandboxed frame sends no cookies. The URL's signature is what says this change
@@ -176,6 +204,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const query = split.slice(1).join("?");
 
   if (change.revision?.identity) {
+    // The content first, in the one branch every draw of this review goes through (the live-site
+    // lane below never asks the workspace for anything). A change with no revision identity has no
+    // content to freeze and is never asked about.
+    await ensureContentForDraw(database, site, change.revision);
     const served = await fromRevision({
       database,
       site,

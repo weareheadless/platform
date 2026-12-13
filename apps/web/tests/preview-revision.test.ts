@@ -18,11 +18,25 @@ const state = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
   calls: [] as string[],
   workspace: null as null | (() => Response | Promise<Response>),
+  /** What the workspace says about the revision's content, until something freezes it. */
+  reviewContent: "present" as "present" | "missing" | "refused",
+  /** Every content write, in order, so a second draw can be shown to make none. */
+  frozen: [] as { site: string; identity: string; digest: string }[],
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,
+}));
+
+/* What a freeze costs — the whole live site read — is `tests/review-content.test.ts`'s subject. What
+   the frame is held to here is only its own decision: ask first, freeze only when nothing is there. */
+vi.mock("@/lib/review-content", () => ({
+  ensureReviewContent: async (_database: unknown, site: { id: string }, identity: string) => {
+    state.frozen.push({ site: site.id, identity, digest: "c".repeat(64) });
+    state.reviewContent = "present";
+    return { digest: "c".repeat(64), bytes: 2_048 };
+  },
 }));
 
 const IDENTITY = "rev-1a2b3c4d5e6f7a8b";
@@ -39,10 +53,28 @@ beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
   state.calls = [];
   state.workspace = null;
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+  state.reviewContent = "present";
+  state.frozen = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     state.calls.push(url);
     if (url.startsWith("https://workspace.test/")) {
+      /* The cheap question every draw asks before the document: the runtime's own answer. A freeze
+         (mocked above) flips it to "present", the way the real runtime does, so a second draw writes
+         nothing. */
+      if (url.endsWith("/review-content")) {
+        const headers = { "content-type": "application/json" };
+        if (state.reviewContent === "missing") {
+          return new Response(JSON.stringify({ error: "this revision has no review content yet" }), { status: 404, headers });
+        }
+        if (state.reviewContent === "refused") {
+          return new Response(JSON.stringify({ error: "the content store is unavailable" }), { status: 500, headers });
+        }
+        return new Response(
+          JSON.stringify({ identity: IDENTITY, digest: "c".repeat(64), bytes: 2_048, prepared_at: "2026-12-13T00:00:00Z" }),
+          { status: 200, headers },
+        );
+      }
       const answer = state.workspace
         ? await state.workspace()
         : new Response(REVISION_DOCUMENT, {
@@ -161,8 +193,12 @@ describe("the frame draws the prepared revision", () => {
     );
     // The live site was never asked for anything.
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
-    // The workspace was asked for this revision, with the tenant's own credential.
-    expect(state.calls[0]).toBe(`https://workspace.test/v1/workspace/preview/${IDENTITY}/`);
+    // The workspace was asked what content this revision has, and then for the revision itself,
+    // with the tenant's own credential — the content question first, because it is the cheap one.
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([
+      `https://workspace.test/v1/workspace/revision/${IDENTITY}/review-content`,
+      `https://workspace.test/v1/workspace/preview/${IDENTITY}/`,
+    ]);
   });
 
   it("passes through a workspace still preparing, instead of the live page", async () => {
@@ -211,10 +247,58 @@ describe("the frame draws the prepared revision", () => {
     const proposal = await change({ revision: revision as unknown as undefined });
     await frame(proposal.id, "&path=%2Fhomes");
     await frame(proposal.id, "&path=%2Fhomes");
-    expect(state.calls).toEqual([
+    expect(state.calls.filter((url) => url.includes("/preview/"))).toEqual([
       `https://workspace.test/v1/workspace/preview/${IDENTITY}/homes`,
       `https://workspace.test/v1/workspace/preview/${IDENTITY}/homes`,
     ]);
+  });
+});
+
+/**
+ * The backstop: a revision the owner is shown always has its content.
+ *
+ * The frame is the one place every draw passes through — the window, a reload, a route click, the
+ * assistant's own picture — so this is where the guarantee is kept. A revision whose content is
+ * missing is frozen at the moment it is drawn; a change with no revision is never asked about; and
+ * a failure here is a log line, never an error page in place of the frame.
+ */
+describe("the content of the revision the frame draws", () => {
+  it("freezes a prepared revision's content before drawing it, and only when it is missing", async () => {
+    state.reviewContent = "missing";
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    const answer = await frame(proposal.id);
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(state.frozen).toEqual([{ site: "site-a", identity: IDENTITY, digest: "c".repeat(64) }]);
+
+    // Drawn again with the content now frozen: the question is asked, and nothing is written.
+    await frame(proposal.id);
+    expect(state.frozen).toHaveLength(1);
+  });
+
+  it("never asks about content for a change that has no revision", async () => {
+    const proposal = await change({ preview: { css: ".brand__name { letter-spacing: 2px !important; }" } });
+
+    const answer = await frame(proposal.id);
+
+    expect(answer.headers.get("x-preview-source")).toBe("approximation");
+    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
+  });
+
+  it("still draws the revision when the content check fails, instead of an error page", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    state.reviewContent = "refused";
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    const answer = await frame(proposal.id);
+
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(await answer.text()).toContain("the revision");
+    const line = logged.mock.calls.map((call) => call.map(String).join(" ")).find((text) => text.includes("before drawing it"));
+    expect(line).toContain(`could not freeze revision ${IDENTITY}'s content before drawing it`);
+    logged.mockRestore();
   });
 });
 

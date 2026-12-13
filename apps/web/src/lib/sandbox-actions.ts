@@ -2,7 +2,7 @@
 
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { writeReviewContent } from "@/lib/review-content";
+import { ensureReviewContent } from "@/lib/review-content";
 import { prepareWorkspace, readSiteAgent, wakeSandbox } from "@/lib/site-agent-api";
 import { readSiteForCustomer } from "@/lib/sites";
 
@@ -41,7 +41,8 @@ export type PrepareResult = { error: string | null };
  * A prepared revision is the site's source; the content it renders is frozen beside it, keyed by
  * that same identity (lib/review-content.ts). The write is part of preparing, and a failed one is
  * returned rather than swallowed: the owner must see that the review cannot show this change, not
- * the previous review's content presented as this one.
+ * the previous review's content presented as this one. Asking first (`ensureReviewContent`) keeps
+ * the call honest for a revision whose content is already frozen — one cheap GET, no rebuild.
  *
  * `recordWorkingCopy` freezes the revision a turn records, so this is not the only writer — but it
  * stays, because an ask can arrive for an identity the record path never saw: a container replaced
@@ -61,7 +62,7 @@ export async function preparePreviewAction(customerId: string, siteId: string): 
   // does not exist, and the window's own state line already says the preview is not being built.
   if (!identity) return { error: null };
   try {
-    await writeReviewContent(database, site, identity);
+    await ensureReviewContent(database, site, identity);
     return { error: null };
   } catch (error) {
     console.error(`[preview] ${site.id} could not freeze revision ${identity}'s content`, error);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { askSiteAgent, SiteAgentError, type SiteAgent } from "@/lib/site-agent-api";
+import { askSiteAgent, readReviewContent, SiteAgentError, type SiteAgent } from "@/lib/site-agent-api";
 
 const agent: SiteAgent = { siteId: "site-1", baseUrl: "https://agent.test/v1/workspace", token: "tok", conversationId: 7 };
 
@@ -141,5 +141,55 @@ describe("the site's own workspace", () => {
   it("refuses a message the workspace will not take", async () => {
     vi.stubGlobal("fetch", async () => new Response("no", { status: 401 }));
     await expect(askSiteAgent(agent, "go", undefined, { pollMs: 1 })).rejects.toThrow(/401/);
+  });
+});
+
+/**
+ * What content a revision already has, asked before anything is frozen.
+ *
+ * A freeze is a read of the whole live site, so the caller asks this first. The two 404s are the
+ * runtime's "nothing to show" answers and mean one thing here: there is no content for this
+ * identity, so the next step is the same one.
+ */
+describe("the content a revision has", () => {
+  function answer(status: number, body: unknown): { calls: string[] } {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    });
+    return { calls };
+  }
+
+  it("reads the digest and size the workspace reports, with this tenant's own credential", async () => {
+    const calls: string[] = [];
+    let authorised: string | null = null;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      authorised = new Headers(init?.headers).get("authorization");
+      return new Response(JSON.stringify({ identity: "rev-abc123", digest: "a".repeat(64), bytes: 4_096, prepared_at: "2026-12-13T00:00:00Z" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    await expect(readReviewContent(agent, "rev-abc123")).resolves.toEqual({ digest: "a".repeat(64), bytes: 4_096 });
+    expect(calls).toEqual(["https://agent.test/v1/workspace/revision/rev-abc123/review-content"]);
+    expect(authorised).toBe("Bearer tok");
+  });
+
+  it("is nothing for either 404, because both mean there is no content to freeze against", async () => {
+    for (const said of ["this revision has no review content yet", "that revision is not prepared, so it has no review content"]) {
+      answer(404, { error: said });
+      await expect(readReviewContent(agent, "rev-abc123")).resolves.toBeNull();
+    }
+  });
+
+  it("throws one sentence for any other refusal, rather than mistaking it for missing content", async () => {
+    answer(500, { error: "no room for this revision" });
+    await expect(readReviewContent(agent, "rev-abc123")).rejects.toBeInstanceOf(SiteAgentError);
+    await expect(readReviewContent(agent, "rev-abc123")).rejects.toThrow(
+      "the workspace could not say what content revision rev-abc123 has (500)",
+    );
   });
 });

@@ -196,6 +196,33 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
   };
 }
 
+/**
+ * What content one prepared revision has, without freezing any: whether the workspace holds a
+ * snapshot for it at all, and what that snapshot hashes to.
+ *
+ * The runtime answers 404 for both of its "nothing to show" cases — a revision it prepared but has
+ * no content for yet, and an identity it does not know because it is still being prepared. They are
+ * one answer here on purpose: nothing is frozen for this identity, so the caller's next step is the
+ * same one. Any other refusal is an answer that cannot be read, and is thrown in one sentence
+ * rather than mistaken for a missing freeze (which would rebuild a review that already exists).
+ */
+export async function readReviewContent(
+  agent: SiteAgent,
+  identity: string,
+): Promise<{ digest: string | null; bytes: number } | null> {
+  const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`, agent.token, {
+    timeout: 20_000,
+  });
+  if (answered.status === 404) return null;
+  if (!answered.ok) {
+    throw new SiteAgentError(`the workspace could not say what content revision ${identity} has (${answered.status})`);
+  }
+  const body = (await answered.json().catch(() => null)) as { digest?: unknown; bytes?: unknown } | null;
+  const digest = typeof body?.digest === "string" && body.digest ? body.digest : null;
+  const bytes = Number(body?.bytes);
+  return { digest, bytes: Number.isFinite(bytes) && bytes > 0 ? bytes : 0 };
+}
+
 export class SiteAgentError extends Error {}
 
 /** One call to the site's workspace, with the runtime's own bearer credential: the shape every

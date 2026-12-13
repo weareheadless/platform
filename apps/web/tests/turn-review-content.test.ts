@@ -45,6 +45,14 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 /* The content itself is `tests/review-content.test.ts`'s subject. What is under test here is which
    revision the turn freezes, how often, and what a refused write leaves behind. */
 vi.mock("@/lib/review-content", () => ({
+  /* The turn asks before it writes (`ensureReviewContent`): what this fake records is the revision
+     that was frozen, and a refusal is thrown the way the real one throws it — with the runtime's
+     own body in the sentence. */
+  ensureReviewContent: async (_database: unknown, site: { id: string }, revisionIdentity: string) => {
+    if (state.refusal) throw new Error(state.refusal);
+    state.frozen.push({ site: site.id, identity: revisionIdentity });
+    return { digest: "0".repeat(64), bytes: 1_024 };
+  },
   writeReviewContent: async (_database: unknown, site: { id: string }, revisionIdentity: string) => {
     if (state.refusal) throw new Error(state.refusal);
     state.frozen.push({ site: site.id, identity: revisionIdentity });
@@ -183,6 +191,35 @@ describe("the content a turn's own revision is frozen with", () => {
     const [row] = await proposals();
     expect(JSON.parse(row!.preview_json!).revision.identity).toBe(identity);
     logged.mockRestore();
+  });
+
+  it("says nothing to the owner when the only refusal is that the revision is not prepared yet", async () => {
+    const { collectChatTurn, saveOwnerMessage } = await import("@/lib/webmaster");
+    const noted = vi.spyOn(console, "info").mockImplementation(() => {});
+    const complained = vi.spyOn(console, "error").mockImplementation(() => {});
+    /* The runtime's own words for a revision it has not finished preparing. Nothing has failed: the
+       frame freezes the content when it draws the revision, so the owner must not be told that her
+       preview could not be frozen — that sentence is the scare this test exists to keep out. */
+    state.refusal =
+      'The workspace would not take this review\'s content (404): {"error": "that revision is not prepared, so it has no review content"}';
+    const asked = await saveOwnerMessage(state.database, "site-a", "put the place on the name's line", "owner");
+
+    await expect(collectChatTurn(state.database, site, asked, "owner", { conversationId: 7, jobId: 3, shippedAt: Date.now() })).resolves.toBe(
+      "stored",
+    );
+
+    // A log line, at info level, naming the revision that is merely on its way…
+    const line = noted.mock.calls.map((call) => call.map(String).join(" ")).find((text) => text.includes("not frozen yet"));
+    expect(line).toContain(`[webmaster] site-a revision ${identity}'s content is not frozen yet`);
+    // …and no message of ours in her conversation, and no error logged for it.
+    expect((await messages()).some((message) => message.author === "webmaster")).toBe(false);
+    expect(complained.mock.calls.map((call) => call.map(String).join(" ")).filter((text) => text.includes("could not freeze"))).toEqual([]);
+    // The turn's answer and its proposal are untouched by any of this.
+    expect((await messages()).some((message) => message.body === state.reply)).toBe(true);
+    const [row] = await proposals();
+    expect(JSON.parse(row!.preview_json!).revision.identity).toBe(identity);
+    noted.mockRestore();
+    complained.mockRestore();
   });
 
   it("freezes the collecting job's revision too, not only the inline turn's", async () => {

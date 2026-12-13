@@ -33,7 +33,7 @@ import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
-import { writeReviewContent } from "./review-content";
+import { ensureReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts } from "./site-pending";
 import { firstSentence } from "./site-history";
@@ -1792,10 +1792,22 @@ function businessBlock(profile: BusinessProfile | null): string {
  * a report — logged for us, and noted in the conversation the way a refused press is noted — not a
  * new state, a new column or a break in the turn. It is written after the answer and never before
  * it, so a message the owner has already had answered is not made to look unanswered.
+ *
+ * Not every refusal is a failure: a revision still being prepared refuses content by design and is
+ * frozen by the frame that draws it, so that one is logged and never said (see below).
  */
 async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity: string, error: unknown): Promise<void> {
-  console.error(`[webmaster] ${site.id} could not freeze revision ${identity}'s content`, error);
   const said = error instanceof Error ? error.message.trim() : String(error).trim();
+  /* A revision that is still being prepared has not failed: the runtime refuses content for an
+     identity it has not finished, and the frame freezes it later, when it draws that revision
+     (`ensureReviewContent`, in the frame route). Telling the owner here is the scare message for a
+     revision that is merely on its way — so it is a log line and nothing more. Detected from what
+     the runtime said, because the refusal is a 404 body, not a status this layer holds. */
+  if (/not prepared/i.test(said)) {
+    console.info(`[webmaster] ${site.id} revision ${identity}'s content is not frozen yet (still being prepared)`);
+    return;
+  }
+  console.error(`[webmaster] ${site.id} could not freeze revision ${identity}'s content`, error);
   /* Bounded and without the workspace's own internals: what she can act on is that the window is
      not drawing this change yet, and that it is tried again. */
   await saveMessage(
@@ -1817,13 +1829,16 @@ async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity:
  *
  * Called from the one place every recording of a working copy goes through, so a revision the turn
  * prepared has its content before the window can draw it — not only a revision the window asked
- * for itself. A revision that cannot take content yet (still preparing, per the runtime's own
- * refusal) is retried by the next recording; nothing here is remembered between calls.
+ * for itself. It asks first and writes only when the content is missing (`ensureReviewContent`), so
+ * the recording of an already-frozen revision costs one small GET instead of a full read of the
+ * live site. A revision that cannot take content yet (still preparing, per the runtime's own
+ * refusal) is retried by the next recording and by the frame that draws it; nothing here is
+ * remembered between calls.
  */
 async function freezeRevisionContent(database: D1Database, site: SiteRow, identity: string | null | undefined): Promise<void> {
   if (!identity) return;
   try {
-    await writeReviewContent(database, site, identity);
+    await ensureReviewContent(database, site, identity);
   } catch (error) {
     await noteUnfrozenReview(database, site, identity, error);
   }
