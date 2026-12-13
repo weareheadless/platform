@@ -27,6 +27,16 @@ Use local fixtures first; authorized live proofs only on disposable sites.
 
 ### Progress (orchestrator-verified)
 
+- **Slice 2, offline half — landed**, `07cd036`. `packageFront` /
+  `storeFront` / `validateFrontArtifact` in `packages/sites/src/front-artifact.ts`;
+  `release-front.mjs` is a thin CLI with `--site` that refuses to promote; a
+  stored front now records `source: {repo, sha, tree}`. Verified against the
+  real build: the old code path and the new packaging give the same version
+  (`9a468df9527c`) and the same 52 asset hashes; a per-site store wrote 53
+  objects and no `current.json`, and a second store wrote nothing; 19 tests,
+  `tsc` clean in both packages. The worker for this step stalled after writing
+  the module, so the CLI, the types, the tests and these proofs were finished
+  and checked here.
 - **Slice 1 — mechanism landed**, commits `7084b70`, `82bab1a`. `front/`
   installs itself (`npm ci` from its own lockfile, `@types/node` override,
   `link-deps.sh` deleted), `engine.ts` has one resolver, and
