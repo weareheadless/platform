@@ -54,3 +54,30 @@ request is added. Zero instances and zero draws at the coast pose in both rounds
 `fill-close.png` / `fill-coast.png` are the archive-only proof drawings (real green, fill amber).
 One console 404 in the look pass is the pre-existing missing `atlas-plates/.../plate-2560.avif`,
 not this round.
+
+## The finish-line instrument at pose 01
+
+`compare/` is `scripts/compare-art-reference.mjs --poses 01 --skip-motion` (colour pass,
+`?miniature=off`) against the previous round's numbers (`atlas-ground/compare-r6b`):
+
+| metric | ref | before (`2b8e…`) | after (`a462…`) | tolerance | verdict |
+|---|---:|---:|---:|---|---|
+| V1.whole | 0 | 10.99 | 10.99 | ≤ 10 | FAIL |
+| V1.ground | 0 | 11.05 | 12.00 | ≤ 12 | FAIL (0.003 over) |
+| V1.buildings | 0 | 16.32 | 16.26 | ≤ 12 | FAIL |
+| V1.sea | 0 | 11.02 | 10.95 | ≤ 12 | PASS |
+| V2.L | 43.68 | 52.62 | 50.88 | ±5 | FAIL (−7.2) |
+| V2.a | −0.34 | −5.13 | −6.85 | ±3 | FAIL |
+| V2.b | 23.69 | 15.77 | 15.87 | ±4 | FAIL |
+| V4.shadow_share | 11.86 | 10.40 | 10.88 | ±30 % | PASS |
+| V5.green_share | 64.42 | 79.66 | 82.21 | ±8 pts | FAIL |
+| V5.texture | 7.71 | 8.31 | 8.82 | ±25 % | PASS |
+| V6.grey_share | 0.59 | 2.04 | 2.03 | ≤ 3 | PASS |
+
+The fill moves the frame toward the reference where the stills say it should (canopy in the town,
+L* 50.9 from 52.6, shadows closer) and it adds green, which V5 already read high — the crown
+colour is the raster's dark olive (`#464c2c`), not the reference's brighter, texture-broken
+canopy, so this round trades a little on that one metric for the composition. V1.ground sits
+0.003 outside tolerance after being inside; that is the fill's crowns entering the ground mask,
+and the next round (sea) is the one that moves V7 and V3 by a wide margin. No V8/V11 yet (R7 and
+the cost fold-in).

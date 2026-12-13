@@ -1,0 +1,141 @@
+{
+ "out": "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare",
+ "base": "http://127.0.0.1:4348",
+ "query": "miniature=off",
+ "command": "node scripts/compare-art-reference.mjs http://127.0.0.1:4348 --out docs/evidence/atlas-canopy-fill/compare --poses 01 --skip-motion",
+ "generated": "2026-12-13T11:12:45.510Z",
+ "poses": [
+  {
+   "name": "01-close-day",
+   "app": "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-app.png",
+   "ref": "/home/admin/hp-atlas-living-light/docs/art-direction/concepts/01-close-day.png",
+   "maskPairs": {
+    "ground": [
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-ground-k.png",
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-ground-w.png"
+    ],
+    "sea": [
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-sea-k.png",
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-sea-w.png"
+    ],
+    "buildings": [
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-buildings-k.png",
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-buildings-w.png"
+    ],
+    "roads": [
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-roads-k.png",
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-roads-w.png"
+    ],
+    "primary": [
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-primary-k.png",
+     "/home/admin/hp-atlas-living-light/docs/evidence/atlas-canopy-fill/compare/.work/01-primary-w.png"
+    ]
+   },
+   "camera": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "time": "12:30",
+   "seconds": 450,
+   "applies": [
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7"
+   ]
+  }
+ ],
+ "functional": {
+  "motion": {},
+  "retries": [],
+  "reveal_pick": {
+   "slug": "itza-selva-2",
+   "id": 60,
+   "d": 43,
+   "x": 724,
+   "y": 563,
+   "how": "feature-state"
+  },
+  "layer_groups": {
+   "ground": [
+    "earth",
+    "landcover-coarse",
+    "landcover",
+    "water",
+    "atlas-sea"
+   ],
+   "sea": [
+    "water",
+    "atlas-sea"
+   ],
+   "buildings": [
+    "buildings-flat",
+    "buildings-wall",
+    "buildings-bevel",
+    "buildings",
+    "roof-rim",
+    "roof-step",
+    "roof-ridge",
+    "roof-gear",
+    "roof-openings",
+    "roofmesh"
+   ],
+   "roads": [
+    "road-casing-service",
+    "road-casing-minor",
+    "road-casing-major",
+    "roads-service",
+    "roads-minor",
+    "roads-major",
+    "road-walk-edge",
+    "road-walk",
+    "road-casing-path",
+    "roads-path",
+    "roads-cycleway",
+    "roads-track",
+    "road-casing-service--merged",
+    "road-casing-minor--merged",
+    "road-casing-major--merged",
+    "roads-service--merged",
+    "roads-minor--merged",
+    "roads-major--merged",
+    "road-walk-edge--merged",
+    "road-walk--merged",
+    "road-casing-path--merged",
+    "roads-path--merged",
+    "roads-cycleway--merged",
+    "roads-track--merged"
+   ],
+   "primary": [
+    "road-casing-major",
+    "roads-major",
+    "road-casing-major--merged",
+    "roads-major--merged"
+   ],
+   "custom": [
+    "atlas-sea",
+    "atlas-trees",
+    "atlas-shadows",
+    "roofmesh"
+   ]
+  },
+  "console_errors": [
+   "12:30 console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "capture_seconds": 452,
+  "step_seconds": {
+   "01+04": 450,
+   "02": null,
+   "03": null
+  }
+ },
+ "motionPairs": {}
+}
