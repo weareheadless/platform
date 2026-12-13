@@ -27,7 +27,30 @@ Use local fixtures first; authorized live proofs only on disposable sites.
 
 ### Progress (orchestrator-verified)
 
-- **Slice 2, offline half — landed**, `07cd036`. `packageFront` /
+- **Slice 2, live proof on a disposable site** (`proof-front-20261213`, created
+  21.9 s, then deleted: Worker, D1 and R2 verified gone). Storing a front with
+  `--site` wrote it to the bucket and left `current.json` unchanged. Updating
+  the site's front changed `x-wh-front` and kept the page at 200/102 KB with
+  the identical body hash. With the schema sync skipped for a front-only
+  release, the exported SQL before and after is byte-identical (331 927 bytes)
+  — the first run had shown the sync rewriting section types, which is what
+  `3805459` fixed.
+- **Defect found and repaired — the default pair was incompatible.**
+  `current.json` named engine `ffedbf761b99` (serves content-v1) with front
+  `dd5b56073115` (reads content-v2), so `openRelease` refused and **new site
+  creation failed** — dashboard and CLI alike, before any of this work.
+  Repointed to front `52bf893aacca` (content-v1, already live on
+  weareheadless-com) with the owner's word; `openRelease` now resolves.
+  Provenance: `front dd5b…` had been promoted from a content-v2 build, and the
+  old `release-front.mjs` hardcoded the contract string, so a build's manifest
+  could not be trusted to name the contract it really reads.
+- **Found, not fixed — deleting a site leaves its pages cached.**
+  Immediately after deletion the hostname still answered 200 from the edge
+  cache (`x-wh-cache: HIT`) with the old Worker's content; it 500s once the
+  entry expires. The platform token cannot purge that zone (`10000
+  Authentication error`), so taking a site offline needs a purge-capable token
+  or a dispatcher rule that ignores cache for a script that no longer exists.
+- **Slice 2, offline half — landed**, `07cd036`, `3805459`. `packageFront` /
   `storeFront` / `validateFrontArtifact` in `packages/sites/src/front-artifact.ts`;
   `release-front.mjs` is a thin CLI with `--site` that refuses to promote; a
   stored front now records `source: {repo, sha, tree}`. Verified against the
