@@ -448,3 +448,45 @@ platform token now has.
 Nothing in the path touches a customer's repository, workflow or website: the probe repository
 is the only remote it writes to. The live flip now waits only for a staging dashboard built with
 the wake/status line (committed on `main` of the dashboard — `01fc01a`) and the user's go.
+
+## 16. The flip, 13 Dec
+
+The dashboard was deployed first (`headless-platform`, version `86a9d4d6`; migrations unchanged). The
+status line is invisible there until the host reports a sandbox block, so that deploy changed
+nothing an owner could see.
+
+The switch itself is two app-level lines in `/srv/headless-platform/env/site-agent-platform.env`,
+identical for every tenant, and a restart of `headless-platform-api`:
+
+```
+PLATFORM_ROLE=coordinator
+SANDBOX_PROVIDER=cloudflare
+```
+
+The unit has restarted since; `env/site-agent-platform.env.before-sandbox-flip` is the file without
+them, and putting it back and restarting is the whole revert. The box checkout is left in place.
+
+Measured on the live tenant (`susimacdonald`), first wake ever:
+
+| Measured | Value |
+| --- | --- |
+| status before any wake | `absent` |
+| cold wake (clone, `npm ci`, prepare) | 44 s |
+| status after | `ready`, `warm: disk` |
+| working copy through the coordinator | clean, revision `rev-d67c0a55` prepared from `db6e951` |
+| preview through the coordinator | 1.22 MB, 200, the site's own title |
+| `www.susimacdonald.com` | 200, untouched |
+
+One thing the flip would have lost, and did not. The live checkout was not clean: `Header.astro`,
+`views/HomeJournal.astro` and `docs/DESIGN.md` held an unreleased design change, the one a proposed
+row in her dashboard still names (`rev-e6a580cea07da240`). A container starts from the repository,
+so that working copy was not in it, and the window could no longer draw the revision she was
+reviewing. The three files were copied into the container's checkout over the operator `exec`
+route — byte for byte (same md5), which is why the prepared revision's identity is exactly the one
+her row names and the design window shows her change again. This is a one-off preservation of a
+tenant's uncommitted work during the switch, not a mechanism: the rule stays that a container's
+working copy comes from the repository, and a change belongs on a staged branch before a tenant's
+workspace moves.
+
+What is left is her first real turn in the container, and then the same flip is already true for
+every tenant: nothing in it is per-tenant but the identity in the config.
