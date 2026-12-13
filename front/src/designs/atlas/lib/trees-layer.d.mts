@@ -58,7 +58,7 @@ export interface TreesOptions {
 	light?: TreeLight;
 	sky?: { color: string; fill: number };
 	palette?: TreePalette;
-	/** The frame-wide instance ceiling; 60,000 × 30 = 1.8 M triangles at 30/tree. */
+	/** The frame-wide instance ceiling; 60,000 × 54 = 3.2 M triangles at 54/tree. */
 	maxInstances?: number;
 	/** Called every frame: false draws nothing and fetches nothing. */
 	enabled?: () => boolean;

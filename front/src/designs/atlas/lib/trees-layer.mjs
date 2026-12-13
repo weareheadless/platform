@@ -6,10 +6,10 @@
  * sorted per tile by height descending, so the first N records of a tile are its N tallest trees.
  * The layer range-requests only the visible tiles, and only the prefix it draws.
  *
- * Geometry: one shared low-poly crown (three overlapping octahedral lobes, 24 triangles), a
+ * Geometry: one shared low-poly crown (six overlapping octahedral lobes, 48 triangles), a
  * crossed-quad trunk (4) and a soft contact quad (2), drawn as a single instanced draw for every
  * visible tile merged into one buffer. Instances are thinned by zoom, then per-tree against the
- * camera frustum, then by one frame-wide instance budget (60,000 × 30 = 1.8 M triangles), so a
+ * camera frustum, then by one frame-wide instance budget (60,000 × 54 = 3.2 M triangles), so a
  * dense view costs one draw and a known triangle count rather than one draw per tile.
  *
  * Placement: below `buildings-flat`, above the ground and the canopy grain. Depth-tested and
@@ -30,15 +30,15 @@ const Z = 14;
 const TILE_N = 1 << Z;
 const EXTENT = 8192;
 const RECORD_BYTES = 8;
-// The one shared template: a three-lobed crown (3 × 8 triangles) + a 4-triangle trunk + a
-// 2-triangle contact disc. Two lobes were not enough to break the "one flat disc" silhouette
-// at z16.3; three overlap into a clump while the smooth vertex normals keep the shading round.
-const CROWN_TRIANGLES = 24;
+// The one shared template: a six-lobed crown (6 × 8 triangles) + a 4-triangle trunk + a
+// 2-triangle contact disc. Six smaller lobes clump into a canopy mass while keeping each lobe
+// a 4-8 m crown; three 3.4× lobes read as one oversized broccoli head.
+const CROWN_TRIANGLES = 48;
 const TRUNK_TRIANGLES = 4;
 const CONTACT_TRIANGLES = 2;
-export const TRIANGLES_PER_TREE = CROWN_TRIANGLES + TRUNK_TRIANGLES + CONTACT_TRIANGLES; // 30
+export const TRIANGLES_PER_TREE = CROWN_TRIANGLES + TRUNK_TRIANGLES + CONTACT_TRIANGLES; // 54
 
-// The frame-wide instance ceiling. 60,000 × 30 = 1.8 M triangles. The old 450k was an estimate,
+// The frame-wide instance ceiling. 60,000 × 54 = 3.2 M triangles. The old 450k was an estimate,
 // not a cap; the reference says the canopy is the subject, so the budget is spent on crowns.
 export const MAX_INSTANCES = 60000;
 
@@ -128,15 +128,18 @@ export function boxInFrustum(planes, x0, y0, z0, x1, y1, z1) {
 }
 
 /* ---------------------------------------------------------------------------------------------
- * The template. A crown is three overlapping octahedral lobes with smooth (radial) normals: 24
+ * The template. A crown is six overlapping octahedral lobes with smooth (radial) normals: 48
  * triangles, enough to read as a clump from above without spending the budget on an icosphere.
  * Positions are scaled per instance in the shader. Part: 0 crown, 1 trunk, 2 contact quad.
  * ------------------------------------------------------------------------------------------- */
 const LOBES = [
 	// cx, cy, cz, sx, sy, sz, yaw
-	[0, 0, 0.10, 0.80, 0.78, 0.82, 0],
-	[0.46, 0.06, -0.12, 0.58, 0.60, 0.56, 0.55],
-	[-0.40, -0.20, -0.04, 0.54, 0.52, 0.52, -0.40],
+	[0, 0, 0.16, 0.54, 0.52, 0.55, 0],
+	[0.60, 0.10, -0.06, 0.40, 0.42, 0.40, 0.55],
+	[-0.55, -0.20, 0.00, 0.38, 0.36, 0.38, -0.40],
+	[0.10, 0.58, 0.02, 0.35, 0.37, 0.35, 1.10],
+	[-0.16, -0.55, -0.05, 0.33, 0.33, 0.33, 2.00],
+	[0.52, -0.42, 0.04, 0.31, 0.31, 0.31, -1.20],
 ];
 
 function crownExtent() {
@@ -155,11 +158,13 @@ const CROWN_EXTENT = crownExtent();
 const CROWN_TOP = CROWN_EXTENT.top / CROWN_EXTENT.maxR;
 const CROWN_BOTTOM = CROWN_EXTENT.bottom / CROWN_EXTENT.maxR;
 const CROWN_HEIGHT = CROWN_TOP - CROWN_BOTTOM;
-// The measured radius is a crown *footprint*; a miniature reads as a tree only when the clump
-// is a little broader and taller than the survey circle. Both are geometry, not colour: the
-// clock palette still owns every tone.
-const CROWN_WIDTH = 1.30;
-const CROWN_RISE = 1.25;
+// The measured radius is a crown *footprint*; the reference's canopy closes over the gaps
+// between buildings, so one tree is a clump of six lobes that spans several survey radii,
+// not a sphere on the record. The lobes stay broad and rounded; the clump is what closes a
+// stand where the records are dense. Both are geometry, not colour: the clock palette still
+// owns every tone.
+const CROWN_WIDTH = 4.30;
+const CROWN_RISE = 2.80;
 
 function buildTemplate() {
 	const out = [];
@@ -278,7 +283,7 @@ void main() {
   vec3 n;
   if (a_part > 1.5) {
     // contact: a soft canopy shade, a little larger than the crown footprint
-    p = vec3(lxy * r * 1.15 * girth, 0.12);
+    p = vec3(lxy * r * 1.90 * girth, 0.12);
     n = vec3(0.0, 0.0, 1.0);
     v_local = 0.0;
   } else if (a_part > 0.5) {
@@ -348,9 +353,10 @@ void main() {
     return;
   }
 
-  // The clock's leaf is a sunlit top tone; the canopy body is pulled toward the contact green
-  // so a stand does not read as pale mint. Both ends are clock.trees keys.
-  vec3 leaf = mix(u_leaf, u_contact, 0.50);
+  // The clock's leaf is a sunlit top tone; the canopy body keeps most of that value and only
+  // leans toward the contact green, while the underside below carries the shadow. Both ends are
+  // clock.trees keys.
+  vec3 leaf = mix(u_leaf, u_contact, 0.33);
   float jit = 1.0 + (v_seed - 0.5) * 0.10;
   float hue = (v_seed - 0.5) * 0.12;
   vec3 base = v_part > 0.5
@@ -840,7 +846,11 @@ export function createTreesLayer(options) {
 				gl.enable(gl.DEPTH_TEST);
 				gl.depthFunc(gl.LEQUAL);
 				gl.depthMask(true);
-				gl.disable(gl.CULL_FACE);
+				// A crown is a closed clump: the camera never needs its backfaces, and culling them
+				// halves the fragment work on the largest crowns. The contact quad winds upward and
+				// the crossed trunk keeps one quad per side.
+				gl.enable(gl.CULL_FACE);
+				gl.cullFace(gl.BACK);
 				gl.enable(gl.BLEND);
 				gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 

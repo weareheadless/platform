@@ -5,221 +5,113 @@
     1280,
     800
   ],
-  "notes": [
-    "requestedBytes is the per-pose sum of range lengths asked for; bytes is cumulative for the session.",
-    "Every pose logged contextLost:false.",
-    "Frame cost is map._render() + gl.finish() on SwiftShader, 12 samples in 6 alternating on/off rounds."
-  ],
+  "crownGeometry": {
+    "template": "six overlapping octahedral lobes",
+    "crownTriangles": 48,
+    "trunk": 4,
+    "contact": 2,
+    "trianglesPerTree": 54,
+    "crownWidthFactor": 4.3,
+    "crownRise": 2.8,
+    "backfaceCulling": true
+  },
+  "crownPixels": {
+    "method": "magenta mask, connected components bbox max; near = centroid y > 0.55H; 1280x733",
+    "before": {
+      "overallMedian": 5,
+      "nearMedian": 8,
+      "isolatedMedian": 6,
+      "distancePeakMedian": 4.4
+    },
+    "after": {
+      "overallMedian": 11,
+      "nearMedian": 21,
+      "isolatedMedian": 10,
+      "distancePeakMedian": 6
+    },
+    "metresPerPixelAtClose": 0.911,
+    "note": "a literal 4-8 m crown is 4.4-8.8 px at z16.3; the reference 18-30 px crowns are a 16-27 m canopy mass"
+  },
   "poses": [
     {
-      "name": "z13.2",
-      "contextLost": false,
-      "camera": {
-        "zoom": 13.2,
-        "pitch": 60,
-        "bearing": 100,
-        "center": [
-          -87.443,
-          20.185
-        ]
-      },
-      "stats": {
-        "visible": 0,
-        "tiles": 0,
-        "instances": 0,
-        "triangles": 0,
-        "draws": 0,
-        "fetched": 4,
-        "pending": 0,
-        "bytes": 541200,
-        "indexBytes": 52547,
-        "requestedBytes": 0,
-        "failures": 0,
-        "zoom": 13.2,
-        "perTile": 0,
-        "candidates": 0,
-        "culled": 0,
-        "ready": true,
-        "failed": false
-      },
-      "net": {
-        "bin": 541200,
-        "index": 11188,
-        "requests": 5
-      },
-      "renders": 20
+      "pose": "coast",
+      "zoom": 13.2,
+      "instances": 0,
+      "triangles": 0,
+      "draws": 0,
+      "requestedBytes": 0,
+      "indexBytes": 52547,
+      "candidates": 0,
+      "culled": 0,
+      "contextLost": false
     },
     {
-      "name": "z14.5",
-      "contextLost": false,
-      "camera": {
-        "zoom": 14.5,
-        "pitch": 70,
-        "bearing": 100.68,
-        "center": [
-          -87.4619,
-          20.1986
-        ]
-      },
-      "stats": {
-        "visible": 0,
-        "tiles": 0,
-        "instances": 0,
-        "triangles": 0,
-        "draws": 0,
-        "fetched": 4,
-        "pending": 0,
-        "bytes": 541200,
-        "indexBytes": 52547,
-        "requestedBytes": 0,
-        "failures": 0,
-        "zoom": 14.5,
-        "perTile": 0,
-        "candidates": 0,
-        "culled": 0,
-        "ready": true,
-        "failed": false
-      },
-      "net": {
-        "bin": 541200,
-        "index": 11188,
-        "requests": 5
-      },
-      "renders": 41
+      "pose": "fade edge",
+      "zoom": 14.5,
+      "instances": 0,
+      "triangles": 0,
+      "draws": 0,
+      "requestedBytes": 0,
+      "indexBytes": 52547,
+      "candidates": 0,
+      "culled": 0,
+      "contextLost": false
     },
     {
-      "name": "z15.35",
-      "contextLost": false,
-      "camera": {
-        "zoom": 15.35,
-        "pitch": 56,
-        "bearing": 0,
-        "center": [
-          -87.4619,
-          20.1986
-        ]
-      },
-      "stats": {
-        "visible": 10,
-        "tiles": 10,
-        "instances": 14314,
-        "triangles": 429420,
-        "draws": 1,
-        "fetched": 10,
-        "pending": 0,
-        "bytes": 568520,
-        "indexBytes": 52547,
-        "requestedBytes": 320552,
-        "failures": 0,
-        "zoom": 15.35,
-        "perTile": 17250,
-        "candidates": 14314,
-        "culled": 0,
-        "ready": true,
-        "failed": false
-      },
-      "net": {
-        "bin": 541200,
-        "index": 11188,
-        "requests": 5
-      },
-      "renders": 50
+      "pose": "area",
+      "zoom": 15.35,
+      "instances": 14314,
+      "triangles": 772956,
+      "draws": 1,
+      "requestedBytes": 320552,
+      "indexBytes": 52547,
+      "candidates": 14314,
+      "culled": 0,
+      "contextLost": false
     },
     {
-      "name": "z16.3",
-      "contextLost": false,
-      "camera": {
-        "zoom": 16.3,
-        "pitch": 70,
-        "bearing": 100.68,
-        "center": [
-          -87.4619,
-          20.1986
-        ]
-      },
-      "stats": {
-        "visible": 6,
-        "tiles": 6,
-        "instances": 33993,
-        "triangles": 1019790,
-        "draws": 1,
-        "fetched": 14,
-        "pending": 0,
-        "bytes": 736168,
-        "indexBytes": 52547,
-        "requestedBytes": 565272,
-        "failures": 0,
-        "zoom": 16.3,
-        "perTile": 40000,
-        "candidates": 33993,
-        "culled": 0,
-        "ready": true,
-        "failed": false
-      },
-      "net": {
-        "bin": 541200,
-        "index": 11188,
-        "requests": 5
-      },
-      "renders": 77
+      "pose": "close",
+      "zoom": 16.3,
+      "instances": 33993,
+      "triangles": 1835622,
+      "draws": 1,
+      "requestedBytes": 565272,
+      "indexBytes": 52547,
+      "candidates": 33993,
+      "culled": 0,
+      "contextLost": false
     },
     {
-      "name": "z17.5",
-      "contextLost": false,
-      "camera": {
-        "zoom": 17.5,
-        "pitch": 70,
-        "bearing": 100.68,
-        "center": [
-          -87.4619,
-          20.1986
-        ]
-      },
-      "stats": {
-        "visible": 6,
-        "tiles": 6,
-        "instances": 34713,
-        "triangles": 1041390,
-        "draws": 1,
-        "fetched": 16,
-        "pending": 0,
-        "bytes": 826200,
-        "indexBytes": 52547,
-        "requestedBytes": 699640,
-        "failures": 0,
-        "zoom": 17.5,
-        "perTile": 40000,
-        "candidates": 34713,
-        "culled": 0,
-        "ready": true,
-        "failed": false
-      },
-      "net": {
-        "bin": 541200,
-        "index": 11188,
-        "requests": 5
-      },
-      "renders": 91
+      "pose": "street",
+      "zoom": 17.5,
+      "instances": 34713,
+      "triangles": 1874502,
+      "draws": 1,
+      "requestedBytes": 699640,
+      "indexBytes": 52547,
+      "candidates": 34713,
+      "culled": 0,
+      "contextLost": false
     }
   ],
   "frameCost": {
-    "method": "map._render() + gl.finish(), 12 samples in 6 alternating on/off rounds, close pose",
-    "medianOn": 31.9,
-    "medianOff": 20.8,
-    "deltaMedian": 11.1,
-    "meanOn": 37.6,
-    "meanOff": 20.2,
-    "deltaMean": 17.4,
-    "restRenders": [
-      0,
-      0
-    ],
+    "method": "map._render() + gl.finish(), 20-sample on/off blocks then 50 alternating pairs, close pose",
+    "blockMedianOn": 9.9,
+    "blockMedianOff": 7.3,
+    "blockDeltaMedian": 2.6,
+    "pairMedian": 1.1,
+    "pairMean": 14,
+    "pairsPositive": 33,
+    "blockMeanOn": 36.3,
+    "blockMeanOff": 9,
+    "restRendersInFinalRun": 0,
     "contextLost": false,
+    "driver": null,
     "stats": {
       "visible": 6,
       "tiles": 6,
       "instances": 33993,
-      "triangles": 1019790,
+      "triangles": 1835622,
       "draws": 1,
       "fetched": 8,
       "pending": 0,
@@ -233,7 +125,11 @@
       "culled": 0,
       "ready": true,
       "failed": false
-    },
-    "driver": null
-  }
+    }
+  },
+  "notes": [
+    "requestedBytes is the per-pose sum of range lengths; bytes is cumulative for the session.",
+    "Every pose logged contextLost:false.",
+    "The reference is an art direction concept with a lens/grade; the evidence stills are the raw miniature=off render."
+  ]
 }
