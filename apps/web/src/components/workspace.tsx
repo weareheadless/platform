@@ -10,6 +10,7 @@ import { publishRevisionAction, rollbackReleaseAction, stageRevisionAction } fro
 import { latestRelease, previousRelease } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
+import { readSandbox, readSiteAgent } from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestPending, pendingSketch } from "@/lib/site-pending";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -72,6 +73,11 @@ export async function Workspace({
      content change to approve. The frame says "Preview" and offers Live. Whichever was prepared
      last wins; a record without a sketch cannot take over the frame. */
   const database = await db();
+  /* The workspace that answers this chat, and how it says it is doing. Read on the load so the
+     line above the composer is right before the first message; a workspace that says nothing
+     leaves no line, which is what lets this ship before the coordinator states the field. */
+  const agent = await readSiteAgent(database, site.id).catch(() => null);
+  const sandbox = agent ? await readSandbox(agent).catch(() => null) : null;
   const [offer, held] = await Promise.all([
     latestProposal(database, customerId).catch(() => null),
     latestPending(database, customerId).catch(() => null),
@@ -174,7 +180,7 @@ export async function Workspace({
               }
             />
           }
-          conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} />}
+          conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} sandbox={sandbox} />}
           dialogs={<></>}
         />
       </section>
@@ -383,7 +389,7 @@ export async function Workspace({
             </details>
           </div>
         } />}
-        conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} />}
+        conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} sandbox={sandbox} />}
         dialogs={dialogs}
       />
     </section>

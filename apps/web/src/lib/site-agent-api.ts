@@ -128,6 +128,21 @@ export type WorkingCopy = {
   publishReady?: boolean;
 };
 
+/**
+ * The sandbox's own condition, as the coordinator states it: whether the site's workspace is
+ * stopped, coming up, ready, busy or broken. Deliberately small — no instance type, no cost — so
+ * the owner gets one sentence and nothing to administer.
+ */
+export type SandboxState = {
+  state: "absent" | "starting" | "ready" | "working" | "failed";
+  startedAt?: string | null;
+  lastUsedAt?: string | null;
+  warm?: string | null;
+  coldStartMs?: number | null;
+  activeJobId?: number | null;
+  error?: string | null;
+};
+
 /** One message into the site's workspace, and the answer out of it. */export type AgentAnswer = {
   reply: string;
   steps: string[];
@@ -141,6 +156,9 @@ export type WorkingCopy = {
   unsettled?: boolean;
   /** The workspace's own sentence for a job that failed, when it failed. */
   error?: string | null;
+  /** How the workspace itself is doing, when the coordinator states it. Missing is not a fault:
+   *  the chat is older than the field and renders no line without it. */
+  sandbox?: SandboxState | null;
 };
 
 /**
@@ -285,6 +303,9 @@ export async function askSiteAgent(
  * sentence, so the chat can answer in its words instead of inventing a ceiling.
  */
 export async function readAgentTurn(agent: SiteAgent, conversationId: number, jobId: number | null): Promise<AgentAnswer> {
+  /* Started before the conversation and awaited after it: the status read has a two-second room,
+     so it has already settled by the time the reply exists and never delays the answer. */
+  const sandboxRead = readSandboxAt(agent, conversationId).catch(() => null);
   const read = await call(`${agent.baseUrl}/chat/conversations/${conversationId}`, agent.token, { timeout: 20_000 });
   if (!read.ok) throw new SiteAgentError(`the workspace could not be read (${read.status})`);
   const conversation = (await read.json().catch(() => null)) as Conversation | null;
@@ -301,7 +322,38 @@ export async function readAgentTurn(agent: SiteAgent, conversationId: number, jo
     timings: job?.timings ?? null,
     unsettled: !done && !failed,
     error: failed ? job?.error ?? "the workspace stopped before finishing" : null,
+    sandbox: await sandboxRead,
   };
+}
+
+/**
+ * The workspace's own condition, when the coordinator states one.
+ *
+ * Best-effort by design: the field is newer than this chat, so a 404, a 500 or a timeout all mean
+ * the same thing here — no line — and never the owner's problem. Before the first message there is
+ * no conversation to ask about, and the answer is no line rather than a guess.
+ */
+export async function readSandbox(agent: SiteAgent): Promise<SandboxState | null> {
+  return readSandboxAt(agent, agent.conversationId);
+}
+
+async function readSandboxAt(agent: SiteAgent, conversationId: number | null): Promise<SandboxState | null> {
+  if (!conversationId) return null;
+  const answered = await call(`${agent.baseUrl}/chat/status?conversation_id=${conversationId}`, agent.token, { timeout: 2_000 });
+  if (!answered.ok) return null;
+  const body = (await answered.json().catch(() => null)) as { sandbox?: SandboxState | null } | null;
+  return body?.sandbox ?? null;
+}
+
+/**
+ * Ask the workspace to start, and ignore the answer.
+ *
+ * Opening the chat should start it while the owner is still typing, so the wait overlaps with
+ * her writing. The route does not exist on every coordinator yet: a missing route, a slow one
+ * and a failed one all leave the chat exactly as it was.
+ */
+export async function wakeSandbox(agent: SiteAgent): Promise<void> {
+  await call(`${agent.baseUrl}/wake`, agent.token, { method: "POST", timeout: 10_000 }).catch(() => undefined);
 }
 
 /** What the checkout holds now, read from the workspace rather than taken from the answer: a turn

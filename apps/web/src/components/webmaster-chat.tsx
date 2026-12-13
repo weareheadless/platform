@@ -3,11 +3,14 @@ import { ActionButton } from "@/components/action-button";
 import { Elapsed } from "@/components/elapsed";
 import { AutoStart } from "@/components/auto-start";
 import { ChatForm } from "@/components/chat-form";
+import { SandboxStatus } from "@/components/sandbox-status";
 import { ScrollEnd } from "@/components/scroll-end";
 import { TurnTimingLine } from "@/components/turn-timing";
 import { RefreshWhile } from "@/components/refresh-while";
 import { NativeSurface, RestoreAction, SurfaceTrigger } from "@/components/workspace-surfaces";
+import { wakeSandboxAction } from "@/lib/sandbox-actions";
 import type { PublishEvent } from "@/lib/site-publish";
+import type { SandboxState } from "@/lib/site-agent-api";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
 import type { StoredMessage } from "@/lib/webmaster";
@@ -60,12 +63,15 @@ export function WebmasterChat({
   messages,
   publishes,
   snapshots,
+  sandbox = null,
 }: {
   customerId: string;
   site: SiteRow;
   messages: StoredMessage[];
   publishes: PublishEvent[];
   snapshots: SnapshotRow[];
+  /** The workspace's own condition, once the coordinator returns it. Nothing is drawn without it. */
+  sandbox?: SandboxState | null;
 }) {
   const needsFirstBuild = Boolean(site.brief && !site.brief_used_at);
   const working = isWorking(site, messages);
@@ -137,6 +143,7 @@ export function WebmasterChat({
 
       {needsFirstBuild ? <AutoStart customerId={customerId} siteId={site.id} /> : null}
       {working ? <RefreshWhile ms={3000} /> : null}
+      <SandboxStatus sandbox={sandbox} wake={wakeSandboxAction.bind(null, customerId, site.id)} />
       <ChatForm action={sendMessageAction.bind(null, customerId, site.id)} disabled={working} />
 
       {snapshots.length ? (
