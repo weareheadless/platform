@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { RefreshWhile } from "@/components/refresh-while";
 
@@ -31,20 +31,30 @@ export function WorkspaceStarting({
   phase: StartPhase;
   /** No snapshot to wake from: this container is being built for the first time. */
   cold: boolean;
-  prepare: () => Promise<void>;
+  /** Builds the preview; an `error` means it exists but its content could not be frozen. */
+  prepare: () => Promise<void | { error?: string | null }>;
   /** What is being prepared, in the owner's words: the change's own first line. */
   preview?: string | null;
 }) {
   const router = useRouter();
   const asked = useRef(false);
+  /* A preview whose content could not be frozen is not drawn as the change: saying so here keeps
+     the previous review from standing in for this one while nothing moved. */
+  const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     /* The workspace's own preparation, asked once: the container may hold this change without
        having built its preview (a fresh disk), and `prepare` is idempotent by content. */
     if (asked.current || phase !== "preview") return;
     asked.current = true;
     void prepare()
-      .catch(() => undefined)
-      .then(() => router.refresh());
+      .then((answer) => {
+        if (answer && "error" in answer && answer.error) {
+          setFailure(answer.error);
+          return;
+        }
+        router.refresh();
+      })
+      .catch(() => router.refresh());
   }, [phase, prepare, router]);
 
   /* Which of the three steps is behind us, which is happening, and which is still to come. A
@@ -66,22 +76,28 @@ export function WorkspaceStarting({
           : "Waking the workspace that holds your site's files. A few seconds.";
 
   return (
-    <div className="viewer" data-phase={phase}>
+    <div className="viewer" data-phase={phase} data-frozen={failure ? "no" : undefined}>
       <div className="bezel bezel-fill">
         <div className="bezel-core">
           <div className="init" role="status" aria-live="polite">
             <span className="init-pulse" aria-hidden="true" />
-            <b>{TITLE[phase]}</b>
-            <p>{detail}</p>
-            <ol className="init-steps" data-phase={phase}>
-              <li data-state={step("workspace", 0)}>Workspace</li>
-              <li data-state={step("preview", 1)}>Preview</li>
-              <li data-state={step("ready", 2)}>Ready</li>
-            </ol>
+            <b>{failure ? "Your preview could not be shown" : TITLE[phase]}</b>
+            {failure ? (
+              <p role="alert">{failure}</p>
+            ) : (
+              <>
+                <p>{detail}</p>
+                <ol className="init-steps" data-phase={phase}>
+                  <li data-state={step("workspace", 0)}>Workspace</li>
+                  <li data-state={step("preview", 1)}>Preview</li>
+                  <li data-state={step("ready", 2)}>Ready</li>
+                </ol>
+              </>
+            )}
           </div>
         </div>
       </div>
-      {phase === "failed" ? null : <RefreshWhile ms={2500} />}
+      {phase === "failed" || failure ? null : <RefreshWhile ms={2500} />}
     </div>
   );
 }

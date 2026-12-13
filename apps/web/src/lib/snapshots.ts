@@ -20,8 +20,8 @@ type Bucket = {
 
 export type SnapshotRow = { id: string; object_key: string; reason: string; size: number; author: string; created_at: string };
 
-type SnapshotEntry = { collection: string; id: string; slug: string | null; status: string; data: Record<string, unknown> | null };
-type SnapshotFile = {
+export type SnapshotEntry = { collection: string; id: string; slug: string | null; status: string; data: Record<string, unknown> | null };
+export type SnapshotFile = {
   version: 1;
   siteId: string;
   takenAt: string;
@@ -43,6 +43,11 @@ async function bucket(): Promise<Bucket> {
 
 async function jwk(): Promise<SigningJwk> {
   return JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+}
+
+/** The key the site API reads are signed with, for the readers that reuse `readLive`. */
+export async function signingJwk(): Promise<SigningJwk> {
+  return jwk();
 }
 
 async function mcpCall(site: SiteRow, token: string, name: string, args: Record<string, unknown>): Promise<any> {
@@ -75,10 +80,41 @@ function liveOf(item: Item): Record<string, unknown> | null {
   return item.liveData ?? (item.draftRevisionId ? null : (item.data ?? null));
 }
 
-/** Read the whole live site. Every read is independent, so they all run at once. */
-async function readLive(site: SiteRow, key: SigningJwk, token: string): Promise<SnapshotFile> {
+/**
+ * The site's menus, as its own menu tools state them: the name and label of each menu and its
+ * items exactly as the site stores them (a custom item's `customUrl`, a reference item's
+ * collection and id, the parent each hangs from).
+ *
+ * A restore snapshot wants that stored shape back; a review wants the shape the front draws, and
+ * the two are not the same (`lib/review-content.ts` resolves it). The read itself is here, once.
+ */
+export type LiveMenu = { name: string; label?: string; locale?: string; items: Record<string, unknown>[] };
+
+export async function readMenus(site: SiteRow, token: string): Promise<LiveMenu[]> {
+  const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; label?: string; locale?: string }[];
+  return Promise.all(
+    menuList.map(async (menu) => {
+      const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as {
+        items?: Record<string, unknown>[];
+      };
+      return { name: menu.name, label: menu.label, locale: menu.locale, items: full.items ?? [] };
+    }),
+  );
+}
+
+/** Read the whole live site. Every read is independent, so they all run at once.
+ *
+ *  `collections` is the set read; a restore snapshot wants the site's own structure, while a
+ *  review of a document also wants the collections its pages list, so the caller names them and
+ *  this stays the one reader. */
+export async function readLive(
+  site: SiteRow,
+  key: SigningJwk,
+  token: string,
+  collections: readonly string[] = COLLECTIONS,
+): Promise<SnapshotFile> {
   const listed = await Promise.all(
-    COLLECTIONS.map(async (collection) => {
+    collections.map(async (collection) => {
       const ids: string[] = [];
       let cursor: string | undefined;
       do {
@@ -102,15 +138,12 @@ async function readLive(site: SiteRow, key: SigningJwk, token: string): Promise<
         return { collection, id: item.id, slug: item.slug ?? null, status: item.status, data };
       }),
     ),
-    (async () => {
-      const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; locale?: string }[];
-      return Promise.all(
-        menuList.map(async (menu) => {
-          const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as { items?: Record<string, unknown>[] };
-          return { name: menu.name, locale: menu.locale, items: (full.items ?? []).map(cleanMenuItem) };
-        }),
-      );
-    })(),
+    (async () =>
+      (await readMenus(site, token)).map((menu) => ({
+        name: menu.name,
+        locale: menu.locale,
+        items: menu.items.map(cleanMenuItem),
+      })))(),
     mcpCall(site, token, "settings_get", {}) as Promise<Record<string, unknown>>,
   ]);
   return { version: 1, siteId: site.id, takenAt: new Date().toISOString(), entries, menus, settings };

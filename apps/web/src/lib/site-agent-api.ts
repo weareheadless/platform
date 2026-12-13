@@ -198,6 +198,16 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
 
 export class SiteAgentError extends Error {}
 
+/** One call to the site's workspace, with the runtime's own bearer credential: the shape every
+ *  route here uses, shared by the routes that live beside this file (review content). */
+export async function workspaceCall(
+  url: string,
+  token: string,
+  init: { method?: string; body?: unknown; timeout: number },
+): Promise<Response> {
+  return call(url, token, init);
+}
+
 async function call(url: string, token: string, init: { method?: string; body?: unknown; timeout: number }): Promise<Response> {
   return fetch(url, {
     method: init.method ?? "GET",
@@ -376,16 +386,21 @@ export async function readPreviewState(agent: SiteAgent): Promise<PreviewState |
   };
 }
 
-/** Ask the workspace to prepare the revision the checkout holds, and ignore the answer.
+/** Ask the workspace to prepare the revision the checkout holds, and answer with that revision's
+ *  identity — or null when it has none to report.
  *
  *  The page does this when it finds a change whose revision is not on the workspace yet — the
  *  container may have been replaced since the change was made. `prepare` is idempotent by content,
  *  so a second ask is the same revision, and a failed one is reported by the state the page polls.
- */
-export async function prepareWorkspace(agent: SiteAgent): Promise<void> {
-  await call(`${agent.baseUrl}/prepare`, agent.token, { method: "POST", body: { serve: true }, timeout: 90_000 }).catch(
-    () => undefined,
+ *  The identity is the workspace's own name for what it built: the review's content is frozen
+ *  against it (lib/review-content.ts), so it is returned rather than ignored. */
+export async function prepareWorkspace(agent: SiteAgent): Promise<string | null> {
+  const answered = await call(`${agent.baseUrl}/prepare`, agent.token, { method: "POST", body: { serve: true }, timeout: 90_000 }).catch(
+    () => null,
   );
+  if (!answered?.ok) return null;
+  const body = (await answered.json().catch(() => null)) as { identity?: unknown } | null;
+  return typeof body?.identity === "string" && body.identity ? body.identity : null;
 }
 
 /** What the checkout holds now, read from the workspace rather than taken from the answer: a turn
