@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
 import { readReviewContent, readSiteAgent } from "@/lib/site-agent-api";
 import { ensureReviewContent } from "@/lib/review-content";
-import { readSite, type SiteRow } from "@/lib/sites";
+import { readSiteById, type SiteRow } from "@/lib/sites";
 import { APPROXIMATION_LABEL, type PreviewRevision } from "@/lib/preview-revision";
 
 /**
@@ -99,6 +99,8 @@ async function fromRevision(input: {
   route: string;
   query: string;
   origin: string;
+  /** The digest of the content the document was rendered from, when the review holds content. */
+  content: string | null;
 }): Promise<Response | null> {
   const agent = await readSiteAgent(input.database, input.site.id).catch(() => null);
   if (!agent) return null;
@@ -148,6 +150,7 @@ async function fromRevision(input: {
       "x-frame-options": "SAMEORIGIN",
       "x-preview-revision": served,
       "x-preview-source": state === "prepared" ? "revision" : "state",
+      ...(input.content ? { "x-preview-content": input.content } : {}),
       ...(state ? { "x-preview-state": state } : {}),
       ...(note ? { "x-preview-note": note.slice(0, 300) } : {}),
     },
@@ -167,17 +170,30 @@ async function fromRevision(input: {
  * content to freeze, and asking is the runtime's own refusal. Silent on every failure — this must
  * never replace the frame with an error page. `fromRevision` already answers for a revision with no
  * content (the workspace's "not drawing this yet"), and the next draw asks again.
+ *
+ * `expected` is the content digest the frame's caller has for this revision. Two source identities
+ * can be equal while their content is not (a content-only change), so a frozen snapshot under a
+ * different digest is another review's content and is rewritten before anything is drawn.
  */
-async function ensureContentForDraw(database: D1Database, site: SiteRow, revision: PreviewRevision): Promise<void> {
-  if (revision.state !== "prepared") return;
+async function ensureContentForDraw(
+  database: D1Database,
+  site: SiteRow,
+  revision: PreviewRevision,
+  expected: string | null,
+): Promise<string | null> {
+  if (revision.state !== "prepared") return null;
   try {
     const agent = await readSiteAgent(database, site.id);
-    if (!agent) return;
-    // The cheap question first: a frozen revision is one GET, never a rebuild of the whole review.
-    if (await readReviewContent(agent, revision.identity)) return;
-    await ensureReviewContent(database, site, revision.identity);
+    if (!agent) return null;
+    // The cheap question first: a frozen revision is one GET, never a rebuild of the whole review —
+    // unless the digest it holds is not the one this draw expects.
+    const frozen = await readReviewContent(agent, revision.identity);
+    if (frozen?.digest && (!expected || frozen.digest === expected)) return frozen.digest;
+    const written = await ensureReviewContent(database, site, revision.identity, expected);
+    return written.digest;
   } catch (error) {
     console.error(`[preview] ${site.id} could not freeze revision ${revision.identity}'s content before drawing it`, error);
+    return null;
   }
 }
 
@@ -195,8 +211,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   if (!change || change.customerId !== customerId || (!change.preview && !change.revision) || !showable) {
     return new Response("There is no sketch for this change", { status: 404 });
   }
-  const site = await readSite(database, customerId);
-  if (!site) return new Response("Not found", { status: 404 });
+  /* The change names its own site. A customer can have several, so "the customer's site" is not
+     the site this change was made on; drawing the newest one would put another site's review in
+     this frame. A change whose site is not this customer's is not drawable here at all. */
+  const site = await readSiteById(database, change.siteId);
+  if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
 
   const asked = new URL(request.url).searchParams.get("path") ?? "/";
   const split = asked.split("?");
@@ -206,8 +225,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   if (change.revision?.identity) {
     // The content first, in the one branch every draw of this review goes through (the live-site
     // lane below never asks the workspace for anything). A change with no revision identity has no
-    // content to freeze and is never asked about.
-    await ensureContentForDraw(database, site, change.revision);
+    // content to freeze and is never asked about. `c` is the digest the caller has for this
+    // revision — public, since it names bytes the review already renders, and never a credential.
+    const expected = new URL(request.url).searchParams.get("c");
+    const content = await ensureContentForDraw(database, site, change.revision, expected);
     const served = await fromRevision({
       database,
       site,
@@ -217,6 +238,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       route,
       query,
       origin: new URL(request.url).origin,
+      content,
     });
     if (served) return served;
   }

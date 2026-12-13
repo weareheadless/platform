@@ -9,6 +9,7 @@ import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
+import { frozenReviewDigest } from "@/lib/review-content";
 import { readSite } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
@@ -97,10 +98,14 @@ export default async function PreviewPage({
   /* A change the workspace prepared a revision of is shown as that revision: the frame's own
      document — the site's source, served by its own runtime — under this change's capability. */
   const revision = change.revision;
+  /* The content digest this review's frame is drawn from, when the workspace has frozen one. It is
+     carried in the frame's URL so the same source rendering different content is a different URL —
+     a content-only change must not be answered from a cache with the previous review's bytes. */
+  const contentDigest = revision?.identity ? await frozenReviewDigest(database, site, revision.identity) : null;
   const revisionUrl = revision?.identity
     ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
         await frameToken(customerId, change.id),
-      )}&path=${encodeURIComponent(path)}`
+      )}${contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""}&path=${encodeURIComponent(path)}`
     : null;
   const revisionNote = stateNote(revision);
   /* The revision in the words a person says: the identity is sixteen hex characters, and the

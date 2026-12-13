@@ -14,6 +14,12 @@ export type ShownChange = {
   id: string;
   kind: "code" | "pending";
   customerId: string;
+  /**
+   * The site this change belongs to. A customer can have several sites, and the change is the one
+   * authority on which of them it draws: reading "the customer's site" instead could put one
+   * site's review in another site's frame.
+   */
+  siteId: string;
   /** One line: what the change does. */
   title: string;
   /** The sketch, when the change substitutes words that are on the page. */
@@ -52,6 +58,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       id: proposal.id,
       kind: "code",
       customerId: proposal.customer_id,
+      siteId: proposal.site_id,
       title: proposal.message,
       preview: proposal.preview,
       revision: proposal.revision,
@@ -95,6 +102,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     id: pending.id,
     kind: "pending",
     customerId: pending.customer_id,
+    siteId: pending.site_id,
     title: pending.message,
     preview: pendingSketch(pending),
     revision: null,

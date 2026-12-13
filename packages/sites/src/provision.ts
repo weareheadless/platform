@@ -302,6 +302,18 @@ async function runSetup(siteId: string, jwk: SigningJwk, title: string, tagline:
 	throw new Error("setup did not complete in 30 steps");
 }
 
+/**
+ * A refusal from the site's own API, carrying the status so a caller can tell one kind of answer
+ * from another. A collection the site does not have answers 404; without the status a reader can
+ * only choose between "empty" and "failed" by guessing from the message.
+ */
+export class SiteApiError extends Error {
+	constructor(message: string, readonly status: number) {
+		super(message);
+		this.name = "SiteApiError";
+	}
+}
+
 export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, init: RequestInit = {}, url = siteNames(siteId).url): Promise<T> {
 	const response = await fetch(`${url}${path}`, {
 		...init,
@@ -316,7 +328,7 @@ export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, 
 		signal: init.signal ?? AbortSignal.timeout(SITE_API_MS),
 	});
 	const text = await response.text();
-	if (!response.ok) throw new Error(`${init.method ?? "GET"} ${path} → ${response.status}: ${text.slice(0, 300)}`);
+	if (!response.ok) throw new SiteApiError(`${init.method ?? "GET"} ${path} → ${response.status}: ${text.slice(0, 300)}`, response.status);
 	const body = JSON.parse(text) as { data?: T };
 	return (body.data ?? body) as T;
 }

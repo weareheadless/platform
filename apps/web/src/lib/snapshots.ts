@@ -5,7 +5,7 @@
  * current state is taken first, so a restore can itself be restored.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { siteApi, type SigningJwk } from "@platform/sites";
+import { siteApi, SiteApiError, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 import { all, first } from "./db";
@@ -102,6 +102,33 @@ export async function readMenus(site: SiteRow, token: string): Promise<LiveMenu[
   );
 }
 
+/**
+ * One page of a collection's entries.
+ *
+ * A collection this site does not have answers 404 (EmDash's own `COLLECTION_NOT_FOUND`), and that
+ * is the only answer treated as "absent": the review simply has nothing to list there, and an
+ * empty collection stays empty. Every other refusal or transport failure is propagated — turning a
+ * 500, a 403 or a dropped connection into `items: []` would freeze a review with the site's content
+ * missing and present it as published content.
+ */
+async function listCollection(
+  site: SiteRow,
+  key: SigningJwk,
+  collection: string,
+  cursor: string | undefined,
+): Promise<{ items: { id: string }[]; nextCursor?: string }> {
+  try {
+    return await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
+      site.id,
+      key,
+      `/_emdash/api/content/${collection}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    );
+  } catch (error) {
+    if (error instanceof SiteApiError && error.status === 404) return { items: [], nextCursor: undefined };
+    throw error;
+  }
+}
+
 /** Read the whole live site. Every read is independent, so they all run at once.
  *
  *  `collections` is the set read; a restore snapshot wants the site's own structure, while a
@@ -118,11 +145,7 @@ export async function readLive(
       const ids: string[] = [];
       let cursor: string | undefined;
       do {
-        const page = await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
-          site.id,
-          key,
-          `/_emdash/api/content/${collection}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-        ).catch(() => ({ items: [] as { id: string }[], nextCursor: undefined }));
+        const page = await listCollection(site, key, collection, cursor);
         ids.push(...page.items.map((item) => item.id));
         cursor = page.nextCursor;
       } while (cursor);

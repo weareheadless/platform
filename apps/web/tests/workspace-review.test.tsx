@@ -126,7 +126,10 @@ beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret";
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("the workspace's one review", () => {
   it("shows each site only its own change under the same customer", async () => {
@@ -174,5 +177,33 @@ describe("the workspace's one review", () => {
     // The press names the revision the window is drawing.
     expect(html).toContain("Stage aaaabbbb");
     expect(html).not.toContain(">Approve<");
+  });
+
+  it("carries the review's frozen content digest in the iframe URL", async () => {
+    const { database, sqlite } = world();
+    const identity = "rev-abc1234567890a";
+    await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
+    sqlite
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)")
+      .run("site-a", "https://workspace.test/v1/workspace", "ws-token", "2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z");
+    const digest = "e".repeat(64);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith(`/revision/${identity}/review-content`)) {
+        return new Response(JSON.stringify({ identity, digest, bytes: 4_096 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const { frame, open } = previewUrls(await render("site-a"));
+
+    // The same source with different content is a different URL, so a browser cannot answer it
+    // with the previous review's bytes.
+    expect(frame).toContain(`c=${digest}`);
+    expect(open).toContain(`c=${digest}`);
+    expect(frame).toContain("k=");
   });
 });

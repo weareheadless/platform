@@ -194,13 +194,34 @@ async function sha256(text: string): Promise<string> {
 }
 
 /**
+ * A connected site's review content: a valid, empty snapshot.
+ *
+ * A connected site (a repository this platform builds, with a CMS it does not host) has no EmDash
+ * API to read, so there is no live content to freeze — but there is still a repository, and its
+ * review renders source only. Asking for a webmaster token here would refuse a review that has
+ * everything it needs; the front asks for settings, menus and entries and gets an empty, honest
+ * answer beside the site's own title. A site with no repository is refused before this.
+ */
+function connectedBody(site: SiteRow): ReviewContentBody {
+  return { settings: { title: site.name ?? "" }, menus: {}, entries: {} };
+}
+
+/**
  * The review's content, read from the live site through the existing authenticated reads.
  *
  * A site the workspace cannot render has no review content to write, so it is refused in one
- * sentence rather than written as an empty document.
+ * sentence rather than written as an empty document. A connected site whose CMS this platform does
+ * not host is not that case: it renders source only and gets the valid empty snapshot above.
  */
 export async function buildReviewContent(database: D1Database, site: SiteRow): Promise<ReviewContent> {
   if (!site.code_repo) throw new Error("This site has no repository, so its content cannot be frozen for a review.");
+  /* The connector decides, not the token: a connected repository must never need an EmDash
+     credential it does not have, and a hosted site without a token still has content nobody can
+     read, which is a refusal rather than an empty review. */
+  if (site.provider !== "emdash") {
+    const body = connectedBody(site);
+    return { contract: REVIEW_CONTENT_CONTRACT, digest: await sha256(canonicalJson(body)), body };
+  }
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("This site has no webmaster token, so its content cannot be frozen for a review.");
   const key = await signingJwk();
@@ -272,19 +293,39 @@ export async function writeReviewContent(
  * The cheap question comes first on purpose — asking the workspace what digest it has for an
  * identity is one small GET, while a freeze is a read of the whole live site (every published entry
  * of seven collections, both menus, the schema). Every draw of a revision passes through here, and
- * a revision's content does not change once prepared, so re-freezing on each draw paid the full
- * read to write bytes the runtime already had.
+ * a revision's content does not usually change once prepared, so re-freezing on each draw paid the
+ * full read to write bytes the runtime already had.
+ *
+ * `expectedDigest` is the content this review is about, when the caller has one. A revision's
+ * source identity does not move when only its content changed, so a frozen snapshot whose digest is
+ * not the expected one is another review's content under this revision's name: it is rebuilt and
+ * rewritten rather than drawn.
  */
 export async function ensureReviewContent(
   database: D1Database,
   site: SiteRow,
   identity: string,
+  expectedDigest: string | null = null,
 ): Promise<{ digest: string; bytes: number }> {
   const agent = await readSiteAgent(database, site.id);
   if (!agent) throw new Error("This site has no workspace, so there is nowhere to freeze its review content.");
   const frozen = await readReviewContent(agent, identity);
   // A digest is what binds the content to the revision; content the workspace cannot name a digest
   // for is not content this review can claim, so it is built rather than trusted.
-  if (frozen?.digest) return { digest: frozen.digest, bytes: frozen.bytes };
+  if (frozen?.digest && (!expectedDigest || frozen.digest === expectedDigest)) return { digest: frozen.digest, bytes: frozen.bytes };
   return writeReviewContent(database, site, identity);
+}
+
+/**
+ * The digest the workspace already holds for this revision, without building or writing one.
+ *
+ * The frame URL and its client-side key carry this digest so a browser cannot reuse bytes from
+ * the previous review of the same source identity. A missing workspace or a refused read is `null`
+ * here: the caller is building a URL, not claiming the content exists.
+ */
+export async function frozenReviewDigest(database: D1Database, site: SiteRow, identity: string): Promise<string | null> {
+  const agent = await readSiteAgent(database, site.id).catch(() => null);
+  if (!agent) return null;
+  const frozen = await readReviewContent(agent, identity).catch(() => null);
+  return frozen?.digest ?? null;
 }

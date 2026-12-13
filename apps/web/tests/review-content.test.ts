@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SiteApiError } from "@platform/sites";
 
 import { buildReviewContent, canonicalJson, ensureReviewContent, writeReviewContent } from "@/lib/review-content";
 import type { SiteRow } from "@/lib/sites";
@@ -19,6 +20,8 @@ const state = vi.hoisted(() => ({
   token: "mcp-token" as string | null,
   calls: [] as { url: string; init?: RequestInit }[],
   workspace: null as null | ((pathname: string, method: string) => Response),
+  /** Collections whose list read answers this status instead of 200, for the failure tests. */
+  failed: {} as Record<string, number>,
 }));
 
 vi.mock("@/lib/sites", async (importOriginal) => ({
@@ -34,6 +37,9 @@ vi.mock("@platform/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@platform/sites")>()),
   siteApi: async (_siteId: string, _jwk: unknown, path: string) => {
     const answered = await fetch(`https://site.test${path}`);
+    // The real reader throws a status-carrying refusal; the tests below rely on that status to
+    // tell an absent collection (404) from a failed read (anything else).
+    if (!answered.ok) throw new SiteApiError(`${path} → ${answered.status}`, answered.status);
     return answered.json();
   },
 }));
@@ -144,6 +150,8 @@ function serve(): void {
     const content = url.pathname.split("/_emdash/api/content/")[1];
     if (content) {
       const [collection, id] = content.split("/");
+      const failed = state.failed[collection!];
+      if (failed) return new Response(JSON.stringify({ error: "this read did not answer" }), { status: failed, headers: { "content-type": "application/json" } });
       const entries = world.entries[collection!] ?? [];
       const body = id
         ? { item: entries.find((entry) => entry.id === decodeURIComponent(id)) ?? null }
@@ -195,6 +203,7 @@ beforeEach(() => {
   state.token = "mcp-token";
   state.calls.length = 0;
   state.workspace = null;
+  state.failed = {};
   sqlite
     .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)")
     .run(site.id, "https://agent.test/api", "workspace-token", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
@@ -297,10 +306,49 @@ describe("the content a review is frozen with", () => {
     );
   });
 
+  it("gives a connected site with no CMS token a valid empty snapshot instead of a refusal", async () => {
+    /* A connected repository has no EmDash to read. It still renders source, so its review has
+       content — none — not a refusal that would leave the frame with no document at all. */
+    state.token = null;
+    const connected: SiteRow = { ...site, provider: "wix", name: "Connected Site", code_repo: "owner/connected" };
+
+    const content = await buildReviewContent(database, connected);
+
+    expect(content.body).toEqual({ settings: { title: "Connected Site" }, menus: {}, entries: {} });
+    // Valid by the runtime's own rule, so the freeze it is written with verifies.
+    expect(await sha256(canonicalJson(content.body))).toBe(content.digest);
+    // Nothing was asked of the site's API: there is no EmDash behind this connector.
+    expect(state.calls.filter((call) => call.url.includes("/_emdash/"))).toEqual([]);
+  });
+
   it("refuses a site with no repository, in one sentence", async () => {
     await expect(buildReviewContent(database, { ...site, code_repo: null })).rejects.toThrow(
       "This site has no repository, so its content cannot be frozen for a review.",
     );
+    await expect(buildReviewContent(database, { ...site, provider: "wix", code_repo: null })).rejects.toThrow(
+      "This site has no repository, so its content cannot be frozen for a review.",
+    );
+  });
+
+  it("treats a collection the site does not have (404) as absent, and other fields still read", async () => {
+    state.failed.posts = 404;
+
+    const content = await buildReviewContent(database, site);
+
+    expect(content.body.entries.posts).toBeUndefined();
+    expect(content.body.entries.pages?.map((entry) => entry.id)).toEqual(["pg_about", "pg_home"]);
+    expect(content.body.menus.primary?.items.length).toBeGreaterThan(0);
+  });
+
+  it("propagates a failed collection read instead of freezing an empty collection", async () => {
+    state.failed.products = 500;
+    state.workspace = () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+
+    // The read fails, so there is no body that could claim products are empty…
+    await expect(buildReviewContent(database, site)).rejects.toThrow(/products.*500|500/);
+    // …and nothing is posted to the workspace under this revision's name.
+    await expect(writeReviewContent(database, site, "rev-abc123")).rejects.toThrow();
+    expect(state.calls.filter((call) => call.url.endsWith("/review-content"))).toEqual([]);
   });
 
   it("posts the content against the revision identity and answers with its digest and size", async () => {
@@ -370,5 +418,34 @@ describe("the content a revision is ensured to have", () => {
     const posted = state.calls.find((call) => call.url.endsWith("/review-content") && call.init?.method === "POST");
     expect(posted?.url).toBe("https://agent.test/api/revision/rev-abc123/review-content");
     expect(result.bytes).toBe(new TextEncoder().encode(String(posted!.init!.body)).length);
+  });
+
+  it("rewrites the content when the digest it is asked for is not the one frozen", async () => {
+    /* Same source identity, different content: a content-only change. The frozen snapshot is
+       another review's content, so it must not be drawn as this one's. */
+    const frozenDigest = "a".repeat(64);
+    state.workspace = (pathname, method) =>
+      pathname.endsWith("/review-content") && method === "GET"
+        ? new Response(JSON.stringify({ identity: "rev-abc123", digest: frozenDigest, bytes: 4_096 }), { status: 200, headers: json })
+        : new Response(JSON.stringify({ ok: true }), { status: 200, headers: json });
+
+    const result = await ensureReviewContent(database, site, "rev-abc123", "b".repeat(64));
+
+    expect(result.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(result.digest).not.toBe(frozenDigest);
+    // The live site was read and the new content posted, instead of trusting the old digest.
+    expect(state.calls.some((call) => call.url.includes("/_emdash/api/mcp"))).toBe(true);
+    expect(state.calls.find((call) => call.url.endsWith("/review-content") && call.init?.method === "POST")).toBeTruthy();
+  });
+
+  it("trusts the frozen content when it is the digest this review is about", async () => {
+    const expected = "a".repeat(64);
+    state.workspace = (pathname) =>
+      pathname.endsWith("/review-content")
+        ? new Response(JSON.stringify({ identity: "rev-abc123", digest: expected, bytes: 4_096 }), { status: 200, headers: json })
+        : new Response(JSON.stringify({ error: "unexpected request" }), { status: 500 });
+
+    await expect(ensureReviewContent(database, site, "rev-abc123", expected)).resolves.toEqual({ digest: expected, bytes: 4_096 });
+    expect(state.calls.filter((call) => call.url.includes("/_emdash/"))).toEqual([]);
   });
 });

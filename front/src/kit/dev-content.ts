@@ -140,17 +140,37 @@ export default function devContent(contract: string): AstroIntegration {
 								configureServer(server) {
 									if (!snapshot) return;
 									const file = resolve(snapshot);
-									const directory = dirname(file);
-									if (!existsSync(directory)) {
-										logger.warn(`development content: ${directory} does not exist, not watching for the review snapshot`);
-										return;
-									}
-									// chokidar never reports a path it was pointed at before it existed, so a
-									// snapshot that is not there yet is watched through its directory: that is
-									// how its creation is seen.
-									server.watcher.add(existsSync(file) ? file : directory);
+									/* chokidar never reports a path it was pointed at before it existed, and it
+									   cannot watch a directory that is not there. The snapshot usually arrives late,
+									   and its parent can arrive late with it (a `.review` directory a fresh
+									   checkout does not have yet), so watch the nearest ancestor that exists now
+									   and the file itself once it exists. The exact-path filter in `reload` is what
+									   keeps everything else that ancestor reports out. */
+									const watched = new Set<string>();
+									const watch = (path: string) => {
+										if (watched.has(path)) return;
+										watched.add(path);
+										server.watcher.add(path);
+									};
+									const arm = () => {
+										let directory = dirname(file);
+										for (;;) {
+											if (existsSync(directory)) {
+												watch(directory);
+												break;
+											}
+											const parent = dirname(directory);
+											if (parent === directory) break;
+											directory = parent;
+										}
+										if (existsSync(file)) watch(file);
+									};
+									arm();
 									const reload = (changed: string) => {
 										if (resolve(changed) !== file) return;
+										// The file (or the last missing directory) exists from this event on: watch it
+										// itself too, so later changes are seen even if the ancestor stops reporting.
+										arm();
 										// A hard invalidation drops the transform result and the SSR module, so
 										// the next request re-runs `load` above and reads the file again.
 										for (const environment of Object.values(server.environments)) {

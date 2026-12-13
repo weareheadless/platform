@@ -9,6 +9,7 @@ import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
+import { frozenReviewDigest } from "@/lib/review-content";
 import { latestRelease, previousRelease } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
@@ -81,6 +82,14 @@ export async function Workspace({
      tables, and reading them separately is what once let the window draw one while the press
      published another — or a change belonging to a different site under the same customer. */
   const review = await latestReview(database, site.id).catch(() => null);
+  /* The content half of the review this window draws: the digest the workspace already holds for
+     that revision. It is public (it names bytes the review renders, not a credential) and it is in
+     the frame URL and the iframe's key, so content that changed under an unchanged source identity
+     gets its own document instead of the previous one from a browser cache. */
+  const contentDigest =
+    review?.kind === "code" && review.proposal.revision?.identity
+      ? await frozenReviewDigest(database, site, review.proposal.revision.identity)
+      : null;
   /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
      capability for this one change instead of the session. See lib/preview-frame-token.ts. A
      review that cannot be drawn does not take the window over; the live site stays. */
@@ -94,7 +103,10 @@ export async function Workspace({
         /* The workspace's own revision identity, which the frame's document carries too: the window
            and a picture the assistant took of the same URL name one revision between them. */
         preparedRevision: review.kind === "code" ? (review.proposal.revision?.identity ?? null) : null,
-        src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(await frameToken(customerId, review.id))}`,
+        digest: contentDigest,
+        src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(await frameToken(customerId, review.id))}${
+          contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
+        }`,
         label: `${site.url.replace(/^https?:\/\//, "")}`,
       }
     : null;

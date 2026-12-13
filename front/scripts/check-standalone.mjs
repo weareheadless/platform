@@ -19,6 +19,9 @@
  *    content afterwards. The first request must answer 500 carrying the reader's sentence and
  *    naming that the file is not there (ENOENT); once the fixture is written to that path, the
  *    server must pick it up on its own and answer 200 with the fixture's own words.
+ * 4. The same, with the snapshot's whole parent directory missing: a fresh checkout has no
+ *    `.review` directory, and the watcher must arm on the nearest existing ancestor rather than
+ *    give up, or the first content write is never noticed.
  *
  * Each dev server runs in its own process group and is stopped here on success and on failure,
  * so this leaves no orphan behind. Nothing here touches a real site: the fixtures are synthetic.
@@ -202,6 +205,8 @@ async function waitForPage(origin, accept, timeoutMs) {
 const SUBHEADLINE = "Served from a synthetic review snapshot.";
 /** The same snapshot written to the path a running server was already told to read. */
 const LATE_SUBHEADLINE = "Written after the dev server had already started.";
+/** The same snapshot written under a directory that did not exist when the server started. */
+const MISSING_SUBHEADLINE = "Written under a directory that did not exist yet.";
 
 const snapshotFor = (subheadline) => ({
 	settings: { title: "Standalone Check", tagline: "A synthetic review snapshot", seo: { titleSeparator: "·" }, theme: "studio" },
@@ -329,7 +334,40 @@ try {
 	pass(end.gone, `late: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
 }
 
-/* ── 4. the same source builds the same bytes ─────────────────────────────────────────────── */
+/* ── 4. a snapshot under a directory that does not exist is picked up ───────────────────────── */
+
+const missingRoot = mkdtempSync(join(tmpdir(), "wh-standalone-missing-"));
+const missingDir = join(missingRoot, "not-created-yet");
+const missingPath = join(missingDir, "review-snapshot.json");
+info(`missing: WH_REVIEW_SNAPSHOT=${missingPath}, whose directory does not exist (a fresh checkout)`);
+
+const missing = await startDev(missingPath);
+try {
+	const before = await waitForServer(missing.origin);
+	if (!before) {
+		pass(false, `missing: no answer from astro dev within ${seconds(START_TIMEOUT_MS)}`);
+		info(missing.state.output.split("\n").slice(-25).join("\n"));
+	} else {
+		pass(before.status === 500, `missing: GET / with no snapshot and no directory answered ${before.status}`);
+		const sentence = before.body.includes("The development content reader cannot read the review snapshot");
+		pass(sentence, "missing: the answer carries the development reader's sentence");
+		pass(before.body.includes(missingPath) && before.body.includes("ENOENT"), "missing: the sentence names the path and that it is not there (ENOENT)");
+
+		mkdirSync(missingDir, { recursive: true });
+		writeFileSync(missingPath, `${JSON.stringify(snapshotFor(MISSING_SUBHEADLINE), null, 2)}\n`);
+		const writtenAt = Date.now();
+		const picked = await waitForPage(missing.origin, (page) => page.status === 200 && page.body.includes(MISSING_SUBHEADLINE), 30_000);
+		const pickupMs = Date.now() - writtenAt;
+		pass(picked.page?.status === 200, `missing: GET / answered ${picked.page?.status ?? "nothing"} after the directory and fixture appeared (${pickupMs} ms after it was written)`);
+		pass(!!picked.page?.body.includes(MISSING_SUBHEADLINE), `missing: the page after pickup carries the new fixture's own words, picked up in ${seconds(pickupMs)} (${pickupMs} ms)`);
+		if (picked.page?.status !== 200 || !picked.page?.body.includes(MISSING_SUBHEADLINE)) info(missing.state.output.split("\n").slice(-25).join("\n"));
+	}
+} finally {
+	const end = await stopDev();
+	pass(end.gone, `missing: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
+}
+
+/* ── 5. the same source builds the same bytes ─────────────────────────────────────────────── */
 
 /* Check repeatability with identical inputs. Release provenance must come from the build job. */
 info("rebuild: same source, a second time");

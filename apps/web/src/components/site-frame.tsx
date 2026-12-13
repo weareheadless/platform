@@ -25,16 +25,23 @@ export type PreviewFrame = {
    * the same URL can be shown to be the same revision rather than assumed to be.
    */
   preparedRevision?: string | null;
+  /**
+   * The digest of the review content the frame renders, when it has been frozen. Source identity
+   * does not move when only content changes, so this is the part of the document's identity that
+   * makes a content-only change a new one to the browser and to the iframe's own key.
+   */
+  digest?: string | null;
   label: string;
 };
 
 /**
  * The identity of the document in the frame. Only a change to this may move the iframe: a
- * different prepared change, or a different live site. Conversation progress is deliberately not
- * part of it — a new step of text, a new message or a re-minted token is the same document.
+ * different prepared change, a different live site, or the same source rendering different content
+ * (a content-only change). Conversation progress is deliberately not part of it — a new step of
+ * text, a new message or a re-minted token is the same document.
  */
-export function frameIdentity(showing: boolean, revision: string | null, origin: string, version: string): string {
-  return showing && revision ? `change:${revision}` : `site:${origin}:${version}`;
+export function frameIdentity(showing: boolean, revision: string | null, origin: string, version: string, digest: string | null = null): string {
+  return showing && revision ? `change:${revision}${digest ? `:${digest}` : ""}` : `site:${origin}:${version}`;
 }
 
 /**
@@ -82,7 +89,7 @@ export function SiteFrame({
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A
      token refresh or a step of progress changes the URL we would mint, never the identity, so it
      never reaches the iframe. Only a new identity replaces the held URL, and that is one load. */
-  const identity = frameIdentity(showing, preview?.revision ?? null, origin, version);
+  const identity = frameIdentity(showing, preview?.revision ?? null, origin, version, preview?.digest ?? null);
   const [held, setHeld] = useState(() => ({ identity, src: srcFor(showing, "/") }));
 
   useEffect(() => {

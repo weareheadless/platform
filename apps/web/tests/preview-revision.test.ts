@@ -32,10 +32,11 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 /* What a freeze costs — the whole live site read — is `tests/review-content.test.ts`'s subject. What
    the frame is held to here is only its own decision: ask first, freeze only when nothing is there. */
 vi.mock("@/lib/review-content", () => ({
-  ensureReviewContent: async (_database: unknown, site: { id: string }, identity: string) => {
-    state.frozen.push({ site: site.id, identity, digest: "c".repeat(64) });
+  ensureReviewContent: async (_database: unknown, site: { id: string }, identity: string, expected: string | null = null) => {
+    const digest = expected ?? "c".repeat(64);
+    state.frozen.push({ site: site.id, identity, digest });
     state.reviewContent = "present";
-    return { digest: "c".repeat(64), bytes: 2_048 };
+    return { digest, bytes: 2_048 };
   },
 }));
 
@@ -299,6 +300,39 @@ describe("the content of the revision the frame draws", () => {
     const line = logged.mock.calls.map((call) => call.map(String).join(" ")).find((text) => text.includes("before drawing it"));
     expect(line).toContain(`could not freeze revision ${IDENTITY}'s content before drawing it`);
     logged.mockRestore();
+  });
+
+  it("rewrites the content when this revision's digest is not the frozen review's, and names the new one", async () => {
+    const fresh = "d".repeat(64);
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    const answer = await frame(proposal.id, `&c=${fresh}`);
+
+    /* Same source identity, different content: the frozen bytes are another review's, so the
+       content is built and written again before the document is drawn. */
+    expect(state.frozen).toEqual([{ site: "site-a", identity: IDENTITY, digest: fresh }]);
+    expect(answer.headers.get("x-preview-content")).toBe(fresh);
+    // The document the window holds is keyed by that digest, so this is a different document.
+    const { frameIdentity } = await import("@/components/site-frame");
+    expect(frameIdentity(true, "p1:12:00", "https://app.test", "pub-1", fresh)).not.toBe(
+      frameIdentity(true, "p1:12:00", "https://app.test", "pub-1", "c".repeat(64)),
+    );
+  });
+
+  it("refuses to draw a change whose site is not this customer's", async () => {
+    // A customer row for the other owner, so the foreign site is a real site and not a missing one.
+    await state.database.prepare("INSERT INTO customers (id, name) VALUES (?, ?)").bind("tenant-b", "Tenant B").run();
+    await state.database
+      .prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)")
+      .bind("site-b", "tenant-b", "https://b.example.com", "ready")
+      .run();
+    const proposal = await change({ site_id: "site-b" });
+
+    const answer = await frame(proposal.id);
+
+    expect(answer.status).toBe(404);
+    // The change's own site is what decides: no content was frozen and no workspace asked.
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
   });
 });
 
