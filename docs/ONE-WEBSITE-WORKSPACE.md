@@ -43,18 +43,17 @@ The records below describe individual proofs, not acceptance of whole slices.
      and a re-render, with no rebuild of source.
    - **Both Python runtime paths** driven with a real review (warm checkout
      and frozen revision), including the shutdown check after a failed render.
+   The audit items below are closed by `8ceadbd` and `5462aa6`; the two items
+   that remain open are the parity proof and the privacy check.
    Known limitation, recorded rather than hidden: the digest is computed by
    the dashboard in the runtime's canonical encoding and verified there, so a
    number whose shortest form differs between JS and Python (`1e-7` vs
    `1e-07`) makes the write fail loudly rather than store content under a
    name that does not describe it. The integer fixture does not cover this.
-   Before the disposable proof, test startup without a `.review/` directory:
-   the watcher returns early in that case. The standalone check uses an
-   existing parent and does not prove HTTP privacy of files inside the checkout.
-   `d1c330b` retries missing content but reuses snapshots by source identity
-   and still draws on failure. Bind the expected digest, scope frame lookup
-   to the change's site, distinguish failed collection reads from empty
-   collections and verify connected repositories need no EmDash credentials.
+   Not yet proven: that files inside a checkout are unreachable over the
+   dev server's HTTP surface. The standalone check uses a snapshot outside the
+   project and proves the virtual module is not served; it does not request a
+   path like `/.review/content.json` from the running server.
 2. **Slice 2 — closer, still short of its gate.** Proven on a disposable site
    (`proof-front-engine-20261213`, created 22 s, then deleted with its Worker,
    D1 and R2 verified gone): a front stored **for one site** with locally
@@ -63,10 +62,11 @@ The records below describe individual proofs, not acceptance of whole slices.
    `52bf893aacca`; engine `ffedbf761b99` → `9ae20b9697d4` → back to
    `ffedbf761b99` with the same front header throughout. Homepage hash
    `5ce58fda3f313b9f` was compared only before and after the round trip.
-   D1 sentinel checked only after the first switch. Still missing: protected
-   `build.yml` with verified approval and repository mapping (live test needs
-   push authorization), SSR probe, visible A → B → engine update → A,
-   D1/R2 sentinels at every step, unchanged control fixture and default.
+   D1 sentinel checked only after the first switch. Still missing: a live run
+   of the protected `build.yml` (needs a push and the `front-publish`
+   environment), the dashboard minting the approval token, the SSR probe, a
+   visible A → B → engine update → A, D1/R2 sentinels at every step, an
+   unchanged control fixture and default.
    Two findings from that run, neither introduced here: an engine update
    rewrote **75 section types** and reported `studio_hero` as an incompatible
    stored contract. SQL exports on this fixture were 332 061 bytes initially
@@ -77,6 +77,35 @@ The records below describe individual proofs, not acceptance of whole slices.
 3. **Slices 3–6.** Only after both gates pass, provision from verified source,
    combine held edits, prove private preview and finish queued Publish.
    The existing toolbar selects a record, not a frozen source+content version.
+
+- **Every review surface answers for the change's site** (`49f63e0`): the
+  frame, the preview page and the asset proxy all resolve the change's own
+  site now and refuse a change whose site is not the customer's, before any
+  workspace call. The digest the iframe carries is bounded to 64 lowercase
+  hex, because it comes from the browser and its only legitimate effect is
+  which frozen content a draw is about; assets are revision files and ignore
+  it. The asset-proxy guard was left without a test by the run that wrote it,
+  so the test was written and run separately: two refusals, no workspace asked.
+- **One protected build workflow** (`1fe5162`, merged as `3a05718`):
+  `pack-front.mjs` packages a build directory with no credentials and no store,
+  `release-front.mjs --from` stores an already-built artifact, and
+  `.github/workflows/build.yml` runs packaging unprivileged and stores in a
+  job behind `environment: front-publish`. The publish job refuses, in order,
+  an artifact whose source is not the approved repo/sha/tree, an approval
+  token whose ES256 signature does not verify against the public JWK or whose
+  claims name a different site/repo/sha/tree, a contract the installed engine
+  does not serve, a site whose engine differs from the verified one (a front
+  release never moves the engine), and finally an `x-wh-front` that does not
+  change after the install. The build job holds one credential — the site
+  checkout's read token, which never reaches a step that runs repository code;
+  the publish job holds the rest. `check-workflow.mjs` asserts that structure
+  offline, and the real commands pass: `tsc` 0, 42 PASS lines, 29 artifact
+  tests.
+  Not proven: a live run. It needs a push, the `front-publish` environment
+  with reviewers, and the approval token minted by the dashboard — none of
+  which is authorized or written yet.
+
+### Evidence by component
 
 - **Front artifact hardened** (`fe2aa67`): a build now declares the content
   contract it reads (`front/package.json` → `dist/content-contract.txt`) and
@@ -92,8 +121,20 @@ The records below describe individual proofs, not acceptance of whole slices.
   (`351f3bf0c981884b`); this checks identical local inputs, not provenance
   or clean-clone reproducibility. Bind approved source to the actual artifact
   in the protected workflow and retain those bytes for rollback.
-
-### Evidence by component
+- **Review identity and review surfaces** (`8ceadbd`, `5462aa6`): a review is
+  now the pair (source identity, content digest). The runtime reports both in
+  `state()` and sends `x-preview-content` for the document it actually served;
+  the dashboard compares the digest a draw expects with the frozen one and
+  rewrites the content when they differ, so a content-only change is a
+  different review under the same source. The same commit closed four audit
+  defects: the frame resolved the customer's newest site instead of the
+  change's own (a multi-site customer could be shown another site's review), a
+  failed collection read was caught into an empty list (a review could be
+  frozen with the content missing), a connected site with no EmDash CMS was
+  refused instead of rendering source only, and the front's watcher gave up
+  when `.review/` did not exist yet so the first write for a fresh checkout was
+  never seen. Warm-up now reports `warm_status`, so an HTTP error answering is
+  no longer recorded as a rendered document.
 
 - **Review content, end to end** (slice 1's missing path):
   - `68830d8` (dashboard) builds the snapshot from published reads only
