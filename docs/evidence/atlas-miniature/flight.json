@@ -1,0 +1,117 @@
+{
+  "base": "http://127.0.0.1:4354",
+  "when": "2026-12-13T02:36:14.245Z",
+  "budgets": {
+    "intentToHandover": 3500,
+    "approach": 1760
+  },
+  "summary": {
+    "off": {
+      "n": 3,
+      "settled": 3,
+      "intentToHandover": {
+        "p50": 2140,
+        "p75": 2485
+      },
+      "approach": {
+        "p50": 24127,
+        "p75": 24489
+      },
+      "intentToSettled": {
+        "p50": 26613,
+        "p75": 26630
+      },
+      "errors": []
+    },
+    "on": {
+      "n": 3,
+      "settled": 3,
+      "intentToHandover": {
+        "p50": 2252,
+        "p75": 2541
+      },
+      "approach": {
+        "p50": 23836,
+        "p75": 23900
+      },
+      "intentToSettled": {
+        "p50": 25765,
+        "p75": 26442
+      },
+      "errors": []
+    }
+  },
+  "delta": {
+    "intentToHandoverP75": 56,
+    "approachP75": -589,
+    "intentToSettledP75": -188
+  },
+  "rows": [
+    {
+      "mode": "off",
+      "settled": true,
+      "intentToHandover": 2140,
+      "approach": 24489,
+      "intentToSettled": 26630,
+      "lensAtSettle": null,
+      "errors": []
+    },
+    {
+      "mode": "on",
+      "settled": true,
+      "intentToHandover": 1928,
+      "approach": 23836,
+      "intentToSettled": 25765,
+      "lensAtSettle": {
+        "strength": 0.951,
+        "lensFrames": 2,
+        "gradeFrames": 1
+      },
+      "errors": []
+    },
+    {
+      "mode": "on",
+      "settled": true,
+      "intentToHandover": 2541,
+      "approach": 23900,
+      "intentToSettled": 26442,
+      "lensAtSettle": {
+        "strength": 0.951,
+        "lensFrames": 1,
+        "gradeFrames": 1
+      },
+      "errors": []
+    },
+    {
+      "mode": "off",
+      "settled": true,
+      "intentToHandover": 2014,
+      "approach": 24103,
+      "intentToSettled": 26117,
+      "lensAtSettle": null,
+      "errors": []
+    },
+    {
+      "mode": "off",
+      "settled": true,
+      "intentToHandover": 2485,
+      "approach": 24127,
+      "intentToSettled": 26613,
+      "lensAtSettle": null,
+      "errors": []
+    },
+    {
+      "mode": "on",
+      "settled": true,
+      "intentToHandover": 2252,
+      "approach": 23346,
+      "intentToSettled": 25598,
+      "lensAtSettle": {
+        "strength": 0.951,
+        "lensFrames": 1,
+        "gradeFrames": 1
+      },
+      "errors": []
+    }
+  ]
+}

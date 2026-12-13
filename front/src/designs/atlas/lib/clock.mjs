@@ -76,8 +76,8 @@ const NIGHT = {
 	// night keeps its look: no tint, no lift, only the lens's own soft vignette.
 	miniature: {
 		tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.16,
-		lens: 1, band: 0.09, rampUp: 0.30, rampDown: 0.38, spread: 1.6, disc: 5,
-		ao: "#05070a", aoOpacity: 0.45, aoWidth: 1,
+		lens: 1, band: 0.09, rampUp: 0.30, rampDown: 0.38, spread: 2.6, disc: 9,
+		ao: "#05070a", aoOpacity: 0.4, aoWidth: 1,
 		sparkle: 0.5, swell: 0.5,
 	},
 };
@@ -133,7 +133,7 @@ const SUNSET = {
 	sea: { deep: [0.0008, 0.0018, 0.0026], far: [0.008, 0.018, 0.026], warm: [1.0, 0.55, 0.30], edge: [0.92, 0.64, 0.43], pathGain: 0.5, horizonGain: 1.0, greenInvert: 0, waterLo: 0.010, waterHi: 0.030, greenLo: 0.025, greenHi: 0.065 },
 	openings: { color: "#ffd9a4", door: "#d99a5e", opacity: 1 },
 	emissive: 0.5,
-	miniature: { ...NIGHT.miniature, tint: [1.0, 0.955, 0.88], lift: [0.02, 0.01, 0.0], vignette: 0.22, ao: "#2a1a10", aoOpacity: 0.5, sparkle: 0.9, swell: 0.6 },
+	miniature: { ...NIGHT.miniature, tint: [1.0, 0.95, 0.87], lift: [0.025, 0.015, 0.002], vignette: 0.22, ao: "#2a1a10", aoOpacity: 0.4, sparkle: 0.9, swell: 0.6 },
 };
 
 const GOLDEN = {
@@ -160,7 +160,7 @@ const GOLDEN = {
 	sea: { deep: [0.0006, 0.0014, 0.0022], far: [0.007, 0.016, 0.023], warm: [1.0, 0.66, 0.40], edge: [0.88, 0.74, 0.56], pathGain: 0.46, horizonGain: 1.0, greenInvert: 0, waterLo: 0.006, waterHi: 0.024, greenLo: 0.020, greenHi: 0.060 },
 	openings: { color: "#e8c08a", door: "#c98d58", opacity: 0.7 },
 	emissive: 0.25,
-	miniature: { ...NIGHT.miniature, tint: [1.0, 0.96, 0.89], lift: [0.02, 0.012, 0.002], vignette: 0.2, ao: "#2a1d12", aoOpacity: 0.5, sparkle: 0.9, swell: 0.6 },
+	miniature: { ...NIGHT.miniature, tint: [1.0, 0.955, 0.88], lift: [0.02, 0.01, 0.0], vignette: 0.22, ao: "#2a1d12", aoOpacity: 0.4, sparkle: 0.9, swell: 0.6 },
 };
 
 const LANDSCAPE_DAY = {
@@ -257,7 +257,7 @@ const SUNNY_DAY = {
 	emissive: 0,
 	// Warm low sun on a model: a little blue out of the mids, a warm lift in the shadows, a soft
 	// lens vignette. Gain is <= 1 per channel (the blend path clamps), the lift restores the key.
-	miniature: { ...NIGHT.miniature, tint: [1.0, 0.972, 0.915], lift: [0.018, 0.012, 0.004], vignette: 0.2, ao: "#3b2c1c", aoOpacity: 0.42, sparkle: 0.8, swell: 0.6 },
+	miniature: { ...NIGHT.miniature, tint: [1.0, 0.94, 0.86], lift: [0.03, 0.018, 0.004], vignette: 0.24, ao: "#3b2c1c", aoOpacity: 0.34, sparkle: 0.8, swell: 0.6 },
 };
 
 // The 16-degree golden key keeps its warm material. The shipped model starts its light ramp at
@@ -282,7 +282,7 @@ const SUNNY_GOLDEN = {
 	light: { color: "#ffe2c4", intensity: 0.26 },
 	sea: { ...SUNNY_DAY.sea, deep: [0.225, 0.705, 0.741], far: [0.225, 0.705, 0.741], warm: [1.0, 0.78, 0.48], edge: [0.70, 0.82, 0.80], pathGain: 0.55 },
 	labels: { text: "#6a6258", halo: "#8a8274", roadText: "#6a6258", roadHalo: "#8a8274" },
-	miniature: { ...SUNNY_DAY.miniature, tint: [1.0, 0.955, 0.87], lift: [0.022, 0.012, 0.0], vignette: 0.22, ao: "#30200f" },
+	miniature: { ...SUNNY_DAY.miniature, tint: [1.0, 0.935, 0.85], lift: [0.028, 0.016, 0.002], vignette: 0.24, ao: "#30200f" },
 };
 
 const keysFor = (day) => {

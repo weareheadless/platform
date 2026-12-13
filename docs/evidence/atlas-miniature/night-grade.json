@@ -1,0 +1,54 @@
+{
+ "pose": {
+  "center": [
+   -87.4619,
+   20.1986
+  ],
+  "zoom": 16.3,
+  "pitch": 70,
+  "bearing": 100.68
+ },
+ "time": "21:00",
+ "source": "Strength/blur copied from capture.json (after/close-21-00.jpg). Grade values are the static NIGHT.miniature key in front/src/designs/atlas/lib/clock.mjs (21:00 is fully night, no interpolation); the wall pixel is read from the paired stills with ImageMagick.",
+ "strength": 1,
+ "blurPx": 17.4,
+ "rack": 1,
+ "grade": {
+  "tint": [
+   1,
+   1,
+   1
+  ],
+  "lift": [
+   0,
+   0,
+   0
+  ],
+  "vignette": 0.16,
+  "lens": 1,
+  "band": 0.09,
+  "rampUp": 0.3,
+  "rampDown": 0.38,
+  "spread": 2.6,
+  "disc": 9,
+  "sparkle": 0.5,
+  "swell": 0.5
+ },
+ "wall_pixel_sharp_band": {
+  "at": [
+   600,
+   500
+  ],
+  "before_rgb": [
+   201,
+   194,
+   175
+  ],
+  "after_rgb": [
+   200,
+   195,
+   175
+  ],
+  "note": "a flat wall inside the sharp band; the delta is 1 LSB, i.e. no warm tint. Read with ImageMagick from before/close-21-00.jpg and after/close-21-00.jpg."
+ }
+}

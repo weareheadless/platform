@@ -1,0 +1,127 @@
+{
+  "base": "http://127.0.0.1:4354",
+  "when": "2026-12-13T00:58:42.241Z",
+  "pose": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+  },
+  "time": "12:30",
+  "modes": {
+    "off": {
+      "lens": null,
+      "restVisible": 0.6,
+      "driverVisible": null,
+      "cost": {
+        "draws": 556,
+        "triangles": 1284453,
+        "frameMsMedian": 2406.5,
+        "frameMsP25": 2150.2,
+        "frameMsP75": 2783
+      },
+      "restResumed": 0.67,
+      "restHidden": 0,
+      "driverHidden": null,
+      "restReducedMotion": 0,
+      "driverReduced": null,
+      "restCoastPose": 0,
+      "driverCoastPose": null,
+      "contextLost": 0,
+      "errors": []
+    },
+    "on": {
+      "lens": {
+        "frames": 35,
+        "lensFrames": 34,
+        "gradeFrames": 1,
+        "copies": 34,
+        "draws": 103,
+        "strength": 1,
+        "blurPx": 17.4,
+        "focus": 0.47,
+        "failures": 0,
+        "grade": {
+          "tint": [
+            1,
+            0.94,
+            0.86
+          ],
+          "lift": [
+            0.03,
+            0.018,
+            0.004
+          ],
+          "vignette": 0.24,
+          "lens": 1,
+          "band": 0.09,
+          "rampUp": 0.3,
+          "rampDown": 0.38,
+          "spread": 2.6,
+          "disc": 9,
+          "ao": "#3b2c1c",
+          "aoOpacity": 0.34,
+          "aoWidth": 1,
+          "sparkle": 0.8,
+          "swell": 0.6
+        },
+        "rack": 1
+      },
+      "restVisible": 0,
+      "driverVisible": {
+        "running": true,
+        "paused": null,
+        "ticks": 34,
+        "requests": 34,
+        "time": 2.43,
+        "fps": 30
+      },
+      "cost": {
+        "draws": 570,
+        "triangles": 1617178,
+        "frameMsMedian": 1490,
+        "frameMsP25": 1463.7,
+        "frameMsP75": 1542
+      },
+      "restResumed": 0,
+      "restHidden": 0,
+      "driverHidden": {
+        "running": false,
+        "paused": "hidden",
+        "ticks": 34,
+        "requests": 34,
+        "time": 2.43,
+        "fps": 30
+      },
+      "restReducedMotion": 0,
+      "driverReduced": {
+        "running": true,
+        "paused": null,
+        "ticks": 34,
+        "requests": 34,
+        "time": 2.43,
+        "fps": 30
+      },
+      "restCoastPose": 0.5,
+      "driverCoastPose": {
+        "running": false,
+        "paused": "idle",
+        "ticks": 34,
+        "requests": 34,
+        "time": 2.43,
+        "fps": 30
+      },
+      "contextLost": 0,
+      "errors": []
+    }
+  },
+  "delta": {
+    "draws": 14,
+    "triangles": 332725,
+    "frameMsMedian": -916.5,
+    "frameMsP75": -1241
+  }
+}

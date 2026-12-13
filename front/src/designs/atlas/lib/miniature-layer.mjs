@@ -14,11 +14,13 @@
  * Grade. A gentle warm gain + lift + vignette, `out = g * (src + lift)` with `g = tint * vig`.
  * When the lens is active the composite applies it in the same draw; otherwise it is one
  * blended quad (`blendFunc(CONSTANT_COLOR, SRC_COLOR)` evaluates exactly that formula), so
- * the grade costs no copy and is never skipped, not even in a flight.
+ * the grade costs no copy.
  *
- * Settled only. The lens copies the whole framebuffer, so - like the sea pass - it is skipped
- * while the scripted camera flies or walks. When the camera comes to rest the lens racks in
- * over ~0.6 s (one bounded run of repaints); with reduced motion it is simply on.
+ * Settled only. The lens copies the whole framebuffer, so - like the sea pass - the whole
+ * layer is skipped while the scripted camera flies or walks. The opening flight is then
+ * identical to `?miniature=off`, with no pop: when the camera comes to rest the grade and the
+ * lens fade in together over ~0.6 s (one bounded run of repaints). With reduced motion the
+ * fade is skipped and the look is simply on.
  *
  * Numbers. Every colour and strength comes from the clock (`clock.miniature`), never from
  * this file; the defaults below are only the identity.
@@ -54,6 +56,7 @@ uniform float u_disc;      // extra disc radius at full blur, frame px
 uniform vec3 u_tint;
 uniform vec3 u_lift;
 uniform float u_vignette;
+uniform float u_intro;      // 0..1 fade-in after a flight; the grade and lens arrive together
 uniform float u_aspect;
 out vec4 fragColor;
 
@@ -70,8 +73,9 @@ vec3 gauss(vec2 uv, vec2 dir) {
 vec3 gain() {
   vec2 d = (v_uv - 0.5) * vec2(u_aspect, 1.0);
   float r = length(d) / length(vec2(u_aspect, 1.0) * 0.5);
-  float vig = 1.0 - u_vignette * pow(smoothstep(0.38, 1.0, r), 1.25);
-  return clamp(u_tint * vig, 0.0, 1.0);
+  float vig = 1.0 - u_vignette * u_intro * pow(smoothstep(0.38, 1.0, r), 1.25);
+  vec3 tint = mix(vec3(1.0), u_tint, u_intro);
+  return clamp(tint * vig, 0.0, 1.0);
 }
 
 void main() {
@@ -97,7 +101,7 @@ void main() {
     b += texture(u_blur, v_uv + vec2(0.0, -p.y)).rgb * 0.16;
     col = mix(src, b, smoothstep(0.0, 0.55, k));
   }
-  fragColor = vec4(gain() * (col + u_lift), 1.0);
+  fragColor = vec4(gain() * (col + u_lift * u_intro), 1.0);
 }`;
 
 function compile(gl, type, src) {
@@ -127,11 +131,11 @@ export function createMiniatureLayer(options) {
 	const opts = Object.assign({ id: "atlas-miniature", lensEnabled: () => true, reduced: false }, options || {});
 	const state = {
 		map: null, program: null, loc: {}, quad: null,
-		srcTex: null, aTex: null, bTex: null, aFbo: null, bFbo: null,
+		srcTex: null, aTex: null, bTex: null, srcFbo: null, aFbo: null, bFbo: null,
 		width: 0, height: 0, hw: 0, hh: 0,
 		grade: { ...IDENTITY },
-		rack: opts.reduced ? 1 : 0, rackAt: 0, lensWas: false,
-		stats: { frames: 0, lensFrames: 0, gradeFrames: 0, copies: 0, draws: 0, strength: 0, focus: 0, failures: 0 },
+		rack: opts.reduced ? 1 : 0, rackAt: 0, lensWas: false, intro: opts.reduced ? 1 : 0, introAt: 0,
+		stats: { frames: 0, lensFrames: 0, gradeFrames: 0, skipped: 0, copies: 0, draws: 0, strength: 0, blurPx: 0, focus: 0, intro: 0, failures: 0 },
 	};
 
 	function texture(gl, w, h) {
@@ -148,15 +152,16 @@ export function createMiniatureLayer(options) {
 		const f = gl.createFramebuffer();
 		gl.bindFramebuffer(gl.FRAMEBUFFER, f);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-		const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+		const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		if (!ok) throw new Error("miniature framebuffer incomplete");
+		if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`miniature framebuffer incomplete (0x${status.toString(16)})`);
 		return f;
 	}
 	function allocate(gl, width, height) {
-		if (state.width === width && state.height === height && state.aFbo) return;
+		if (state.width === width && state.height === height && state.aFbo) return true;
+		if (gl.isContextLost()) return false;
 		for (const t of [state.srcTex, state.aTex, state.bTex]) if (t) gl.deleteTexture(t);
-		for (const f of [state.aFbo, state.bFbo]) if (f) gl.deleteFramebuffer(f);
+		for (const f of [state.aFbo, state.bFbo, state.srcFbo]) if (f) gl.deleteFramebuffer(f);
 		state.width = width;
 		state.height = height;
 		state.hw = Math.max(1, Math.floor(width / 2));
@@ -166,6 +171,8 @@ export function createMiniatureLayer(options) {
 		state.bTex = texture(gl, state.hw, state.hh);
 		state.aFbo = fbo(gl, state.aTex);
 		state.bFbo = fbo(gl, state.bTex);
+		state.srcFbo = fbo(gl, state.srcTex);
+		return true;
 	}
 
 	function setCommon(gl, g, width, height) {
@@ -173,6 +180,7 @@ export function createMiniatureLayer(options) {
 		gl.uniform3f(L.u_tint, g.tint[0], g.tint[1], g.tint[2]);
 		gl.uniform3f(L.u_lift, g.lift[0], g.lift[1], g.lift[2]);
 		gl.uniform1f(L.u_vignette, g.vignette);
+		gl.uniform1f(L.u_intro, state.intro);
 		gl.uniform1f(L.u_aspect, width / Math.max(1, height));
 	}
 
@@ -189,7 +197,7 @@ export function createMiniatureLayer(options) {
 			gl.linkProgram(prog);
 			if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 			state.program = prog;
-			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_aspect"];
+			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_aspect"];
 			state.loc = { a_pos: gl.getAttribLocation(prog, "a_pos") };
 			for (const n of names) state.loc[n] = gl.getUniformLocation(prog, n);
 			state.quad = gl.createBuffer();
@@ -200,6 +208,22 @@ export function createMiniatureLayer(options) {
 		render(gl) {
 			if (!state.program) return;
 			const map = state.map;
+			// No miniature at all while the scripted camera flies or walks: the opening shot is
+			// then byte-identical to `?miniature=off`, and the grade and lens arrive together in
+			// the rack-in when the camera settles.
+			if (!opts.lensEnabled()) {
+				state.rack = 0;
+				state.lensWas = false;
+				state.intro = opts.reduced ? 1 : 0;
+				state.introAt = 0;
+				state.stats.skipped++;
+				return;
+			}
+			const now = performance.now();
+			if (!state.introAt) state.introAt = now;
+			state.intro = opts.reduced ? 1 : smooth(0, 1, (now - state.introAt) / 600);
+			state.stats.intro = +state.intro.toFixed(3);
+			if (state.intro < 1) map.triggerRepaint();
 			const width = gl.drawingBufferWidth;
 			const height = gl.drawingBufferHeight;
 			if (!width || !height) return;
@@ -219,6 +243,10 @@ export function createMiniatureLayer(options) {
 			}
 			const strength = lensOn ? pitchLens * (g.lens ?? 1) * state.rack : 0;
 			state.stats.strength = +strength.toFixed(3);
+			// The blur actually asked for at the frame edge, in CSS pixels: the widest half-res
+			// Gaussian tap (3.23 * spread, two drawing-buffer pixels each) plus the disc, all
+			// scaled by the mix.
+			state.stats.blurPx = +((3.2307 * g.spread + g.disc) * strength).toFixed(1);
 
 			gl.useProgram(state.program);
 			gl.bindBuffer(gl.ARRAY_BUFFER, state.quad);
@@ -234,32 +262,44 @@ export function createMiniatureLayer(options) {
 					allocate(gl, width, height);
 				} catch (error) {
 					state.stats.failures++;
-					opts.lensEnabled = () => false;
-					console.warn("atlas miniature lens disabled:", String(error));
+					if (state.stats.failures <= 3) console.warn("atlas miniature lens attempt failed:", String(error), width, height);
+					// A first attempt can land on a resizing canvas or a restoring context. Retry a
+					// few frames, then stop trying so a broken driver does not warn forever.
+					if (state.stats.failures > 5) opts.lensEnabled = () => false;
 				}
 			}
-			if (strength > 0.002 && state.aFbo) {
+			if (strength > 0.002 && state.aFbo && state.srcFbo) {
 				const canvas = map.getCanvas();
 				const c = map.project(map.getCenter());
 				const focus = 1 - c.y / Math.max(1, canvas.clientHeight);
 				state.stats.focus = +focus.toFixed(3);
+				// The frame so far, into srcTex through a blit. The texture is not bound to a
+				// sampler while the default framebuffer is the read source, which some drivers
+				// (SwiftShader) reject as a feedback loop at the next draw.
+				gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+				gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, state.srcFbo);
+				gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
 				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-				gl.activeTexture(gl.TEXTURE0);
-				gl.bindTexture(gl.TEXTURE_2D, state.srcTex);
-				gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
 				state.stats.copies++;
 				gl.disable(gl.BLEND);
 				gl.uniform1i(L.u_src, 0);
 				gl.uniform1i(L.u_blur, 1);
 				gl.uniform1f(L.u_spread, g.spread);
-				// Horizontal: full -> half.
+				// Horizontal: full -> half. Unit 1 must be empty: the program's other sampler is
+				// active even in this branch, and a texture attached to the draw framebuffer that
+				// is still bound there is a feedback loop (SwiftShader loses the context on it).
+				gl.activeTexture(gl.TEXTURE1);
+				gl.bindTexture(gl.TEXTURE_2D, null);
+				gl.activeTexture(gl.TEXTURE0);
+				gl.bindTexture(gl.TEXTURE_2D, state.srcTex);
 				gl.bindFramebuffer(gl.FRAMEBUFFER, state.aFbo);
 				gl.viewport(0, 0, state.hw, state.hh);
 				// Taps are spaced in half-res texels on both axes so the kernel is round.
 				gl.uniform1i(L.u_mode, 0);
 				gl.uniform2f(L.u_texel, 1 / state.hw, 1 / state.hh);
 				gl.drawArrays(gl.TRIANGLES, 0, 6);
-				// Vertical: half -> half.
+				// Vertical: half -> half. bTex is the draw target here, so unit 0 takes aTex and
+				// unit 1 stays empty.
 				gl.bindFramebuffer(gl.FRAMEBUFFER, state.bFbo);
 				gl.bindTexture(gl.TEXTURE_2D, state.aTex);
 				gl.uniform1i(L.u_mode, 1);
@@ -302,6 +342,12 @@ export function createMiniatureLayer(options) {
 			}
 			state.stats.frames++;
 
+			// Restore the contract MapLibre's later layers expect. The grade path changes the
+			// blend function (a constant-colour multiply) and the painter caches state, so put
+			// the default back rather than trusting a later layer to notice.
+			gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+			gl.blendEquation(gl.FUNC_ADD);
+			gl.blendColor(0, 0, 0, 0);
 			gl.disable(gl.BLEND);
 			gl.enable(gl.DEPTH_TEST);
 			gl.depthMask(true);
@@ -317,7 +363,7 @@ export function createMiniatureLayer(options) {
 		},
 		onRemove(map, gl) {
 			for (const t of [state.srcTex, state.aTex, state.bTex]) if (t) gl.deleteTexture(t);
-			for (const f of [state.aFbo, state.bFbo]) if (f) gl.deleteFramebuffer(f);
+			for (const f of [state.srcFbo, state.aFbo, state.bFbo]) if (f) gl.deleteFramebuffer(f);
 			if (state.quad) gl.deleteBuffer(state.quad);
 			if (state.program) gl.deleteProgram(state.program);
 		},

@@ -1,0 +1,280 @@
+{
+ "base": "http://127.0.0.1:4354",
+ "when": "2026-12-12T20:55:00-05:00",
+ "note": "before rows are ?miniature=off; coast/close-day are byte-identical to a fresh off capture (RMSE 0).",
+ "shots": [
+  {
+   "file": "after/close-12-30.jpg",
+   "mode": "on",
+   "time": "12:30",
+   "requested": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "actual": {
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68,
+    "center": [
+     -87.4619,
+     20.1986
+    ]
+   },
+   "lens": {
+    "strength": 1,
+    "blurPx": 17.4,
+    "focus": 0.47,
+    "rack": 1,
+    "frames": 162,
+    "lensFrames": 161
+   },
+   "driver": {
+    "running": true,
+    "paused": null,
+    "ticks": 153,
+    "requests": 153,
+    "time": 9.05,
+    "fps": 30
+   },
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "after/close-21-00.jpg",
+   "mode": "on",
+   "time": "21:00",
+   "requested": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "actual": {
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68,
+    "center": [
+     -87.4619,
+     20.1986
+    ]
+   },
+   "lens": {
+    "strength": 1,
+    "blurPx": 17.4,
+    "focus": 0.47,
+    "rack": 1,
+    "frames": 101,
+    "lensFrames": 100
+   },
+   "driver": {
+    "running": true,
+    "paused": null,
+    "ticks": 105,
+    "requests": 105,
+    "time": 7.33,
+    "fps": 30
+   },
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "after/coast-12-30.jpg",
+   "mode": "on",
+   "time": "12:30",
+   "requested": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "actual": {
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100,
+    "center": [
+     -87.443,
+     20.185
+    ]
+   },
+   "lens": {
+    "strength": 1,
+    "blurPx": 17.4,
+    "focus": 0.47,
+    "rack": 1,
+    "frames": 120,
+    "lensFrames": 119
+   },
+   "driver": {
+    "running": false,
+    "paused": "idle",
+    "ticks": 100,
+    "requests": 100,
+    "time": 4.35,
+    "fps": 30
+   },
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "after/phone-close-12-30.jpg",
+   "mode": "on",
+   "time": "12:30",
+   "requested": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "actual": {
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68,
+    "center": [
+     -87.4619,
+     20.1986
+    ]
+   },
+   "lens": {
+    "strength": 1,
+    "blurPx": 17.4,
+    "focus": 0.46,
+    "rack": 1,
+    "frames": 214,
+    "lensFrames": 213
+   },
+   "driver": {
+    "running": true,
+    "paused": null,
+    "ticks": 213,
+    "requests": 213,
+    "time": 18.23,
+    "fps": 30
+   },
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "before/close-12-30.jpg",
+   "mode": "off",
+   "time": "12:30",
+   "requested": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "actual": {
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68,
+    "center": [
+     -87.4619,
+     20.1986
+    ]
+   },
+   "lens": null,
+   "driver": null,
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "before/close-21-00.jpg",
+   "mode": "off",
+   "time": "21:00",
+   "requested": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "actual": {
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68,
+    "center": [
+     -87.4619,
+     20.1986
+    ]
+   },
+   "lens": null,
+   "driver": null,
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "before/coast-12-30.jpg",
+   "mode": "off",
+   "time": "12:30",
+   "requested": {
+    "center": [
+     -87.443,
+     20.185
+    ],
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100
+   },
+   "actual": {
+    "zoom": 13.2,
+    "pitch": 60,
+    "bearing": 100,
+    "center": [
+     -87.443,
+     20.185
+    ]
+   },
+   "lens": null,
+   "driver": null,
+   "contextLost": 0,
+   "poseHeld": true
+  },
+  {
+   "file": "before/phone-close-12-30.jpg",
+   "mode": "off",
+   "time": "12:30",
+   "requested": {
+    "center": [
+     -87.4619,
+     20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+   },
+   "actual": {
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68,
+    "center": [
+     -87.4619,
+     20.1986
+    ]
+   },
+   "lens": null,
+   "driver": null,
+   "contextLost": 0,
+   "poseHeld": true
+  }
+ ],
+ "errors": []
+}

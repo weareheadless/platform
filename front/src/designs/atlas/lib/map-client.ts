@@ -2357,7 +2357,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					try {
 						miniatureLayer = createMiniatureLayer({
 							reduced,
-							lensEnabled: () => !travelling && (window as any).__atlasMap?.descending !== true,
+							// The miniature starts where the model does: the region overview (z9) is the
+							// entry still, not a model; the area and town views (z12+) take the look.
+							lensEnabled: () => !travelling && (window as any).__atlasMap?.descending !== true && map.getZoom() >= 12,
 						});
 						map.addLayer(miniatureLayer, "places");
 						if (map.getLayer("road-names")) map.moveLayer("road-names", "places");
@@ -2522,7 +2524,11 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				stats: () => ({
 					layer: miniatureLayer ? miniatureLayer.getStats() : null,
 					driver: ambient ? ambient.stats() : null,
-					ao: Boolean(map.getLayer("buildings-ao")),
+					// A lost context tears the map down; a harness must still be able to read
+					// the stats object instead of throwing.
+					ao: (() => {
+						try { return Boolean(map.getLayer("buildings-ao")); } catch { return false; }
+					})(),
 				}),
 			},
 			// The enhancement switch as it is actually in force, for a capture harness: what the

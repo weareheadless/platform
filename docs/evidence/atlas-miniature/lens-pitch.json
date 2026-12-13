@@ -1,0 +1,13 @@
+{
+ "module": "front/src/designs/atlas/lib/miniature-layer.mjs",
+ "function": "lensForPitch(pitch)",
+ "note": "Pure function; value is the pitch factor before rack and clock. At and below 30 deg the blur is exactly 0.",
+ "values": {
+  "20": 0,
+  "30": 0,
+  "45": 0.5,
+  "60": 1,
+  "70": 1,
+  "29.9": 0
+ }
+}

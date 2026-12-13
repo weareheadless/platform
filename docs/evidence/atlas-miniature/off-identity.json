@@ -1,0 +1,37 @@
+{
+ "base": "git 217c284 (pre-miniature) on http://127.0.0.1:4353; the query ?miniature=off is a no-op there",
+ "current": "this worktree on http://127.0.0.1:4354 with ?miniature=off",
+ "when": "2026-12-12",
+ "harness": "scripts/capture-atlas-miniature-off.mjs (headed Chromium, xvfb, SwiftShader, --disable-gpu-watchdog), then scripts/pixel-diff.mjs",
+ "note": "The 217c284 manifest named the retired map set 05cecf2c4f1a, which the dev plugin no longer serves; the base worktree was pointed at the current set 14cb526d9801 for the run. The two manifests list the same sha256 for every shared asset (all PMTiles, roofmesh.bin, glyphs, sprites and the two bundles); the current set only adds shadows.bin/index.json, which the 217c284 runtime does not use.",
+ "result": "0 differing pixels of 1,199,520 in each of the three poses; max channel difference 0.",
+ "pairs": [
+  {
+   "file": "close.png",
+   "pixels": 1199520,
+   "masked": 0,
+   "differing": 0,
+   "pct": 0,
+   "max": 0,
+   "diff": "/home/admin/.cache/opencode-tmp/opencode/off-diff/close.png"
+  },
+  {
+   "file": "coast.png",
+   "pixels": 1199520,
+   "masked": 0,
+   "differing": 0,
+   "pct": 0,
+   "max": 0,
+   "diff": "/home/admin/.cache/opencode-tmp/opencode/off-diff/coast.png"
+  },
+  {
+   "file": "night.png",
+   "pixels": 1199520,
+   "masked": 0,
+   "differing": 0,
+   "pct": 0,
+   "max": 0,
+   "diff": "/home/admin/.cache/opencode-tmp/opencode/off-diff/night.png"
+  }
+ ]
+}
