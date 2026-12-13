@@ -4,8 +4,8 @@
   "type": "module",
   "description": "The owner's public site. Built once per front version; see packages/sites/src/release.ts.",
   "scripts": {
-    "link-deps": "sh scripts/link-deps.sh",
-    "build": "astro build"
+    "build": "astro build",
+    "check:standalone": "node scripts/check-standalone.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "14.4.10",
@@ -21,5 +21,8 @@
   },
   "devDependencies": {
     "lightningcss": "1.33.0"
+  },
+  "overrides": {
+    "@types/node": "^24.0.0"
   }
 }

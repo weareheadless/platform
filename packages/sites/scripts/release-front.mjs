@@ -27,6 +27,14 @@ const store = bucket(account());
 
 const modules = readModules(join(dist, "server"), "front/");
 if (!modules["front/entry.mjs"]) throw new Error("front/dist has no entry.mjs: build front/ first");
+
+// A built front answers content from the engine the composed Worker attaches. A development
+// content reader would answer from a snapshot instead, and one marker in a stored front would
+// hand review data to every visitor of every site built on it. Refuse before anything is stored.
+const DEVELOPMENT_ONLY = ["WH_DEV_FIXTURE_MARKER", "virtual:wh-review-content"];
+const leaked = Object.entries(modules).flatMap(([name, source]) => DEVELOPMENT_ONLY.filter((needle) => source.includes(needle)).map((needle) => `${name}: ${needle}`));
+if (leaked.length > 0) throw new Error(`front/dist contains a development content reader (${leaked.slice(0, 5).join(", ")}): build front/ in a production environment, without WH_REVIEW_SNAPSHOT`);
+
 const assets = await readAssets(join(dist, "client"), "/_front/");
 const version = await frontFingerprint(modules, withoutFiles(assets));
 

@@ -4,6 +4,7 @@ import { defineConfig, fontProviders } from "astro/config";
 import { Features } from "lightningcss";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import devContent from "./src/kit/dev-content.ts";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 
@@ -51,6 +52,9 @@ export default defineConfig({
 		ssr: { optimizeDeps: { include: ["astro-iconset/components"] } },
 	},
 	integrations: [
+		// Development only: answers the content contract from the workspace's review snapshot
+		// (WH_REVIEW_SNAPSHOT). A no-op unless `astro dev`, so no build contains a reader.
+		devContent(),
 		icon({
 			// Only ship the Phosphor icons actually referenced in templates,
 			// not the full @iconify-json/ph set (which adds megabytes to the

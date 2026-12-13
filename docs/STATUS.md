@@ -330,7 +330,8 @@ GSAP + Lenis), `pack.json` (starter pages, menus, theme, entries; built by `make
   `components/`, `designs/`, `kit/` (the front's `emdash`, `emdash/ui`, `emdash/page`: data over
   the contract via `engine.ts` / `siteOnce`, EmDash 1.7.0's Portable Text renderers in `kit/pt`,
   `Head.astro` = EmDash's SEO head, `Image.astro` + `media.ts` incl. the engine's `/_image` for the
-  site's own photos). `front/scripts/link-deps.sh` links `site/node_modules` (shared install).
+  site's own photos). `front/` installs its own dependencies: `npm ci` in `front/` from its
+  committed `package-lock.json`; it no longer borrows `site/node_modules`.
 - **Composition** `compose/main.mjs` (routes engine paths, stamps `x-wh-engine`/`x-wh-front`).
 - **Provisioning** `packages/sites/`: `src/release.ts` (`openRelease(store, engine?, front?)`,
   `frontFingerprint`, `currentVersions`), `src/provision.ts` (`uploadSiteScript` with
@@ -360,7 +361,7 @@ PLATFORM_SIGNING_KEY_FILE=/home/admin/.platform-site-signing-key.json node packa
 #   read every FAILED line; a site right after upload may answer with the old version for ~20 s
 
 # Front change (designs, layout, rendering): a new front version; no site changes by itself
-cd front && sh scripts/link-deps.sh && npx astro build && cd ..
+cd front && npm ci && npx astro build && npm run check:standalone && cd ..
 node packages/sites/scripts/release-front.mjs            # promotes it for NEW sites; --no-promote
 update-sites.mjs --set-front <front|current> <siteId ...>  # the owner's choice / disposable sites only
 
