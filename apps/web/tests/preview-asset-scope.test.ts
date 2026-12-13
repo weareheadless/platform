@@ -58,6 +58,7 @@ async function changeSiteMismatch(ownSite: "site-a" | "site-b") {
     url: "https://github.com/owner/site/pull/8",
     pull_request: true,
     files: [{ path: "src/Header.astro", find: "<span>a</span>", replace: "<span>b</span>" }],
+    preview: null,
     author: null,
   });
 }
