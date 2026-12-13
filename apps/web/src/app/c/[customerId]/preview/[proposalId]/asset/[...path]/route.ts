@@ -2,7 +2,7 @@ import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
 import { assetPrefix, assetType, bounded, proxied, rewriteModule, rewriteStylesheet } from "@/lib/preview-assets";
 import { readSiteAgent } from "@/lib/site-agent-api";
-import { readSite } from "@/lib/sites";
+import { readSiteById } from "@/lib/sites";
 
 /**
  * The site's own files, through our origin, so the preview is the site and not a facsimile.
@@ -35,9 +35,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const database = await db();
   const change = await readChange(database, proposalId);
   if (!change || change.customerId !== customerId) return new Response("Not found", { status: 404 });
-  const site = await readSite(database, customerId);
-  if (!site) return new Response("Not found", { status: 404 });
+  const site = await readSiteById(database, change.siteId);
+  if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
 
+  /* Assets are revision files, independent of the content digest. Preserve query parameters only
+     so existing asset URLs keep working; `c` never selects or rewrites an asset. */
   const asked = new URL(request.url).search;
   const prefix = assetPrefix(new URL(request.url).origin, customerId, proposalId);
 

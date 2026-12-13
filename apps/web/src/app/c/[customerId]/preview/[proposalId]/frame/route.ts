@@ -227,7 +227,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     // lane below never asks the workspace for anything). A change with no revision identity has no
     // content to freeze and is never asked about. `c` is the digest the caller has for this
     // revision — public, since it names bytes the review already renders, and never a credential.
-    const expected = new URL(request.url).searchParams.get("c");
+    const suppliedDigest = new URL(request.url).searchParams.get("c");
+    // `c` comes from the browser; its only legitimate effect is which frozen content this draw is
+    // about. Ignore malformed values rather than letting them force rewrites or affect cache keys.
+    const expected = suppliedDigest && /^[0-9a-f]{64}$/.test(suppliedDigest) ? suppliedDigest : null;
     const content = await ensureContentForDraw(database, site, change.revision, expected);
     const served = await fromRevision({
       database,

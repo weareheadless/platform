@@ -69,6 +69,22 @@ describe("the proposal page", () => {
     expect(html).toContain('sandbox="allow-scripts"');
   });
 
+  it("refuses a change whose site belongs to another customer", async () => {
+    const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
+    const { database, sqlite } = testDatabase();
+    seedTenant(sqlite, "tenant-a");
+    sqlite.prepare("INSERT INTO customers (id, name) VALUES ('tenant-b', 'Tenant B')").run();
+    sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-b', 'tenant-b', 'https://other.example', 'ready')").run();
+    state.database = database;
+    const { createProposal } = await import("@/lib/code-proposals");
+    const created = await createProposal(database, { ...base, site_id: "site-b", preview: null });
+    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+    await expect(PreviewPage({
+      params: Promise.resolve({ customerId: "tenant-a", proposalId: created.id }),
+      searchParams: Promise.resolve({}),
+    })).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  });
+
   it("shows the change itself and one way out to the pull request", async () => {
     const html = await render({ ...base, preview: null });
     expect(html).toContain("src/components/Header.astro");

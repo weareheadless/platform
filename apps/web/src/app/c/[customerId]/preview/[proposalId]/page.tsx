@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { frozenReviewDigest } from "@/lib/review-content";
-import { readSite } from "@/lib/sites";
+import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
 import { approvePendingAction, discardPendingAction, releaseProposalAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
@@ -39,8 +39,8 @@ export default async function PreviewPage({
   const database = await db();
   const change = await readChange(database, proposalId);
   if (!change || change.customerId !== customerId) notFound();
-  const site = await readSite(database, customerId);
-  if (!site) notFound();
+  const site = await readSiteById(database, change.siteId);
+  if (!site || site.customer_id !== customerId) notFound();
 
   const { path: askedPath, refused } = await searchParams;
   const asked = askedPath ?? "/";

@@ -319,6 +319,19 @@ describe("the content of the revision the frame draws", () => {
     );
   });
 
+  it("ignores malformed browser digests and only freezes when content is missing", async () => {
+    const proposal = await change({ revision: revision as unknown as undefined });
+    state.reviewContent = "present";
+    const first = await frame(proposal.id, "&c=junk");
+    expect(first.status).toBe(200);
+    expect(state.frozen).toEqual([]);
+
+    state.reviewContent = "missing";
+    await frame(proposal.id, "&c=junk");
+    expect(state.frozen).toHaveLength(1);
+    expect(state.frozen[0]?.digest).toBe("c".repeat(64));
+  });
+
   it("refuses to draw a change whose site is not this customer's", async () => {
     // A customer row for the other owner, so the foreign site is a real site and not a missing one.
     await state.database.prepare("INSERT INTO customers (id, name) VALUES (?, ?)").bind("tenant-b", "Tenant B").run();
