@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
 import { readReviewContent, readSiteAgent } from "@/lib/site-agent-api";
 import { ensureReviewContent } from "@/lib/review-content";
+import { splitRoute } from "@/lib/preview-route";
 import { readSiteById, type SiteRow } from "@/lib/sites";
 import { APPROXIMATION_LABEL, type PreviewRevision } from "@/lib/preview-revision";
 
@@ -96,6 +97,7 @@ async function fromRevision(input: {
   customerId: string;
   proposalId: string;
   identity: string;
+  /** Already an encoded path: `/about%2Fteam` is one segment, `/about/team` is two. */
   route: string;
   query: string;
   origin: string;
@@ -104,6 +106,9 @@ async function fromRevision(input: {
 }): Promise<Response | null> {
   const agent = await readSiteAgent(input.database, input.site.id).catch(() => null);
   if (!agent) return null;
+  /* `route` is an encoded path already, so it goes into this URL's path exactly as it stands.
+     Parsing it as a decoded path first — or encoding it again — is what asks the runtime for a page
+     the site does not serve. */
   const target = `${agent.baseUrl}/preview/${encodeURIComponent(input.identity)}${input.route}${input.query ? `?${input.query}` : ""}`;
   let answer: Response;
   try {
@@ -197,6 +202,22 @@ async function ensureContentForDraw(
   }
 }
 
+/**
+ * One query value exactly as it was sent, without being decoded.
+ *
+ * `URLSearchParams` decodes `%2F` to `/`, which turns the one segment a route has into two before
+ * anyone has read it: `/about%2Fteam` becomes `/about/team` and the runtime is asked for a page the
+ * site does not serve. The frame's `path` is an encoded path (see lib/preview-route.ts), so it is
+ * read off the raw query string here and handed on as encoded text.
+ */
+function rawQueryValue(search: string, name: string): string | null {
+  for (const pair of search.replace(/^\?/, "").split("&")) {
+    const at = pair.indexOf("=");
+    if ((at < 0 ? pair : pair.slice(0, at)) === name) return at < 0 ? "" : pair.slice(at + 1);
+  }
+  return null;
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
   const { customerId, proposalId } = await params;
   /* No session: a sandboxed frame sends no cookies. The URL's signature is what says this change
@@ -217,10 +238,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
 
-  const asked = new URL(request.url).searchParams.get("path") ?? "/";
-  const split = asked.split("?");
-  const route = (split[0] ?? "/").startsWith("/") && !(split[0] ?? "").startsWith("//") ? (split[0] ?? "/") : "/";
-  const query = split.slice(1).join("?");
+  /* The route the window is showing, as encoded text: the query value carries an encoded path, so
+     `%2F` is one segment's slash and survives into the runtime's URL, and `/about/team` stays the
+     two segments it is. See lib/preview-route.ts for the form and why it is canonical. */
+  const { route, query } = splitRoute(rawQueryValue(new URL(request.url).search, "path"));
 
   if (change.revision?.identity) {
     // The content first, in the one branch every draw of this review goes through (the live-site

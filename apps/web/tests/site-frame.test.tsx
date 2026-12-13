@@ -34,7 +34,7 @@ describe("the site frame", () => {
     const html = renderToStaticMarkup(<SiteFrame {...live} preview={change} />);
     expect(html).toContain("Preview · change not live");
     expect(html).toContain("address-flag");
-    expect(html).toContain('src="/c/tenant-a/preview/p1/frame?path=%2F"');
+    expect(html).toContain('src="/c/tenant-a/preview/p1/frame?path=/"');
     // No switch that would turn the design window into the live site.
     expect(html).not.toContain(">Live<");
   });
@@ -63,7 +63,7 @@ describe("the site frame", () => {
     expect(overChange).toContain('data-state="working"');
     expect(overChange).toContain("Updating");
     expect(overChange).not.toContain("Preview · change not live");
-    expect(overChange).toContain('src="/c/tenant-a/preview/p1/frame?path=%2F"');
+    expect(overChange).toContain('src="/c/tenant-a/preview/p1/frame?path=/"');
 
     // A first build, with no change to show, sweeps over the live site.
     const overLive = renderToStaticMarkup(<SiteFrame {...live} working />);

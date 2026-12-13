@@ -246,11 +246,59 @@ describe("the frame draws the prepared revision", () => {
 
   it("keeps the window still for one revision: the same URL and route are asked for again", async () => {
     const proposal = await change({ revision: revision as unknown as undefined });
-    await frame(proposal.id, "&path=%2Fhomes");
-    await frame(proposal.id, "&path=%2Fhomes");
+    await frame(proposal.id, "&path=/homes");
+    await frame(proposal.id, "&path=/homes");
     expect(state.calls.filter((url) => url.includes("/preview/"))).toEqual([
       `https://workspace.test/v1/workspace/preview/${IDENTITY}/homes`,
       `https://workspace.test/v1/workspace/preview/${IDENTITY}/homes`,
+    ]);
+  });
+});
+
+/**
+ * The route the frame hands the runtime.
+ *
+ * The site serves one page at `/about%2Fteam`: a slug with a slash in it, which is one segment of
+ * the path. The `path` query value carries an encoded path — see lib/preview-route.ts — so the
+ * frame must put `%2F` into the runtime's URL as it stands. Decoding it first is what turned that
+ * page into `/about/team` and made a real page 404 in a review.
+ */
+describe("the route the frame hands the runtime", () => {
+  const asked = () => state.calls.filter((url) => url.includes("/preview/"));
+
+  it("forwards an encoded route as one encoded segment, not as two the runtime has to guess", async () => {
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    await frame(proposal.id, "&path=/about%2Fteam");
+
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/about%2Fteam`]);
+    // Not the decoded path: the runtime would be asked for a page the site does not serve.
+    expect(asked()).not.toContain(`https://workspace.test/v1/workspace/preview/${IDENTITY}/about/team`);
+  });
+
+  it("still forwards a plain route as the path it is", async () => {
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    await frame(proposal.id, "&path=/about/team");
+
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/about/team`]);
+  });
+
+  it("never lets a route climb out of the revision's own prefix", async () => {
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    await frame(proposal.id, "&path=/../../elsewhere");
+
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/%2E%2E/%2E%2E/elsewhere`]);
+  });
+
+  it("asks the live site for the encoded route too", async () => {
+    const proposal = await change({ preview: { css: ".brand__name { letter-spacing: 2px !important; }" } });
+
+    await frame(proposal.id, "&path=/about%2Fteam");
+
+    expect(state.calls.filter((url) => url.startsWith("https://www.example.com")).map((url) => new URL(url).pathname)).toEqual([
+      "/about%2Fteam",
     ]);
   });
 });

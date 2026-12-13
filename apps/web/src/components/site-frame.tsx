@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/icon";
+import { encodeRoute } from "@/lib/preview-route";
 
 /**
  * The owner's site at the centre of the screen — always as a preview, never as the live thing.
@@ -80,10 +81,12 @@ export function SiteFrame({
   const host = url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
 
   /* The change keeps the page the owner was last looking at, so opening it does not throw them
-     back to the home page. */
+     back to the home page. The route the frame reported crosses as an encoded path, the same form
+     the page and the frame route use, so a slash inside one segment stays `%2F` and is never
+     double-encoded by a second pass. See lib/preview-route.ts. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
-      ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeURIComponent(at)}`
+      ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRoute(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A

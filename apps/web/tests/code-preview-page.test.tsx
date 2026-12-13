@@ -19,6 +19,8 @@ const LIVE = `<!doctype html><html><head><link rel="stylesheet" href="/_astro/si
 <body><header><span class="brand__tag-part">Susi MacDonald</span></header></body></html>`;
 
 beforeEach(() => {
+  // The frame's own capability is signed with the session secret; the iframe URL carries it.
+  process.env.SESSION_SECRET = "test-secret";
   vi.stubGlobal("fetch", async () => new Response(LIVE, { status: 200 }));
 });
 
@@ -26,7 +28,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render(proposal: Parameters<typeof import("@/lib/code-proposals").createProposal>[1]) {
+async function render(
+  proposal: Parameters<typeof import("@/lib/code-proposals").createProposal>[1],
+  searchParams: Record<string, string> = {},
+) {
   const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
@@ -39,7 +44,7 @@ async function render(proposal: Parameters<typeof import("@/lib/code-proposals")
   const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
   const element = await PreviewPage({
     params: Promise.resolve({ customerId: "tenant-a", proposalId: created.id }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(searchParams),
   });
   return renderToStaticMarkup(element);
 }
@@ -141,5 +146,34 @@ describe("the proposal page", () => {
     vi.stubGlobal("fetch", async () => new Response("down", { status: 503 }));
     const html = await render({ ...base, preview: { html: [{ find: "<span>Susi MacDonald</span>", replace: "x" }] } });
     expect(html).toContain("could not be reached");
+  });
+
+  /**
+   * The frame's route, in the form the frame reads it.
+   *
+   * A page whose slug holds a slash is served by the site at `/about%2Fteam` — one segment, not two.
+   * The iframe URL carries the route as an encoded path (lib/preview-route.ts), so the browser asks
+   * for that one page and the frame hands the runtime the same bytes; encoding it again would ask
+   * for `%252F`, which is a different page again.
+   */
+  it("hands the frame the route as encoded text, so an encoded slash stays one segment", async () => {
+    /* The workspace's own shape of a revision, as the frame's document is prepared from it. */
+    const revision = {
+      identity: "rev-1a2b3c4d5e6f7a8b",
+      state: "prepared",
+      base_commit: "db6e9511475f4061130c57ca453a1ae959652e14",
+      manifest: [],
+      manifest_total: 0,
+    } as unknown as import("@/lib/preview-revision").PreviewRevision;
+
+    const encoded = await render({ ...base, preview: null, revision }, { path: "/about%2Fteam" });
+    expect(encoded).toContain("path=/about%2Fteam");
+    // Encoded once, not twice.
+    expect(encoded).not.toContain("%252F");
+
+    // A route that really is two segments crosses as itself, with its slashes as separators.
+    const plain = await render({ ...base, preview: null, revision }, { path: "/about/team" });
+    expect(plain).toContain("path=/about/team");
+    expect(plain).not.toContain("%2Fabout");
   });
 });

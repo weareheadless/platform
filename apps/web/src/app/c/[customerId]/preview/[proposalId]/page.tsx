@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
+import { encodeRoute } from "@/lib/preview-route";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { frozenReviewDigest } from "@/lib/review-content";
@@ -43,6 +44,9 @@ export default async function PreviewPage({
   if (!site || site.customer_id !== customerId) notFound();
 
   const { path: askedPath, refused } = await searchParams;
+  /* The frame's `path` carries an encoded path (lib/preview-route.ts): `/about%2Fteam` is one
+     segment, `/about/team` is two. This page is handed the value already read out of the query, so
+     it puts it back in the same form rather than encoding a decoded path a second time. */
   const asked = askedPath ?? "/";
   const path = asked.startsWith("/") && !asked.startsWith("//") ? asked : "/";
 
@@ -105,7 +109,7 @@ export default async function PreviewPage({
   const revisionUrl = revision?.identity
     ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
         await frameToken(customerId, change.id),
-      )}${contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""}&path=${encodeURIComponent(path)}`
+      )}${contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""}&path=${encodeRoute(path)}`
     : null;
   const revisionNote = stateNote(revision);
   /* The revision in the words a person says: the identity is sixteen hex characters, and the

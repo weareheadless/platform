@@ -874,7 +874,8 @@ async function shotsOfFrame(site: SiteRow, proposalId: string, identity: string)
   const origin = await appOrigin();
   if (!origin) return [];
   const token = await frameToken(site.customer_id, proposalId);
-  const url = `${origin}/c/${encodeURIComponent(site.customer_id)}/preview/${encodeURIComponent(proposalId)}/frame?k=${encodeURIComponent(token)}&path=%2F`;
+  /* The root page as the frame reads routes: an encoded path, so it is a `/` and not `%2F`. */
+  const url = `${origin}/c/${encodeURIComponent(site.customer_id)}/preview/${encodeURIComponent(proposalId)}/frame?k=${encodeURIComponent(token)}&path=/`;
   const shots = await shootPreview(url, null, []);
   return shots.map((shot) => ({
     ...shot,
