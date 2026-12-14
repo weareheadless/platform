@@ -20,12 +20,10 @@ what it **lands on** (live site, draft, held row, source repository, deploy disp
 none), the **gate** in front of it, and the **test** that proves that gate, by name, from
 `apps/web/tests/`.
 
-Two corrections to `docs/ONE-WEBSITE-WORKSPACE.md`, which is left untouched as
-instructed: its "Found, not fixed — menus write live" is closed by
-`holdMenuWrite` (`webmaster.ts:839`, held at `1109`, proven by `menu-hold.test.ts`), and
-its "Found, not fixed — Wix approvals skip unknown checks" is closed by the
-`if (!call.expect) throw` loop at `site-pending.ts:488-494`, proven by
-`wix-approval-preflight.test.ts`.
+Two partial fixes: `holdMenuWrite` holds ordinary menu writes (`menu-hold.test.ts`),
+but `webmaster.ts:1520` selects the draft hold instead of recording `turn.holds`
+when both exist. Wix rejects absent expectations (`wix-approval-preflight.test.ts`),
+but does not establish completeness (entry 17).
 
 ## Summary
 
@@ -259,7 +257,8 @@ A chat turn on a site that has a workspace does not go through this section at a
   landing in `site_writes` (`site-connector.ts:274-282`).
 - **Lands on** — live site.
 - **Gate** — connection present (`482`), every call has an `expect` block (`488-494`),
-  each field re-read and compared (`495-514`), whole batch checked before any write.
+  supplied fields compared before writes (`495-514`). Non-create calls without
+  an id skip the read; `{}` passes the presence check and compares no fields.
 - **Test** — `wix-approval-preflight.test.ts`: "refuses the whole batch when the site has
   no connection", "refuses the whole batch when any call has no expect block", "refuses
   the whole batch when a current value cannot be read", "applies a value that is
@@ -615,7 +614,7 @@ goes" is the intended behaviour there (`webmaster.ts:1462-1465`).
 
 ## Gaps found, not fixed
 
-### G1. Writes that are live with no gate
+### G1. Live writes outside the current-review check
 1. `setIndexable` after a first build (`webmaster.ts:2428` → `sites.ts:240-242`): a live
    settings change made by code, not shown to the owner as a change and not reversible
    from Saved versions as a settings change.
@@ -623,7 +622,8 @@ goes" is the intended behaviour there (`webmaster.ts:1462-1465`).
    `onHold` being absent. `hold=false` is not provider-gated: if a Wix-provider site ever
    reaches `buildFirstVersion` (`webmaster.ts:2436`) — a brief is all it takes
    (`site-jobs.ts:236`) — its CMS is written live, unreviewed.
-3. `publishAllAction` (`site-actions.ts:91-101`) publishes every entry id in one message's
+3. `publishAction` and `publishAllAction` use `siteAction` for account and site
+   access. The bulk action (`site-actions.ts:91-101`) publishes every entry id in one site-scoped message's
    `cards_json` with no `isCurrentReview` and no per-entry stale check; it relies on the
    card list having been built correctly.
 4. `POST /api/ops/rebuild` (`api/ops/rebuild/route.ts:42`) re-runs the first build — a
