@@ -290,14 +290,22 @@ const day = !(only.has("01") || only.has("04")) ? null : await step("01+04 close
 		await shot(page, path.join(work, "motion-a.png"));
 		await page.waitForTimeout(400);
 		await shot(page, path.join(work, "motion-b.png"));
-		const other = await context.newPage();
-		await other.goto("about:blank");
-		await other.bringToFront();
+		// This box's headed Chromium never reports a background tab as hidden under Xvfb, so
+		// the driver is measured against the visibility API it actually reads, as the R1 cost
+		// harness did: override hidden/visibilityState, send the event, and restore after.
+		await page.evaluate(() => {
+			Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+			Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
 		await page.waitForTimeout(1000);
 		motion.hidden_state = await page.evaluate(() => document.visibilityState);
 		motion.hidden_renders_per_s = await renderRate(page, 5);
-		await page.bringToFront();
-		await other.close();
+		await page.evaluate(() => {
+			delete document.hidden;
+			delete document.visibilityState;
+			document.dispatchEvent(new Event("visibilitychange"));
+		});
 		await settle(page, 1500);
 	}
 	// 04: the listing nearest the reference's hero (screen 0.49, 0.63 at the close pose).

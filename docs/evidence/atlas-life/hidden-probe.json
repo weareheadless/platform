@@ -1,0 +1,57 @@
+{
+ "base": "http://127.0.0.1:4348",
+ "pose": {
+  "center": [
+   -87.4619,
+   20.1986
+  ],
+  "zoom": 16.3,
+  "pitch": 70,
+  "bearing": 100.68
+ },
+ "visible": {
+  "rendersPerSecond": 0.6,
+  "driver": {
+   "running": true,
+   "paused": null,
+   "ticks": 325,
+   "requests": 325,
+   "time": 24.73,
+   "fps": 30
+  },
+  "visibleDriver": {
+   "running": true,
+   "paused": null,
+   "ticks": 318,
+   "requests": 318,
+   "time": 24.17,
+   "fps": 30
+  }
+ },
+ "hidden": {
+  "visibilityState": "hidden",
+  "rendersPerSecond": 0,
+  "driver": {
+   "running": false,
+   "paused": "hidden",
+   "ticks": 325,
+   "requests": 325,
+   "time": 24.73,
+   "fps": 30
+  }
+ },
+ "restored": {
+  "visibilityState": "visible",
+  "rendersPerSecond": 0.67,
+  "driver": {
+   "running": true,
+   "paused": null,
+   "ticks": 330,
+   "requests": 330,
+   "time": 25.08,
+   "fps": 30
+  }
+ },
+ "when": "2026-12-14T04:04:00.140Z"
+}
+EXIT:0

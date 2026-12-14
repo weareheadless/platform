@@ -245,6 +245,7 @@ uniform float u_pxPerUnit;  // world px per z14 tile unit
 uniform float u_pxPerMetre; // world px per ground metre at the base tile's latitude
 uniform float u_fade;
 uniform float u_scale;
+uniform float u_time;       // ambient seconds (0 when the miniature is off: today's still frame)
 
 out vec3 v_normal;
 out float v_part;
@@ -295,6 +296,18 @@ void main() {
     n = normalize(vec3(nxy, a_normal.z));
     v_local = clamp((a_pos.z - CROWN_BOTTOM) / CROWN_HEIGHT, 0.0, 1.0);
   }
+
+  // R8 sway: the canopy breathes, the ground does not. The gust field is a slow wave over the
+  // world (two waves, one broad and one leaf-scale) so a stand moves as patches, not as one
+  // object; the crown top carries ~2.2 m, the base a sixth of it, and the trunk follows at the
+  // top so no crown detaches from its stem. The contact quad stays put. u_time is the ambient
+  // driver's clock and is 0 with ?miniature=off, so that build is still.
+  vec2 worldM = a_delta * (u_pxPerUnit / u_pxPerMetre) + p.xy;
+  float gust = sin(u_time * 0.55 + worldM.x * 0.011 + worldM.y * 0.006);
+  float rustle = sin(u_time * 1.9 + worldM.x * 0.05 - worldM.y * 0.03 + v_seed * 6.2831853);
+  float wind = 0.62 * gust + 0.38 * rustle;
+  float lift = a_part > 1.5 ? 0.0 : (a_part > 0.5 ? 0.15 * v_local : 0.15 + 0.85 * v_local);
+  p.x += wind * 2.2 * clamp(h / 15.0, 0.55, 1.35) * lift;
 
   p *= u_scale;
   v_normal = normalize(n);
@@ -711,7 +724,7 @@ export function createTreesLayer(options) {
 				loc[name] = gl.getAttribLocation(prog, name);
 			}
 			for (const name of [
-				"u_matrix", "u_pxPerUnit", "u_pxPerMetre", "u_fade", "u_scale",
+				"u_matrix", "u_pxPerUnit", "u_pxPerMetre", "u_fade", "u_scale", "u_time",
 				"u_leaf", "u_trunk", "u_contact", "u_contactAlpha", "u_ambient", "u_topGain",
 				"u_lightpos", "u_lightcolor", "u_skycolor", "u_intensity", "u_skyfill", "u_debug",
 			]) {
@@ -859,6 +872,7 @@ export function createTreesLayer(options) {
 				gl.uniform1f(state.loc.u_pxPerMetre, pxPerMetre);
 				gl.uniform1f(state.loc.u_fade, fade);
 				gl.uniform1f(state.loc.u_scale, fade);
+				gl.uniform1f(state.loc.u_time, typeof opts.time === "function" ? Number(opts.time()) || 0 : 0);
 				gl.uniform3f(state.loc.u_leaf, ...hexRgb(p.leaf).map((v) => v / 255));
 				gl.uniform3f(state.loc.u_trunk, ...hexRgb(p.trunk).map((v) => v / 255));
 				gl.uniform3f(state.loc.u_contact, ...hexRgb(p.contact).map((v) => v / 255));

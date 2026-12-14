@@ -2560,6 +2560,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						binUrl: TREES.url,
 						indexUrl: TREES.indexUrl,
 						light: COAST_LIGHT,
+						// The ambient driver's clock, so the canopy sways with the same seconds the
+						// sea uses; undefined (and therefore still) with ?miniature=off.
+						time: ambient ? () => ambient.time() : undefined,
 						enabled: () => treesVisible,
 						onReady: () => {
 							treesGrainFade = true;
