@@ -41,40 +41,65 @@ function mixHexArray(a, b, t) {
 
 const NIGHT = {
 	name: "night",
-	sky: { skyColor: "#2a2148", horizonColor: "#7a422c", fogColor: "#4a2e28", skyHorizonBlend: 0.55, horizonFogBlend: 0.8, atmosphereBlend: 0.35 },
-	bg: "#120e16",
-	earth: "#52351f",
-	land: "#52351f",
-	landcover: { opacity: 0.35, min: 0.08, max: 0.24, contrast: 0.2, saturation: -0.7 },
-	vegetation: { dark: "#5f3f22", mid: "#704a28", park: "#805630", opacity: 0.65 },
-	canopy: { opacity: 0.35, min: 0.0, max: 0.13, contrast: 0.3 },
+	// R9: the reference's night is a dark town with lit windows, not a pale model under a lamp.
+	// The roofs and walls sit around L* 25 (85 % of the reference's building pixels are below
+	// 40), the ground at L* 16 and the sea a deep blue; the windows and the street lamps are the
+	// frame's only bright values. Colours below are the hour's own, and dusk/sunset/golden
+	// override them, so the day and the landscape look are untouched.
+	// R9: measured against the concept, whose sky is a deep blue-violet over a violet-pink band.
+	// The previous mauve-warm pair rendered a dusty rose (100,83,85 against the reference's
+	// 42,40,85 at the top of the frame).
+	sky: { skyColor: "#1a1638", horizonColor: "#533f63", fogColor: "#241d3c", skyHorizonBlend: 0.42, horizonFogBlend: 0.7, atmosphereBlend: 0.28 },
+	bg: "#0c0a10",
+	earth: "#1b1e19",
+	land: "#1b1e19",
+	landcover: { opacity: 0.5, min: 0.06, max: 0.24, contrast: 0.24, saturation: -0.8 },
+	vegetation: { dark: "#1d241f", mid: "#232c25", park: "#2a332b", opacity: 0.6 },
+	canopy: { opacity: 0.35, min: 0.0, max: 0.10, contrast: 0.3 },
 	// The real canopy crowns. Night is a deep green with a floor that keeps it off black; the
 	// warm window and street light stay the frame's only bright values. `ambient` is the floor
 	// as a fraction of the leaf, `topGain` the extra leaf on upward faces (the sunlit top).
-	trees: { leaf: "#2f5838", trunk: "#3d3428", contact: "#0a100c", contactAlpha: 0.34, ambient: 0.62, topGain: 0.04 },
+	trees: { leaf: "#2b3a2e", trunk: "#3d3428", contact: "#0a100c", contactAlpha: 0.34, ambient: 0.70, topGain: 0.04 },
 	// The real cast shadows (`shadow-layer.mjs`): one colour and one alpha per keyframe, nothing
 	// hard-coded in the layer. Night has no sun to cast from, so the alpha is 0 and the layer
 	// draws and fetches nothing.
 	shadow: { color: "#1e2228", alpha: 0 },
-	beach: "#c9c2b2",
-	water: "#071018",
-	shallow: "#0e2028",
-	sand: "#c9c2b2",
-	surf: "#b9c6ca",
-	coast: "#5d7480",
-	casing: "#8a4a22",
-	road: "#ffd08a",
-	walk: "#ffd9a0",
-	walkEdge: "#8a5a2a",
-	walls: ["#fbf6ec", "#f6eedf", "#ede2cd", "#dbcdb6", "#c6b79e"],
-	flat: "#f6ebd8",
-	light: { color: "#fff4e4", intensity: 0.32 },
-	mesh: { skyColor: "#aebfd6", skyFill: 0.38, desat: 0.2 },
-	sea: { deep: [0.0002, 0.0004, 0.0007], far: [0.002, 0.005, 0.009], warm: [0.72, 0.80, 0.96], edge: [0.62, 0.55, 0.45], pathGain: 0.28, horizonGain: 1.0, greenInvert: 1, waterLo: 0.012, waterHi: 0.040, greenLo: 0.055, greenHi: 0.075 },
-	openings: { color: "#ffd27a", door: "#e08a3c", opacity: 1 },
+	beach: "#4e4a40",
+	water: "#0a1422",
+	shallow: "#13202e",
+	sand: "#4e4a40",
+	surf: "#8fa0ac",
+	coast: "#46586a",
+	// R9: the reference's night roads are lit bands, not black ribbons — the street is where the
+	// town's light sits after dark, and it is most of the frame's warm area. The carriageway takes
+	// a warm mid; the casing stays dark so a street still has an edge.
+	casing: "#1b1208",
+	road: "#7a5c38",
+	walk: "#6f563a",
+	walkEdge: "#3a2a18",
+	// R9: the coast's roofs are the style's near-neutral value ramp and the roof detail
+	// (rims, ridges, gear) its pale variants; both are paint from the archive's `roof` value and
+	// were never clocked, so at night they stayed daylight pale under the warm lamp. The hour
+	// gets its own value ramp of the same shape: dark warm grey, still neutral in value.
+	walls: ["#4c4539", "#463f34", "#3f3930", "#38322a", "#312c25"],
+	flat: "#3a352d",
+	roofs: ["#4b463e", "#46423a", "#413d35", "#3b3730", "#35312a", "#2f2b25"],
+	roofRim: ["#5c564c", "#575248", "#524d43", "#4c473e", "#464138", "#403b33"],
+	roofRidge: ["#525049", "#4d4b45", "#484640", "#43413b", "#3e3c37", "#393732"],
+	roofGear: { tinaco: "#6a665e", bulkhead: "#5a564f", ac: "#4a4742" },
+	roofTerracotta: "#6e3f2a",
+	light: { color: "#fff4e4", intensity: 0.30 },
+	mesh: { skyColor: "#5d6b82", skyFill: 0.16, desat: 0.50 },
+	// R9, second pass: the measured sea read b* -4.5 where the reference sits at -16, so the
+	// blue is given more chroma and less value rather than more lightness.
+	sea: { deep: [0.002, 0.007, 0.068], far: [0.006, 0.020, 0.148], warm: [0.62, 0.70, 0.90], edge: [0.16, 0.22, 0.44], pathGain: 0.22, horizonGain: 0.62, greenInvert: 1, waterLo: 0.006, waterHi: 0.026, greenLo: 0.040, greenHi: 0.060 },
+	openings: { color: "#ffdc95", door: "#d9813a", opacity: 1 },
 	labels: { text: "#f6e8d2", halo: "#0a0f12", roadText: "#e8cfa8", roadHalo: "#0a0f12" },
-	emissive: 1,
-	emissiveColor: "#ffcf8a",
+	// R9: the roof mesh no longer glows warm by night. The emissive term is a thin warm floor
+	// only: at 0.85 it flattened the whole town into one pale model, because every face then
+	// carried the same light. The windows are the light source after dark.
+	emissive: 0.03,
+	emissiveColor: "#ffb877",
 	shadeBase: 0.82,
 	// The living miniature (`miniature-layer.mjs`): lens, grade, grounding and sea motion. The
 	// night keeps its look: no tint, no lift, only the lens's own soft vignette.
@@ -88,7 +113,7 @@ const NIGHT = {
 		ao: "#05070a", aoOpacity: 0.4, aoWidth: 1,
 		// R6b: the moonlit sea is a dark field with a sprinkle of path glints, not a snowfield
 		// (the day key raises this to 0.8 and the dusk keys to 0.9).
-		sparkle: 0.22, swell: 0.5,
+		sparkle: 0.12, swell: 0.5,
 	},
 };
 

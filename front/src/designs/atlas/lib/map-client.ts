@@ -351,17 +351,40 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		set(id, "line-opacity", casingAt(faded([[8, 0.3], [10.5, 1]])));
 	}
 	for (const id of withMerged(["road-casing-path"])) set(id, "line-opacity", casingAt(faded([[0, 1]])));
-	for (const id of ["roads-service", "roads-minor", "roads-major"]) {
+	// R9: the `--merged` twins above z14 are the layers actually drawn at the close pose, so they
+	// take the hour's paint too. Without them the night kept the shipped daylight sand on every
+	// street the camera was close enough to read.
+	for (const id of withMerged(["roads-service", "roads-minor", "roads-major"])) {
 		set(id, "line-color", clock.road);
 		set(id, "line-opacity", coast ? rampPaint(COAST_ROAD_FADE, 0.7 + 0.25 * glow) : 0.7 + 0.25 * glow);
 	}
 	// A footpath or a dirt track through the jungle is not a carriageway: same sand, half the
 	// presence, so the blocks read as one network rather than as a web of pale scratches.
-	for (const id of ["roads-path", "roads-cycleway", "roads-track"]) {
+	for (const id of withMerged(["roads-path", "roads-cycleway", "roads-track"])) {
 		set(id, "line-color", clock.road);
 		set(id, "line-opacity", coast ? rampPaint(COAST_ROAD_FADE, 0.45 + 0.35 * glow) : 0.45 + 0.35 * glow);
 	}
-	set("road-walk", "line-color", clock.walk);
+	// The strings of lamps along every street after dark; 0 by day, and no draw is issued for a
+	// fully transparent layer. Their colour is the opening's own amber, one step warmer than the
+	// carriageway they sit on.
+	// R9: the pool under the lamps. The street is the town's lit surface after dark, so the glow
+	// is a wide, soft, pale-warm halo over the carriageway's own dark paint; the lamps are points
+	// sitting in it. Saturating it (#ff9d4d at 0.45) read as lava on every street, and the same
+	// glow at a deeper hue is what the reference's lit driveways are not.
+	for (const id of withMerged(["road-glow"])) {
+		set(id, "line-color", "#f2d1a4");
+		set(id, "line-opacity", 0.62 * glow);
+		set(id, "line-blur", 8);
+		set(id, "line-width", 8);
+	}
+	// R9: the lamps are the street's own light: warm points with a short halo, not white dashes.
+	for (const id of withMerged(["road-lamps"])) {
+		set(id, "line-color", "#ffb458");
+		set(id, "line-opacity", 0.95 * glow);
+		set(id, "line-blur", 1.1);
+		set(id, "line-width", 2.6);
+	}
+	for (const id of ["road-walk", "road-walk--merged"]) set(id, "line-color", clock.walk);
 	// The kerb keeps its own behaviour: 0.3 by day below z13.9, gone above z14.4, and no night
 	// return (unchanged — it is not the street light's pool). Folded with the glow term at 0.
 	for (const id of ["road-walk-edge", "road-walk-edge--merged"]) {
@@ -374,18 +397,31 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	// The walls are the hour's stucco families (R5), chosen per house by the stable `wall` value;
 	// the bevel band above them is the same family, darker. The style light and the mesh light
 	// are set together by `applyClockLight`; the openings become warm windows after dark.
+	if (clock.roofs) {
+		// R9: the hour's roof ramp. Same stops and the same near-neutral values as the day's, just
+		// at the night's L*: the reference's roofs sit around L* 25-40 with the lamp's warmth.
+		const nightRoof = ["case", ["==", ["get", "roof"], 255], clock.roofTerracotta, ramp(["get", "roof"], ROOF_STOPS, clock.roofs)];
+		for (const id of ["buildings", "roof-step"]) set(id, "fill-extrusion-color", nightRoof);
+		set("roof-rim", "fill-extrusion-color", ["case", ["==", ["get", "roof"], 255], clock.roofTerracotta, ramp(["get", "roof"], ROOF_STOPS, clock.roofRim)]);
+		set("roof-ridge", "fill-extrusion-color", ["case", ["==", ["get", "roof"], 255], clock.roofTerracotta, ramp(["get", "roof"], ROOF_STOPS, clock.roofRidge)]);
+		set("roof-gear", "fill-extrusion-color", ["match", ["get", "kind"], "tinaco", clock.roofGear.tinaco, "bulkhead", clock.roofGear.bulkhead, "ac", clock.roofGear.ac, clock.roofGear.bulkhead]);
+	}
 	set("buildings-wall", "fill-extrusion-color", stepColor(["get", "wall"], WALL_STOPS, clock.walls));
 	set("buildings-bevel", "fill-extrusion-color", stepColor(["get", "wall"], WALL_STOPS, clock.walls.map((hex) => mixHex(hex, BEVEL_TINT, 0.42))));
 	set("buildings-flat", "fill-color", clock.flat);
 	// The openings are the town's real city lighting. Amber windows, a dimmer door tone; the
-	// data expression is one paint, not a second layer. After dark the 0.30 m slab is grown
-	// upward and lifted a few screen pixels so it wins the depth test against the coplanar wall
-	// at z16.3. This is a deliberate prototype exaggeration, stated in the evidence.
+	// data expression is one paint, not a second layer. After dark the slab is grown upward.
+	// R9: no translate. The archive already builds every opening 0.30 m proud of its own wall,
+	// so it wins the depth test as it stands; the prototype's 4.4 m northward translate moved
+	// south- and east-facing windows *into* the building (invisible) and floated the north ones
+	// off the wall as gold posts, which is why the lit area read a third of the reference.
 	const openingColor = ["match", ["get", "kind"], "window", clock.openings.color, "door", clock.openings.door, clock.openings.color];
 	set("roof-openings", "fill-extrusion-color", openingColor);
 	set("roof-openings", "fill-extrusion-opacity", clock.openings.opacity);
-	set("roof-openings", "fill-extrusion-height", ["+", ["/", ["get", "t"], 100], (4.2 + 1.0 * glow) * clock.windows]);
-	set("roof-openings", "fill-extrusion-translate", [0, -(3.5 + 0.7 * glow) * clock.windows]);
+	// R9: the lit window is the night's light source: each slab keeps its own sill-to-head box
+	// and grows by 0.8 m so a warm rectangle reads at 16.3 rather than a fleck.
+	set("roof-openings", "fill-extrusion-height", ["+", ["/", ["get", "t"], 100], (0.8 + 0.3 * glow) * clock.windows]);
+	set("roof-openings", "fill-extrusion-translate", [0, 0]);
 	// The sun bake is only honest near its own sun; otherwise no cast shade this hour. The
 	// layer is hidden, not merely transparent, when the bake has no strength: an opacity of 0
 	// still asks the source for tiles, and the prototype archive is 2.3 MB.
@@ -437,15 +473,24 @@ function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: an
 	// value as the self-lit roofs. The moon is a rim on the roof mesh only (MapLibre has one
 	// light and no ambient colour); the sea path is its other visible trace.
 	const night = isMoon || isAmbient;
-	const wallColor = night ? "#fff4e4" : clock.light.color;
-	const wallIntensity = night ? 0.32 : clock.light.intensity;
+	// R9: the fill-extruded roofs are lit by the same dim silver as the mesh. 0.32 warm is what
+	// kept the caps at daylight cream while the walls went dark.
+	// R9: the windows are painted bright and the shader multiplies them by the light, so the
+	// intensity is what decides whether a lit window clears L* 60. The wall paint is dark, so a
+	// stronger light brightens the windows without washing the town: it is the paint, not the
+	// light, that keeps the façades down.
+	const wallColor = night ? "#ffe0bc" : clock.light.color;
+	const wallIntensity = night ? 0.46 : clock.light.intensity;
 	const wallPosition = night ? [1.3, 0, 18] : [1.3, az, Math.min(90, Math.max(4, 90 - el))];
 	const wallLight = { anchor: "map", color: wallColor, intensity: wallIntensity, position: wallPosition };
-	const meshColor = isMoon ? "#b9cbe8" : isAmbient ? "#fff4e4" : clock.light.color;
+	// R9: after sunset the town is not lit by a warm overhead lamp. The ambient mesh light is
+	// dim moonlight-silver, so the tan walls fall to a dark warm grey and the near-neutral roofs
+	// keep their value order; the warm in the frame comes from the windows and the street lamps.
+	const meshColor = isMoon ? "#b9cbe8" : isAmbient ? "#e8c9a4" : clock.light.color;
 	const meshIntensity = isMoon
 		? 0.05 + 0.10 * celestial.moon.fraction
 		: isAmbient
-			? 0.34
+			? 0.30
 			: clock.light.intensity;
 	const meshLight = { anchor: "map", color: meshColor, intensity: meshIntensity, position: [1.3, az, Math.min(90, Math.max(4, 90 - el))] };
 	try {
@@ -1193,6 +1238,33 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				"source-layer": "roads",
 				filter: ["in", ["get", "kind"], ["literal", ["major_road", "highway"]]],
 				paint: { "line-color": coast ? COAST.roadMajor : PALETTE.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 6, RW(0.48), 11, RW(0.96), 16, RW(3.36)], "line-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0.3, 10.5, 1] }, layout: { "line-cap": "round", "line-join": "round" },
+			},
+			{
+				// R9 street lamps, drawn from the road geometry itself: a short round-capped dash
+				// is a dot, and a dashed line is a string of lamps. No new data and no new source;
+				// the clock's night raises it (opacity 0 by day), and the split above gives it a
+				// `--merged` twin like every other road layer. One draw, only after dark.
+				id: "road-lamps",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["all", ["in", ["get", "kind"], ["literal", ["major_road", "highway", "minor_road"]]], ["!=", ["get", "kind_detail"], "service"]],
+				minzoom: 13.5,
+				layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": "#ffcf8a", "line-width": 1.7, "line-dasharray": [1.1, 12.5], "line-blur": 0.45, "line-opacity": 0 },
+			},
+			{
+				// R9: the pool each lamp throws on the street, not the lamp itself. The reference's
+				// night is lit by warm pools along the carriageways; lamp points alone leave the
+				// street black between them. Unlit by day (opacity 0 = no draw).
+				id: "road-glow",
+				type: "line",
+				source: "basemap",
+				"source-layer": "roads",
+				filter: ["all", ["in", ["get", "kind"], ["literal", ["major_road", "highway", "minor_road"]]], ["!=", ["get", "kind_detail"], "service"]],
+				minzoom: 13.5,
+				layout: { "line-cap": "round", "line-join": "round" },
+				paint: { "line-color": "#f2d1a4", "line-width": 8, "line-blur": 8, "line-opacity": 0 },
 			},
 			...(coast
 				? [
