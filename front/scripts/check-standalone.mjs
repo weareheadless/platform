@@ -361,6 +361,7 @@ try {
 			pass(refusesDevRequest(url) === false, `dev: the guard does not refuse Vite's ${url}`);
 		}
 		pass(refusesDevRequest("/.review/content.json") === true, "dev: the guard still refuses /.review/content.json as a rule");
+		pass(refusesDevRequest("/.well-known/security.txt") === false, "dev: the guard lets a site's own .well-known file through");
 		pass(refusesDevRequest("/node_modules/astro/package.json") === true, "dev: the guard still refuses /node_modules/astro/package.json as a rule");
 	}
 } finally {

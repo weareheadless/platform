@@ -27,6 +27,18 @@ describe("the development server's path guard", () => {
 		}
 	});
 
+	it("allows a site's own `.well-known` files, which are routes rather than dotfiles", () => {
+		// `public/.well-known/security.txt` and the app-association files are served from the site's
+		// root in every other environment, so a review must serve them too. Only the leading
+		// directory name, and only that name: the review, the clone and env files stay refused.
+		for (const url of ["/.well-known/security.txt", "/.well-known/apple-app-site-association", "/.well-known/"]) {
+			assert.equal(refusesDevRequest(url), false, url);
+		}
+		for (const url of ["/blog/.well-known/x", "/.well-known/.env", "/.well-knownX/security.txt", "/%2Ewell-known%2F.review%2Fcontent.json"]) {
+			assert.equal(refusesDevRequest(url), true, url);
+		}
+	});
+
 	it("refuses a dot that was percent-encoded, once or twice", () => {
 		for (const url of ["/%2e%65nv", "/%2Ereview%2Fcontent.json", "/.git/%63onfig", "/%252ereview/content.json"]) {
 			assert.equal(refusesDevRequest(url), true, url);

@@ -157,7 +157,12 @@ function forms(path: string): string[] | null {
  * file for that to apply; anything else keeps its segments and is refused below.
  */
 function segmentsOutsideViteDeps(form: string): string[] {
-	const segments = form.split("/");
+	/* `public/.well-known/` is a path a site really serves — `security.txt`, the app-association
+	   files a phone reads — so a leading `.well-known` is a route, not one of the snapshot's own
+	   dotfiles. Only the leading one, and only that name: a dot-led segment anywhere else is still
+	   the review, the clone or an environment file. */
+	const route = form.replace(/^\/?\.well-known(?=\/|$)/, "");
+	const segments = route.split("/");
 	const kept: string[] = [];
 	for (let index = 0; index < segments.length; index += 1) {
 		const bundled =
