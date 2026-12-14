@@ -117,11 +117,14 @@ All captured by the verifier into this folder:
 | `fold-back.png` | Escape: the card and lantern gone, the beacons back, the home still selected |
 | `deep-link.png` | `&dev=the-curve` arriving revealed |
 | `phone-reveal.png` | 390×844: card docked in the sheet, lantern in the map |
+| `live-desktop.png` | the deployed test tenant, day 12:30, desktop |
+| `live-phone.png` | the deployed test tenant, phone: docked card, lantern clear of the header |
 | `04-card-hidden.png` | the compare script's close pose with `?reveal=off` — the frame for the four art poses |
 
 `json/verify.json` carries every number above (and per-check rows); `json/cost.json`,
-`json/click.json`, `json/fold.json`, `json/deep-link.json`, `json/phone.json` and
-`json/pose-04.json` are the same measurements per section.
+`json/click.json`, `json/fold.json`, `json/deep-link.json`, `json/phone.json`,
+`json/pose-04.json` and `json/live.json` (the deployed tenant, 7/7) are the same measurements per
+section.
 
 ## Decisions worth knowing
 
@@ -169,7 +172,16 @@ local directory, so the gap was invisible until the front was on a tenant. The s
 with `upload_set.sh 857163f0c0d1 …` (18 files, each read back by sha256) and the same front then
 booted; no re-release was needed. **A front release must check its named set is published first.**
 
-`front/scripts/atlas-map/verify-published.mjs <origin>` does that check: it reads
+Front **`6445f8180384`** (built from `11ec79e`, the phone safe area) is the current test release.
+The deep-link check passes **7/7** on desktop 1440×900 and phone 390×844: it arrives revealed at
+`the-curve` with one card, one lantern and one lit hero (12 beacons); the desktop card sits at
+376–664 × 177–435 inside the safe area 18–1022 × 143–874; the phone card is docked in the sheet
+at 10–370 × 290–376 with the lantern bulb at 86–112, clear of the header (59) and the sheet (236)
+— before the phone-band fix the bulb was 49–75, half behind the header. No script errors and no
+5xx on either viewport; the only 4xx is the browser's own `/favicon.ico` probe (the head links
+`/_front/favicon.svg`, which answers 200).
+
+`front/scripts/atlas-map/verify-published.mjs <origin>` checks the set: it reads
 `map-assets.json` and asks the site for all 18 files. It reports 18/18 at that origin.
 
 ## Re-running

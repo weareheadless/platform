@@ -1,0 +1,167 @@
+{
+ "when": "2026-12-14T00:24:13.921Z",
+ "origin": "https://wh-test-adapter-emdash.weareheadless.site",
+ "url": "https://wh-test-adapter-emdash.weareheadless.site/explore?city=tulum&hood=aldea%20zama&dev=the-curve&t=12:30&date=2026-12-12",
+ "rows": [
+  {
+   "group": "desktop",
+   "name": "arrives revealed with one card, lantern, hero",
+   "ok": true,
+   "detail": "map=true slug=the-curve cards=1 lanterns=1 heroes=1 beacons=12"
+  },
+  {
+   "group": "desktop",
+   "name": "card inside viewport and safe area",
+   "ok": true,
+   "detail": "{\"card\":{\"left\":376,\"top\":177,\"right\":664,\"bottom\":435,\"width\":288,\"height\":258},\"safe\":{\"left\":18,\"top\":143,\"right\":1022,\"bottom\":874}}"
+  },
+  {
+   "group": "desktop",
+   "name": "0 script errors, 0 5xx",
+   "ok": true,
+   "detail": "script: none; 4xx: none; console: none"
+  },
+  {
+   "group": "phone",
+   "name": "arrives revealed and docked",
+   "ok": true,
+   "detail": "open=true docked=true slug=the-curve"
+  },
+  {
+   "group": "phone",
+   "name": "card inside the reading sheet",
+   "ok": true,
+   "detail": "{\"card\":{\"left\":10,\"top\":290,\"right\":370,\"bottom\":376,\"width\":360,\"height\":86},\"sheet\":{\"left\":0,\"top\":236,\"right\":390,\"bottom\":844,\"width\":390,\"height\":608}}"
+  },
+  {
+   "group": "phone",
+   "name": "lantern in the map, above the sheet",
+   "ok": true,
+   "detail": "{\"bulb\":{\"left\":169,\"top\":86,\"right\":195,\"bottom\":112,\"width\":26,\"height\":26},\"sheetTop\":236}"
+  },
+  {
+   "group": "phone",
+   "name": "0 script errors, 0 5xx",
+   "ok": true,
+   "detail": "script: none; 4xx: none"
+  }
+ ],
+ "states": {
+  "desktop": {
+   "map": true,
+   "open": true,
+   "slug": "the-curve",
+   "cards": 1,
+   "lanterns": 1,
+   "heroes": 1,
+   "beacons": 12,
+   "layers": [
+    "atlas-beacon"
+   ],
+   "card": {
+    "left": 376,
+    "top": 177,
+    "right": 664,
+    "bottom": 435,
+    "width": 288,
+    "height": 258
+   },
+   "bulb": {
+    "left": 494,
+    "top": 421,
+    "right": 520,
+    "bottom": 447,
+    "width": 26,
+    "height": 26
+   },
+   "sheet": {
+    "left": 1040,
+    "top": 67,
+    "right": 1440,
+    "bottom": 900,
+    "width": 400,
+    "height": 833
+   },
+   "docked": false,
+   "opacity": "1",
+   "safe": {
+    "left": 18,
+    "top": 143,
+    "right": 1022,
+    "bottom": 874
+   },
+   "viewport": {
+    "left": 0,
+    "top": 0,
+    "right": 1440,
+    "bottom": 900
+   },
+   "lost": 0,
+   "url": "https://wh-test-adapter-emdash.weareheadless.site/explore?city=tulum&hood=aldea+zama&dev=the-curve&t=12%3A30&date=2026-12-12",
+   "front": null,
+   "errors": [],
+   "missing": [
+    "Failed to load resource: the server responded with a status of 404 () @ https://wh-test-adapter-emdash.weareheadless.site/favicon.ico"
+   ],
+   "bad": [],
+   "favicon": []
+  },
+  "phone": {
+   "map": true,
+   "open": true,
+   "slug": "the-curve",
+   "cards": 1,
+   "lanterns": 1,
+   "heroes": 1,
+   "beacons": 6,
+   "layers": [
+    "atlas-beacon"
+   ],
+   "card": {
+    "left": 10,
+    "top": 290,
+    "right": 370,
+    "bottom": 376,
+    "width": 360,
+    "height": 86
+   },
+   "bulb": {
+    "left": 169,
+    "top": 86,
+    "right": 195,
+    "bottom": 112,
+    "width": 26,
+    "height": 26
+   },
+   "sheet": {
+    "left": 0,
+    "top": 236,
+    "right": 390,
+    "bottom": 844,
+    "width": 390,
+    "height": 608
+   },
+   "docked": true,
+   "opacity": "1",
+   "safe": {
+    "left": 10,
+    "top": 121,
+    "right": 380,
+    "bottom": 226.328125
+   },
+   "viewport": {
+    "left": 0,
+    "top": 0,
+    "right": 390,
+    "bottom": 844
+   },
+   "lost": 0,
+   "url": "https://wh-test-adapter-emdash.weareheadless.site/explore?city=tulum&hood=aldea+zama&dev=the-curve&t=12%3A30&date=2026-12-12",
+   "front": null,
+   "errors": [],
+   "missing": [],
+   "bad": []
+  }
+ },
+ "failed": 0
+}
