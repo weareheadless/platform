@@ -25,21 +25,78 @@ tools, timing guards and process kill paths. One tested commit per slice.
 No customer changes, repo creation, deployment or release during investigation.
 Use local fixtures first; authorized live proofs only on disposable sites.
 
-### Acceptance status — 13 December 2026
+### Coding handoff — 14 December 2026
 
-**Resume at slice 1, step 3. Hold slice 3.** The slice 0 failed-hold
-regression passed. Menu writes and unchecked Wix approvals remain open.
-The records below describe individual proofs, not acceptance of whole slices.
+**Start with `workspace-0a`. Slices 0, 1 and 2 are partial. Hold slice 3.**
+Baseline: dashboard `0c95182`, runtime `b5488d8`. The assignments below
+supplement the numbered acceptance tests, never replace them. Astra owns
+investigation and acceptance. Give DeepSeek `opencode-go/deepseek-v4.1-flash`
+one bounded assignment at a time with its run ID, scoped files and failing
+example. Return commit, commands, results, evidence paths and unresolved
+failures. Astra reviews the diff and independently repeats the decisive
+checks before marking a gate passed. Keep commits local; no customer sites.
 
-1. **Slice 1 — gate met on a disposable site; four things stay open.** Seven
+1. **`workspace-0a` — close review bypasses.** Start in `apps/web/src/lib/`
+   at `webmaster.ts` and `site-pending.ts`. Trace `menu_set_items` and
+   `menu_update` from an ordinary turn to the actual write. Reproduce both
+   with recording clients, then hold the operations until approval or refuse
+   before mutation if they cannot be held. Wix must preflight the entire batch
+   before writing: a missing connection, unreadable baseline or unknown
+   expectation must block approval, including on the last call. Test known
+   null separately, stale values, discard, successful approval and first build.
+   Assert zero live writes and dispatches on every refusal. Finish the slice
+   0 mutation inventory and baseline measurements below.
+2. **`workspace-1a` — isolate and version snapshots.** Exercise the actual
+   in-checkout `.review/` layout over HTTP, both directly and through the
+   preview mount. Prove content, digest, logs and virtual module cannot be
+   downloaded. In `review-content.ts`, the frame route and runtime revisions,
+   make the server authoritative for `identity@digest`. A stale or fabricated
+   valid `c` must never trigger recapture or replace another review. Drive a
+   content-only change through the dashboard, then reopen the old URL: serve
+   its original bytes or refuse it. Verify rendered words and version together
+   during reload and failure; a digest read from disk is not render evidence.
+   Cross-check canonical bytes for decimals and exponents in JS and Python.
+3. **`workspace-1b` — finish browser acceptance.** Use `proof-parity.mjs`
+   and the real dashboard reader. Resolve missing publication dates from
+   actual API responses; prove both sort directions and paging. Follow an
+   encoded nested link through the Next page, frame and runtime. Run slice 1
+   steps 3–4 on warm checkout and frozen revision with the same source and
+   content. Save before/after CSS screenshots, timings, media requests,
+   empty-state and SEO assertions. Compare external origins and query strings
+   intact. Record process ownership at launch and verify shutdown on success,
+   timeout and error. The last isolated runtime required forced termination;
+   investigate that before passing. Never stop processes by name or port.
+4. **`workspace-2a` — finish the trusted release path offline.** Implement
+   dashboard ES256 approval (`aud: front-release`, site/repo/sha/tree) and
+   queued dispatch from the approved server record. Verify mapping, actual
+   checkout commit and Git tree independently of dispatch metadata. Use a
+   short-lived repository-scoped checkout credential. Validate artifact bytes
+   in the trusted job. Replace `update-sites.mjs --set-front` and the default
+   engine equality check with the single-site install in slice 2 below.
+   Test concurrent engine changes, stale base, partial stores, identical builds
+   from different commits and invalid approvals. Run the exact workflow Node
+   commands against fixtures, including TypeScript imports, not just YAML checks.
+5. **`workspace-2b` — stop for authorization before pushing or configuring
+   GitHub.** Once authorized, prove the protected workflow on a disposable
+   private repo and repeat the SSR probe. Record visible A → B → engine
+   update retaining B → A, with the slice 2 sentinels, control site and
+   default checked at every step. Verify cleanup. Only proceed to provisioning
+   after Astra records passing evidence for slices 0–2 here.
+
+### Acceptance evidence — component results only
+
+The slice 0 failed-hold regression passed. Menu writes and unchecked Wix
+approvals remain open.
+
+1. **Slice 1 — seven normalized HTML comparisons passed; gate open.** Seven
    URLs of a seeded disposable site were rendered by both the review (an
    isolated runtime, `SANDBOX_PROVIDER=local`, its own port and data dir) and
    the composed Worker: home, a nested page, a list, two details, the posts
    index and a 404. **All seven matched** on status, visible text, links and
-   head (title, description, canonical path) once the mount, the dev origin,
-   the `/_astro` build hashes and the font list were normalised away — those
-   differ because one side is a dev server and the other a production build,
-   and claiming byte equality would be a lie. Three fixtures were created and
+   head (title, description, canonical path). The comparator stripped all
+   HTTP(S) origins and query strings from links, normalized the mount and
+   build paths and excluded fonts. It did not prove browser rendering,
+   external destinations or asset loading. Three fixtures were created and
    all deleted with Worker, D1 and R2 verified gone.
    What the gate cost, and what it caught:
    - entries carried no `slug` and no `published_at`, and were sorted by id, so
@@ -57,10 +114,11 @@ The records below describe individual proofs, not acceptance of whole slices.
      front's watcher was armed before `.review/` existed, so the page answered
      the reader's refusal until the file changed again (`d084882`: the
      directory is made before the server starts).
-   Also proven on that fixture: a **content-only change** keeps the revision's
-   identity, produces a new `review` key (`identity@digest`), reports
-   `replaced: true`, changes `x-preview-content`, and re-renders the page with
-   the new words — no new revision, no rebuild. Measured: snapshot 7 060 bytes,
+   A **manual snapshot POST** on that fixture kept the revision's
+   identity, produced a new `review` key (`identity@digest`), reported
+   `replaced: true`, changed `x-preview-content`, and re-rendered the page with
+   the new words without rebuilding. This replaced the previous snapshot;
+   dashboard invalidation and immutability remain unproven. Snapshot 7 060 bytes,
    capture 3 572–4 430 ms, **25 reads** (7 collection pages, 10 entry details, 6
    menus, 1 settings, 1 schema). The 6 menu reads are an inefficiency, not a
    requirement: `readLive` reads menus and `readMenus` reads them again.
@@ -102,18 +160,17 @@ The records below describe individual proofs, not acceptance of whole slices.
   frame, the preview page and the asset proxy all resolve the change's own
   site now and refuse a change whose site is not the customer's, before any
   workspace call. The digest the iframe carries is bounded to 64 lowercase
-  hex, because it comes from the browser and its only legitimate effect is
-  which frozen content a draw is about; assets are revision files and ignore
-  it. The asset-proxy guard was left without a test by the run that wrote it,
+  hex. That checks syntax only; see `workspace-1a` for stale valid digests.
+  Assets ignore it. The asset-proxy guard was left without a test by the run that wrote it,
   so the test was written and run separately: two refusals, no workspace asked.
 - **One protected build workflow** (`1fe5162`, merged as `3a05718`):
   `pack-front.mjs` packages a build directory with no credentials and no store,
   `release-front.mjs --from` stores an already-built artifact, and
   `.github/workflows/build.yml` runs packaging unprivileged and stores in a
   job behind `environment: front-publish`. The publish job refuses, in order,
-  an artifact whose source is not the approved repo/sha/tree, an approval
+  an artifact whose declared source differs from the dispatch, an approval
   token whose ES256 signature does not verify against the public JWK or whose
-  claims name a different site/repo/sha/tree, a contract the installed engine
+  claims name a different site/repo/sha/tree, a contract the default engine
   does not serve, a site whose engine differs from the verified one (a front
   release never moves the engine), and finally an `x-wh-front` that does not
   change after the install. The build job holds one credential — the site
