@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SiteApiError } from "@platform/sites";
 
-import { buildReviewContent, canonicalJson, writeReviewContent } from "@/lib/review-content";
+import { buildReviewContent, canonicalJson } from "@/lib/review-content";
 import type { SiteRow } from "@/lib/sites";
 
 import { testDatabase } from "./fixtures/fake-d1";
@@ -546,31 +546,7 @@ describe("the content a review is frozen with", () => {
     // The read fails, so there is no body that could claim products are empty…
     await expect(buildReviewContent(database, site)).rejects.toThrow(/products.*500|500/);
     // …and nothing is posted to the workspace under this revision's name.
-    await expect(writeReviewContent(database, site, "rev-abc123")).rejects.toThrow();
     expect(state.calls.filter((call) => call.url.endsWith("/review-content"))).toEqual([]);
-  });
-
-  it("posts the content against the revision identity and answers with its digest and size", async () => {
-    state.workspace = () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
-
-    const result = await writeReviewContent(database, site, "rev-abc123");
-
-    const request = state.calls.find((call) => call.url.includes("/review-content"))!;
-    expect(request.url).toBe("https://agent.test/api/revision/rev-abc123/review-content");
-    expect(request.init?.method).toBe("POST");
-    expect(new Headers(request.init?.headers).get("authorization")).toBe("Bearer workspace-token");
-    const body = JSON.parse(String(request.init?.body)) as { digest: string; content: unknown };
-    expect(body).toEqual({ digest: result.digest, content: expect.any(Object) });
-    // What was posted describes itself by the runtime's rule, which is what it will check.
-    expect(await sha256(canonicalJson(body.content))).toBe(body.digest);
-    expect(result.bytes).toBe(new TextEncoder().encode(String(request.init?.body)).length);
-  });
-
-  it("a workspace that refuses the write is a failure, not a silent success", async () => {
-    state.workspace = () => new Response(JSON.stringify({ error: "no room for this revision" }), { status: 500 });
-    await expect(writeReviewContent(database, site, "rev-abc123")).rejects.toThrow(
-      /would not take this review's content \(500\)/,
-    );
   });
 });
 

@@ -325,3 +325,69 @@ describe("the stage press is checked on the server", () => {
     expect(state.sqlite.prepare("SELECT staged_revision FROM code_proposals WHERE id = ?").get(change.id)).toMatchObject({ staged_revision: null });
   });
 });
+
+describe("a publish press binds the stored review", () => {
+  it("refuses a publish press whose review was already claimed, before starting a release", async () => {
+    const { database, sqlite } = world();
+    const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+      message: change.message,
+      proposalId: change.id,
+      identity: "rev-1111222233334444",
+      author: "owner",
+    });
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
+    expect((await readReview(database, review.id))!.status).toBe("publishing");
+    const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("already been published or replaced");
+  });
+
+  it("claims the review before starting a release, and returns it to ready when the release is refused", async () => {
+    const { database, sqlite } = world();
+    const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const { freezeReview, readReview } = await import("@/lib/site-reviews");
+    sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+      message: change.message,
+      proposalId: change.id,
+      identity: "rev-1111222233334444",
+      author: "owner",
+    });
+
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
+    const settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("ready");
+    expect(settled.finished_at).toBeNull();
+    expect(settled.error).toBeNull();
+    const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("Publish refused:");
+  });
+
+  it("the proposal page's release press refuses a claimed review and starts no release", async () => {
+    const { database, sqlite } = world();
+    const { releaseProposalAction } = await import("@/app/c/[customerId]/preview/actions");
+    const { freezeReview, claimReview } = await import("@/lib/site-reviews");
+    sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+      message: change.message,
+      proposalId: change.id,
+      identity: "rev-1111222233334444",
+      author: "owner",
+    });
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+
+    await expect(releaseProposalAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
+    const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("already been published or replaced");
+  });
+});

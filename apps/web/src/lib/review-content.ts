@@ -35,7 +35,6 @@ import {
 } from "./review-body";
 import { readLive, readMenus, signingJwk, type LiveMenu, type SnapshotFile } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
-import { readSiteAgent, workspaceCall } from "./site-agent-api";
 import { defaultDraftGateway, type DraftGateway, type DraftView } from "./site-pending";
 import type { HeldCall } from "./site-connector";
 
@@ -246,37 +245,3 @@ export async function buildReviewContent(
   const digest = await sha256(canonicalJson(body));
   return { contract: REVIEW_CONTENT_CONTRACT, digest, body };
 }
-
-/**
- * Freeze this revision's content in the workspace that renders it, and answer with the digest and
- * the size the workspace was handed.
- *
- * The revision identity is the workspace's own name for what it built, so this is the one write
- * that ties a document to the content it shows. A refusal is an error and never a quiet success:
- * the caller reports it, because the alternative is the owner looking at the previous review while
- * believing it is this one.
- */
-export async function writeReviewContent(
-  database: D1Database,
-  site: SiteRow,
-  identity: string,
-): Promise<{ digest: string; bytes: number }> {
-  const agent = await readSiteAgent(database, site.id);
-  if (!agent) throw new Error("This site has no workspace, so there is nowhere to freeze its review content.");
-  const { digest, body } = await buildReviewContent(database, site);
-  const payload = JSON.stringify({ digest, content: body });
-  const answered = await workspaceCall(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`, agent.token, {
-    method: "POST",
-    body: { digest, content: body },
-    timeout: 30_000,
-  });
-  if (!answered.ok) {
-    const said = await answered.text().catch(() => "");
-    throw new Error(
-      `The workspace would not take this review's content (${answered.status})${said ? `: ${said.slice(0, 200)}` : ""}`,
-    );
-  }
-  return { digest, bytes: new TextEncoder().encode(payload).length };
-}
-
-

@@ -4,13 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
-import type { D1Database } from "@/lib/d1";
 import { db } from "@/lib/db";
-import { writeReviewContent } from "@/lib/review-content";
-import { readPreviewState, readSiteAgent } from "@/lib/site-agent-api";
 import { applyPending, readPending, withdrawPending } from "@/lib/site-pending";
+import { claimReview, reviewForProposal, settleReview } from "@/lib/site-reviews";
 import { isCurrentReview } from "@/lib/site-review";
-import { readSiteForCustomer, type SiteRow } from "@/lib/sites";
+import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
 import { readRelease, startRelease } from "@/lib/site-release";
 import { rollbackRelease, stageRevision } from "@/lib/site-stage";
@@ -35,54 +33,6 @@ async function note(siteId: string, body: string): Promise<void> {
     .run();
 }
 
-/** One call to the site's own runtime, bounded the way a turn's site calls are (`lib/webmaster.ts`). */
-const SITE_CALL_MS = 30_000;
-
-/** Reject after `ms` if `work` has not settled, abandoning the loser so a slow call cannot hold an approval. */
-function withTimeout<T>(work: Promise<T>, ms: number, why: string): Promise<T> {
-  work.catch(() => undefined);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${why} (${Math.round(ms / 1000)} s)`)), ms);
-  });
-  return Promise.race([work, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-}
-
-/**
- * Re-freeze the review the site's preview draws, after an approval changed what is published.
- *
- * Approving a held content change publishes words; it moves no source, so the revision the preview
- * draws keeps its identity while the content that revision renders is exactly what changed. The
- * review beside it is frozen against that identity (`lib/review-content.ts`), so without writing it
- * again the window keeps showing the words from before the press under the same source revision.
- *
- * The identity is the workspace's own answer for the revision it is serving — the same identity the
- * frame draws when it draws a revision, asked for and never invented here. A site with no workspace,
- * or one holding no prepared revision, is skipped silently: there is no review to re-freeze.
- *
- * The change is already live by the time this runs, so nothing here may decide the approval. A
- * refresh that is slow, refused or cannot read the site is one log line, and the owner still sees
- * the approval succeed. It writes only the review's content: no prepare, no rebuild, no publish,
- * and the source revision is untouched. Idempotent by content — the same published content names
- * the same digest, so a second run writes bytes the runtime already holds.
- */
-async function refreshReviewContent(database: D1Database, site: SiteRow): Promise<void> {
-  try {
-    const agent = await readSiteAgent(database, site.id);
-    if (!agent) return;
-    const preview = await withTimeout(readPreviewState(agent), SITE_CALL_MS, "asking the workspace which revision it serves");
-    // A revision still being built has no content to take (the runtime refuses it), so the one being
-    // served is what the window is drawing and what is re-frozen.
-    const identity = preview?.state === "prepared" ? preview.identity : preview?.serving;
-    if (!identity) return;
-    await withTimeout(writeReviewContent(database, site, identity), SITE_CALL_MS, "freezing this review's content");
-  } catch (error) {
-    console.error(`[preview] ${site.id} was approved, but the review's content could not be refreshed`, error);
-  }
-}
-
 export async function approvePendingAction(customerId: string, siteId: string, changeId: string): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
@@ -105,6 +55,17 @@ export async function approvePendingAction(customerId: string, siteId: string, c
     await note(
       site.id,
       "That change is no longer the one waiting on this site, so nothing was applied. Look at the change that is waiting now.",
+    );
+    redirect(editorPath(customerId, siteId));
+  }
+  /* A frozen review, when there is one, is claimed once before anything is written: a duplicate
+     press or a superseded/published/failed review cannot apply the change a second time. A legacy
+     change with no review row keeps the existing behaviour. */
+  const stored = await reviewForProposal(database, site.id, changeId);
+  if (stored && (stored.status !== "ready" || !(await claimReview(database, site.id, stored.id)))) {
+    await note(
+      site.id,
+      "That review has already been published or replaced, so nothing was applied. Look at the change that is waiting now.",
     );
     redirect(editorPath(customerId, siteId));
   }
@@ -135,11 +96,16 @@ export async function approvePendingAction(customerId: string, siteId: string, c
   } catch (error) {
     console.error("[preview] approve failed", error);
     await note(site.id, `That change was not applied, and nothing on your live site moved. (${error instanceof Error ? error.message.slice(0, 200) : "unknown error"})`);
+    if (stored && !applied) {
+      const current = await readPending(database, changeId);
+      if (current?.status === "stale") {
+        await settleReview(database, stored.id, "failed", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
+      } else {
+        await settleReview(database, stored.id, "ready");
+      }
+    }
   }
-  /* The published words moved, the source did not: the review beside the window is frozen against
-     the source revision, so it is written again from what the site serves now. After the approval,
-     never part of it — the change is live whether or not this succeeds. */
-  if (applied) await refreshReviewContent(database, site);
+  if (applied && stored) await settleReview(database, stored.id, "published");
   revalidatePath(`/c/${customerId}/preview/${changeId}`);
   revalidatePath(editorPath(customerId, siteId));
   redirect(editorPath(customerId, siteId));
@@ -151,6 +117,8 @@ export async function discardPendingAction(customerId: string, siteId: string, c
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) redirect(editorPath(customerId, siteId));
   await withdrawPending(database, site, changeId);
+  const stored = await reviewForProposal(database, site.id, changeId);
+  if (stored?.status === "ready") await settleReview(database, stored.id, "superseded");
   await note(site.id, "Discarded: that change was never applied, so your site is exactly as it was.");
   revalidatePath(editorPath(customerId, siteId));
   redirect(editorPath(customerId, siteId));
@@ -233,9 +201,17 @@ export async function publishRevisionAction(customerId: string, siteId: string, 
     await note(site.id, `Publish refused: ${sentence}`);
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
   }
+  const stored = await reviewForProposal(database, site.id, proposalId, proposal.revision?.identity);
+  if (stored && !(await claimReview(database, site.id, stored.id))) {
+    const sentence =
+      "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.";
+    await note(site.id, `Publish refused: ${sentence}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
+  }
 
   const { release, error } = await startRelease(database, site, proposal, session.sub);
   if (error) {
+    if (stored) await settleReview(database, stored.id, "ready");
     await note(site.id, `Publish refused: ${error}`);
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(error)}`);
   }
@@ -305,9 +281,17 @@ export async function releaseProposalAction(customerId: string, siteId: string, 
     await note(site.id, `Release refused: ${sentence}`);
     redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(sentence)}`);
   }
+  const stored = await reviewForProposal(database, site.id, proposalId, proposal.revision?.identity);
+  if (stored && !(await claimReview(database, site.id, stored.id))) {
+    const sentence =
+      "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.";
+    await note(site.id, `Release refused: ${sentence}`);
+    redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(sentence)}`);
+  }
 
   const { release, error } = await startRelease(database, site, proposal, session.sub);
   if (error) {
+    if (stored) await settleReview(database, stored.id, "ready");
     await note(site.id, `Release refused: ${error}`);
     redirect(`/c/${customerId}/preview/${proposalId}?refused=${encodeURIComponent(error)}`);
   } else if (release) {

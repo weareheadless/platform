@@ -3,19 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SiteApiError } from "@platform/sites";
 
 /**
- * The review beside the window, after the owner approves a held content change.
+ * The review beside the window, when the owner approves a held content change.
  *
- * Approving publishes words; it moves no source. The revision the preview draws therefore keeps its
- * identity while the content that revision renders is exactly what changed — and the review is
- * frozen against that identity, so unless it is written again the window keeps drawing the words
- * from before the press under the same source revision. That is the content-only case: no rebuild,
- * no prepare, and the publication is the only thing that happened.
- *
- * These tests hold the behaviour the dashboard's own path must have: the approval writes the
- * review's content once, for the identity the workspace says it is serving, with a digest that
- * differs from the one before the press; the approval succeeds whether or not that write does; a
- * site with no prepared revision is skipped; and nothing asks the workspace to prepare, rebuild or
- * deploy anything.
+ * A frozen review row is claimed exactly once from `ready` before anything is applied, and settled
+ * `published` (or `failed`/`ready` when the apply fails). The workspace's frozen review content is
+ * never rewritten after approval: the next turn freezes a new review. A legacy pending change with
+ * no review row keeps the previous behaviour, and nothing asks the workspace to rebuild anything.
  */
 
 const state = vi.hoisted(() => ({
@@ -24,12 +17,14 @@ const state = vi.hoisted(() => ({
   /** The words the live site serves now; an approval moves this to `nextPage`. */
   page: "Spring offers" as string,
   nextPage: "Spring offers, extended" as string,
-  /** What the workspace answers for `/preview`: the revision it holds and the one it serves. */
-  preview: { identity: "rev-5f6a7b8c9d0e1f20" as string | null, state: "prepared" as string, serving: "rev-5f6a7b8c9d0e1f20" as string | null },
+  /** What the draft gateway reports for the live revision; a stale base moves this to `live-2`. */
+  liveRevision: "live-1" as string,
+  /** When set, publishing the draft fails instead of applying. */
+  failPublish: null as string | null,
+  /** How many times the draft gateway actually published the held change. */
+  publishCalls: 0,
   /** Every call the fake workspace received, so what it was *not* asked is assertable. */
   workspace: [] as { method: string; path: string; body: string | null }[],
-  /** The workspace refuses the content write, the way a replaced container does. */
-  refuseWrite: false,
   logged: [] as string[],
 }));
 
@@ -48,12 +43,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/env", () => ({ requireSetting: async () => "{}", setting: async () => undefined }));
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: async () => ({ env: {} }) }));
-// The sealed token is not what this test is about: the content's read is.
 vi.mock("@/lib/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/sites")>()),
   siteMcpToken: async () => "mcp-token",
 }));
-// The site's authenticated reads, without a signing key: the fetch below answers their paths.
 vi.mock("@platform/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@platform/sites")>()),
   siteApi: async (_siteId: string, _jwk: unknown, path: string) => {
@@ -62,26 +55,23 @@ vi.mock("@platform/sites", async (importOriginal) => ({
     return answered.json();
   },
 }));
-// The pre-approval snapshot is a full read of the live site and the bucket behind it; the approval's
-// own behaviour is what this file holds, and the action already tolerates a snapshot that fails.
 vi.mock("@/lib/snapshots", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/snapshots")>()),
   takeSnapshot: async () => ({ snapshotId: null }),
 }));
-/* The approval publishes exactly the versions the owner was shown. Which drafts exist is
-   `tests/site-drafts.test.ts`'s subject; here the real `applyPending` runs against one held draft, so
-   the change really is marked applied and really refuses a moved entry. */
 vi.mock("@/lib/site-pending", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/site-pending")>();
   const gateway = {
     view: async () => ({
-      live: { title: "Spring offers" },
+      live: { title: state.page },
       draft: { title: state.nextPage },
-      liveRevision: "live-1",
+      liveRevision: state.liveRevision,
       draftRevision: "draft-1",
       title: "Spring offers",
     }),
     publish: async () => {
+      if (state.failPublish) throw new Error(state.failPublish);
+      state.publishCalls += 1;
       state.page = state.nextPage;
     },
     discard: async () => undefined,
@@ -108,9 +98,10 @@ beforeEach(async () => {
   state.database = database;
   state.sqlite = sqlite;
   state.page = "Spring offers";
-  state.preview = { identity: IDENTITY, state: "prepared", serving: IDENTITY };
+  state.liveRevision = "live-1";
+  state.failPublish = null;
+  state.publishCalls = 0;
   state.workspace = [];
-  state.refuseWrite = false;
   state.logged = [];
 
   vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
@@ -166,20 +157,13 @@ beforeEach(async () => {
     if (url.hostname === "workspace.test") {
       state.workspace.push({ method: init?.method ?? "GET", path: url.pathname, body: typeof init?.body === "string" ? init.body : null });
       if (url.pathname.endsWith("/preview")) {
-        return new Response(JSON.stringify({ attempt: { identity: state.preview.identity, state: state.preview.state }, serving: state.preview.serving }), {
+        return new Response(JSON.stringify({ attempt: { identity: IDENTITY, state: "prepared" }, serving: IDENTITY }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
       }
       if (url.pathname.endsWith("/review-content")) {
-        if (state.refuseWrite) {
-          return new Response(JSON.stringify({ error: "the content store is unavailable" }), {
-            status: 500,
-            headers: { "content-type": "application/json" },
-          });
-        }
-        const body = JSON.parse(String(init?.body ?? "{}")) as { digest: string };
-        return new Response(JSON.stringify({ identity: IDENTITY, digest: body.digest, bytes: 2_048 }), {
+        return new Response(JSON.stringify({ identity: IDENTITY, digest: "unexpected", bytes: 2_048 }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -218,6 +202,18 @@ async function held(database: import("@/lib/d1").D1Database) {
   return { site, change };
 }
 
+/** A frozen review for a held change, ready for approval. */
+async function freezeFor(changeId: string, site?: import("@/lib/sites").SiteRow) {
+  const { freezeReview } = await import("@/lib/site-reviews");
+  const { readSiteById } = await import("@/lib/sites");
+  return freezeReview(state.database, site ?? (await readSiteById(state.database, "site-a"))!, {
+    message: "Extend the spring offer.",
+    changeId,
+    identity: IDENTITY,
+    author: "webmaster",
+  });
+}
+
 /** The approval always ends in a redirect out of the editor; that is how it reports success. */
 async function approve(changeId: string) {
   const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
@@ -229,71 +225,153 @@ async function approve(changeId: string) {
 
 const contentWrites = () => state.workspace.filter((call) => call.path.endsWith("/review-content"));
 
-describe("approving a held content change", () => {
-  it("writes the review's content once, under its source revision, with the digest of what is live now", async () => {
+describe("approving a held content change with a frozen review", () => {
+  it("claims a ready review once, applies, settles it published, and never rewrites the workspace content", async () => {
     const { site, change } = await held(state.database);
-    const { buildReviewContent } = await import("@/lib/review-content");
-    // What the review showed before the press: the content the site served then.
-    const before = await buildReviewContent(state.database, site);
+    const review = await freezeFor(change.id, site);
+    expect(review.status).toBe("ready");
+    const beforeText = review.content_text;
+    const beforeDigest = review.content_digest;
 
     await approve(change.id);
 
-    const writes = contentWrites();
-    expect(writes).toEqual([
-      { method: "POST", path: `/v1/workspace/revision/${IDENTITY}/review-content`, body: expect.any(String) },
-    ]);
-    const posted = JSON.parse(writes[0]!.body!) as { digest: string; content: unknown };
-    // The words moved, so the digest names different content than the one before the approval…
-    expect(posted.digest).not.toBe(before.digest);
-    // …and it is the digest of what the site serves now, not a name made up here.
-    const after = await buildReviewContent(state.database, site);
-    expect(posted.digest).toBe(after.digest);
-    expect(posted.content).toEqual(after.body);
-
-    // The change really is live, and the conversation says so.
+    expect(state.publishCalls).toBe(1);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "applied" });
+    expect(contentWrites()).toEqual([]);
+    expect(state.workspace).toEqual([]);
+
+    const { readReview } = await import("@/lib/site-reviews");
+    const after = (await readReview(state.database, review.id))!;
+    expect(after.status).toBe("published");
+    expect(after.finished_at).not.toBeNull();
+    expect(after.error).toBeNull();
+    // The stored content is immutable.
+    expect(after.content_text).toBe(beforeText);
+    expect(after.content_digest).toBe(beforeDigest);
+
     const messages = state.sqlite!.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
     expect(messages.at(-1)?.body).toContain("Approved: Extend the spring offer.. It is live on the site now.");
   });
 
-  it("approves the change even when the write is refused, and logs that the review is stale", async () => {
-    const { change } = await held(state.database);
-    state.refuseWrite = true;
+  it("refuses a second press once the review is published or publishing, and applies nothing again", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
 
-    // No thrown error: the approval reports success, because the change is live either way.
-    await expect(approve(change.id)).resolves.toBeNull();
+    await approve(change.id);
+    expect(state.publishCalls).toBe(1);
 
-    expect(contentWrites().length).toBe(1);
-    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "applied" });
+    // The tab presses again: the pending row is still open in this scenario (as if two presses raced
+    // and the review had already been settled by the first).
+    state.sqlite!.prepare("UPDATE pending_changes SET status = 'pending' WHERE id = ?").run(change.id);
+    await approve(change.id);
+
+    expect(state.publishCalls).toBe(1);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
     const messages = state.sqlite!.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("Approved: Extend the spring offer.");
-    expect(messages.some((message) => message.body.includes("was not applied"))).toBe(false);
-    // The failure is a log line, with the workspace's own refusal in it.
-    expect(state.logged.join("\n")).toContain("site-a was approved, but the review's content could not be refreshed");
-    expect(state.logged.join("\n")).toContain("500");
+    expect(messages.at(-1)?.body).toContain("already been published or replaced");
+
+    // The same is true while another press has claimed it.
+    state.sqlite!.prepare("UPDATE pending_changes SET status = 'pending' WHERE id = ?").run(change.id);
+    state.sqlite!.prepare("UPDATE site_reviews SET status = 'publishing', finished_at = NULL WHERE id = ?").run(review.id);
+    await approve(change.id);
+    expect(state.publishCalls).toBe(1);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
   });
 
-  it("posts nothing for a site whose workspace holds no prepared revision, and still approves", async () => {
-    const { change } = await held(state.database);
-    state.preview = { identity: null, state: "absent", serving: null };
+  it("refuses a superseded review and applies nothing", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
+    // A newer review for the site supersedes the earlier ready row.
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const newer = await freezeReview(state.database, site, {
+      message: "Another review",
+      changeId: "other-change",
+      identity: "rev-9999888877776666",
+      author: "webmaster",
+    });
+    expect(newer.id).not.toBe(review.id);
 
     await approve(change.id);
 
-    expect(contentWrites()).toEqual([]);
-    // It asked the workspace what it has, and stopped there.
-    expect(state.workspace.map((call) => call.path)).toEqual(["/v1/workspace/preview"]);
+    expect(state.publishCalls).toBe(0);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
+    const { readReview } = await import("@/lib/site-reviews");
+    expect((await readReview(state.database, review.id))!.status).toBe("superseded");
+    const messages = state.sqlite!.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("already been published or replaced");
+  });
+
+  it("returns the review to ready after a failed apply, so a retry can succeed", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
+    state.failPublish = "the draft could not be published";
+
+    await approve(change.id);
+
+    expect(state.publishCalls).toBe(0);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
+    const { readReview } = await import("@/lib/site-reviews");
+    const failed = (await readReview(state.database, review.id))!;
+    expect(failed.status).toBe("ready");
+    expect(failed.error).toBeNull();
+    expect(failed.finished_at).toBeNull();
+
+    // The retry claims it again and succeeds.
+    state.failPublish = null;
+    await approve(change.id);
+    expect(state.publishCalls).toBe(1);
+    expect((await readReview(state.database, review.id))!.status).toBe("published");
+  });
+
+  it("settles the review failed when the apply failed on a stale base", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
+    state.liveRevision = "live-2";
+
+    await approve(change.id);
+
+    expect(state.publishCalls).toBe(0);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "stale" });
+    const { readReview } = await import("@/lib/site-reviews");
+    const failed = (await readReview(state.database, review.id))!;
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toContain("The site changed since this was prepared");
+    expect(failed.finished_at).not.toBeNull();
+  });
+
+  it("still approves a legacy pending change with no review row", async () => {
+    const { change } = await held(state.database);
+
+    await approve(change.id);
+
+    expect(state.publishCalls).toBe(1);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "applied" });
+    expect((state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get() as { n: number }).n).toBe(0);
+    expect(state.workspace).toEqual([]);
   });
+});
 
-  it("asks the workspace for nothing but the revision it serves and that review's content", async () => {
-    const { change } = await held(state.database);
+describe("discarding a held content change", () => {
+  it("settles a ready review superseded, and leaves published rows alone", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
+    const { discardPendingAction } = await import("@/app/c/[customerId]/preview/actions");
+    await discardPendingAction("tenant-a", "site-a", change.id).catch((error: unknown) => {
+      if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
+      throw error;
+    });
+    const { readReview } = await import("@/lib/site-reviews");
+    expect((await readReview(state.database, review.id))!.status).toBe("superseded");
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "withdrawn" });
 
-    await approve(change.id);
-
-    // No prepare, no turn, no wake, no deploy, no second revision: the source is not touched.
-    expect(state.workspace.map((call) => `${call.method} ${call.path}`)).toEqual([
-      "GET /v1/workspace/preview",
-      `POST /v1/workspace/revision/${IDENTITY}/review-content`,
-    ]);
+    // A published review is not touched by a later discard.
+    const second = await held(state.database);
+    const published = await freezeFor(second.change.id, site);
+    state.sqlite!.prepare("UPDATE site_reviews SET status = 'published' WHERE id = ?").run(published.id);
+    await discardPendingAction("tenant-a", "site-a", second.change.id).catch((error: unknown) => {
+      if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
+      throw error;
+    });
+    expect((await readReview(state.database, published.id))!.status).toBe("published");
   });
 });

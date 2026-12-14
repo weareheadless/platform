@@ -169,6 +169,54 @@ describe("what the build said", () => {
     expect(after.detail).toBe('The build failed at "Publish on Wix".');
   });
 
+  it("settles the proposal's claimed review published when the release succeeds", async () => {
+    const { database } = world();
+    answers = [
+      { status: 200, body: { id: 1 } },
+      { status: 200, body: { sha: "merged-sha" } },
+      { status: 204 },
+    ];
+    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { readSiteById } = await import("@/lib/sites");
+    const row = (await readSiteById(database, "site-a"))!;
+    const review = await freezeReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const { release } = await startRelease(database, site, proposal, "operator");
+
+    answers = [{ status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } }];
+    await refreshRelease(database, release!);
+    const settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("published");
+    expect(settled.finished_at).not.toBeNull();
+    expect(settled.error).toBeNull();
+    expect(settled.content_text).toBe(review.content_text);
+  });
+
+  it("settles the proposal's claimed review failed, with the build error, when the release fails", async () => {
+    const { database } = world();
+    answers = [
+      { status: 200, body: { id: 1 } },
+      { status: 200, body: { sha: "merged-sha" } },
+      { status: 204 },
+    ];
+    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { readSiteById } = await import("@/lib/sites");
+    const row = (await readSiteById(database, "site-a"))!;
+    const review = await freezeReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const { release } = await startRelease(database, site, proposal, "operator");
+
+    answers = [
+      { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "failure", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
+      { status: 200, body: { jobs: [{ steps: [{ name: "Publish on Wix", conclusion: "failure" }] }] } },
+    ];
+    await refreshRelease(database, release!);
+    const settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("failed");
+    expect(settled.error).toBe('The build failed at "Publish on Wix".');
+    expect(settled.finished_at).not.toBeNull();
+  });
+
   it("keeps the last known state when GitHub cannot be reached", async () => {
     const { database } = world();
     answers = [

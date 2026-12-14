@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildBody, canonicalJson } from "@/lib/review-body";
-import { buildReviewContent, writeReviewContent } from "@/lib/review-content";
+import { buildReviewContent } from "@/lib/review-content";
 import type { SiteRow } from "@/lib/sites";
 
 import { testDatabase } from "./fixtures/fake-d1";
@@ -384,10 +384,7 @@ afterEach(() => {
 
 describe("one body, from the review and from the parity capture", () => {
   it("freezes the digest the builder names for the same published data", async () => {
-    const written = await writeReviewContent(database, site, "rev-abc123");
-
-    const request = state.calls.find((call) => call.url.includes("/review-content"))!;
-    const posted = JSON.parse(String(request.init?.body)) as { digest: string; content: unknown };
+    const written = await buildReviewContent(database, site);
 
     /* What `proof-parity.mjs` hands the builder for this site: the published entries with the
        item's own top-level slug and publication time, the menus as the site stores them, and the
@@ -409,11 +406,11 @@ describe("one body, from the review and from the parity capture", () => {
     });
     const captureDigest = await sha256(canonicalJson(capture));
 
-    expect(captureDigest).toBe(await sha256(canonicalJson(posted.content)));
-    expect(captureDigest).toBe(posted.digest);
-    expect(written.digest).toBe(posted.digest);
+    expect(captureDigest).toBe(await sha256(canonicalJson(written.body)));
+    expect(captureDigest).toBe(written.digest);
     // A draft is not in either body, and a menu point at one has no link.
     expect(JSON.stringify(capture)).not.toContain("Hidden");
-    expect((await buildReviewContent(database, site)).body).toEqual(posted.content);
+    expect((await buildReviewContent(database, site)).body).toEqual(written.body);
+    expect(state.calls.filter((call) => call.url.endsWith("/review-content"))).toEqual([]);
   });
 });

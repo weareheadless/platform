@@ -271,6 +271,42 @@ export async function reviewForProposal(
   return reviews[0] ?? null;
 }
 
+/**
+ * Claim one ready review for publishing: a single conditional UPDATE, so two concurrent presses
+ * (or a superseded/published/failed review) cannot both succeed. True only when this call moved
+ * exactly one row from `ready` to `publishing`. Stored content is never touched.
+ */
+export async function claimReview(database: D1Database, siteId: string, reviewId: string): Promise<boolean> {
+  const result = await database
+    .prepare("UPDATE site_reviews SET status = 'publishing' WHERE id = ?1 AND site_id = ?2 AND status = 'ready'")
+    .bind(reviewId, siteId)
+    .run();
+  return (result.meta?.changes ?? 0) === 1;
+}
+
+/**
+ * Record the outcome of a claimed review. A terminal outcome stamps `finished_at`; returning to
+ * `ready` clears it and the error so a retry is possible. The stored content is immutable here.
+ */
+export async function settleReview(
+  database: D1Database,
+  reviewId: string,
+  outcome: "published" | "failed" | "ready" | "superseded",
+  error?: string | null,
+): Promise<void> {
+  if (outcome === "ready") {
+    await database
+      .prepare("UPDATE site_reviews SET status = 'ready', finished_at = NULL, error = NULL WHERE id = ?1")
+      .bind(reviewId)
+      .run();
+    return;
+  }
+  await database
+    .prepare("UPDATE site_reviews SET status = ?2, finished_at = COALESCE(finished_at, ?3), error = ?4 WHERE id = ?1")
+    .bind(reviewId, outcome, nowIso(), outcome === "failed" ? (error ?? null) : null)
+    .run();
+}
+
 /** The latest review recorded for one source identity on this site. */
 export async function reviewByIdentity(database: D1Database, siteId: string, identity: string): Promise<SiteReview | null> {
   const { results } = await database

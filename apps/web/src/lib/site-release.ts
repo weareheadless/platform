@@ -20,6 +20,7 @@ import type { D1Database } from "./d1";
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requireSetting } from "./env";
+import { reviewForProposal, settleReview } from "./site-reviews";
 import type { SiteRow } from "./sites";
 
 const API = "https://api.github.com";
@@ -147,6 +148,19 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
       release.state === "succeeded" || release.state === "failed" ? (release.finishedAt ?? nowIso()) : null,
     )
     .run();
+  /* A release that has reached a terminal state settles the review that was claimed for it, and
+     only while that review is still publishing (a newer review is never touched). */
+  if (release.proposalId && (release.state === "succeeded" || release.state === "failed")) {
+    const review = await reviewForProposal(database, release.siteId, release.proposalId);
+    if (review?.status === "publishing") {
+      await settleReview(
+        database,
+        review.id,
+        release.state === "succeeded" ? "published" : "failed",
+        release.state === "failed" ? (release.detail ?? "The build failed.") : null,
+      );
+    }
+  }
   return release;
 }
 

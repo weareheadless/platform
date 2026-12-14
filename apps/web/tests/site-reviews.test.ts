@@ -353,3 +353,75 @@ describe("preview reads never recapture live content", () => {
     expect(state.builder.calls).toBe(1);
   });
 });
+
+describe("claiming and settling a review", () => {
+  it("claims a ready review exactly once and refuses every other status", async () => {
+    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, site, {
+      message: "Claim me",
+      proposalId: "proposal-claim",
+      identity: "rev-claim",
+      author: "owner",
+    });
+
+    await expect(claimReview(database, "site-a", review.id)).resolves.toBe(true);
+    expect((await readReview(database, review.id))!.status).toBe("publishing");
+    // A second claim cannot win the same review.
+    await expect(claimReview(database, "site-a", review.id)).resolves.toBe(false);
+    // Another site cannot claim it either.
+    await expect(claimReview(database, "site-other", review.id)).resolves.toBe(false);
+
+    for (const status of ["preparing", "publishing", "published", "failed", "superseded"] as const) {
+      const other = await freezeReview(database, site, {
+        message: `Status ${status}`,
+        proposalId: `proposal-${status}`,
+        identity: `rev-${status}`,
+        author: "owner",
+      });
+      sqlite.prepare("UPDATE site_reviews SET status = ? WHERE id = ?").run(status, other.id);
+      await expect(claimReview(database, "site-a", other.id)).resolves.toBe(false);
+      expect((sqlite.prepare("SELECT status FROM site_reviews WHERE id = ?").get(other.id) as { status: string }).status).toBe(status);
+    }
+  });
+
+  it("settles terminal outcomes with finished_at and error, and clears them when returning to ready, without touching content", async () => {
+    const { freezeReview, claimReview, settleReview, readReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, site, {
+      message: "Settle me",
+      proposalId: "proposal-settle",
+      identity: "rev-settle",
+      author: "owner",
+    });
+    const beforeText = review.content_text;
+    const beforeDigest = review.content_digest;
+
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    await settleReview(database, review.id, "published");
+    let settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("published");
+    expect(settled.finished_at).not.toBeNull();
+    expect(settled.error).toBeNull();
+    expect(settled.content_text).toBe(beforeText);
+    expect(settled.content_digest).toBe(beforeDigest);
+
+    await settleReview(database, review.id, "failed", "the build failed");
+    settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("failed");
+    expect(settled.finished_at).not.toBeNull();
+    expect(settled.error).toBe("the build failed");
+
+    await settleReview(database, review.id, "ready");
+    settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("ready");
+    expect(settled.finished_at).toBeNull();
+    expect(settled.error).toBeNull();
+
+    await settleReview(database, review.id, "superseded");
+    settled = (await readReview(database, review.id))!;
+    expect(settled.status).toBe("superseded");
+    expect(settled.finished_at).not.toBeNull();
+    expect(settled.error).toBeNull();
+    expect(settled.content_text).toBe(beforeText);
+    expect(settled.content_digest).toBe(beforeDigest);
+  });
+});
