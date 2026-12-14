@@ -496,10 +496,10 @@ async function siteApiCall({ base, siteId, jwk, siteToken, platformIdentity, pat
 	return parsed.data ?? parsed;
 }
 
-async function uploadMedia({ base, siteId, jwk, siteToken, platformIdentity, alt, caption }) {
+async function uploadMedia({ base, siteId, jwk, siteToken, platformIdentity, alt, caption, png }) {
 	const token = await siteToken(jwk, siteId, platformIdentity);
 	const form = new FormData();
-	form.set("file", new Blob([PNG], { type: "image/png" }), "lifecycle-sentinel.png");
+	form.set("file", new Blob([png], { type: "image/png" }), "lifecycle-sentinel.png");
 	form.set("alt", alt);
 	form.set("caption", caption);
 	form.set("width", "4");
@@ -573,7 +573,9 @@ async function seedSite({ base, siteId, jwk, siteToken, platformIdentity, varian
 	const readItem = readAnswer.item ?? readAnswer;
 	const liveData = readItem.liveData ?? readItem.data ?? null;
 	if (readItem.status !== "published" || !liveData) throw new Error(`sentinel page ${slug} did not publish (status ${readItem.status})`);
+	const png = variant === "a" ? PNG : Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGO4G6UBRwzEcQBGAhXxox6sKQAAAABJRU5ErkJggg==", "base64");
 	const mediaItem = await uploadMedia({
+		png,
 		base,
 		siteId,
 		jwk,
@@ -594,8 +596,8 @@ async function seedSite({ base, siteId, jwk, siteToken, platformIdentity, varian
 		media: {
 			id: mediaItem.id,
 			url: mediaItem.url,
-			bytes: PNG.length,
-			digest: sha256Bytes(PNG),
+			bytes: png.length,
+			digest: sha256Bytes(png),
 			alt: `Lifecycle sentinel ${variant}`,
 			caption: `sentinel ${variant} for ${siteId}`,
 		},
@@ -649,18 +651,19 @@ async function fetchLive(base, path) {
 	};
 }
 
-async function waitForServing(base, expected, timeoutMs = SERVE_TIMEOUT_MS) {
+async function waitForServing(base, expected, paths = ["/"], timeoutMs = SERVE_TIMEOUT_MS) {
 	const deadline = Date.now() + timeoutMs;
 	let last = null;
 	let streak = 0;
 	while (Date.now() < deadline) {
 		try {
-			const home = await fetchLive(base, "/");
-			last = { status: home.status, engine: home.engine, front: home.front };
-			if (home.status === 200 && home.engine === expected.engine && home.front === expected.front) {
+			const pages = await Promise.all(paths.map((path) => fetchLive(base, path)));
+			last = pages.map(({ path, status, engine, front }) => ({ path, status, engine, front }));
+			if (pages.every((page) => page.status === 200 && page.engine === expected.engine && page.front === expected.front)) {
 				streak += 1;
 				if (streak >= 2) return;
 			} else {
+				console.log(`  waiting for ${base} to converge: ${JSON.stringify(last)}`);
 				streak = 0;
 			}
 		} catch (error) {
@@ -673,6 +676,7 @@ async function waitForServing(base, expected, timeoutMs = SERVE_TIMEOUT_MS) {
 }
 
 async function verifySiteState({ base, siteId, jwk, siteToken, platformIdentity, expected, sentinels, medias, baseline = null }) {
+	if (sentinels.length > 1) await waitForServing(base, expected, ["/", ...sentinels.map(({ path }) => path)]);
 	const home = await fetchLive(base, "/");
 	if (home.status !== 200) throw new Error(`GET / on ${base} → ${home.status}`);
 	if (home.engine !== expected.engine || home.front !== expected.front) {
@@ -823,6 +827,12 @@ async function runLive(options, environment, log) {
 			const existing = await listSites(cf);
 			const conflicts = existing.filter((entry) => entry.siteId === options.site || entry.siteId === options.controlSite).map((entry) => entry.siteId);
 			if (conflicts.length) refuse(`${[...new Set(conflicts)].join(", ")} already exist(s); pick a new proof- name (existing sites will not be touched)`);
+			for (const siteId of [options.site, options.controlSite].filter(Boolean)) {
+				const absent = await verifyFixtureDeleted({ cloudflareLib: cloudflare, provision, account, siteId });
+				if (!absent.workerGone || !absent.databaseGone || !absent.bucketGone) {
+					refuse(`cannot confirm ${siteId} has no existing Worker, database or media bucket`);
+				}
+			}
 			return { engines: Object.keys(compatibility.engines), fronts: Object.keys(compatibility.fronts), existingSite: false };
 		});
 
@@ -920,6 +930,7 @@ async function runLive(options, environment, log) {
 
 		await operation("seed B-time sentinel", async () => {
 			seeded.test.b = await seedSite({ ...testApi(), variant: "b" });
+			if (seeded.test.b.media.id === seeded.test.a.media.id) throw new Error("B did not create a distinct media item");
 			await waitForServing(testUrl, expectedTest(options.pins.engineA, options.pins.frontB));
 			baselineB = await verifySiteState({
 				...testApi(),
