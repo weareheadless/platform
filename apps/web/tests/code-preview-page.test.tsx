@@ -1,4 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
+
+import { first } from "@/lib/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -140,6 +142,43 @@ describe("the proposal page", () => {
     expect(shown).toContain("Live now");
     expect(shown).toContain("https://github.com/run/9");
     expect(shown).not.toContain("Publish this revision");
+  });
+
+  it("offers rollback on a live hosted release only when the earlier release matches the provider path", async () => {
+    await render({ ...base, preview: null });
+    const database = state.database;
+    await database.prepare("UPDATE sites SET provider = 'emdash', code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const row = await first<{ id: string }>(database.prepare("SELECT id FROM code_proposals LIMIT 1"));
+    await database
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind) VALUES ('r-live', 'site-a', ?, 'owner/platform', 'main', ?, 'succeeded', '2026-12-10T14:01:00Z', '2026-12-10T14:02:00Z', 'release')",
+      )
+      .bind(row!.id, "1".repeat(40))
+      .run();
+    await database
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind) VALUES ('r-old', 'site-a', NULL, 'owner/platform', 'main', ?, 'succeeded', '2026-12-09T10:00:00Z', '2026-12-09T10:02:00Z', 'release')",
+      )
+      .bind("2".repeat(40))
+      .run();
+    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+    const shown = renderToStaticMarkup(
+      await PreviewPage({
+        params: Promise.resolve({ customerId: "tenant-a", proposalId: row!.id }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(shown).toContain("Roll back to the release from");
+
+    // A row from the site repository workflow is not offered as a hosted rollback target.
+    await database.prepare("UPDATE site_releases SET repo = 'owner/site' WHERE id = 'r-old'").run();
+    const refused = renderToStaticMarkup(
+      await PreviewPage({
+        params: Promise.resolve({ customerId: "tenant-a", proposalId: row!.id }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(refused).not.toContain("Roll back to the release from");
   });
 
   it("admits when the site cannot be reached instead of drawing nothing", async () => {

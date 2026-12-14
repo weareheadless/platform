@@ -510,8 +510,13 @@ export async function rollbackReleaseAction(customerId: string, siteId: string, 
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) redirect(editorPath(customerId, siteId));
   const target = await readRelease(database, releaseId);
-  if (!site || !target || target.siteId !== site.id) redirect(editorPath(customerId, siteId));
+  if (!target || target.siteId !== site.id) {
+    const sentence = "That release is not on this site, so nothing was rolled back.";
+    await note(site.id, `Rollback refused: ${sentence}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
+  }
 
   const { release, error } = await rollbackRelease(database, site, target, session.sub);
   if (error) {
@@ -519,7 +524,8 @@ export async function rollbackReleaseAction(customerId: string, siteId: string, 
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(error)}`);
   }
   if (release) {
-    await note(site.id, `Rolling back: your site's own build is putting the release from ${target.createdAt.slice(11, 16)} UTC back. I will say when it is live.`);
+    const build = hostedRepo(site) ? "the platform's protected build is putting" : "your site's own build is putting";
+    await note(site.id, `Rolling back: ${build} the release from ${target.createdAt.slice(11, 16)} UTC back. I will say when it is live.`);
     await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: "" }).catch((error) => {
       console.error("[preview] rollback watch", error);
     });

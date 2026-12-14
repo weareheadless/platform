@@ -12,8 +12,8 @@ import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { linkedReview, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
-import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
-import { canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
+import { previousRelease, refreshRelease, releaseOfProposal, rollbackTargetProblem } from "@/lib/site-release";
+import { activePublishOperationForSite, canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 
 import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
@@ -124,9 +124,14 @@ export default async function PreviewPage({
     release = await refreshRelease(database, release);
   }
   /* What a rollback from here would restore: the release that was live before this one. Read only
-     when this change is live, because that is the only time a rollback is offered. */
-  let previous = change.kind === "code" && release?.state === "succeeded" ? await previousRelease(database, site.id, release) : null;
-  if (previous && previous.sha === release?.sha) previous = null;
+     when this change is live and nothing else is publishing, because that is the only time a
+     rollback is offered. */
+  const activeSiteOperation = change.kind === "code" ? await activePublishOperationForSite(database, site.id).catch(() => null) : null;
+  let previous =
+    change.kind === "code" && release?.state === "succeeded" && !activeSiteOperation
+      ? await previousRelease(database, site.id, release)
+      : null;
+  if (previous && (previous.sha === release?.sha || rollbackTargetProblem(site, previous))) previous = null;
 
   const pending = change.kind === "pending";
   const open = change.status === "pending";

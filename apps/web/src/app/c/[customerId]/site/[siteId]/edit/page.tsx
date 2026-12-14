@@ -34,7 +34,7 @@ export default async function SiteEditPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; siteId: string }>;
-  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string; domain?: string; domain_error?: string; domain_search?: string; domain_bought?: string; delete?: string }>;
+  searchParams: Promise<{ tab?: string; cursor?: string; billing?: string; cs?: string; domain?: string; domain_error?: string; domain_search?: string; domain_bought?: string; delete?: string; refused?: string }>;
 }) {
   const { customerId, siteId } = await params;
   await requireAccess(customerId);
@@ -64,6 +64,7 @@ export default async function SiteEditPage({
   const domainSearch = query.domain_search?.slice(0, 120) ?? null;
   const domainResults = domainSearch && site.status === "ready" ? await searchDomainOptions(domainSearch).catch(() => null) : null;
   const deleteNotice = query.delete === "plan" || query.delete === "name" ? query.delete : undefined;
+  const refused = query.refused?.slice(0, 400) || null;
 
   // A ready site is one screen: the chat and the live site side by side.
   if (site.status === "ready" && messages && !projectId) {
@@ -76,6 +77,7 @@ export default async function SiteEditPage({
         snapshots={snapshots}
         subscription={subscription}
         notice={notice}
+        refused={refused}
         domainOpen={query.domain === "open" || Boolean(query.domain_error) || query.domain_bought === "done"}
         domainError={query.domain_error?.slice(0, 200)}
         domainSearch={domainSearch}
@@ -94,6 +96,7 @@ export default async function SiteEditPage({
         snapshots={snapshots}
         subscription={subscription}
         notice={notice}
+        refused={refused}
         deleteNotice={deleteNotice}
       />
     ) : (

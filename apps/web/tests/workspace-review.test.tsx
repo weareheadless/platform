@@ -98,7 +98,7 @@ async function proposal(database: import("@/lib/d1").D1Database, siteId: string,
 }
 
 /** Render the real workspace for one site, as the edit page does. */
-async function render(siteId: string): Promise<string> {
+async function render(siteId: string, extra: { refused?: string | null } = {}): Promise<string> {
   const { Workspace } = await import("@/components/workspace");
   const { readSiteForCustomer } = await import("@/lib/sites");
   const site = (await readSiteForCustomer(state.database, "tenant-a", siteId))!;
@@ -109,8 +109,30 @@ async function render(siteId: string): Promise<string> {
     publishes: [],
     snapshots: [],
     subscription: null,
+    ...extra,
   });
   return renderToStaticMarkup(element);
+}
+
+function release(
+  sqlite: Database.Database,
+  input: { id: string; siteId?: string; repo: string; sha: string; at: string; state?: string; kind?: string; restores?: string | null },
+): void {
+  sqlite
+    .prepare(
+      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, finished_at, kind, restores) VALUES (?, ?, NULL, ?, 'main', ?, ?, 'owner', ?, ?, ?, ?)",
+    )
+    .run(
+      input.id,
+      input.siteId ?? "site-h",
+      input.repo,
+      input.sha,
+      input.state ?? "succeeded",
+      input.at,
+      input.at,
+      input.kind ?? "release",
+      input.restores ?? null,
+    );
 }
 
 /** Every change the window or its full-screen link would open. */
@@ -293,6 +315,31 @@ describe("the workspace's one review", () => {
 
     expect(html).not.toContain(">Approve<");
     expect(html).toContain("no longer matches the preview");
+  });
+
+  it("offers rollback only for a verified earlier release on the hosted provider path", async () => {
+    const { sqlite } = world();
+    release(sqlite, { id: "rel-live", repo: "owner/platform", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
+    release(sqlite, { id: "rel-old", repo: "owner/platform", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
+    expect(await render("site-h")).toContain("Roll back");
+
+    // A row built by the site-repository workflow is not a hosted rollback target.
+    sqlite.prepare("UPDATE site_releases SET repo = 'owner/site' WHERE id = 'rel-old'").run();
+    expect(await render("site-h")).not.toContain("Roll back");
+  });
+
+  it("hides rollback while another publish operation is active and shows a refusal honestly", async () => {
+    const { sqlite } = world();
+    release(sqlite, { id: "rel-live", repo: "owner/platform", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
+    release(sqlite, { id: "rel-old", repo: "owner/platform", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
+    sqlite
+      .prepare("INSERT INTO publish_operations (id, site_id, customer_id, status, steps_json, requested_by, created_at) VALUES ('op-1', 'site-h', 'tenant-a', 'running', '[]', 'owner', '2026-12-14T00:00:00Z')")
+      .run();
+
+    expect(await render("site-h")).not.toContain("Roll back");
+    expect(await render("site-h", { refused: "A rollback is already running for this site." })).toContain(
+      "A rollback is already running for this site.",
+    );
   });
 
   it("carries the frozen content digest for a held content change too", async () => {

@@ -11,8 +11,8 @@ import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
 import { wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
 import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock } from "@/lib/site-reviews";
-import { latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
-import { latestRelease, previousRelease } from "@/lib/site-release";
+import { activePublishOperationForSite, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
+import { latestRelease, previousRelease, rollbackTargetProblem } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { readPreviewState, readSandbox, readSiteAgent } from "@/lib/site-agent-api";
@@ -49,6 +49,7 @@ export async function Workspace({
   snapshots,
   subscription,
   notice,
+  refused,
   domainOpen,
   domainError,
   domainSearch,
@@ -62,6 +63,7 @@ export async function Workspace({
   snapshots: SnapshotRow[];
   subscription: Subscription | null;
   notice?: "done" | "cancelled";
+  refused?: string | null;
   domainOpen?: boolean;
   domainError?: string;
   domainSearch?: string | null;
@@ -189,7 +191,14 @@ export async function Workspace({
       ? null
       : reviewPress(review, frameReviewId);
   const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
-  const back = live?.state === "succeeded" ? await previousRelease(database, site.id, live).catch(() => null) : null;
+  const activeOperation = await activePublishOperationForSite(database, site.id).catch(() => null);
+  const previous =
+    live?.state === "succeeded" && !activeOperation
+      ? await previousRelease(database, site.id, live).catch(() => null)
+      : null;
+  /* Offer a rollback only for a verified earlier release on this site's provider path, and never
+     while another publish is active or a rollback is already being built. */
+  const back = previous && !rollbackTargetProblem(site, previous) ? previous : null;
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
      The most recent change is offered as one click, whichever turn made it. */
   const last = site.provider !== "emdash" ? await lastChange(database, site.id).catch(() => null) : null;
@@ -236,6 +245,7 @@ export async function Workspace({
     return (
       <section className="workspace">
         <h1 className="sr-only">Website editor</h1>
+        {refused ? <p className="notice" role="status">{refused}</p> : null}
         {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
         {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
         <WorkspaceSurfaces
@@ -452,6 +462,7 @@ export async function Workspace({
       <h1 className="sr-only">Website editor</h1>
       {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
       {notice === "cancelled" ? <p className="notice">Checkout was cancelled. Your site stays online for free.</p> : null}
+      {refused ? <p className="notice" role="status">{refused}</p> : null}
       {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
       {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
       <WorkspaceSurfaces

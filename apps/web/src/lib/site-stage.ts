@@ -24,8 +24,12 @@ import type { CodeProposal } from "./code-proposals";
 import { markStaged } from "./code-proposals";
 import type { SiteRow } from "./sites";
 import { readSiteAgent, readRevisionFiles, type RevisionFile } from "./site-agent-api";
-import { codeGithub, type SiteRelease } from "./site-release";
-import { nowIso } from "./db";
+import { codeGithub, isHostedSite, rollbackTargetProblem, type SiteRelease } from "./site-release";
+import { first, nowIso } from "./db";
+import { requireSetting, setting } from "./env";
+import { FrontApprovalRefusal, frontApproval, frontChange, repositoryName, type FrontChange } from "./front-approval";
+import { dispatchFrontRelease } from "./front-dispatch";
+import { createPublishOperation } from "./publish-operations";
 
 export type StageResult = { staged: CodeProposal["staged"]; error: string | null };
 
@@ -211,13 +215,68 @@ export async function stageRevision(
 
 export type RollbackResult = { release: SiteRelease | null; error: string | null };
 
+const rollbackFailureMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error";
+
+async function activeReleaseForSite(database: D1Database, siteId: string): Promise<{ id: string; kind: string | null } | null> {
+  return first<{ id: string; kind: string | null }>(
+    database
+      .prepare(
+        "SELECT id, kind FROM site_releases WHERE site_id = ?1 AND state IN ('dispatched', 'running') ORDER BY created_at DESC, rowid DESC LIMIT 1",
+      )
+      .bind(siteId),
+  );
+}
+
+function activeReleaseRefusal(active: { id: string; kind: string | null }): string {
+  return active.kind === "rollback"
+    ? "A rollback is already running for this site. Wait for it to finish before starting another."
+    : "A release is still running for this site. Wait for it to finish before rolling back.";
+}
+
+async function insertRollbackRelease(database: D1Database, release: SiteRelease): Promise<void> {
+  await database
+    .prepare(
+      `INSERT INTO site_releases
+        (id, site_id, proposal_id, repo, branch, sha, run_id, run_url, state, detail, requested_by, created_at, finished_at, kind, restores, review_id)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'rollback', ?14, ?15)`,
+    )
+    .bind(
+      release.id,
+      release.siteId,
+      release.proposalId,
+      release.repo,
+      release.branch,
+      release.sha,
+      release.runId,
+      release.runUrl,
+      release.state,
+      release.detail,
+      release.requestedBy,
+      release.createdAt,
+      release.finishedAt,
+      release.restores,
+      release.reviewId,
+    )
+    .run();
+}
+
 /**
  * Put the site back to a previously verified release, as its own act and its own row.
  *
  * The tree of the release being restored is written as one commit on top of the site's current
  * code — the same tree, so the deployment that follows is the earlier state and not a re-resolution
- * — then the site's own build is asked for it. Nothing here is automatic: a rollback happens when
- * the owner presses it, and it names the release it restores so the ledger says what moved back.
+ * — then the release is dispatched. Nothing here is automatic: a rollback happens when the owner
+ * presses it, and it names the release it restores so the ledger says what moved back.
+ *
+ * A hosted EmDash site is built by the platform's protected workflow, never by a workflow in the
+ * site repository. Its rollback verifies the platform preconditions and the restored commit's exact
+ * tree before moving the site's `main`, then dispatches `{site, repo, sha, tree, approval}` with the
+ * same signed approval primitive a hosted release uses; the row records the platform repository and
+ * the platform run. A connected Wix site keeps using its own repository workflow.
+ *
+ * A rollback claims the site's single active publish operation while it prepares and dispatches, so
+ * two presses cannot both write or dispatch; an active release or rollback row is refused too.
  */
 export async function rollbackRelease(
   database: D1Database,
@@ -225,16 +284,159 @@ export async function rollbackRelease(
   target: SiteRelease,
   author: string | null,
 ): Promise<RollbackResult> {
-  const repo = site.code_repo;
-  if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
-  if (!target.sha) return { release: null, error: "That release did not record a commit, so it cannot be restored." };
+  const problem = rollbackTargetProblem(site, target);
+  if (problem) return { release: null, error: problem };
+  const repo = site.code_repo!;
+
+  const activeBefore = await activeReleaseForSite(database, site.id);
+  if (activeBefore) return { release: null, error: activeReleaseRefusal(activeBefore) };
+
+  let claimed: Awaited<ReturnType<typeof createPublishOperation>>;
+  try {
+    claimed = await createPublishOperation(database, site, { requestedBy: author });
+  } catch (error) {
+    return { release: null, error: `The rollback could not be recorded (${rollbackFailureMessage(error)}).` };
+  }
+  if (!claimed.operation) {
+    return { release: null, error: claimed.error ?? "A publish is already running for this site. Wait for it to finish before rolling back." };
+  }
+  const operationId = claimed.operation.id;
+  await database
+    .prepare("UPDATE publish_operations SET status = 'running', started_at = COALESCE(started_at, ?2) WHERE id = ?1 AND status = 'queued'")
+    .bind(operationId, nowIso())
+    .run();
+
+  const fail = async (error: string): Promise<RollbackResult> => {
+    await database
+      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1 AND status IN ('queued', 'running')")
+      .bind(operationId, error.slice(0, 400), nowIso())
+      .run();
+    return { release: null, error };
+  };
+  const complete = async (releaseId: string): Promise<void> => {
+    await database
+      .prepare(
+        "UPDATE publish_operations SET status = 'succeeded', error = NULL, finished_at = ?3, release_id = ?2 WHERE id = ?1 AND status IN ('queued', 'running')",
+      )
+      .bind(operationId, releaseId, nowIso())
+      .run();
+  };
+
+  /* A concurrent press may have inserted its release row after the first check; the claim above is
+     serialized by the one-active-operation index, and this re-read closes the dispatch window. */
+  const activeAfter = await activeReleaseForSite(database, site.id);
+  if (activeAfter) return fail(activeReleaseRefusal(activeAfter));
+
+  if (isHostedSite(site)) {
+    const platform = (await setting("GITHUB_PLATFORM_REPO")) ?? "";
+    if (!repositoryName(platform)) {
+      return fail("The platform repository that runs the front build (GITHUB_PLATFORM_REPO) is not configured, so no rollback can be started.");
+    }
+    try {
+      await requireSetting("GITHUB_CODE_TOKEN");
+    } catch {
+      return fail("The GitHub credential (GITHUB_CODE_TOKEN) is not configured, so no rollback can be started.");
+    }
+    /* Prove the approval key can sign before anything is written to the repository. */
+    try {
+      await frontApproval(frontChange({ site: site.id, repo, sha: "0".repeat(40), tree: "0".repeat(40) }));
+    } catch (error) {
+      return fail(error instanceof FrontApprovalRefusal ? error.message : "The approval for this rollback could not be minted.");
+    }
+
+    try {
+      const targetCommit = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${target.sha}`);
+      if (!targetCommit.ok || !targetCommit.value.tree?.sha) {
+        return fail(
+          `The commit that release built is no longer in the repository (${targetCommit.ok ? "no tree" : targetCommit.status}).`,
+        );
+      }
+      const targetTree = targetCommit.value.tree.sha;
+      const head = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
+      if (!head.ok || !head.value.object?.sha) {
+        return fail(`The site's current code could not be read (${head.ok ? "no head" : head.status}).`);
+      }
+
+      const committed = await jsonAt<{ sha: string; tree?: { sha?: string } }>(`/repos/${repo}/git/commits`, {
+        method: "POST",
+        body: {
+          message: `Roll back to the release from ${target.createdAt}\n\nRestores the tree that release deployed. Pressed by the owner; nothing is live until the build publishes it.`,
+          tree: targetTree,
+          parents: [head.value.object.sha],
+        },
+      });
+      if (!committed.ok || !committed.value.sha) {
+        return fail(`The rollback commit could not be written (${committed.ok ? "no commit" : committed.status}).`);
+      }
+      const rollbackSha = committed.value.sha;
+      const mismatch =
+        "The rollback commit does not have the exact tree of the release being restored, so the site's code was not moved and nothing was dispatched.";
+      if (committed.value.tree?.sha && committed.value.tree.sha !== targetTree) return fail(mismatch);
+      const verified = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${rollbackSha}`);
+      if (!verified.ok || !verified.value.tree?.sha) {
+        return fail(`The rollback commit could not be verified (${verified.ok ? "no tree" : verified.status}).`);
+      }
+      if (verified.value.tree.sha !== targetTree) return fail(mismatch);
+
+      /* The approval names the exact commit now on `main` and the exact restored tree; refuse to
+         move `main` when that approval cannot be minted for this change. */
+      let change: FrontChange;
+      try {
+        change = frontChange({ site: site.id, repo, sha: rollbackSha, tree: targetTree });
+        await frontApproval(change);
+      } catch (error) {
+        return fail(error instanceof FrontApprovalRefusal ? error.message : "The approval for this rollback could not be minted.");
+      }
+
+      /* Fast-forward is the correct merge here: the commit's parent is the current head, so nothing
+         is rewritten and no history is lost. */
+      const moved = await codeGithub(`/repos/${repo}/git/refs/heads/${encodeURIComponent("main")}`, {
+        method: "PATCH",
+        body: { sha: rollbackSha, force: false },
+      });
+      if (!moved.ok) return fail(`The site's code could not be moved back (${moved.status}).`);
+
+      const dispatched = await dispatchFrontRelease(change);
+      if (!dispatched.dispatched) {
+        return fail(
+          dispatched.status === "uncertain"
+            ? `The site's code was restored, but the rollback build could not be confirmed: ${dispatched.error}`
+            : `The site's code was restored, but the rollback build was refused: ${dispatched.error}`,
+        );
+      }
+
+      const release: SiteRelease = {
+        id: crypto.randomUUID(),
+        siteId: site.id,
+        proposalId: null,
+        repo: dispatched.platformRepo,
+        branch: dispatched.ref,
+        sha: rollbackSha,
+        runId: dispatched.runId,
+        runUrl: dispatched.runUrl,
+        state: "dispatched",
+        detail: null,
+        requestedBy: author,
+        createdAt: nowIso(),
+        finishedAt: null,
+        kind: "rollback",
+        restores: target.id,
+        reviewId: null,
+      };
+      await insertRollbackRelease(database, release);
+      await complete(release.id);
+      return { release, error: null };
+    } catch (error) {
+      return fail(`The rollback could not be completed (${rollbackFailureMessage(error)}).`);
+    }
+  }
 
   const targetCommit = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${target.sha}`);
   if (!targetCommit.ok || !targetCommit.value.tree?.sha) {
-    return { release: null, error: `The commit that release built is no longer in the repository (${targetCommit.ok ? "no tree" : targetCommit.status}).` };
+    return fail(`The commit that release built is no longer in the repository (${targetCommit.ok ? "no tree" : targetCommit.status}).`);
   }
   const head = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
-  if (!head.ok || !head.value.object?.sha) return { release: null, error: `The site's current code could not be read (${head.ok ? "no head" : head.status}).` };
+  if (!head.ok || !head.value.object?.sha) return fail(`The site's current code could not be read (${head.ok ? "no head" : head.status}).`);
 
   const committed = await jsonAt<{ sha: string }>(`/repos/${repo}/git/commits`, {
     method: "POST",
@@ -244,7 +446,7 @@ export async function rollbackRelease(
       parents: [head.value.object.sha],
     },
   });
-  if (!committed.ok) return { release: null, error: `The rollback commit could not be written (${committed.status}).` };
+  if (!committed.ok) return fail(`The rollback commit could not be written (${committed.status}).`);
 
   /* Fast-forward is the correct merge here: the commit's parent is the current head, so nothing is
      rewritten and no history is lost. */
@@ -252,17 +454,17 @@ export async function rollbackRelease(
     method: "PATCH",
     body: { sha: committed.value.sha, force: false },
   });
-  if (!moved.ok) return { release: null, error: `The site's code could not be moved back (${moved.status}).` };
+  if (!moved.ok) return fail(`The site's code could not be moved back (${moved.status}).`);
 
   const workflow = await codeGithub(`/repos/${repo}/actions/workflows/build.yml`);
   if (!workflow.ok) {
-    return { release: null, error: "This site's repository has no release workflow (.github/workflows/build.yml), so the rollback cannot be published." };
+    return fail("This site's repository has no release workflow (.github/workflows/build.yml), so the rollback cannot be published.");
   }
   const dispatched = await codeGithub(`/repos/${repo}/actions/workflows/build.yml/dispatches`, {
     method: "POST",
     body: { ref: "main", inputs: { reason: `rollback to ${target.createdAt}`, branch: committed.value.sha } },
   });
-  if (!dispatched.ok) return { release: null, error: `The site's build could not be started (${dispatched.status}).` };
+  if (!dispatched.ok) return fail(`The site's build could not be started (${dispatched.status}).`);
 
   const release: SiteRelease = {
     id: crypto.randomUUID(),
@@ -282,12 +484,7 @@ export async function rollbackRelease(
     restores: target.id,
     reviewId: null,
   };
-  await database
-    .prepare(
-      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, kind, restores) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'rollback', ?10)",
-    )
-    .bind(release.id, release.siteId, release.proposalId, repo, release.branch, release.sha, release.state, author, release.createdAt, target.id)
-    .run();
+  await insertRollbackRelease(database, release);
+  await complete(release.id);
   return { release, error: null };
 }
-

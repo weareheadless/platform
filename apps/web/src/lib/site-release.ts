@@ -27,7 +27,7 @@ import type { SiteRow } from "./sites";
 
 /** A hosted EmDash site has its front built by the platform's protected workflow; a connected
  *  site (Wix) keeps using its own repository workflow. */
-function isHostedSite(site: Pick<SiteRow, "provider" | "code_repo">): boolean {
+export function isHostedSite(site: Pick<SiteRow, "provider" | "code_repo">): boolean {
   return site.provider === "emdash" && Boolean(site.code_repo);
 }
 
@@ -362,6 +362,34 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
 export async function latestRelease(database: D1Database, siteId: string): Promise<SiteRelease | null> {
   const row = await first<Row>(database.prepare("SELECT * FROM site_releases WHERE site_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(siteId));
   return row ? show(row) : null;
+}
+
+/**
+ * Whether a release is a valid rollback target for this site.
+ *
+ * A rollback restores source that a verified build already deployed, and the provider path has to
+ * match the release that was built: a hosted release was built by the platform workflow from the
+ * site repository's commit, while a connected release was built by the site repository's own
+ * workflow. A row belonging to another site, never verified live, without a commit, or from the
+ * other provider path is refused before any repository write.
+ */
+export function rollbackTargetProblem(
+  site: Pick<SiteRow, "id" | "provider" | "code_repo">,
+  target: Pick<SiteRelease, "siteId" | "repo" | "sha" | "state"> | null,
+): string | null {
+  if (!site.code_repo) return "This site has no repository mapped, so there is nothing to roll back.";
+  if (!target) return "There is no verified earlier release to put back.";
+  if (target.siteId !== site.id) return "That release belongs to another site, so nothing was rolled back.";
+  if (target.state !== "succeeded") return "Only a release that was verified live can be restored.";
+  if (!target.sha) return "That release did not record a commit, so it cannot be restored.";
+  if (isHostedSite(site)) {
+    if (target.repo === site.code_repo) {
+      return "That release was not built by the hosted platform workflow, so it cannot be restored here.";
+    }
+  } else if (target.repo !== site.code_repo) {
+    return "That release belongs to a different repository, so it cannot be restored here.";
+  }
+  return null;
 }
 
 /**
