@@ -7,14 +7,15 @@ import { headers } from "next/headers";
 
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
-import { encodeRoute } from "@/lib/preview-route";
+import { encodeRouteQuery } from "@/lib/preview-route";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
 import { linkedReview, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
+import { canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 
-import { approvePendingAction, discardPendingAction, releaseProposalAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
+import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
 
 /**
@@ -63,6 +64,19 @@ export default async function PreviewPage({
   const superseded = storedReview?.status === "superseded";
   const previewProblem = change.previewProblem;
   const approvalProblem = change.approvalProblem;
+  const nativePreviewUrl = !superseded && !previewProblem ? change.nativePreviewUrl : null;
+  const operation = storedReview
+    ? await latestPublishOperationForReview(database, storedReview.id).catch(() => null)
+    : await latestPublishOperationFor(
+        database,
+        change.kind === "pending" ? { changeId: change.id } : { proposalId: change.id },
+      ).catch(() => null);
+  const publishFailed = Boolean(
+    storedReview?.status === "failed" && operation && (operation.status === "failed" || operation.status === "partial"),
+  );
+  const operationBusy = Boolean(operation && (operation.status === "queued" || operation.status === "running"));
+  const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
+  const operationRetryable = Boolean(operation && canRetryOperation(operation) && (storedReview?.status === "failed" || !storedReview));
   /* The frame's `path` carries an encoded path (lib/preview-route.ts): `/about%2Fteam` is one
      segment, `/about/team` is two. This page is handed the value already read out of the query, so
      it puts it back in the same form rather than encoding a decoded path a second time. */
@@ -83,7 +97,7 @@ export default async function PreviewPage({
   } catch {
     // Rendered outside a request (a test): the deployed host is the answer anyway.
   }
-  if (change.preview && !superseded && !previewProblem) {
+  if (change.preview && !superseded && !previewProblem && !nativePreviewUrl) {
     try {
       const live = await fetch(new URL(path, site.url), {
         headers: { "user-agent": "WeAreHeadless/preview" },
@@ -126,16 +140,16 @@ export default async function PreviewPage({
      URL — a content-only change must not be answered from a cache with the previous review's bytes.
      No stored review means no digest, never a workspace capture. */
   const contentDigest = revision?.identity && !superseded && !previewProblem ? (storedReview?.content_digest ?? null) : null;
-  const frameReviewId = storedReview && storedReview.status !== "superseded" && storedReview.status !== "failed" ? storedReview.id : null;
+  const frameReviewId = storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed) ? storedReview.id : null;
   const revisionUrl =
-    revision?.identity && !superseded && !previewProblem
+    revision?.identity && !superseded && !previewProblem && !nativePreviewUrl
       ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
           await frameToken(customerId, change.id, frameReviewId),
         )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
           contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
-        }&path=${encodeRoute(path)}`
+        }&path=${encodeRouteQuery(path)}`
       : null;
-  const selfPath = storedReview && !superseded && storedReview.status !== "failed"
+  const selfPath = storedReview && !superseded && (storedReview.status !== "failed" || publishFailed)
     ? `/c/${customerId}/preview/${change.id}?r=${encodeURIComponent(storedReview.id)}`
     : `/c/${customerId}/preview/${change.id}`;
   const boundReviewId = storedReview?.id ?? null;
@@ -147,17 +161,31 @@ export default async function PreviewPage({
     ? applied
       ? "Live now"
       : open
-        ? "Ready for you · not live"
+        ? operationBusy
+          ? "Publishing now · not live yet"
+          : operationStopped
+            ? operation?.status === "partial"
+              ? "Partly published · check the result"
+              : "Publish failed · not live"
+            : "Ready for you · not live"
         : "Not applied"
     : released === "succeeded"
-      ? "Live now"
+      ? operationStopped && operation?.status === "partial"
+        ? "Partly published · check the result"
+        : "Live now"
       : released === "failed"
         ? "Release failed · not live"
         : released
           ? "Releasing · not live yet"
-          : change.staged
-            ? "Ready to publish · not live"
-            : "In your workspace · not live";
+          : operationStopped
+            ? operation?.status === "partial"
+              ? "Partly published · check the result"
+              : "Publish failed · not live"
+            : operationBusy
+              ? "Publishing now · not live yet"
+              : change.staged
+                ? "Ready to publish · not live"
+                : "In your workspace · not live";
 
   return (
     <main className="pv">
@@ -172,7 +200,9 @@ export default async function PreviewPage({
                 ? "You approved this and it is on the site now. Undo in the chat puts it back."
                 : "This change was not applied, so your site is exactly as it was."
             : released === "succeeded"
-              ? "You released this and the site's build published it. What you see above was the sketch before it went out."
+              ? operationStopped && operation?.status === "partial"
+                ? "The site's build published the code, but this publish did not fully finish. What is still unfinished is below."
+                : "You released this and the site's build published it. What you see above was the sketch before it went out."
               : change.staged
                 ? "Nothing on your site changes until this is released. What you see below is a sketch of the change."
                 : revision
@@ -190,6 +220,16 @@ export default async function PreviewPage({
         <p className="pv-miss" role="status">
           {previewProblem}
         </p>
+      ) : nativePreviewUrl ? (
+        <div className="pv-frame">
+          <div className="pv-bar">
+            <span>Native Wix preview of the proposed code</span>
+            <a href={nativePreviewUrl} target="_blank" rel="noreferrer">
+              Open the Wix preview
+            </a>
+          </div>
+          <iframe title="Native Wix preview of the proposed code" src={nativePreviewUrl} />
+        </div>
       ) : revisionUrl ? (
         <div className="pv-frame">
           <div className="pv-bar">
@@ -240,6 +280,20 @@ export default async function PreviewPage({
           {approvalProblem}
         </p>
       ) : null}
+      {!superseded && operationBusy ? (
+        <p className="pv-miss" role="status">
+          Publishing now. The result will land here and in the conversation when it finishes.
+        </p>
+      ) : null}
+      {!superseded &&
+      operationStopped &&
+      operation?.error &&
+      approvalProblem !== operation.error &&
+      previewProblem !== operation.error ? (
+        <p className="pv-miss" role="status">
+          {operation.error}
+        </p>
+      ) : null}
       {refused ? <p className="pv-miss">{refused}</p> : null}
 
       <details className="pv-diff" open>
@@ -270,19 +324,36 @@ export default async function PreviewPage({
       <footer className="pv-actions">
         {pending && open ? (
           <>
-            {approvalProblem ? null : (
+            {approvalProblem || operationBusy || operationStopped ? null : (
               <form action={approvePendingAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
                 <button className="btn" type="submit">
                   Approve and put it live
                 </button>
               </form>
             )}
-            <form action={discardPendingAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
-              <button className="pv-ghost" type="submit">
-                Discard
-              </button>
-            </form>
-            <span className="pv-note">Your site is unchanged until you approve.</span>
+            {operationRetryable ? (
+              <form action={retryPublishAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
+                <button className="btn" type="submit">
+                  Try publishing again
+                </button>
+              </form>
+            ) : null}
+            {operationBusy || operationStopped ? null : (
+              <form action={discardPendingAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
+                <button className="pv-ghost" type="submit">
+                  Discard
+                </button>
+              </form>
+            )}
+            <span className="pv-note">
+              {operationBusy
+                ? "Publishing is running. Your site may be updated when it finishes."
+                : operationStopped
+                  ? operationRetryable
+                    ? "This publish did not finish. Nothing is retried unless you press Try publishing again."
+                    : "This publish stopped and cannot be retried safely. Ask for the change again."
+                  : "Your site is unchanged until you approve."}
+            </span>
           </>
         ) : pending ? (
           <a className="btn" href={`/c/${customerId}/site/${site.id}/edit`}>
@@ -307,7 +378,7 @@ export default async function PreviewPage({
               <a className="btn" href={selfPath}>
                 Check again
               </a>
-            ) : change.staged ? (
+            ) : operationBusy || operationStopped || publishFailed ? null : change.staged ? (
               <form action={releaseProposalAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
                 <button className="btn" type="submit">
                   Publish this revision{revisionShort ? ` ${revisionShort}` : ""}
@@ -320,6 +391,13 @@ export default async function PreviewPage({
                 </button>
               </form>
             ) : null}
+            {operationRetryable ? (
+              <form action={retryPublishAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
+                <button className="btn" type="submit">
+                  Try publishing again
+                </button>
+              </form>
+            ) : null}
             <a className="pv-ghost" href={change.url ?? "#"} target="_blank" rel="noreferrer">
               {change.pullRequest ? "Open the pull request" : "Open the comparison"}
             </a>
@@ -327,14 +405,20 @@ export default async function PreviewPage({
               {released === "succeeded"
                 ? `Released by your site's own build at ${(release?.finishedAt ?? release?.createdAt ?? "").slice(11, 16)} UTC.${previous ? ` Rolling back puts the release from ${previous.createdAt.slice(11, 16)} UTC back, as its own release; it does not undo the change in your code.` : ""}`
                 : released === "failed"
-                  ? `${release?.detail ?? "The build failed."} Nothing on your site changed.`
+                  ? operation?.status === "partial" && operation.error
+                    ? operation.error
+                    : `${release?.detail ?? "The build failed."} Nothing on your site changed.`
                   : released
                     ? "Your site's build is running. Its result lands here and in the chat."
-                    : change.staged
-                      ? `Publishing builds revision${revisionShort ? ` ${revisionShort}` : ""} — the page above — and takes a few minutes. Your site is unchanged until that build finishes.`
-                      : revision
-                        ? "This revision is prepared but not committed yet, so there is nothing to build. Staging commits it as a branch of its own; nothing is merged and nothing is live."
-                        : "This change is in your site's working copy and has not been staged, so there is nothing to build yet."}
+                    : operationStopped
+                      ? operationRetryable
+                        ? "This publish did not finish. Nothing is retried unless you press Try publishing again."
+                        : "This publish stopped and cannot be retried safely. Ask for the change again."
+                      : change.staged
+                        ? `Publishing builds revision${revisionShort ? ` ${revisionShort}` : ""} — the page above — and takes a few minutes. Your site is unchanged until that build finishes.`
+                        : revision
+                          ? "This revision is prepared but not committed yet, so there is nothing to build. Staging commits it as a branch of its own; nothing is merged and nothing is live."
+                          : "This change is in your site's working copy and has not been staged, so there is nothing to build yet."}
             </span>
             {release?.runUrl ? (
               <a className="pv-ghost" href={release.runUrl} target="_blank" rel="noreferrer">

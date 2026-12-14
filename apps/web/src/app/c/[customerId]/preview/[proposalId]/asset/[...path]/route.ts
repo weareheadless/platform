@@ -2,7 +2,7 @@ import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
 import { assetPrefix, assetType, bounded, proxied, rewriteModule, rewriteStylesheet } from "@/lib/preview-assets";
 import { readSiteAgent } from "@/lib/site-agent-api";
-import { linkedReview, type SiteReview } from "@/lib/site-reviews";
+import { linkedReview, reviewRefForChange, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 
 /**
@@ -33,7 +33,25 @@ function withoutReviewQuery(search: string): string {
   const pairs = search
     .replace(/^\?/, "")
     .split("&")
-    .filter((pair) => pair && pair.split("=")[0] !== "r");
+    .filter((pair) => {
+      if (!pair) return false;
+      /* The route reads `r` through URLSearchParams, which decodes the key; compare the decoded
+         key so a percent-encoded spelling (`%72=`) cannot smuggle the review id upstream. */
+      const rawKey = pair.split("=")[0]!;
+      let key = rawKey;
+      try {
+        key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+      } catch {
+        // A malformed escape is not the review parameter; forward it untouched.
+      }
+      return key !== "r";
+    })
+    /* Next serializes a valueless flag as `key=`: `?astro&type=script&index=0&lang.ts` reaches
+       this route as `?astro=&type=script&index=0&lang.ts=`, and Vite keys TypeScript stripping on
+       the module id ending in `.ts`, so a trailing `=` leaves an Astro script untransformed.
+       Put valueless flags back in the form the dev server emitted (a pair with one `=` and an
+       empty value; a value that itself ends in `=` still has an earlier `=` and is left alone). */
+    .map((pair) => (/^[^=]+=$/.test(pair) ? pair.slice(0, -1) : pair));
   return pairs.length ? `?${pairs.join("&")}` : "";
 }
 
@@ -68,8 +86,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     if (change.kind === "pending" && !storedReview.source?.identity) {
       return new Response("This preview could not be prepared.", { status: 409 });
     }
-  } else if (change.kind === "pending" && site.provider === "emdash" && site.code_repo) {
-    return new Response("This preview has not been prepared.", { status: 409 });
+  } else {
+    /* A reviewed revision's files are immutable, so a request with no review id cannot fall back
+       to the newest row or to the proposal's revision identity. Legacy changes with no stored
+       review keep their old route, including a legacy hosted site's "not prepared" answer. */
+    const existing = await reviewRefForChange(database, site.id, {
+      ...(change.kind === "code"
+        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
+        : { changeId: change.id }),
+    });
+    if (existing) {
+      return new Response("This review must be named exactly for its assets.", { status: 409 });
+    }
+    if (change.kind === "pending" && site.provider === "emdash" && site.code_repo) {
+      return new Response("This preview has not been prepared.", { status: 409 });
+    }
   }
 
   /* Assets are revision files, independent of the content digest. Preserve query parameters only
@@ -78,6 +109,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const prefix = assetPrefix(requestUrl.origin, customerId, proposalId);
   const revisionIdentity = storedReview?.source?.identity ?? (change.kind === "code" ? (change.revision?.identity ?? null) : null);
   const reviewId = storedReview?.id ?? null;
+
+  if (storedReview && !revisionIdentity) {
+    return new Response("This preview could not be prepared.", { status: 409 });
+  }
 
   if (revisionIdentity) {
     if (!bounded(rest)) return new Response("Not found", { status: 404 });
@@ -93,6 +128,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
         });
       } catch {
         return new Response("The prepared revision could not be reached", { status: 502 });
+      }
+      /* Where the workspace names the revision its runtime answered for, it must be the exact
+         identity this review is bound to; a conflicting upstream identity is refused. */
+      const served = upstream.headers.get("x-preview-revision")?.trim();
+      if (served && served !== revisionIdentity) {
+        return new Response("The prepared revision did not match this review.", { status: 409 });
       }
       if (upstream.ok) {
         /* The workspace names the mount its module graph is written against; the files are read

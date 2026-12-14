@@ -365,4 +365,68 @@ describe("freezing a held change's review at hold time", () => {
     expect(state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toMatchObject({ n: 0 });
     expect(state.workspace).toEqual([]);
   });
+
+  it("links a held content change and the turn's code proposal in ONE review and ONE card", async () => {
+    const { createProposal } = await import("@/lib/code-proposals");
+    const proposal = await createProposal(state.database, {
+      site_id: "site-a",
+      customer_id: "tenant-a",
+      message: "Also tighten the header spacing",
+      branch: "webmaster/tighten-header-1",
+      url: "https://github.com/owner/site/pull/3",
+      pull_request: true,
+      files: [{ path: "src/Header.astro", find: "gap: 14px", replace: "gap: 12px" }],
+      preview: null,
+      author: "owner",
+    });
+    const mixedTurn = turn(state.database) as unknown as { proposals: Set<string> };
+    mixedTurn.proposals.add(proposal.id);
+
+    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked", true);
+
+    const pending = state.sqlite!.prepare("SELECT id, status FROM pending_changes").get() as { id: string; status: string };
+    expect(pending.status).toBe("pending");
+    const rows = state.sqlite!.prepare("SELECT * FROM site_reviews").all() as ReviewRow[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ change_id: pending.id, proposal_id: proposal.id });
+    expect(rows[0]!.content_digest).toBe(sha(rows[0]!.content_text!));
+    // One approval card for the mixed edit, not a separate pending and proposal card.
+    const cards = JSON.parse(answer()?.cards_json ?? "[]") as { kind?: string; id?: string; href?: string }[];
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ kind: "pending", id: pending.id, href: expect.stringContaining(`?r=${rows[0]!.id}`) });
+    expect(cards[0]!.href).not.toContain(proposal.id);
+  });
+
+  it("links the newest of several code proposals deterministically and leaves the rest separate", async () => {
+    const { createProposal } = await import("@/lib/code-proposals");
+    const base = {
+      site_id: "site-a",
+      customer_id: "tenant-a",
+      message: "Spacing change",
+      url: "https://github.com/owner/site/pull/3",
+      pull_request: true,
+      files: [{ path: "src/Header.astro", find: "gap: 14px", replace: "gap: 12px" }],
+      preview: null,
+      author: "owner",
+    };
+    const first = await createProposal(state.database, { ...base, message: "First spacing change", branch: "webmaster/first-1", url: "https://github.com/owner/site/pull/3" });
+    const second = await createProposal(state.database, { ...base, message: "Second spacing change", branch: "webmaster/second-1", url: "https://github.com/owner/site/pull/4" });
+    const mixedTurn = turn(state.database) as unknown as { proposals: Set<string> };
+    mixedTurn.proposals.add(first.id);
+    mixedTurn.proposals.add(second.id);
+
+    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked", true);
+
+    const pending = state.sqlite!.prepare("SELECT id FROM pending_changes").get() as { id: string };
+    const rows = state.sqlite!.prepare("SELECT * FROM site_reviews").all() as ReviewRow[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ change_id: pending.id, proposal_id: second.id });
+    const cards = JSON.parse(answer()?.cards_json ?? "[]") as { kind?: string; id?: string; href?: string }[];
+    expect(cards).toHaveLength(2);
+    const pendingCard = cards.find((card) => card.kind === "pending");
+    expect(pendingCard).toMatchObject({ id: pending.id, href: expect.stringContaining(`/preview/${pending.id}?r=`) });
+    const otherCard = cards.find((card) => card.kind === "proposal");
+    expect(otherCard).toMatchObject({ id: first.id, href: expect.stringContaining(`/preview/${first.id}`) });
+    expect(cards.some((card) => card.id === second.id || card.href?.includes(second.id))).toBe(false);
+  });
 });

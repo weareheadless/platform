@@ -152,9 +152,9 @@ describe("the proposal page", () => {
    * The frame's route, in the form the frame reads it.
    *
    * A page whose slug holds a slash is served by the site at `/about%2Fteam` — one segment, not two.
-   * The iframe URL carries the route as an encoded path (lib/preview-route.ts), so the browser asks
-   * for that one page and the frame hands the runtime the same bytes; encoding it again would ask
-   * for `%252F`, which is a different page again.
+   * The iframe URL carries the route as an encoded path (lib/preview-route.ts), escaped once as a
+   * query value so the query parser does not consume the route's own `%2F`. The frame decodes that
+   * outer layer and hands the runtime the canonical encoded path, so the one segment stays one.
    */
   it("hands the frame the route as encoded text, so an encoded slash stays one segment", async () => {
     /* The workspace's own shape of a revision, as the frame's document is prepared from it. */
@@ -167,14 +167,14 @@ describe("the proposal page", () => {
     } as unknown as import("@/lib/preview-revision").PreviewRevision;
 
     const encoded = await render({ ...base, preview: null, revision }, { path: "/about%2Fteam" });
-    expect(encoded).toContain("path=/about%2Fteam");
-    // Encoded once, not twice.
-    expect(encoded).not.toContain("%252F");
+    // Canonical encoded path once, then escaped once more as the outer query value.
+    expect(encoded).toContain("path=%2Fabout%252Fteam");
+    expect(encoded).not.toContain("%25252F");
 
     // A route that really is two segments crosses as itself, with its slashes as separators.
     const plain = await render({ ...base, preview: null, revision }, { path: "/about/team" });
-    expect(plain).toContain("path=/about/team");
-    expect(plain).not.toContain("%2Fabout");
+    expect(plain).toContain("path=%2Fabout%2Fteam");
+    expect(plain).not.toContain("%252F");
   });
 
   /**

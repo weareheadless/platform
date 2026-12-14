@@ -349,7 +349,7 @@ describe("a publish press binds the stored review", () => {
     expect(messages.at(-1)?.body).toContain("already been published or replaced");
   });
 
-  it("claims the review before starting a release, and returns it to ready when the release is refused", async () => {
+  it("claims the review before starting the operation, and fails it honestly when the release preflight refuses", async () => {
     const { database, sqlite } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
     const { freezeReview, readReview } = await import("@/lib/site-reviews");
@@ -359,17 +359,26 @@ describe("a publish press binds the stored review", () => {
       message: change.message,
       proposalId: change.id,
       identity: "rev-1111222233334444",
+      previewUrl: "https://preview.wix.com/site/preview-123",
       author: "owner",
     });
 
-    await expect(publishRevisionAction("tenant-a", "site-a", change.id, review.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    /* The publish press now creates the durable operation and runs the code preflight there.
+       That preflight refuses this unstaged proposal before any merge or release row, and the
+       operation records the honest failure on the claimed review rather than returning it to
+       ready for a blind replay. The action itself finishes normally (a queued publish has no
+       synchronous result to redirect on). */
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id, review.id)).resolves.toBeUndefined();
     expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
     const settled = (await readReview(database, review.id))!;
-    expect(settled.status).toBe("ready");
-    expect(settled.finished_at).toBeNull();
-    expect(settled.error).toBeNull();
+    expect(settled.status).toBe("failed");
+    expect(settled.finished_at).not.toBeNull();
+    expect(settled.error).toContain("has not been staged");
+    const operation = await database.prepare("SELECT status, error FROM publish_operations WHERE site_id = 'site-a'").first<{ status: string; error: string }>();
+    expect(operation).toMatchObject({ status: "failed" });
+    expect(operation?.error).toContain("has not been staged");
     const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("Publish refused:");
+    expect(messages.at(-1)?.body).toContain("Publish failed:");
   });
 
   it("the proposal page's release press refuses a claimed review and starts no release", async () => {

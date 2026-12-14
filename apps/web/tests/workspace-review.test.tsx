@@ -55,7 +55,7 @@ function world() {
     ["site-a2", "https://a2.example.com"],
   ] as const) {
     sqlite
-      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES (?, 'tenant-a', ?, 'ready', 'wix')")
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES (?, 'tenant-a', ?, 'ready', 'emdash')")
       .run(id, url);
   }
   sqlite
@@ -314,5 +314,40 @@ describe("the workspace's one review", () => {
     expect(frame).toContain(`c=${digest}`);
     expect(open).toContain(`c=${digest}`);
     expect(frame).toContain("k=");
+  });
+
+  it("refuses approval, frame and press for a held Wix change", async () => {
+    const { database, sqlite } = world();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('site-w', 'tenant-a', 'https://w.example.com', 'ready', 'wix')")
+      .run();
+    const held = await pending(database, "site-w", "2026-12-01T10:00:00Z");
+
+    const html = await render("site-w");
+
+    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
+    expect(html).toContain("cannot be approved here");
+    expect(framed(html)).toEqual([]);
+    expect(html).not.toContain(held.id);
+    expect(html).not.toContain(">Approve<");
+    expect(html).not.toContain("Open preview");
+  });
+
+  it("refuses a sketch-only Wix code change in the workspace, with no frame or stage/publish press", async () => {
+    const { database, sqlite } = world();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider, code_repo) VALUES ('site-w', 'tenant-a', 'https://w.example.com', 'ready', 'wix', 'owner/wix-site')")
+      .run();
+    const source = await proposal(database, "site-w", "2026-12-01T10:00:00Z", "rev-wix111122223333");
+
+    const html = await render("site-w");
+
+    expect(html).toContain("no verified native Wix preview");
+    expect(html).toContain("HTML sketch or unverified preview cannot be approved");
+    expect(framed(html)).toEqual([]);
+    expect(html).not.toContain(source.id);
+    expect(html).not.toContain("Stage ");
+    expect(html).not.toContain("Publish ");
+    expect(html).not.toContain("Open preview");
   });
 });

@@ -88,6 +88,75 @@ export type ReviewRestoreResult = { digest: string };
 /** A workspace refusal while restoring stored review content. */
 export class ReviewRestoreError extends Error {}
 
+/** A review that could not be tied to the exact source it renders, so it must not be ready. */
+export class ReviewSourceProvenanceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ReviewSourceProvenanceError";
+  }
+}
+
+export function isReviewSourceProvenanceError(error: unknown): boolean {
+  return error instanceof Error && error.name === "ReviewSourceProvenanceError";
+}
+
+function cleanText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** A stored Wix native preview must be an absolute https URL; a sketch or placeholder is not one. */
+function storedPreviewUrl(site: Pick<SiteRow, "provider">, value: unknown): string | null {
+  const cleaned = cleanText(value);
+  if (!cleaned) return null;
+  /* EmDash preview URLs are not part of the Wix native preview contract; only Wix needs the
+     https check at write time (the read side validates Wix URLs again). */
+  if (site.provider !== "wix") return cleaned;
+  try {
+    const parsed = new URL(cleaned);
+    return parsed.protocol === "https:" && parsed.hostname ? cleaned : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The immutable source fields a review stores; a field is written only when it is known. */
+function storedSource(input: { identity?: string | null; baseCommit?: string | null; tree?: string | null }): SiteReviewSource {
+  const identity = cleanText(input.identity);
+  const baseCommit = cleanText(input.baseCommit);
+  const tree = cleanText(input.tree);
+  const source: SiteReviewSource = {};
+  if (identity) source.identity = identity;
+  if (baseCommit) source.base_commit = baseCommit;
+  /* A Git tree is a different object from a commit. Never accept the base commit as a stand-in
+     for the reviewed tree; only an exact tree named by the workspace or verified staging does. */
+  if (tree && tree !== baseCommit) source.tree = tree;
+  return source;
+}
+
+/**
+ * Why a hosted review does not name the exact source it was frozen from, or null when it does.
+ *
+ * The workspace names the immutable source revision (`identity`). Hosted code and mixed reviews
+ * must also name the base commit they were built from; a mixed review must name the exact source
+ * tree as well, because its approval publishes both held content and source. A legacy content-only
+ * review with a workspace revision identity keeps its frozen external content and needs no tree.
+ */
+export function sourceProvenanceProblem(review: Pick<SiteReview, "source" | "proposal_id" | "change_id">): string | null {
+  const identity = cleanText(review.source?.identity);
+  if (!identity) {
+    return "This review does not record the exact source revision it was frozen from, so it cannot be approved. Ask for the change again.";
+  }
+  const baseCommit = cleanText(review.source?.base_commit);
+  const tree = cleanText(review.source?.tree);
+  if (review.proposal_id && !baseCommit) {
+    return "This review does not record the exact source commit it was frozen from, so it cannot be approved. Ask for the change again.";
+  }
+  if (review.proposal_id && review.change_id && !tree) {
+    return "This review does not record the exact source tree it was frozen from, so it cannot be approved. Ask for the change again.";
+  }
+  return null;
+}
+
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -139,19 +208,13 @@ async function reusableReview(
   input: FreezeReviewInput,
   digest?: string | null,
 ): Promise<SiteReview | null> {
-  const key = input.proposalId
-    ? { column: "proposal_id", value: input.proposalId }
-    : input.changeId
-      ? { column: "change_id", value: input.changeId }
-      : null;
-  if (!key) return null;
+  const keys: { column: string; value: string }[] = [];
+  if (input.proposalId) keys.push({ column: "proposal_id", value: input.proposalId });
+  if (input.changeId) keys.push({ column: "change_id", value: input.changeId });
+  if (!keys.length) return null;
   const identity = input.identity?.trim() || null;
-  const clauses = [
-    "site_id = ?1",
-    `${key.column} = ?2`,
-    "status NOT IN ('superseded', 'failed')",
-  ];
-  const values: string[] = [siteId, key.value];
+  const clauses = ["site_id = ?1", ...keys.map((key, index) => `${key.column} = ?${index + 2}`), "status NOT IN ('superseded', 'failed')"];
+  const values: string[] = [siteId, ...keys.map((key) => key.value)];
   if (identity) {
     clauses.push(`json_extract(source_json, '$.identity') = ?${values.length + 1}`);
     values.push(identity);
@@ -183,8 +246,21 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
   const suppliedText = input.content ? canonicalJson(input.content.body) : null;
   const suppliedDigest = suppliedText !== null ? await sha256(suppliedText) : null;
 
+  const previewUrl = storedPreviewUrl(site, input.previewUrl);
+  const reuse = async (row: SiteReview): Promise<SiteReview> => {
+    /* A reusable ready row from before this preview existed (or one whose stored URL is missing)
+       can be completed in place with the native preview URL for the same exact review. Never
+       change its status, content, digest or any published/publishing row. */
+    if (!previewUrl || row.status !== "ready" || row.preview_url === previewUrl) return row;
+    await database
+      .prepare("UPDATE site_reviews SET preview_url = ?2 WHERE id = ?1 AND status = 'ready'")
+      .bind(row.id, previewUrl)
+      .run();
+    return (await readReview(database, row.id)) ?? { ...row, preview_url: previewUrl };
+  };
+
   const existing = await reusableReview(database, site.id, input, suppliedDigest);
-  if (existing) return existing;
+  if (existing) return reuse(existing);
 
   const content = input.content ?? (await buildReviewContent(database, site));
   const text = canonicalJson(content.body);
@@ -193,15 +269,12 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
   // Recheck by digest after a build/freeze to keep a concurrent repeat from inserting a second row.
   if (suppliedDigest === null) {
     const match = await reusableReview(database, site.id, input, digest);
-    if (match) return match;
+    if (match) return reuse(match);
   }
 
   const id = crypto.randomUUID();
   const now = nowIso();
-  const source: SiteReviewSource = {};
-  if (identity) source.identity = identity;
-  if (input.baseCommit) source.base_commit = input.baseCommit;
-  if (input.tree) source.tree = input.tree;
+  const source = storedSource({ identity, baseCommit: input.baseCommit, tree: input.tree });
   const sourceJson = Object.keys(source).length ? JSON.stringify(source) : null;
   const callsList = Array.isArray(input.calls) ? input.calls : [];
   const calls = JSON.stringify(callsList);
@@ -229,7 +302,7 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
         text,
         calls,
         bases,
-        input.previewUrl ?? null,
+        previewUrl,
         input.author ?? null,
         now,
       ),
@@ -274,7 +347,14 @@ export async function linkedReview(
   if (review.customer_id !== expected.customerId) return null;
   if (expected.proposalId && review.proposal_id !== expected.proposalId) return null;
   if (expected.changeId && review.change_id !== expected.changeId) return null;
-  if (expected.identity !== undefined && (review.source?.identity ?? null) !== (expected.identity ?? null)) return null;
+  if (expected.identity !== undefined) {
+    const wanted = expected.identity?.trim() || null;
+    /* A mixed review links both a proposal and a held change: its source identity belongs to the
+       rendered content revision, which a code proposal without a revision of its own does not
+       carry. The proposal/change links above still bind the row exactly. */
+    const mixedWithoutProposalRevision = wanted === null && Boolean(review.proposal_id && review.change_id);
+    if (!mixedWithoutProposalRevision && (review.source?.identity ?? null) !== wanted) return null;
+  }
   return review;
 }
 
@@ -301,19 +381,29 @@ async function currentReviewRow(
   if (!link) return null;
   if (key.identity !== undefined) {
     const identity = key.identity?.trim() ?? null;
-    return identity
-      ? await database
-          .prepare(
-            `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND json_extract(source_json, '$.identity') = ?3 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
-          )
-          .bind(siteId, link.value, identity)
-          .first<ReviewRow>()
-      : await database
-          .prepare(
-            `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND (source_json IS NULL OR json_extract(source_json, '$.identity') IS NULL) ORDER BY created_at DESC, rowid DESC LIMIT 1`,
-          )
-          .bind(siteId, link.value)
-          .first<ReviewRow>();
+    if (identity) {
+      return database
+        .prepare(
+          `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND json_extract(source_json, '$.identity') = ?3 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+        )
+        .bind(siteId, link.value, identity)
+        .first<ReviewRow>();
+    }
+    const exact = await database
+      .prepare(
+        `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND (source_json IS NULL OR json_extract(source_json, '$.identity') IS NULL) ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .bind(siteId, link.value)
+      .first<ReviewRow>();
+    if (exact) return exact;
+    /* A mixed review's source identity is the held content's revision even when the linked code
+       proposal has no revision identity of its own. */
+    return database
+      .prepare(
+        `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND change_id IS NOT NULL AND proposal_id IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .bind(siteId, link.value)
+      .first<ReviewRow>();
   }
   return database
     .prepare(`SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 ORDER BY created_at DESC, rowid DESC LIMIT 1`)
@@ -344,6 +434,8 @@ export async function recordFailedReview(
     proposalId?: string | null;
     changeId?: string | null;
     identity?: string | null;
+    baseCommit?: string | null;
+    tree?: string | null;
     calls?: unknown;
     author?: string | null;
     error: string;
@@ -353,8 +445,7 @@ export async function recordFailedReview(
   const id = crypto.randomUUID();
   const now = nowIso();
   const identity = input.identity?.trim() || null;
-  const source: SiteReviewSource = {};
-  if (identity) source.identity = identity;
+  const source = storedSource({ identity, baseCommit: input.baseCommit, tree: input.tree });
   const sourceJson = Object.keys(source).length ? JSON.stringify(source) : null;
   const callsList = Array.isArray(input.calls) ? input.calls : [];
   const reason = input.error.trim().slice(0, 400) || "The preview could not be prepared.";
@@ -377,7 +468,7 @@ export async function recordFailedReview(
         sourceJson,
         JSON.stringify(callsList),
         JSON.stringify(expectedBases(callsList)),
-        input.previewUrl ?? null,
+        null,
         input.author ?? null,
         reason,
         now,
@@ -408,23 +499,37 @@ function reviewFailureMessage(error: string | null): string {
 /**
  * Why a pending change cannot be approved as shown, or null when approval can be offered. A hosted
  * repository site needs a complete ready stored review; a legacy site without a workspace keeps
- * its no-review path.
+ * its no-review path. `publishFailed` marks a frozen review whose *publish* operation failed,
+ * which is different from a preview that could not be prepared.
  */
 export function pendingReviewBlock(
   review: SiteReview | null,
   change: Pick<PendingChange, "calls">,
   hostedRepo: boolean,
+  publishFailed = false,
 ): string | null {
   if (review) {
     if (review.status === "superseded") {
       return "This review has been replaced by a newer change, so this change cannot be approved here.";
     }
-    if (review.status === "failed") return reviewFailureMessage(review.error);
+    if (review.status === "failed") {
+      if (publishFailed) {
+        return review.error?.trim() || "Publishing this change failed, so it cannot be approved again here.";
+      }
+      return reviewFailureMessage(review.error);
+    }
+    if (review.status === "publishing") {
+      return "This change is being published now. Wait for it to finish.";
+    }
     if (review.status !== "ready") {
       return "That review has already been published or replaced, so this change cannot be approved here.";
     }
     if (!pendingReviewMatches(review, change)) {
       return "This change no longer matches the preview you are looking at, so it cannot be approved. Ask for the change again.";
+    }
+    if (hostedRepo) {
+      const provenance = sourceProvenanceProblem(review);
+      if (provenance) return provenance;
     }
     return null;
   }
@@ -438,10 +543,19 @@ export function pendingReviewBlock(
 export function pendingPreviewProblem(
   review: SiteReview | null,
   hostedRepo: boolean,
+  publishFailed = false,
 ): string | null {
   if (review) {
     if (review.status === "superseded") return "This review has been replaced by a newer change.";
-    if (review.status === "failed") return reviewFailureMessage(review.error);
+    if (review.status === "failed") {
+      /* The frozen preview is still valid when only publishing failed; draw it and say what failed. */
+      if (publishFailed) return null;
+      return reviewFailureMessage(review.error);
+    }
+    if (hostedRepo) {
+      const provenance = sourceProvenanceProblem(review);
+      if (provenance) return provenance;
+    }
     return null;
   }
   if (hostedRepo) {
@@ -544,6 +658,27 @@ export async function settleClaimedReview(
     .bind(reviewId, outcome, nowIso(), outcome === "failed" ? (error ?? null) : null)
     .run();
   return (result.meta?.changes ?? 0) === 1;
+}
+
+/**
+ * Reopen exactly one failed review for an explicit retry of its publish operation. Only a review
+ * that actually failed publishing can be reopened; it returns to `publishing` with no error.
+ */
+export async function reopenReviewForRetry(database: D1Database, reviewId: string): Promise<boolean> {
+  const result = await database
+    .prepare("UPDATE site_reviews SET status = 'publishing', finished_at = NULL, error = NULL WHERE id = ?1 AND status = 'failed'")
+    .bind(reviewId)
+    .run();
+  return (result.meta?.changes ?? 0) === 1;
+}
+
+/** The newest stored review of a site that is not superseded, including failed publish attempts. */
+export async function latestStoredReview(database: D1Database, siteId: string): Promise<SiteReview | null> {
+  const row = await database
+    .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 AND status != 'superseded' ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    .bind(siteId)
+    .first<ReviewRow>();
+  return row ? show(row) : null;
 }
 
 /** The latest review recorded for one source identity on this site (filtered in SQL). */

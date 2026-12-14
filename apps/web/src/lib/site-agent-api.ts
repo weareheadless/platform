@@ -178,7 +178,7 @@ export type RevisionFile = {
   deleted?: boolean;
 };
 
-export type RevisionTree = { identity: string; baseCommit: string; files: RevisionFile[] };
+export type RevisionTree = { identity: string; baseCommit: string; tree?: string | null; files: RevisionFile[] };
 
 export async function readRevisionFiles(agent: SiteAgent, identity: string): Promise<RevisionTree> {
   const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/files`, agent.token, {
@@ -188,10 +188,18 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
     const said = (await answered.json().catch(() => ({}))) as { error?: string };
     throw new SiteAgentError(said.error || `the workspace would not hand over revision ${identity} (${answered.status})`);
   }
-  const body = (await answered.json()) as { identity?: string; base_commit?: string; files?: RevisionFile[] };
+  const body = (await answered.json()) as {
+    identity?: string;
+    base_commit?: string;
+    tree?: string;
+    source_tree?: string;
+    files?: RevisionFile[];
+  };
+  const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
   return {
     identity: String(body.identity ?? identity),
     baseCommit: String(body.base_commit ?? ""),
+    tree: text(body.tree ?? body.source_tree),
     files: Array.isArray(body.files) ? body.files : [],
   };
 }
@@ -206,6 +214,50 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
  * same one. Any other refusal is an answer that cannot be read, and is thrown in one sentence
  * rather than mistaken for a missing freeze (which would rebuild a review that already exists).
  */
+/** The native Wix preview the workspace prepared for one immutable code revision. */
+export type WixPreview = { url: string; previewId: string };
+
+const WIX_PREVIEW_MS = 240_000;
+
+function httpsUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && parsed.hostname ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ask the workspace's runtime to prepare the native Wix preview for one prepared revision.
+ *
+ * The runtime runs `wix preview` in the pinned checkout (Local code, not the default branch) and
+ * answers with the shareable preview URL and its preview id. Non-2xx answers carry an `error`
+ * sentence, which is surfaced as a readable failure rather than a URL to show.
+ */
+export async function requestWixPreview(agent: SiteAgent, identity: string): Promise<WixPreview> {
+  const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/wix-preview`, agent.token, {
+    method: "POST",
+    timeout: WIX_PREVIEW_MS,
+  });
+  if (!answered.ok) {
+    const body = (await answered.json().catch(() => null)) as { error?: unknown } | null;
+    const said = typeof body?.error === "string" && body.error.trim() ? body.error.trim().slice(0, 300) : "";
+    throw new SiteAgentError(
+      said ? `The native Wix preview could not be prepared: ${said}` : `The native Wix preview could not be prepared (${answered.status}).`,
+    );
+  }
+  const body = (await answered.json().catch(() => null)) as { url?: unknown; previewId?: unknown } | null;
+  const url = httpsUrl(body?.url);
+  const previewId = typeof body?.previewId === "string" && body.previewId.trim() ? body.previewId.trim() : null;
+  if (!url) throw new SiteAgentError("The workspace did not return a valid https native Wix preview URL for this revision.");
+  if (!previewId) throw new SiteAgentError("The workspace did not return a native Wix preview id for this revision.");
+  return { url, previewId };
+}
+
 export async function readReviewContent(
   agent: SiteAgent,
   identity: string,
@@ -413,21 +465,68 @@ export async function readPreviewState(agent: SiteAgent): Promise<PreviewState |
   };
 }
 
+/** What the workspace reports for the revision it prepared, including its source provenance
+ *  when the runtime exposes it. A missing field stays null; callers never fill one in from
+ *  another. */
+export type PreparedRevision = {
+  identity: string;
+  state: string | null;
+  baseCommit: string | null;
+  tree: string | null;
+};
+
 /** Ask the workspace to prepare the revision the checkout holds, and answer with that revision's
- *  identity — or null when it has none to report.
+ *  full record — or null when it has none to report.
  *
  *  The page does this when it finds a change whose revision is not on the workspace yet — the
  *  container may have been replaced since the change was made. `prepare` is idempotent by content,
  *  so a second ask is the same revision, and a failed one is reported by the state the page polls.
  *  The identity is the workspace's own name for what it built: the review's content is frozen
- *  against it (lib/review-content.ts), so it is returned rather than ignored. */
-export async function prepareWorkspace(agent: SiteAgent): Promise<string | null> {
+ *  against it (lib/review-content.ts), so it is returned rather than ignored. The base commit and
+ *  exact source tree are read only when the workspace states them; neither is inferred from the
+ *  other. */
+export async function prepareWorkspaceRevision(agent: SiteAgent): Promise<PreparedRevision | null> {
   const answered = await call(`${agent.baseUrl}/prepare`, agent.token, { method: "POST", body: { serve: true }, timeout: 90_000 }).catch(
     () => null,
   );
   if (!answered?.ok) return null;
-  const body = (await answered.json().catch(() => null)) as { identity?: unknown } | null;
-  return typeof body?.identity === "string" && body.identity ? body.identity : null;
+  const body = (await answered.json().catch(() => null)) as Record<string, unknown> | null;
+  const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
+  const identity = text(body?.identity);
+  if (!identity) return null;
+  return {
+    identity,
+    state: text(body?.state),
+    baseCommit: text(body?.base_commit ?? body?.baseCommit),
+    tree: text(body?.tree ?? body?.source_tree ?? body?.sourceTree),
+  };
+}
+
+export async function prepareWorkspace(agent: SiteAgent): Promise<string | null> {
+  return (await prepareWorkspaceRevision(agent))?.identity ?? null;
+}
+
+/**
+ * The workspace's immutable record for one prepared revision, read from `/preview`. The state
+ * record names the revision's base commit and, when the runtime exposes it, the exact source tree.
+ * An older workspace that does not state a field returns null for it; nothing is inferred.
+ */
+export async function readRevisionSnapshot(agent: SiteAgent, identity: string): Promise<PreparedRevision | null> {
+  const answered = await call(`${agent.baseUrl}/preview`, agent.token, { timeout: 5_000 }).catch(() => null);
+  if (!answered?.ok) return null;
+  const body = (await answered.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return null;
+  const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
+  const records = [body.attempt, body.serving]
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item));
+  const matched = records.find((record) => text(record.identity) === identity);
+  if (!matched) return null;
+  return {
+    identity,
+    state: text(matched.state),
+    baseCommit: text(matched.base_commit ?? matched.baseCommit),
+    tree: text(matched.tree ?? matched.source_tree ?? matched.sourceTree),
+  };
 }
 
 /** What the checkout holds now, read from the workspace rather than taken from the answer: a turn

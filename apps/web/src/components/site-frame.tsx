@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/icon";
-import { encodeRoute } from "@/lib/preview-route";
+import { encodeRouteQuery } from "@/lib/preview-route";
 
 /**
  * The owner's site at the centre of the screen — always as a preview, never as the live thing.
@@ -33,6 +33,8 @@ export type PreviewFrame = {
    */
   digest?: string | null;
   label: string;
+  /** A stored third-party preview URL (native Wix preview) used as-is, without appending a path. */
+  native?: boolean;
 };
 
 /**
@@ -86,7 +88,9 @@ export function SiteFrame({
      double-encoded by a second pass. See lib/preview-route.ts. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
-      ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRoute(at)}`
+      ? preview.native
+        ? preview.src
+        : `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A
@@ -169,7 +173,7 @@ export function SiteFrame({
             <iframe
               src={held.src}
               title={showing ? "Preview of the proposed change" : "Preview of your site"}
-              sandbox={showing ? "allow-scripts" : undefined}
+              sandbox={showing && !preview?.native ? "allow-scripts" : undefined}
             />
           )}
           {working && !placeholder ? <div className="scan" aria-hidden="true" /> : null}

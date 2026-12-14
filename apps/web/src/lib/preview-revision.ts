@@ -27,6 +27,12 @@ export type PreviewRevision = {
   state: RevisionState;
   /** The commit the snapshot was taken from. */
   baseCommit: string | null;
+  /**
+   * The exact Git tree of the workspace's immutable source snapshot, when the workspace states
+   * it. Absent when the runtime does not expose one: callers must never fill it from the base
+   * commit, which names a different object and not the reviewed tree.
+   */
+  tree?: string | null;
   /** Every file the revision differs in, with how (`modified`, `added`, `deleted`, `untracked`). */
   manifest: { path: string; change: string }[];
   manifestTotal: number | null;
@@ -60,10 +66,12 @@ export function readRevision(value: unknown): PreviewRevision | null {
     : [];
   const total = Number(raw.manifest_total ?? raw.manifestTotal);
   const prepared = text(raw.prepared_at ?? raw.preparedAt);
+  const tree = text(raw.tree ?? raw.source_tree ?? raw.sourceTree);
   return {
     identity,
     state,
     baseCommit: text(raw.base_commit ?? raw.baseCommit),
+    ...(tree ? { tree } : {}),
     manifest,
     manifestTotal: Number.isFinite(total) ? total : manifest.length,
     error: text(raw.error),

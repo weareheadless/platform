@@ -50,7 +50,7 @@ async function render(
 }
 
 describe("a change waiting for the owner", () => {
-  it("draws the change on the live page and asks for her approval", async () => {
+  it("refuses approval, sketch and frame for a held Wix change", async () => {
     const html = await render(async (database, site) => {
       const { createPending } = await import("@/lib/site-pending");
       const change = await createPending(
@@ -70,17 +70,16 @@ describe("a change waiting for the owner", () => {
       return change.id;
     });
     expect(html).toContain("Ready for you · not live");
-    expect(html).toContain("Nothing on your site has changed");
-    // The sketch is the live page with the new words, scripts stripped.
-    expect(html).toContain("Susi MacDonald · Riviera Maya");
-    // The page's own scripts stay; the frame sandboxes them away from the app.
-    expect(html).toContain('sandbox="allow-scripts"');
-    expect(html).toContain("Approve and put it live");
-    expect(html).toContain("Discard");
+    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
+    expect(html).toContain("cannot be approved here");
+    // No HTML sketch or frame is offered as approval for a held Wix change.
+    expect(html).not.toContain('sandbox="allow-scripts"');
+    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Discard");
+    expect(html).not.toContain("/frame?k=");
   });
 
-  it("draws a held change through its stored review revision and carries its digest in the frame URL", async () => {
-    let digest = "";
+  it("refuses a held Wix change even when its stored review has a revision and digest", async () => {
     const html = await render(async (database, site) => {
       const { createPending } = await import("@/lib/site-pending");
       const { freezeReview } = await import("@/lib/site-reviews");
@@ -107,15 +106,15 @@ describe("a change waiting for the owner", () => {
         calls: change.calls,
         content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
       });
-      digest = review.content_digest!;
       return { id: change.id, reviewId: review.id };
     });
-    expect(html).toContain("rev-held1234567890");
-    expect(html).toContain(`c=${digest}`);
-    expect(html).toContain('/frame?k=');
-    // The revision frame is used, not the old sketch iframe.
-    expect(html).toContain("revision rev-held1234567890");
+    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
+    expect(html).toContain("cannot be approved here");
+    expect(html).not.toContain("rev-held1234567890");
+    expect(html).not.toContain('/frame?k=');
     expect(html).not.toContain("The change, drawn on the live page");
+    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Discard");
   });
 
   it("shows a replacement notice and no approval or frame when its stored review was superseded", async () => {
@@ -162,6 +161,99 @@ describe("a change waiting for the owner", () => {
     expect(html).not.toContain("Discard");
     expect(html).not.toContain("/frame?k=");
     expect(html).not.toContain("<iframe");
+  });
+
+  it("refuses retry for a held Wix change after a partial publish", async () => {
+    const html = await render(async (database, site) => {
+      const { createPending } = await import("@/lib/site-pending");
+      const { freezeReview } = await import("@/lib/site-reviews");
+      const change = await createPending(
+        database,
+        site as never,
+        "Rename the heading",
+        [
+          {
+            tool: "content_update",
+            args: { collection: "SiteText", id: "row-1", data: { en: "Susi MacDonald · Riviera Maya" } },
+            swaps: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya" }],
+            expect: { en: "Susi MacDonald" },
+          },
+        ],
+        "owner",
+      );
+      const review = await freezeReview(database, site as never, {
+        message: change.message,
+        changeId: change.id,
+        identity: "rev-partial123456",
+        author: "owner",
+        calls: change.calls,
+        content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
+      });
+      await database
+        .prepare("UPDATE site_reviews SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1")
+        .bind(review.id, "Content changes are live, but the code release failed: network reset", "2026-12-14T10:00:00Z")
+        .run();
+      await database
+        .prepare(
+          "INSERT INTO publish_operations (id, site_id, customer_id, review_id, change_id, status, steps_json, error, created_at) VALUES ('op-1', 'site-a', 'tenant-a', ?1, ?2, 'partial', ?3, ?4, '2026-12-14T10:00:00Z')",
+        )
+        .bind(
+          review.id,
+          change.id,
+          JSON.stringify([
+            { name: "content:call:0", status: "succeeded", attempt: 1, detail: null, outcome: null, retryable: true, updatedAt: null },
+            { name: "code:dispatch", status: "failed", attempt: 1, detail: "network reset", outcome: null, retryable: true, updatedAt: null },
+          ]),
+          "Content changes are live, but the code release failed: network reset",
+        )
+        .run();
+      return { id: change.id, reviewId: review.id };
+    });
+    expect(html).toContain("Partly published · check the result");
+    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
+    expect(html).toContain("cannot be approved here");
+    expect(html).not.toContain("Try publishing again");
+    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Discard");
+  });
+
+  it("refuses a held Wix change whose failed publish cannot be replayed", async () => {
+    const html = await render(async (database, site) => {
+      const { createPending } = await import("@/lib/site-pending");
+      const { freezeReview } = await import("@/lib/site-reviews");
+      const change = await createPending(database, site as never, "Rename the heading", [], "owner");
+      const review = await freezeReview(database, site as never, {
+        message: change.message,
+        changeId: change.id,
+        identity: "rev-stale12345678",
+        author: "owner",
+        calls: change.calls,
+        content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
+      });
+      await database
+        .prepare("UPDATE site_reviews SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1")
+        .bind(review.id, "The site changed since this was prepared.", "2026-12-14T10:00:00Z")
+        .run();
+      await database
+        .prepare(
+          "INSERT INTO publish_operations (id, site_id, customer_id, review_id, change_id, status, steps_json, error, created_at) VALUES ('op-2', 'site-a', 'tenant-a', ?1, ?2, 'failed', ?3, ?4, '2026-12-14T10:00:00Z')",
+        )
+        .bind(
+          review.id,
+          change.id,
+          JSON.stringify([
+            { name: "content:preflight", status: "failed", attempt: 0, detail: "The site changed since this was prepared.", outcome: null, retryable: false, updatedAt: null },
+          ]),
+          "The site changed since this was prepared.",
+        )
+        .run();
+      return { id: change.id, reviewId: review.id };
+    });
+    expect(html).toContain("Publish failed · not live");
+    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
+    expect(html).toContain("cannot be approved here");
+    expect(html).not.toContain("Try publishing again");
+    expect(html).not.toContain("Approve and put it live");
   });
 
   it("says the change was not applied when it was discarded, and offers no approval", async () => {

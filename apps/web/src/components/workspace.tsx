@@ -9,7 +9,9 @@ import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
+import { wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
 import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock } from "@/lib/site-reviews";
+import { latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 import { latestRelease, previousRelease } from "@/lib/site-release";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
@@ -90,28 +92,46 @@ export async function Workspace({
      stored by their preview id (proposal_id or change_id), so either kind resolves its review. */
   const storedReview =
     chosen?.kind === "code"
-      ? chosen.proposal.revision?.identity
-        ? await currentReviewForChange(database, site.id, {
-            proposalId: chosen.id,
-            identity: chosen.proposal.revision.identity,
-          }).catch(() => null)
-        : null
+      ? await currentReviewForChange(database, site.id, {
+          proposalId: chosen.id,
+          identity: chosen.proposal.revision?.identity ?? null,
+        }).catch(() => null)
       : chosen?.kind === "pending"
         ? await currentReviewForChange(database, site.id, { changeId: chosen.id }).catch(() => null)
         : null;
+  const operation = storedReview
+    ? await latestPublishOperationForReview(database, storedReview.id).catch(() => null)
+    : chosen
+      ? await latestPublishOperationFor(
+          database,
+          chosen.kind === "pending" ? { changeId: chosen.id } : { proposalId: chosen.id },
+        ).catch(() => null)
+      : null;
+  const publishFailed = Boolean(
+    storedReview?.status === "failed" && operation && (operation.status === "failed" || operation.status === "partial"),
+  );
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
   const hostedRepo = site.provider === "emdash" && Boolean(site.code_repo);
   const review = storedReview?.status === "superseded" ? null : chosen;
+  const wixProblem = chosen ? wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview }) : null;
   const approvalProblem =
-    chosen?.kind === "pending" ? pendingReviewBlock(storedReview, chosen.change, hostedRepo) : null;
+    wixProblem ??
+    (chosen?.kind === "pending" ? pendingReviewBlock(storedReview, chosen.change, hostedRepo, publishFailed) : null);
   const previewProblem =
-    chosen?.kind === "pending" ? pendingPreviewProblem(storedReview, hostedRepo) : null;
-  const displayProblem = previewProblem ?? approvalProblem;
+    wixProblem ?? (chosen?.kind === "pending" ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed) : null);
+  const operationBusy = Boolean(operation && (operation.status === "queued" || operation.status === "running"));
+  const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
+  const operationNotice = operationBusy
+    ? "Publishing now. The result will land here and in the conversation when it finishes."
+    : operationStopped && operation?.error
+      ? operation.error
+      : null;
+  const displayProblem = previewProblem ?? approvalProblem ?? (approvalProblem ? null : operationNotice);
   const contentDigest = review ? (storedReview?.content_digest ?? null) : null;
   const frameReviewId =
-    review && storedReview && storedReview.status !== "superseded" && storedReview.status !== "failed"
+    review && storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed)
       ? storedReview.id
       : null;
   const preparedRevision =
@@ -120,29 +140,43 @@ export async function Workspace({
       : review?.kind === "pending"
         ? (storedReview?.source?.identity ?? null)
         : null;
+  const nativePreviewUrl =
+    review?.kind === "code" && storedReview && storedReview.status !== "superseded" && !previewProblem
+      ? wixCodeNativePreviewUrl(site, review.proposal, storedReview)
+      : null;
   /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
      capability for this one change and its exact stored review instead of the session. See
      lib/preview-frame-token.ts. A review that cannot be drawn does not take the window over; the
-     live site stays. */
+     live site stays. A Wix code review draws its stored native Wix preview URL instead of the
+     local revision frame. */
   const preview =
     review?.drawable && !previewProblem
-      ? {
-          /* Three identities, kept apart: what the conversation is doing, which prepared change the
-             frame draws, and the credential that lets it in. The revision here is the change itself —
-             its row and when it was prepared — so a re-minted token or a new message never moves the
-             window; only a different prepared change does. */
-          revision: `${review.id}:${review.created_at}`,
-          /* The workspace's own revision identity, which the frame's document carries too: the window
-             and a picture the assistant took of the same URL name one revision between them. */
-          preparedRevision,
-          digest: contentDigest,
-          src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(
-            await frameToken(customerId, review.id, frameReviewId),
-          )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
-            contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
-          }`,
-          label: `${site.url.replace(/^https?:\/\//, "")}`,
-        }
+      ? nativePreviewUrl
+        ? {
+            revision: `${review.id}:${review.created_at}`,
+            preparedRevision,
+            digest: contentDigest,
+            src: nativePreviewUrl,
+            label: `${site.url.replace(/^https?:\/\//, "")}`,
+            native: true,
+          }
+        : {
+            /* Three identities, kept apart: what the conversation is doing, which prepared change the
+               frame draws, and the credential that lets it in. The revision here is the change itself —
+               its row and when it was prepared — so a re-minted token or a new message never moves the
+               window; only a different prepared change does. */
+            revision: `${review.id}:${review.created_at}`,
+            /* The workspace's own revision identity, which the frame's document carries too: the window
+               and a picture the assistant took of the same URL name one revision between them. */
+            preparedRevision,
+            digest: contentDigest,
+            src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(
+              await frameToken(customerId, review.id, frameReviewId),
+            )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
+              contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
+            }`,
+            label: `${site.url.replace(/^https?:\/\//, "")}`,
+          }
       : null;
   const revision = review?.kind === "code" ? review.proposal.revision : null;
   const previewNote = stateNote(revision);
@@ -150,7 +184,10 @@ export async function Workspace({
      link were built from, bound to the exact stored review, so what is offered is exactly what is
      on screen. Nothing here publishes on its own; each button is a form that runs only when it is
      pressed. */
-  const press = approvalProblem || previewProblem ? null : reviewPress(review, frameReviewId);
+  const press =
+    approvalProblem || previewProblem || operationBusy || operationStopped || storedReview?.status === "publishing"
+      ? null
+      : reviewPress(review, frameReviewId);
   const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
   const back = live?.state === "succeeded" ? await previousRelease(database, site.id, live).catch(() => null) : null;
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
@@ -159,13 +196,13 @@ export async function Workspace({
   /* What the window has to say before it can show the change: the workspace itself waking, or the
      change's preview being built. Read from the workspace on the load, so the panel is about the
      real state and not a guess from the proposal's own row. */
-  const previewState = agent && preview ? await readPreviewState(agent) : null;
+  const previewState = agent && preview && !preview.native ? await readPreviewState(agent) : null;
   const startPhase: StartPhase | null =
     sandbox?.state === "failed"
       ? "failed"
       : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
         ? "workspace"
-        : preview && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
+        : preview && !preview.native && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
           ? "preview"
           : null;
   const placeholder = startPhase ? (

@@ -26,14 +26,15 @@ import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
-import { askSiteAgent, prepareWorkspace, readAgentTurn, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
+import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readRevisionSnapshot, readSiteAgent, requestWixPreview, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
-import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview } from "./site-reviews";
+import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
+import { wixNativePreviewUrl } from "./change-view";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
@@ -1518,30 +1519,6 @@ export async function finishTurn(
           "reading this turn's changes",
         )
       : [];
-    // A proposal has no published entry to read: its own row is the card, and it links to the
-    // exact stored review when one exists. Nothing about it is live, so no Undo is offered.
-    const proposed = (
-      await Promise.all(
-        [...turn.proposals].map(async (id) => {
-          const row = await readProposal(database, id).catch(() => null);
-          if (!row) return null;
-          const review = row.revision?.identity
-            ? await currentReviewForChange(database, site.id, { proposalId: row.id, identity: row.revision.identity }).catch(() => null)
-            : null;
-          const url = `/c/${site.customer_id}/preview/${row.id}${review ? `?r=${encodeURIComponent(review.id)}` : ""}`;
-          return {
-            collection: "code",
-            id: row.id,
-            title: row.message,
-            previewUrl: url,
-            status: "proposed",
-            href: url,
-            kind: "proposal" as const,
-          };
-        }),
-      )
-    ).flatMap((card) => (card ? [card] : []));
-    const cards = [...changed, ...proposed];
     // A change is held, not made live: the row is what the preview page reads, and the card is
     // how the owner finds it. Nothing about it is live, so no Undo is offered yet.
     const pending =
@@ -1552,14 +1529,51 @@ export async function finishTurn(
             return null;
           })
         : null);
+    /* One approval for a mixed turn. When this turn held content/menu calls and also made code
+       proposals, the newest code proposal recorded by the turn (its last `code_propose` call) is
+       linked with the held change in ONE frozen review, and the two get one card. Additional
+       proposals in the same turn (rare) stay separate cards/reviews; the policy is deterministic
+       so the same turn always links the same proposal. */
+    const proposalIds = [...turn.proposals];
+    const linkedProposalId =
+      pending && review && site.provider === "emdash" && site.code_repo && proposalIds.length
+        ? proposalIds[proposalIds.length - 1]!
+        : null;
+    // A proposal has no published entry to read: its own row is the card, and it links to the
+    // exact stored review when one exists. Nothing about it is live, so no Undo is offered.
+    const proposed = (
+      await Promise.all(
+        proposalIds
+          .filter((id) => id !== linkedProposalId)
+          .map(async (id) => {
+            const row = await readProposal(database, id).catch(() => null);
+            if (!row) return null;
+            const proposalReview = row.revision?.identity
+              ? await currentReviewForChange(database, site.id, { proposalId: row.id, identity: row.revision.identity }).catch(() => null)
+              : null;
+            const url = `/c/${site.customer_id}/preview/${row.id}${proposalReview ? `?r=${encodeURIComponent(proposalReview.id)}` : ""}`;
+            return {
+              collection: "code",
+              id: row.id,
+              title: row.message,
+              previewUrl: url,
+              status: "proposed",
+              href: url,
+              kind: "proposal" as const,
+            };
+          }),
+      )
+    ).flatMap((card) => (card ? [card] : []));
+    const cards = [...changed, ...proposed];
     if (pending) {
       /* A hosted site with a workspace and a repository can render the held change as its own
-         revision, so freeze its proposed content once, tied to this pending change. A site without
-         either keeps the existing sketch path. A failed freeze records a failed review linked to
-         the change and never changes the turn's reply or loses the pending row. */
+         revision, so freeze its proposed content once, tied to this pending change (and to the
+         turn's linked code proposal when there is one). A site without either keeps the existing
+         sketch path. A failed freeze records a failed review linked to the change and never
+         changes the turn's reply or loses the pending row. */
       let reviewId: string | null = null;
       if (site.provider === "emdash" && site.code_repo) {
-        const frozen = await freezeHeldReview(database, site, pending, author);
+        const frozen = await freezeHeldReview(database, site, pending, author, linkedProposalId);
         reviewId = frozen?.id ?? null;
       }
       const url = `/c/${site.customer_id}/preview/${pending.id}${reviewId ? `?r=${encodeURIComponent(reviewId)}` : ""}`;
@@ -1962,26 +1976,196 @@ async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity:
  * source identity comes from the workspace's own prepared working copy (`prepare`); a repeat
  * freeze for the same change and identity returns the existing ready row.
  */
+function cleanSourceValue(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function reviewProvenanceError(message: string): Error {
+  const error = new Error(message);
+  error.name = "ReviewSourceProvenanceError";
+  return error;
+}
+
+function isProvenanceError(error: unknown): error is Error {
+  return error instanceof Error && error.name === "ReviewSourceProvenanceError";
+}
+
+function wixPreviewError(message: string): Error {
+  const error = new Error(message);
+  error.name = "WixNativePreviewError";
+  return error;
+}
+
+function isWixPreviewError(error: unknown): error is Error {
+  return error instanceof Error && error.name === "WixNativePreviewError";
+}
+
+/**
+ * The native Wix preview URL for one prepared revision, requested once and validated as https.
+ *
+ * An existing reusable review row for this exact revision already carries a verified preview: it is
+ * kept rather than requesting a second one. Any refusal (no workspace, runtime non-2xx error,
+ * timeout, malformed or non-https answer) is thrown as a Wix preview error so the caller records a
+ * failed review and never lets a sketch become approvable.
+ */
+async function wixReviewPreviewUrl(
+  database: D1Database,
+  site: SiteRow,
+  identity: string,
+  existing: SiteReview | null,
+): Promise<string | null> {
+  if (site.provider !== "wix") return null;
+  const reusable =
+    existing && existing.status !== "superseded" && existing.status !== "failed" ? existing : null;
+  const saved = wixNativePreviewUrl(reusable?.preview_url);
+  if (saved) return saved;
+  const agent = await readSiteAgent(database, site.id).catch(() => null);
+  if (!agent) {
+    throw wixPreviewError("The site's workspace is not available, so the native Wix preview could not be prepared.");
+  }
+  let preview: Awaited<ReturnType<typeof requestWixPreview>>;
+  try {
+    preview = await requestWixPreview(agent, identity);
+  } catch (error) {
+    const said = error instanceof Error && error.message.trim() ? error.message.trim() : "";
+    throw wixPreviewError(said ? said.slice(0, 300) : "The native Wix preview could not be prepared.");
+  }
+  const url = wixNativePreviewUrl(preview.url);
+  if (!url) {
+    throw wixPreviewError("The workspace returned a Wix preview URL that is not a valid https address.");
+  }
+  return url;
+}
+
+/**
+ * The exact source tree of a reviewed change, from only the two places that can prove one: the
+ * workspace's immutable revision record, or a verified staging row for this same revision. It is
+ * never the base commit, which names a different Git object.
+ */
+function exactSourceTree(baseCommit: string | null, ...candidates: (string | null | undefined)[]): string | null {
+  for (const candidate of candidates) {
+    const tree = cleanSourceValue(candidate);
+    if (tree && tree !== baseCommit) return tree;
+  }
+  return null;
+}
+
+/** A verified staging tree for this exact revision, or null when nothing was staged for it. */
+function stagedTreeFor(
+  proposal: { staged?: { revision: string; tree: string } | null; revision?: { identity?: string } | null } | null,
+  identity: string,
+): string | null {
+  const staged = proposal?.staged;
+  if (!staged || staged.revision !== identity) return null;
+  if (proposal?.revision?.identity && proposal.revision.identity !== identity) return null;
+  return cleanSourceValue(staged.tree);
+}
+
 async function freezeHeldReview(
   database: D1Database,
   site: SiteRow,
   pending: { id: string; message: string; calls: HeldCall[] },
   author: string,
+  proposalId: string | null = null,
 ): Promise<{ id: string; status: string } | null> {
   let review: Awaited<ReturnType<typeof freezeReview>> | null = null;
   let identity: string | null = null;
+  let baseCommit: string | null = null;
+  let tree: string | null = null;
   try {
     const agent = await readSiteAgent(database, site.id);
     if (!agent) throw new Error("The site's workspace is not available, so the preview could not be prepared.");
-    identity = await prepareWorkspace(agent);
+    const prepared = await prepareWorkspaceRevision(agent);
+    identity = prepared?.identity ?? null;
     if (!identity) throw new Error("The workspace could not prepare a preview of this change.");
+    if (prepared?.state && prepared.state !== "prepared") {
+      throw reviewProvenanceError(`The workspace revision is ${prepared.state}, not prepared, so its exact source cannot be established yet.`);
+    }
+    baseCommit = cleanSourceValue(prepared?.baseCommit);
+    let snapshotTree = cleanSourceValue(prepared?.tree);
+    /* The prepare response may carry only the identity on an older workspace. The revision's own
+       immutable state record still names its base commit — and, when the runtime exposes it, its
+       exact source tree. Read it only when something is missing, and never fill a missing field
+       from another. */
+    if (!baseCommit || !snapshotTree) {
+      const snapshot = await readRevisionSnapshot(agent, identity).catch(() => null);
+      if (snapshot) {
+        if (snapshot.state && snapshot.state !== "prepared") {
+          throw reviewProvenanceError(`The workspace revision is ${snapshot.state}, not prepared, so its exact source cannot be established yet.`);
+        }
+        baseCommit = baseCommit ?? cleanSourceValue(snapshot.baseCommit);
+        snapshotTree = snapshotTree ?? cleanSourceValue(snapshot.tree);
+      }
+    }
+    const workspaceTree = exactSourceTree(baseCommit, snapshotTree);
+
+    const linkedProposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
+    if (proposalId && !linkedProposal) {
+      throw reviewProvenanceError("The linked code change could not be read, so the review's exact source cannot be established.");
+    }
+    if (linkedProposal?.revision) {
+      const revision = linkedProposal.revision;
+      if (revision.identity !== identity) {
+        throw reviewProvenanceError(
+          "The linked code change and the workspace preview name different source revisions, so the review's exact source cannot be established.",
+        );
+      }
+      if (revision.state !== "prepared") {
+        throw reviewProvenanceError("The linked code change's source revision is not prepared, so the review's exact source cannot be established.");
+      }
+      const revisionBase = cleanSourceValue(revision.baseCommit);
+      if (!revisionBase) {
+        throw reviewProvenanceError("The linked code change does not name its base commit, so the review's exact source cannot be established.");
+      }
+      if (baseCommit && baseCommit !== revisionBase) {
+        throw reviewProvenanceError(
+          "The workspace preview and the linked code change name different base commits, so the review's exact source cannot be established.",
+        );
+      }
+      baseCommit = revisionBase;
+      const revisionTree = exactSourceTree(baseCommit, revision.tree);
+      if (workspaceTree && revisionTree && workspaceTree !== revisionTree) {
+        throw reviewProvenanceError(
+          "The workspace preview and the linked code change name different source trees, so the review's exact source cannot be established.",
+        );
+      }
+      const snapshotTree = workspaceTree ?? revisionTree;
+      const staged = stagedTreeFor(linkedProposal, identity);
+      if (snapshotTree && staged && snapshotTree !== staged) {
+        throw reviewProvenanceError(
+          "The staged source tree does not match the reviewed workspace snapshot, so the review's exact source cannot be established.",
+        );
+      }
+      tree = snapshotTree ?? staged;
+      if (!tree) {
+        throw reviewProvenanceError("The linked code change does not name its exact source tree, so the review's exact source cannot be established.");
+      }
+    } else {
+      /* A code proposal with no workspace revision (for example a branch opened directly) can still
+         use the prepared workspace snapshot's identity and base commit; its staged tree is used
+         only when verified for this exact revision. */
+      tree = workspaceTree ?? stagedTreeFor(linkedProposal, identity);
+    }
+
     const content = await buildReviewContent(database, site, { calls: pending.calls });
+    const existing =
+      site.provider === "wix"
+        ? await currentReviewForChange(database, site.id, {
+            ...(proposalId ? { proposalId } : { changeId: pending.id }),
+            identity,
+          }).catch(() => null)
+        : null;
+    const previewUrl = await wixReviewPreviewUrl(database, site, identity, existing);
     review = await freezeReview(database, site, {
       message: pending.message,
       changeId: pending.id,
+      proposalId,
       identity,
+      baseCommit,
+      tree,
       calls: pending.calls,
       author,
+      previewUrl,
       content,
     });
     await restoreReviewContent(database, site, review);
@@ -1997,7 +2181,10 @@ async function freezeHeldReview(
       const failed = await recordFailedReview(database, site, {
         message: pending.message,
         changeId: pending.id,
+        proposalId,
         identity,
+        baseCommit,
+        tree,
         calls: pending.calls,
         author,
         error: said || "The preview could not be prepared.",
@@ -2028,19 +2215,96 @@ async function freezeRevisionContent(
   author?: string | null,
 ): Promise<void> {
   if (!identity) return;
+  const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
+  let baseCommit: string | null = null;
+  let tree: string | null = null;
   try {
-    const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
-    const revision = proposal?.revision?.identity === identity ? proposal.revision : null;
+    if (!proposal) {
+      throw reviewProvenanceError("The code change could not be read, so the review's exact source cannot be established.");
+    }
+    const revision = proposal.revision?.identity === identity ? proposal.revision : null;
+    if (!revision) {
+      throw reviewProvenanceError("This revision is not the proposal's current source revision, so the review's exact source cannot be established.");
+    }
+    if (revision.state !== "prepared") {
+      throw reviewProvenanceError(`The workspace revision is ${revision.state}, not prepared, so the review's exact source cannot be established yet.`);
+    }
+    baseCommit = cleanSourceValue(revision.baseCommit);
+    if (!baseCommit) {
+      throw reviewProvenanceError("The workspace revision does not name its base commit, so the review's exact source cannot be established.");
+    }
+    const snapshotTree = exactSourceTree(baseCommit, revision.tree);
+    const staged = stagedTreeFor(proposal, identity);
+    if (snapshotTree && staged && snapshotTree !== staged) {
+      throw reviewProvenanceError(
+        "The staged source tree does not match the reviewed workspace snapshot, so the review's exact source cannot be established.",
+      );
+    }
+    tree = snapshotTree ?? staged;
+    const existing =
+      site.provider === "wix"
+        ? await currentReviewForChange(database, site.id, { proposalId: proposal.id, identity }).catch(() => null)
+        : null;
+    const previewUrl = await wixReviewPreviewUrl(database, site, identity, existing);
     const review = await freezeReview(database, site, {
-      message: proposal?.message ?? "",
-      proposalId: proposal?.id ?? proposalId ?? null,
+      message: proposal.message ?? "",
+      proposalId: proposal.id,
       identity,
-      baseCommit: revision?.baseCommit ?? null,
-      author: author ?? proposal?.author ?? null,
+      baseCommit,
+      tree,
+      author: author ?? proposal.author ?? null,
       calls: [],
+      previewUrl,
     });
     await restoreReviewContent(database, site, review);
   } catch (error) {
+    if (isProvenanceError(error) || isWixPreviewError(error)) {
+      const wixPreview = isWixPreviewError(error);
+      const said =
+        error.message.trim() ||
+        (wixPreview ? "The native Wix preview could not be prepared." : "The review's exact source could not be established.");
+      console.error(
+        `[webmaster] ${site.id} could not ${
+          wixPreview ? "prepare the native Wix preview" : "record the exact source"
+        } of revision ${identity}`,
+        error,
+      );
+      try {
+        await recordFailedReview(database, site, {
+          message: proposal?.message ?? "",
+          proposalId: proposal?.id ?? proposalId ?? null,
+          identity,
+          baseCommit,
+          tree,
+          author: author ?? proposal?.author ?? null,
+          calls: [],
+          error: said,
+          previewUrl: null,
+        });
+      } catch (recordError) {
+        console.error(`[webmaster] ${site.id} could not record the failed review of revision ${identity}`, recordError);
+      }
+      await saveMessage(
+        database,
+        site.id,
+        "assistant",
+        `${
+          wixPreview
+            ? "This change's native Wix preview could not be prepared, so it cannot be approved"
+            : "This change's exact source could not be recorded, so it cannot be approved"
+        }${said ? ` (${said.slice(0, 200)})` : ""}. Ask for the change again.`,
+        [],
+        "webmaster",
+      ).catch((failure) => {
+        console.error(
+          `[webmaster] ${site.id} could not note that revision ${identity}'s ${
+            wixPreview ? "native Wix preview was not prepared" : "source was not established"
+          }`,
+          failure,
+        );
+      });
+      return;
+    }
     await noteUnfrozenReview(database, site, identity, error);
   }
 }

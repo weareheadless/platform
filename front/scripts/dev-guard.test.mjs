@@ -9,9 +9,12 @@
  * in `scripts/check-standalone.mjs`, which starts `astro dev` and asks it over HTTP.
  */
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { refusesDevRequest } from "../src/kit/dev-content.ts";
+import { devPreviewRoots, refusesDevRequest } from "../src/kit/dev-content.ts";
 
 describe("the development server's path guard", () => {
 	it("refuses the review's own directory, at any depth", () => {
@@ -106,6 +109,80 @@ describe("the development server's path guard", () => {
 			"/search?next=/.git/config",
 		]) {
 			assert.equal(refusesDevRequest(url), false, url);
+		}
+	});
+
+	it("allows /@fs module paths only inside the preview snapshot and its dependency roots", () => {
+		const roots = [
+			{ path: "/home/admin/.cache/proof/tenant/agent-revisions/rev-1", kind: "snapshot" },
+			{ path: "/home/admin/.cache/proof/tenant/agent-node-modules", kind: "deps_root" },
+			{ path: "/home/admin/.cache/proof/tenant/agent-node-modules/node_modules", kind: "deps_node_modules" },
+		];
+		for (const url of [
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/src/kit/engine.ts",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/node_modules/vite/dist/client/env.mjs",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/node_modules/.vite/deps/gsap.js",
+			"/@fs/home/admin/.cache/proof/tenant/agent-node-modules/node_modules/vite/dist/client/env.mjs",
+			"/@fs/home/admin/.cache/proof/tenant/agent-node-modules/node_modules/.vite/deps/gsap.js",
+			"/@fs/home/admin/.cache/proof/tenant/agent-node-modules/.vite/deps/gsap.js",
+		]) {
+			assert.equal(refusesDevRequest(url, roots), false, url);
+		}
+		for (const url of [
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/.review/content.json",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/revision.json",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/src/node_modules/x",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/.astro/types.d.ts",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/node_modules/.cache/x",
+			"/@fs/home/admin/.cache/proof/tenant/agent-node-modules/dependencies.json",
+			"/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/node_modules/.vite/deps/../../.review/content.json",
+			"/@fs/home/admin/other/package.json",
+			"/@fs/home/admin/.cache/foo",
+		]) {
+			assert.equal(refusesDevRequest(url, roots), true, url);
+		}
+		// Without roots, /@fs is refused rather than falling through to the generic rule.
+		assert.equal(refusesDevRequest("/@fs/home/admin/.cache/proof/tenant/agent-revisions/rev-1/src/kit/engine.ts"), true);
+	});
+
+	it("allows /@fs modules only inside the revision and its dependency tree", () => {
+		const base = mkdtempSync(join(tmpdir(), "wh-dev-guard-"));
+		try {
+			const site = join(base, "agent-revisions", "rev-1");
+			const deps = join(base, "agent-node-modules", "node_modules");
+			mkdirSync(join(site, "src"), { recursive: true });
+			mkdirSync(join(site, ".review"), { recursive: true });
+			mkdirSync(join(deps, "vite", "dist"), { recursive: true });
+			writeFileSync(join(site, "src", "page.js"), "export const ok = 1;\n");
+			writeFileSync(join(site, ".review", "content.json"), "{}\n");
+			writeFileSync(join(site, "revision.json"), "{}\n");
+			writeFileSync(join(site, ".env"), "SECRET=1\n");
+			writeFileSync(join(deps, "vite", "dist", "env.mjs"), "export default {};\n");
+			symlinkSync(deps, join(site, "node_modules"), "dir");
+			const roots = devPreviewRoots(site);
+			for (const url of [
+				`/@fs${join(site, "src", "page.js")}`,
+				`/@fs${join(site, "node_modules", "vite", "dist", "env.mjs")}`,
+				`/@fs${join(deps, "vite", "dist", "env.mjs")}`,
+				`/@fs${join(site, "node_modules", ".vite", "deps", "gsap.js")}`,
+			]) {
+				assert.equal(refusesDevRequest(url, roots), false, url);
+			}
+			for (const url of [
+				`/@fs${join(site, ".review", "content.json")}`,
+				`/@fs${join(site, "revision.json")}`,
+				`/@fs${join(site, ".env")}`,
+				`/@fs${join(site, "src", "..", "revision.json")}`,
+				`/@fs${join(site, "node_modules", "vite", "package.json", "..", "..", "..", "revision.json")}`,
+				`/@fs${join(base, "agent-node-modules", "dependencies.json")}`,
+				"/@fs/etc/passwd",
+				"/@fs/tmp",
+			]) {
+				assert.equal(refusesDevRequest(url, roots), true, url);
+			}
+			assert.equal(refusesDevRequest(`/@fs${join(site, "src", "page.js")}`), true, "no roots means no /@fs access");
+		} finally {
+			rmSync(base, { recursive: true, force: true });
 		}
 	});
 

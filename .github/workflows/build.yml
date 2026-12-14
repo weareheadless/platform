@@ -1,5 +1,9 @@
 name: Build front artifact
 
+# Exact correlation marker for the dashboard when GitHub does not return run details: site, approved
+# commit and tree, with no secret. Keep in sync with frontRunName in apps/web/src/lib/front-dispatch.ts.
+run-name: "front ${{ inputs.site }} ${{ inputs.sha }} ${{ inputs.tree }}"
+
 # One protected workflow for every hosted site's front, in the platform repository so no site
 # repository carries a workflow or a token that could drift.
 #

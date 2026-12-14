@@ -23,8 +23,8 @@
  * `astro dev` is the command, and no snapshot means no fixture, no reader and no fallback.
  * Imported only by astro.config.mjs; never by page, layout, component or kit code.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import type { AstroIntegration } from "astro";
 
 const VIRTUAL = "virtual:wh-review-content";
@@ -176,8 +176,137 @@ function segmentsOutsideViteDeps(form: string): string[] {
 	return kept;
 }
 
+/**
+ * One filesystem root a `/@fs/` module URL may name, and which bookkeeping rules apply inside it.
+ *
+ * `snapshot` is the revision snapshot (or the working checkout); `deps_node_modules` is the
+ * snapshot's resolved dependency tree; `deps_root` is the tenant's `agent-node-modules` directory
+ * when the dependency tree is a sibling of the snapshots. These mirror the workspace's own preview
+ * boundary (`_allowed_fs_roots` / `_dependency_relative_refused`): the browser needs Vite's module
+ * graph through `/@fs/`, and a review's own `.review`, `.git` or dependency bookkeeping must stay
+ * refused even when it lives beneath an allowed root.
+ */
+export type PreviewRoot = { path: string; kind: "snapshot" | "deps_root" | "deps_node_modules" };
+
+const BOOKKEEPING_NAMES = new Set([".review", ".git", ".astro", ".wix", ".wrangler", ".cache", "_live", "revision.json"]);
+
+function reservedSegment(segment: string): boolean {
+	return BOOKKEEPING_NAMES.has(segment) || segment.startsWith(".env") || segment.endsWith(".log");
+}
+
+/** The roots this dev server may serve `/@fs/` URLs from, derived from its own working tree. */
+export function devPreviewRoots(base: string = process.cwd()): PreviewRoot[] {
+	const roots: PreviewRoot[] = [];
+	const seen = new Set<string>();
+	const add = (path: string, kind: PreviewRoot["kind"]) => {
+		const normalized = resolve(path).replace(/\/+$/, "");
+		if (!normalized || normalized === "/" || seen.has(normalized)) return;
+		seen.add(normalized);
+		roots.push({ path: normalized, kind });
+	};
+	add(base, "snapshot");
+	try {
+		add(realpathSync(base), "snapshot");
+	} catch {
+		// A base that does not exist has no resolved spelling; the lexical root still applies.
+	}
+	const modules = resolve(base, "node_modules");
+	if (existsSync(modules)) {
+		let real = modules;
+		try {
+			real = realpathSync(modules);
+		} catch {
+			// Keep the lexical path if the link cannot be resolved.
+		}
+		add(modules, "deps_node_modules");
+		if (real !== modules) add(real, "deps_node_modules");
+		/* The tenant's dependency directory is a sibling of `agent-revisions`, never an arbitrary
+		   parent such as a home directory: only that named directory is added as a root. */
+		const parent = dirname(real);
+		if (basename(parent) === "agent-node-modules" && parent !== "/" && !parent.startsWith(resolve(base) + "/")) {
+			add(parent, "deps_root");
+			try {
+				add(realpathSync(parent), "deps_root");
+			} catch {
+				// The real node_modules path above already grants the dependency files.
+			}
+		}
+	}
+	return roots.sort((left, right) => right.path.length - left.path.length);
+}
+
+function insideRoot(path: string, root: string): boolean {
+	return path === root || path.startsWith(`${root}/`);
+}
+
+/** Whether the relative path inside an allowed root is still a refused bookkeeping/dot path. */
+function refusesRootRelative(relative: string, kind: PreviewRoot["kind"]): boolean {
+	const parts = relative ? relative.split("/") : [];
+	let index = 0;
+	let inDependencies = kind === "deps_node_modules";
+	if (kind === "snapshot") {
+		if (parts[0] === "node_modules") {
+			inDependencies = true;
+			index = 1;
+		}
+	} else if (kind === "deps_root") {
+		if (parts[0] === "node_modules" || parts[0] === ".vite") {
+			inDependencies = true;
+			index = 1;
+		} else {
+			return true;
+		}
+	}
+	for (let at = index; at < parts.length; at += 1) {
+		const segment = parts[at]!;
+		if (segment === "." || segment === ".." || segment === "") return true;
+		if (reservedSegment(segment)) return true;
+		if (segment === "node_modules") {
+			if (!inDependencies) return true;
+			continue;
+		}
+		if (segment === ".vite") {
+			if (!inDependencies) return true;
+			continue;
+		}
+		if (segment.startsWith(".")) {
+			if (kind === "snapshot" && at === 0 && !inDependencies && segment === ".well-known") continue;
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Whether an `/@fs/` request target is outside every root or inside refused bookkeeping. */
+function refusesFsPath(form: string, roots: readonly PreviewRoot[]): boolean {
+	if (!form.startsWith("/@fs/")) return true;
+	const target = form.slice("/@fs".length);
+	if (!target.startsWith("/") || target.startsWith("//") || target.includes("//")) return true;
+	const segments = target.split("/").filter(Boolean);
+	if (segments.length === 0 || segments.some((segment) => segment === "." || segment === "..")) return true;
+	const normalized = `/${segments.join("/")}`;
+	let matched: { root: PreviewRoot; relative: string } | null = null;
+	for (const root of roots) {
+		if (!insideRoot(normalized, root.path)) continue;
+		matched = { root, relative: normalized.slice(root.path.length).replace(/^\/+/, "") };
+		break;
+	}
+	if (!matched || refusesRootRelative(matched.relative, matched.root.kind)) return true;
+	/* On disk, a symlink inside an allowed root must not lead back out of every allowed root. */
+	if (existsSync(normalized)) {
+		let real: string;
+		try {
+			real = realpathSync(normalized);
+		} catch {
+			return true;
+		}
+		if (!roots.some((root) => insideRoot(real, root.path))) return true;
+	}
+	return false;
+}
+
 /** Whether a request URL names a path the development server must refuse (404, no body). */
-export function refusesDevRequest(rawUrl: string | undefined | null): boolean {
+export function refusesDevRequest(rawUrl: string | undefined | null, roots: readonly PreviewRoot[] = []): boolean {
 	if (!rawUrl) return false;
 	// Only the path is the question: a dot-led *segment* after `?` or `#` is a query value.
 	const path = rawUrl.split(/[?#]/)[0] ?? "";
@@ -188,6 +317,7 @@ export function refusesDevRequest(rawUrl: string | undefined | null): boolean {
 		if (form.includes("\\")) return true;
 		// `C:/srv/site/.env` is a filesystem path, not a route.
 		if (/^\/?[A-Za-z]:(\/|\\|$)/.test(form)) return true;
+		if (form === "/@fs" || form.startsWith("/@fs/")) return refusesFsPath(form, roots);
 		return segmentsOutsideViteDeps(form).some((segment) => segment.startsWith(".") || segment === "node_modules");
 	});
 }
@@ -294,8 +424,9 @@ export default function devContent(contract: string): AstroIntegration {
 								name: "wh-dev-content:deny-files",
 								enforce: "pre",
 								configureServer(server) {
+									const roots = devPreviewRoots();
 									server.middlewares.use((req, res, next) => {
-										if (!refusesDevRequest(req.url)) return next();
+										if (!refusesDevRequest(req.url, roots)) return next();
 										res.statusCode = 404;
 										res.end();
 									});

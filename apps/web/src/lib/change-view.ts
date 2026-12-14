@@ -6,11 +6,11 @@
 import type { D1Database } from "./d1";
 
 import { readProposal, releaseBranch } from "./code-proposals";
-import { pendingSketch, readPending } from "./site-pending";
+import { pendingSketch, readPending, type PendingChange } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
-import { pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
-import { readSiteById } from "./sites";
+import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
+import { readSiteById, type SiteRow } from "./sites";
 
 export type ShownChange = {
   id: string;
@@ -26,6 +26,12 @@ export type ShownChange = {
   title: string;
   /** The sketch, when the change substitutes words that are on the page. */
   preview: PreviewPatch | null;
+  /**
+   * The stored review's native Wix preview URL for a Wix code change, validated as https. Only
+   * exposed when the exact stored review matches this proposal and prepared source revision;
+   * null for sketches, held/mixed reviews, superseded rows and every other provider.
+   */
+  nativePreviewUrl: string | null;
   /**
    * The prepared revision of the site's own source, when there is one: what the frame draws.
    * A held content change gets one when its proposed content was frozen into a durable review;
@@ -58,38 +64,71 @@ export type ShownChange = {
 
 const text = (value: unknown): string => (value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value));
 
-export async function readChange(
-  database: D1Database,
-  id: string,
-  /** The exact stored review this request is for, when one was named and verified by the caller. */
-  review?: SiteReview | null,
-): Promise<ShownChange | null> {
-  const proposal = await readProposal(database, id).catch(() => null);
-  if (proposal) {
-    return {
-      id: proposal.id,
-      kind: "code",
-      customerId: proposal.customer_id,
-      siteId: proposal.site_id,
-      title: proposal.message,
-      preview: proposal.preview,
-      revision: proposal.revision,
-      status: proposal.status,
-      files: proposal.files,
-      url: proposal.url,
-      pullRequest: proposal.pull_request,
-      staged: Boolean(releaseBranch(proposal)),
-      stagedRevision: proposal.staged?.revision ?? null,
-      edits: [],
-      approvalProblem: null,
-      previewProblem: null,
-    };
-  }
+const WIX_SKETCH_REFUSAL =
+  "This Wix change has no verified native Wix preview saved with its review: an HTML sketch or unverified preview cannot be approved. Prepare a native Wix preview and save its URL with the review before approving.";
+const WIX_HELD_REFUSAL =
+  "Wix's native preview does not include held CMS or Custom Code changes, and this change holds CMS or menu edits that it cannot show, so it cannot be approved here.";
 
-  const pending = await readPending(database, id).catch(() => null);
-  if (!pending) return null;
+/** A saved Wix native preview URL must be an absolute https URL, never a sketch or placeholder. */
+export function wixNativePreviewUrl(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || !parsed.hostname) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Why a Wix change cannot be approved as shown, or null when its preview represents the change.
+ *
+ * Wix approvals only work from a native Wix preview saved with the stored review (never from an
+ * HTML sketch or an unverified preview URL). Held CMS and Custom Code changes are refused on every
+ * Wix site because the native preview does not include them. Other providers are untouched.
+ */
+export function wixPreviewRefusal(input: {
+  site: Pick<SiteRow, "provider"> | null | undefined;
+  kind: "code" | "pending";
+  review?: SiteReview | null;
+  hasHeldChange?: boolean;
+}): string | null {
+  if (input.site?.provider !== "wix") return null;
+  if (input.kind === "pending" || input.hasHeldChange || Boolean(input.review?.change_id)) return WIX_HELD_REFUSAL;
+  if (!input.review) return WIX_SKETCH_REFUSAL;
+  if (input.review.status === "superseded") {
+    return "This review has been replaced by a newer change, so this change cannot be approved here.";
+  }
+  if (!wixNativePreviewUrl(input.review.preview_url)) return WIX_SKETCH_REFUSAL;
+  return null;
+}
+
+/**
+ * The stored review's native Wix preview URL, only for the exact Wix code proposal and prepared
+ * source revision it was frozen for. A wrong, mixed, superseded or sketch-only review yields null,
+ * so no link or frame can point at another change's preview.
+ */
+export function wixCodeNativePreviewUrl(
+  site: Pick<SiteRow, "provider"> | null | undefined,
+  proposal: { id: string; revision?: { identity?: string | null } | null },
+  review: SiteReview | null | undefined,
+): string | null {
+  if (site?.provider !== "wix" || !review) return null;
+  if (review.status === "superseded") return null;
+  if (review.proposal_id !== proposal.id) return null;
+  if (review.change_id) return null;
+  const identity = proposal.revision?.identity?.trim() || null;
+  if (!identity) return null;
+  if ((review.source?.identity ?? null) !== identity) return null;
+  return wixNativePreviewUrl(review.preview_url);
+}
+
+function editsForCalls(calls: PendingChange["calls"]): ShownChange["edits"] {
   const edits: ShownChange["edits"] = [];
-  for (const call of pending.calls) {
+  for (const call of calls) {
     const collection = String(call.args.collection ?? "");
     if (call.tool === "content_update") {
       const data = (call.args.data ?? {}) as Record<string, unknown>;
@@ -123,15 +162,84 @@ export async function readChange(
       });
     }
   }
+  return edits;
+}
+
+export async function readChange(
+  database: D1Database,
+  id: string,
+  /** The exact stored review this request is for, when one was named and verified by the caller. */
+  review?: SiteReview | null,
+): Promise<ShownChange | null> {
+  const proposal = await readProposal(database, id).catch(() => null);
+  if (proposal) {
+    const site = await readSiteById(database, proposal.site_id).catch(() => null);
+    const linkedChange = review?.change_id ? await readPending(database, review.change_id).catch(() => null) : null;
+    const storedWixReview =
+      site?.provider === "wix"
+        ? review ??
+          (await currentReviewForChange(database, proposal.site_id, {
+            proposalId: proposal.id,
+            identity: proposal.revision?.identity ?? null,
+          }).catch(() => null))
+        : null;
+    const proposalIdentity = proposal.revision?.identity?.trim() || null;
+    const wixReview =
+      site?.provider === "wix" &&
+      storedWixReview &&
+      storedWixReview.proposal_id === proposal.id &&
+      proposalIdentity &&
+      (storedWixReview.source?.identity ?? null) === proposalIdentity
+        ? storedWixReview
+        : null;
+    const wixProblem =
+      site?.provider === "wix"
+        ? wixPreviewRefusal({ site, kind: "code", review: wixReview })
+        : null;
+    const nativePreviewUrl = wixCodeNativePreviewUrl(site, proposal, wixReview);
+    return {
+      id: proposal.id,
+      kind: "code",
+      customerId: proposal.customer_id,
+      siteId: proposal.site_id,
+      title: proposal.message,
+      preview: proposal.preview,
+      nativePreviewUrl,
+      revision: proposal.revision,
+      status: proposal.status,
+      files: proposal.files,
+      url: proposal.url,
+      pullRequest: proposal.pull_request,
+      staged: Boolean(releaseBranch(proposal)),
+      stagedRevision: proposal.staged?.revision ?? null,
+      edits: linkedChange ? editsForCalls(linkedChange.calls) : [],
+      approvalProblem: wixProblem,
+      previewProblem: wixProblem,
+    };
+  }
+
+  const pending = await readPending(database, id).catch(() => null);
+  if (!pending) return null;
+  const edits = editsForCalls(pending.calls);
   const site = await readSiteById(database, pending.site_id).catch(() => null);
   const hostedRepo = Boolean(site && site.provider === "emdash" && site.code_repo);
   const stored = review ?? null;
+  /* Imported only when needed: change-view is read by modules that publish-operations itself
+     imports, so a top-level import here would close a cycle. */
+  const operation =
+    stored && stored.status === "failed"
+      ? await import("./publish-operations")
+          .then(({ latestPublishOperationForReview }) => latestPublishOperationForReview(database, stored.id))
+          .catch(() => null)
+      : null;
+  const publishFailed = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
   /* A held change whose proposed content was frozen into a durable review has a source revision
      the workspace already rendered; draw that revision rather than the old HTML sketch. Only the
      exact review the caller named is used; anything without one (a legacy site with no workspace)
-     keeps revision null and the sketch path. A failed or superseded review is not drawn. */
+     keeps revision null and the sketch path. A superseded review, or a preview that could not be
+     prepared, is not drawn; a frozen preview whose publish failed is still drawn with the error. */
   const identity = stored?.source?.identity ?? null;
-  const drawableReview = Boolean(stored && stored.status !== "superseded" && stored.status !== "failed");
+  const drawableReview = Boolean(stored && stored.status !== "superseded" && (stored.status !== "failed" || publishFailed));
   const revision: PreviewRevision | null =
     drawableReview && stored && identity && stored.content_text !== null && stored.content_digest
       ? {
@@ -144,8 +252,16 @@ export async function readChange(
           preparedAt: stored.frozen_at,
         }
       : null;
-  const approvalProblem = pendingReviewBlock(stored, pending, hostedRepo);
-  const previewProblem = stored ? (drawableReview ? null : pendingPreviewProblem(stored, hostedRepo)) : pendingPreviewProblem(null, hostedRepo);
+  const linkedProposal = stored?.proposal_id ? await readProposal(database, stored.proposal_id).catch(() => null) : null;
+  const wixProblem = wixPreviewRefusal({ site, kind: "pending", review: stored });
+  const approvalProblem = wixProblem ?? pendingReviewBlock(stored, pending, hostedRepo, publishFailed);
+  const previewProblem = wixProblem
+    ? wixProblem
+    : stored
+      ? drawableReview
+        ? null
+        : pendingPreviewProblem(stored, hostedRepo, publishFailed)
+      : pendingPreviewProblem(null, hostedRepo);
   return {
     id: pending.id,
     kind: "pending",
@@ -153,11 +269,12 @@ export async function readChange(
     siteId: pending.site_id,
     title: pending.message,
     preview: pendingSketch(pending),
+    nativePreviewUrl: null,
     revision,
     status: pending.status,
-    files: [],
-    url: null,
-    pullRequest: false,
+    files: linkedProposal?.files ?? [],
+    url: linkedProposal?.url ?? null,
+    pullRequest: linkedProposal?.pull_request ?? false,
     staged: true,
     stagedRevision: null,
     edits,

@@ -61,6 +61,19 @@ export function encodeRoute(route: string): string {
 }
 
 /**
+ * A route as the value of the frame's `path` query parameter.
+ *
+ * The canonical encoded path is itself text placed inside another URL's query, so its `%` escapes
+ * must be escaped once more for the outer query (`/about%2Fteam` becomes `%2Fabout%252Fteam`).
+ * Next normalizes a request URL's query through URLSearchParams, and a value put there raw would
+ * have its `%2F` decoded into a separator before the frame route ever sees it. The frame reads
+ * this outer layer back with one decode and hands the runtime the canonical encoded path.
+ */
+export function encodeRouteQuery(route: string): string {
+  return encodeURIComponent(encodeRoute(route));
+}
+
+/**
  * A route read off a URL boundary: this site's path, in canonical form, or the root page.
  *
  * A route belongs to one site, so a value that does not start at the root — or that starts at a

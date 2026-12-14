@@ -36,6 +36,27 @@ export class PendingApplyError extends Error {
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error";
 
+/** How a single replayed call finished, for the publish operation's durable step log. */
+export type ApplyCallOutcome = "succeeded" | "failed" | "uncertain";
+
+/**
+ * The publish operation's view of one apply: which calls already succeeded, which were left with
+ * an unknown outcome by an earlier attempt, and the callbacks that persist intent and result
+ * before/after each external write. Optional so existing callers keep their exact behaviour.
+ */
+export type ApplyPendingHooks = {
+  completed: ReadonlySet<number>;
+  uncertain: ReadonlySet<number>;
+  intent?: (index: number, call: HeldCall) => Promise<void> | void;
+  result?: (index: number, call: HeldCall, outcome: ApplyCallOutcome, detail?: string | null) => Promise<void> | void;
+  reconciled?: (index: number, call: HeldCall, outcome: "succeeded" | "retry" | "conflict", detail?: string | null) => Promise<void> | void;
+};
+
+export type ApplyPendingOptions = {
+  /** Check the whole batch and reconcile stored/uncertain calls, but do not write anything. */
+  preflightOnly?: boolean;
+};
+
 export type PendingStatus = "pending" | "applied" | "withdrawn" | "superseded" | "stale";
 
 export type PendingChange = {
@@ -343,6 +364,54 @@ export async function holdDrafts(
   return createPending(database, site, message ?? describeCalls(calls), calls, author);
 }
 
+/**
+ * Reconcile one call whose earlier attempt had an unknown outcome, using the draft/menu view.
+ *
+ * Succeeded means the target state is already live (a draft now equals the published revision, or
+ * the menu already holds the proposed state). Retry means the site still holds exactly what the
+ * change was prepared against, so repeating the write is safe. Anything else is a conflict: the
+ * call is neither confirmed done nor safe to repeat, so it is never blindly replayed.
+ */
+async function reconcileHostedCall(
+  database: D1Database,
+  site: SiteRow,
+  call: HeldCall,
+  gateway: DraftGateway,
+  menus: MenuGateway,
+): Promise<{ state: "succeeded" } | { state: "retry" } | { state: "conflict"; detail: string }> {
+  const expect = call.expect;
+  const conflict = {
+    state: "conflict" as const,
+    detail:
+      "The site changed while this change was being published, so the unfinished write could not be confirmed and is not repeated automatically. Ask for the change again.",
+  };
+  if (!expect) {
+    return {
+      state: "conflict",
+      detail:
+        "This change was prepared while the page could not be read, so an unfinished write cannot be confirmed against the site. Ask for the change again.",
+    };
+  }
+  if (call.tool === "publish_draft") {
+    const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
+    if (view.liveRevision === expect.draft_revision) return { state: "succeeded" };
+    if (view.liveRevision === expect.live_revision && view.draftRevision === expect.draft_revision) return { state: "retry" };
+    return conflict;
+  }
+  if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+    const current = await menus.read(database, site, String(call.args.name), call.args.locale);
+    const currentState = menuStateForWrite(call.tool, current);
+    const desired =
+      call.tool === "menu_update"
+        ? { label: call.args.label ?? null }
+        : { items: menuItemsState(call.args.items) };
+    if (JSON.stringify(currentState) === JSON.stringify(desired)) return { state: "succeeded" };
+    if (JSON.stringify(currentState) === JSON.stringify(expect)) return { state: "retry" };
+    return conflict;
+  }
+  return conflict;
+}
+
 /** The owner approved a held change on a site we host: publish exactly the versions she was shown. */
 export async function applyDrafts(
   database: D1Database,
@@ -351,14 +420,34 @@ export async function applyDrafts(
   author: string,
   gateway: DraftGateway = defaultDraftGateway,
   menus: MenuGateway = defaultMenuGateway,
+  hooks?: ApplyPendingHooks,
+  options: ApplyPendingOptions = {},
 ): Promise<{ writes: string[] }> {
   let mayHaveWritten = false;
   try {
+    const completed = new Set<number>(hooks?.completed ?? []);
+    const uncertain = new Set<number>(hooks?.uncertain ?? []);
     /* Check the whole batch before any write: one call that cannot be checked is not an approval
        for the others. The absence of an `expect` block is the mark of a hold taken while the value
        could not be read — a new entry is not this case, because its empty block records that
        nothing existed to check (see holdDrafts and the Wix hold in site-connector). */
-    for (const call of change.calls) {
+    for (let index = 0; index < change.calls.length; index += 1) {
+      const call = change.calls[index]!;
+      if (completed.has(index)) continue;
+      if (uncertain.has(index)) {
+        const checked = await reconcileHostedCall(database, site, call, gateway, menus);
+        if (checked.state === "succeeded") {
+          completed.add(index);
+          await hooks?.reconciled?.(index, call, "succeeded", "already live; not repeated");
+          continue;
+        }
+        if (checked.state === "conflict") {
+          await setStatus(database, change.id, "stale");
+          await hooks?.reconciled?.(index, call, "conflict", checked.detail);
+          throw new PendingApplyError(checked.detail, { uncertainWrites: true });
+        }
+        await hooks?.reconciled?.(index, call, "retry", "confirmed not applied; retrying");
+      }
       const expect = call.expect;
       if (!expect) {
         throw new Error(
@@ -381,13 +470,29 @@ export async function applyDrafts(
         throw new Error("This change cannot be applied to a site we host");
       }
     }
-    for (const call of change.calls) {
+    if (options.preflightOnly) return { writes: [] };
+    for (let index = 0; index < change.calls.length; index += 1) {
+      if (completed.has(index)) continue;
+      const call = change.calls[index]!;
+      await hooks?.intent?.(index, call);
       if (call.tool === "publish_draft") {
         mayHaveWritten = true;
-        await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+        try {
+          await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+          await hooks?.result?.(index, call, "succeeded");
+        } catch (error) {
+          await hooks?.result?.(index, call, "uncertain", errorMessage(error));
+          throw new PendingApplyError(errorMessage(error), { uncertainWrites: true });
+        }
       } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
         mayHaveWritten = true;
-        await menus.apply(database, site, call.tool, call.args);
+        try {
+          await menus.apply(database, site, call.tool, call.args);
+          await hooks?.result?.(index, call, "succeeded");
+        } catch (error) {
+          await hooks?.result?.(index, call, "uncertain", errorMessage(error));
+          throw new PendingApplyError(errorMessage(error), { uncertainWrites: true });
+        }
       }
     }
     await setStatus(database, change.id, "applied", true);
@@ -567,8 +672,10 @@ export async function applyPending(
   menus: MenuGateway = defaultMenuGateway,
   /** The exact stored review being approved; its calls and bases must match the change. */
   review?: { calls: unknown; bases: unknown } | null,
+  hooks?: ApplyPendingHooks,
+  options: ApplyPendingOptions = {},
 ): Promise<{ writes: string[] }> {
-  let mayHaveWritten = false;
+  let mayHaveWritten = (hooks?.uncertain?.size ?? 0) > 0;
   try {
     const change = await readPending(database, id);
     if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
@@ -583,8 +690,10 @@ export async function applyPending(
 
     // A site we host: the turn saved a draft and the publish is what the owner is approving, so
     // approving it publishes exactly the version she was shown.
-    if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts, menus);
+    if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts, menus, hooks, options);
 
+    const completed = new Set<number>(hooks?.completed ?? []);
+    const uncertain = new Set<number>(hooks?.uncertain ?? []);
     /* Nothing is written until the whole batch has been checked. A missing connection, a call held
        without expectations, and a value that cannot be read now are all "not unchanged": approving
        on the strength of the calls that happened to have a check is how an unchecked write went
@@ -595,7 +704,36 @@ export async function applyPending(
         "This site's Wix connection is missing or was disconnected, so this change cannot be checked against the site. Reconnect it in Settings and ask for the change again.",
       );
     }
-    for (const call of change.calls) {
+    for (let index = 0; index < change.calls.length; index += 1) {
+      const call = change.calls[index]!;
+      if (completed.has(index)) continue;
+      if (uncertain.has(index)) {
+        if (call.tool === "content_update" && call.expect) {
+          const current = await wixGet(connection.credential, String(call.args.collection), String(call.args.id));
+          const data = (call.args.data ?? {}) as Record<string, unknown>;
+          const desired = Object.keys(data).every((field) => JSON.stringify(current.data?.[field]) === JSON.stringify(data[field]));
+          const unchanged = Object.entries(call.expect).every(([field, value]) => JSON.stringify(current.data?.[field]) === JSON.stringify(value));
+          if (desired) {
+            completed.add(index);
+            await hooks?.reconciled?.(index, call, "succeeded", "already applied; not repeated");
+            continue;
+          }
+          if (unchanged) {
+            await hooks?.reconciled?.(index, call, "retry", "confirmed not applied; retrying");
+          } else {
+            const detail =
+              "The site changed while this change was being published, so the unfinished write could not be confirmed and is not repeated automatically. Ask for the change again.";
+            await setStatus(database, change.id, "stale");
+            await hooks?.reconciled?.(index, call, "conflict", detail);
+            throw new PendingApplyError(detail, { uncertainWrites: true });
+          }
+        } else {
+          const detail =
+            "An earlier attempt of this write has an unknown outcome that cannot be confirmed against the site, so it is not repeated automatically. Check the site before asking for the change again.";
+          await hooks?.reconciled?.(index, call, "conflict", detail);
+          throw new PendingApplyError(detail, { uncertainWrites: true });
+        }
+      }
       if (!call.expect) {
         throw new Error(
           "This change was prepared while the site could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
@@ -603,7 +741,9 @@ export async function applyPending(
       }
       checkWixCall(call);
     }
-    for (const call of change.calls) {
+    for (let index = 0; index < change.calls.length; index += 1) {
+      const call = change.calls[index]!;
+      if (completed.has(index)) continue;
       // A creation has no current item to read: its hold recorded the empty block, which is known.
       if (call.tool === "content_create") continue;
       const itemId = String(call.args.id);
@@ -624,15 +764,21 @@ export async function applyPending(
         }
       }
     }
+    if (options.preflightOnly) return { writes: [] };
 
     const writes: string[] = [];
     const connector = await connectorFor(database, site, { onWrite: (writeId) => writes.push(writeId) });
-    for (const call of change.calls) {
+    for (let index = 0; index < change.calls.length; index += 1) {
+      if (completed.has(index)) continue;
+      const call = change.calls[index]!;
+      await hooks?.intent?.(index, call);
       mayHaveWritten = true;
       try {
         await connector.call(call.tool, call.args);
+        await hooks?.result?.(index, call, "succeeded");
       } catch (error) {
         await setStatus(database, id, "pending");
+        await hooks?.result?.(index, call, "uncertain", errorMessage(error));
         throw new PendingApplyError(errorMessage(error), { uncertainWrites: true });
       }
     }

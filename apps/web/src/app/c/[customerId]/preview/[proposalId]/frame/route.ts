@@ -4,9 +4,9 @@ import type { D1Database } from "@/lib/d1";
 import { assetPrefix, rewriteMounted } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
-import { readSiteAgent } from "@/lib/site-agent-api";
-import { linkedReview, restoreReviewContent, type SiteReview } from "@/lib/site-reviews";
-import { splitRoute } from "@/lib/preview-route";
+import { readReviewContent, readSiteAgent, workspaceCall } from "@/lib/site-agent-api";
+import { linkedReview, reviewContent, reviewRefForChange, type SiteReview } from "@/lib/site-reviews";
+import { encodeRoute, splitRoute } from "@/lib/preview-route";
 import { readSiteById, type SiteRow } from "@/lib/sites";
 import { APPROXIMATION_LABEL, type PreviewRevision } from "@/lib/preview-revision";
 
@@ -43,6 +43,17 @@ function undrawable(title: string): string {
   </style></head><body><div class="n"><b>This change cannot be drawn on the page as it is served today.</b>
   <p>${safe}</p>
   <p>The words it replaces are not on the live page in that form, so there is nothing honest to draw. The change itself is on the page you came from.</p>
+  </div></body></html>`;
+}
+
+/** What the frame shows when the URL names a content digest that is not this review's frozen one. */
+function staleDocument(): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
+  .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
+  b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
+  </style></head><body><div class="n"><b>This preview is out of date.</b>
+  <p>Reload the workspace to see the review as it stands now.</p>
   </div></body></html>`;
 }
 
@@ -129,6 +140,9 @@ async function fromRevision(input: {
   content: string | null;
   /** The exact stored review this document belongs to, carried on proxied asset URLs. */
   reviewId: string | null;
+  /** This frame's own URL path and query (without `path`), for internal link navigation. */
+  framePath: string;
+  frameQuery: string;
 }): Promise<Response | null> {
   const agent = await readSiteAgent(input.database, input.site.id).catch(() => null);
   if (!agent) return null;
@@ -164,7 +178,15 @@ async function fromRevision(input: {
     return null;
   }
 
-  const served = answer.headers.get("x-preview-revision") || input.identity;
+  /* The upstream document is the revision only when the workspace itself names that same
+     immutable identity. Never synthesize the identity from the request: a mismatch is not proof. */
+  const served = answer.headers.get("x-preview-revision")?.trim() || null;
+  if (!served || served !== input.identity) {
+    console.error(
+      `[preview] ${input.proposalId} workspace answered revision ${served ?? "none"} where ${input.identity} was asked for`,
+    );
+    return null;
+  }
   const state = answer.headers.get("x-preview-state") || "";
   const mount = answer.headers.get("x-preview-mount");
   const note = answer.headers.get("x-preview-note");
@@ -172,7 +194,10 @@ async function fromRevision(input: {
   /* The document's own references name the workspace's preview prefix — the one URL that serves
      this revision. Pointed at this change's asset proxy, they reach the same revision through our
      own origin, without the workspace's own credential ever entering the browser. */
-  if (mount) html = rewriteMounted(html, mount, assetPrefix(input.origin, input.customerId, input.proposalId), input.reviewId);
+  if (mount) {
+    html = rewritePreviewLinks(html, mount, input.framePath, input.frameQuery);
+    html = rewriteMounted(html, mount, assetPrefix(input.origin, input.customerId, input.proposalId), input.reviewId);
+  }
 
   return new Response(html, {
     headers: {
@@ -189,30 +214,82 @@ async function fromRevision(input: {
 }
 
 /**
- * Restore the content the stored review for this change was frozen with, and return its digest.
+ * Restore the content the stored review for this change was frozen with, verify the workspace
+ * actually holds that exact digest, and return it.
  *
  * A preview read never builds content and never reads the live site/CMS: the durable review record
  * was frozen when the change was recorded, and this only pushes those exact stored bytes back to
- * the workspace when it does not already hold that digest. No stored review for this proposal and
- * identity means `null` (the frame falls back to what it does with no content), never a capture.
+ * the workspace when it does not already hold that digest, then reads the workspace's own digest
+ * back so the response's content identity is confirmed upstream rather than synthesized here.
  *
- * Silent on every failure — this must never replace the frame with an error page.
+ * A legacy change with no stored review returns `digest: null` and keeps the old path. A reviewed
+ * revision whose content cannot be restored fails closed; the frame never falls through to the
+ * sketch lane on that failure.
  */
 async function ensureContentForDraw(
   database: D1Database,
   site: SiteRow,
   revision: PreviewRevision,
   review: SiteReview | null,
-): Promise<string | null> {
-  if (revision.state !== "prepared") return null;
-  if (!review) return null;
-  if ((review.source?.identity ?? null) !== revision.identity) return null;
-  try {
-    const restored = await restoreReviewContent(database, site, review);
-    return restored?.digest ?? null;
-  } catch (error) {
+): Promise<{ ok: true; digest: string | null } | { ok: false; message: string }> {
+  if (revision.state !== "prepared") return { ok: true, digest: null };
+  if (!review) return { ok: true, digest: null };
+  if ((review.source?.identity ?? null) !== revision.identity) {
+    return { ok: false, message: "This review does not belong to this revision." };
+  }
+  const digest = review.content_digest;
+  if (!digest || review.content_text === null) {
+    return { ok: false, message: "This review has no frozen content to draw." };
+  }
+  const failed = (error: unknown): { ok: false; message: string } => {
     console.error(`[preview] ${site.id} could not restore revision ${revision.identity}'s content before drawing it`, error);
-    return null;
+    return {
+      ok: false,
+      message: error instanceof Error && error.message.trim() ? error.message.slice(0, 200) : "The review's content could not be restored.",
+    };
+  };
+  /* Connected sites have no workspace content freeze for now; their stored bytes still verify
+     against their own digest before the digest is reported, and there is no upstream workspace. */
+  if (site.provider !== "emdash") {
+    try {
+      const verified = await reviewContent(review);
+      if (verified.digest !== digest) throw new Error("The stored review content does not match its digest.");
+      return { ok: true, digest };
+    } catch (error) {
+      return failed(error);
+    }
+  }
+  try {
+    const agent = await readSiteAgent(database, site.id);
+    if (!agent) return { ok: false, message: "The workspace for this review is not configured." };
+    const held = await readReviewContent(agent, revision.identity);
+    if (held?.digest === digest) return { ok: true, digest };
+    /* Verify the stored bytes against their digest, then send those exact bytes — never a re-parsed
+       and re-encoded object — so what the workspace receives is byte for byte what was frozen. */
+    const verified = await reviewContent(review);
+    if (verified.digest !== digest) throw new Error("The stored review content does not match its digest.");
+    const answered = await workspaceCall(
+      `${agent.baseUrl}/revision/${encodeURIComponent(revision.identity)}/review-content`,
+      agent.token,
+      {
+        method: "POST",
+        body: { digest: verified.digest, content_text: verified.text },
+        timeout: 20_000,
+      },
+    );
+    if (!answered.ok) {
+      const said = await answered.text().catch(() => "");
+      throw new Error(
+        `The workspace would not take this review's content (${answered.status})${said ? `: ${said.slice(0, 200)}` : ""}`,
+      );
+    }
+    const confirmed = await readReviewContent(agent, revision.identity);
+    if (confirmed?.digest !== digest) {
+      throw new Error("The workspace did not confirm this review's content digest after restoring it.");
+    }
+    return { ok: true, digest };
+  } catch (error) {
+    return failed(error);
   }
 }
 
@@ -227,9 +304,77 @@ async function ensureContentForDraw(
 function rawQueryValue(search: string, name: string): string | null {
   for (const pair of search.replace(/^\?/, "").split("&")) {
     const at = pair.indexOf("=");
-    if ((at < 0 ? pair : pair.slice(0, at)) === name) return at < 0 ? "" : pair.slice(at + 1);
+    if ((at < 0 ? pair : pair.slice(0, at)) === name) {
+      const raw = at < 0 ? "" : pair.slice(at + 1);
+      /* Callers put the canonical encoded path through encodeRouteQuery, so the outer query layer
+         is percent-encoded once. Next normalizes request URLs by re-encoding the query, so the
+         value is read back off the raw query string and decoded exactly once. A value starting
+         with a literal `/` (a direct request or an older URL) is already the canonical path. */
+      if (raw.startsWith("/")) return raw;
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return raw;
+      }
+    }
   }
   return null;
+}
+
+/** One query string without the frame's own `path` parameter, every other pair kept verbatim. */
+function queryWithoutPath(search: string): string {
+  return search
+    .replace(/^\?/, "")
+    .split("&")
+    .filter((pair) => {
+      if (!pair) return false;
+      const at = pair.indexOf("=");
+      return (at < 0 ? pair : pair.slice(0, at)) !== "path";
+    })
+    .join("&");
+}
+
+function decodeAttribute(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function escapeAttribute(value: string, quote: string): string {
+  const escaped = value.replace(/&/g, "&amp;");
+  return quote === '"' ? escaped.replace(/"/g, "&quot;") : escaped.replace(/'/g, "&#39;");
+}
+
+/**
+ * Point the site's internal links back at this frame, so a click stays in the preview.
+ *
+ * The workspace rewrites every root-relative URL in the document — links included — to its own
+ * mount. Assets must go through the asset proxy, but an `<a href>` is navigation: left on the
+ * asset proxy it would ask the proxy for a page instead of drawing that route in the frame. Each
+ * internal link is moved to the frame's own URL with its route in `path`; external links and
+ * fragments stay exactly as the site wrote them.
+ */
+function rewritePreviewLinks(html: string, mount: string, framePath: string, frameQuery: string): string {
+  if (!mount) return html;
+  const prefix = frameQuery ? `${frameQuery}&` : "";
+  return html.replace(/<a\b[^>]*>/gi, (tag) =>
+    tag.replace(/(\shref\s*=\s*)(["'])([^"']*)\2/i, (whole, start: string, quote: string, raw: string) => {
+      const href = decodeAttribute(raw);
+      let route: string | null = null;
+      if (href === mount) route = "/";
+      else if (href.startsWith(`${mount}/`)) route = href.slice(mount.length) || "/";
+      else if (href.startsWith("/") && !href.startsWith("//")) route = href;
+      if (route === null) return whole;
+      const hashAt = route.indexOf("#");
+      const fragment = hashAt >= 0 ? route.slice(hashAt) : "";
+      const path = hashAt >= 0 ? route.slice(0, hashAt) : route;
+      const target = `${framePath}?${prefix}path=${encodeURIComponent(encodeRoute(path))}${fragment}`;
+      return `${start}${quote}${escapeAttribute(target, quote)}${quote}`;
+    }),
+  );
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
@@ -256,7 +401,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
 
   /* A request naming a review loads that exact row and verifies customer, site, change/proposal
      and source identity before anything is fetched. Superseded is rejected outright with 409;
-     wrong/missing ids are 404 — no workspace or live read happens for either. */
+     wrong/missing ids are 404 — no workspace or live read happens for either. A reviewed revision
+     is immutable, so a request with no review id cannot silently choose the newest row or fall
+     back to the sketch lane; legacy changes with no stored review keep their old route. */
   let storedReview: SiteReview | null = null;
   if (askedReviewId) {
     storedReview = await linkedReview(database, askedReviewId, {
@@ -274,6 +421,37 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       });
     }
     change = (await readChange(database, proposalId, storedReview)) ?? change;
+  } else {
+    const existing = await reviewRefForChange(database, site.id, {
+      ...(change.kind === "code"
+        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
+        : { changeId: change.id }),
+    });
+    if (existing) {
+      return new Response(failedDocument("This review must be named exactly to draw it. Reload the workspace."), {
+        status: 409,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      });
+    }
+  }
+
+  /* `c` is the content digest the dashboard's own page baked into this URL. It arrives from the
+     browser, so it is never authority: a digest that does not match the exact stored review's
+     frozen digest is stale and is rejected before any workspace or live read. */
+  const suppliedDigest = requestUrl.searchParams.get("c");
+  if (suppliedDigest !== null) {
+    const expectedDigest = storedReview?.content_digest ?? null;
+    if (!/^[0-9a-f]{64}$/.test(suppliedDigest)) {
+      console.warn(`[preview] ${proposalId} was drawn with a digest that is not a digest; rejecting it`);
+    } else if (suppliedDigest !== expectedDigest) {
+      console.warn(`[preview] ${proposalId} was drawn with a stale digest; rejecting it`);
+    }
+    if (suppliedDigest !== expectedDigest) {
+      return new Response(staleDocument(), {
+        status: 409,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      });
+    }
   }
 
   if (change.previewProblem) {
@@ -295,19 +473,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     /* The content first, in the one branch every draw of this review goes through (the live-site
        lane below never asks the workspace for anything). A change with no revision identity has no
        content to freeze and is never asked about. */
-    /* `c` is the digest the dashboard's own page baked into this URL — a cache key, so a
-       content-only change is a new document to the browser. It arrives from the browser, which is
-       why it is only ever a syntax check here and never authority: a value that is not 64 lowercase
-       hex was not written by the page, and is named once and otherwise ignored. A well-formed
-       value that differs from what the workspace reports for this revision is stale; it may not
-       cause a write, a rewrite or a recapture, and it may not change what is served. What this
-       frame draws is the review the workspace holds, and only the workspace's own answer — no
-       review to draw — is what freezes one. */
-    const suppliedDigest = requestUrl.searchParams.get("c");
-    if (suppliedDigest !== null && !/^[0-9a-f]{64}$/.test(suppliedDigest)) {
-      console.warn(`[preview] ${proposalId} was drawn with a digest that is not a digest; ignoring it`);
+    const restoration = await ensureContentForDraw(database, site, change.revision, storedReview);
+    if (!restoration.ok) {
+      return new Response(failedDocument(restoration.message), {
+        status: 409,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      });
     }
-    const content = await ensureContentForDraw(database, site, change.revision, storedReview);
     const served = await fromRevision({
       database,
       site,
@@ -317,10 +489,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       route,
       query,
       origin: requestUrl.origin,
-      content,
+      content: restoration.digest,
       reviewId: storedReview?.id ?? null,
+      framePath: requestUrl.pathname,
+      frameQuery: queryWithoutPath(requestUrl.search),
     });
     if (served) return served;
+    if (storedReview) {
+      return new Response(failedDocument("The workspace could not serve this review's prepared revision."), {
+        status: 409,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      });
+    }
+  }
+
+  /* A frozen review is never drawn as the legacy sketch: if it has no prepared revision left to
+     serve, fail closed rather than showing the live page under a preview flag. */
+  if (storedReview) {
+    return new Response(failedDocument("This review has no prepared revision that can be drawn."), {
+      status: 409,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+    });
   }
 
   if (!change.preview) {
@@ -340,7 +529,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       change.preview,
       site.url,
       assetPrefix(requestUrl.origin, customerId, proposalId),
-      storedReview?.id ?? null,
+      null,
     );
     /* Not one substitution landed and there is no CSS to draw: serving the untouched page under a
        "Preview" flag is the exact thing the owner reported ("I still see the live site"). Say it

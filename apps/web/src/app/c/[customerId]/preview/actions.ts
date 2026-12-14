@@ -5,22 +5,31 @@ import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PendingApplyError, applyPending, readPending, withdrawPending, type PendingChange } from "@/lib/site-pending";
+import { readPending, withdrawPending, type PendingChange } from "@/lib/site-pending";
 import {
   claimReview,
+  currentReviewForChange,
   linkedReview,
   pendingReviewMatches,
   reviewRefForChange,
   settleReview,
   type SiteReview,
 } from "@/lib/site-reviews";
+import { wixPreviewRefusal } from "@/lib/change-view";
 import { isCurrentReview } from "@/lib/site-review";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
-import { readRelease, startRelease } from "@/lib/site-release";
+import { readRelease } from "@/lib/site-release";
 import { rollbackRelease, stageRevision } from "@/lib/site-stage";
 import { enqueueSiteJob } from "@/lib/site-jobs";
-import { takeSnapshot } from "@/lib/snapshots";
+import {
+  cancelQueuedOperation,
+  canRetryOperation,
+  createPublishOperation,
+  latestPublishOperationFor,
+  latestPublishOperationForReview,
+  retryPublishOperation,
+} from "@/lib/publish-operations";
 
 /**
  * The owner's approval, and only the owner's: a change prepared on a connected site is applied
@@ -37,6 +46,32 @@ import { takeSnapshot } from "@/lib/snapshots";
 const editorPath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}/edit`;
 const reviewIdOf = (value: string | null | undefined): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 const hostedRepo = (site: { provider: string; code_repo?: string | null }): boolean => site.provider === "emdash" && Boolean(site.code_repo);
+
+/**
+ * One Wix refusal check shared by every code press: a Wix change needs a stored review with a
+ * saved native Wix preview URL, and a mixed review holding CMS/Custom Code edits is refused too.
+ * Other providers return null and keep their existing behaviour.
+ */
+async function wixCodeProblem(
+  database: Awaited<ReturnType<typeof db>>,
+  site: { id: string; provider: "emdash" | "wix" },
+  proposal: { id: string; revision?: { identity?: string } | null },
+  stored: SiteReview | null,
+): Promise<string | null> {
+  if (site.provider !== "wix") return null;
+  const identity = proposal.revision?.identity?.trim() || null;
+  /* A Wix code sketch with no prepared revision has no native preview to approve. */
+  if (!identity) return wixPreviewRefusal({ site, kind: "code", review: null });
+  const review =
+    stored ??
+    (await currentReviewForChange(database, site.id, {
+      proposalId: proposal.id,
+      identity,
+    }).catch(() => null));
+  const exact =
+    review && review.proposal_id === proposal.id && (review.source?.identity ?? null) === identity ? review : null;
+  return wixPreviewRefusal({ site, kind: "code", review: exact });
+}
 
 function previewPath(customerId: string, changeId: string, reviewId: string | null, refused?: string): string {
   const params = new URLSearchParams();
@@ -55,6 +90,52 @@ async function note(siteId: string, body: string): Promise<void> {
 }
 
 /**
+ * Create the site's one durable publish operation, claim already done by the caller, and hand it
+ * to the existing job queue. An enqueue failure cancels the operation and returns the review to
+ * `ready` so no active operation is orphaned and the owner can press again.
+ */
+async function enqueuePublish(
+  database: Awaited<ReturnType<typeof db>>,
+  site: { id: string; customer_id: string },
+  input: {
+    review: SiteReview | null;
+    changeId: string | null;
+    proposalId: string | null;
+    requestedBy: string;
+    pendingNote: string;
+  },
+): Promise<{ operationId: string | null; error: string | null }> {
+  let created: Awaited<ReturnType<typeof createPublishOperation>>;
+  try {
+    created = await createPublishOperation(database, site, {
+      reviewId: input.review?.id ?? null,
+      changeId: input.changeId,
+      proposalId: input.proposalId,
+      requestedBy: input.requestedBy,
+    });
+  } catch (insertError) {
+    const said = insertError instanceof Error ? insertError.message.slice(0, 200) : "unknown error";
+    if (input.review) await settleReview(database, input.review.id, "ready");
+    return { operationId: null, error: `The publish could not be recorded (${said}).` };
+  }
+  const { operation, error } = created;
+  if (error || !operation) {
+    if (input.review) await settleReview(database, input.review.id, "ready");
+    return { operationId: null, error: error ?? "The publish could not be recorded." };
+  }
+  await note(site.id, input.pendingNote);
+  try {
+    await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: operation.id });
+    return { operationId: operation.id, error: null };
+  } catch (enqueueError) {
+    const said = enqueueError instanceof Error ? enqueueError.message.slice(0, 200) : "unknown error";
+    await cancelQueuedOperation(database, operation.id, said);
+    if (input.review) await settleReview(database, input.review.id, "ready");
+    return { operationId: null, error: `The publish could not be queued (${said}).` };
+  }
+}
+
+/**
  * Validate one exact review named by a press. Null problem means it is ready and matches; any
  * other problem is a sentence to refuse with.
  */
@@ -69,7 +150,22 @@ async function checkReview(
   const review = await linkedReview(database, wanted, expected);
   if (!review) return { review: null, problem: messages.invalid };
   if (review.status === "superseded") return { review, problem: messages.replaced };
-  if (review.status === "failed") return { review, problem: messages.failed };
+  if (review.status === "failed") {
+    const operation = await latestPublishOperationForReview(database, review.id).catch(() => null);
+    return {
+      review,
+      problem: operation
+        ? "Publishing that review failed, so it cannot be approved again here. Use Try publishing again to retry the unfinished steps."
+        : messages.failed,
+    };
+  }
+  if (review.status === "publishing") {
+    return {
+      review,
+      problem:
+        "That review has already been published or replaced, or is being published right now, so this press did nothing. Look at the change that is waiting now.",
+    };
+  }
   if (review.status !== "ready") return { review, problem: messages.replaced };
   if (change && !pendingReviewMatches(review, change)) return { review, problem: messages.mismatch };
   return { review, problem: null };
@@ -105,6 +201,11 @@ export async function approvePendingAction(
     );
     redirect(editorPath(customerId, siteId));
   }
+  const wixProblem = wixPreviewRefusal({ site, kind: "pending" });
+  if (wixProblem) {
+    await note(site.id, wixProblem);
+    redirect(editorPath(customerId, siteId));
+  }
 
   const wanted = reviewIdOf(reviewId);
   const messages = {
@@ -133,9 +234,13 @@ export async function approvePendingAction(
   } else {
     const existing = await reviewRefForChange(database, site.id, { changeId: change.id });
     if (existing) {
+      const operation =
+        existing.status === "failed" ? await latestPublishOperationForReview(database, existing.id).catch(() => null) : null;
       const problem =
         existing.status === "failed"
-          ? messages.failed
+          ? operation
+            ? "Publishing that review failed, so nothing was applied again. Use Try publishing again to retry the unfinished steps."
+            : messages.failed
           : existing.status === "ready"
             ? "That review must be named exactly to approve this change, so nothing was applied. Reload the workspace and look at the change that is waiting now."
             : messages.replaced;
@@ -149,7 +254,8 @@ export async function approvePendingAction(
   }
   /* A frozen review is claimed once before anything is written: a duplicate press or a
      superseded/published/failed review cannot apply the change a second time. A legacy site with
-     no workspace and no stored review keeps the existing behaviour. */
+     no workspace and no stored review keeps the existing behaviour through the same operation,
+     with no review to claim. */
   if (stored && !(await claimReview(database, site.id, stored.id))) {
     await note(
       site.id,
@@ -157,52 +263,16 @@ export async function approvePendingAction(
     );
     redirect(editorPath(customerId, siteId));
   }
-  let applied = false;
-  try {
-    /* A site we host is undone by restoring the whole site as it was just before this publish,
-       so the state it replaces is saved first; a connected site's writes are the undo record. */
-    const snapshotId =
-      site.provider === "emdash"
-        ? await takeSnapshot(database, site, `Before: ${change.message}`, session.sub)
-            .then((saved) => saved.snapshotId)
-            .catch(() => null)
-        : null;
-    const { writes } = await applyPending(database, site, changeId, session.sub, undefined, undefined, stored ?? null);
-    applied = true;
-    await database
-      .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at, undo_writes, snapshot_id) VALUES (?1, ?2, 'assistant', ?3, ?4, ?5, ?6, ?7)")
-      .bind(
-        crypto.randomUUID(),
-        site.id,
-        `Approved: ${change.message}. It is live on the site now.`,
-        "webmaster",
-        new Date().toISOString(),
-        writes.length ? JSON.stringify(writes) : null,
-        snapshotId,
-      )
-      .run();
-  } catch (error) {
-    console.error("[preview] approve failed", error);
-    const said = error instanceof Error ? error.message.slice(0, 200) : "unknown error";
-    const current = await readPending(database, changeId);
-    const stale = current?.status === "stale";
-    const uncertain = error instanceof PendingApplyError ? error.uncertainWrites : true;
-    await note(
-      site.id,
-      stale || !uncertain
-        ? `That change was not applied, and nothing on your live site moved. (${said})`
-        : `That change did not finish applying, and part of it may already be on your live site. Check the page before trying again. (${said})`,
-    );
-    if (stored && !applied) {
-      if (stale || uncertain) {
-        const reason = uncertain ? `The apply may have partly reached the site: ${said}` : said;
-        await settleReview(database, stored.id, "failed", reason);
-      } else {
-        await settleReview(database, stored.id, "ready");
-      }
-    }
+  const result = await enqueuePublish(database, site, {
+    review: stored,
+    changeId: change.id,
+    proposalId: stored?.proposal_id ?? null,
+    requestedBy: session.sub,
+    pendingNote: `Publishing: ${change.message}. I will say here when it is done.`,
+  });
+  if (result.error) {
+    await note(site.id, `Publish refused: ${result.error}`);
   }
-  if (applied && stored) await settleReview(database, stored.id, "published");
   revalidatePath(`/c/${customerId}/preview/${changeId}`);
   revalidatePath(editorPath(customerId, siteId));
   redirect(editorPath(customerId, siteId));
@@ -317,6 +387,11 @@ export async function stageRevisionAction(
       redirect(editorPath(customerId, siteId));
     }
   }
+  const wixProblem = await wixCodeProblem(database, site, proposal, stored);
+  if (wixProblem) {
+    await note(site.id, `Staging refused: ${wixProblem}`);
+    redirect(editorPath(customerId, siteId));
+  }
 
   const { staged, error } = await stageRevision(database, site, proposal, session.sub);
   if (error) {
@@ -398,6 +473,11 @@ export async function publishRevisionAction(
     await note(site.id, `Publish refused: ${problem}`);
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(problem)}`);
   }
+  const wixProblem = await wixCodeProblem(database, site, proposal, stored);
+  if (wixProblem) {
+    await note(site.id, `Publish refused: ${wixProblem}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(wixProblem)}`);
+  }
   if (stored && !(await claimReview(database, site.id, stored.id))) {
     const sentence =
       "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.";
@@ -405,17 +485,16 @@ export async function publishRevisionAction(
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
   }
 
-  const { release, error } = await startRelease(database, site, proposal, session.sub, stored?.id ?? null);
-  if (error) {
-    if (stored) await settleReview(database, stored.id, "ready");
-    await note(site.id, `Publish refused: ${error}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(error)}`);
-  }
-  if (release) {
-    await note(site.id, `Publishing: ${proposal.message}. Your site's own build is running; I will say when it is live.`);
-    await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: proposal.id }).catch((error) => {
-      console.error("[preview] release watch", error);
-    });
+  const result = await enqueuePublish(database, site, {
+    review: stored,
+    changeId: stored?.change_id ?? null,
+    proposalId: proposal.id,
+    requestedBy: session.sub,
+    pendingNote: `Publishing: ${proposal.message}. I will say here when it is done.`,
+  });
+  if (result.error) {
+    await note(site.id, `Publish refused: ${result.error}`);
+    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(result.error)}`);
   }
   revalidatePath(editorPath(customerId, siteId));
   revalidatePath(`/c/${customerId}/preview/${proposalId}`);
@@ -511,6 +590,11 @@ export async function releaseProposalAction(
     await note(site.id, `Release refused: ${problem}`);
     redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, problem));
   }
+  const wixProblem = await wixCodeProblem(database, site, proposal, stored);
+  if (wixProblem) {
+    await note(site.id, `Release refused: ${wixProblem}`);
+    redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, wixProblem));
+  }
   if (stored && !(await claimReview(database, site.id, stored.id))) {
     const sentence =
       "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.";
@@ -518,17 +602,104 @@ export async function releaseProposalAction(
     redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, sentence));
   }
 
-  const { release, error } = await startRelease(database, site, proposal, session.sub, stored?.id ?? null);
-  if (error) {
-    if (stored) await settleReview(database, stored.id, "ready");
-    await note(site.id, `Release refused: ${error}`);
-    redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, error));
-  } else if (release) {
-    await note(site.id, `Releasing: ${proposal.message}. Your site's own build is running; I will say when it is live.`);
-    await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: proposal.id }).catch((error) => {
-      console.error("[preview] release watch", error);
-    });
+  const result = await enqueuePublish(database, site, {
+    review: stored,
+    changeId: stored?.change_id ?? null,
+    proposalId: proposal.id,
+    requestedBy: session.sub,
+    pendingNote: `Publishing: ${proposal.message}. I will say here when it is done.`,
+  });
+  if (result.error) {
+    await note(site.id, `Release refused: ${result.error}`);
+    redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, result.error));
   }
   revalidatePath(`/c/${customerId}/preview/${proposalId}`);
   revalidatePath(editorPath(customerId, siteId));
+}
+
+/**
+ * The owner's explicit retry of a failed or partial publish. Only the unfinished steps run; the
+ * operation's stored outcomes skip every external call that already completed, and a stale or
+ * conflicting failure is not offered a retry at all.
+ */
+export async function retryPublishAction(
+  customerId: string,
+  siteId: string,
+  targetId: string,
+  reviewId?: string | null,
+): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) redirect(editorPath(customerId, siteId));
+  const proposal = await readProposal(database, targetId).catch(() => null);
+  const pending = proposal ? null : await readPending(database, targetId).catch(() => null);
+  if ((!proposal || proposal.site_id !== site.id) && (!pending || pending.site_id !== site.id)) {
+    await note(site.id, "That change is not on this site, so nothing was retried.");
+    redirect(editorPath(customerId, siteId));
+  }
+  const wanted = reviewIdOf(reviewId);
+  if (pending) {
+    const wixProblem = wixPreviewRefusal({ site, kind: "pending" });
+    if (wixProblem) {
+      await note(site.id, `Retry refused: ${wixProblem}`);
+      redirect(previewPath(customerId, targetId, wanted));
+    }
+  }
+  let stored: SiteReview | null = null;
+  if (wanted) {
+    stored = await linkedReview(database, wanted, {
+      siteId: site.id,
+      customerId,
+      ...(proposal ? { proposalId: proposal.id, ...(proposal.revision?.identity ? {} : {}) } : { changeId: pending!.id }),
+    });
+    if (!stored) {
+      await note(site.id, "That review is not this change's preview, so nothing was retried.");
+      redirect(editorPath(customerId, siteId));
+    }
+  }
+  if (proposal) {
+    const wixProblem = await wixCodeProblem(database, site, proposal, stored);
+    if (wixProblem) {
+      await note(site.id, `Retry refused: ${wixProblem}`);
+      redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
+    }
+  }
+  if (stored && stored.status !== "failed") {
+    await note(site.id, "That review has not failed publishing, so there is nothing to retry.");
+    redirect(previewPath(customerId, targetId, stored.id));
+  }
+  const operation = stored
+    ? await latestPublishOperationForReview(database, stored.id)
+    : await latestPublishOperationFor(database, {
+        changeId: pending?.id ?? null,
+        proposalId: proposal?.id ?? null,
+      });
+  if (!operation || !canRetryOperation(operation)) {
+    await note(site.id, "That publish cannot be retried safely. Ask for the change again.");
+    redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
+  }
+  const retried = await retryPublishOperation(database, operation.id);
+  if (retried.error) {
+    await note(site.id, `Retry refused: ${retried.error}`);
+    redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
+  }
+  const label = proposal?.message ?? pending?.message ?? "your change";
+  await note(site.id, `Retrying: ${label}. I will say here when it is done.`);
+  try {
+    await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: operation.id });
+  } catch (error) {
+    const said = error instanceof Error ? error.message.slice(0, 200) : "unknown error";
+    await cancelQueuedOperation(database, operation.id, said);
+    await database
+      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1")
+      .bind(operation.id, `The retry could not be queued (${said}).`, new Date().toISOString())
+      .run();
+    if (stored) await settleReview(database, stored.id, "failed", `The retry could not be queued (${said}).`);
+    await note(site.id, `Retry refused: the publish could not be queued (${said}).`);
+    redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
+  }
+  revalidatePath(`/c/${customerId}/preview/${targetId}`);
+  revalidatePath(editorPath(customerId, siteId));
+  redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
 }

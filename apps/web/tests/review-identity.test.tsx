@@ -237,9 +237,8 @@ describe("two stored reviews sharing one proposal and identity", () => {
       new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/main.js`),
       { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "main.js"] }) },
     );
-    // Legacy code proposals without a review id remain readable on the revision lane.
-    expect(bareAnswer.status).toBe(200);
-    expect(state.calls.some((call) => call.includes(`/preview/${IDENTITY}/src/main.js`))).toBe(true);
+    expect(bareAnswer.status).toBe(409);
+    expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
 
     state.calls = [];
     const newAnswer = await asset(newer.id);
@@ -248,5 +247,44 @@ describe("two stored reviews sharing one proposal and identity", () => {
     // The module's own imports name the proxy with the exact review id; `r` is not forwarded upstream.
     expect(rewritten).toContain(`/asset/dep.js?r=${newer.id}`);
     expect(state.calls.find((call) => call.includes("/preview/"))).not.toContain("?r=");
+  });
+
+  it("refuses a frame request with no review id for a reviewed revision, without workspace or live fetch", async () => {
+    const { proposal } = await twoReviews();
+    const answer = await frame("tenant-a", proposal.id, null);
+    expect(answer.status).toBe(409);
+    expect(await answer.text()).toContain("must be named exactly");
+    expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
+  });
+
+  it("keeps legacy code proposals without a stored review readable on the revision lane", async () => {
+    const { createProposal } = await import("@/lib/code-proposals");
+    const proposal = await createProposal(state.database, {
+      site_id: "site-a",
+      customer_id: "tenant-a",
+      message: "Legacy header change",
+      branch: "",
+      url: "",
+      pull_request: false,
+      files: [{ path: "src/Header.astro", find: "", replace: "- gap: 14px" }],
+      preview: null,
+      author: "owner",
+      revision: {
+        identity: IDENTITY,
+        state: "prepared",
+        baseCommit: "abc123",
+        manifest: [],
+        manifestTotal: 0,
+        error: null,
+        preparedAt: null,
+      },
+    });
+    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route");
+    const answer = await GET(
+      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/main.js`),
+      { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "main.js"] }) },
+    );
+    expect(answer.status).toBe(200);
+    expect(state.calls.some((call) => call.includes(`/preview/${IDENTITY}/src/main.js`))).toBe(true);
   });
 });

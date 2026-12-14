@@ -20,6 +20,7 @@ import { db } from "./db";
 import { uploadOwnerPhotos } from "./owner-media";
 import { readIntake, readProfileForSite } from "./profile";
 import { readProposal } from "./code-proposals";
+import { runPublishOperation } from "./publish-operations";
 import { readRelease, refreshRelease } from "./site-release";
 import { claimBrief, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
@@ -41,7 +42,9 @@ export type SiteJob =
       attempt: number;
     }
   /** A release was started; wait for the site's build to answer and say so in the chat. */
-  | { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string };
+  | { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string }
+  /** One durable publish operation: CMS writes and/or a code release under one approval. */
+  | { kind: "publish-review"; siteId: string; operationId: string };
 
 /**
  * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
@@ -60,6 +63,9 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
     /* A rollback restores a release rather than publishing a change, so it watches a release with
        no proposal; an empty proposal id is a shape, not a missing field. */
     return typeof value.releaseId === "string" && Boolean(value.releaseId) && typeof value.proposalId === "string";
+  }
+  if (value.kind === "publish-review") {
+    return typeof value.operationId === "string" && Boolean(value.operationId);
   }
   if (value.kind === "chat-collect") {
     return (
@@ -85,10 +91,11 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
  * outcome without anyone asking. A build that outlives the wait is left as "building", because a
  * slow builder is not a failure.
  */
-async function watchRelease(database: D1Database, siteId: string, releaseId: string, proposalId: string): Promise<void> {
-  const deadline = Date.now() + 10 * 60_000;
+async function watchRelease(database: D1Database, siteId: string, releaseId: string, proposalId: string, maxWaitMs = 10 * 60_000): Promise<void> {
+  const deadline = Date.now() + maxWaitMs;
   let release = await readRelease(database, releaseId);
   while (release && release.state !== "succeeded" && release.state !== "failed" && Date.now() < deadline) {
+    if (maxWaitMs <= 0) break;
     await new Promise((resolve) => setTimeout(resolve, 15_000));
     release = await refreshRelease(database, release);
   }
@@ -165,15 +172,36 @@ async function scheduleChatCollect(
 
 type QueueBinding = { send(body: SiteJob): Promise<unknown> };
 
+/** Re-send a job after a delay; used when a duplicate delivery must wait for a live lease to expire. */
+async function rescheduleSiteJob(job: SiteJob, delaySeconds: number): Promise<void> {
+  let queue: SiteQueue | undefined;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    queue = (env as unknown as { SITE_JOBS?: SiteQueue }).SITE_JOBS;
+  } catch (error) {
+    console.error("[jobs] no queue to reschedule the publish", error);
+    throw error;
+  }
+  /* Without a queue the current delivery must fail so the platform retries it, never ack it away. */
+  if (!queue) throw new Error("[jobs] no queue to reschedule the publish");
+  await queue.send(job, { delaySeconds });
+}
+
 /** Send one job, or — with no queue configured — do it now. */
 export async function enqueueSiteJob(job: SiteJob): Promise<"queued" | "done"> {
-  const { env } = await getCloudflareContext({ async: true });
-  const queue = (env as unknown as { SITE_JOBS?: QueueBinding }).SITE_JOBS;
+  let queue: QueueBinding | undefined;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    queue = (env as unknown as { SITE_JOBS?: QueueBinding }).SITE_JOBS;
+  } catch {
+    /* No Worker context (a test, a plain call): run the job here instead of failing the enqueue. */
+    queue = undefined;
+  }
   if (queue) {
     await queue.send(job);
     return "queued";
   }
-  await runSiteJob(job);
+  await runSiteJob(job, { inline: true });
   return "done";
 }
 
@@ -182,16 +210,30 @@ export async function enqueueSiteJob(job: SiteJob): Promise<"queued" | "done"> {
  * creation, the message and its answer for a turn), so a retried message — or a second one —
  * finds the work already taken and does nothing.
  */
-export async function runSiteJob(job: SiteJob): Promise<void> {
+export async function runSiteJob(job: SiteJob, options: { inline?: boolean } = {}): Promise<void> {
   const database = await db();
   if (job.kind === "site-create") {
     await runSiteCreation(job.siteId);
     return;
   }
+  if (job.kind === "publish-review") {
+    await runPublishOperation(database, job.operationId, {
+      enqueue: (next) => enqueueSiteJob(next as SiteJob),
+      onBusy: options.inline
+        ? undefined
+        : async (retryAfterMs) => {
+            /* Another delivery owns an unexpired lease. Do not ack the work away: put a delayed
+               copy back on the queue so a crashed runner is picked up once its lease expires. */
+            const delaySeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+            await rescheduleSiteJob(job, delaySeconds);
+          },
+    });
+    return;
+  }
   const site = await readSiteById(database, job.siteId);
   if (!site || site.status !== "ready") return;
   if (job.kind === "release-watch") {
-    await watchRelease(database, site.id, job.releaseId, job.proposalId);
+    await watchRelease(database, site.id, job.releaseId, job.proposalId, options.inline ? 0 : 10 * 60_000);
     return;
   }
   if (job.kind === "chat-turn") {
