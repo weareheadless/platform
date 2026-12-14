@@ -124,6 +124,7 @@ function fakeDrafts(entries: Record<string, { liveRevision: string | null; draft
         draft: { title: "Draft" },
         liveRevision: entry.liveRevision,
         draftRevision: entry.draftRevision,
+        rev: `rev:${entry.liveRevision ?? "none"}:${entry.draftRevision ?? "none"}`,
         title: "Draft",
       };
     },
@@ -228,10 +229,10 @@ describe("runner lease fencing", () => {
     const base = fakeDrafts({ "pages/pg_home": draft });
     const stealingGateway: DraftGateway = {
       ...base,
-      publish: async (db, s, collection, id, title, author) => {
+      publish: async (db, s, collection, id, title, author, expected) => {
         /* Another runner takes the lease while this runner's external call is in flight. */
         state.sqlite.prepare("UPDATE publish_operations SET run_token = 'other-runner' WHERE id = ?").run(opId);
-        await base.publish(db, s, collection, id, title, author);
+        await base.publish(db, s, collection, id, title, author, expected);
       },
     };
 
@@ -280,10 +281,10 @@ describe("runner lease fencing", () => {
         state.sqlite.prepare("UPDATE publish_operations SET lease_expires_at = ? WHERE id = ?").run(isoAfter(Date.now() + 2000), opId);
         return base.view(db, s, collection, id);
       },
-      publish: async (db, s, collection, id, title, author) => {
+      publish: async (db, s, collection, id, title, author, expected) => {
         const row = state.sqlite.prepare("SELECT lease_expires_at FROM publish_operations WHERE id = ?").get(opId) as { lease_expires_at: string };
         leaseAtWrite = Date.parse(row.lease_expires_at);
-        await base.publish(db, s, collection, id, title, author);
+        await base.publish(db, s, collection, id, title, author, expected);
       },
       discard: async () => undefined,
     };

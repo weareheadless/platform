@@ -2,6 +2,8 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DraftGateway, DraftView, MenuGateway } from "@/lib/site-pending";
+import type { PublishExpectation } from "@/lib/site-publish";
+import { PublishConflictError, PublishVerificationError } from "@/lib/site-publish";
 
 /**
  * Step 5: one durable Publish operation for content, code and mixed reviews.
@@ -150,10 +152,14 @@ async function freezeContentReview(
   });
 }
 
-function fakeDrafts(entries: Record<string, { liveRevision: string | null; draftRevision: string | null; live: Record<string, unknown> | null }>) {
+function fakeDrafts(
+  entries: Record<string, { liveRevision: string | null; draftRevision: string | null; live: Record<string, unknown> | null; rev?: string }>,
+) {
   const published: string[] = [];
+  const publishedRevs: { key: string; rev: string }[] = [];
   let failNext: string | null = null;
   let applyBeforeThrow = false;
+  let failKind: "network" | "conflict" | "verification" = "network";
   const gateway: DraftGateway = {
     view: async (_database, _site, collection, id): Promise<DraftView> => {
       const entry = entries[`${collection}/${id}`];
@@ -163,19 +169,23 @@ function fakeDrafts(entries: Record<string, { liveRevision: string | null; draft
         draft: { title: "Draft" },
         liveRevision: entry.liveRevision,
         draftRevision: entry.draftRevision,
+        rev: entry.rev ?? `rev:${entry.liveRevision ?? "none"}:${entry.draftRevision ?? "none"}`,
         title: "Draft",
       };
     },
-    publish: async (_database, _site, collection, id) => {
+    publish: async (_database, _site, collection, id, _title, _author, expected?: PublishExpectation) => {
       const key = `${collection}/${id}`;
       published.push(key);
+      if (expected) publishedRevs.push({ key, rev: expected.rev });
       if (failNext === key) {
         failNext = null;
+        if (failKind === "conflict") throw new PublishConflictError();
         if (applyBeforeThrow) {
           const entry = entries[key]!;
           entry.liveRevision = entry.draftRevision;
           entry.draftRevision = null;
         }
+        if (failKind === "verification") throw new PublishVerificationError("The publish could not be verified: live revision differs from the approved draft.");
         throw new Error("network reset while publishing");
       }
       const entry = entries[key]!;
@@ -187,9 +197,11 @@ function fakeDrafts(entries: Record<string, { liveRevision: string | null; draft
   return {
     gateway,
     published,
-    fail(key: string, options: { applyBeforeThrow?: boolean } = {}) {
+    publishedRevs,
+    fail(key: string, options: { applyBeforeThrow?: boolean; kind?: "network" | "conflict" | "verification" } = {}) {
       failNext = key;
       applyBeforeThrow = Boolean(options.applyBeforeThrow);
+      failKind = options.kind ?? "network";
     },
   };
 }
@@ -566,6 +578,235 @@ describe("content preflight and partial failures", () => {
     expect((await readPublishOperation(database, operation.operation!.id))!.status).toBe("succeeded");
     expect((await readPending(database, pending.id))!.status).toBe("applied");
     expect((await readReview(database, review.id))!.status).toBe("published");
+  });
+});
+
+describe("conditional publish outcomes through the operation", () => {
+  it("publishes with the fresh view's _rev when the approved draft is confirmed live", async () => {
+    const { database } = makeWorld("emdash");
+    const site = (await readSiteById(database, "site-a"))!;
+    const pending = await createPending(
+      database,
+      site,
+      "Publish the draft.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      "webmaster",
+    );
+    const review = await freezeContentReview(database, site, pending);
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
+    const drafts = fakeDrafts({
+      "pages/pg_home": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" }, rev: "rev-pg-home" },
+    });
+
+    await runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway });
+
+    expect(drafts.publishedRevs).toEqual([{ key: "pages/pg_home", rev: "rev-pg-home" }]);
+    expect((await readPending(database, pending.id))!.status).toBe("applied");
+    expect((await readPublishOperation(database, operation.operation!.id))!.status).toBe("succeeded");
+    expect((await readReview(database, review.id))!.status).toBe("published");
+  });
+
+  it("treats a stale conditional publish refusal as a clean failure with no retry offered", async () => {
+    const { database } = makeWorld("emdash");
+    const site = (await readSiteById(database, "site-a"))!;
+    const pending = await createPending(
+      database,
+      site,
+      "Publish the draft.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      "webmaster",
+    );
+    const review = await freezeContentReview(database, site, pending);
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
+    const drafts = fakeDrafts({ "pages/pg_home": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" } } });
+    drafts.fail("pages/pg_home", { kind: "conflict" });
+
+    await runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway });
+
+    const failed = (await readPublishOperation(database, operation.operation!.id))!;
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toContain("The site changed since this was prepared");
+    expect(failed.steps).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "failed", retryable: false })]),
+    );
+    expect((await readPending(database, pending.id))!.status).toBe("stale");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+    expect((await readReview(database, review.id))!.error).toContain("The site changed since this was prepared");
+    expect(canRetryOperation(failed)).toBe(false);
+    const note = state.sqlite
+      .prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1")
+      .get() as { body: string };
+    expect(note.body).toContain("nothing on your live site moved");
+  });
+
+  it("treats an unverifiable publish success as uncertain, keeps the change pending, and reconciles without a second publish", async () => {
+    const { database } = makeWorld("emdash");
+    const site = (await readSiteById(database, "site-a"))!;
+    const pending = await createPending(
+      database,
+      site,
+      "Publish the draft.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      "webmaster",
+    );
+    const review = await freezeContentReview(database, site, pending);
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
+    const drafts = fakeDrafts({ "pages/pg_home": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" } } });
+    drafts.fail("pages/pg_home", { kind: "verification", applyBeforeThrow: true });
+
+    await runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway });
+
+    const partial = (await readPublishOperation(database, operation.operation!.id))!;
+    expect(partial.status).toBe("partial");
+    expect(partial.error).toContain("could not be verified");
+    expect(partial.steps).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "uncertain", retryable: true })]),
+    );
+    expect((await readPending(database, pending.id))!.status).toBe("pending");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect(canRetryOperation(partial)).toBe(true);
+
+    const retried = await retryPublishOperation(database, partial.id);
+    expect(retried.error).toBeNull();
+    await runPublishOperation(database, partial.id, { drafts: drafts.gateway });
+
+    // The draft is already live: reconciliation marks it succeeded and never repeats the POST.
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))!.status).toBe("applied");
+    const done = (await readPublishOperation(database, partial.id))!;
+    expect(done.status).toBe("succeeded");
+    expect(done.steps).toEqual(expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "succeeded" })]));
+    expect((await readReview(database, review.id))!.status).toBe("published");
+  });
+
+  it("records a stale publish conflict cleanly and publishes no later item in the batch", async () => {
+    const { database } = makeWorld("emdash");
+    const site = (await readSiteById(database, "site-a"))!;
+    const pending = await createPending(
+      database,
+      site,
+      "Two page changes.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_one", title: "One" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_two", title: "Two" },
+          swaps: [],
+          expect: { live_revision: "live-2", draft_revision: "draft-2" },
+        },
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_three", title: "Three" },
+          swaps: [],
+          expect: { live_revision: "live-3", draft_revision: "draft-3" },
+        },
+      ],
+      "webmaster",
+    );
+    const review = await freezeContentReview(database, site, pending);
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
+    const drafts = fakeDrafts({
+      "pages/pg_one": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old one" } },
+      "pages/pg_two": { liveRevision: "live-2", draftRevision: "draft-2", live: { title: "Old two" } },
+      "pages/pg_three": { liveRevision: "live-3", draftRevision: "draft-3", live: { title: "Old three" } },
+    });
+    drafts.fail("pages/pg_two", { kind: "conflict" });
+
+    await runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway });
+
+    const after = (await readPublishOperation(database, operation.operation!.id))!;
+    expect(after.status).toBe("partial");
+    expect(after.error).toContain("The site changed since this was prepared");
+    expect(after.steps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "content:call:0", status: "succeeded", attempt: 1 }),
+        expect.objectContaining({ name: "content:call:1", status: "failed", retryable: false }),
+      ]),
+    );
+    expect(after.steps.some((step) => step.name === "content:call:2")).toBe(false);
+    expect(drafts.published).toEqual(["pages/pg_one", "pages/pg_two"]);
+    expect((await readPending(database, pending.id))!.status).toBe("stale");
+    expect(canRetryOperation(after)).toBe(false);
+    const refused = await retryPublishOperation(database, after.id);
+    expect(refused.error).toBeTruthy();
+    await runPublishOperation(database, after.id, { drafts: drafts.gateway });
+    expect(drafts.published).toEqual(["pages/pg_one", "pages/pg_two"]);
+    expect((await readPending(database, pending.id))!.status).toBe("stale");
+  });
+
+  it("stops a batch on an unverifiable publish success without applying the change", async () => {
+    const { database } = makeWorld("emdash");
+    const site = (await readSiteById(database, "site-a"))!;
+    const pending = await createPending(
+      database,
+      site,
+      "Two page changes.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_one", title: "One" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_two", title: "Two" },
+          swaps: [],
+          expect: { live_revision: "live-2", draft_revision: "draft-2" },
+        },
+      ],
+      "webmaster",
+    );
+    const review = await freezeContentReview(database, site, pending);
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
+    const drafts = fakeDrafts({
+      "pages/pg_one": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old one" } },
+      "pages/pg_two": { liveRevision: "live-2", draftRevision: "draft-2", live: { title: "Old two" } },
+    });
+    drafts.fail("pages/pg_one", { kind: "verification", applyBeforeThrow: true });
+
+    await runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway });
+
+    const after = (await readPublishOperation(database, operation.operation!.id))!;
+    expect(after.status).toBe("partial");
+    expect(after.steps).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "uncertain" })]),
+    );
+    expect(after.steps.some((step) => step.name === "content:call:1")).toBe(false);
+    expect(drafts.published).toEqual(["pages/pg_one"]);
+    expect((await readPending(database, pending.id))!.status).toBe("pending");
   });
 });
 
@@ -1054,6 +1295,103 @@ describe("mixed content and code review under one operation", () => {
     expect((await readReview(database, review.id))!.status).toBe("published");
   });
 
+  it("keeps code progress and release_id on a stale CMS conflict after dispatch, and never repeats GitHub on retry", async () => {
+    const { database, pending, review, operation, drafts } = await mixedWorld();
+    drafts.fail("pages/pg_home", { kind: "conflict" });
+    state.answers = [
+      { status: 200, body: { sha: MERGED_SHA } },
+      { status: 200, body: { tree: { sha: TREE } } },
+      { status: 200, body: { workflow_run_id: 91, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/91` } },
+    ];
+    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
 
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))!.status).toBe("stale");
+    const release = await releaseForReview(database, review.id);
+    expect(release?.state).toBe("dispatched");
+    const active = (await readPublishOperation(database, operation.id))!;
+    expect(active.status).toBe("running");
+    expect(active.releaseId).toBe(release!.id);
+    expect(active.error).toContain("code release was started");
+    expect(active.error).toContain("The site changed since this was prepared");
+    expect(active.steps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "content:call:0", status: "failed", retryable: false }),
+        expect.objectContaining({ name: "code:dispatch", status: "succeeded" }),
+      ]),
+    );
+    expect((await readReview(database, review.id))!.status).toBe("publishing");
+    expect(state.fetchCalls).toHaveLength(3);
+
+    state.fetchCalls = [];
+    state.answers = [{ status: 200, body: hostedRun(91, "completed", "success") }];
+    await refreshRelease(database, release!);
+    const partial = (await readPublishOperation(database, operation.id))!;
+    expect(partial.status).toBe("partial");
+    expect(partial.releaseId).toBe(release!.id);
+    expect(partial.error).toContain("The site changed since this was prepared");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+    expect((await readPending(database, pending.id))!.status).toBe("stale");
+
+    state.fetchCalls = [];
+    const refused = await retryPublishOperation(database, operation.id);
+    expect(refused.error).toBeTruthy();
+    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
+    expect(state.fetchCalls).toEqual([]);
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))!.status).toBe("stale");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+  });
+
+  it("keeps code progress and release_id on an unverifiable CMS publish after dispatch, and retries only the content half", async () => {
+    const { database, pending, review, operation, drafts } = await mixedWorld();
+    drafts.fail("pages/pg_home", { kind: "verification", applyBeforeThrow: true });
+    state.answers = [
+      { status: 200, body: { sha: MERGED_SHA } },
+      { status: 200, body: { tree: { sha: TREE } } },
+      { status: 200, body: { workflow_run_id: 92, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/92` } },
+    ];
+    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
+
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))!.status).toBe("pending");
+    const release = await releaseForReview(database, review.id);
+    expect(release?.state).toBe("dispatched");
+    const active = (await readPublishOperation(database, operation.id))!;
+    expect(active.status).toBe("running");
+    expect(active.releaseId).toBe(release!.id);
+    expect(active.error).toContain("code release was started");
+    expect(active.error).toContain("could not be verified");
+    expect(active.steps).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "uncertain" })]),
+    );
+    expect((await readReview(database, review.id))!.status).toBe("publishing");
+    expect(state.fetchCalls).toHaveLength(3);
+
+    state.fetchCalls = [];
+    state.answers = [{ status: 200, body: hostedRun(92, "completed", "success") }];
+    await refreshRelease(database, release!);
+    const partial = (await readPublishOperation(database, operation.id))!;
+    expect(partial.status).toBe("partial");
+    expect(partial.releaseId).toBe(release!.id);
+    expect(partial.error).toContain("could not be verified");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+    expect((await readPending(database, pending.id))!.status).toBe("pending");
+
+    state.fetchCalls = [];
+    state.answers = [];
+    const retried = await retryPublishOperation(database, operation.id);
+    expect(retried.error).toBeNull();
+    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
+
+    // Code already released: no GitHub call repeats; content reconciles without a second POST.
+    expect(state.fetchCalls).toEqual([]);
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))!.status).toBe("applied");
+    const done = (await readPublishOperation(database, operation.id))!;
+    expect(done.status).toBe("succeeded");
+    expect((await state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
+    expect((await readReview(database, review.id))!.status).toBe("published");
+  });
 });
 

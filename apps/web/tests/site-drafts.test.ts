@@ -47,6 +47,7 @@ const page: DraftView = {
   draft: { title: "Riviera Maya Real Estate", content: [{ heading: "Find your place in the sun", body: "Homes in Tulum, Playa and Bacalar." }] },
   liveRevision: "rev-1",
   draftRevision: "rev-2",
+  rev: "rev-token-home",
   title: "Home",
 };
 
@@ -134,6 +135,35 @@ describe("a held change on a site we host", () => {
     await withdrawPending(database, site, held!.id, built.fake);
     expect(built.discarded).toEqual([]);
   });
+
+  it("sends the viewed revision token to discard and reports a stale conflict without discarding a newer draft", async () => {
+    const { database } = world();
+    const { fake } = gateway({ "pages/home": page });
+    const held = await holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", "A change.", fake);
+    const revs: string[] = [];
+    const racing: DraftGateway = {
+      ...fake,
+      discard: async (_database, _site, _collection, _id, _title, _author, expected) => {
+        revs.push(expected.rev);
+        throw new Error('POST /_emdash/api/content/pages/home/discard-draft → 409: {"error":{"code":"CONFLICT"}}');
+      },
+    };
+
+    await expect(withdrawPending(database, site, held!.id, racing)).rejects.toThrow(/newer draft was kept/);
+    expect(revs).toEqual(["rev-token-home"]);
+    expect((await readPending(database, held!.id))?.status).toBe("pending");
+  });
+
+  it("refuses to discard a hosted draft when the view did not return a revision token", async () => {
+    const { database } = world();
+    const { fake } = gateway({ "pages/home": page });
+    const held = await holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", "A change.", fake);
+    const noToken = gateway({ "pages/home": { ...page, rev: null } });
+
+    await expect(withdrawPending(database, site, held!.id, noToken.fake)).rejects.toThrow(/revision token/i);
+    expect(noToken.discarded).toEqual([]);
+    expect((await readPending(database, held!.id))?.status).toBe("pending");
+  });
 });
 
 describe("what a held draft would change", () => {
@@ -144,6 +174,7 @@ describe("what a held draft would change", () => {
       draft: { hero: { label: "Open", link: "https://example.com/b", when: "2026-12-02", body: "We sell villas by the sea." } },
       liveRevision: "r1",
       draftRevision: "r2",
+      rev: "rev-token",
       title: "Home",
     });
     expect(swaps).toEqual([{ find: "We sell homes by the sea.", replace: "We sell villas by the sea.", all: true }]);
@@ -156,6 +187,7 @@ describe("what a held draft would change", () => {
       draft: { one: "Call us today", two: "Write to us today" },
       liveRevision: "r1",
       draftRevision: "r2",
+      rev: "rev-token",
       title: "Home",
     });
     expect(swaps).toEqual([]);

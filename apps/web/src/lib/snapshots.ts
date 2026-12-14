@@ -11,6 +11,7 @@ import type { D1Database } from "./d1";
 import { all, first } from "./db";
 import { requireSetting } from "./env";
 import { siteMcpToken, type SiteRow } from "./sites";
+import { PublishVerificationError, contentApiPath, contentPathSegment } from "./site-publish";
 
 type Bucket = {
   put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
@@ -132,7 +133,7 @@ async function listCollection(
     return await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
       site.id,
       key,
-      `/_emdash/api/content/${collection}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      `/_emdash/api/content/${contentPathSegment(collection, "collection")}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
     );
   } catch (error) {
     if (error instanceof SiteApiError && error.status === 404) return { items: [], nextCursor: undefined };
@@ -166,7 +167,7 @@ export async function readLive(
   const [entries, menus, settings] = await Promise.all([
     Promise.all(
       listed.flat().map(async ({ collection, id }): Promise<SnapshotEntry> => {
-        const { item } = await siteApi<{ item: Item }>(site.id, key, `/_emdash/api/content/${collection}/${id}`);
+        const { item } = await siteApi<{ item: Item }>(site.id, key, contentApiPath(collection, id));
         const data = liveOf(item);
         if (item.status === "published" && !data) throw new Error(`Could not read the live version of ${collection}/${item.slug ?? item.id}`);
         return {
@@ -276,20 +277,42 @@ export async function restoreSnapshot(database: D1Database, site: SiteRow, snaps
   // Entries, menus and settings are independent: each that differs is written, all at once.
   const entryWrites = now.entries.map(async (entry) => {
     const then = wanted.get(`${entry.collection}:${entry.id}`);
-    const path = `/_emdash/api/content/${entry.collection}/${entry.id}`;
+    const path = contentApiPath(entry.collection, entry.id);
     if (then?.status === "published") {
       if (!then.data) {
         // An old snapshot without this entry's content: leave it as it is, and say so.
-        skipped.push(then.slug ?? then.id);
+        skipped.push(then.slug ?? entry.id);
         return;
       }
       if (entry.status === "published" && JSON.stringify(then.data) === JSON.stringify(entry.data)) return;
       const current = await siteApi<{ _rev?: string }>(site.id, key, path);
-      await siteApi(site.id, key, path, { method: "PUT", body: JSON.stringify({ data: then.data, _rev: current._rev }) });
-      await siteApi(site.id, key, `${path}/publish`, { method: "POST", body: "{}" });
+      if (typeof current?._rev !== "string" || current._rev.trim().length === 0) {
+        throw new Error("The site did not return a revision token for this entry, so it was not restored.");
+      }
+      const updated = await siteApi<{ item?: Item; _rev?: string }>(site.id, key, path, {
+        method: "PUT",
+        body: JSON.stringify({ data: then.data, _rev: current._rev }),
+      });
+      if (typeof updated?._rev !== "string" || updated._rev.trim().length === 0) {
+        throw new Error("The site did not return a revision token after saving this entry, so it was not published.");
+      }
+      const published = await siteApi<{ item?: Item; _rev?: string }>(site.id, key, `${path}/publish`, {
+        method: "POST",
+        body: JSON.stringify({ _rev: updated._rev }),
+      });
+      const expectedDraft = updated.item?.draftRevisionId ?? null;
+      if (expectedDraft && published?.item && published.item.liveRevisionId !== expectedDraft) {
+        throw new PublishVerificationError(
+          `The restored entry was not published at the restored draft revision (live is ${published.item.liveRevisionId ?? "missing"}).`,
+        );
+      }
     } else if (entry.status === "published") {
       // Explicitly not live in the saved version, or created after it: take it offline.
-      await siteApi(site.id, key, `${path}/unpublish`, { method: "POST", body: "{}" });
+      const current = await siteApi<{ _rev?: string }>(site.id, key, path);
+      if (typeof current?._rev !== "string" || current._rev.trim().length === 0) {
+        throw new Error("The site did not return a revision token for this entry, so it was not taken offline.");
+      }
+      await siteApi(site.id, key, `${path}/unpublish`, { method: "POST", body: JSON.stringify({ _rev: current._rev }) });
     }
   });
   const nowMenus = new Map(now.menus.map((menu) => [`${menu.name}:${menu.locale ?? ""}`, JSON.stringify(menu.items)]));

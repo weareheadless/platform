@@ -15,7 +15,17 @@ import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { connectorFor, type HeldCall } from "./site-connector";
 import { wixConnection, wixGet } from "./connectors/wix-headless";
-import { discardDraft, publishEntry, readEntryView } from "./site-publish";
+import {
+  DISCARD_CONFLICT_MESSAGE,
+  MISSING_REVISION_MESSAGE,
+  PublishConflictError,
+  SITE_CHANGED_MESSAGE,
+  discardDraft,
+  isPublishConflict,
+  publishEntry,
+  readEntryView,
+  type PublishExpectation,
+} from "./site-publish";
 import type { PreviewPatch } from "./code-preview";
 import { reviewMatchesChange } from "./review-match";
 import type { SiteRow } from "./sites";
@@ -163,19 +173,39 @@ export type DraftView = {
   draft: Record<string, unknown> | null;
   liveRevision: string | null;
   draftRevision: string | null;
+  /** The row's optimistic concurrency token, sent back on a conditional write. */
+  rev: string | null;
   title: string | null;
 };
 
 export type DraftGateway = {
   view(database: D1Database, site: SiteRow, collection: string, id: string): Promise<DraftView>;
-  publish(database: D1Database, site: SiteRow, collection: string, id: string, title: string, author: string): Promise<unknown>;
-  discard(database: D1Database, site: SiteRow, collection: string, id: string, title: string, author: string): Promise<unknown>;
+  publish(
+    database: D1Database,
+    site: SiteRow,
+    collection: string,
+    id: string,
+    title: string,
+    author: string,
+    expected: PublishExpectation,
+  ): Promise<unknown>;
+  discard(
+    database: D1Database,
+    site: SiteRow,
+    collection: string,
+    id: string,
+    title: string,
+    author: string,
+    expected: { rev: string },
+  ): Promise<unknown>;
 };
 
 export const defaultDraftGateway: DraftGateway = {
   view: (_database, site, collection, id) => readEntryView(site, collection, id),
-  publish: (database, site, collection, id, title, author) => publishEntry(database, site, collection, id, title, author),
-  discard: (database, site, collection, id, title, author) => discardDraft(database, site, collection, id, title, author),
+  publish: (database, site, collection, id, title, author, expected) =>
+    publishEntry(database, site, collection, id, title, author, expected),
+  discard: (database, site, collection, id, title, author, expected) =>
+    discardDraft(database, site, collection, id, title, author, expected),
 };
 
 // --- Menus ---------------------------------------------------------------------------------
@@ -455,16 +485,26 @@ export async function applyDrafts(
         );
       }
       if (call.tool === "publish_draft") {
-        const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
+        const collection = String(call.args.collection ?? "");
+        const id = String(call.args.id ?? "");
+        if (!nonBlank(call.args.collection) || !nonBlank(call.args.id)) {
+          throw new Error(
+            "This change does not say which entry it would publish, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
+          );
+        }
+        const view = await gateway.view(database, site, collection, id);
         if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
           await setStatus(database, change.id, "stale");
-          throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+          throw new Error(SITE_CHANGED_MESSAGE);
+        }
+        if (!view.rev) {
+          throw new Error(MISSING_REVISION_MESSAGE);
         }
       } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
         const current = await menus.read(database, site, String(call.args.name), call.args.locale);
         if (JSON.stringify(menuStateForWrite(call.tool, current)) !== JSON.stringify(expect)) {
           await setStatus(database, change.id, "stale");
-          throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+          throw new Error(SITE_CHANGED_MESSAGE);
         }
       } else {
         throw new Error("This change cannot be applied to a site we host");
@@ -474,17 +514,57 @@ export async function applyDrafts(
     for (let index = 0; index < change.calls.length; index += 1) {
       if (completed.has(index)) continue;
       const call = change.calls[index]!;
-      await hooks?.intent?.(index, call);
       if (call.tool === "publish_draft") {
+        const collection = String(call.args.collection ?? "");
+        const id = String(call.args.id ?? "");
+        if (!nonBlank(call.args.collection) || !nonBlank(call.args.id)) {
+          const detail =
+            "This change does not say which entry it would publish, so it cannot be checked against the site. Nothing was applied; ask for the change again.";
+          await hooks?.result?.(index, call, "failed", detail);
+          throw new PendingApplyError(detail, { uncertainWrites: false });
+        }
+        const expect = call.expect as { live_revision?: string | null; draft_revision?: string };
+        let view: DraftView;
+        try {
+          /* Re-read immediately before the write: the earlier preflight view may be stale, and
+             its token must be the one the conditional publish fences on. */
+          view = await gateway.view(database, site, collection, id);
+        } catch (error) {
+          const detail = errorMessage(error);
+          await hooks?.result?.(index, call, "failed", detail);
+          throw new PendingApplyError(detail, { uncertainWrites: false });
+        }
+        if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
+          await setStatus(database, change.id, "stale");
+          await hooks?.result?.(index, call, "failed", SITE_CHANGED_MESSAGE);
+          throw new PendingApplyError(SITE_CHANGED_MESSAGE, { uncertainWrites: false });
+        }
+        if (!view.rev) {
+          await hooks?.result?.(index, call, "failed", MISSING_REVISION_MESSAGE);
+          throw new PendingApplyError(MISSING_REVISION_MESSAGE, { uncertainWrites: false });
+        }
+        await hooks?.intent?.(index, call);
         mayHaveWritten = true;
         try {
-          await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+          await gateway.publish(database, site, collection, id, String(call.args.title ?? ""), author, {
+            rev: view.rev,
+            liveRevision: expect.live_revision ?? null,
+            draftRevision: expect.draft_revision!,
+          });
           await hooks?.result?.(index, call, "succeeded");
         } catch (error) {
+          if (isPublishConflict(error)) {
+            /* A stale `_rev` is refused by the CMS before writing: the pending change is stale and
+               this call failed cleanly, not with an unknown outcome. */
+            await setStatus(database, change.id, "stale");
+            await hooks?.result?.(index, call, "failed", SITE_CHANGED_MESSAGE);
+            throw new PendingApplyError(SITE_CHANGED_MESSAGE, { uncertainWrites: false });
+          }
           await hooks?.result?.(index, call, "uncertain", errorMessage(error));
           throw new PendingApplyError(errorMessage(error), { uncertainWrites: true });
         }
       } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+        await hooks?.intent?.(index, call);
         mayHaveWritten = true;
         try {
           await menus.apply(database, site, call.tool, call.args);
@@ -521,11 +601,23 @@ export async function discardDrafts(
     const title = String(call.args.title ?? "");
     const collection = String(call.args.collection);
     const id = String(call.args.id);
+    let view: DraftView;
     try {
-      const view = await gateway.view(database, site, collection, id);
-      if (!expect || view.draftRevision !== expect.draft_revision || view.draftRevision === view.liveRevision) continue;
-      await gateway.discard(database, site, collection, id, title, author);
+      view = await gateway.view(database, site, collection, id);
     } catch (error) {
+      console.warn(`[pending] ${site.id} could not discard the draft of ${collection}/${id}`, error);
+      continue;
+    }
+    if (!expect || view.draftRevision !== expect.draft_revision || view.draftRevision === view.liveRevision) continue;
+    if (!view.rev) {
+      throw new Error(
+        "This change cannot be checked against the site because it did not return the revision token needed to discard the draft. The draft was kept; ask for the change again.",
+      );
+    }
+    try {
+      await gateway.discard(database, site, collection, id, title, author, { rev: view.rev });
+    } catch (error) {
+      if (isPublishConflict(error)) throw new PublishConflictError(DISCARD_CONFLICT_MESSAGE);
       console.warn(`[pending] ${site.id} could not discard the draft of ${collection}/${id}`, error);
     }
   }

@@ -67,6 +67,7 @@ vi.mock("@/lib/site-pending", async (importOriginal) => {
       draft: { title: state.nextPage },
       liveRevision: state.liveRevision,
       draftRevision: "draft-1",
+      rev: "rev-token-page",
       title: "Spring offers",
     }),
     publish: async () => {
@@ -141,6 +142,7 @@ beforeEach(async () => {
         return new Response(
           JSON.stringify({
             item: { id: "pg_home", slug: "home", status: "published", published_at: "2026-03-01T00:00:00Z", data: { title: state.page } },
+            _rev: "rev-token-page",
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );

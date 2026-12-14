@@ -46,6 +46,7 @@ const newPage: DraftView = {
   draft: { title: "Spring offers", content: [{ heading: "Book by March" }] },
   liveRevision: null,
   draftRevision: "rev-1",
+  rev: "rev-token-spring",
   title: "Spring offers",
 };
 

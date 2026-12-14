@@ -23,7 +23,7 @@ import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
-import { publishEntry } from "./site-publish";
+import { publishEntry, readEntryView } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readRevisionSnapshot, readSiteAgent, requestWixPreview, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
@@ -1396,7 +1396,18 @@ async function goLive(database: D1Database, site: SiteRow, jwk: SigningJwk, turn
     await withTimeout(
       (async () => {
         const card = await cardFor(site.id, jwk, entry.collection, entry.id);
-        await publishEntry(database, site, entry.collection, entry.id, card.title, author);
+        const view = await readEntryView(site, entry.collection, entry.id);
+        if (!view.draftRevision || view.draftRevision === view.liveRevision) return;
+        if (!view.rev) {
+          throw new Error(
+            "The site did not return the revision token needed to publish this entry, so it was left unpublished. Ask for the change again.",
+          );
+        }
+        await publishEntry(database, site, entry.collection, entry.id, card.title, author, {
+          rev: view.rev,
+          liveRevision: view.liveRevision,
+          draftRevision: view.draftRevision,
+        });
       })(),
       SITE_CALL_MS,
       `publishing ${key}`,

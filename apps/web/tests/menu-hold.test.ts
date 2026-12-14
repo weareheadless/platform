@@ -27,6 +27,7 @@ const pageView: EntryView = {
   draft: { title: "Homes by the sea", content: [{ heading: "Find your place" }] },
   liveRevision: "rev-1",
   draftRevision: "rev-2",
+  rev: "rev-token-home",
   title: "Home",
 };
 

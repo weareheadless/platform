@@ -578,6 +578,7 @@ async function recordContentFailure(
   const callSteps = calls.map((_, index) => steps.find((step) => step.name === contentStep(index)) ?? null);
   const anySucceeded = callSteps.some((step) => step?.status === "succeeded");
   const anyIntent = callSteps.some((step) => step !== null);
+  const anyWriteUncertain = callSteps.some((step) => step?.status === "uncertain" || step?.status === "running");
   if (anyIntent) {
     await upsertStep(database, operationId, runToken, "content:preflight", {
       status: "succeeded",
@@ -618,7 +619,9 @@ async function recordContentFailure(
       updatedAt: nowIso(),
     });
   }
-  const clean = !anySucceeded && !anyIntent;
+  /* An explicit stale/conflict refusal before a write is recorded as a failed call step, not an
+     uncertain one, so a batch whose first call never wrote is clean even though intent was logged. */
+  const clean = !anySucceeded && !anyWriteUncertain;
   return {
     status: "failed",
     error: anySucceeded ? `The apply may have partly reached the site: ${detail}` : detail,
