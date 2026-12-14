@@ -202,22 +202,25 @@ async function held(database: import("@/lib/d1").D1Database) {
   return { site, change };
 }
 
-/** A frozen review for a held change, ready for approval. */
+/** A frozen review for a held change, ready for approval, storing its exact calls and bases. */
 async function freezeFor(changeId: string, site?: import("@/lib/sites").SiteRow) {
   const { freezeReview } = await import("@/lib/site-reviews");
   const { readSiteById } = await import("@/lib/sites");
+  const { readPending } = await import("@/lib/site-pending");
+  const change = await readPending(state.database, changeId);
   return freezeReview(state.database, site ?? (await readSiteById(state.database, "site-a"))!, {
     message: "Extend the spring offer.",
     changeId,
     identity: IDENTITY,
     author: "webmaster",
+    calls: change?.calls ?? [],
   });
 }
 
 /** The approval always ends in a redirect out of the editor; that is how it reports success. */
-async function approve(changeId: string) {
+async function approve(changeId: string, reviewId?: string | null) {
   const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-  return approvePendingAction("tenant-a", "site-a", changeId).catch((error: unknown) => {
+  return approvePendingAction("tenant-a", "site-a", changeId, reviewId).catch((error: unknown) => {
     if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
     throw error;
   });
@@ -233,7 +236,7 @@ describe("approving a held content change with a frozen review", () => {
     const beforeText = review.content_text;
     const beforeDigest = review.content_digest;
 
-    await approve(change.id);
+    await approve(change.id, review.id);
 
     expect(state.publishCalls).toBe(1);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "applied" });
@@ -257,13 +260,13 @@ describe("approving a held content change with a frozen review", () => {
     const { site, change } = await held(state.database);
     const review = await freezeFor(change.id, site);
 
-    await approve(change.id);
+    await approve(change.id, review.id);
     expect(state.publishCalls).toBe(1);
 
     // The tab presses again: the pending row is still open in this scenario (as if two presses raced
     // and the review had already been settled by the first).
     state.sqlite!.prepare("UPDATE pending_changes SET status = 'pending' WHERE id = ?").run(change.id);
-    await approve(change.id);
+    await approve(change.id, review.id);
 
     expect(state.publishCalls).toBe(1);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
@@ -273,7 +276,7 @@ describe("approving a held content change with a frozen review", () => {
     // The same is true while another press has claimed it.
     state.sqlite!.prepare("UPDATE pending_changes SET status = 'pending' WHERE id = ?").run(change.id);
     state.sqlite!.prepare("UPDATE site_reviews SET status = 'publishing', finished_at = NULL WHERE id = ?").run(review.id);
-    await approve(change.id);
+    await approve(change.id, review.id);
     expect(state.publishCalls).toBe(1);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
   });
@@ -291,7 +294,7 @@ describe("approving a held content change with a frozen review", () => {
     });
     expect(newer.id).not.toBe(review.id);
 
-    await approve(change.id);
+    await approve(change.id, review.id);
 
     expect(state.publishCalls).toBe(0);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
@@ -301,26 +304,29 @@ describe("approving a held content change with a frozen review", () => {
     expect(messages.at(-1)?.body).toContain("already been published or replaced");
   });
 
-  it("returns the review to ready after a failed apply, so a retry can succeed", async () => {
+  it("marks the review failed when apply throws after external writes may have happened, and never replays it", async () => {
     const { site, change } = await held(state.database);
     const review = await freezeFor(change.id, site);
     state.failPublish = "the draft could not be published";
 
-    await approve(change.id);
+    await approve(change.id, review.id);
 
     expect(state.publishCalls).toBe(0);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
     const { readReview } = await import("@/lib/site-reviews");
     const failed = (await readReview(state.database, review.id))!;
-    expect(failed.status).toBe("ready");
-    expect(failed.error).toBeNull();
-    expect(failed.finished_at).toBeNull();
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toContain("may have partly reached the site");
+    expect(failed.error).toContain("the draft could not be published");
+    expect(failed.finished_at).not.toBeNull();
+    const messages = state.sqlite!.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("may already be on your live site");
 
-    // The retry claims it again and succeeds.
+    // Even after the transient failure clears, this failed review cannot be replayed.
     state.failPublish = null;
-    await approve(change.id);
-    expect(state.publishCalls).toBe(1);
-    expect((await readReview(state.database, review.id))!.status).toBe("published");
+    await approve(change.id, review.id);
+    expect(state.publishCalls).toBe(0);
+    expect((await readReview(state.database, review.id))!.status).toBe("failed");
   });
 
   it("settles the review failed when the apply failed on a stale base", async () => {
@@ -328,7 +334,7 @@ describe("approving a held content change with a frozen review", () => {
     const review = await freezeFor(change.id, site);
     state.liveRevision = "live-2";
 
-    await approve(change.id);
+    await approve(change.id, review.id);
 
     expect(state.publishCalls).toBe(0);
     expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "stale" });
@@ -339,7 +345,82 @@ describe("approving a held content change with a frozen review", () => {
     expect(failed.finished_at).not.toBeNull();
   });
 
-  it("still approves a legacy pending change with no review row", async () => {
+  it("refuses a hosted repository pending change with no stored review", async () => {
+    const { change } = await held(state.database);
+
+    await approve(change.id);
+
+    expect(state.publishCalls).toBe(0);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
+    const messages = state.sqlite!.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("This preview has not been prepared");
+  });
+
+  it("binds two stored reviews for one change to their exact ids: the superseded id refuses, the current id applies", async () => {
+    const { site, change } = await held(state.database);
+    const older = await freezeFor(change.id, site);
+    const { freezeReview, readReview } = await import("@/lib/site-reviews");
+    const { readPending } = await import("@/lib/site-pending");
+    const pending = (await readPending(state.database, change.id))!;
+    const newer = await freezeReview(state.database, site, {
+      message: "Extend the spring offer.",
+      changeId: change.id,
+      identity: IDENTITY,
+      author: "webmaster",
+      calls: pending.calls,
+      content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [] } } },
+    });
+    expect(newer.id).not.toBe(older.id);
+    expect((await readReview(state.database, older.id))!.status).toBe("superseded");
+
+    await approve(change.id, older.id);
+    expect(state.publishCalls).toBe(0);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
+
+    await approve(change.id, newer.id);
+    expect(state.publishCalls).toBe(1);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "applied" });
+    expect((await readReview(state.database, newer.id))!.status).toBe("published");
+  });
+
+  it("refuses approval when the pending change's calls or bases no longer match the stored review", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
+    // The pending row moved to another operation/base after the review froze its display.
+    const movedCalls = [
+      {
+        tool: "publish_draft",
+        args: { collection: "pages", id: "pg_home", title: "Spring offers" },
+        swaps: [],
+        expect: { live_revision: "live-2", draft_revision: "draft-2" },
+      },
+    ];
+    state.sqlite!.prepare("UPDATE pending_changes SET calls_json = ? WHERE id = ?").run(JSON.stringify(movedCalls), change.id);
+
+    await approve(change.id, review.id);
+
+    expect(state.publishCalls).toBe(0);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
+    const { readReview } = await import("@/lib/site-reviews");
+    const failed = (await readReview(state.database, review.id))!;
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toContain("no longer matches the preview");
+  });
+
+  it("lets only one of two concurrent presses claim and apply the review", async () => {
+    const { site, change } = await held(state.database);
+    const review = await freezeFor(change.id, site);
+
+    await Promise.all([approve(change.id, review.id), approve(change.id, review.id)]);
+
+    expect(state.publishCalls).toBe(1);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "applied" });
+    const { readReview } = await import("@/lib/site-reviews");
+    expect((await readReview(state.database, review.id))!.status).toBe("published");
+  });
+
+  it("still approves a legacy pending change with no review row on a site with no repository", async () => {
+    state.sqlite!.prepare("UPDATE sites SET code_repo = NULL WHERE id = 'site-a'").run();
     const { change } = await held(state.database);
 
     await approve(change.id);
@@ -356,7 +437,7 @@ describe("discarding a held content change", () => {
     const { site, change } = await held(state.database);
     const review = await freezeFor(change.id, site);
     const { discardPendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    await discardPendingAction("tenant-a", "site-a", change.id).catch((error: unknown) => {
+    await discardPendingAction("tenant-a", "site-a", change.id, review.id).catch((error: unknown) => {
       if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
       throw error;
     });
@@ -368,10 +449,41 @@ describe("discarding a held content change", () => {
     const second = await held(state.database);
     const published = await freezeFor(second.change.id, site);
     state.sqlite!.prepare("UPDATE site_reviews SET status = 'published' WHERE id = ?").run(published.id);
-    await discardPendingAction("tenant-a", "site-a", second.change.id).catch((error: unknown) => {
+    await discardPendingAction("tenant-a", "site-a", second.change.id, published.id).catch((error: unknown) => {
       if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
       throw error;
     });
     expect((await readReview(state.database, published.id))!.status).toBe("published");
+  });
+
+  it("discards the exact review named, refusing a stale superseded id and leaving a newer review alone", async () => {
+    const { site, change } = await held(state.database);
+    const older = await freezeFor(change.id, site);
+    const { freezeReview, readReview } = await import("@/lib/site-reviews");
+    const { readPending } = await import("@/lib/site-pending");
+    const pending = (await readPending(state.database, change.id))!;
+    const newer = await freezeReview(state.database, site, {
+      message: "Extend the spring offer.",
+      changeId: change.id,
+      identity: IDENTITY,
+      author: "webmaster",
+      calls: pending.calls,
+      content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [] } } },
+    });
+    const { discardPendingAction } = await import("@/app/c/[customerId]/preview/actions");
+    const discard = (id: string) =>
+      discardPendingAction("tenant-a", "site-a", change.id, id).catch((error: unknown) => {
+        if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
+        throw error;
+      });
+
+    await discard(older.id);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
+    expect((await readReview(state.database, newer.id))!.status).toBe("ready");
+
+    await discard(newer.id);
+    expect(state.sqlite!.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "withdrawn" });
+    expect((await readReview(state.database, newer.id))!.status).toBe("superseded");
+    expect((await readReview(state.database, older.id))!.status).toBe("superseded");
   });
 });

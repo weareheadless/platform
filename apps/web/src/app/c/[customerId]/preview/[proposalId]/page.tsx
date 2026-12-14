@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { encodeRoute } from "@/lib/preview-route";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
-import { reviewForProposal } from "@/lib/site-reviews";
+import { linkedReview, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
@@ -31,26 +31,38 @@ export default async function PreviewPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; proposalId: string }>;
-  searchParams: Promise<{ path?: string; refused?: string }>;
+  searchParams: Promise<{ path?: string; refused?: string; r?: string }>;
 }) {
   const { customerId, proposalId } = await params;
   await requireAccess(customerId);
   if (customerId === "all") notFound();
 
   const database = await db();
-  const change = await readChange(database, proposalId);
+  let change = await readChange(database, proposalId);
   if (!change || change.customerId !== customerId) notFound();
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) notFound();
 
-  /* The stored review for this change, when one was frozen. A review a newer freeze replaced is
-     shown as replaced: no stale preview (the frame rejects it with 409) and no press. */
-  const storedReview = change.revision?.identity
-    ? await reviewForProposal(database, site.id, change.id, change.revision.identity)
-    : await reviewForProposal(database, site.id, change.id);
+  const { path: askedPath, refused, r: askedReviewId } = await searchParams;
+  const wantedReviewId = typeof askedReviewId === "string" && askedReviewId.trim() ? askedReviewId.trim() : null;
+  /* A request that names a review loads that exact row and verifies it belongs to this customer,
+     site, change and source identity. Wrong/mismatched ids are not found before any workspace or
+     live read. A legacy change with no stored review keeps the sketch path without one. */
+  let storedReview: SiteReview | null = null;
+  if (wantedReviewId) {
+    storedReview = await linkedReview(database, wantedReviewId, {
+      siteId: site.id,
+      customerId,
+      ...(change.kind === "code"
+        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
+        : { changeId: change.id }),
+    });
+    if (!storedReview) notFound();
+    change = (await readChange(database, proposalId, storedReview)) ?? change;
+  }
   const superseded = storedReview?.status === "superseded";
-
-  const { path: askedPath, refused } = await searchParams;
+  const previewProblem = change.previewProblem;
+  const approvalProblem = change.approvalProblem;
   /* The frame's `path` carries an encoded path (lib/preview-route.ts): `/about%2Fteam` is one
      segment, `/about/team` is two. This page is handed the value already read out of the query, so
      it puts it back in the same form rather than encoding a decoded path a second time. */
@@ -71,7 +83,7 @@ export default async function PreviewPage({
   } catch {
     // Rendered outside a request (a test): the deployed host is the answer anyway.
   }
-  if (change.preview && !superseded) {
+  if (change.preview && !superseded && !previewProblem) {
     try {
       const live = await fetch(new URL(path, site.url), {
         headers: { "user-agent": "WeAreHeadless/preview" },
@@ -79,7 +91,7 @@ export default async function PreviewPage({
         cache: "no-store",
       });
       if (live.ok) {
-        const patched = patchPage(await live.text(), change.preview, site.url, assetPrefix(origin, customerId, proposalId));
+        const patched = patchPage(await live.text(), change.preview, site.url, assetPrefix(origin, customerId, proposalId), storedReview?.id ?? null);
         undrawable = !drawable(change.preview, patched.applied);
         sketch = undrawable ? null : patched.html;
         misses = patched.misses;
@@ -113,13 +125,20 @@ export default async function PreviewPage({
      is carried in the frame's URL so the same source rendering different content is a different
      URL — a content-only change must not be answered from a cache with the previous review's bytes.
      No stored review means no digest, never a workspace capture. */
-  const contentDigest = revision?.identity && !superseded ? (storedReview?.content_digest ?? null) : null;
+  const contentDigest = revision?.identity && !superseded && !previewProblem ? (storedReview?.content_digest ?? null) : null;
+  const frameReviewId = storedReview && storedReview.status !== "superseded" && storedReview.status !== "failed" ? storedReview.id : null;
   const revisionUrl =
-    revision?.identity && !superseded
+    revision?.identity && !superseded && !previewProblem
       ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
-          await frameToken(customerId, change.id),
-        )}${contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""}&path=${encodeRoute(path)}`
+          await frameToken(customerId, change.id, frameReviewId),
+        )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
+          contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
+        }&path=${encodeRoute(path)}`
       : null;
+  const selfPath = storedReview && !superseded && storedReview.status !== "failed"
+    ? `/c/${customerId}/preview/${change.id}?r=${encodeURIComponent(storedReview.id)}`
+    : `/c/${customerId}/preview/${change.id}`;
+  const boundReviewId = storedReview?.id ?? null;
   const revisionNote = stateNote(revision);
   /* The revision in the words a person says: the identity is sixteen hex characters, and the
      button has to name the build it publishes without spelling all of them. */
@@ -167,6 +186,10 @@ export default async function PreviewPage({
           This review has been replaced by a newer change. Reload the workspace to see what is waiting now.{" "}
           <a href={`/c/${customerId}/site/${site.id}/edit`}>See the current change</a>
         </p>
+      ) : previewProblem ? (
+        <p className="pv-miss" role="status">
+          {previewProblem}
+        </p>
       ) : revisionUrl ? (
         <div className="pv-frame">
           <div className="pv-bar">
@@ -212,6 +235,11 @@ export default async function PreviewPage({
         </p>
       )}
 
+      {approvalProblem && !superseded && !previewProblem ? (
+        <p className="pv-miss" role="status">
+          {approvalProblem}
+        </p>
+      ) : null}
       {refused ? <p className="pv-miss">{refused}</p> : null}
 
       <details className="pv-diff" open>
@@ -232,16 +260,24 @@ export default async function PreviewPage({
         ))}
       </details>
 
-      {superseded ? null : (
+      {superseded ? null : previewProblem ? (
+        <footer className="pv-actions">
+          <a className="btn" href={`/c/${customerId}/site/${site.id}/edit`}>
+            Back to the site
+          </a>
+        </footer>
+      ) : (
       <footer className="pv-actions">
         {pending && open ? (
           <>
-            <form action={approvePendingAction.bind(null, customerId, site.id, change.id)}>
-              <button className="btn" type="submit">
-                Approve and put it live
-              </button>
-            </form>
-            <form action={discardPendingAction.bind(null, customerId, site.id, change.id)}>
+            {approvalProblem ? null : (
+              <form action={approvePendingAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
+                <button className="btn" type="submit">
+                  Approve and put it live
+                </button>
+              </form>
+            )}
+            <form action={discardPendingAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
               <button className="pv-ghost" type="submit">
                 Discard
               </button>
@@ -268,17 +304,17 @@ export default async function PreviewPage({
                 ) : null}
               </>
             ) : released ? (
-              <a className="btn" href={`/c/${customerId}/preview/${change.id}`}>
+              <a className="btn" href={selfPath}>
                 Check again
               </a>
             ) : change.staged ? (
-              <form action={releaseProposalAction.bind(null, customerId, site.id, change.id)}>
+              <form action={releaseProposalAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
                 <button className="btn" type="submit">
                   Publish this revision{revisionShort ? ` ${revisionShort}` : ""}
                 </button>
               </form>
             ) : revision?.baseCommit ? (
-              <form action={stageRevisionAction.bind(null, customerId, site.id, change.id)}>
+              <form action={stageRevisionAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
                 <button className="btn" type="submit">
                   Stage this revision{revisionShort ? ` ${revisionShort}` : ""}
                 </button>

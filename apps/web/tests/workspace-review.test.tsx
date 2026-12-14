@@ -58,6 +58,9 @@ function world() {
       .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES (?, 'tenant-a', ?, 'ready', 'wix')")
       .run(id, url);
   }
+  sqlite
+    .prepare("INSERT INTO sites (id, customer_id, url, status, provider, code_repo) VALUES ('site-h', 'tenant-a', 'https://h.example.com', 'ready', 'emdash', 'owner/site')")
+    .run();
   state.database = database;
   state.sqlite = sqlite;
   return { database, sqlite };
@@ -233,6 +236,63 @@ describe("the workspace's one review", () => {
     expect(html).not.toContain(">Approve<");
     expect(html).not.toContain("Stage ");
     expect(html).not.toContain("Publish ");
+  });
+
+  it("refuses approval for a hosted repository pending change with no stored review", async () => {
+    const { database } = world();
+    const held = await pending(database, "site-h", "2026-12-01T10:00:00Z");
+
+    const html = await render("site-h");
+
+    expect(html).not.toContain(">Approve<");
+    expect(html).not.toContain(`/preview/${held.id}/frame`);
+    expect(html).toContain("cannot be shown or approved");
+  });
+
+  it("refuses approval for a hosted repository pending change whose review failed", async () => {
+    const { database } = world();
+    const held = await pending(database, "site-h", "2026-12-01T10:00:00Z");
+    const { readSiteById } = await import("@/lib/sites");
+    const { recordFailedReview } = await import("@/lib/site-reviews");
+    const site = (await readSiteById(database, "site-h"))!;
+    await recordFailedReview(database, site, {
+      message: held.message,
+      changeId: held.id,
+      calls: held.calls,
+      author: "webmaster",
+      error: "The draft could not be read",
+    });
+
+    const html = await render("site-h");
+
+    expect(html).not.toContain(">Approve<");
+    expect(html).not.toContain(`/preview/${held.id}/frame`);
+    expect(html).toContain("could not be prepared");
+    expect(html).toContain("cannot be approved");
+  });
+
+  it("hides approval when the pending change's calls no longer match its stored review", async () => {
+    const { database, sqlite } = world();
+    const held = await pending(database, "site-h", "2026-12-01T10:00:00Z");
+    const { readSiteById } = await import("@/lib/sites");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const site = (await readSiteById(database, "site-h"))!;
+    await freezeReview(database, site, {
+      message: held.message,
+      changeId: held.id,
+      identity: "rev-held1234567890",
+      author: "owner",
+      calls: held.calls,
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    sqlite
+      .prepare("UPDATE pending_changes SET calls_json = ? WHERE id = ?")
+      .run(JSON.stringify([{ tool: "publish_draft", args: { collection: "pages", id: "other" }, swaps: [], expect: { live_revision: "x", draft_revision: "y" } }]), held.id);
+
+    const html = await render("site-h");
+
+    expect(html).not.toContain(">Approve<");
+    expect(html).toContain("no longer matches the preview");
   });
 
   it("carries the frozen content digest for a held content change too", async () => {

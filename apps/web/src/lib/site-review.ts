@@ -48,9 +48,9 @@ export type SiteReview =
  * change with no revision to commit, because there is nothing a press could publish.
  */
 export type ReviewPress =
-  | { kind: "publish"; id: string; short: string }
-  | { kind: "stage"; id: string; short: string }
-  | { kind: "approve"; id: string };
+  | { kind: "publish"; id: string; short: string; reviewId: string | null }
+  | { kind: "stage"; id: string; short: string; reviewId: string | null }
+  | { kind: "approve"; id: string; reviewId: string | null };
 
 /** The review the site is holding right now: the newest change, whichever table it lives in. */
 export async function latestReview(database: D1Database, siteId: string): Promise<SiteReview | null> {
@@ -85,16 +85,18 @@ export async function latestReview(database: D1Database, siteId: string): Promis
   return reviews[0] ?? null;
 }
 
-/** What the one press does for this review. */
-export function reviewPress(review: SiteReview | null): ReviewPress | null {
+/** What the one press does for this review, bound to the exact stored review when one exists. */
+export function reviewPress(review: SiteReview | null, reviewId: string | null = null): ReviewPress | null {
   if (!review) return null;
   if (review.kind === "pending") {
-    return review.change.status === "pending" ? { kind: "approve", id: review.id } : null;
+    return review.change.status === "pending" ? { kind: "approve", id: review.id, reviewId } : null;
   }
   const identity = review.proposal.revision?.identity;
   if (review.proposal.status !== "proposed" || !identity) return null;
   const short = identity.replace(/^rev-/, "").slice(0, 8);
-  return releaseBranch(review.proposal) ? { kind: "publish", id: review.id, short } : { kind: "stage", id: review.id, short };
+  return releaseBranch(review.proposal)
+    ? { kind: "publish", id: review.id, short, reviewId }
+    : { kind: "stage", id: review.id, short, reviewId };
 }
 
 /**

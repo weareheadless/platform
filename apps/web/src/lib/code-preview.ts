@@ -79,6 +79,8 @@ export function patchPage(
   base: string,
   /** Where this change's assets are proxied (lib/preview-assets.ts); omitted, the page's own. */
   proxy?: string,
+  /** The exact stored review this sketch belongs to, carried on proxied asset URLs. */
+  reviewId?: string | null,
 ): { html: string; misses: string[]; applied: number } {
   const misses: string[] = [];
   let applied = 0;
@@ -102,7 +104,7 @@ export function patchPage(
   if (patch.css) page = page.replace(/<\/head>/i, `<style>${patch.css}</style></head>`);
   // Fonts and stylesheets go through our own origin, which answers with CORS: an opaque origin
   // (the sandbox) is refused a font by her host otherwise, and the header fell back to another face.
-  if (proxy) page = rewriteUrls(page, proxy);
+  if (proxy) page = rewriteUrls(page, proxy, reviewId);
   return { html: page, misses, applied };
 }
 

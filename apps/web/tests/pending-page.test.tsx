@@ -27,7 +27,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render(create: (database: import("@/lib/d1").D1Database, site: unknown) => Promise<string>) {
+async function render(
+  create: (database: import("@/lib/d1").D1Database, site: unknown) => Promise<string | { id: string; reviewId?: string }>,
+) {
   const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
@@ -36,11 +38,13 @@ async function render(create: (database: import("@/lib/d1").D1Database, site: un
     .run();
   state.database = database;
   const site = { id: "site-a", customer_id: "tenant-a", url: "https://www.example.com", provider: "wix" };
-  const changeId = await create(database, site);
+  const created = await create(database, site);
+  const changeId = typeof created === "string" ? created : created.id;
+  const reviewId = typeof created === "string" ? undefined : created.reviewId;
   const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
   const element = await PreviewPage({
     params: Promise.resolve({ customerId: "tenant-a", proposalId: changeId }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(reviewId ? { r: reviewId } : {}),
   });
   return renderToStaticMarkup(element);
 }
@@ -100,10 +104,11 @@ describe("a change waiting for the owner", () => {
         identity: "rev-held1234567890",
         baseCommit: "abc123",
         author: "owner",
+        calls: change.calls,
         content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
       });
       digest = review.content_digest!;
-      return change.id;
+      return { id: change.id, reviewId: review.id };
     });
     expect(html).toContain("rev-held1234567890");
     expect(html).toContain(`c=${digest}`);
@@ -131,11 +136,12 @@ describe("a change waiting for the owner", () => {
         ],
         "owner",
       );
-      await freezeReview(database, site as never, {
+      const old = await freezeReview(database, site as never, {
         message: change.message,
         changeId: change.id,
         identity: "rev-old1234567890",
         author: "owner",
+        calls: change.calls,
         content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
       });
       const newer = await createPending(database, site as never, "A newer change", [], "owner");
@@ -146,7 +152,7 @@ describe("a change waiting for the owner", () => {
         author: "owner",
         content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [] } } },
       });
-      return change.id;
+      return { id: change.id, reviewId: old.id };
     });
     expect(html).toContain("This review has been replaced by a newer change.");
     expect(html).toContain("Reload the workspace to see what is waiting now.");

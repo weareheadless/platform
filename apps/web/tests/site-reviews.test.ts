@@ -175,6 +175,27 @@ describe("freezing a review", () => {
     expect((sqlite.prepare("SELECT COUNT(*) AS count FROM site_reviews").get() as { count: number }).count).toBe(1);
   });
 
+  it("never returns or revives a superseded row: a later freeze with the old digest inserts a new current row", async () => {
+    const { freezeReview, readReview } = await import("@/lib/site-reviews");
+    const bodyA = { contract: "content-v1" as const, digest: "", body: { settings: { title: "A" }, menus: {}, entries: {} } };
+    const bodyB = { contract: "content-v1" as const, digest: "", body: { settings: { title: "B" }, menus: {}, entries: {} } };
+    const input = { message: "Held change", changeId: "change-revive", identity: "rev-same", author: "owner" };
+    const first = await freezeReview(database, site, { ...input, content: bodyA });
+    const second = await freezeReview(database, site, { ...input, content: bodyB });
+    expect((await readReview(database, first.id))!.status).toBe("superseded");
+
+    const revived = await freezeReview(database, site, { ...input, content: bodyA });
+    expect(revived.id).not.toBe(first.id);
+    expect(revived.id).not.toBe(second.id);
+    expect(revived.status).toBe("ready");
+    expect(revived.content_digest).toBe(first.content_digest);
+    // The superseded row stays superseded with its immutable content.
+    const old = (await readReview(database, first.id))!;
+    expect(old.status).toBe("superseded");
+    expect(old.content_digest).toBe(first.content_digest);
+    expect((sqlite.prepare("SELECT COUNT(*) AS count FROM site_reviews").get() as { count: number }).count).toBe(3);
+  });
+
   it("does not rebuild content when a review for the proposal and identity already exists", async () => {
     const { freezeReview } = await import("@/lib/site-reviews");
     const first = await freezeReview(database, site, {
@@ -327,8 +348,8 @@ describe("preview reads never recapture live content", () => {
 
     const { frameToken } = await import("@/lib/preview-frame-token");
     const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/frame/route");
-    const token = await frameToken("tenant-a", proposal.id);
-    const request = new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/frame?k=${token}`);
+    const token = await frameToken("tenant-a", proposal.id, review.id);
+    const request = new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/frame?k=${token}&r=${review.id}`);
     const answer = await GET(request, { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id }) });
 
     expect(answer.status).toBe(200);
@@ -345,7 +366,7 @@ describe("preview reads never recapture live content", () => {
     // The workspace now holds digest A: the next draw makes no write and still builds nothing.
     state.requests = [];
     const again = await GET(
-      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/frame?k=${token}`),
+      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/frame?k=${token}&r=${review.id}`),
       { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id }) },
     );
     expect(again.headers.get("x-preview-content")).toBe(digestA);

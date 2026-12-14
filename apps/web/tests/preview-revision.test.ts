@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   contentDigest: null as string | null,
   /** Every content POST, in order, so a second draw can be shown to make none. */
   writes: [] as { method: string; url: string; body: string | null }[],
+  /** The exact stored review id frozen for each proposal/change, keyed by that id. */
+  reviewIds: {} as Record<string, string>,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -48,6 +50,7 @@ beforeEach(async () => {
   state.reviewContent = "present";
   state.contentDigest = null;
   state.writes = [];
+  state.reviewIds = {};
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     state.calls.push(url);
@@ -148,6 +151,7 @@ async function change(input: Record<string, unknown>) {
         },
       });
       state.contentDigest = review.content_digest;
+      state.reviewIds[created.id] = review.id;
     }
   }
   return created;
@@ -155,11 +159,13 @@ async function change(input: Record<string, unknown>) {
 
 async function frame(proposalId: string, query = ""): Promise<Response> {
   const { frameToken } = await import("@/lib/preview-frame-token");
-  const token = await frameToken("tenant-a", proposalId);
+  const reviewId = state.reviewIds[proposalId] ?? null;
+  const token = await frameToken("tenant-a", proposalId, reviewId);
   const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/frame/route");
-  return GET(new Request(`https://app.test/c/tenant-a/preview/${proposalId}/frame?k=${token}${query}`), {
-    params: Promise.resolve({ customerId: "tenant-a", proposalId }),
-  });
+  return GET(
+    new Request(`https://app.test/c/tenant-a/preview/${proposalId}/frame?k=${token}${reviewId ? `&r=${reviewId}` : ""}${query}`),
+    { params: Promise.resolve({ customerId: "tenant-a", proposalId }) },
+  );
 }
 
 describe("a revision as the dashboard reads it", () => {
@@ -206,13 +212,18 @@ describe("the frame draws the prepared revision", () => {
     expect(html).toContain(`content="${IDENTITY}"`);
     expect(html).toContain("the revision");
     expect(html).not.toContain("the live page");
-    // The revision's files come through this change's asset proxy, on our own origin.
-    expect(html).toContain(`src="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/scripts/city-walk.js"`);
-    expect(html).toContain(`href="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/Header.astro?astro&type=style&lang.css"`);
+    // The revision's files come through this change's asset proxy, on our own origin, carrying
+    // the exact stored review id so the asset proxy binds the same review.
+    const reviewId = state.reviewIds[proposal.id]!;
+    expect(reviewId).toBeTruthy();
+    expect(html).toContain(`src="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/scripts/city-walk.js?r=${reviewId}"`);
+    expect(html).toContain(
+      `href="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/Header.astro?astro&type=style&lang.css&r=${reviewId}"`,
+    );
     /* Both candidates, not just src: a browser given a srcset never asks for src, so a candidate
        left on the site's mount would be fetched from the dashboard's own root and 404. */
     expect(html).toContain(
-      `srcset="https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-128.webp 2x, https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-192.webp 3x"`,
+      `srcset="https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-128.webp?r=${reviewId} 2x, https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-192.webp?r=${reviewId} 3x"`,
     );
     // The live site was never asked for anything.
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
@@ -480,13 +491,15 @@ describe("a held content change with a durable review", () => {
       identity: IDENTITY,
       baseCommit: "abc123",
       author: "owner",
+      calls: held.calls,
       content: {
         contract: "content-v1",
         digest: "",
         body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [{ id: "home", data: { title: "Spring offers" } }] } },
       },
     });
-    const shown = await readChange(state.database, held.id);
+    state.reviewIds[held.id] = review.id;
+    const shown = await readChange(state.database, held.id, review);
     expect(shown?.revision).toEqual({
       identity: IDENTITY,
       state: "prepared",

@@ -87,8 +87,17 @@ function local(url: string): boolean {
  * serves the document and the picture is a broken image in an otherwise perfect preview. Her site
  * carries exactly one such image — the golden lotus in the header.
  */
-export function rewriteUrls(text: string, prefix: string): string {
-  const map = (url: string) => (local(url) ? `${prefix}${url}` : url);
+/** Append the exact review id to a proxied URL, before any fragment and after any query. */
+function withReview(url: string, reviewId?: string | null): string {
+  if (!reviewId) return url;
+  const hashAt = url.indexOf("#");
+  const base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
+  return `${base}${base.includes("?") ? "&" : "?"}r=${encodeURIComponent(reviewId)}${hash}`;
+}
+
+export function rewriteUrls(text: string, prefix: string, reviewId?: string | null): string {
+  const map = (url: string) => (local(url) ? withReview(`${prefix}${url}`, reviewId) : url);
   return text
     .replace(/(\s(?:src|poster)=["'])([^"']+)(["'])/gi, (_m, before: string, url: string, after: string) => `${before}${map(url)}${after}`)
     .replace(/(\ssrcset=["'])([^"']*)(["'])/gi, (_m, before: string, value: string, after: string) => `${before}${srcset(value, map)}${after}`)
@@ -118,10 +127,10 @@ function srcset(value: string, map: (url: string) => string): string {
  * A stylesheet is rewritten on the way through, for its root-absolute `url()`s only: a relative
  * one resolves against the proxy's copy of the same path, which is where it is served anyway.
  */
-export function rewriteStylesheet(css: string, prefix: string): string {
+export function rewriteStylesheet(css: string, prefix: string, reviewId?: string | null): string {
   return css.replace(/url\((["']?)([^)"']+)\1\)/gi, (_m, quote: string, url: string) => {
     const trimmed = url.trim();
-    return local(trimmed) ? `url(${quote}${prefix}${trimmed}${quote})` : `url(${quote}${url}${quote})`;
+    return local(trimmed) ? `url(${quote}${withReview(`${prefix}${trimmed}`, reviewId)}${quote})` : `url(${quote}${url}${quote})`;
   });
 }
 
@@ -133,6 +142,22 @@ export function rewriteStylesheet(css: string, prefix: string): string {
  * path does not exist here, so every occurrence is moved to this proxy — the same file, through
  * the origin the rest of the page is read from.
  */
-export function rewriteModule(code: string, mount: string, prefix: string): string {
-  return mount ? code.split(mount).join(prefix) : code;
+export function rewriteModule(code: string, mount: string, prefix: string, reviewId?: string | null): string {
+  return rewriteMounted(code, mount, prefix, reviewId);
+}
+
+/**
+ * Move every reference under `mount` to `prefix`, optionally carrying the exact review id.
+ *
+ * Used for module source and for the prepared revision's HTML document: a URL that follows the
+ * mount runs until the quote, whitespace, closing parenthesis or srcset comma that ends it, so a
+ * descriptor (`2x`) stays beside its URL and the review query lands before it. The review id is
+ * appended after any query the URL already carries (`?astro&type=style`).
+ */
+export function rewriteMounted(text: string, mount: string, prefix: string, reviewId?: string | null): string {
+  if (!mount) return text;
+  if (!reviewId) return text.split(mount).join(prefix);
+  const escaped = mount.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`${escaped}([^"'\\s),<>]*)`, "g");
+  return text.replace(pattern, (_whole, rest: string) => withReview(`${prefix}${rest}`, reviewId));
 }

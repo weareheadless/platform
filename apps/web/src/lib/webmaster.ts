@@ -33,7 +33,7 @@ import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
-import { freezeReview, restoreReviewContent } from "./site-reviews";
+import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview } from "./site-reviews";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
@@ -929,7 +929,9 @@ async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
 
   const revision = proposal.revision;
   if (revision?.identity) {
-    const shots = await shotsOfFrame(site, proposal.id, revision.identity).catch(() => []);
+    const review = await currentReviewForChange(database, site.id, { proposalId: proposal.id, identity: revision.identity }).catch(() => null);
+    const reviewId = review && review.status !== "superseded" && review.status !== "failed" ? review.id : null;
+    const shots = await shotsOfFrame(site, proposal.id, revision.identity, reviewId).catch(() => []);
     if (shots.length) return shots;
   }
 
@@ -952,12 +954,18 @@ async function shotsForLatestProposal(turn: Turn): Promise<PreviewShot[]> {
  * identity is in the picture's own words, which is what makes a disagreement visible rather than
  * plausible.
  */
-async function shotsOfFrame(site: SiteRow, proposalId: string, identity: string): Promise<PreviewShot[]> {
+async function shotsOfFrame(
+  site: SiteRow,
+  proposalId: string,
+  identity: string,
+  reviewId: string | null = null,
+): Promise<PreviewShot[]> {
   const origin = await appOrigin();
   if (!origin) return [];
-  const token = await frameToken(site.customer_id, proposalId);
-  /* The root page as the frame reads routes: an encoded path, so it is a `/` and not `%2F`. */
-  const url = `${origin}/c/${encodeURIComponent(site.customer_id)}/preview/${encodeURIComponent(proposalId)}/frame?k=${encodeURIComponent(token)}&path=/`;
+  const token = await frameToken(site.customer_id, proposalId, reviewId);
+  /* The root page as the frame reads routes: an encoded path, so it is a `/` and not `%2F`. The
+     exact stored review id travels with the signed capability when one exists. */
+  const url = `${origin}/c/${encodeURIComponent(site.customer_id)}/preview/${encodeURIComponent(proposalId)}/frame?k=${encodeURIComponent(token)}${reviewId ? `&r=${encodeURIComponent(reviewId)}` : ""}&path=/`;
   const shots = await shootPreview(url, null, []);
   return shots.map((shot) => ({
     ...shot,
@@ -1511,24 +1519,28 @@ export async function finishTurn(
         )
       : [];
     // A proposal has no published entry to read: its own row is the card, and it links to the
-    // sketch, which the owner can look at now. Nothing about it is live, so no Undo is offered.
+    // exact stored review when one exists. Nothing about it is live, so no Undo is offered.
     const proposed = (
-      await Promise.all([...turn.proposals].map((id) => readProposal(database, id).catch(() => null)))
-    ).flatMap((row) =>
-      row
-        ? [
-            {
-              collection: "code",
-              id: row.id,
-              title: row.message,
-              previewUrl: `/c/${site.customer_id}/preview/${row.id}`,
-              status: "proposed",
-              href: `/c/${site.customer_id}/preview/${row.id}`,
-              kind: "proposal" as const,
-            },
-          ]
-        : [],
-    );
+      await Promise.all(
+        [...turn.proposals].map(async (id) => {
+          const row = await readProposal(database, id).catch(() => null);
+          if (!row) return null;
+          const review = row.revision?.identity
+            ? await currentReviewForChange(database, site.id, { proposalId: row.id, identity: row.revision.identity }).catch(() => null)
+            : null;
+          const url = `/c/${site.customer_id}/preview/${row.id}${review ? `?r=${encodeURIComponent(review.id)}` : ""}`;
+          return {
+            collection: "code",
+            id: row.id,
+            title: row.message,
+            previewUrl: url,
+            status: "proposed",
+            href: url,
+            kind: "proposal" as const,
+          };
+        }),
+      )
+    ).flatMap((card) => (card ? [card] : []));
     const cards = [...changed, ...proposed];
     // A change is held, not made live: the row is what the preview page reads, and the card is
     // how the owner finds it. Nothing about it is live, so no Undo is offered yet.
@@ -1541,22 +1553,25 @@ export async function finishTurn(
           })
         : null);
     if (pending) {
+      /* A hosted site with a workspace and a repository can render the held change as its own
+         revision, so freeze its proposed content once, tied to this pending change. A site without
+         either keeps the existing sketch path. A failed freeze records a failed review linked to
+         the change and never changes the turn's reply or loses the pending row. */
+      let reviewId: string | null = null;
+      if (site.provider === "emdash" && site.code_repo) {
+        const frozen = await freezeHeldReview(database, site, pending, author);
+        reviewId = frozen?.id ?? null;
+      }
+      const url = `/c/${site.customer_id}/preview/${pending.id}${reviewId ? `?r=${encodeURIComponent(reviewId)}` : ""}`;
       cards.push({
         collection: "content",
         id: pending.id,
         title: pending.message,
-        previewUrl: `/c/${site.customer_id}/preview/${pending.id}`,
+        previewUrl: url,
         status: "awaiting approval",
-        href: `/c/${site.customer_id}/preview/${pending.id}`,
+        href: url,
         kind: "pending" as const,
       });
-      /* A hosted site with a workspace and a repository can render the held change as its own
-         revision, so freeze its proposed content once, tied to this pending change. A site without
-         either keeps the existing sketch path; a failure here is logged only and never changes the
-         turn's reply or loses the pending row. */
-      if (site.provider === "emdash" && site.code_repo) {
-        await freezeHeldReview(database, site, pending, author);
-      }
     }
     // What this turn wrote on a connected site, in order: Undo puts exactly these back. It is
     // kept even when the turn produced no card, because a publish is a change too.
@@ -1940,47 +1955,58 @@ async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity:
  * Freeze a held content change's proposed content into one durable review and push those stored
  * bytes to the workspace that renders it.
  *
- * Best effort by design: the pending change is already recorded before this runs, and a failure
- * here is logged only — it must never lose the change, fail the turn or alter what the owner is
- * told. The source identity comes from the workspace's own prepared working copy (`prepare`); a
- * workspace that reports none gets no review rather than an invented identity. A content-only edit
- * leaves the source revision unchanged, so the same identity is reused and a repeat freeze for
- * the same change and identity returns the existing row. A runtime refusal that a revision is
- * still being prepared is expected and logged quietly; the frame retries the restore later.
+ * The pending change is already recorded before this runs and is never lost, and the turn's reply
+ * is never altered. A failure (build refusal, workspace unavailable, restore refusal) records a
+ * failed review linked to the change with the reason and no ready content, so the owner sees the
+ * preview could not be prepared and cannot approve the change by falling back to a sketch. The
+ * source identity comes from the workspace's own prepared working copy (`prepare`); a repeat
+ * freeze for the same change and identity returns the existing ready row.
  */
 async function freezeHeldReview(
   database: D1Database,
   site: SiteRow,
   pending: { id: string; message: string; calls: HeldCall[] },
   author: string,
-): Promise<void> {
+): Promise<{ id: string; status: string } | null> {
+  let review: Awaited<ReturnType<typeof freezeReview>> | null = null;
+  let identity: string | null = null;
   try {
     const agent = await readSiteAgent(database, site.id);
-    if (!agent) return;
-    const identity = await prepareWorkspace(agent);
-    if (!identity) return;
+    if (!agent) throw new Error("The site's workspace is not available, so the preview could not be prepared.");
+    identity = await prepareWorkspace(agent);
+    if (!identity) throw new Error("The workspace could not prepare a preview of this change.");
     const content = await buildReviewContent(database, site, { calls: pending.calls });
-    const review = await freezeReview(database, site, {
+    review = await freezeReview(database, site, {
       message: pending.message,
       changeId: pending.id,
       identity,
       calls: pending.calls,
-      bases: { calls: pending.calls.map((call) => call.expect ?? null) },
       author,
       content,
     });
-    try {
-      await restoreReviewContent(database, site, review);
-    } catch (error) {
-      const said = error instanceof Error ? error.message.trim() : String(error).trim();
-      if (/not prepared/i.test(said)) {
-        console.info(`[webmaster] ${site.id} review ${review.id}'s content is not frozen yet (still being prepared)`);
-        return;
-      }
-      console.error(`[webmaster] ${site.id} could not restore review ${review.id}'s content`, error);
-    }
+    await restoreReviewContent(database, site, review);
+    return { id: review.id, status: review.status };
   } catch (error) {
+    const said = error instanceof Error ? error.message.trim() : String(error).trim();
     console.error(`[webmaster] ${site.id} could not freeze the held change's review`, error);
+    try {
+      if (review) {
+        await settleReview(database, review.id, "failed", said.slice(0, 300) || "The preview could not be restored.");
+        return { id: review.id, status: "failed" };
+      }
+      const failed = await recordFailedReview(database, site, {
+        message: pending.message,
+        changeId: pending.id,
+        identity,
+        calls: pending.calls,
+        author,
+        error: said || "The preview could not be prepared.",
+      });
+      return { id: failed.id, status: failed.status };
+    } catch (recordError) {
+      console.error(`[webmaster] ${site.id} could not record the failed review of its held change`, recordError);
+      return null;
+    }
   }
 }
 

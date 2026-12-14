@@ -2,6 +2,7 @@ import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
 import { assetPrefix, assetType, bounded, proxied, rewriteModule, rewriteStylesheet } from "@/lib/preview-assets";
 import { readSiteAgent } from "@/lib/site-agent-api";
+import { linkedReview, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 
 /**
@@ -27,10 +28,21 @@ import { readSiteById } from "@/lib/sites";
  */
 const CAP = 8 * 1024 * 1024;
 
+/** The browser's own query, without our exact-review parameter, forwarded upstream unchanged. */
+function withoutReviewQuery(search: string): string {
+  const pairs = search
+    .replace(/^\?/, "")
+    .split("&")
+    .filter((pair) => pair && pair.split("=")[0] !== "r");
+  return pairs.length ? `?${pairs.join("&")}` : "";
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string; path: string[] }> }) {
   const { customerId, proposalId, path } = await params;
   const rest = (path ?? []).join("/");
   if (!rest) return new Response("Not found", { status: 404 });
+  const requestUrl = new URL(request.url);
+  const askedReviewId = requestUrl.searchParams.get("r")?.trim() || null;
 
   const database = await db();
   const change = await readChange(database, proposalId);
@@ -38,16 +50,40 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
 
+  /* A request naming a review loads that exact row and verifies it belongs to this customer,
+     site and change/proposal before any workspace or live fetch. Wrong ids are 404; superseded
+     and failed reviews are 409 — none falls back to a dynamic newest-row lookup. */
+  let storedReview: SiteReview | null = null;
+  if (askedReviewId) {
+    storedReview = await linkedReview(database, askedReviewId, {
+      siteId: site.id,
+      customerId,
+      ...(change.kind === "code"
+        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
+        : { changeId: change.id }),
+    });
+    if (!storedReview) return new Response("Not found", { status: 404 });
+    if (storedReview.status === "superseded") return new Response("This review has been replaced by a newer change.", { status: 409 });
+    if (storedReview.status === "failed") return new Response("This preview could not be prepared.", { status: 409 });
+    if (change.kind === "pending" && !storedReview.source?.identity) {
+      return new Response("This preview could not be prepared.", { status: 409 });
+    }
+  } else if (change.kind === "pending" && site.provider === "emdash" && site.code_repo) {
+    return new Response("This preview has not been prepared.", { status: 409 });
+  }
+
   /* Assets are revision files, independent of the content digest. Preserve query parameters only
      so existing asset URLs keep working; `c` never selects or rewrites an asset. */
-  const asked = new URL(request.url).search;
-  const prefix = assetPrefix(new URL(request.url).origin, customerId, proposalId);
+  const asked = withoutReviewQuery(requestUrl.search);
+  const prefix = assetPrefix(requestUrl.origin, customerId, proposalId);
+  const revisionIdentity = storedReview?.source?.identity ?? (change.kind === "code" ? (change.revision?.identity ?? null) : null);
+  const reviewId = storedReview?.id ?? null;
 
-  if (change.revision?.identity) {
+  if (revisionIdentity) {
     if (!bounded(rest)) return new Response("Not found", { status: 404 });
     const agent = await readSiteAgent(database, site.id).catch(() => null);
     if (agent) {
-      const target = `${agent.baseUrl}/preview/${encodeURIComponent(change.revision.identity)}/${rest}${asked}`;
+      const target = `${agent.baseUrl}/preview/${encodeURIComponent(revisionIdentity)}/${rest}${asked}`;
       let upstream: Response;
       try {
         upstream = await fetch(target, {
@@ -62,7 +98,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
         /* The workspace names the mount its module graph is written against; the files are read
            back through our own asset proxy, so a module's own imports have to name that too. */
         const mount = upstream.headers.get("x-preview-mount");
-        return passThrough(upstream, prefix, rest, true, mount);
+        return passThrough(upstream, prefix, rest, true, mount, reviewId);
       }
       if (upstream.status >= 500) return new Response("The prepared revision could not be reached", { status: 502 });
       // A path the revision does not have is the revision's own answer; nothing falls back to the
@@ -102,6 +138,7 @@ async function passThrough(
   rest: string,
   ownRuntime = false,
   mount: string | null = null,
+  reviewId: string | null = null,
 ): Promise<Response> {
   const length = Number(upstream.headers.get("content-length") ?? "0");
   if (length > CAP) return new Response("That file is too large to preview", { status: 413 });
@@ -113,9 +150,9 @@ async function passThrough(
      this proxy is the same file through the origin the rest of the page is read from. */
   const modules = mount !== null && /(?:java|ecma)script|typescript/i.test(type);
   const body = type.startsWith("text/css")
-    ? rewriteStylesheet(await upstream.text(), prefix)
+    ? rewriteStylesheet(await upstream.text(), prefix, reviewId)
     : modules
-      ? rewriteModule(await upstream.text(), mount ?? "", prefix)
+      ? rewriteModule(await upstream.text(), mount ?? "", prefix, reviewId)
       : await upstream.arrayBuffer();
   if (body instanceof ArrayBuffer && body.byteLength > CAP) return new Response("That file is too large to preview", { status: 413 });
 

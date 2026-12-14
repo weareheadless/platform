@@ -296,31 +296,56 @@ describe("freezing a held change's review at hold time", () => {
     expect((state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get() as { n: number }).n).toBe(1);
   });
 
-  it("leaves the pending change and the turn's reply untouched when freezing fails", async () => {
+  it("records a failed review linked to the pending change when freezing fails, leaving the reply and pending row intact", async () => {
     state.failBuild = true;
     const reply = "I extended the spring offer.";
     await finishTurn(state.database, site, {} as never, turn(state.database), reply, "owner", Promise.resolve(null), "asked", true);
 
-    // The pending change still exists and is still offered for approval.
+    // The pending change still exists and the turn's reply is unchanged.
     const pending = state.sqlite!.prepare("SELECT id, status FROM pending_changes").get() as { id: string; status: string };
     expect(pending.status).toBe("pending");
-    expect(state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toMatchObject({ n: 0 });
+    const rows = state.sqlite!.prepare("SELECT * FROM site_reviews").all() as (ReviewRow & {
+      status: string;
+      error: string | null;
+      content_digest: string | null;
+      content_text: string | null;
+      content_contract: string | null;
+    })[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.status).toBe("failed");
+    expect(rows[0]!.change_id).toBe(pending.id);
+    expect(rows[0]!.error).toBeTruthy();
+    expect(rows[0]!.error).toContain("site unavailable");
+    expect(rows[0]!.content_digest).toBeNull();
+    expect(rows[0]!.content_text).toBeNull();
+    expect(rows[0]!.content_contract).toBeNull();
     expect(answer()?.body).toBe(reply);
-    expect(JSON.parse(answer()?.cards_json ?? "[]")).toMatchObject([{ kind: "pending", id: pending.id }]);
-    // The failure is logged only, with no owner-facing message added.
+    expect(JSON.parse(answer()?.cards_json ?? "[]")).toMatchObject([
+      { kind: "pending", id: pending.id, href: expect.stringContaining(`?r=${rows[0]!.id}`) },
+    ]);
     expect(state.logged.join("\n")).toContain("could not freeze the held change's review");
   });
 
-  it("does nothing when the site has no workspace or no repository", async () => {
+  it("records a failed review when the workspace is unavailable, and does nothing when the site has no repository", async () => {
     state.sqlite!.prepare("DELETE FROM site_agents").run();
     await finishTurn(state.database, site, {} as never, turn(state.database), "Done.", "owner", Promise.resolve(null), "asked", true);
 
-    expect(state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toMatchObject({ n: 0 });
+    const pending = state.sqlite!.prepare("SELECT id FROM pending_changes").get() as { id: string };
+    const rows = state.sqlite!.prepare("SELECT id, change_id, status, error FROM site_reviews").all() as {
+      id: string;
+      change_id: string | null;
+      status: string;
+      error: string | null;
+    }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ change_id: pending.id, status: "failed" });
+    expect(rows[0]!.error).toContain("workspace is not available");
     expect(state.workspace).toEqual([]);
     expect(state.sqlite!.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 1 });
 
-    // A fresh world with a workspace but no repository: still no freeze and no workspace call.
+    // A fresh world with a workspace but no repository: legacy sketch path, no freeze and no workspace call.
     state.sqlite!.prepare("DELETE FROM pending_changes").run();
+    state.sqlite!.prepare("DELETE FROM site_reviews").run();
     state.sqlite!
       .prepare(
         "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', 7, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')",

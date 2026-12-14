@@ -29,4 +29,16 @@ describe("the design window's key", () => {
     await expect(frameAllowed("customer-b", "proposal-1", refreshed)).resolves.toBe(false);
     await expect(frameAllowed("customer-a", "proposal-2", refreshed)).resolves.toBe(false);
   });
+
+  it("binds the exact stored review id, so a token minted for one review cannot fetch another", async () => {
+    process.env.SESSION_SECRET = "test-secret";
+    const tokenA = await frameToken("customer-a", "proposal-1", "review-a");
+    await expect(frameAllowed("customer-a", "proposal-1", tokenA, "review-a")).resolves.toBe(true);
+    await expect(frameAllowed("customer-a", "proposal-1", tokenA, "review-b")).resolves.toBe(false);
+    await expect(frameAllowed("customer-a", "proposal-1", tokenA, null)).resolves.toBe(false);
+    await expect(frameAllowed("customer-a", "proposal-1", tokenA)).resolves.toBe(false);
+    const noReview = await frameToken("customer-a", "proposal-1");
+    await expect(frameAllowed("customer-a", "proposal-1", noReview)).resolves.toBe(true);
+    await expect(frameAllowed("customer-a", "proposal-1", noReview, "review-a")).resolves.toBe(false);
+  });
 });

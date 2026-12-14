@@ -6,9 +6,9 @@
  * "Not found" while the change was perfectly readable on the page beside it. The owner saw an
  * empty window with an error in it.
  *
- * So the frame carries its own capability instead of a session: a signature over the change it is
- * allowed to draw, minted when the editor renders and checked by the frame route. It authorises
- * reading one sketch, it expires, and it grants nothing else.
+ * So the frame carries its own capability instead of a session: a signature over the change and
+ * the exact stored review it is allowed to draw, minted when the editor renders and checked by the
+ * frame route. It authorises reading one review, it expires, and it grants nothing else.
  */
 import { requireSetting } from "./env";
 
@@ -27,20 +27,25 @@ async function sign(body: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(body))));
 }
 
-/** A token for one change's frame, good for a working day. */
-export async function frameToken(customerId: string, proposalId: string): Promise<string> {
+/** A token for one change's frame (and its exact stored review, when one is named). */
+export async function frameToken(customerId: string, proposalId: string, reviewId?: string | null): Promise<string> {
   const exp = Date.now() + TTL_MS;
-  return `${exp}.${await sign(`${customerId}\n${proposalId}\n${exp}`)}`;
+  return `${exp}.${await sign(`${customerId}\n${proposalId}\n${reviewId ?? ""}\n${exp}`)}`;
 }
 
-/** Whether this token may draw this change. Constant-time on the signature. */
-export async function frameAllowed(customerId: string, proposalId: string, token: string | null): Promise<boolean> {
+/** Whether this token may draw this change and this exact review. Constant-time on the signature. */
+export async function frameAllowed(
+  customerId: string,
+  proposalId: string,
+  token: string | null,
+  reviewId?: string | null,
+): Promise<boolean> {
   if (!token) return false;
   const [exp, signature] = token.split(".");
   if (!exp || !signature) return false;
   const expires = Number(exp);
   if (!Number.isFinite(expires) || expires < Date.now()) return false;
-  const expected = await sign(`${customerId}\n${proposalId}\n${expires}`);
+  const expected = await sign(`${customerId}\n${proposalId}\n${reviewId ?? ""}\n${expires}`);
   if (expected.length !== signature.length) return false;
   let difference = 0;
   for (let i = 0; i < expected.length; i += 1) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);

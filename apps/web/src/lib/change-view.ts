@@ -9,7 +9,8 @@ import { readProposal, releaseBranch } from "./code-proposals";
 import { pendingSketch, readPending } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
-import { reviewForProposal } from "./site-reviews";
+import { pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
+import { readSiteById } from "./sites";
 
 export type ShownChange = {
   id: string;
@@ -49,11 +50,20 @@ export type ShownChange = {
   stagedRevision: string | null;
   /** pending: one row per field the change would set, with what it holds now. */
   edits: { label: string; before: string; after: string }[];
+  /** Why approval must be refused as shown, or null when approval can be offered. */
+  approvalProblem: string | null;
+  /** Why the preview cannot be drawn at all (missing/failed/replaced), or null. */
+  previewProblem: string | null;
 };
 
 const text = (value: unknown): string => (value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value));
 
-export async function readChange(database: D1Database, id: string): Promise<ShownChange | null> {
+export async function readChange(
+  database: D1Database,
+  id: string,
+  /** The exact stored review this request is for, when one was named and verified by the caller. */
+  review?: SiteReview | null,
+): Promise<ShownChange | null> {
   const proposal = await readProposal(database, id).catch(() => null);
   if (proposal) {
     return {
@@ -71,6 +81,8 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       staged: Boolean(releaseBranch(proposal)),
       stagedRevision: proposal.staged?.revision ?? null,
       edits: [],
+      approvalProblem: null,
+      previewProblem: null,
     };
   }
 
@@ -111,14 +123,17 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       });
     }
   }
+  const site = await readSiteById(database, pending.site_id).catch(() => null);
+  const hostedRepo = Boolean(site && site.provider === "emdash" && site.code_repo);
+  const stored = review ?? null;
   /* A held change whose proposed content was frozen into a durable review has a source revision
-     the workspace already rendered; draw that revision rather than the old HTML sketch. Anything
-     without a frozen review (no workspace, a failed freeze, an older change) keeps revision null
-     and falls back to the sketch path exactly as before. */
-  const stored = await reviewForProposal(database, pending.site_id, pending.id).catch(() => null);
+     the workspace already rendered; draw that revision rather than the old HTML sketch. Only the
+     exact review the caller named is used; anything without one (a legacy site with no workspace)
+     keeps revision null and the sketch path. A failed or superseded review is not drawn. */
   const identity = stored?.source?.identity ?? null;
+  const drawableReview = Boolean(stored && stored.status !== "superseded" && stored.status !== "failed");
   const revision: PreviewRevision | null =
-    stored && identity && stored.content_text !== null && stored.content_digest
+    drawableReview && stored && identity && stored.content_text !== null && stored.content_digest
       ? {
           identity,
           state: "prepared",
@@ -129,6 +144,8 @@ export async function readChange(database: D1Database, id: string): Promise<Show
           preparedAt: stored.frozen_at,
         }
       : null;
+  const approvalProblem = pendingReviewBlock(stored, pending, hostedRepo);
+  const previewProblem = stored ? (drawableReview ? null : pendingPreviewProblem(stored, hostedRepo)) : pendingPreviewProblem(null, hostedRepo);
   return {
     id: pending.id,
     kind: "pending",
@@ -144,5 +161,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     staged: true,
     stagedRevision: null,
     edits,
+    approvalProblem,
+    previewProblem,
   };
 }

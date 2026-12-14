@@ -32,19 +32,19 @@ export function WorkspaceToolbar({
     <div className="workspaceToolbarActions">
       {before}
       {press?.kind === "publish" ? (
-        <form action={publishRevisionAction.bind(null, customerId, siteId, press.id)}>
+        <form action={publishRevisionAction.bind(null, customerId, siteId, press.id, press.reviewId)}>
           <button className="workspaceToolbarButton" type="submit" title={`Publish revision ${press.short}, the one in this window`}>
             Publish {press.short}
           </button>
         </form>
       ) : press?.kind === "stage" ? (
-        <form action={stageRevisionAction.bind(null, customerId, siteId, press.id)}>
+        <form action={stageRevisionAction.bind(null, customerId, siteId, press.id, press.reviewId)}>
           <button className="workspaceToolbarButton" type="submit" title="Commit this revision so it can be published">
             Stage {press.short}
           </button>
         </form>
       ) : press?.kind === "approve" ? (
-        <form action={approvePendingAction.bind(null, customerId, siteId, press.id)}>
+        <form action={approvePendingAction.bind(null, customerId, siteId, press.id, press.reviewId)}>
           <button className="workspaceToolbarButton" type="submit" title="Approve this change, the one in this window">
             Approve
           </button>

@@ -280,6 +280,7 @@ export async function rollbackRelease(
     finishedAt: null,
     kind: "rollback",
     restores: target.id,
+    reviewId: null,
   };
   await database
     .prepare(

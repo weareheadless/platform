@@ -308,7 +308,7 @@ describe("the content a review is frozen with", () => {
     expect(held.body.menus).toEqual(publishedOnly.body.menus);
   });
 
-  it("includes a never-published held draft only when its slug or title is determinable", async () => {
+  it("includes a never-published held draft when its slug or title is determinable, and refuses a blind one", async () => {
     world.entries.pages!.push(
       { id: "pg_new", slug: "new", status: "draft", data: { title: "New page", slug: "new-page" } },
       { id: "pg_blind", status: "draft", data: {} },
@@ -321,12 +321,6 @@ describe("the content a review is frozen with", () => {
           swaps: [],
           expect: { live_revision: null, draft_revision: "draft-new" },
         },
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_blind", title: "pg_blind" },
-          swaps: [],
-          expect: { live_revision: null, draft_revision: "draft-blind" },
-        },
       ],
     });
 
@@ -334,8 +328,19 @@ describe("the content a review is frozen with", () => {
       title: "New page",
       slug: "new-page",
     });
-    // No slug and no title in the draft view: skipped honestly, never invented.
-    expect(JSON.stringify(content.body)).not.toContain("pg_blind");
+    // No slug and no title in the draft view: refused, never silently skipped or invented.
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [
+          {
+            tool: "publish_draft",
+            args: { collection: "pages", id: "pg_blind", title: "pg_blind" },
+            swaps: [],
+            expect: { live_revision: null, draft_revision: "draft-blind" },
+          },
+        ],
+      }),
+    ).rejects.toThrow(/no determinable slug or title/);
   });
 
   it("applies a held menu_set_items or menu_update to that menu only", async () => {
@@ -378,9 +383,7 @@ describe("the content a review is frozen with", () => {
     expect(content.body.settings).toEqual(publishedOnly.body.settings);
   });
 
-  it("does not crash on unknown, failed or non-hosted held calls", async () => {
-    const publishedOnly = await buildReviewContent(database, site);
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("refuses unreadable drafts, unknown or malformed menus, unsupported tools and non-hosted held calls", async () => {
     const failingGateway = {
       view: async () => {
         throw new Error("draft store unavailable");
@@ -388,28 +391,85 @@ describe("the content a review is frozen with", () => {
       publish: async () => undefined,
       discard: async () => undefined,
     };
-    const content = await buildReviewContent(database, site, {
-      calls: [
-        // The draft cannot be read: the published entry is kept.
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_about", title: "About" },
-          swaps: [],
-          expect: { live_revision: "live-about", draft_revision: "draft-about" },
-        },
-        // Unknown menu, malformed menu write, and tools this builder does not merge.
-        { tool: "menu_set_items", args: { name: "missing", items: [] }, swaps: [], expect: {} },
-        { tool: "menu_update", args: { name: "primary", label: 42 }, swaps: [], expect: {} },
-        { tool: "content_update", args: { collection: "pages", id: "pg_home", data: { title: "ignored" } }, swaps: [] },
-        { tool: "unknown_tool", args: {}, swaps: [] } as never,
-      ],
-      gateway: failingGateway,
-    });
-
-    expect(content.body).toEqual(publishedOnly.body);
-    expect(content.digest).toBe(publishedOnly.digest);
-    expect(warned).toHaveBeenCalled();
-    warned.mockRestore();
+    const emptyGateway = {
+      view: async () => ({ live: null, draft: null, liveRevision: null, draftRevision: null, title: null }),
+      publish: async () => undefined,
+      discard: async () => undefined,
+    };
+    // The draft cannot be read.
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [
+          {
+            tool: "publish_draft",
+            args: { collection: "pages", id: "pg_about", title: "About" },
+            swaps: [],
+            expect: { live_revision: "live-about", draft_revision: "draft-about" },
+          },
+        ],
+        gateway: failingGateway,
+      }),
+    ).rejects.toThrow(/could not be read for this preview/);
+    // A draft view with no draft content.
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [
+          {
+            tool: "publish_draft",
+            args: { collection: "pages", id: "pg_about", title: "About" },
+            swaps: [],
+            expect: { live_revision: "live-about", draft_revision: "draft-about" },
+          },
+        ],
+        gateway: emptyGateway,
+      }),
+    ).rejects.toThrow(/has no content to show/);
+    // Unknown menu.
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [{ tool: "menu_set_items", args: { name: "missing", items: [] }, swaps: [], expect: {} }],
+      }),
+    ).rejects.toThrow(/not on the site/);
+    // Malformed menu write.
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [{ tool: "menu_update", args: { name: "primary", label: 42 }, swaps: [], expect: {} }],
+      }),
+    ).rejects.toThrow(/no label/);
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [{ tool: "menu_set_items", args: { name: "primary", items: "nope" }, swaps: [], expect: {} }],
+      }),
+    ).rejects.toThrow(/no item list/);
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [{ tool: "menu_set_items", args: { name: "primary", items: [null] }, swaps: [], expect: {} }],
+      }),
+    ).rejects.toThrow(/malformed item/);
+    // Tools this builder cannot represent are refused rather than silently omitted.
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [{ tool: "content_update", args: { collection: "pages", id: "pg_home", data: { title: "ignored" } }, swaps: [] }],
+      }),
+    ).rejects.toThrow(/cannot show/);
+    await expect(
+      buildReviewContent(database, site, {
+        calls: [{ tool: "unknown_tool", args: {}, swaps: [] } as never],
+      }),
+    ).rejects.toThrow(/cannot show/);
+    // A connected non-hosted site renders source only; held content operations are refused.
+    await expect(
+      buildReviewContent(database, { ...site, provider: "wix" }, {
+        calls: [
+          {
+            tool: "publish_draft",
+            args: { collection: "pages", id: "pg_about", title: "About" },
+            swaps: [],
+            expect: { live_revision: "live-about", draft_revision: "draft-about" },
+          },
+        ],
+      }),
+    ).rejects.toThrow(/source-only/);
   });
 
   it("encodes the body exactly as the runtime does, byte for byte", async () => {

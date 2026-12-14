@@ -1,11 +1,11 @@
 import { readChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
 import type { D1Database } from "@/lib/d1";
-import { assetPrefix } from "@/lib/preview-assets";
+import { assetPrefix, rewriteMounted } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
 import { readSiteAgent } from "@/lib/site-agent-api";
-import { restoreReviewContent, reviewForProposal } from "@/lib/site-reviews";
+import { linkedReview, restoreReviewContent, type SiteReview } from "@/lib/site-reviews";
 import { splitRoute } from "@/lib/preview-route";
 import { readSiteById, type SiteRow } from "@/lib/sites";
 import { APPROXIMATION_LABEL, type PreviewRevision } from "@/lib/preview-revision";
@@ -54,6 +54,19 @@ function replacedDocument(): string {
   b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
   </style></head><body><div class="n"><b>This review has been replaced by a newer change.</b>
   <p>Reload the workspace to see what is waiting now.</p>
+  </div></body></html>`;
+}
+
+/** The frame shows when the named review is failed or a hosted pending change has no review. */
+function failedDocument(message: string): string {
+  const safe = message.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char).slice(0, 300);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
+  .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
+  b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
+  </style></head><body><div class="n"><b>This preview could not be prepared.</b>
+  <p>${safe}</p>
+  <p>Ask for the change again and it will be drawn from what is there now.</p>
   </div></body></html>`;
 }
 
@@ -114,6 +127,8 @@ async function fromRevision(input: {
   origin: string;
   /** The digest of the content the document was rendered from, when the review holds content. */
   content: string | null;
+  /** The exact stored review this document belongs to, carried on proxied asset URLs. */
+  reviewId: string | null;
 }): Promise<Response | null> {
   const agent = await readSiteAgent(input.database, input.site.id).catch(() => null);
   if (!agent) return null;
@@ -157,7 +172,7 @@ async function fromRevision(input: {
   /* The document's own references name the workspace's preview prefix — the one URL that serves
      this revision. Pointed at this change's asset proxy, they reach the same revision through our
      own origin, without the workspace's own credential ever entering the browser. */
-  if (mount) html = html.split(mount).join(assetPrefix(input.origin, input.customerId, input.proposalId));
+  if (mount) html = rewriteMounted(html, mount, assetPrefix(input.origin, input.customerId, input.proposalId), input.reviewId);
 
   return new Response(html, {
     headers: {
@@ -186,13 +201,13 @@ async function fromRevision(input: {
 async function ensureContentForDraw(
   database: D1Database,
   site: SiteRow,
-  proposalId: string,
   revision: PreviewRevision,
+  review: SiteReview | null,
 ): Promise<string | null> {
   if (revision.state !== "prepared") return null;
+  if (!review) return null;
+  if ((review.source?.identity ?? null) !== revision.identity) return null;
   try {
-    const review = await reviewForProposal(database, site.id, proposalId, revision.identity);
-    if (!review) return null;
     const restored = await restoreReviewContent(database, site, review);
     return restored?.digest ?? null;
   } catch (error) {
@@ -219,42 +234,62 @@ function rawQueryValue(search: string, name: string): string | null {
 
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
   const { customerId, proposalId } = await params;
+  const requestUrl = new URL(request.url);
+  const askedReviewId = requestUrl.searchParams.get("r")?.trim() || null;
   /* No session: a sandboxed frame sends no cookies. The URL's signature is what says this change
-     may be drawn — see lib/preview-frame-token.ts. Nothing else is readable with it. */
-  if (!(await frameAllowed(customerId, proposalId, new URL(request.url).searchParams.get("k")))) {
+     (and this exact stored review, when named) may be drawn — see lib/preview-frame-token.ts. A
+     token minted for one review cannot fetch another. */
+  if (!(await frameAllowed(customerId, proposalId, requestUrl.searchParams.get("k"), askedReviewId))) {
     return new Response("Not found", { status: 404 });
   }
 
   const database = await db();
-  const change = await readChange(database, proposalId);
-  const showable = change ? (change.kind === "pending" ? change.status === "pending" : change.status === "proposed") : false;
-  if (!change || change.customerId !== customerId || (!change.preview && !change.revision) || !showable) {
-    return new Response("There is no sketch for this change", { status: 404 });
-  }
+  let change = await readChange(database, proposalId);
+  if (!change || change.customerId !== customerId) return new Response("There is no sketch for this change", { status: 404 });
   /* The change names its own site. A customer can have several, so "the customer's site" is not
      the site this change was made on; drawing the newest one would put another site's review in
      this frame. A change whose site is not this customer's is not drawable here at all. */
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
+  const showable = change.kind === "pending" ? change.status === "pending" : change.status === "proposed";
+  if (!showable) return new Response("There is no sketch for this change", { status: 404 });
 
-  /* A stored review superseded by a newer freeze is rejected outright: a tab left open on the old
-     review gets 409 and is told what happened, and nothing is read from the workspace, restored or
-     fetched from the live site for it. A review in any other status, or a legacy change with no
-     stored review row, keeps the existing lanes below. */
-  const storedReview = change.revision?.identity
-    ? await reviewForProposal(database, site.id, change.id, change.revision.identity)
-    : await reviewForProposal(database, site.id, change.id);
-  if (storedReview?.status === "superseded") {
-    return new Response(replacedDocument(), {
+  /* A request naming a review loads that exact row and verifies customer, site, change/proposal
+     and source identity before anything is fetched. Superseded is rejected outright with 409;
+     wrong/missing ids are 404 — no workspace or live read happens for either. */
+  let storedReview: SiteReview | null = null;
+  if (askedReviewId) {
+    storedReview = await linkedReview(database, askedReviewId, {
+      siteId: site.id,
+      customerId,
+      ...(change.kind === "code"
+        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
+        : { changeId: change.id }),
+    });
+    if (!storedReview) return new Response("Not found", { status: 404 });
+    if (storedReview.status === "superseded") {
+      return new Response(replacedDocument(), {
+        status: 409,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      });
+    }
+    change = (await readChange(database, proposalId, storedReview)) ?? change;
+  }
+
+  if (change.previewProblem) {
+    return new Response(failedDocument(change.previewProblem), {
       status: 409,
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
     });
+  }
+  if (!change.preview && !change.revision) {
+    return new Response("There is no sketch for this change", { status: 404 });
   }
 
   /* The route the window is showing, as encoded text: the query value carries an encoded path, so
      `%2F` is one segment's slash and survives into the runtime's URL, and `/about/team` stays the
      two segments it is. See lib/preview-route.ts for the form and why it is canonical. */
-  const { route, query } = splitRoute(rawQueryValue(new URL(request.url).search, "path"));
+  const { route, query } = splitRoute(rawQueryValue(requestUrl.search, "path"));
 
   if (change.revision?.identity) {
     /* The content first, in the one branch every draw of this review goes through (the live-site
@@ -268,11 +303,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
        cause a write, a rewrite or a recapture, and it may not change what is served. What this
        frame draws is the review the workspace holds, and only the workspace's own answer — no
        review to draw — is what freezes one. */
-    const suppliedDigest = new URL(request.url).searchParams.get("c");
+    const suppliedDigest = requestUrl.searchParams.get("c");
     if (suppliedDigest !== null && !/^[0-9a-f]{64}$/.test(suppliedDigest)) {
       console.warn(`[preview] ${proposalId} was drawn with a digest that is not a digest; ignoring it`);
     }
-    const content = await ensureContentForDraw(database, site, change.id, change.revision);
+    const content = await ensureContentForDraw(database, site, change.revision, storedReview);
     const served = await fromRevision({
       database,
       site,
@@ -281,8 +316,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       identity: change.revision.identity,
       route,
       query,
-      origin: new URL(request.url).origin,
+      origin: requestUrl.origin,
       content,
+      reviewId: storedReview?.id ?? null,
     });
     if (served) return served;
   }
@@ -299,7 +335,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       cache: "no-store",
     });
     if (!live.ok) return new Response("The site could not be reached", { status: 502 });
-    const patched = patchPage(await live.text(), change.preview, site.url, assetPrefix(new URL(request.url).origin, customerId, proposalId));
+    const patched = patchPage(
+      await live.text(),
+      change.preview,
+      site.url,
+      assetPrefix(requestUrl.origin, customerId, proposalId),
+      storedReview?.id ?? null,
+    );
     /* Not one substitution landed and there is no CSS to draw: serving the untouched page under a
        "Preview" flag is the exact thing the owner reported ("I still see the live site"). Say it
        cannot be drawn instead. A look change is drawn by its CSS, so it passes here. */

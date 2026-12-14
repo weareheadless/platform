@@ -139,7 +139,7 @@ describe("the review a site is holding", () => {
     const review = await latestReview(database, "site-a");
     expect(review).toMatchObject({ kind: "pending", id: later.id, drawable: true });
     expect(review?.id).not.toBe(earlier.id);
-    expect(reviewPress(review)).toEqual({ kind: "approve", id: later.id });
+    expect(reviewPress(review)).toEqual({ kind: "approve", id: later.id, reviewId: null });
   });
 
   it("moves to the newer source proposal, and the press is its revision", async () => {
@@ -151,7 +151,7 @@ describe("the review a site is holding", () => {
     const review = await latestReview(database, "site-a");
     expect(review).toMatchObject({ kind: "code", id: later.id });
     // A workspace proposal has no branch yet, so the one press is the stage.
-    expect(reviewPress(review)).toEqual({ kind: "stage", id: later.id, short: "aaaabbbb" });
+    expect(reviewPress(review)).toEqual({ kind: "stage", id: later.id, short: "aaaabbbb", reviewId: null });
   });
 
   it("offers no press for a proposal that has no revision to publish", async () => {
@@ -201,6 +201,7 @@ describe("the review a site is holding", () => {
       kind: "publish",
       id: created.id,
       short: "aaaabbbb",
+      reviewId: null,
     });
   });
 });
@@ -341,7 +342,7 @@ describe("a publish press binds the stored review", () => {
     });
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
 
-    await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id, review.id)).rejects.toThrow(/NEXT_REDIRECT/);
     expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
     expect((await readReview(database, review.id))!.status).toBe("publishing");
     const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -361,7 +362,7 @@ describe("a publish press binds the stored review", () => {
       author: "owner",
     });
 
-    await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id, review.id)).rejects.toThrow(/NEXT_REDIRECT/);
     expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
     const settled = (await readReview(database, review.id))!;
     expect(settled.status).toBe("ready");
@@ -385,7 +386,7 @@ describe("a publish press binds the stored review", () => {
     });
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
 
-    await expect(releaseProposalAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    await expect(releaseProposalAction("tenant-a", "site-a", change.id, review.id)).rejects.toThrow(/NEXT_REDIRECT/);
     expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get() as { n: number }).n).toBe(0);
     const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
     expect(messages.at(-1)?.body).toContain("already been published or replaced");

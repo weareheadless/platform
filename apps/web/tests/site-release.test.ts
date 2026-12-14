@@ -181,7 +181,8 @@ describe("what the build said", () => {
     const row = (await readSiteById(database, "site-a"))!;
     const review = await freezeReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
-    const { release } = await startRelease(database, site, proposal, "operator");
+    const { release } = await startRelease(database, site, proposal, "operator", review.id);
+    expect(release?.reviewId).toBe(review.id);
 
     answers = [{ status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } }];
     await refreshRelease(database, release!);
@@ -204,7 +205,7 @@ describe("what the build said", () => {
     const row = (await readSiteById(database, "site-a"))!;
     const review = await freezeReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
-    const { release } = await startRelease(database, site, proposal, "operator");
+    const { release } = await startRelease(database, site, proposal, "operator", review.id);
 
     answers = [
       { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "failure", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
@@ -215,6 +216,49 @@ describe("what the build said", () => {
     expect(settled.status).toBe("failed");
     expect(settled.error).toBe('The build failed at "Publish on Wix".');
     expect(settled.finished_at).not.toBeNull();
+  });
+
+  it("settles the exact claimed review only, never a newer review for the same proposal", async () => {
+    const { database } = world();
+    answers = [
+      { status: 200, body: { id: 1 } },
+      { status: 200, body: { sha: "merged-sha" } },
+      { status: 204 },
+    ];
+    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { readSiteById } = await import("@/lib/sites");
+    const row = (await readSiteById(database, "site-a"))!;
+    const claimed = await freezeReview(database, row, {
+      message: proposal.message,
+      proposalId: "proposal-1",
+      identity: "rev-1",
+      author: "owner",
+    });
+    expect(await claimReview(database, "site-a", claimed.id)).toBe(true);
+    const { release } = await startRelease(database, site, proposal, "operator", claimed.id);
+    expect(release?.reviewId).toBe(claimed.id);
+    const stored = database.prepare("SELECT review_id FROM site_releases WHERE id = ?1").bind(release!.id);
+    expect(((await stored.first<{ review_id: string | null }>())?.review_id ?? null)).toBe(claimed.id);
+
+    // A newer review for the same proposal id exists while the build runs.
+    const newer = await freezeReview(database, row, {
+      message: proposal.message,
+      proposalId: "proposal-1",
+      identity: "rev-2",
+      author: "owner",
+    });
+    expect(newer.id).not.toBe(claimed.id);
+    expect((await readReview(database, newer.id))!.status).toBe("ready");
+
+    answers = [
+      { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
+    ];
+    await refreshRelease(database, release!);
+    expect((await readReview(database, claimed.id))!.status).toBe("published");
+    // The newer review is untouched: the release settled only the review it claimed.
+    const afterNewer = (await readReview(database, newer.id))!;
+    expect(afterNewer.status).toBe("ready");
+    expect(afterNewer.finished_at).toBeNull();
   });
 
   it("keeps the last known state when GitHub cannot be reached", async () => {

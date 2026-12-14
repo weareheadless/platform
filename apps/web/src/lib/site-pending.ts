@@ -17,7 +17,24 @@ import { connectorFor, type HeldCall } from "./site-connector";
 import { wixConnection, wixGet } from "./connectors/wix-headless";
 import { discardDraft, publishEntry, readEntryView } from "./site-publish";
 import type { PreviewPatch } from "./code-preview";
+import { reviewMatchesChange } from "./review-match";
 import type { SiteRow } from "./sites";
+
+/**
+ * A refusal from applying a held change, carrying whether external writes may already have
+ * happened. Only a failure before the first write is safe to return to `ready` and retry.
+ */
+export class PendingApplyError extends Error {
+  readonly uncertainWrites: boolean;
+  constructor(message: string, info: { uncertainWrites: boolean }) {
+    super(message);
+    this.name = "PendingApplyError";
+    this.uncertainWrites = info.uncertainWrites;
+  }
+}
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error";
 
 export type PendingStatus = "pending" | "applied" | "withdrawn" | "superseded" | "stale";
 
@@ -335,42 +352,50 @@ export async function applyDrafts(
   gateway: DraftGateway = defaultDraftGateway,
   menus: MenuGateway = defaultMenuGateway,
 ): Promise<{ writes: string[] }> {
-  /* Check the whole batch before any write: one call that cannot be checked is not an approval
-     for the others. The absence of an `expect` block is the mark of a hold taken while the value
-     could not be read — a new entry is not this case, because its empty block records that
-     nothing existed to check (see holdDrafts and the Wix hold in site-connector). */
-  for (const call of change.calls) {
-    const expect = call.expect;
-    if (!expect) {
-      throw new Error(
-        "This change was prepared while the page could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
-      );
-    }
-    if (call.tool === "publish_draft") {
-      const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
-      if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
-        await setStatus(database, change.id, "stale");
-        throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+  let mayHaveWritten = false;
+  try {
+    /* Check the whole batch before any write: one call that cannot be checked is not an approval
+       for the others. The absence of an `expect` block is the mark of a hold taken while the value
+       could not be read — a new entry is not this case, because its empty block records that
+       nothing existed to check (see holdDrafts and the Wix hold in site-connector). */
+    for (const call of change.calls) {
+      const expect = call.expect;
+      if (!expect) {
+        throw new Error(
+          "This change was prepared while the page could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
+        );
       }
-    } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
-      const current = await menus.read(database, site, String(call.args.name), call.args.locale);
-      if (JSON.stringify(menuStateForWrite(call.tool, current)) !== JSON.stringify(expect)) {
-        await setStatus(database, change.id, "stale");
-        throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+      if (call.tool === "publish_draft") {
+        const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
+        if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
+          await setStatus(database, change.id, "stale");
+          throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+        }
+      } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+        const current = await menus.read(database, site, String(call.args.name), call.args.locale);
+        if (JSON.stringify(menuStateForWrite(call.tool, current)) !== JSON.stringify(expect)) {
+          await setStatus(database, change.id, "stale");
+          throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+        }
+      } else {
+        throw new Error("This change cannot be applied to a site we host");
       }
-    } else {
-      throw new Error("This change cannot be applied to a site we host");
     }
-  }
-  for (const call of change.calls) {
-    if (call.tool === "publish_draft") {
-      await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
-    } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
-      await menus.apply(database, site, call.tool, call.args);
+    for (const call of change.calls) {
+      if (call.tool === "publish_draft") {
+        mayHaveWritten = true;
+        await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+      } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+        mayHaveWritten = true;
+        await menus.apply(database, site, call.tool, call.args);
+      }
     }
+    await setStatus(database, change.id, "applied", true);
+    return { writes: [] };
+  } catch (error) {
+    if (error instanceof PendingApplyError) throw error;
+    throw new PendingApplyError(errorMessage(error), { uncertainWrites: mayHaveWritten });
   }
-  await setStatus(database, change.id, "applied", true);
-  return { writes: [] };
 }
 
 /**
@@ -540,67 +565,83 @@ export async function applyPending(
   drafts: DraftGateway = defaultDraftGateway,
   /** Where a hosted site's menus are read and written; a test passes its own. */
   menus: MenuGateway = defaultMenuGateway,
+  /** The exact stored review being approved; its calls and bases must match the change. */
+  review?: { calls: unknown; bases: unknown } | null,
 ): Promise<{ writes: string[] }> {
-  const change = await readPending(database, id);
-  if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
-  if (change.status !== "pending") throw new Error(`That change is ${change.status}, so there is nothing to approve`);
-
-  // A site we host: the turn saved a draft and the publish is what the owner is approving, so
-  // approving it publishes exactly the version she was shown.
-  if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts, menus);
-
-  /* Nothing is written until the whole batch has been checked. A missing connection, a call held
-     without expectations, and a value that cannot be read now are all "not unchanged": approving
-     on the strength of the calls that happened to have a check is how an unchecked write went
-     live. A known null is not unknown: it is compared like any other value. */
-  const connection = await wixConnection(database, site.id);
-  if (!connection) {
-    throw new Error(
-      "This site's Wix connection is missing or was disconnected, so this change cannot be checked against the site. Reconnect it in Settings and ask for the change again.",
-    );
-  }
-  for (const call of change.calls) {
-    if (!call.expect) {
-      throw new Error(
-        "This change was prepared while the site could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
+  let mayHaveWritten = false;
+  try {
+    const change = await readPending(database, id);
+    if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
+    if (change.status !== "pending") throw new Error(`That change is ${change.status}, so there is nothing to approve`);
+    if (review && !reviewMatchesChange(review, change.calls)) {
+      await setStatus(database, id, "stale");
+      throw new PendingApplyError(
+        "This change no longer matches the preview you were shown, so nothing was applied. Ask for the change again.",
+        { uncertainWrites: false },
       );
     }
-    checkWixCall(call);
-  }
-  for (const call of change.calls) {
-    // A creation has no current item to read: its hold recorded the empty block, which is known.
-    if (call.tool === "content_create") continue;
-    const itemId = String(call.args.id);
-    let current: Awaited<ReturnType<typeof wixGet>>;
-    try {
-      current = await wixGet(connection.credential, String(call.args.collection), itemId);
-    } catch (error) {
-      console.warn(`[pending] ${site.id} could not read ${String(call.args.collection)}/${itemId} to approve it`, error);
+
+    // A site we host: the turn saved a draft and the publish is what the owner is approving, so
+    // approving it publishes exactly the version she was shown.
+    if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts, menus);
+
+    /* Nothing is written until the whole batch has been checked. A missing connection, a call held
+       without expectations, and a value that cannot be read now are all "not unchanged": approving
+       on the strength of the calls that happened to have a check is how an unchecked write went
+       live. A known null is not unknown: it is compared like any other value. */
+    const connection = await wixConnection(database, site.id);
+    if (!connection) {
       throw new Error(
-        "The site could not be read just now, so this change cannot be checked against what is there. Nothing was applied; ask for the change again in a moment.",
+        "This site's Wix connection is missing or was disconnected, so this change cannot be checked against the site. Reconnect it in Settings and ask for the change again.",
       );
     }
-    const expect = call.expect as Record<string, unknown>;
-    for (const [field, value] of Object.entries(expect)) {
-      if (JSON.stringify(current.data?.[field]) !== JSON.stringify(value)) {
-        await setStatus(database, change.id, "stale");
-        throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+    for (const call of change.calls) {
+      if (!call.expect) {
+        throw new Error(
+          "This change was prepared while the site could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
+        );
+      }
+      checkWixCall(call);
+    }
+    for (const call of change.calls) {
+      // A creation has no current item to read: its hold recorded the empty block, which is known.
+      if (call.tool === "content_create") continue;
+      const itemId = String(call.args.id);
+      let current: Awaited<ReturnType<typeof wixGet>>;
+      try {
+        current = await wixGet(connection.credential, String(call.args.collection), itemId);
+      } catch (error) {
+        console.warn(`[pending] ${site.id} could not read ${String(call.args.collection)}/${itemId} to approve it`, error);
+        throw new Error(
+          "The site could not be read just now, so this change cannot be checked against what is there. Nothing was applied; ask for the change again in a moment.",
+        );
+      }
+      const expect = call.expect as Record<string, unknown>;
+      for (const [field, value] of Object.entries(expect)) {
+        if (JSON.stringify(current.data?.[field]) !== JSON.stringify(value)) {
+          await setStatus(database, change.id, "stale");
+          throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+        }
       }
     }
-  }
 
-  const writes: string[] = [];
-  const connector = await connectorFor(database, site, { onWrite: (writeId) => writes.push(writeId) });
-  for (const call of change.calls) {
-    try {
-      await connector.call(call.tool, call.args);
-    } catch (error) {
-      await setStatus(database, id, "pending");
-      throw error;
+    const writes: string[] = [];
+    const connector = await connectorFor(database, site, { onWrite: (writeId) => writes.push(writeId) });
+    for (const call of change.calls) {
+      mayHaveWritten = true;
+      try {
+        await connector.call(call.tool, call.args);
+      } catch (error) {
+        await setStatus(database, id, "pending");
+        throw new PendingApplyError(errorMessage(error), { uncertainWrites: true });
+      }
     }
+    await setStatus(database, id, "applied", true);
+    return { writes };
+  } catch (error) {
+    if (error instanceof PendingApplyError) throw error;
+    throw new PendingApplyError(errorMessage(error), { uncertainWrites: mayHaveWritten });
   }
-  await setStatus(database, id, "applied", true);
-  return { writes };
 }
 
 /**

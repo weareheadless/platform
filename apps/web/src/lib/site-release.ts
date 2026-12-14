@@ -20,7 +20,7 @@ import type { D1Database } from "./d1";
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requireSetting } from "./env";
-import { reviewForProposal, settleReview } from "./site-reviews";
+import { settleClaimedReview } from "./site-reviews";
 import type { SiteRow } from "./sites";
 
 const API = "https://api.github.com";
@@ -47,6 +47,8 @@ export type SiteRelease = {
   kind: "release" | "rollback";
   /** A rollback's own row names the release it restored. */
   restores: string | null;
+  /** The exact stored review claimed for this release; null for rollbacks or no stored review. */
+  reviewId: string | null;
 };
 
 type Row = {
@@ -65,6 +67,7 @@ type Row = {
   finished_at: string | null;
   kind: "release" | "rollback" | null;
   restores: string | null;
+  review_id: string | null;
 };
 
 function show(row: Row): SiteRelease {
@@ -84,6 +87,7 @@ function show(row: Row): SiteRelease {
     finishedAt: row.finished_at,
     kind: row.kind === "rollback" ? "rollback" : "release",
     restores: row.restores,
+    reviewId: row.review_id ?? null,
   };
 }
 
@@ -148,18 +152,15 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
       release.state === "succeeded" || release.state === "failed" ? (release.finishedAt ?? nowIso()) : null,
     )
     .run();
-  /* A release that has reached a terminal state settles the review that was claimed for it, and
-     only while that review is still publishing (a newer review is never touched). */
-  if (release.proposalId && (release.state === "succeeded" || release.state === "failed")) {
-    const review = await reviewForProposal(database, release.siteId, release.proposalId);
-    if (review?.status === "publishing") {
-      await settleReview(
-        database,
-        review.id,
-        release.state === "succeeded" ? "published" : "failed",
-        release.state === "failed" ? (release.detail ?? "The build failed.") : null,
-      );
-    }
+  /* A release that has reached a terminal state settles exactly the review it claimed, and only
+     while that review is still publishing (a newer review is never touched). */
+  if (release.reviewId && (release.state === "succeeded" || release.state === "failed")) {
+    await settleClaimedReview(
+      database,
+      release.reviewId,
+      release.state === "succeeded" ? "published" : "failed",
+      release.state === "failed" ? (release.detail ?? "The build failed.") : null,
+    );
   }
   return release;
 }
@@ -268,6 +269,7 @@ export async function startRelease(
   site: SiteRow,
   proposal: CodeProposal,
   author: string | null,
+  reviewId: string | null = null,
 ): Promise<ReleaseResult> {
   const repo = site.code_repo;
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
@@ -365,12 +367,13 @@ export async function startRelease(
     finishedAt: null,
     kind: "release",
     restores: null,
+    reviewId: reviewId ?? null,
   };
   await database
     .prepare(
-      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, review_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
     )
-    .bind(release.id, release.siteId, release.proposalId, repo, release.branch, release.sha, release.state, author, release.createdAt)
+    .bind(release.id, release.siteId, release.proposalId, repo, release.branch, release.sha, release.state, author, release.createdAt, release.reviewId)
     .run();
   await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?1").bind(proposal.id).run();
   return { release, error: null };

@@ -102,18 +102,28 @@ async function proposedEntries(
   }
   for (const call of calls) {
     if (call.tool !== "publish_draft") continue;
-    const collection = typeof call.args.collection === "string" ? call.args.collection : "";
-    const id = typeof call.args.id === "string" ? call.args.id : "";
-    if (!collection || !id) continue;
+    const collection = typeof call.args.collection === "string" ? call.args.collection.trim() : "";
+    const id = typeof call.args.id === "string" ? call.args.id.trim() : "";
+    if (!collection || !id) {
+      throw new Error(
+        "A held draft in this change does not name its collection and item, so the preview cannot show it and the review cannot be prepared.",
+      );
+    }
     let view: DraftView;
     try {
       view = await gateway.view(database, site, collection, id);
     } catch (error) {
-      console.warn(`[review-content] ${site.id} could not read the draft of ${collection}/${id}`, error);
-      continue;
+      const said = error instanceof Error ? error.message.trim().slice(0, 200) : "the draft could not be read";
+      throw new Error(
+        `The draft ${collection}/${id} could not be read for this preview (${said}), so the review cannot be prepared.`,
+      );
     }
     const draft = view.draft;
-    if (!draft) continue;
+    if (!draft) {
+      throw new Error(
+        `The draft ${collection}/${id} has no content to show in this preview, so the review cannot be prepared.`,
+      );
+    }
     const key = entryKey(collection, id);
     const published = byKey.get(key);
     const slug = textOf(draft.slug) ?? published?.slug ?? null;
@@ -128,11 +138,15 @@ async function proposedEntries(
       });
       continue;
     }
-    /* Never published: there is no live entry to carry its route or order, so it joins only when
-       the draft itself says what it is. A draft with neither a slug nor a title cannot be placed
-       honestly and is skipped. */
+    /* Never published: there is no live entry to carry its route or order, so it must say what
+       it is. A draft with neither a slug nor a title cannot be placed honestly: refuse rather
+       than freeze an incomplete preview. */
     const title = textOf(draft.title) ?? textOf(view.title);
-    if (!slug && !title) continue;
+    if (!slug && !title) {
+      throw new Error(
+        `The draft ${collection}/${id} has no determinable slug or title, so the review cannot show where it belongs and cannot be prepared.`,
+      );
+    }
     byKey.set(key, { collection, id, slug, publishedAt, data: draft });
     order.push(key);
   }
@@ -153,22 +167,42 @@ function proposedMenus(menus: readonly LiveMenu[], calls: readonly HeldCall[]): 
   for (const call of calls) {
     if (call.tool !== "menu_set_items" && call.tool !== "menu_update") continue;
     const name = typeof call.args.name === "string" ? call.args.name.trim() : "";
-    if (!name) continue;
+    if (!name) {
+      throw new Error(
+        "A held menu change in this preview does not name its menu, so the review cannot show it and cannot be prepared.",
+      );
+    }
     const wantedLocale = typeof call.args.locale === "string" && call.args.locale ? call.args.locale : undefined;
     const index = result.findIndex(
       (menu) => menu.name === name && (wantedLocale === undefined || String(menu.locale ?? "") === wantedLocale),
     );
-    if (index < 0) continue;
+    if (index < 0) {
+      throw new Error(
+        `The menu ${name} named by this change is not on the site, so the review cannot show the menu change and cannot be prepared.`,
+      );
+    }
     const current = result[index]!;
     if (call.tool === "menu_update") {
-      if (typeof call.args.label !== "string") continue;
+      if (typeof call.args.label !== "string") {
+        throw new Error(
+          `The menu heading change for ${name} has no label, so the review cannot show it and cannot be prepared.`,
+        );
+      }
       result[index] = { ...current, label: call.args.label };
       continue;
     }
-    if (!Array.isArray(call.args.items)) continue;
+    if (!Array.isArray(call.args.items)) {
+      throw new Error(
+        `The menu change for ${name} has no item list, so the review cannot show it and cannot be prepared.`,
+      );
+    }
     const items: Record<string, unknown>[] = [];
     for (const item of call.args.items) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        throw new Error(
+          `The menu change for ${name} has a malformed item, so the review cannot show it and cannot be prepared.`,
+        );
+      }
       items.push({ ...(item as Record<string, unknown>) });
     }
     result[index] = { ...current, items };
@@ -217,10 +251,25 @@ export async function buildReviewContent(
   options: { calls?: readonly HeldCall[]; gateway?: DraftGateway } = {},
 ): Promise<ReviewContent> {
   if (!site.code_repo) throw new Error("This site has no repository, so its content cannot be frozen for a review.");
+  const calls = options.calls ?? [];
+  for (const call of calls) {
+    if (call.tool !== "publish_draft" && call.tool !== "menu_set_items" && call.tool !== "menu_update") {
+      throw new Error(
+        `This change includes a "${String(call.tool)}" operation that this preview cannot show, so the review cannot be prepared.`,
+      );
+    }
+  }
   /* The connector decides, not the token: a connected repository must never need an EmDash
      credential it does not have, and a hosted site without a token still has content nobody can
      read, which is a refusal rather than an empty review. */
   if (site.provider !== "emdash") {
+    /* A connected non-EmDash site renders source only; it cannot represent held CMS operations in
+       its body, so it keeps source-only reviews only when there are no held calls. */
+    if (calls.length) {
+      throw new Error(
+        "This site is connected rather than hosted, so its preview is source-only and cannot show this change's content operations. The review cannot be prepared.",
+      );
+    }
     const body = connectedBody(site);
     return { contract: REVIEW_CONTENT_CONTRACT, digest: await sha256(canonicalJson(body)), body };
   }
@@ -232,7 +281,6 @@ export async function buildReviewContent(
     readMenus(site, token),
     patternsOf(site.id, key),
   ]);
-  const calls = options.calls ?? [];
   const entries = calls.length
     ? await proposedEntries(database, site, live, calls, options.gateway ?? defaultDraftGateway)
     : publishedEntries(live);
