@@ -10,6 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --test tests/install-front.test.mjs",
     "release": "node scripts/release.mjs",
     "create-site": "node scripts/create-site.mjs"
   },
