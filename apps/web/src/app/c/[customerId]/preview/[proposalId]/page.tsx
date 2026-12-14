@@ -43,6 +43,13 @@ export default async function PreviewPage({
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) notFound();
 
+  /* The stored review for this change, when one was frozen. A review a newer freeze replaced is
+     shown as replaced: no stale preview (the frame rejects it with 409) and no press. */
+  const storedReview = change.revision?.identity
+    ? await reviewForProposal(database, site.id, change.id, change.revision.identity)
+    : await reviewForProposal(database, site.id, change.id);
+  const superseded = storedReview?.status === "superseded";
+
   const { path: askedPath, refused } = await searchParams;
   /* The frame's `path` carries an encoded path (lib/preview-route.ts): `/about%2Fteam` is one
      segment, `/about/team` is two. This page is handed the value already read out of the query, so
@@ -64,7 +71,7 @@ export default async function PreviewPage({
   } catch {
     // Rendered outside a request (a test): the deployed host is the answer anyway.
   }
-  if (change.preview) {
+  if (change.preview && !superseded) {
     try {
       const live = await fetch(new URL(path, site.url), {
         headers: { "user-agent": "WeAreHeadless/preview" },
@@ -106,14 +113,13 @@ export default async function PreviewPage({
      is carried in the frame's URL so the same source rendering different content is a different
      URL — a content-only change must not be answered from a cache with the previous review's bytes.
      No stored review means no digest, never a workspace capture. */
-  const contentDigest = revision?.identity
-    ? ((await reviewForProposal(database, site.id, change.id, revision.identity))?.content_digest ?? null)
-    : null;
-  const revisionUrl = revision?.identity
-    ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
-        await frameToken(customerId, change.id),
-      )}${contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""}&path=${encodeRoute(path)}`
-    : null;
+  const contentDigest = revision?.identity && !superseded ? (storedReview?.content_digest ?? null) : null;
+  const revisionUrl =
+    revision?.identity && !superseded
+      ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
+          await frameToken(customerId, change.id),
+        )}${contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""}&path=${encodeRoute(path)}`
+      : null;
   const revisionNote = stateNote(revision);
   /* The revision in the words a person says: the identity is sixteen hex characters, and the
      button has to name the build it publishes without spelling all of them. */
@@ -156,7 +162,12 @@ export default async function PreviewPage({
         </p>
       </header>
 
-      {revisionUrl ? (
+      {superseded ? (
+        <p className="pv-miss" role="status">
+          This review has been replaced by a newer change. Reload the workspace to see what is waiting now.{" "}
+          <a href={`/c/${customerId}/site/${site.id}/edit`}>See the current change</a>
+        </p>
+      ) : revisionUrl ? (
         <div className="pv-frame">
           <div className="pv-bar">
             <span>{revision ? `Your site's own code, revision ${revision.identity}` : "Your site's own code"}</span>
@@ -221,6 +232,7 @@ export default async function PreviewPage({
         ))}
       </details>
 
+      {superseded ? null : (
       <footer className="pv-actions">
         {pending && open ? (
           <>
@@ -296,6 +308,7 @@ export default async function PreviewPage({
           </>
         )}
       </footer>
+      )}
     </main>
   );
 }

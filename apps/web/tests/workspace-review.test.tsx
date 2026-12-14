@@ -210,6 +210,31 @@ describe("the workspace's one review", () => {
     expect(calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
 
+  it("does not show a superseded stored review as the current review or offer its press", async () => {
+    const { database, sqlite } = world();
+    const held = await pending(database, "site-a", "2026-12-01T10:00:00Z");
+    const { readSiteById } = await import("@/lib/sites");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const site = (await readSiteById(database, "site-a"))!;
+    const review = await freezeReview(database, site, {
+      message: held.message,
+      changeId: held.id,
+      identity: "rev-held1234567890",
+      author: "owner",
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    sqlite.prepare("UPDATE site_reviews SET status = 'superseded' WHERE id = ?").run(review.id);
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+
+    const html = await render("site-a");
+
+    expect(framed(html)).toEqual([]);
+    expect(html).not.toContain(held.id);
+    expect(html).not.toContain(">Approve<");
+    expect(html).not.toContain("Stage ");
+    expect(html).not.toContain("Publish ");
+  });
+
   it("carries the frozen content digest for a held content change too", async () => {
     const { database, sqlite } = world();
     const held = await pending(database, "site-a", "2026-12-01T10:00:00Z");

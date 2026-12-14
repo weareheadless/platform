@@ -81,7 +81,7 @@ export async function Workspace({
   /* One review per site, chosen once. A source change and a content change live in different
      tables, and reading them separately is what once let the window draw one while the press
      published another — or a change belonging to a different site under the same customer. */
-  const review = await latestReview(database, site.id).catch(() => null);
+  const chosen = await latestReview(database, site.id).catch(() => null);
   /* The content half of the review this window draws: the digest stored with that review record.
      It is public (it names bytes the review renders, not a credential) and it is in the frame URL
      and the iframe's key, so content that changed under an unchanged source identity gets its own
@@ -89,14 +89,18 @@ export async function Workspace({
      review row, never from the workspace. A code proposal and a held content change are both
      stored by their preview id (proposal_id or change_id), so either kind resolves its review. */
   const storedReview =
-    review?.kind === "code"
-      ? review.proposal.revision?.identity
-        ? await reviewForProposal(database, site.id, review.id, review.proposal.revision.identity).catch(() => null)
+    chosen?.kind === "code"
+      ? chosen.proposal.revision?.identity
+        ? await reviewForProposal(database, site.id, chosen.id, chosen.proposal.revision.identity).catch(() => null)
         : null
-      : review?.kind === "pending"
-        ? await reviewForProposal(database, site.id, review.id).catch(() => null)
+      : chosen?.kind === "pending"
+        ? await reviewForProposal(database, site.id, chosen.id).catch(() => null)
         : null;
-  const contentDigest = storedReview?.content_digest ?? null;
+  /* A stored review a newer freeze replaced is not shown as the site's current review: its window
+     would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
+     review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
+  const review = storedReview?.status === "superseded" ? null : chosen;
+  const contentDigest = review ? (storedReview?.content_digest ?? null) : null;
   const preparedRevision =
     review?.kind === "code"
       ? (review.proposal.revision?.identity ?? null)

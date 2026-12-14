@@ -113,6 +113,51 @@ describe("a change waiting for the owner", () => {
     expect(html).not.toContain("The change, drawn on the live page");
   });
 
+  it("shows a replacement notice and no approval or frame when its stored review was superseded", async () => {
+    const html = await render(async (database, site) => {
+      const { createPending } = await import("@/lib/site-pending");
+      const { freezeReview } = await import("@/lib/site-reviews");
+      const change = await createPending(
+        database,
+        site as never,
+        "SiteText en: “Susi MacDonald” → “Susi MacDonald · Riviera Maya”",
+        [
+          {
+            tool: "content_update",
+            args: { collection: "SiteText", id: "row-1", data: { en: "Susi MacDonald · Riviera Maya" } },
+            swaps: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya" }],
+            expect: { en: "Susi MacDonald" },
+          },
+        ],
+        "owner",
+      );
+      await freezeReview(database, site as never, {
+        message: change.message,
+        changeId: change.id,
+        identity: "rev-old1234567890",
+        author: "owner",
+        content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
+      });
+      const newer = await createPending(database, site as never, "A newer change", [], "owner");
+      await freezeReview(database, site as never, {
+        message: newer.message,
+        changeId: newer.id,
+        identity: "rev-new1234567890",
+        author: "owner",
+        content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [] } } },
+      });
+      return change.id;
+    });
+    expect(html).toContain("This review has been replaced by a newer change.");
+    expect(html).toContain("Reload the workspace to see what is waiting now.");
+    expect(html).toContain("See the current change");
+    expect(html).toContain('href="/c/tenant-a/site/site-a/edit"');
+    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Discard");
+    expect(html).not.toContain("/frame?k=");
+    expect(html).not.toContain("<iframe");
+  });
+
   it("says the change was not applied when it was discarded, and offers no approval", async () => {
     const html = await render(async (database, site) => {
       const { createPending, withdrawPending } = await import("@/lib/site-pending");

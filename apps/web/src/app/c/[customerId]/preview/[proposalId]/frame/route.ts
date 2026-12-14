@@ -46,6 +46,17 @@ function undrawable(title: string): string {
   </div></body></html>`;
 }
 
+/** What the frame shows when a newer freeze has replaced the review it was asked for. */
+function replacedDocument(): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
+  .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
+  b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
+  </style></head><body><div class="n"><b>This review has been replaced by a newer change.</b>
+  <p>Reload the workspace to see what is waiting now.</p>
+  </div></body></html>`;
+}
+
 /** The one note style both lanes use, so "this is an approximation" cannot be missed. */
 function noteStyle(id: string, text: string): string {
   const safe = text.replace(/[<>&"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[char] ?? char);
@@ -225,6 +236,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
      this frame. A change whose site is not this customer's is not drawable here at all. */
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
+
+  /* A stored review superseded by a newer freeze is rejected outright: a tab left open on the old
+     review gets 409 and is told what happened, and nothing is read from the workspace, restored or
+     fetched from the live site for it. A review in any other status, or a legacy change with no
+     stored review row, keeps the existing lanes below. */
+  const storedReview = change.revision?.identity
+    ? await reviewForProposal(database, site.id, change.id, change.revision.identity)
+    : await reviewForProposal(database, site.id, change.id);
+  if (storedReview?.status === "superseded") {
+    return new Response(replacedDocument(), {
+      status: 409,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+    });
+  }
 
   /* The route the window is showing, as encoded text: the query value carries an encoded path, so
      `%2F` is one segment's slash and survives into the runtime's URL, and `/about/team` stays the

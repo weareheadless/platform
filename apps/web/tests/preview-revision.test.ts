@@ -509,6 +509,68 @@ describe("a held content change with a durable review", () => {
   });
 });
 
+describe("a superseded review", () => {
+  it("is rejected with 409 and a replaced message, and asks neither the workspace nor the live site", async () => {
+    const first = await change({ revision: revision as unknown as undefined });
+    const second = await change({ revision: { ...revision, identity: "rev-fedcba9876543210" } as unknown as undefined });
+    state.calls = [];
+
+    const answer = await frame(first.id);
+    const html = await answer.text();
+
+    expect(answer.status).toBe(409);
+    expect(answer.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(answer.headers.get("cache-control")).toBe("no-store");
+    expect(answer.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(html).toContain("This review has been replaced by a newer change.");
+    expect(html).toContain("Reload the workspace to see what is waiting now.");
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
+    expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
+
+    // The newer review is served exactly as before.
+    const newer = await frame(second.id);
+    expect(newer.status).toBe(200);
+    expect(newer.headers.get("x-preview-source")).toBe("revision");
+  });
+
+  it("still serves a change whose stored review is ready", async () => {
+    const proposal = await change({ revision: revision as unknown as undefined });
+
+    const answer = await frame(proposal.id);
+
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(await answer.text()).toContain("the revision");
+  });
+
+  it("leaves a legacy change with no stored review row on the sketch path", async () => {
+    const { createPending } = await import("@/lib/site-pending");
+    const { readSiteById } = await import("@/lib/sites");
+    const site = (await readSiteById(state.database, "site-a"))!;
+    const held = await createPending(
+      state.database,
+      site,
+      "Extend the spring offer",
+      [
+        {
+          tool: "content_update",
+          args: { collection: "SiteText", id: "row-1", data: { en: "Susi MacDonald · Riviera Maya" } },
+          swaps: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya" }],
+          expect: { en: "Susi MacDonald" },
+        },
+      ],
+      "owner",
+    );
+    state.calls = [];
+
+    const answer = await frame(held.id);
+
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-source")).toBe("approximation");
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
+  });
+});
+
 describe("the labelled approximation", () => {
   it("is drawn only when the workspace cannot answer, and says it is not verified", async () => {
     state.workspace = () => {
