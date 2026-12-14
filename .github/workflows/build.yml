@@ -14,11 +14,12 @@ name: Build front artifact
 #              check, which compares the artifact with the signed approval before anything is stored.
 #   publish  — behind the front-publish environment (required reviewers), which is where the
 #              platform's credentials live: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (read the
-#              release bucket, store, install). No CMS signing key: a front-only install uploads one
-#              Worker and never calls a site's own API, so it never mints a site token and there is
-#              nothing for PLATFORM_SIGNING_KEY (the key a schema sync or a design needs) to sign.
-#              vars.FRONT_APPROVAL_JWK is a public key. No private key, and no credential of any
-#              kind, exists in this file or in the build job's environment.
+#              release bucket, store, install), plus GITHUB_CODE_TOKEN to check out the approved site
+#              revision and verify its commit and tree independently of the build job. No CMS signing
+#              key: a front-only install uploads one Worker and never calls a site's own API, so it
+#              never mints a site token and there is nothing for PLATFORM_SIGNING_KEY (the key a schema
+#              sync or a design needs) to sign. vars.FRONT_APPROVAL_JWK is a public key. No private
+#              key exists in this repository.
 #
 # Downloads the artifact and refuses it unless its provenance and the approval token agree with the
 # dispatch; only then does it store the front for that one site, check that the engine the site
@@ -139,8 +140,45 @@ jobs:
         with:
           node-version: 22
 
+      # Independently establish the approved checkout tree in the protected job, before any artifact
+      # is even downloaded: the build job's tree claim is not trusted. Check out the dispatched commit
+      # itself and prove HEAD is that commit, the working tree is clean, and HEAD^{tree} is the
+      # approved tree.
+      - name: Check out the approved site revision for tree verification
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.sha }}
+          path: site-checkout
+          token: ${{ secrets.GITHUB_CODE_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+
       - name: Install the platform scripts
         run: npm ci
+
+      - name: Verify the checkout matches the approved commit and tree
+        id: verify-tree
+        env:
+          SHA: ${{ inputs.sha }}
+          TREE: ${{ inputs.tree }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git -C site-checkout rev-parse HEAD)"
+          if [ "$actual_sha" != "$SHA" ]; then
+            echo "REFUSED (tree): the checkout is commit $actual_sha, not the approved $SHA. Nothing was stored; the site is unchanged."
+            exit 1
+          fi
+          if [ -n "$(git -C site-checkout status --porcelain --untracked-files=all)" ]; then
+            echo "REFUSED (tree): the checkout at $SHA is not clean: $(git -C site-checkout status --porcelain --untracked-files=all | head -5 | tr '\n' ' '). Nothing was stored; the site is unchanged."
+            exit 1
+          fi
+          actual_tree="$(git -C site-checkout rev-parse 'HEAD^{tree}')"
+          if [ "$actual_tree" != "$TREE" ]; then
+            echo "REFUSED (tree): the checkout at $SHA has tree $actual_tree, not the approved $TREE. Nothing was stored; the site is unchanged."
+            exit 1
+          fi
+          echo "checked-out commit $actual_sha has tree $actual_tree, matching the approved commit and tree"
 
       - uses: actions/download-artifact@v4
         with:
@@ -218,7 +256,14 @@ jobs:
           if (!ok) refuse("the approval token's signature does not verify against vars.FRONT_APPROVAL_JWK");
           const claims = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8"));
           if (claims.aud !== "front-release") refuse(`the approval token is for audience ${JSON.stringify(claims.aud)}, not front-release`);
-          if (typeof claims.exp === "number" && claims.exp * 1000 <= Date.now()) refuse("the approval token has expired");
+          const nowSeconds = Date.now() / 1000;
+          if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) refuse("the approval token names no finite expiry (exp): an approval must expire");
+          if (claims.exp <= nowSeconds) refuse("the approval token has expired");
+          if (typeof claims.iat !== "number" || !Number.isFinite(claims.iat)) refuse("the approval token names no finite issue time (iat): its expiry window cannot be checked");
+          if (claims.iat >= claims.exp) refuse(`the approval token expires at ${claims.exp}, not after its issue time ${claims.iat}`);
+          if (claims.exp - claims.iat > 600) refuse(`the approval token is valid for ${claims.exp - claims.iat} s, longer than the ten-minute (600 s) approval expiry`);
+          if (claims.iat > nowSeconds + 60) refuse(`the approval token was issued in the future (${claims.iat}, now ${Math.floor(nowSeconds)})`);
+          if (claims.exp > nowSeconds + 660) refuse(`the approval token expires more than ten minutes from now (${claims.exp}, now ${Math.floor(nowSeconds)})`);
           const want = { site: process.env.SITE, repo: process.env.REPO, sha: process.env.SHA, tree: process.env.TREE };
           const differs = Object.keys(want).filter((field) => claims[field] !== want[field]).map((field) => `${field} ${JSON.stringify(claims[field])}, not ${JSON.stringify(want[field])}`);
           if (differs.length > 0) refuse(`the approval token names a different change: ${differs.join("; ")}`);

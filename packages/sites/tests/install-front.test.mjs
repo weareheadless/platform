@@ -10,11 +10,18 @@
  *   node --experimental-transform-types --test tests/
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { installFront } from "../scripts/install-front.mjs";
 import { CloudflareError } from "../src/cloudflare.ts";
+import { packageFront } from "../src/front-artifact.ts";
 import { frontFingerprint } from "../src/release.ts";
 
 const SITE = "alpha";
@@ -122,6 +129,191 @@ const recording = () => {
 	const lines = [];
 	return { lines, log: (line) => lines.push(line) };
 };
+
+/**
+ * A child-process fetch replacement for `release-front.mjs`: an in-memory R2 bucket, seeded from
+ * a JSON file of base64 objects, with every GET/PUT key logged to a file. Nothing reaches the
+ * network, so the CLI's real store path can be run offline.
+ */
+const FAKE_R2_PRELOAD = `
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+
+const log = process.env.WH_R2_FAKE_LOG;
+const seed = process.env.WH_R2_FAKE_OBJECTS;
+const objects = new Map(seed && existsSync(seed) ? Object.entries(JSON.parse(readFileSync(seed, "utf8"))) : []);
+const prefix = "/r2/buckets/wh-site-releases/objects/";
+
+globalThis.fetch = async (input, init = {}) => {
+	const url = typeof input === "string" ? input : input.url;
+	const method = (init.method ?? "GET").toUpperCase();
+	const at = url.indexOf(prefix);
+	if (at >= 0) {
+		const key = decodeURIComponent(url.slice(at + prefix.length));
+		if (log) appendFileSync(log, method + " " + key + "\\n");
+		if (method === "GET") {
+			const value = objects.get(key);
+			if (value === undefined) return new Response("not found", { status: 404 });
+			return new Response(Buffer.from(value, "base64"), { status: 200, headers: { "content-type": "application/octet-stream" } });
+		}
+		if (method === "PUT") {
+			const body = init.body;
+			const bytes = typeof body === "string" ? Buffer.from(body) : Buffer.isBuffer(body) ? body : Buffer.from(body);
+			objects.set(key, bytes.toString("base64"));
+			return new Response(JSON.stringify({ success: true, result: null }), { status: 200, headers: { "content-type": "application/json" } });
+		}
+	}
+	if (url.includes("/r2/buckets") && method === "POST") {
+		return new Response(JSON.stringify({ success: false, errors: [{ code: 10004, message: "bucket exists" }] }), { status: 409, headers: { "content-type": "application/json" } });
+	}
+	throw new Error("unexpected fetch " + method + " " + url);
+};
+`;
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const RELEASE_FRONT = join(ROOT, "packages/sites/scripts/release-front.mjs");
+const CLI_SOURCE = { repo: "weareheadless/site-fixture", sha: "a".repeat(40), tree: "b".repeat(40) };
+const b64 = (text) => Buffer.from(text, "utf8").toString("base64");
+
+/** Write a packaged build artifact in the layout `release-front.mjs --from` reads. */
+async function writeArtifact(root, source = CLI_SOURCE) {
+	const dist = join(root, "dist");
+	await mkdir(join(dist, "server"), { recursive: true });
+	await mkdir(join(dist, "client", "_front"), { recursive: true });
+	await writeFile(join(dist, "server", "entry.mjs"), "export default { fetch() { return new Response('ok'); } };\n");
+	await writeFile(join(dist, "client", "_front", "app.css"), ".a{color:red}\n");
+	await writeFile(join(dist, "content-contract.txt"), "content-v1\n");
+	const packaged = await packageFront({ dist, source });
+	const artifact = join(root, "artifact");
+	await mkdir(join(artifact, "assets"), { recursive: true });
+	await writeFile(join(artifact, "manifest.json"), JSON.stringify(packaged.manifest, null, 2));
+	await writeFile(join(artifact, "modules.json.gz"), gzipSync(Buffer.from(JSON.stringify(packaged.modules), "utf8")));
+	for (const asset of Object.values(packaged.assets)) {
+		await writeFile(join(artifact, "assets", asset.hash), await readFile(asset.file));
+	}
+	return { artifact, packaged };
+}
+
+function r2Seed() {
+	return {
+		"current.json": b64(JSON.stringify({ version: "engine-a", front: "000000000000" })),
+		"releases/engine-a/manifest.json": b64(JSON.stringify({ version: "engine-a", contracts: ["content-v1"] })),
+		"releases/engine-a/modules.json.gz": new Uint8Array(gzipSync(Buffer.from(JSON.stringify({ "index.mjs": "export default { fetch() {} };\n" }), "utf8"))).toString("base64"),
+	};
+}
+
+async function runReleaseFront(root, args, seed = r2Seed()) {
+	const preload = join(root, "fake-r2.mjs");
+	const seedPath = join(root, "seed.json");
+	const logPath = join(root, "r2.log");
+	await writeFile(preload, FAKE_R2_PRELOAD);
+	await writeFile(seedPath, JSON.stringify(seed));
+	if (existsSync(logPath)) await writeFile(logPath, "");
+	const result = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, RELEASE_FRONT, ...args], {
+		encoding: "utf8",
+		env: {
+			...process.env,
+			CLOUDFLARE_ACCOUNT_ID: "fixture-account",
+			CLOUDFLARE_API_TOKEN: "fixture-token",
+			WH_R2_FAKE_OBJECTS: seedPath,
+			WH_R2_FAKE_LOG: logPath,
+		},
+	});
+	const log = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
+	return { ...result, log };
+}
+
+describe("release-front CLI", () => {
+	it("stores without promoting by default, even when the store holds a complete compatible pair", async () => {
+		const root = await mkdtemp(join(tmpdir(), "wh-release-front-"));
+		try {
+			const { artifact, packaged } = await writeArtifact(root);
+			const run = await runReleaseFront(root, [
+				"--from",
+				artifact,
+				"--repo",
+				CLI_SOURCE.repo,
+				"--sha",
+				CLI_SOURCE.sha,
+				"--tree",
+				CLI_SOURCE.tree,
+			]);
+			assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+			assert.match(run.stdout, /stored without promotion/);
+			assert.match(run.stdout, new RegExp(`FRONT=${packaged.version}`));
+			assert.match(run.log, new RegExp(`^PUT fronts/${packaged.version}/manifest\\.json$`, "m"));
+			assert.doesNotMatch(run.log, /^PUT current\.json$/m);
+			assert.doesNotMatch(run.log, /^GET current\.json$/m);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("promotes only with an explicit --promote against a complete compatible pair", async () => {
+		const root = await mkdtemp(join(tmpdir(), "wh-release-front-"));
+		try {
+			const { artifact, packaged } = await writeArtifact(root);
+			const run = await runReleaseFront(root, [
+				"--from",
+				artifact,
+				"--promote",
+				"--repo",
+				CLI_SOURCE.repo,
+				"--sha",
+				CLI_SOURCE.sha,
+				"--tree",
+				CLI_SOURCE.tree,
+			]);
+			assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+			assert.match(run.stdout, new RegExp(`promoted: new sites now get front ${packaged.version}`));
+			assert.match(run.log, /^PUT current\.json$/m);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("refuses --promote with --site before reading the artifact or the store", async () => {
+		const root = await mkdtemp(join(tmpdir(), "wh-release-front-"));
+		try {
+			const { artifact } = await writeArtifact(root);
+			const run = await runReleaseFront(root, [
+				"--from",
+				artifact,
+				"--site",
+				"alpha",
+				"--promote",
+				"--repo",
+				CLI_SOURCE.repo,
+				"--sha",
+				CLI_SOURCE.sha,
+				"--tree",
+				CLI_SOURCE.tree,
+			]);
+			assert.notEqual(run.status, 0);
+			assert.match(`${run.stdout}${run.stderr}`, /--promote and --site alpha contradict each other/);
+			assert.doesNotMatch(`${run.stdout}${run.stderr}`, /CLOUDFLARE_ACCOUNT_ID/);
+			assert.equal(run.log, "");
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("refuses --promote when the store has no complete compatible pair", async () => {
+		const root = await mkdtemp(join(tmpdir(), "wh-release-front-"));
+		try {
+			const { artifact } = await writeArtifact(root);
+			const run = await runReleaseFront(
+				root,
+				["--from", artifact, "--promote", "--repo", CLI_SOURCE.repo, "--sha", CLI_SOURCE.sha, "--tree", CLI_SOURCE.tree],
+				{},
+			);
+			assert.notEqual(run.status, 0);
+			assert.match(`${run.stdout}${run.stderr}`, /current\.json is missing/);
+			assert.doesNotMatch(run.log, /^PUT current\.json$/m);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+});
 
 describe("install-front", () => {
 	it("installs one front on one site, with the engine that site already runs", async () => {

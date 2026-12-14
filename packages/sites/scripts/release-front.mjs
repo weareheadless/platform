@@ -2,12 +2,16 @@
 /**
  * Store a front as a front version: a build of front/, or an artifact packaged elsewhere.
  *
- *   node packages/sites/scripts/release-front.mjs [--no-promote] [--site <siteId>]
+ *   node packages/sites/scripts/release-front.mjs [--promote] [--site <siteId>]
  *        [--from <artifactDir>] [--repo <r> --sha <s> --tree <t>]
  *
  * A front version is named by the fingerprint of its bytes and never changes. Sites keep the
- * front they have: storing a new one changes no site. Unless --no-promote, current.json names
- * it as the front new sites are created with. Run `npx astro build` in front/ first.
+ * front they have and storing an ordinary artifact changes no fleet default: current.json is
+ * only rewritten when `--promote` is passed explicitly. Promotion requires a complete,
+ * compatible pair in the store (current.json names an engine whose manifest and modules are
+ * stored and whose contracts include this front's contract), and is refused with `--site`.
+ * `--no-promote` is accepted for compatibility and is the default. Run `npx astro build` in
+ * front/ first.
  *
  * `--site <siteId>` stores the front for that site and never promotes it: a site's own design
  * change must not become the default every new site is created with. It needs a source revision
@@ -27,7 +31,8 @@
  *     `validateFrontArtifact` for an artifact — the same rules, run before the bucket exists;
  *   - asset bytes against the hash they are stored under, and a stored version never changing:
  *     `storeFront`, for both paths, because that is where the bytes are written;
- *   - promotion compatibility with the current engine's manifest: `storeFront`, for both.
+ *   - promotion completeness and compatibility with the current engine's release: `storeFront`,
+ *     for both, and only when `--promote` was passed explicitly and no `--site` was given.
  *
  * The content contract is not a flag: the build declares it (front/package.json, copied into
  * dist/content-contract.txt) and packaging refuses a build that does not say which contract it
@@ -49,9 +54,11 @@ import { account, bucket } from "./build-store.mjs";
 const argv = process.argv.slice(2);
 const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const site = flag("--site");
-/* A per-site store is never a promotion: asking for both is a contradiction the store refuses,
-   so the flag simply takes precedence and says so in its output. */
-const promote = !argv.includes("--no-promote") && !site;
+/* Storing is the default; promotion is a separate explicit operation that needs --promote. A
+   per-site store is never a promotion, so --site with --promote is refused before any work. */
+const promote = argv.includes("--promote");
+if (promote && argv.includes("--no-promote")) throw new Error("--promote and --no-promote contradict each other: pass --promote to make this front the default, or neither to store it without promoting");
+if (promote && site) throw new Error(`--promote and --site ${site} contradict each other: a front stored for one site never promotes current.json, which names the front new sites are created with`);
 const from = flag("--from");
 
 /* The contract belongs to the build, never to the caller: a flag that named one could store a
@@ -126,6 +133,7 @@ const stored = await storeFront(
 );
 
 if (!stored.stored) console.log("already stored (same bytes)");
-if (stored.promoted) console.log(`new sites now get front ${packaged.version}`);
-if (stored.site) console.log(`stored for site ${stored.site}; current.json unchanged`);
+if (stored.promoted) console.log(`promoted: new sites now get front ${packaged.version}`);
+else if (stored.site) console.log(`stored for site ${stored.site}; not promoted: current.json unchanged`);
+else console.log(`stored without promotion: current.json unchanged (pass --promote with a complete compatible engine to make new sites use front ${packaged.version})`);
 console.log(`FRONT=${packaged.version}`);

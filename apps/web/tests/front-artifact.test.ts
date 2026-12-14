@@ -1,6 +1,7 @@
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -64,6 +65,30 @@ function memoryStore(): FrontObjectStore & { written: string[]; objects: Map<str
 }
 
 const source = { repo: "weareheadless/site-fixture", sha: "a".repeat(40), tree: "b".repeat(40) };
+
+const encoder = new TextEncoder();
+const gzip = (text: string) => new Uint8Array(gzipSync(Buffer.from(text, "utf8")));
+
+/**
+ * A store that already holds a complete, compatible pair: current.json names an engine, and that
+ * engine's release has its manifest (with the contracts it serves) and its modules. Promotion is
+ * only allowed against a pair like this; a store with no engine, or a partial release, is refused.
+ */
+function completeStore({
+  engine = "engine-a",
+  contracts = ["content-v1"],
+  front = "older",
+}: { engine?: string; contracts?: string[]; front?: string } = {}) {
+  const store = memoryStore();
+  const set = (key: string, value: string) => store.objects.set(key, encoder.encode(value));
+  set("current.json", JSON.stringify({ version: engine, front }));
+  set(`releases/${engine}/manifest.json`, JSON.stringify({ version: engine, contracts }));
+  store.objects.set(
+    `releases/${engine}/modules.json.gz`,
+    gzip(JSON.stringify({ "engine/index.mjs": "export default { fetch() {} };\n" })),
+  );
+  return store;
+}
 
 describe("a build is packaged only when it is a front", () => {
   it("names the artifact by the fingerprint of its bytes", async () => {
@@ -150,9 +175,23 @@ describe("storing a front", () => {
     await storeFront(store, packaged);
     expect(store.objects.has("current.json")).toBe(false);
 
-    const promoting = memoryStore();
+    const promoting = completeStore();
     await storeFront(promoting, packaged, { promote: true });
-    expect(JSON.parse(new TextDecoder().decode(promoting.objects.get("current.json")))).toMatchObject({ front: packaged.version });
+    expect(JSON.parse(new TextDecoder().decode(promoting.objects.get("current.json")))).toMatchObject({
+      version: "engine-a",
+      front: packaged.version,
+    });
+  });
+
+  it("stores an ordinary artifact without changing current.json, even in a complete compatible store", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = completeStore();
+    const before = new TextDecoder().decode(store.objects.get("current.json"));
+    const result = await storeFront(store, packaged);
+    expect(result).toMatchObject({ version: packaged.version, stored: true, promoted: false });
+    expect(store.written).not.toContain("current.json");
+    expect(new TextDecoder().decode(store.objects.get("current.json"))).toBe(before);
   });
 
   it("stores a front for one site and never promotes it", async () => {
@@ -163,6 +202,16 @@ describe("storing a front", () => {
     expect(result).toMatchObject({ site: "site-a", promoted: false });
     expect(store.objects.has("current.json")).toBe(false);
     expect(store.written.some((key) => key.startsWith("fronts/"))).toBe(true);
+  });
+
+  it("never promotes when a site is given, even if promote is true", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = completeStore();
+    const before = new TextDecoder().decode(store.objects.get("current.json"));
+    await expect(storeFront(store, packaged, { promote: true, site: "site-a" })).rejects.toThrow(/never promotes/);
+    expect(store.written).toEqual([]);
+    expect(new TextDecoder().decode(store.objects.get("current.json"))).toBe(before);
   });
 
   it("refuses to store a front for one site without the revision it came from", async () => {
@@ -190,7 +239,7 @@ describe("storing a front", () => {
   it("writes nothing when the same bytes are stored again", async () => {
     const { dist } = await build();
     const packaged = await packageFront({ dist, source });
-    const store = memoryStore();
+    const store = completeStore();
     await storeFront(store, packaged, { promote: true });
     const writes = store.written.length;
     const again = await storeFront(store, packaged, { promote: true });
@@ -261,9 +310,7 @@ describe("storing a front", () => {
   it("refuses to promote a front the current engine does not serve", async () => {
     const { dist } = await build();
     const packaged = await packageFront({ dist, source });
-    const store = memoryStore();
-    await store.put("current.json", JSON.stringify({ version: "engine-a", front: "older" }), "application/json");
-    await store.put("releases/engine-a/manifest.json", JSON.stringify({ version: "engine-a", contracts: ["content-v2"] }), "application/json");
+    const store = completeStore({ contracts: ["content-v2"] });
     const before = store.written.length;
     await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/engine-a serves content-v2/);
     expect(store.written.length).toBe(before);
@@ -272,11 +319,77 @@ describe("storing a front", () => {
   it("refuses to promote under an engine that has no manifest", async () => {
     const { dist } = await build();
     const packaged = await packageFront({ dist, source });
-    const store = memoryStore();
-    await store.put("current.json", JSON.stringify({ version: "engine-b" }), "application/json");
+    const store = completeStore({ engine: "engine-b" });
+    store.objects.delete("releases/engine-b/manifest.json");
     const before = store.written.length;
     await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/has no releases\/engine-b\/manifest\.json/);
     expect(store.written.length).toBe(before);
+  });
+
+  it("refuses to promote when current.json is missing and names no engine", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = memoryStore();
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/current\.json is missing/);
+    expect(store.written).toEqual([]);
+  });
+
+  it("refuses to promote when current.json names no engine", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    for (const content of ["{}", JSON.stringify({ front: "older" }), JSON.stringify({ version: "" })]) {
+      const store = memoryStore();
+      store.objects.set("current.json", encoder.encode(content));
+      await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/names no engine/);
+      expect(store.written).toEqual([]);
+    }
+  });
+
+  it("refuses to promote when the named engine is not in the store", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = memoryStore();
+    store.objects.set("current.json", encoder.encode(JSON.stringify({ version: "engine-missing" })));
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/has no releases\/engine-missing\/manifest\.json/);
+    expect(store.written).toEqual([]);
+  });
+
+  it("refuses to promote a partial engine release with no modules", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = completeStore();
+    store.objects.delete("releases/engine-a/modules.json.gz");
+    const before = new TextDecoder().decode(store.objects.get("current.json"));
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/has no releases\/engine-a\/modules\.json\.gz/);
+    expect(store.written).toEqual([]);
+    expect(new TextDecoder().decode(store.objects.get("current.json"))).toBe(before);
+  });
+
+  it("refuses to promote when the engine manifest names another version", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = completeStore();
+    store.objects.set(
+      "releases/engine-a/manifest.json",
+      encoder.encode(JSON.stringify({ version: "engine-other", contracts: ["content-v1"] })),
+    );
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/manifest\.json names engine "engine-other"/);
+    expect(store.written).toEqual([]);
+  });
+
+  it("refuses to promote a front whose stored release is incomplete", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist, source });
+    const store = completeStore();
+    const basePut = store.put.bind(store);
+    // Simulate a store that fails to persist the front's modules object.
+    store.put = async (key, body, contentType) => {
+      if (key === `fronts/${packaged.version}/modules.json.gz`) return;
+      return basePut(key, body, contentType);
+    };
+    const before = new TextDecoder().decode(store.objects.get("current.json"));
+    await expect(storeFront(store, packaged, { promote: true })).rejects.toThrow(/modules\.json\.gz is missing from the store/);
+    expect(new TextDecoder().decode(store.objects.get("current.json"))).toBe(before);
   });
 
   it("refuses a front whose modules are stored but whose manifest is not", async () => {
@@ -286,6 +399,16 @@ describe("storing a front", () => {
     await store.put(`fronts/${packaged.version}/modules.json.gz`, new TextEncoder().encode("half-written"), "application/gzip");
     const before = store.written.length;
     await expect(storeFront(store, packaged)).rejects.toThrow(/modules stored but no manifest/);
+    expect(store.written.length).toBe(before);
+  });
+
+  it("refuses a front whose manifest is stored but whose modules are not", async () => {
+    const { dist } = await build();
+    const packaged = await packageFront({ dist });
+    const store = memoryStore();
+    await store.put(`fronts/${packaged.version}/manifest.json`, encoder.encode(JSON.stringify(packaged.manifest)), "application/json");
+    const before = store.written.length;
+    await expect(storeFront(store, packaged)).rejects.toThrow(/manifest stored but no modules/);
     expect(store.written.length).toBe(before);
   });
 });

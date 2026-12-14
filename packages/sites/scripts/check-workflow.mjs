@@ -28,7 +28,8 @@
  * Nothing here reaches the network, and nothing here touches a site.
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -197,7 +198,7 @@ const secretsInPublish = occurrences(jobText(publish), "secrets.");
 const otherJobs = Object.entries(jobs).filter(([name]) => name !== "build" && name !== "publish").map(([, job]) => jobText(job)).join("\n");
 pass(
 	secretsInPublish > 0 && occurrences(jobText(build), "secrets.") === 1 && occurrences(otherJobs, "secrets.") === 0,
-	`secrets. appears ${secretsInPublish} times in publish (the store, the Worker read and the install) and once in build (the checkout token); no other job uses one, and none needs a signing key`,
+	`secrets. appears ${secretsInPublish} times in publish (the site checkout, the store, the Worker read and the install) and once in build (the checkout token); no other job uses one, and none needs a signing key`,
 );
 
 const storeIndex = indexOfStep("store");
@@ -208,6 +209,8 @@ const contractIndex = indexOfStep("verify-contract");
 const engineIndex = indexOfStep("verify-engine");
 const installIndex = indexOfStep("install");
 const servingIndex = indexOfStep("verify-serving");
+const treeIndex = indexOfStep("verify-tree");
+const downloadIndex = publishSteps.findIndex((step) => step.uses?.startsWith("actions/download-artifact"));
 const publishById = Object.fromEntries(publishSteps.map((step, index) => [step.id ?? `step-${index}`, step]));
 
 pass(
@@ -221,16 +224,49 @@ pass(
 	"the store step hands the downloaded artifact to release-front.mjs --from, for one site",
 );
 pass(/manifest\.source/.test(publishById["verify-source"]?.run ?? "") && /repo/.test(publishById["verify-source"]?.run ?? ""), "verify-source compares the artifact's manifest.source with the dispatched repo/sha/tree");
+const approvalRun = publishById["verify-approval"]?.run ?? "";
 pass(
-	/ES256/.test(publishById["verify-approval"]?.run ?? "") &&
-		/front-release/.test(publishById["verify-approval"]?.run ?? "") &&
-		/createPublicKey/.test(publishById["verify-approval"]?.run ?? "") &&
+	/ES256/.test(approvalRun) &&
+		/front-release/.test(approvalRun) &&
+		/createPublicKey/.test(approvalRun) &&
 		/vars\.FRONT_APPROVAL_JWK/.test(JSON.stringify(publishById["verify-approval"]?.env ?? {})),
 	"verify-approval checks an ES256 signature against the public JWK from vars, with no private key in the workflow",
 );
 pass(
-	/aud/.test(publishById["verify-approval"]?.run ?? "") && /claims\[field\]|claims\.site|claims\.repo/.test(publishById["verify-approval"]?.run ?? ""),
+	/aud/.test(approvalRun) && /claims\[field\]|claims\.site|claims\.repo/.test(approvalRun),
 	"verify-approval then compares the token's site/repo/sha/tree claims with the dispatch",
+);
+pass(
+	/claims\.exp/.test(approvalRun) &&
+		/Number\.isFinite\(claims\.exp\)/.test(approvalRun) &&
+		/claims\.exp <= nowSeconds|claims\.exp \* 1000 <= Date\.now\(\)/.test(approvalRun) &&
+		!/typeof claims\.exp === "number" &&/.test(approvalRun) &&
+		/claims\.iat/.test(approvalRun) &&
+		/600/.test(approvalRun),
+	"verify-approval requires a finite, unexpired exp within the ten-minute iat/exp window: a token without exp is refused, not skipped",
+);
+const publishSiteCheckout = publishSteps.find((step) => step.uses?.startsWith("actions/checkout") && step.with?.repository === "${{ inputs.repo }}");
+pass(
+	Boolean(publishSiteCheckout) &&
+		publishSiteCheckout.with?.ref === "${{ inputs.sha }}" &&
+		String(publishSiteCheckout.with?.["persist-credentials"]) === "false" &&
+		String(publishSiteCheckout.with?.["fetch-depth"]) === "1",
+	"the protected publish job checks out the site repository at the approved sha, with no persisted credential",
+);
+const treeRun = publishById["verify-tree"]?.run ?? "";
+const treeEnv = JSON.stringify(publishById["verify-tree"]?.env ?? {});
+pass(
+	/rev-parse HEAD/.test(treeRun) &&
+		/HEAD\^\{tree\}/.test(treeRun) &&
+		/status --porcelain/.test(treeRun) &&
+		/REFUSED/.test(treeRun) &&
+		/SHA/.test(treeEnv) &&
+		/TREE/.test(treeEnv),
+	"verify-tree derives the checkout commit, tree and cleanliness from git and refuses a dirty checkout or tree mismatch",
+);
+pass(
+	treeIndex >= 0 && downloadIndex >= 0 && treeIndex < downloadIndex && treeIndex < sourceIndex && treeIndex < storeIndex,
+	"verify-tree runs in the protected publish job before the artifact is downloaded, compared or stored",
 );
 pass(
 	/not front modules|front\//.test(publishById["verify-contract"]?.run ?? "") &&
@@ -340,6 +376,107 @@ try {
 	pass(control.status !== 0 && /CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required/.test(controlText) && !/^FRONT=/m.test(control.stdout ?? ""), "the same artifact with matching flags passes the provenance guard and stops at the credential boundary, so the refusal above is about provenance");
 } finally {
 	rmSync(work, { recursive: true, force: true });
+}
+
+/* ── 3. the guards themselves, run offline against signed tokens and a real git checkout ───── */
+
+/** The JavaScript inside a `node --input-type=module <<'NODE'` run block, as YAML parsed it. */
+function nodeHeredoc(run) {
+	const lines = String(run ?? "").split("\n");
+	const start = lines.findIndex((line) => /^node\b.*<<'NODE'/.test(line));
+	const end = start < 0 ? -1 : lines.indexOf("NODE", start + 1);
+	if (start < 0 || end < 0) throw new Error("the step has no node heredoc");
+	return lines.slice(start + 1, end).join("\n");
+}
+
+const verifyWork = mkdtempSync(join(tmpdir(), "wh-verify-"));
+try {
+	const approvalScript = join(verifyWork, "verify-approval.mjs");
+	writeFileSync(approvalScript, nodeHeredoc(publishById["verify-approval"]?.run));
+	const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+	const jwk = JSON.stringify(publicKey.export({ format: "jwk" }));
+	const approvalSha = "a".repeat(40);
+	const approvalTree = "b".repeat(40);
+	const signToken = (claims) => {
+		const header = Buffer.from(JSON.stringify({ alg: "ES256" })).toString("base64url");
+		const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+		const signature = sign("sha256", Buffer.from(`${header}.${payload}`), { key: privateKey, dsaEncoding: "ieee-p1363" });
+		return `${header}.${payload}.${Buffer.from(signature).toString("base64url")}`;
+	};
+	const baseClaims = () => {
+		const now = Math.floor(Date.now() / 1000);
+		return { aud: "front-release", site: "proof-site", repo, sha: approvalSha, tree: approvalTree, iat: now, exp: now + 600 };
+	};
+	const runApproval = (claims) =>
+		spawnSync(process.execPath, [approvalScript], {
+			encoding: "utf8",
+			env: {
+				...cleanEnv,
+				SITE: "proof-site",
+				REPO: repo,
+				SHA: approvalSha,
+				TREE: approvalTree,
+				APPROVAL: signToken(claims),
+				FRONT_APPROVAL_JWK: jwk,
+			},
+		});
+	const approvalText = (result) => `${result.stdout ?? ""}${result.stderr ?? ""}`;
+
+	const validClaims = baseClaims();
+	const valid = runApproval(validClaims);
+	pass(valid.status === 0 && /approval verified/.test(valid.stdout ?? ""), `verify-approval accepts valid signed claims with a ten-minute exp (exit ${valid.status})`);
+
+	const noExp = baseClaims();
+	delete noExp.exp;
+	const missingExp = runApproval(noExp);
+	pass(missingExp.status !== 0 && /no finite expiry \(exp\)/.test(approvalText(missingExp)), "verify-approval refuses a token with no exp instead of skipping expiry");
+
+	const stringExp = { ...baseClaims(), exp: "9999999999" };
+	const nonNumericExp = runApproval(stringExp);
+	pass(nonNumericExp.status !== 0 && /no finite expiry \(exp\)/.test(approvalText(nonNumericExp)), "verify-approval refuses a non-numeric/non-finite exp");
+
+	const expiredBase = baseClaims();
+	const expired = runApproval({ ...expiredBase, iat: expiredBase.iat - 601, exp: expiredBase.iat - 1 });
+	pass(expired.status !== 0 && /has expired/.test(approvalText(expired)), "verify-approval refuses an expired token");
+
+	const farFutureBase = baseClaims();
+	const farFuture = runApproval({ ...farFutureBase, exp: farFutureBase.iat + 3600 });
+	pass(farFuture.status !== 0 && /ten-minute|ten minutes/.test(approvalText(farFuture)), "verify-approval refuses an exp beyond the documented ten-minute window");
+
+	/* The tree guard runs the step's own shell against a real temporary checkout. */
+	const treeWork = join(verifyWork, "tree-check");
+	const treeRepo = join(treeWork, "site-checkout");
+	mkdirSync(treeRepo, { recursive: true });
+	const git = (args) => spawnSync("git", args, { cwd: treeRepo, encoding: "utf8" });
+	git(["init", "-q"]);
+	writeFileSync(join(treeRepo, "README.md"), "fixture\n");
+	git(["add", "README.md"]);
+	const committed = git(["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture"]);
+	if (!pass(committed.status === 0, "tree guard test fixture committed in a temporary git repository")) throw new Error("git fixture could not be committed");
+	const head = git(["rev-parse", "HEAD"]).stdout.trim();
+	const headTree = git(["rev-parse", "HEAD^{tree}"]).stdout.trim();
+	const runTreeStep = (sha, tree) =>
+		spawnSync("bash", ["-c", treeRun], {
+			cwd: treeWork,
+			encoding: "utf8",
+			env: { ...cleanEnv, SHA: sha, TREE: tree },
+		});
+
+	const treeValid = runTreeStep(head, headTree);
+	pass(treeValid.status === 0 && /matching the approved commit and tree/.test(treeValid.stdout ?? ""), `verify-tree accepts a clean checkout at the approved commit and tree (exit ${treeValid.status})`);
+
+	const treeMismatch = runTreeStep(head, "f".repeat(40));
+	pass(treeMismatch.status !== 0 && /not the approved/.test(approvalText(treeMismatch)), "verify-tree refuses a checkout whose actual git tree differs from the approved tree");
+
+	const wrongCommit = runTreeStep("0".repeat(40), headTree);
+	pass(wrongCommit.status !== 0 && /checked-out commit|not the approved/.test(approvalText(wrongCommit)), "verify-tree refuses a checkout whose HEAD is not the approved commit");
+
+	writeFileSync(join(treeRepo, "untracked.txt"), "dirty\n");
+	const dirty = runTreeStep(head, headTree);
+	pass(dirty.status !== 0 && /not clean/.test(approvalText(dirty)), "verify-tree refuses a dirty working tree (an untracked file) even when HEAD matches");
+	rmSync(join(treeRepo, "untracked.txt"));
+} finally {
+	rmSync(verifyWork, { recursive: true, force: true });
 }
 
 console.log(failed === 0 ? "\nall checks passed" : `\n${failed} ${failed === 1 ? "check" : "checks"} failed`);

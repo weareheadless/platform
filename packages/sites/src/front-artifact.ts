@@ -282,7 +282,13 @@ export type FrontObjectStore = {
 };
 
 export type StoreFrontOptions = {
-	/** Rewrite current.json so new sites are created with this front. Off by default: storing changes no site. */
+	/**
+	 * Rewrite current.json so new sites are created with this front. Off by default: storing an
+	 * ordinary artifact changes no site and no fleet default. Promotion is a separate, explicit
+	 * operation (`promote: true`) and fails closed unless current.json names an engine whose
+	 * complete release in the store serves this front's contract, and this front's release is
+	 * complete in the store.
+	 */
 	promote?: boolean;
 	/** Store this front for one site only. Such a store never promotes and never writes current.json. */
 	site?: string;
@@ -338,20 +344,89 @@ function mergeSource(stored: FrontSource | undefined, provenance: FrontSource | 
 }
 
 /**
- * Refuse a promotion the engine in current.json could not serve. The store holds that engine's
- * own manifest (`releases/<engine>/manifest.json`), which lists the content contracts it serves; a
- * front whose contract is not among them would be named for every new site and then fail to
- * render. A missing engine manifest is a refusal too: nothing then records what the engine can do.
+ * Read current.json for a promotion. A promotion binds the front to the engine current.json names,
+ * so a missing current.json or one naming no engine is refused rather than treated as "nothing to
+ * be incompatible with": a complete pair needs both halves, and no named engine means no pair.
+ */
+async function readCurrentForPromotion(store: FrontObjectStore, version: string): Promise<{ current: Record<string, unknown>; engine: string }> {
+	const bytes = await store.get("current.json");
+	if (!bytes) {
+		throw new Error(`front ${version} cannot be promoted: current.json is missing, so no engine is named and there is no complete engine+front pair to bind`);
+	}
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(decode(bytes));
+	} catch {
+		throw new Error(`front ${version} cannot be promoted: current.json is not valid JSON, so no engine is named`);
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new Error(`front ${version} cannot be promoted: current.json is not an object, so no engine is named`);
+	}
+	const current = parsed as Record<string, unknown>;
+	if (typeof current.version !== "string" || current.version.trim() === "") {
+		throw new Error(`front ${version} cannot be promoted: current.json names no engine version, so there is no complete engine+front pair to bind`);
+	}
+	return { current, engine: current.version };
+}
+
+/**
+ * Refuse a promotion the engine in current.json could not serve, and refuse a partial engine store.
+ * The store holds that engine's own manifest (`releases/<engine>/manifest.json`), which lists the
+ * content contracts it serves, and its modules (`releases/<engine>/modules.json.gz`); a front whose
+ * contract is not among them would be named for every new site and then fail to render, and a
+ * manifest without modules is a release that was never stored whole. A missing manifest or module
+ * object is a refusal too: nothing then records what the engine is or can do.
  */
 async function checkEngineServes(store: FrontObjectStore, engine: string, contract: string, version: string): Promise<void> {
-	const manifest = await store.get(`releases/${engine}/manifest.json`);
-	if (!manifest) {
+	const manifestBytes = await store.get(`releases/${engine}/manifest.json`);
+	if (!manifestBytes) {
 		throw new Error(`front ${version} cannot be promoted: current.json names engine ${engine}, which has no releases/${engine}/manifest.json, so nothing records the contracts it serves`);
 	}
-	const contracts = (JSON.parse(decode(manifest)) as { contracts?: string[] }).contracts ?? [];
+	let manifest: { version?: unknown; contracts?: unknown };
+	try {
+		manifest = JSON.parse(decode(manifestBytes)) as { version?: unknown; contracts?: unknown };
+	} catch {
+		throw new Error(`front ${version} cannot be promoted: releases/${engine}/manifest.json is not valid JSON`);
+	}
+	if (typeof manifest.version !== "string" || manifest.version !== engine) {
+		throw new Error(`front ${version} cannot be promoted: releases/${engine}/manifest.json names engine ${JSON.stringify(manifest.version)}, not ${engine}: the stored engine release is incomplete or does not match its version`);
+	}
+	const contracts = Array.isArray(manifest.contracts) ? manifest.contracts.filter((item): item is string => typeof item === "string") : [];
 	if (!contracts.includes(contract)) {
 		throw new Error(`front ${version} reads ${contract}; engine ${engine} serves ${contracts.length > 0 ? contracts.join(", ") : "no content contract"}: refusing to make it the front new sites are created with`);
 	}
+	if (!(await store.get(`releases/${engine}/modules.json.gz`))) {
+		throw new Error(`front ${version} cannot be promoted: engine ${engine} has no releases/${engine}/modules.json.gz: the stored engine release is incomplete`);
+	}
+}
+
+/**
+ * Prove the promoted front is complete in the store before current.json names it: both the manifest
+ * and the modules exist, the manifest describes this version and contract, and the stored modules
+ * still fingerprint to the version they are filed under. A partial or corrupted store is refused,
+ * so current.json never points new sites at a front that cannot be served.
+ */
+async function checkFrontStored(store: FrontObjectStore, version: string, contract: string): Promise<void> {
+	const manifestBytes = await store.get(`fronts/${version}/manifest.json`);
+	if (!manifestBytes) throw new Error(`front ${version} cannot be promoted: fronts/${version}/manifest.json is missing from the store`);
+	const modulesBytes = await store.get(`fronts/${version}/modules.json.gz`);
+	if (!modulesBytes) throw new Error(`front ${version} cannot be promoted: fronts/${version}/modules.json.gz is missing from the store: the stored front is incomplete`);
+	let manifest: FrontManifest;
+	try {
+		manifest = JSON.parse(decode(manifestBytes)) as FrontManifest;
+	} catch {
+		throw new Error(`front ${version} cannot be promoted: fronts/${version}/manifest.json is not valid JSON`);
+	}
+	if (manifest.version !== version) throw new Error(`front ${version} cannot be promoted: fronts/${version}/manifest.json names version ${JSON.stringify(manifest.version)}, not ${version}`);
+	if (manifest.contract !== contract) throw new Error(`front ${version} cannot be promoted: its stored manifest declares ${JSON.stringify(manifest.contract)}, not ${contract}`);
+	let modules: Record<string, string>;
+	try {
+		modules = JSON.parse(await gunzip(modulesBytes)) as Record<string, string>;
+	} catch {
+		throw new Error(`front ${version} cannot be promoted: fronts/${version}/modules.json.gz is not readable`);
+	}
+	const actual = await frontFingerprint(modules, manifest.assets ?? {});
+	if (actual !== version) throw new Error(`front ${version} cannot be promoted: its stored bytes do not match its version (${actual}): the stored front is incomplete or corrupted`);
 }
 
 /**
@@ -370,12 +445,16 @@ async function verifiedAssetBytes(version: string, path: string, asset: Packaged
 
 /**
  * Write a packaged front as `fronts/<version>/modules.json.gz` + `manifest.json`. Storing changes
- * no site unless `promote` is set; a front stored for one site is never promoted. The same bytes
- * stored twice write nothing; different bytes under an existing version are refused. Nothing is
- * written before every refusal has had its say.
+ * no site and no fleet default unless `promote: true` is given explicitly; a front stored for one
+ * site is never promoted. A promotion is refused unless current.json names an engine whose
+ * complete release serves this front's contract and the stored front is itself complete. The same
+ * bytes stored twice write nothing; different bytes under an existing version are refused. Nothing
+ * is written before every refusal has had its say.
  */
 export async function storeFront(store: FrontObjectStore, packaged: PackagedFront, options: StoreFrontOptions = {}): Promise<StoreFrontResult> {
 	const { version } = packaged;
+	/* Only an explicit boolean true promotes: an omitted, false or otherwise truthy option stores
+	   an ordinary artifact, which never reads or writes current.json. */
 	const promote = options.promote === true;
 	if (promote && options.site) throw new Error(`front ${version} is stored for site ${options.site}: it never promotes current.json, which names the front new sites are created with`);
 
@@ -386,11 +465,10 @@ export async function storeFront(store: FrontObjectStore, packaged: PackagedFron
 	if (options.site && !source) throw new Error(`front ${version} is stored for site ${options.site} without saying which revision it was built from: the protected publish step compares it with the change that was approved`);
 	if (promote && !source) throw new Error(`front ${version} is promoted as the front new sites are created with without saying which revision it was built from: the protected publish step compares it with the change that was approved`);
 
-	const currentBytes = promote ? await store.get("current.json") : null;
-	const current = currentBytes ? (JSON.parse(decode(currentBytes)) as { version?: string; front?: string }) : {};
-	/* A store that has never had an engine released names none, so there is nothing for a front to
-	   be incompatible with; one that names an engine must record the contracts that engine serves. */
-	if (promote && current.version) await checkEngineServes(store, current.version, packaged.manifest.contract, version);
+	/* A promotion requires a complete, compatible engine+front pair. Read the named engine and check
+	   its release before writing anything, so a refused promotion leaves the store untouched. */
+	const promoted = promote ? await readCurrentForPromotion(store, version) : undefined;
+	if (promoted) await checkEngineServes(store, promoted.engine, packaged.manifest.contract, version);
 
 	const bodies = new Map<string, Uint8Array>();
 	for (const [path, asset] of Object.entries(packaged.assets)) bodies.set(path, await verifiedAssetBytes(version, path, asset));
@@ -400,10 +478,11 @@ export async function storeFront(store: FrontObjectStore, packaged: PackagedFron
 	const modulesText = JSON.stringify(packaged.modules);
 
 	const existingModules = await store.get(`${prefix}/modules.json.gz`);
-	const existingManifest = existingModules ? await store.get(`${prefix}/manifest.json`) : null;
-	/* Modules without a manifest are a release that was never written whole. Completing it here
-	   would turn a half-write into a version that looks as if it had been stored in one go. */
+	const existingManifest = await store.get(`${prefix}/manifest.json`);
+	/* A half-written release is refused rather than completed: modules without a manifest would look
+	   stored whole once a manifest is added, and a manifest without modules cannot serve anything. */
 	if (existingModules && !existingManifest) throw new Error(`front ${version} has modules stored but no manifest: the stored release is half-written, so it is refused rather than completed`);
+	if (!existingModules && existingManifest) throw new Error(`front ${version} has a manifest stored but no modules: the stored release is half-written, so it is refused rather than completed`);
 	let stored = true;
 	if (existingModules && existingManifest) {
 		if ((await gunzip(existingModules)) !== modulesText) throw new Error(`front ${version} is already stored with different bytes: a stored front never changes`);
@@ -421,7 +500,12 @@ export async function storeFront(store: FrontObjectStore, packaged: PackagedFron
 		await store.put(`${prefix}/manifest.json`, JSON.stringify(manifest), "application/json");
 	}
 
-	if (promote && current.front !== version) await store.put("current.json", JSON.stringify({ ...current, front: version }), "application/json");
+	if (promoted) {
+		await checkFrontStored(store, version, packaged.manifest.contract);
+		if (promoted.current.front !== version) {
+			await store.put("current.json", JSON.stringify({ ...promoted.current, front: version }), "application/json");
+		}
+	}
 	return { version, stored, promoted: promote, ...(options.site ? { site: options.site } : {}) };
 }
 
