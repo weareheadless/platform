@@ -1,0 +1,49 @@
+{
+  "experiment": "AI map experiment",
+  "phase": "control",
+  "commit": "e203e73e791eeeb92533c3eb517638868a7162dd",
+  "branch": "feat/first-light",
+  "mapSetId": "857163f0c0d1",
+  "mapAssetsBase": "/atlas-map/",
+  "treeId": "a462a1a40b5c",
+  "treeAssets": {
+    "bin": "/atlas-map/a462a1a40b5c/trees.bin",
+    "index": "/atlas-map/a462a1a40b5c/trees.index.json"
+  },
+  "camera": {
+    "center": [-87.4619, 20.1986],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+  },
+  "clock": {
+    "time": "12:30",
+    "date": "2026-12-12"
+  },
+  "viewport": {
+    "page": { "width": 1440, "height": 900 },
+    "captureElement": ".ca-map",
+    "capture": { "width": 1440, "height": 833 }
+  },
+  "deviceScaleFactor": 1,
+  "query": "miniature=on&reveal=off",
+  "baseUrl": "http://127.0.0.1:4348",
+  "command": "node scripts/compare-art-reference.mjs http://127.0.0.1:4348 --query \"miniature=on&reveal=off\" --poses 01 --skip-motion --out docs/evidence/ai-map/control",
+  "image": {
+    "path": "docs/evidence/ai-map/control/01-app.png",
+    "workPath": "docs/evidence/ai-map/control/.work/01-app.png",
+    "bytes": 2553472,
+    "sha256": "aa710a719be6209fa068d4bf01fa83b2c63efe8aacf2c61469404730052e8d0b"
+  },
+  "reportPath": "docs/evidence/ai-map/control/report.json",
+  "capture": {
+    "startedUtc": "2026-12-14T15:23:59.894Z",
+    "generatedUtc": "2026-12-14T15:33:33.894Z",
+    "durationSeconds": 574,
+    "poses": ["01"],
+    "skipMotion": true,
+    "webglContextLoss": 0,
+    "retries": []
+  },
+  "timestampUtc": "2026-12-14T15:33:33.894Z"
+}

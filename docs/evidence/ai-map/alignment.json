@@ -1,0 +1,283 @@
+{
+  "schema": "ai-map-alignment/1",
+  "method": "SIFT matches + cv2.estimateAffine2D (RANSAC 2px); landmark displacement is the affine-mapped control point vs the same normalized coordinate in the candidate",
+  "frame": {
+    "width": 1440,
+    "height": 833
+  },
+  "normalization": "raw 1536x864 candidates scaled uniformly to 1481x833, then centered horizontally cropped 20px left / 21px right to 1440x833; same transform for A/B/C, no local warp",
+  "thresholds": {
+    "landmark_within_width_fraction": 0.01,
+    "focus_within_width_fraction": 0.005,
+    "min_landmarks_within": 9
+  },
+  "candidates": {
+    "A": {
+      "file": "candidate-A-enhanced.png",
+      "matches": 735,
+      "inliers": 688,
+      "affine": {
+        "sx": 1.02888,
+        "sy": 1.02532,
+        "shear_xy": 0.00064,
+        "shear_yx": -0.00029,
+        "tx": -20.53,
+        "ty": -8.33
+      },
+      "landmarks_within_1pct_width": 9,
+      "landmarks_total": 10,
+      "focus_within_0_5pct_width": true,
+      "structural_gate_provisional": true,
+      "points": [
+        {
+          "id": "focus-centre",
+          "label": "Focus \u00b7 centre roof",
+          "distance_px": 2.07,
+          "fraction_width": 0.00144,
+          "within_1pct_width": true
+        },
+        {
+          "id": "junction-roundabout",
+          "label": "Roundabout NE",
+          "distance_px": 7.12,
+          "fraction_width": 0.00494,
+          "within_1pct_width": true
+        },
+        {
+          "id": "junction-west",
+          "label": "Street bend W",
+          "distance_px": 12.64,
+          "fraction_width": 0.00878,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-left-white",
+          "label": "White roof W",
+          "distance_px": 13.51,
+          "fraction_width": 0.00938,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-dome",
+          "label": "Rounded roof N",
+          "distance_px": 2.9,
+          "fraction_width": 0.00201,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-centre-brown",
+          "label": "Brown roof W-C",
+          "distance_px": 9.19,
+          "fraction_width": 0.00638,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-north-east",
+          "label": "Roof NE",
+          "distance_px": 6.04,
+          "fraction_width": 0.00419,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-east-white",
+          "label": "White roof E",
+          "distance_px": 11.7,
+          "fraction_width": 0.00813,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-far-east",
+          "label": "Cream roof far E",
+          "distance_px": 18.85,
+          "fraction_width": 0.01309,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-south-east",
+          "label": "White cluster SE",
+          "distance_px": 12.47,
+          "fraction_width": 0.00866,
+          "within_1pct_width": true
+        }
+      ]
+    },
+    "B": {
+      "file": "candidate-B-illustration.png",
+      "matches": 236,
+      "inliers": 203,
+      "affine": {
+        "sx": 1.02836,
+        "sy": 1.02505,
+        "shear_xy": 0.00091,
+        "shear_yx": -9e-05,
+        "tx": -20.33,
+        "ty": 0.32
+      },
+      "landmarks_within_1pct_width": 5,
+      "landmarks_total": 10,
+      "focus_within_0_5pct_width": false,
+      "structural_gate_provisional": false,
+      "points": [
+        {
+          "id": "focus-centre",
+          "label": "Focus \u00b7 centre roof",
+          "distance_px": 10.56,
+          "fraction_width": 0.00733,
+          "within_1pct_width": true
+        },
+        {
+          "id": "junction-roundabout",
+          "label": "Roundabout NE",
+          "distance_px": 10.95,
+          "fraction_width": 0.0076,
+          "within_1pct_width": true
+        },
+        {
+          "id": "junction-west",
+          "label": "Street bend W",
+          "distance_px": 16.76,
+          "fraction_width": 0.01164,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-left-white",
+          "label": "White roof W",
+          "distance_px": 16.25,
+          "fraction_width": 0.01129,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-dome",
+          "label": "Rounded roof N",
+          "distance_px": 6.75,
+          "fraction_width": 0.00469,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-centre-brown",
+          "label": "Brown roof W-C",
+          "distance_px": 13.44,
+          "fraction_width": 0.00934,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-north-east",
+          "label": "Roof NE",
+          "distance_px": 9.54,
+          "fraction_width": 0.00663,
+          "within_1pct_width": true
+        },
+        {
+          "id": "roof-east-white",
+          "label": "White roof E",
+          "distance_px": 16.27,
+          "fraction_width": 0.0113,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-far-east",
+          "label": "Cream roof far E",
+          "distance_px": 20.77,
+          "fraction_width": 0.01443,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-south-east",
+          "label": "White cluster SE",
+          "distance_px": 19.87,
+          "fraction_width": 0.0138,
+          "within_1pct_width": false
+        }
+      ]
+    },
+    "C": {
+      "file": "candidate-C-cinematic.png",
+      "matches": 269,
+      "inliers": 214,
+      "affine": {
+        "sx": 1.02994,
+        "sy": 1.02472,
+        "shear_xy": 0.00082,
+        "shear_yx": 0.0003,
+        "tx": -21.32,
+        "ty": -30.79
+      },
+      "landmarks_within_1pct_width": 0,
+      "landmarks_total": 10,
+      "focus_within_0_5pct_width": false,
+      "structural_gate_provisional": false,
+      "points": [
+        {
+          "id": "focus-centre",
+          "label": "Focus \u00b7 centre roof",
+          "distance_px": 20.45,
+          "fraction_width": 0.0142,
+          "within_1pct_width": false
+        },
+        {
+          "id": "junction-roundabout",
+          "label": "Roundabout NE",
+          "distance_px": 23.53,
+          "fraction_width": 0.01634,
+          "within_1pct_width": false
+        },
+        {
+          "id": "junction-west",
+          "label": "Street bend W",
+          "distance_px": 23.31,
+          "fraction_width": 0.01619,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-left-white",
+          "label": "White roof W",
+          "distance_px": 25.9,
+          "fraction_width": 0.01799,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-dome",
+          "label": "Rounded roof N",
+          "distance_px": 24.54,
+          "fraction_width": 0.01704,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-centre-brown",
+          "label": "Brown roof W-C",
+          "distance_px": 23.07,
+          "fraction_width": 0.01602,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-north-east",
+          "label": "Roof NE",
+          "distance_px": 24.02,
+          "fraction_width": 0.01668,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-east-white",
+          "label": "White roof E",
+          "distance_px": 22.17,
+          "fraction_width": 0.0154,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-far-east",
+          "label": "Cream roof far E",
+          "distance_px": 28.77,
+          "fraction_width": 0.01998,
+          "within_1pct_width": false
+        },
+        {
+          "id": "roof-south-east",
+          "label": "White cluster SE",
+          "distance_px": 15.17,
+          "fraction_width": 0.01054,
+          "within_1pct_width": false
+        }
+      ]
+    }
+  }
+}

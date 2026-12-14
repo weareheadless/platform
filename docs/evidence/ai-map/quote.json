@@ -1,0 +1,35 @@
+{
+  "gate": "AI map experiment step 2 - first spending gate",
+  "provider": "openrouter",
+  "model": "openai/gpt-5.4-image-2",
+  "model_as_reported_by_session": "openrouter/openai/gpt-5.4-image-2",
+  "pricing_source": "https://openrouter.ai/api/v1/models (fetched 2026-12-14)",
+  "pricing_as_published_usd": {
+    "prompt_per_token": 0.000008,
+    "completion_per_token": 0.000015,
+    "image_output": 0.00003,
+    "input_cache_read_per_token": 0.000002,
+    "web_search": 0.01
+  },
+  "pricing_notes": "Fields copied verbatim from the model entry's `pricing` object. The API returns rate units without a per-image total; prompt/completion are per token, and `image_output` is published as 0.00003 USD. The endpoint does not state the token or size-tier multiplier for a 1440x833 output.",
+  "input_images_per_call": 1,
+  "input_image_description": "The frozen control frame (1440x833)",
+  "output_images_per_call": 1,
+  "size_tier": "2K tier requested, 16:9 aspect; raw output 1536x864, normalized to 1440x833",
+  "calls": 3,
+  "max_approved_attempts": 3,
+  "calls_made": 3,
+  "retries": 0,
+  "status": "completed_within_cap",
+  "actual_billing_unknown": true,
+  "published_image_api_example": {
+    "source": "https://openrouter.ai/openai/gpt-5.4-image-2/llms.txt (fetched 2026-12-14)",
+    "completion_tokens": 4175,
+    "cost_usd": 0.04,
+    "note": "One example generation on the same model; input reference tokens are additional."
+  },
+  "estimated_total_usd": {"low": 0.12, "high": 0.45},
+  "estimate_note": "Estimate, not exact billing: OpenRouter advertises prompt, image and token unit rates plus one example of 4175 completion tokens costing $0.04, but does not publish a fixed per-image total for a 1440x833 edit. Three calls are expected to cost a few tenths of a dollar ($0.04-$0.15 each); the OpenChamber image tool did not return usage.cost, so reconcile the exact total in the provider console. Failed billed attempts, if any, count toward max_approved_attempts.",
+  "proposed_spend_cap_usd": 1.0,
+  "cap_note": "Owner approved up to $1.00 for exactly 3 calls (one each A/B/C) with no retries without further approval. Calls made: 3; retries: 0; further calls require new approval."
+}

@@ -24,8 +24,14 @@
  * Fail-soft: a 404 (index or container) draws nothing, logs one warning and never throws.
  */
 
+import { loadGLTexture, createFallbackTexture } from "./material-kit.mjs";
+
 const EARTH_C = 40075016.68557849;
 const DEG = Math.PI / 180;
+// Crown-local material UVs are in metres, wrapped once every TREE_MATERIAL_PERIOD metres so the
+// foliage sheet tiles at leaf-clump scale on every crown.
+const TREE_MATERIAL_PERIOD = 6.0;
+const TREE_MATERIAL_STRENGTH = 0.7;
 const Z = 14;
 const TILE_N = 1 << Z;
 const EXTENT = 8192;
@@ -396,6 +402,60 @@ void main() {
   fragColor = vec4(clamp(c, 0.0, 1.0), u_fade);
 }`;
 
+/** ONLY called when a `material` option is present: null keeps VERT/FRAG above byte-identical. */
+function materialVertSource(src) {
+	let out = src;
+	const before = out;
+	out = out.replace(
+		"out float v_local;    // crown 0..1 from underside to top; trunk 0..1 from ground to top",
+		"out float v_local;    // crown 0..1 from underside to top; trunk 0..1 from ground to top\nout vec2 v_matUV;",
+	);
+	out = out.replace(
+		"  vec3 p;\n  vec3 n;",
+		"  vec3 p;\n  vec3 n;\n  v_matUV = vec2(0.0);",
+	);
+	out = out.replace(
+		"    v_local = clamp((a_pos.z - CROWN_BOTTOM) / CROWN_HEIGHT, 0.0, 1.0);",
+		`    v_local = clamp((a_pos.z - CROWN_BOTTOM) / CROWN_HEIGHT, 0.0, 1.0);
+    // Crown-local, sway-independent UVs: rotated template xy and height in metres, so the
+    // foliage sheet stays fixed on the crown while the gust moves it (no swimming).
+    float ux = lxy.x * 0.62 + lxy.y * 0.48;
+    float uy = lxy.y * 0.62 - lxy.x * 0.48;
+    float rw = r * ${CROWN_WIDTH.toFixed(6)} * girth;
+    v_matUV = vec2(ux * rw + uy * rw * 0.35, crownBase + a_pos.z * crownScale + uy * rw * 0.45) / ${TREE_MATERIAL_PERIOD.toFixed(1)};`,
+	);
+	if (out === before || !out.includes("v_matUV = vec2(ux")) throw new Error("trees material vertex shader patch failed");
+	return out;
+}
+
+function materialFragSource(src) {
+	let out = src;
+	const before = out;
+	out = out.replace(
+		"in float v_local;\n\nuniform vec3 u_leaf;",
+		"in float v_local;\nin vec2 v_matUV;\n\nuniform vec3 u_leaf;",
+	);
+	out = out.replace(
+		"uniform float u_debug;     // 0 normal, 1 crown mask, 2 crown-top mask",
+		"uniform float u_debug;     // 0 normal, 1 crown mask, 2 crown-top mask\nuniform float u_material;\nuniform sampler2D u_materialTex;\nuniform vec3 u_materialMean;\nuniform float u_materialStrength;",
+	);
+	out = out.replace(
+		"  vec3 n = normalize(v_normal);\n  float ndl = dot(n, u_lightpos);",
+		`  if (u_material > 0.5 && v_part < 0.5) {
+    // Opaque foliage albedo normalised by its own mean: average colour is unchanged (1,1,1),
+    // hue variation is real, and the palette/night floor below still owns light and value.
+    vec3 detail = texture(u_materialTex, v_matUV).rgb / max(u_materialMean, vec3(0.05));
+    detail = clamp(detail, vec3(0.5), vec3(1.9));
+    base *= mix(vec3(1.0), detail, u_materialStrength);
+  }
+
+  vec3 n = normalize(v_normal);
+  float ndl = dot(n, u_lightpos);`,
+	);
+	if (out === before || !out.includes("u_materialMean")) throw new Error("trees material fragment shader patch failed");
+	return out;
+}
+
 export function createTreesLayer(options) {
 	const opts = Object.assign({
 		id: "atlas-trees",
@@ -415,12 +475,28 @@ export function createTreesLayer(options) {
 		maxInstances: MAX_INSTANCES,
 		fetchImpl: (u, o) => fetch(u, o),
 		onReady: null,
+		// Opt-in AI foliage sheet: { url, meanRGB: [r,g,b] (0..255), strength? }. Null = original path.
+		material: null,
+		onMaterialChange: null,
 	}, options || {});
 
 	const state = {
 		index: null,
 		failed: false,
 		ready: false,
+		materialTex: null,
+		materialFallback: null,
+		material: opts.material
+			? {
+					requested: true,
+					active: false,
+					url: opts.material.url || null,
+					strength: Number(opts.material.strength ?? TREE_MATERIAL_STRENGTH),
+					meanRGB: Array.isArray(opts.material.meanRGB) ? opts.material.meanRGB.slice() : [128, 128, 128],
+					bytes: 0,
+					error: null,
+				}
+			: { requested: false, active: false, url: null, strength: 0, meanRGB: [128, 128, 128], bytes: 0, error: null },
 		tiles: new Map(),     // key -> { entry, bytes: Uint8Array, have: number }
 		pending: new Map(),   // key -> { controller, target }
 		lost: new Set(),      // keys whose range could not be read: never retried
@@ -711,8 +787,9 @@ export function createTreesLayer(options) {
 		onAdd(map, gl) {
 			state.map = map;
 			state.gl = gl;
-			const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-			const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+			const hasMaterial = Boolean(opts.material && opts.material.url);
+			const vs = compile(gl, gl.VERTEX_SHADER, hasMaterial ? materialVertSource(VERT) : VERT);
+			const fs = compile(gl, gl.FRAGMENT_SHADER, hasMaterial ? materialFragSource(FRAG) : FRAG);
 			const prog = gl.createProgram();
 			gl.attachShader(prog, vs);
 			gl.attachShader(prog, fs);
@@ -727,10 +804,34 @@ export function createTreesLayer(options) {
 				"u_matrix", "u_pxPerUnit", "u_pxPerMetre", "u_fade", "u_scale", "u_time",
 				"u_leaf", "u_trunk", "u_contact", "u_contactAlpha", "u_ambient", "u_topGain",
 				"u_lightpos", "u_lightcolor", "u_skycolor", "u_intensity", "u_skyfill", "u_debug",
+				"u_material", "u_materialTex", "u_materialMean", "u_materialStrength",
 			]) {
 				loc[name] = gl.getUniformLocation(prog, name);
 			}
 			state.loc = loc;
+
+			if (hasMaterial) {
+				state.materialFallback = createFallbackTexture(gl);
+				loadGLTexture(gl, opts.material.url, { fetchImpl: opts.fetchImpl })
+					.then((loaded) => {
+						if (state.disposed) {
+							gl.deleteTexture(loaded.texture);
+							return;
+						}
+						state.materialTex = loaded.texture;
+						state.material.active = true;
+						state.material.bytes = loaded.bytes;
+						state.material.error = null;
+						opts.onMaterialChange?.(layer.getMaterial());
+						if (!state.disposed) map.triggerRepaint();
+					})
+					.catch((error) => {
+						// Fail-soft: keep the flat palette canopy, warn once, never break the map.
+						state.material.error = String(error).slice(0, 160);
+						console.warn("[atlas] canopy material unavailable", state.material.error);
+						opts.onMaterialChange?.(layer.getMaterial());
+					});
+			}
 
 			const template = buildTemplate();
 			state.template = gl.createBuffer();
@@ -885,6 +986,16 @@ export function createTreesLayer(options) {
 				gl.uniform1f(state.loc.u_intensity, light.intensity);
 				gl.uniform1f(state.loc.u_skyfill, sky.fill);
 				gl.uniform1f(state.loc.u_debug, Number(opts.debug) || 0);
+				if (state.loc.u_material) {
+					gl.uniform1f(state.loc.u_material, state.materialTex ? 1 : 0);
+					gl.uniform1f(state.loc.u_materialStrength, state.material.strength);
+					const raw = state.material.meanRGB;
+					const norm = Math.max(raw[0] || 0, raw[1] || 0, raw[2] || 0) > 2 ? 1 / 255 : 1;
+					gl.uniform3f(state.loc.u_materialMean, (raw[0] || 0) * norm, (raw[1] || 0) * norm, (raw[2] || 0) * norm);
+					gl.activeTexture(gl.TEXTURE2);
+					gl.bindTexture(gl.TEXTURE_2D, state.materialTex || state.materialFallback);
+					gl.uniform1i(state.loc.u_materialTex, 2);
+				}
 
 				gl.bindVertexArray(state.vao);
 				gl.bindBuffer(gl.ARRAY_BUFFER, state.instanceBuffer);
@@ -915,6 +1026,11 @@ export function createTreesLayer(options) {
 
 		getStats() {
 			return { ...state.stats, ready: state.ready, failed: state.failed };
+		},
+
+		/** Diagnostics for the capture harness: whether the AI canopy sheet is in force. */
+		getMaterial() {
+			return { ...state.material, active: Boolean(state.materialTex) };
 		},
 
 		isReady() {
@@ -966,6 +1082,8 @@ export function createTreesLayer(options) {
 			if (state.instanceBuffer) gl.deleteBuffer(state.instanceBuffer);
 			if (state.template) gl.deleteBuffer(state.template);
 			if (state.vao) gl.deleteVertexArray(state.vao);
+			if (state.materialTex) gl.deleteTexture(state.materialTex);
+			if (state.materialFallback) gl.deleteTexture(state.materialFallback);
 			if (state.program) gl.deleteProgram(state.program);
 		},
 	};

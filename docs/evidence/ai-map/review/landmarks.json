@@ -1,0 +1,76 @@
+{
+  "imageWidth": 1440,
+  "imageHeight": 833,
+  "points": [
+    {
+      "id": "focus-centre",
+      "label": "Focus \u00b7 centre roof",
+      "x": 0.51042,
+      "y": 0.4922,
+      "note": "intended focus point; crisp roof corner near frame centre"
+    },
+    {
+      "id": "junction-roundabout",
+      "label": "Roundabout NE",
+      "x": 0.65972,
+      "y": 0.39616,
+      "note": "pale ring-road loop junction"
+    },
+    {
+      "id": "junction-west",
+      "label": "Street bend W",
+      "x": 0.19167,
+      "y": 0.54142,
+      "note": "pale street bend between roofs"
+    },
+    {
+      "id": "roof-left-white",
+      "label": "White roof W",
+      "x": 0.16389,
+      "y": 0.43217,
+      "note": "upper-left white roof corner"
+    },
+    {
+      "id": "roof-dome",
+      "label": "Rounded roof N",
+      "x": 0.44583,
+      "y": 0.29772,
+      "note": "curved roof edge top-centre"
+    },
+    {
+      "id": "roof-centre-brown",
+      "label": "Brown roof W-C",
+      "x": 0.26944,
+      "y": 0.46579,
+      "note": "large dark roof top-left corner"
+    },
+    {
+      "id": "roof-north-east",
+      "label": "Roof NE",
+      "x": 0.63194,
+      "y": 0.35414,
+      "note": "dark roof block north-east"
+    },
+    {
+      "id": "roof-east-white",
+      "label": "White roof E",
+      "x": 0.75694,
+      "y": 0.56423,
+      "note": "white roof corner east-centre"
+    },
+    {
+      "id": "roof-far-east",
+      "label": "Cream roof far E",
+      "x": 0.94097,
+      "y": 0.45018,
+      "note": "tall cream block far right"
+    },
+    {
+      "id": "roof-south-east",
+      "label": "White cluster SE",
+      "x": 0.67361,
+      "y": 0.86435,
+      "note": "white roof cluster bottom-right"
+    }
+  ]
+}

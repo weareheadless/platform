@@ -39,6 +39,18 @@ export interface RoofMeshOptions {
 	hideWalls?: boolean;
 	debugNormals?: boolean;
 	debugValues?: boolean;
+	/** Opt-in AI detail sheet (black/white RGB + alpha delta). Null/absent keeps the flat shader. */
+	material?: { url: string; strength?: number } | null;
+	onMaterialChange?: ((state: RoofMeshMaterialState) => void) | null;
+}
+
+export interface RoofMeshMaterialState {
+	requested: boolean;
+	active: boolean;
+	url: string | null;
+	strength: number;
+	bytes: number;
+	error: string | null;
 }
 
 export interface RoofMeshLayer {
@@ -53,6 +65,7 @@ export interface RoofMeshLayer {
 	setDesat(value: number): void;
 	setEmissive(value: number, color?: string): void;
 	getStats(): RoofMeshStats;
+	getMaterial(): RoofMeshMaterialState;
 	setHideWalls(on: boolean): void;
 	setDebugNormals(on: boolean): void;
 	setDebugValues(on: boolean): void;

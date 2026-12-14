@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI map · review harness</title>
+<link rel="stylesheet" href="review.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="row">
+    <h1>AI map · review harness</h1>
+    <div class="group" role="group" aria-label="Candidate" id="candidateButtons"></div>
+    <div class="group" role="group" aria-label="View mode">
+      <button type="button" data-mode="split" id="btnSplit" aria-pressed="true">Side by side</button>
+      <button type="button" data-mode="wipe" id="btnWipe" aria-pressed="false">A/B wipe</button>
+    </div>
+    <span class="spacer"></span>
+    <span class="readout" id="zoomReadout" title="100% = one image pixel per CSS pixel">Zoom —</span>
+    <button type="button" class="plain" id="btnReset" title="Reset zoom and pan to fit the frame (key 0)">Fit / reset</button>
+  </div>
+  <div class="row">
+    <span class="lbl">Crops <span class="lbl-note">(1:1 pixels)</span></span>
+    <div class="group" role="group" aria-label="Crop presets" id="cropButtons"></div>
+    <span class="sep"></span>
+    <label class="check" id="lblVeil"><input type="checkbox" id="chkVeil"> Dashboard veil <kbd>space</kbd></label>
+    <label class="check" id="lblLandmarks"><input type="checkbox" id="chkLandmarks" checked> Landmarks <kbd>L</kbd></label>
+    <label class="check" id="lblEdit"><input type="checkbox" id="chkEdit"> Edit landmarks</label>
+    <span class="sep"></span>
+    <button type="button" class="plain" id="btnExport" title="Download the current landmark points as landmarks.json">Export JSON</button>
+    <button type="button" class="plain" id="btnLoadLandmarks" title="Load a landmarks.json file from disk">Load landmarks…</button>
+    <button type="button" class="plain" id="btnLoadConfig" title="Load a review-config.json file from disk">Load config…</button>
+    <input type="file" id="fileLandmarks" accept=".json,application/json" hidden>
+    <input type="file" id="fileConfig" accept=".json,application/json" hidden>
+  </div>
+  <div id="statusLine">
+    <span id="statusImages"></span>
+    <span id="statusLandmarks"></span>
+    <span id="statusConfig"></span>
+  </div>
+  <div id="message" role="status" aria-live="polite"></div>
+</header>
+
+<main id="stage" data-mode="split">
+  <section class="pane" id="paneRef">
+    <header class="pane-head"><span class="role">Reference</span><span class="name" id="refLabel">Control</span></header>
+    <div class="vp" id="vpRef" data-vp="ref">
+      <div class="world" data-world="ref"></div>
+      <div class="pane-missing" id="missingRef" hidden></div>
+    </div>
+  </section>
+
+  <section class="pane" id="paneCand">
+    <header class="pane-head"><span class="role">Candidate</span><span class="name" id="candLabel">—</span></header>
+    <div class="vp" id="vpCand" data-vp="cand">
+      <div class="world" data-world="cand"></div>
+      <div class="pane-missing" id="missingCand" hidden></div>
+    </div>
+  </section>
+
+  <section class="pane" id="paneWipe">
+    <header class="pane-head"><span class="role">Wipe</span><span class="name" id="wipeLabel">—</span></header>
+    <div class="vp vp-wipe" id="vpWipe" data-vp="wipe">
+      <div class="world" data-world="wipeCand"></div>
+      <div class="wipe-ref-wrap" id="wipeRefWrap"><div class="world" data-world="wipeRef"></div></div>
+      <div class="wipe-tags" aria-hidden="true">
+        <span class="tag">Control</span>
+        <span class="tag tag-right" id="wipeCandTag">A</span>
+      </div>
+      <div class="wipe-handle" id="wipeHandle" role="slider" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+        <span class="wipe-line"></span>
+        <span class="wipe-grip">⇔</span>
+      </div>
+      <div class="pane-missing" id="missingWipe" hidden></div>
+    </div>
+  </section>
+</main>
+
+<aside id="editPanel" hidden>
+  <div class="ep-head">
+    <span class="ep-title">Landmarks editor</span>
+    <span class="ep-hint">Edit mode: click the image to add a point · drag a marker or edit X/Y to move · Delete removes the selected point.</span>
+    <span class="ep-selected" id="epSelected">No landmark selected</span>
+  </div>
+  <ul id="pointList"></ul>
+  <div class="ep-note">
+    <label for="selLabel">Label</label>
+    <input type="text" id="selLabel" placeholder="Select a landmark to edit its label" disabled>
+    <label for="selX">X</label>
+    <input type="number" id="selX" min="0" max="1" step="0.001" placeholder="0..1" disabled>
+    <label for="selY">Y</label>
+    <input type="number" id="selY" min="0" max="1" step="0.001" placeholder="0..1" disabled>
+    <label for="selNote">Note</label>
+    <textarea id="selNote" rows="1" placeholder="Optional note (e.g. roof corner, junction, focus point)" disabled></textarea>
+  </div>
+</aside>
+
+<footer id="keyhints">
+  <strong>Keys</strong> (ignored while typing in a field):
+  <kbd>←</kbd><kbd>→</kbd> candidate ·
+  <kbd>space</kbd> dashboard veil ·
+  <kbd>L</kbd> landmarks ·
+  <kbd>0</kbd> fit/reset ·
+  <kbd>Delete</kbd> remove selected landmark (edit mode) ·
+  wheel = zoom at cursor · drag = pan · drag the wipe handle to compare
+</footer>
+
+<script src="review.js" defer></script>
+</body>
+</html>

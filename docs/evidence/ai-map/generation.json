@@ -1,0 +1,77 @@
+{
+  "schema": "ai-map-generation/1",
+  "timestamp_utc": "2026-12-14",
+  "provider": "openrouter",
+  "model": "openai/gpt-5.4-image-2",
+  "tool": "openchamber_image",
+  "aspect": "16:9",
+  "resolution_tier": "2K",
+  "input_image": {
+    "file": "control/01-app.png",
+    "width": 1440,
+    "height": 833,
+    "sha256": "aa710a719be6209fa068d4bf01fa83b2c63efe8aacf2c61469404730052e8d0b"
+  },
+  "prompts_source": "prompts.md",
+  "calls_made": 3,
+  "retries": 0,
+  "max_approved_attempts": 3,
+  "approved_spend_cap_usd": 1.0,
+  "billing_note": "Actual usage.cost not returned by the OpenChamber image tool; reconcile from provider usage. Public-rate estimate only.",
+  "calls": [
+    {
+      "direction": "A",
+      "prompt": "prompts.md#A",
+      "raw_file": "raw/candidate-A-enhanced.png",
+      "raw_dimensions": [
+        1536,
+        864
+      ],
+      "raw_sha256": "ba09002e30b86786c27172d0097890aa54255c8b941a3eda3636b0556eccc4f4",
+      "normalized_file": "candidate-A-enhanced.png",
+      "normalized_dimensions": [
+        1440,
+        833
+      ],
+      "normalized_sha256": "07e1d88c5c4e27f8eba510fe8d3bce268e182eb345f915500690bb284c3eff74",
+      "normalization": "scale uniformly to 1481x833, center-crop x 20..1460",
+      "status": "generated"
+    },
+    {
+      "direction": "B",
+      "prompt": "prompts.md#B",
+      "raw_file": "raw/candidate-B-illustration.png",
+      "raw_dimensions": [
+        1536,
+        864
+      ],
+      "raw_sha256": "55bc0a9056c35b5de78bdf105839041ede31e974e144fbf72bc984fa0d005230",
+      "normalized_file": "candidate-B-illustration.png",
+      "normalized_dimensions": [
+        1440,
+        833
+      ],
+      "normalized_sha256": "ee7d4141d07bdba659587a703dde3a07b9a0462be3e39ea7475c203776a2bf38",
+      "normalization": "scale uniformly to 1481x833, center-crop x 20..1460",
+      "status": "generated"
+    },
+    {
+      "direction": "C",
+      "prompt": "prompts.md#C",
+      "raw_file": "raw/candidate-C-cinematic.png",
+      "raw_dimensions": [
+        1536,
+        864
+      ],
+      "raw_sha256": "b6449ea55aa3bed8cba2ba7e8364f2e171c7a4f51b2d95840e511908c0617c18",
+      "normalized_file": "candidate-C-cinematic.png",
+      "normalized_dimensions": [
+        1440,
+        833
+      ],
+      "normalized_sha256": "fc871ca7f5284d878f0a0f698127f2adbd3cef9a5b71ccd7278b22c57a935e7f",
+      "normalization": "scale uniformly to 1481x833, center-crop x 20..1460",
+      "status": "generated"
+    }
+  ]
+}

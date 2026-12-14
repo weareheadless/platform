@@ -1,0 +1,30 @@
+{
+  "schema": "ai-map-review-config/1",
+  "imageWidth": 1440,
+  "imageHeight": 833,
+  "images": {
+    "control": {
+      "label": "Control",
+      "paths": ["../control/.work/01-app.png", "../control/01-app.png"]
+    },
+    "A": {
+      "label": "A · Enhanced miniature",
+      "paths": ["../candidate-A-enhanced.png"]
+    },
+    "B": {
+      "label": "B · Architectural illustration",
+      "paths": ["../candidate-B-illustration.png"]
+    },
+    "C": {
+      "label": "C · Cinematic world",
+      "paths": ["../candidate-C-cinematic.png"]
+    }
+  },
+  "candidateOrder": ["control", "A", "B", "C"],
+  "wipe": { "start": 0.5 },
+  "cropPresets": [
+    { "id": "roof-edges", "label": "Roof edges", "x": 0.30, "y": 0.41, "width": 0.16, "height": 0.18 },
+    { "id": "canopy", "label": "Canopy", "x": 0.77, "y": 0.21, "width": 0.16, "height": 0.18 },
+    { "id": "street", "label": "Street", "x": 0.78, "y": 0.63, "width": 0.16, "height": 0.18 }
+  ]
+}

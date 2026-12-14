@@ -24,6 +24,8 @@ import { REGION_VIEW } from "./region";
 import { createBloomLayer } from "./bloom-layer.mjs";
 import { createMiniatureLayer, createAmbientDriver } from "./miniature-layer.mjs";
 import { parseEnhance, choosePixelRatio, BLOOM, GRAIN, type Enhance, type RatioPick } from "./enhance";
+import { MATERIAL_KIT } from "./materials-manifest";
+import { parseMaterialsFlag, MATERIAL_PATTERN_PIXEL_RATIO } from "./material-kit.mjs";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -779,6 +781,42 @@ function canopyPattern(background: string, size = 64): ImageData {
 	return context.getImageData(0, 0, size, size);
 }
 
+/**
+ * The coast volumes' shared zoom/height expressions. These live outside `styleFor` because the
+ * experimental material overlays (`?materials=on`) duplicate the wall and roof-cap geometry with
+ * the same heights; nothing about the shipped style changes.
+ */
+const FLOOR = 13.4;
+const FULL = 14;
+const RISE: [number, number][] = [
+	[FLOOR, 0],
+	[13.6, 0.3],
+	[13.8, 0.95],
+	[FULL, 2.6],
+	[15.5, 1.9],
+	[16.6, 1.3],
+	[17.4, 1],
+];
+const volumeHeight = [
+	"interpolate",
+	["linear"],
+	["zoom"],
+	...RISE.flatMap(([at, factor]) => [at, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor]]),
+];
+const BEVEL = 0.5;
+const wallBodyHeight = [
+	"interpolate",
+	["linear"],
+	["zoom"],
+	...RISE.flatMap(([at, factor]) => [at, ["max", 0, ["-", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], BEVEL]]]),
+];
+const roofCapHeight = [
+	"interpolate",
+	["linear"],
+	["zoom"],
+	...RISE.flatMap(([at, factor]) => [at, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], 0.25]]),
+];
+
 function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) {
 	const mono = ["costa-mono"];
 	const coast = payload.variant === "coast";
@@ -802,49 +840,12 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 	// each stop, so the cap sits exactly on the wall prism at every zoom.
 	// The volumes rise out of the plan instead of switching on.
 	//
-	// `FLOOR` is the zoom at which a prism exists at all, and the factor table below takes it
-	// from nothing to the full drawn height by `FULL` — the zoom at which the old style simply
-	// began drawing. Nothing above `FULL` changes, so the arrival frame is untouched; below it
-	// a house is a plate first and a wall later, and towers (whose drawn height is largest)
-	// cover the most ground last. The measured curve of that transition is in
-	// `docs/evidence/atlas-descent/`.
-	const FLOOR = 13.4;
-	const FULL = 14;
-	// Draw-height factor per zoom: the style's own exaggeration (2.6x at z14 -> 1x at z17.4)
-	// times the rise. From `FULL` up these are the shipped stops at the shipped zooms, so the
-	// drawn height above 14 is arithmetically identical to the style before this change.
-	const RISE: [number, number][] = [
-		[FLOOR, 0],
-		[13.6, 0.3],
-		[13.8, 0.95],
-		[FULL, 2.6],
-		[15.5, 1.9],
-		[16.6, 1.3],
-		[17.4, 1],
-	];
-	const volumeHeight = [
-		"interpolate",
-		["linear"],
-		["zoom"],
-		...RISE.flatMap(([at, factor]) => [at, ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor]]),
-	];
-	// R5's bevel: the top half-metre of each wall is a darker band of the same stucco family, so
-	// a wall meets its eave with an edge instead of a flat plane. It is a second extrusion that
-	// starts where the wall stops, not a band drawn over it: two solids over the same span would
-	// share their side faces and z-fight. Written per stop for the same reason the cap is.
-	const BEVEL = 0.5;
-	const wallBodyHeight = [
-		"interpolate",
-		["linear"],
-		["zoom"],
-		...RISE.flatMap(([at, factor]) => [at, ["max", 0, ["-", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], BEVEL]]]),
-	];
-	const roofCapHeight = [
-		"interpolate",
-		["linear"],
-		["zoom"],
-		...RISE.flatMap(([at, factor]) => [at, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], 0.25]]),
-	];
+	// `FLOOR`, `FULL`, `RISE` and the shared height expressions are module-level (see above):
+	// the material overlays reuse the exact same geometry. R5's bevel: the top half-metre of each
+	// wall is a darker band of the same stucco family, so a wall meets its eave with an edge
+	// instead of a flat plane. It is a second extrusion that starts where the wall stops, not a
+	// band drawn over it: two solids over the same span would share their side faces and
+	// z-fight. Written per stop for the same reason the cap is.
 	// A roof-detail feature's own heights, both relative to the wall top the volumes draw at this
 	// zoom: `wallTop + b/100 .. wallTop + t/100`. Written per stop for the same reason the cap is.
 	const detailAt = (prop: string) => [
@@ -2170,6 +2171,32 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// The reveal belongs to the workspace: the explorer and reading maps have no journey and no
 	// selection to read, and the brief keeps beacons off every reading page.
 	const REVEAL_PAGE = REVEAL && initial.variant === "coast" && Boolean(root.closest("[data-workspace]"));
+	// The AI material prototype's A/B door: `?materials=on` or `=1`, model look and coast only.
+	// Absent/empty/off/anything else is OFF, which runs the pre-material code path unchanged.
+	const MATERIALS = MODEL_LOOK && initial.variant === "coast" && parseMaterialsFlag(search);
+	// Diagnostics for the capture harness. With MATERIALS off nothing writes to it beyond the
+	// manifest's own immutable metadata; no image is fetched and no layer or array grows.
+	const materialsDiag: Record<string, any> = {
+		on: MATERIALS,
+		images: [] as string[],
+		layers: [] as string[],
+		urls: {
+			wall: MATERIAL_KIT.sheets.wall.url,
+			roof: MATERIAL_KIT.sheets.roof.url,
+			canopy: MATERIAL_KIT.sheets.canopy.url,
+		},
+		bytes: {
+			wall: MATERIAL_KIT.sheets.wall.bytes,
+			roof: MATERIAL_KIT.sheets.roof.bytes,
+			canopy: MATERIAL_KIT.sheets.canopy.bytes,
+		},
+		pixelRatio: MATERIAL_PATTERN_PIXEL_RATIO,
+		patternAlphaScale: { wall: 1, roof: 1 },
+		requested: { wall: false, roof: false, canopy: false },
+		errors: [] as string[],
+		roofmesh: { requested: false, active: false, strength: 0, bytes: 0, error: null as string | null },
+		trees: { requested: false, active: false, strength: 0, bytes: 0, error: null as string | null },
+	};
 	const dayParam = search.get("day");
 	const dayKey = dayParam === "landscape" ? "landscape" : dayParam === "model" ? "model" : "sunny";
 	const initialMoment = resolveMoment(window.location.search);
@@ -2239,6 +2266,112 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const camera = pendingDescent
 		? { center: descentView!.center, zoom: descentView!.zoom, pitch: descentView!.pitch ?? 0, bearing: 0 }
 		: cameraFor(payload, phone);
+
+	/** Insert the wall/roof translucent pattern overlays once their sheet has loaded. A failed
+	 *  load warns once and leaves the map with only the shipped colour layers. */
+	const installMaterialPattern = (kind: "wall" | "roof") => {
+		if (!MATERIALS) return;
+		const sheet = kind === "wall" ? MATERIAL_KIT.sheets.wall : MATERIAL_KIT.sheets.roof;
+		const imageName = kind === "wall" ? "atlas-mat-wall" : "atlas-mat-roof";
+		const layerId = kind === "wall" ? "atlas-mat-walls" : "atlas-mat-roofs";
+		materialsDiag.requested[kind] = true;
+		const idAfter = (target: string): string | undefined => {
+			const layers = map.getStyle()?.layers ?? [];
+			const index = layers.findIndex((entry: any) => entry.id === target);
+			return index >= 0 && index + 1 < layers.length ? layers[index + 1].id : undefined;
+		};
+		map
+			.loadImage(sheet.url)
+			.then((response: any) => {
+				// This MapLibre build's `loadImage` resolves to an image response wrapper whose
+				// `.data` is the HTMLImageElement/ImageBitmap; addImage needs the inner image.
+				let image = response?.data ?? response;
+				if (!image || (image.width === undefined && !(image instanceof HTMLImageElement))) throw new Error("empty image");
+				// Pattern-image alpha fix: the raw sheets are smooth so their 8-bit quantised alpha
+				// tops out below the contract's perturbation envelope (wall 0.35, roof 0.30).
+				// Rescale the sheet's own alpha uniformly (never above its target max, capped 4x)
+				// so the source detail reads at the z16.3 close pose; RGB stays pure black/white and
+				// the signed mean stays ~0, so the palette and clock underneath are untouched.
+				try {
+					const width = image.width || MATERIAL_KIT.sheets.wall.width;
+					const height = image.height || MATERIAL_KIT.sheets.wall.height;
+					const canvas = document.createElement("canvas");
+					canvas.width = width;
+					canvas.height = height;
+					const ctx = canvas.getContext("2d", { willReadFrequently: true });
+					if (ctx) {
+						ctx.drawImage(image, 0, 0, width, height);
+						const imgData = ctx.getImageData(0, 0, width, height);
+						const px = imgData.data;
+						let maxAlpha = 0;
+						for (let i = 3; i < px.length; i += 4) if (px[i] > maxAlpha) maxAlpha = px[i];
+						const targetMax = (kind === "wall" ? 0.35 : 0.30) * 255;
+						const scale = maxAlpha > 0 ? Math.max(1, Math.min(4, targetMax / maxAlpha)) : 1;
+						if (scale > 1.001) {
+							for (let i = 0; i < px.length; i += 4) {
+								const alpha = px[i + 3];
+								if (alpha === 0) {
+									px[i] = 0;
+									px[i + 1] = 0;
+									px[i + 2] = 0;
+									continue;
+								}
+								const white = px[i] + px[i + 1] + px[i + 2] > 382 ? 255 : 0;
+								px[i] = white;
+								px[i + 1] = white;
+								px[i + 2] = white;
+								px[i + 3] = Math.min(255, Math.round(alpha * scale));
+							}
+							image = new ImageData(px, width, height);
+						}
+						materialsDiag.patternAlphaScale[kind] = +scale.toFixed(3);
+					}
+				} catch {
+					// Keep the original sheet image if canvas readback is unavailable.
+				}
+				if (!map.hasImage(imageName)) map.addImage(imageName, image, { pixelRatio: MATERIAL_PATTERN_PIXEL_RATIO });
+				if (!map.hasImage(imageName)) throw new Error("map.addImage rejected sheet");
+				if (!materialsDiag.images.includes(imageName)) materialsDiag.images.push(imageName);
+				if (!map.getLayer(layerId)) {
+					// No fill-extrusion-color: the schema forbids color alongside a pattern, and the
+					// sheet's black/white alpha is blended over the already-coloured solid underneath.
+					const base: any = {
+						id: layerId,
+						type: "fill-extrusion",
+						source: "heights",
+						"source-layer": "buildings",
+						minzoom: FLOOR,
+					};
+					const paint =
+						kind === "wall"
+							? {
+									"fill-extrusion-height": wallBodyHeight,
+									"fill-extrusion-opacity": 0.94,
+									"fill-extrusion-vertical-gradient": true,
+									"fill-extrusion-pattern": imageName,
+								}
+							: {
+									"fill-extrusion-base": volumeHeight,
+									"fill-extrusion-height": roofCapHeight,
+									"fill-extrusion-opacity": 0.94,
+									"fill-extrusion-vertical-gradient": true,
+									"fill-extrusion-pattern": imageName,
+								};
+					const target = map.getLayer(kind === "wall" ? "buildings-bevel" : "roof-rim");
+					const anchor = kind === "wall" ? "buildings-wall" : "buildings";
+					map.addLayer({ ...base, paint }, target ? (kind === "wall" ? "buildings-bevel" : "roof-rim") : map.getLayer(anchor) ? idAfter(anchor) : undefined);
+					materialsDiag.layers.push(layerId);
+					const liveLayers = (window as any).__atlasMap?.layers;
+					if (Array.isArray(liveLayers) && !liveLayers.includes(layerId)) liveLayers.push(layerId);
+					map.triggerRepaint();
+				}
+			})
+			.catch((error: any) => {
+				const message = `${kind}: ${String(error?.message ?? error).slice(0, 140)}`;
+				materialsDiag.errors.push(message);
+				console.warn("[atlas] material sheet unavailable", message);
+			});
+	};
 
 	const map = new maplibregl.Map({
 		container: mount,
@@ -2631,6 +2764,14 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			// draws nothing and logs one warning (the grain fade stays off with it).
 			if (TREES_ENABLED && !map.getLayer("atlas-trees") && map.getLayer("buildings-flat")) {
 				try {
+					const treesMaterial = MATERIALS
+						? { url: MATERIAL_KIT.sheets.canopy.url, meanRGB: [...MATERIAL_KIT.sheets.canopy.meanRGB], strength: 0.7 }
+						: null;
+					if (treesMaterial) {
+						materialsDiag.requested.canopy = true;
+						materialsDiag.trees.requested = true;
+						materialsDiag.trees.strength = treesMaterial.strength;
+					}
 					treesLayer = createTreesLayer({
 						binUrl: TREES.url,
 						indexUrl: TREES.indexUrl,
@@ -2639,6 +2780,17 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						// sea uses; undefined (and therefore still) with ?miniature=off.
 						time: ambient ? () => ambient.time() : undefined,
 						enabled: () => treesVisible,
+						...(treesMaterial
+							? {
+									material: treesMaterial,
+									onMaterialChange: (state: any) => {
+										materialsDiag.trees.active = Boolean(state?.active);
+										materialsDiag.trees.bytes = Number(state?.bytes) || 0;
+										materialsDiag.trees.error = state?.error ?? null;
+										if (state?.error) materialsDiag.errors.push(`canopy: ${String(state.error).slice(0, 140)}`);
+									},
+								}
+							: {}),
 						onReady: () => {
 							treesGrainFade = true;
 							repaintClock();
@@ -2675,12 +2827,31 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			// The same immutable set that supplies the heights archive supplies its tiles.
 			if (!map.getLayer("roofmesh") && map.getLayer("buildings")) {
 				try {
+					// Strength 1.4 aligns the roof sheet's measured max delta (~0.21) with the
+					// contract's ~0.30 envelope; modest and neutral on average.
+					const roofMaterial = MATERIALS ? { url: MATERIAL_KIT.sheets.roof.url, strength: 1.4 } : null;
+					if (roofMaterial) {
+						materialsDiag.requested.roof = true;
+						materialsDiag.roofmesh.requested = true;
+						materialsDiag.roofmesh.strength = roofMaterial.strength;
+					}
 					roofMeshLayer = createRoofMeshLayer({
 						url: mapAsset("roofmesh.bin"),
 						minzoom: 13,
 						light: COAST_LIGHT,
 						desat: MODEL_LOOK ? 0.45 : 0,
 						enabled: () => roofMeshVisible,
+						...(roofMaterial
+							? {
+									material: roofMaterial,
+									onMaterialChange: (state: any) => {
+										materialsDiag.roofmesh.active = Boolean(state?.active);
+										materialsDiag.roofmesh.bytes = Number(state?.bytes) || 0;
+										materialsDiag.roofmesh.error = state?.error ?? null;
+										if (state?.error) materialsDiag.errors.push(`roof: ${String(state.error).slice(0, 140)}`);
+									},
+								}
+							: {}),
 					});
 					map.addLayer(roofMeshLayer, map.getLayer("places") ? "places" : undefined);
 				} catch (error) {
@@ -2688,6 +2859,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					console.warn("roofmesh layer failed", error);
 					roofMeshLayer = null;
 				}
+			}
+			// Experimental AI material kit: wall and roof detail patterns, fetched and installed
+			// only with `?materials=on` on the coast model look. Off = no request, no image, no layer.
+			if (MATERIALS) {
+				installMaterialPattern("wall");
+				installMaterialPattern("roof");
 			}
 			// R7's beacons: every home the workspace can open, one thin stem with a small dim light on
 			// its roof, drawn in the map so it takes the lens and the tilt (a DOM dot would not). A
@@ -2951,6 +3128,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			renders: () => (window as any).__atlasRenders ?? 0,
 			// The living miniature as it is in force: lens/grade stats and the ambient driver's
 			// state (running, or why it is paused), for the cost harness.
+			// The AI material prototype's state, for the capture harness (A/B frame verification).
+			materials: materialsDiag,
 			miniature: {
 				on: MINIATURE,
 				stats: () => ({

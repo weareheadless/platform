@@ -12,8 +12,15 @@
  *   planes sit on the cap the style already draws.
  */
 
+import { loadGLTexture, createFallbackTexture } from "./material-kit.mjs";
+
 const EARTH_C = 40075016.68557849;
 const DEG = Math.PI / 180;
+// One repeat of the AI roof/wall detail sheet spans about this many ground metres; the
+// mercator metres used in the shader are inflated by 1/cos(lat), so the shipped 0.938 factor
+// (Tulum's latitude) turns them back into ground metres.
+const MATERIAL_UV_PERIOD = 7.0;
+const MATERIAL_LAT_COS = 0.938;
 
 // the coast style's ROOF_STOPS / ROOF_HEX, plus its 255 terracotta case
 export const ROOF_STOPS = [0, 0.294, 0.577, 0.76, 0.924, 1];
@@ -171,6 +178,67 @@ void main() {
   fragColor = vec4(c, 1.0);
 }`;
 
+/** ONLY called when a `material` option is present: with no material the original VERT/FRAG
+ *  strings above are compiled unchanged, so the OFF path is identical down to the shader. */
+function materialVertSource(src) {
+	let out = src;
+	const before = out;
+	out = out.replace(
+		"uniform float u_pxPerMetre;  // world px per metre, for a consistent normal",
+		"uniform float u_pxPerMetre;  // world px per metre, for a consistent normal\nuniform vec2 u_tileOrigin;   // tile origin in world mercator fraction (0..1)",
+	);
+	out = out.replace(
+		"out float v_wall;\nvoid main() {",
+		"out float v_wall;\nout vec2 v_matUV;\nvoid main() {",
+	);
+	out = out.replace(
+		"  v_wall = a_wall;\n  gl_Position",
+		`  v_wall = a_wall;
+  // Stable, world-anchored material UVs: global mercator fraction * ground metres / period.
+  // Slopes use world x/y; vertical gable ends use horizontal distance + height so they do not
+  // smear along the normal. Continuous across tile boundaries and steady under the camera.
+  vec2 gm = u_tileOrigin + a_xy;
+  float k = ${EARTH_C.toFixed(2)} * ${MATERIAL_LAT_COS.toFixed(3)} / ${MATERIAL_UV_PERIOD.toFixed(1)};
+  if (a_wall > 0.5) {
+    float horiz = (gm.x + gm.y) * 0.70710678 * k;
+    v_matUV = vec2(horiz, z / ${MATERIAL_UV_PERIOD.toFixed(1)});
+  } else {
+    v_matUV = gm * k;
+  }
+  gl_Position`,
+	);
+	if (out === before || !out.includes("v_matUV = gm * k;")) throw new Error("roofmesh material vertex shader patch failed");
+	return out;
+}
+
+function materialFragSource(src) {
+	let out = src;
+	const before = out;
+	out = out.replace(
+		"in float v_wall;\nuniform sampler2D u_roofRamp;",
+		"in float v_wall;\nin vec2 v_matUV;\nuniform sampler2D u_roofRamp;",
+	);
+	out = out.replace(
+		"uniform float u_values;      // gate 5a: colour each fragment by the value it was drawn with",
+		"uniform float u_values;      // gate 5a: colour each fragment by the value it was drawn with\nuniform float u_material;     // 1 when the AI detail sheet is loaded\nuniform sampler2D u_materialTex;\nuniform float u_materialStrength;",
+	);
+	out = out.replace(
+		"    : texture(u_roofRamp, vec2((v_value + 0.5) / 256.0, 0.5));\n  float lum",
+		`    : texture(u_roofRamp, vec2((v_value + 0.5) / 256.0, 0.5));
+  if (u_material > 0.5) {
+    // RGBA detail sheet: white RGB carries positive lightening, black RGB darkening, alpha the
+    // delta. Multiply the ramp colour before lighting; average delta is ~0, so the macro roof
+    // palette and hue stay the same.
+    vec4 t = texture(u_materialTex, v_matUV);
+    float delta = (max(t.r, max(t.g, t.b)) * 2.0 - 1.0) * t.a;
+    col.rgb = clamp(col.rgb * (1.0 + delta * u_materialStrength), 0.0, 1.0);
+  }
+  float lum`,
+	);
+	if (out === before || !out.includes("v_matUV")) throw new Error("roofmesh material fragment shader patch failed");
+	return out;
+}
+
 function compile(gl, type, src) {
   const sh = gl.createShader(type);
   gl.shaderSource(sh, src);
@@ -239,6 +307,9 @@ export function createRoofMeshLayer(options) {
     emissive: 0,
     emissiveColor: "#ffd9b0",
     emissiveGain: 1.1,
+    // Opt-in AI material sheet: { url, strength? }. Null keeps the original shader and path.
+    material: null,
+    onMaterialChange: null,
     fetchImpl: (u, o) => fetch(u, o),
   }, options || {});
 
@@ -253,6 +324,12 @@ export function createRoofMeshLayer(options) {
     stats: { visible: 0, drawn: 0, triangles: 0, draws: 0, fetched: 0, bytes: 0, failures: 0 },
     disposed: false,
     lastScale: null,
+    materialTex: null,
+    materialFallback: null,
+    material: opts.material
+      ? { requested: true, active: false, url: opts.material.url || null, strength: Number(opts.material.strength ?? 1.0), bytes: 0, error: null }
+      : { requested: false, active: false, url: null, strength: 0, bytes: 0, error: null },
+    materialDirty: false,
   };
 
   const toMercX = (lon) => (180 + lon) / 360;
@@ -438,8 +515,9 @@ export function createRoofMeshLayer(options) {
     onAdd(map, gl) {
       state.map = map;
       state.gl = gl;
-      const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-      const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+      const hasMaterial = Boolean(opts.material && opts.material.url);
+      const vs = compile(gl, gl.VERTEX_SHADER, hasMaterial ? materialVertSource(VERT) : VERT);
+      const fs = compile(gl, gl.FRAGMENT_SHADER, hasMaterial ? materialFragSource(FRAG) : FRAG);
       const prog = gl.createProgram();
       gl.attachShader(prog, vs);
       gl.attachShader(prog, fs);
@@ -472,9 +550,35 @@ export function createRoofMeshLayer(options) {
         u_hideWalls: gl.getUniformLocation(prog, "u_hideWalls"),
         u_normals: gl.getUniformLocation(prog, "u_normals"),
         u_values: gl.getUniformLocation(prog, "u_values"),
+        u_tileOrigin: gl.getUniformLocation(prog, "u_tileOrigin"),
+        u_material: gl.getUniformLocation(prog, "u_material"),
+        u_materialTex: gl.getUniformLocation(prog, "u_materialTex"),
+        u_materialStrength: gl.getUniformLocation(prog, "u_materialStrength"),
       };
       state.ramp = rampTexture(gl, ROOF_STOPS, ROOF_HEX, true);
       state.wallRamp = rampTexture(gl, WALL_STOPS, WALL_HEX, false);
+      if (hasMaterial) {
+        state.materialFallback = createFallbackTexture(gl);
+        loadGLTexture(gl, opts.material.url, { fetchImpl: opts.fetchImpl })
+          .then((loaded) => {
+            if (state.disposed) {
+              gl.deleteTexture(loaded.texture);
+              return;
+            }
+            state.materialTex = loaded.texture;
+            state.material.active = true;
+            state.material.bytes = loaded.bytes;
+            state.material.error = null;
+            opts.onMaterialChange?.(layer.getMaterial());
+            if (!state.disposed) map.triggerRepaint();
+          })
+          .catch((e) => {
+            // Fail-soft: keep the flat roof shader, warn once, never break the map.
+            state.material.error = String(e).slice(0, 160);
+            console.warn("[atlas] roof material unavailable", state.material.error);
+            opts.onMaterialChange?.(layer.getMaterial());
+          });
+      }
       loadIndex()
         .then(() => map.triggerRepaint())
         .catch((e) => {
@@ -575,6 +679,14 @@ export function createRoofMeshLayer(options) {
         gl.uniform1f(state.loc.u_hideWalls, opts.hideWalls ? 1 : 0);
         gl.uniform1f(state.loc.u_normals, opts.debugNormals ? 1 : 0);
         gl.uniform1f(state.loc.u_values, opts.debugValues ? 1 : 0);
+        if (state.loc.u_tileOrigin) gl.uniform2f(state.loc.u_tileOrigin, ox, oy);
+        if (state.loc.u_material) {
+          gl.uniform1f(state.loc.u_material, state.materialTex ? 1 : 0);
+          gl.uniform1f(state.loc.u_materialStrength, state.material.strength);
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, state.materialTex || state.materialFallback);
+          gl.uniform1i(state.loc.u_materialTex, 2);
+        }
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, state.ramp);
         gl.uniform1i(state.loc.u_roofRamp, 0);
@@ -670,6 +782,11 @@ export function createRoofMeshLayer(options) {
       return state.lightVec ? state.lightVec.slice() : null;
     },
 
+    /** Diagnostics for the capture harness: whether the AI roof detail texture is in force. */
+    getMaterial() {
+      return { ...state.material, active: Boolean(state.materialTex) };
+    },
+
     /** Project lon/lat/altitude to screen pixels with the frame's own matrix.
      *  Returns null for a point at or behind the near plane. */
     project(lon, lat, alt) {
@@ -706,6 +823,8 @@ export function createRoofMeshLayer(options) {
       state.tiles.clear();
       if (state.ramp) gl.deleteTexture(state.ramp);
       if (state.wallRamp) gl.deleteTexture(state.wallRamp);
+      if (state.materialTex) gl.deleteTexture(state.materialTex);
+      if (state.materialFallback) gl.deleteTexture(state.materialFallback);
       if (state.program) gl.deleteProgram(state.program);
     },
   };

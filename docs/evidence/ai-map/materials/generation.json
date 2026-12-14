@@ -1,0 +1,70 @@
+{
+  "schema": "ai-map-materials-generation/1",
+  "timestamp_utc": "2026-12-14",
+  "provider": "openrouter",
+  "model": "openai/gpt-5.4-image-2",
+  "tool": "openchamber_image",
+  "description": "Approved generative-AI material source sheets for the Atlas map prototype (?materials=on). Four raw 1024x1024 RGB seam-tested texture sheets; processed offline into a content-addressed 512x512 WebP runtime kit.",
+  "calls_made": 4,
+  "retries": 0,
+  "cumulative_experiment_calls": 7,
+  "max_allowed_attempts": 10,
+  "incremental_approved_cap_usd": 1.5,
+  "estimated_spend_usd": {
+    "low": 0.16,
+    "high": 0.60,
+    "basis": "published rates for four image generations; actual usage cost not returned by the tool"
+  },
+  "billing_note": "Estimated $0.16-$0.60 for this material round at published rates; actual not returned by the OpenChamber image tool. Cumulative experiment calls: 7 of 10 allowed (3 earlier candidate studies + 4 material sheets). Incremental approved cap $1.50.",
+  "prompts_note": "Raw prompt text was supplied with the material round; the summaries below preserve each request's subject, lighting, palette and seamless/texture constraints.",
+  "calls": [
+    {
+      "id": "wall-plaster",
+      "sheet": "wall",
+      "prompt_summary": "Seamless tileable texture sheet, straight-down view of a pale warm lime plaster wall: subtle hand-troweled grain and soft uneven tone, flat diffuse daylight, fills the frame edge to edge, no objects, lettering, shadows or seams.",
+      "raw_file": "raw/wall-plaster.png",
+      "raw_dimensions": [
+        1024,
+        1024
+      ],
+      "raw_sha256": "91cbacc3eaeed0ec64a104c21c18512016e94fdc3055f3975f6c7353ccb5c670",
+      "status": "generated"
+    },
+    {
+      "id": "roof-concrete",
+      "sheet": "roof",
+      "prompt_summary": "Seamless tileable texture sheet, top-down view of a neutral gray concrete roof membrane: subtle weathering and fine aggregate grain, achromatic neutral gray with no colour cast, flat daylight, fills the frame edge to edge, no objects, lettering, shadows or seams.",
+      "raw_file": "raw/roof-concrete.png",
+      "raw_dimensions": [
+        1024,
+        1024
+      ],
+      "raw_sha256": "06c7419108935307af2ae2f5cce67a9773a79e450f07f3abe813939caec89472",
+      "status": "generated"
+    },
+    {
+      "id": "canopy-foliage",
+      "sheet": "canopy",
+      "prompt_summary": "Seamless tileable texture sheet, dense tropical canopy foliage seen directly from above: layered green leaves with natural hue and tone variation, warm midday daylight, fills the frame edge to edge, no trunks, ground, sky, objects, lettering or seams.",
+      "raw_file": "raw/canopy-foliage.png",
+      "raw_dimensions": [
+        1024,
+        1024
+      ],
+      "raw_sha256": "bbba48c4a8cf2c4d63239d74b996c6c4b25a78faf0ca85a44652760c52db9caf",
+      "status": "generated"
+    },
+    {
+      "id": "ground-sand",
+      "sheet": "ground",
+      "prompt_summary": "Seamless tileable texture sheet, pale limestone sand ground seen directly from above: fine mineral grain and faint tone drift, warm neutral pale cream palette, flat daylight, fills the frame edge to edge, no objects, lettering, shadows or seams.",
+      "raw_file": "raw/ground-sand.png",
+      "raw_dimensions": [
+        1024,
+        1024
+      ],
+      "raw_sha256": "9c8f09de728476b52823eedbfe3574b91e65e3edc5d4e89cd03db75ff35c19ee",
+      "status": "generated"
+    }
+  ]
+}

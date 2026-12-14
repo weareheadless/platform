@@ -65,6 +65,19 @@ export interface TreesOptions {
 	/** Called once, after the first tree tile has landed; the grain fade keys off it. */
 	onReady?: (() => void) | null;
 	fetchImpl?: typeof fetch;
+	/** Opt-in AI foliage sheet. Null/absent keeps the flat palette shader and fetches nothing. */
+	material?: { url: string; meanRGB: number[]; strength?: number } | null;
+	onMaterialChange?: ((state: TreesMaterialState) => void) | null;
+}
+
+export interface TreesMaterialState {
+	requested: boolean;
+	active: boolean;
+	url: string | null;
+	strength: number;
+	meanRGB: number[];
+	bytes: number;
+	error: string | null;
 }
 
 export interface TreesLayer {
@@ -79,6 +92,7 @@ export interface TreesLayer {
 	setSky(sky: { color: string; fill: number }): void;
 	setDebug(mode: 0 | 1 | 2): void;
 	getStats(): TreesStats;
+	getMaterial(): TreesMaterialState;
 	isReady(): boolean;
 	hasFailed(): boolean;
 	project(lon: number, lat: number, alt: number): [number, number] | null;
