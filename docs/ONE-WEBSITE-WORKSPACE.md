@@ -25,7 +25,59 @@ tools, timing guards and process kill paths. One tested commit per slice.
 No customer changes, repo creation, deployment or release during investigation.
 Use local fixtures first; authorized live proofs only on disposable sites.
 
-### Coding handoff — 14 December 2026
+## Architecture reset — 14 December 2026
+
+This section controls implementation order. The earlier handoff below is
+historical. Slices 0–2 remain open. Move the minimum durable review from
+slice 4 ahead of release integration. Do not automate provisioning yet.
+
+1. **Close write gaps first.** Reproduce a hosted draft plus menu in one
+   turn (`webmaster.ts`, `held ??`), and Wix updates with no id or empty
+   expectations (`site-pending.ts`). Keep every operation in one change or
+   refuse the combination explicitly. Preflight the entire batch before the
+   first public write. Test the actual connector calls, including stale input.
+2. **Dashboard owns the decision.** Extend existing change storage with one
+   site-scoped immutable review: source reference and tree, content snapshot
+   reference and digest, exact held operations and expected bases. Reuse
+   `identity@digest` for render inputs; approve by unique review id, since
+   different operations can render alike. Persist inputs outside the sandbox.
+   Freeze once after assembling proposed content, before showing Publish.
+   Supersede explicitly. Never infer approval from timestamps or serving state.
+3. **Workspace renders, never selects.** One warm checkout and browser for
+   editing; isolate frozen source and content for review. Use a stable working
+   snapshot path outside git, updated atomically on change. Remove digest-driven
+   restarts and per-look review discovery after proving same-process updates.
+   Serialize once; hash and transport those exact bytes, verifying before
+   parsing instead of reproducing Python number formatting in JS. A review
+   GET may restore the exact stored inputs, never recapture today's CMS.
+   Frame and fullscreen use the same review id. Reject stale reviews with
+   409; keep site query parameters separate. Only report a digest tied to
+   the renderer's actual input. Keep the existing proxy until browser proof.
+4. **One Publish command.** Atomically claim the current review once per site
+   in existing storage. Recheck source and CMS bases. Skip builds for content
+   only. Use the connected workflow or protected hosted build behind that
+   command. Verify checkout tree independently, require expiry, and bind
+   dispatch to the approved record. Preserve installed engine and resources.
+   Record each external outcome; reconcile ambiguous results before retry.
+   Never replay successful writes or rewrite a frozen review after approval.
+   Remove the synchronous refresh in `506fe68` when switching reads over.
+   Default promotion is a separate explicit operation requiring a complete,
+   compatible pair. Ordinary artifact storage must not promote.
+
+**Acceptance:** one disposable site, one mixed edit, two tabs. Compare actual
+browser text, media, motion, links and outbound requests through the dashboard.
+Change content without restarting the working PID; check the frozen tab stays
+unchanged or reports supersession. Evict sandbox state and restore identical
+inputs. Reject stale and duplicate presses, interrupt a publish, reconcile,
+verify live output and rollback. Repeat content-only with zero builds. Keep
+the existing release and shutdown gates. No new service or per-site flags.
+
+**Debugging:** use site + review id to find the change, source tree, digest,
+expected bases, status, failed step, timings, workflow run and verified live
+versions. Log identifiers, not content or credentials. Compare the stored
+inputs to renderer output first, then the publish record to live versions.
+
+### Historical coding handoff — superseded by the reset above
 
 **Start with `workspace-0a`. Slices 0, 1 and 2 are partial. Hold slice 3.**
 Baseline: dashboard `0c95182`, runtime `b5488d8`. The assignments below
@@ -96,7 +148,7 @@ creating a hosted site fails — `openRelease` refuses the pair and a parity pro
 could not run. The pair was pinned to `52bf893aacca` for today's proof. Repairing
 the default is a platform write and needs the owner's word.**
 
-Slice 0 is closed on both counts and was reproduced before it was accepted:
+Slice 0 remains open. Two narrower regressions were reproduced:
 reverting `8fb190b`'s four source files made six of the new tests fail (the menu
 write reached the connector; a Wix batch applied unchecked), and with it they
 pass. Still open from slice 0: the mutation inventory and the baseline
@@ -138,29 +190,23 @@ failed network requests and observed live revisions").
    encoder and the runtime's re-encode name the same digest
    (`0c859955…`), and a separate fuzz of **3 014** random and boundary numbers
    round-trips byte-identically through both.
-   **Proven over HTTP on an isolated runtime, not in tests:** two freezes under
-   one revision keep both digests (a digest with different bytes is refused
-   409, the same digest is a no-op); `x-preview-content` is the review the
-   document was rendered from and says `x-preview-content-superseded` when one
-   lands mid-render; `?c=` is current 200, superseded-but-held 409 naming the
-   current digest, never-held 409, and any non-digest `c` travels to the site
-   untouched; `/.review/content.json`, `.env`, `.git/config` and `node_modules`
-   are 404 through the mount **and** straight at the dev server, while
-   `/node_modules/.vite/deps/gsap.js` is 200 (the motion loss the first rule
-   caused) and `/.well-known/security.txt` is the site's own route.
+   Runtime HTTP: two digests retained, current 200 and stale 409. The frame
+   ignores stale selectors. Filesystem checks around a render do not prove
+   what the renderer used. Direct GSAP 200 does not prove browser loading:
+   the runtime blocks node_modules. Review JSON was 404 on both paths.
    **The warm-checkout lane, measured rather than assumed.** It answered 500 on
    every page until `44360f7`: the front's only development engine is the
    review reader, and that lane was never told where a review is. Now it renders
-   the working copy's review (`d9935b3` follows the review by digest, replacing
-   its process once per re-freeze): a page renders, a CSS edit
+   the working copy's review: a page renders, a CSS edit
    (`padding-block-start` 56→57 px) appears on the next request with the same
    pid, the frozen revision beside it keeps its snapshot, a content-only freeze
    moves the digest and the words with no new revision, and the repo edition is
    0.48–0.52 s warm (11.8 s for the first look after a replacement, which pays
    the compile). A browser look on that lane reported `source: live`, real
    computed styles and the page's own text, and wrote an 8.8 KB PNG.
-   The dashboard half: an approval re-freezes the review under the workspace's
-   served identity (`506fe68`), bounded and never part of the approval, and the
+   Same-path updates worked before `d9935b3`. The later restart probe mixed
+   frozen and live ports; discard its restart count. `506fe68` awaits two
+   sequential calls with 30 s timeouts after apply; fake workspace only. The
    front approval and its dispatch now exist (`66858cf`: ES256, `aud:
    front-release`, site/repo/sha/tree, ten minutes, raw `r||s`, verified in
    tests against the public half the way the workflow verifies it).
