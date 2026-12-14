@@ -30,10 +30,11 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 
 /* What a freeze costs — the whole live site read — is `tests/review-content.test.ts`'s subject. What
-   the frame is held to here is only its own decision: ask first, freeze only when nothing is there. */
+   the frame is held to here is only its own decision: count what is written, and what it was told. */
 vi.mock("@/lib/review-content", () => ({
-  ensureReviewContent: async (_database: unknown, site: { id: string }, identity: string, expected: string | null = null) => {
-    const digest = expected ?? "c".repeat(64);
+  ensureReviewContent: async (_database: unknown, site: { id: string }, identity: string) => {
+    // A freeze builds the content and names its own digest; nothing a caller passed decides it.
+    const digest = "c".repeat(64);
     state.frozen.push({ site: site.id, identity, digest });
     state.reviewContent = "present";
     return { digest, bytes: 2_048 };
@@ -310,19 +311,28 @@ describe("the route the frame hands the runtime", () => {
  * assistant's own picture — so this is where the guarantee is kept. A revision whose content is
  * missing is frozen at the moment it is drawn; a change with no revision is never asked about; and
  * a failure here is a log line, never an error page in place of the frame.
+ *
+ * The workspace's own answer is the whole decision. The frame URL carries a content digest (`c`),
+ * but it was put there by a page and arrives from a browser, so it is a cache key: a stale or
+ * invented one may not write, rewrite, clear or change what is served.
  */
 describe("the content of the revision the frame draws", () => {
-  it("freezes a prepared revision's content before drawing it, and only when it is missing", async () => {
+  it("freezes a prepared revision's content before drawing it, and only when the workspace has none", async () => {
     state.reviewContent = "missing";
     const proposal = await change({ revision: revision as unknown as undefined });
+    /* The URL carries a digest, as the page always does — and it is stale, which is exactly when a
+       browser value must not decide anything: the workspace says there is no review to draw, so
+       the content is frozen, once, under the digest the freeze itself built. */
+    const stale = "d".repeat(64);
 
-    const answer = await frame(proposal.id);
+    const answer = await frame(proposal.id, `&c=${stale}`);
     expect(answer.status).toBe(200);
     expect(answer.headers.get("x-preview-source")).toBe("revision");
     expect(state.frozen).toEqual([{ site: "site-a", identity: IDENTITY, digest: "c".repeat(64) }]);
+    expect(answer.headers.get("x-preview-content")).toBe("c".repeat(64));
 
     // Drawn again with the content now frozen: the question is asked, and nothing is written.
-    await frame(proposal.id);
+    await frame(proposal.id, `&c=${stale}`);
     expect(state.frozen).toHaveLength(1);
   });
 
@@ -350,34 +360,44 @@ describe("the content of the revision the frame draws", () => {
     logged.mockRestore();
   });
 
-  it("rewrites the content when this revision's digest is not the frozen review's, and names the new one", async () => {
-    const fresh = "d".repeat(64);
+  it("ignores a stale browser digest: nothing is written and what is served does not move", async () => {
     const proposal = await change({ revision: revision as unknown as undefined });
 
-    const answer = await frame(proposal.id, `&c=${fresh}`);
+    const plain = await frame(proposal.id);
+    const before = await plain.text();
+    /* `c` came from the browser: an old but well-formed digest from another review of this same
+       source. It is not authority over what is written, cleared or served. */
+    const stale = "d".repeat(64);
+    const withStale = await frame(proposal.id, `&c=${stale}`);
+    const after = await withStale.text();
 
-    /* Same source identity, different content: the frozen bytes are another review's, so the
-       content is built and written again before the document is drawn. */
-    expect(state.frozen).toEqual([{ site: "site-a", identity: IDENTITY, digest: fresh }]);
-    expect(answer.headers.get("x-preview-content")).toBe(fresh);
-    // The document the window holds is keyed by that digest, so this is a different document.
-    const { frameIdentity } = await import("@/components/site-frame");
-    expect(frameIdentity(true, "p1:12:00", "https://app.test", "pub-1", fresh)).not.toBe(
-      frameIdentity(true, "p1:12:00", "https://app.test", "pub-1", "c".repeat(64)),
-    );
+    // Zero content-route writes: the workspace holds content, so nothing is recaptured.
+    expect(state.frozen).toEqual([]);
+    // The same document, and the digest the workspace reported — never the one the URL carried.
+    expect(after).toBe(before);
+    expect(withStale.headers.get("x-preview-content")).toBe("c".repeat(64));
+    expect(withStale.headers.get("x-preview-revision")).toBe(plain.headers.get("x-preview-revision"));
+    // The only content question asked was the cheap one, once per draw: no write was made.
+    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([
+      `https://workspace.test/v1/workspace/revision/${IDENTITY}/review-content`,
+      `https://workspace.test/v1/workspace/revision/${IDENTITY}/review-content`,
+    ]);
   });
 
-  it("ignores malformed browser digests and only freezes when content is missing", async () => {
+  it("treats a malformed browser digest the same way: no write, and the runtime's own document", async () => {
     const proposal = await change({ revision: revision as unknown as undefined });
-    state.reviewContent = "present";
-    const first = await frame(proposal.id, "&c=junk");
-    expect(first.status).toBe(200);
-    expect(state.frozen).toEqual([]);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    state.reviewContent = "missing";
-    await frame(proposal.id, "&c=junk");
-    expect(state.frozen).toHaveLength(1);
-    expect(state.frozen[0]?.digest).toBe("c".repeat(64));
+    const answer = await frame(proposal.id, "&c=junk");
+    const html = await answer.text();
+
+    expect(state.frozen).toEqual([]);
+    expect(answer.headers.get("x-preview-content")).toBe("c".repeat(64));
+    expect(html).toContain("the revision");
+    // Named once, because it is a URL the page does not build; and nothing else happens with it.
+    const line = warned.mock.calls.map((call) => call.map(String).join(" ")).find((text) => text.includes("not a digest"));
+    expect(line).toContain(proposal.id);
+    warned.mockRestore();
   });
 
   it("refuses to draw a change whose site is not this customer's", async () => {

@@ -102,6 +102,63 @@ function fixtureSource(snapshot: unknown): string {
 	return `/* WH_DEV_FIXTURE_MARKER */\nconst fixture = ${JSON.stringify(snapshot)};\n${READER}`;
 }
 
+/**
+ * The paths a development server refuses before anything else can answer them.
+ *
+ * A review is drawn by an `astro dev` whose root *is* the revision's own snapshot, and the review's
+ * content is written to `.review/content.json` inside that root. Vite serves a file under its root
+ * by URL when it is asked for one, and nothing in its defaults treats a dot directory as private.
+ * So the dev server is the one process standing between the snapshot on disk and any HTTP client
+ * that can reach the port, and this is where that process says no: the review is the owner's
+ * unpublished words, and a request for it is a request for a file, never for a page.
+ *
+ * The rule is by *segment*, because `/blog/.env` is the same leak as `/.env`; on every decoded form
+ * of the path, because `/%2e%65nv` is the same request as `/.env`; and it covers `node_modules`
+ * (dependency source and manifests, which never belong to a rendered page) and a Windows-style
+ * path (`\` separators, a drive letter), which no route serves and some clients send.
+ *
+ * It lives in this file rather than beside it because `astro.config.mjs` imports this one, and a
+ * second local module in the config's own graph makes Astro load the config through Vite's module
+ * runner — which is closed by the time `astro:build:done` runs, so the content-contract hook's
+ * `import("node:fs/promises")` then fails and the build exits non-zero. It imports nothing, so the
+ * unit test beside the check script holds the same predicate the server applies, not a copy.
+ */
+
+/** Every form of a URL path, decoded as far as it will go: an encoded dot is still a dot. */
+function forms(path: string): string[] | null {
+	const seen = [path];
+	let current = path;
+	for (let round = 0; round < 3; round += 1) {
+		let next: string;
+		try {
+			next = decodeURIComponent(current);
+		} catch {
+			// A path that cannot be decoded cannot be shown to be safe, and is refused as such.
+			return null;
+		}
+		if (seen.includes(next)) break;
+		seen.push(next);
+		current = next;
+	}
+	return seen;
+}
+
+/** Whether a request URL names a path the development server must refuse (404, no body). */
+export function refusesDevRequest(rawUrl: string | undefined | null): boolean {
+	if (!rawUrl) return false;
+	// Only the path is the question: a dot-led *segment* after `?` or `#` is a query value.
+	const path = rawUrl.split(/[?#]/)[0] ?? "";
+	const decoded = forms(path);
+	if (!decoded) return true;
+	return decoded.some((form) => {
+		// A backslash separates path segments for a Windows client and is never part of a URL path.
+		if (form.includes("\\")) return true;
+		// `C:/srv/site/.env` is a filesystem path, not a route.
+		if (/^\/?[A-Za-z]:(\/|\\|$)/.test(form)) return true;
+		return form.split("/").some((segment) => segment.startsWith(".") || segment === "node_modules");
+	});
+}
+
 export default function devContent(contract: string): AstroIntegration {
 	return {
 		name: "wh-dev-content",
@@ -185,6 +242,27 @@ export default function devContent(contract: string): AstroIntegration {
 									server.httpServer?.once("close", () => {
 										server.watcher.off("add", reload);
 										server.watcher.off("change", reload);
+									});
+								},
+							},
+							{
+								/* A review's root is the revision snapshot, and the review's content is
+								   written *inside* it (`.review/content.json`): the owner's unpublished
+								   words, one HTTP request away from any client that can reach this port,
+								   because Vite serves a file under its root by URL when asked for one.
+								   Nothing on a page is ever a dot-led segment, a `node_modules` segment or
+								   a Windows path, so this refuses those before Vite's own static and file
+								   serving can answer, with 404 and no body — not a directory listing, not a
+								   file, and not a sentence that confirms the path exists. `enforce: "pre"`
+								   keeps this ahead of the server's own middlewares, which are installed
+								   after every configureServer hook returns. */
+								name: "wh-dev-content:deny-files",
+								enforce: "pre",
+								configureServer(server) {
+									server.middlewares.use((req, res, next) => {
+										if (!refusesDevRequest(req.url)) return next();
+										res.statusCode = 404;
+										res.end();
 									});
 								},
 							},

@@ -176,4 +176,28 @@ describe("the proposal page", () => {
     expect(plain).toContain("path=/about/team");
     expect(plain).not.toContain("%2Fabout");
   });
+
+  /**
+   * The frame's content key is the dashboard's own read, never a value from the browser.
+   *
+   * The frame route no longer takes a digest from its own URL as authority (a stale one must not
+   * rewrite a frozen review), and the page is where a query value would otherwise enter: `c` is
+   * written from the workspace read this server did, so a `c` on the *page's* URL is not carried
+   * into the frame at all.
+   */
+  it("takes no frame digest from the page's own URL", async () => {
+    const revision = {
+      identity: "rev-1a2b3c4d5e6f7a8b",
+      state: "prepared",
+      base_commit: "db6e9511475f4061130c57ca453a1ae959652e14",
+      manifest: [],
+      manifest_total: 0,
+    } as unknown as import("@/lib/preview-revision").PreviewRevision;
+
+    // No workspace row here, so this server read has no digest to carry.
+    const html = await render({ ...base, preview: null, revision }, { c: "f".repeat(64) });
+
+    expect(html).not.toContain("f".repeat(64));
+    expect(html).not.toContain("&c=");
+  });
 });

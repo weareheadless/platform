@@ -163,7 +163,7 @@ async function fromRevision(input: {
 }
 
 /**
- * The content the revision this frame is about to draw renders, frozen when it is not there yet.
+ * The content the revision this frame is about to draw renders, frozen when there is none yet.
  *
  * This is the one place every draw of a review passes through — the owner's window, a reload, a
  * click through the site's own routes, a picture the assistant takes of the same URL — which is
@@ -171,30 +171,32 @@ async function fromRevision(input: {
  * because some earlier write happened to succeed. A freeze refused while the revision was still
  * being prepared is retried at the moment it is drawn.
  *
+ * **The workspace's own answer decides, and nothing else does.** The review is frozen exactly when
+ * the workspace reports there is no review to draw — its content route answers 404, or it holds no
+ * digest for this revision. A digest in the frame's URL came from a browser (`c`), so it is never
+ * what decides: an old or invented but well-formed value that differs from what the workspace
+ * reports is stale, and acting on it would rewrite a review that is already frozen, which is a
+ * recapture of the owner's content caused by a query value.
+ *
  * Only for a revision the workspace says is prepared: an identity it is still building has no
  * content to freeze, and asking is the runtime's own refusal. Silent on every failure — this must
  * never replace the frame with an error page. `fromRevision` already answers for a revision with no
  * content (the workspace's "not drawing this yet"), and the next draw asks again.
- *
- * `expected` is the content digest the frame's caller has for this revision. Two source identities
- * can be equal while their content is not (a content-only change), so a frozen snapshot under a
- * different digest is another review's content and is rewritten before anything is drawn.
  */
 async function ensureContentForDraw(
   database: D1Database,
   site: SiteRow,
   revision: PreviewRevision,
-  expected: string | null,
 ): Promise<string | null> {
   if (revision.state !== "prepared") return null;
   try {
     const agent = await readSiteAgent(database, site.id);
     if (!agent) return null;
-    // The cheap question first: a frozen revision is one GET, never a rebuild of the whole review —
-    // unless the digest it holds is not the one this draw expects.
+    // The cheap question first: a frozen revision is one GET, never a rebuild of the whole review.
     const frozen = await readReviewContent(agent, revision.identity);
-    if (frozen?.digest && (!expected || frozen.digest === expected)) return frozen.digest;
-    const written = await ensureReviewContent(database, site, revision.identity, expected);
+    if (frozen?.digest) return frozen.digest;
+    // Nothing to draw for this revision: freeze it once, now, and draw what was written.
+    const written = await ensureReviewContent(database, site, revision.identity);
     return written.digest;
   } catch (error) {
     console.error(`[preview] ${site.id} could not freeze revision ${revision.identity}'s content before drawing it`, error);
@@ -244,15 +246,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   const { route, query } = splitRoute(rawQueryValue(new URL(request.url).search, "path"));
 
   if (change.revision?.identity) {
-    // The content first, in the one branch every draw of this review goes through (the live-site
-    // lane below never asks the workspace for anything). A change with no revision identity has no
-    // content to freeze and is never asked about. `c` is the digest the caller has for this
-    // revision — public, since it names bytes the review already renders, and never a credential.
+    /* The content first, in the one branch every draw of this review goes through (the live-site
+       lane below never asks the workspace for anything). A change with no revision identity has no
+       content to freeze and is never asked about. */
+    /* `c` is the digest the dashboard's own page baked into this URL — a cache key, so a
+       content-only change is a new document to the browser. It arrives from the browser, which is
+       why it is only ever a syntax check here and never authority: a value that is not 64 lowercase
+       hex was not written by the page, and is named once and otherwise ignored. A well-formed
+       value that differs from what the workspace reports for this revision is stale; it may not
+       cause a write, a rewrite or a recapture, and it may not change what is served. What this
+       frame draws is the review the workspace holds, and only the workspace's own answer — no
+       review to draw — is what freezes one. */
     const suppliedDigest = new URL(request.url).searchParams.get("c");
-    // `c` comes from the browser; its only legitimate effect is which frozen content this draw is
-    // about. Ignore malformed values rather than letting them force rewrites or affect cache keys.
-    const expected = suppliedDigest && /^[0-9a-f]{64}$/.test(suppliedDigest) ? suppliedDigest : null;
-    const content = await ensureContentForDraw(database, site, change.revision, expected);
+    if (suppliedDigest !== null && !/^[0-9a-f]{64}$/.test(suppliedDigest)) {
+      console.warn(`[preview] ${proposalId} was drawn with a digest that is not a digest; ignoring it`);
+    }
+    const content = await ensureContentForDraw(database, site, change.revision);
     const served = await fromRevision({
       database,
       site,

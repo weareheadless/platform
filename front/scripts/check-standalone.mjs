@@ -13,7 +13,12 @@
  * 2. `astro dev` with WH_REVIEW_SNAPSHOT pointing at a synthetic snapshot written to a temporary
  *    directory outside this repository. The home page must render that snapshot's own words, an
  *    unknown route must answer 404, and Vite's module URL for the reader must answer 404 as well
- *    (it would otherwise hand the whole snapshot to the browser).
+ *    (it would otherwise hand the whole snapshot to the browser). With a `.review/content.json`
+ *    written inside the server's own root — where a review's content really is — the same server
+ *    must refuse `/.review/content.json`, `/.env`, `/.git/config` and `/node_modules/...` with 404
+ *    and no body, and still serve `/`. A review is the owner's unpublished words, and this process
+ *    is the only thing between that file and an HTTP client. The port is checked free after it is
+ *    stopped, so a refused request cannot come from a server still listening.
  * 3. `astro dev` with WH_REVIEW_SNAPSHOT pointing at a path that does not exist yet, which is
  *    the workspace's real order: it starts the server during prepare and freezes the review's
  *    content afterwards. The first request must answer 500 carrying the reader's sentence and
@@ -28,7 +33,7 @@
  */
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +60,17 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let child = null;
 let stopped = false;
 
+/* Private files this check writes inside the served root (a review's content, a `.env`), removed on
+   success, on failure and on a signal: they must never outlive the run in the repository. */
+let privateFiles = [];
+function cleanPrivate() {
+	for (const path of privateFiles) {
+		try {
+			rmSync(path, { recursive: true, force: true });
+		} catch {}
+	}
+}
+
 function stopChild() {
 	if (stopped || !child?.pid || child.exitCode !== null) return;
 	stopped = true;
@@ -64,6 +80,7 @@ function stopChild() {
 }
 
 process.on("exit", stopChild);
+process.on("exit", cleanPrivate);
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 	process.on(signal, () => {
 		stopChild();
@@ -139,6 +156,16 @@ function freePort() {
 	});
 }
 
+/** Whether nothing is listening on a loopback port: the port can be bound again. */
+function portFree(port) {
+	return new Promise((resolve) => {
+		const server = createServer();
+		server.unref();
+		server.on("error", () => resolve(false));
+		server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
+	});
+}
+
 async function get(url) {
 	const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });
 	const body = await response.text();
@@ -162,7 +189,7 @@ async function startDev(snapshotPath) {
 	const state = { output: "" };
 	child.stdout.on("data", (chunk) => (state.output += chunk));
 	child.stderr.on("data", (chunk) => (state.output += chunk));
-	return { origin, state };
+	return { origin, state, port };
 }
 
 async function stopDev() {
@@ -279,6 +306,18 @@ mkdirSync(fixtureDir, { recursive: true });
 writeFileSync(fixturePath, `${JSON.stringify(snapshot, null, 2)}\n`);
 info(`dev: synthetic fixture at ${fixturePath} (outside the repository)`);
 
+/* The review's content, where a real review keeps it: `.review/content.json` inside the root the
+   dev server is serving. A recognizable string, because the check is that no request can read it. */
+const REVIEW_ONLY = "REVIEW-ONLY-CONTENT-THAT-NO-REQUEST-MAY-READ";
+const reviewDir = join(root, ".review");
+const reviewFile = join(reviewDir, "content.json");
+const dotEnv = join(root, ".env");
+privateFiles = [reviewDir, dotEnv];
+writeFileSync(dotEnv, `# written by check-standalone.mjs; removed when it ends\nWH_REVIEW_SNAPSHOT=${fixturePath}\n`);
+mkdirSync(reviewDir, { recursive: true });
+writeFileSync(reviewFile, `${JSON.stringify({ digest: "a".repeat(64), content: { settings: { title: REVIEW_ONLY }, menus: {}, entries: {} } }, null, 2)}\n`);
+info(`dev: review content and .env written inside the server's own root (${root})`);
+
 const dev = await startDev(fixturePath);
 try {
 	const home = await waitForServer(dev.origin);
@@ -296,10 +335,23 @@ try {
 			const clean = leaked.status === 404 && !leaked.body.includes(SUBHEADLINE);
 			pass(clean, `dev: GET ${url} answered ${leaked.status}${clean ? "" : " and exposed the snapshot"}`);
 		}
+
+		/* The review is on disk in this server's root; no request may read it, and none may read the
+		   checkout's own private files either. 404 with no body: not the file, and not a sentence
+		   saying whether it is there. */
+		for (const url of ["/.review/content.json", "/.env", "/.git/config", "/node_modules/astro/package.json"]) {
+			const refused = await get(`${dev.origin}${url}`);
+			const clean = refused.status === 404 && refused.body === "";
+			pass(clean, `dev: GET ${url} answered ${refused.status} with ${refused.body.length} bytes${clean ? "" : `, expected 404 and no body`}`);
+			pass(!refused.body.includes(REVIEW_ONLY), `dev: GET ${url} carries none of the review's words`);
+		}
 	}
 } finally {
 	const end = await stopDev();
 	pass(end.gone, `dev: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
+	pass(await portFree(dev.port), `dev: port ${dev.port} is free after the server stopped`);
+	rmSync(reviewDir, { recursive: true, force: true });
+	rmSync(dotEnv, { force: true });
 }
 
 /* ── 3. a snapshot written after the server started is picked up ─────────────────────────────── */

@@ -6,7 +6,8 @@
   "contentContract": "content-v1",
   "scripts": {
     "build": "astro build",
-    "check:standalone": "node scripts/check-standalone.mjs"
+    "check:standalone": "node scripts/check-standalone.mjs",
+    "test:guard": "node --test scripts/dev-guard.test.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "14.4.10",
