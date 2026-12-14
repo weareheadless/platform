@@ -13,6 +13,17 @@ Scope is the dashboard (`apps/web`) and the platform half of the engine (`site/`
 
 Baseline: `e3b76a3`.
 
+Step-1 status (14 December 2026; applies on top of this inventory):
+`b2d300d` makes Wix preflight reject missing ids, empty or partial expectations and
+unknown tools before any read or write. `cb225cd` removes the newest-site fallback
+from `readSiteForPage` and reports a held change as awaiting approval instead of
+failed. `b79e7f8` records draft and menu holds from one turn in one pending change,
+and refuses both when the draft hold fails. `ec58b64` removes the chat-dock bulk
+publish shortcut (`publishAllAction`/`publishAction`); the pending-review approval is
+the publish control. This closes entry 17's incomplete checks, entry 19 and G1.3,
+G2.2 for the removed actions, G2.5 for the idea path, and G3; the rest of this file
+describes the baseline.
+
 ## How to read an entry
 
 Each entry states the **trigger** (who or what starts it), the **write** (file:line),
@@ -20,10 +31,10 @@ what it **lands on** (live site, draft, held row, source repository, deploy disp
 none), the **gate** in front of it, and the **test** that proves that gate, by name, from
 `apps/web/tests/`.
 
-Two partial fixes: `holdMenuWrite` holds ordinary menu writes (`menu-hold.test.ts`),
-but `webmaster.ts:1520` selects the draft hold instead of recording `turn.holds`
-when both exist. Wix rejects absent expectations (`wix-approval-preflight.test.ts`),
-but does not establish completeness (entry 17).
+Baseline note: `holdMenuWrite` held ordinary menu writes, but `webmaster.ts:1520`
+selected the draft hold instead of recording `turn.holds` when both existed, and Wix
+rejected absent expectations without establishing completeness (entry 17). See the
+step-1 status above for the fixes.
 
 ## Summary
 
@@ -256,9 +267,11 @@ A chat turn on a site that has a workspace does not go through this section at a
   `connector.call(call.tool, call.args)` in order (`site-pending.ts:517-525`), each one
   landing in `site_writes` (`site-connector.ts:274-282`).
 - **Lands on** — live site.
-- **Gate** — connection present (`482`), every call has an `expect` block (`488-494`),
-  supplied fields compared before writes (`495-514`). Non-create calls without
-  an id skip the read; `{}` passes the presence check and compares no fields.
+- **Gate** — baseline: connection present, every call has an `expect` block, supplied
+  fields compared before writes; non-create calls without an id skipped the read and
+  `{}` compared no fields. Step 1 (`b2d300d`): whole-batch structural checks reject
+  empty expectations, missing/blank ids, unknown tools and uncovered update fields
+  before any read or write.
 - **Test** — `wix-approval-preflight.test.ts`: "refuses the whole batch when the site has
   no connection", "refuses the whole batch when any call has no expect block", "refuses
   the whole batch when a current value cannot be read", "applies a value that is
@@ -278,16 +291,13 @@ A chat turn on a site that has a workspace does not go through this section at a
 - **Test** — `site-drafts.test.ts`: "throws the draft away when she discards it", "keeps
   a draft a later turn has built on, even when the older change is discarded".
 
-### 19. Publish an entry from the workspace
-- **Trigger** — `publishAction` / `publishAllAction` from the chat dock
-  (`components/webmaster-chat.tsx:140`, `app/c/[customerId]/opportunities/site-actions.ts:91`,
-  `285`).
-- **Write** — `publishEntry` per card id (`site-actions.ts:99`, `289`), after a snapshot.
-- **Lands on** — live site.
-- **Gate** — `requireAccess` + `readSiteForCustomer` through `siteAction`
-  (`site-actions.ts:267-271`); the owner's own press. No `isCurrentReview` check:
-  `publishAllAction` trusts the entry ids in one message's `cards_json`.
-- **Test** — **no test**.
+### 19. Publish an entry from the workspace (removed in step 1, `ec58b64`)
+- **Trigger** — baseline: `publishAction` / `publishAllAction` from the chat dock.
+- **Write** — baseline: `publishEntry` per card id, after a snapshot.
+- **Gate** — baseline: `requireAccess` + `readSiteForCustomer`; no `isCurrentReview`
+  check, and `publishAllAction` trusted the entry ids in one message's `cards_json`.
+  Removed in step 1; held changes are published only through pending-review approval.
+- **Test** — `workspace-surfaces.test.tsx`: no separate bulk publish control.
 
 ---
 
