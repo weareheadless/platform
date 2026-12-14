@@ -58,22 +58,29 @@ const flags = { keep: false };
 let siteId = null;
 let outDir = null;
 let title = null;
+/* A proof pins the pair it is about. Without this it uses whatever `current.json` names, which is
+   also what a new site would get — useful for a proof of the default, useless when the default is
+   the very thing being investigated. */
+let frontFlag = null;
+let engineFlag = null;
 for (let index = 0; index < argv.length; index += 1) {
 	const arg = argv[index];
 	if (arg === "--help" || arg === "-h") {
-		console.log("usage: node packages/sites/scripts/proof-parity.mjs --site proof-parity-<date> [--out <dir>] [--keep] [--title \"<title>\"]");
+		console.log("usage: node packages/sites/scripts/proof-parity.mjs --site proof-parity-<date> [--out <dir>] [--keep] [--title \"<title>\"] [--front <version>] [--engine <version>]");
 		process.exit(0);
 	}
 	if (arg === "--keep") {
 		flags.keep = true;
 		continue;
 	}
-	if (arg === "--site" || arg === "--out" || arg === "--title") {
+	if (arg === "--site" || arg === "--out" || arg === "--title" || arg === "--front" || arg === "--engine") {
 		const value = argv[++index];
 		if (!value || value.startsWith("--")) fail(`${arg} needs a value`);
 		if (arg === "--site") siteId = value;
 		if (arg === "--out") outDir = value;
 		if (arg === "--title") title = value;
+		if (arg === "--front") frontFlag = value;
+		if (arg === "--engine") engineFlag = value;
 		continue;
 	}
 	fail(`unknown argument: ${arg}`);
@@ -135,7 +142,7 @@ if (existing.some((entry) => entry.siteId === siteId)) fail(`${siteId} already e
 
 // ---- 1. Create ----------------------------------------------------------------------------
 
-const release = await openRelease(r2RestStore(account), undefined, undefined);
+const release = await openRelease(r2RestStore(account), engineFlag ?? undefined, frontFlag ?? undefined);
 const front = release.manifest.front ?? null;
 console.log(`\nrelease: engine ${release.manifest.version}, front ${front ?? "(none)"}`);
 const timings = [];
