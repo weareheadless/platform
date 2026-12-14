@@ -1,7 +1,7 @@
 {
   "url": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12&miniature=on&reveal=off&materials=on",
   "file": "/home/admin/hp-atlas-living-light/docs/evidence/ai-map/materials/prototype/v2/day-on.png",
-  "sha256": "8efedaa015fe9cb60dcc341fe08c8d7fcc6e03b1bc527f56a7e1c26f0568b2ed",
+  "sha256": "b36215da1ea2a8e6eaa75ee9ddfafcbbc46212da41bb4d2ddc7675cd8ad61317",
   "time": "12:30",
   "materials": "on",
   "camera": {
@@ -17,10 +17,10 @@
     "console: Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:4348/favicon.ico"
   ],
   "consoleWarnings": [
-    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    "[.WebGL-0x19bc0232b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x19bc0232b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x19bc0232b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x19bc0232b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
   ],
   "badResponses": [],
   "matRequests": [
@@ -79,16 +79,10 @@
   ],
   "matResponses": [
     {
-      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
-      "status": 200,
-      "bytes": 71502,
-      "contentLength": "71502"
-    },
-    {
-      "url": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
-      "status": 200,
-      "bytes": 61916,
-      "contentLength": "61916"
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 16384,
+      "contentLength": "16384"
     },
     {
       "url": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
@@ -97,16 +91,22 @@
       "contentLength": "94066"
     },
     {
+      "url": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+      "status": 200,
+      "bytes": 61916,
+      "contentLength": "61916"
+    },
+    {
       "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
       "status": 200,
       "bytes": 71502,
       "contentLength": "71502"
     },
     {
-      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
-      "status": 206,
-      "bytes": 16384,
-      "contentLength": "16384"
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "status": 200,
+      "bytes": 71502,
+      "contentLength": "71502"
     },
     {
       "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
@@ -123,14 +123,14 @@
     {
       "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
       "status": 206,
-      "bytes": 20278,
-      "contentLength": "20278"
+      "bytes": 27094,
+      "contentLength": "27094"
     },
     {
       "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
       "status": 206,
-      "bytes": 27094,
-      "contentLength": "27094"
+      "bytes": 20278,
+      "contentLength": "20278"
     },
     {
       "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
@@ -157,7 +157,7 @@
       "contentLength": "1706"
     }
   ],
-  "renders": 100,
+  "renders": 91,
   "glDrawsPerRender": 602,
   "glDrawsPerSecond": 334.4,
   "rendersPerSecond": 0.56,
@@ -252,8 +252,8 @@
       "poi-selected",
       "listing-price",
       "listing-name",
-      "atlas-mat-roofs",
-      "atlas-mat-walls"
+      "atlas-mat-walls",
+      "atlas-mat-roofs"
     ],
     "mapLayers": [
       "bg",
@@ -338,15 +338,15 @@
       "listing-price",
       "listing-name"
     ],
-    "renders": 100,
+    "renders": 91,
     "patterns": true,
     "roofmeshStats": {
       "visible": 55,
       "drawn": 55,
       "triangles": 75237,
       "draws": 55,
-      "fetched": 64,
-      "bytes": 622118,
+      "fetched": 60,
+      "bytes": 613308,
       "failures": 0
     },
     "roofmeshMaterial": {
@@ -392,12 +392,12 @@
     "materials": {
       "on": true,
       "images": [
-        "atlas-mat-roof",
-        "atlas-mat-wall"
+        "atlas-mat-wall",
+        "atlas-mat-roof"
       ],
       "layers": [
-        "atlas-mat-roofs",
-        "atlas-mat-walls"
+        "atlas-mat-walls",
+        "atlas-mat-roofs"
       ],
       "urls": {
         "wall": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
@@ -442,8 +442,8 @@
     "canopyMat": {
       "opacity": 0.94,
       "brightnessMax": 1,
-      "contrast": 0.1,
-      "saturation": -0.12
+      "contrast": 0.16,
+      "saturation": -0.16
     },
     "patternLayers": {
       "atlas-mat-walls": {

@@ -25,8 +25,8 @@ directory: `day-off.png`, `day-on.png`, `night-off.png`, `night-on.png`,
 - **Pitched roofs**: `roofmesh-layer.mjs` samples `roof-detail.webp` with
   world-anchored UVs (18 m repeat, gables use horizontal distance + height),
   multiplying the roof ramp before lighting at `strength: 1.1`. A roof-only
-  neutral value scale (`u_roofScale`, 0.93 day → 1.0 night) darkens roof planes
-  without changing hue or walls. No extra draw.
+  neutral value scale (`u_roofScale`, 0.97 day → 1.0 night) mildly shades roof
+  planes without changing hue or walls. No extra draw.
 - **Canopy crowns**: `trees-layer.mjs` samples v2 `canopy-foliage.webp` on
   crown-local sway-independent UVs (12 m repeat), normalised by sheet mean RGB
   `[105.18, 162.06, 29.77]`, `strength: 0.9`, widened detail clamp. Trunks and
@@ -34,16 +34,21 @@ directory: `day-off.png`, `day-on.png`, `night-off.png`, `night-on.png`,
 - **Canopy ground material**: a content-addressed raster PMTiles source
   `canopy-mat` (`/atlas-map/9a6eb0770083/canopy-mat.pmtiles`, 10.69 MB, 715
   tiles z13/z14; builder `tools/canopy-material/`) painted under the 3D crowns
-  and graded by the clock: day opacity 0.94, brightness max 1.0, contrast 0.10,
-  saturation −0.12; night fades to opacity 0.36, brightness max 0.34,
+  and graded by the clock: day opacity 0.94, brightness max 1.0, contrast 0.16,
+  saturation −0.16; night fades to opacity 0.36, brightness max 0.34,
   contrast 0.18, saturation −0.53. One extra raster layer (+1 layer when on).
-- **C cinematic daylight**: `clockPalette(..., { cinematic: MATERIALS })`
-  blends `CINEMATIC_DAY` in by sun elevation (`clamp((elev−4)/16)` smoothstep);
-  night untouched. It sets warm sky/haze, paler tan walls, deeper shadows
-  (alpha 0.34, AO 0.58), stronger sun light (0.36), deeper teal sea with
-  stronger glitter (sparkle 1.45), landcover/canopy grading, and the miniature
-  grade: tint `[1.045, 0.965, 0.845]`, exposure 1.0, contrast 1.32 around the
-  0.34 pivot, saturation 0.62, vignette 0.36.
+- **C cinematic daylight (sea + sky focus)**: `clockPalette(..., { cinematic:
+  MATERIALS })` blends `CINEMATIC_DAY` in by sun elevation
+  (`clamp((elev−4)/16)` smoothstep); night untouched. Sky/atmosphere: cyan-blue
+  `skyColor #70afc6`, `horizonColor #4d97ae`, `fogColor #cadfe4`. Sea:
+  `deep [0.10, 0.34, 0.47]`, `far [0.17, 0.50, 0.68]`, `warm [1.0, 0.86,
+  0.68]`, `edge [0.54, 0.78, 0.88]`, `pathGain 0.72`, `horizonGain 1.0`,
+  sparkle 1.35 — a deeper blue sea with a brighter sun path, cyan horizon line
+  and a clear sky band instead of the cream haze. Town: paler tan walls
+  (`#fff8e8`..`#7d5d47`), deeper shadows (alpha 0.40, AO 0.66), stronger sun
+  light (0.40), roof mesh skylight 0.74 / desat 0.52, stronger crown contact
+  (0.45); miniature grade tint `[1.045, 0.965, 0.845]`, exposure 1.12,
+  contrast 1.36 around the 0.34 pivot, saturation 0.50, vignette 0.36.
 - **Fail-soft**: a failed image fetch/decode or texture compile warns once and
   leaves the flat look; a 404 of `canopy-mat` costs only that raster.
 
@@ -78,18 +83,22 @@ Day grade vs the C reference (same masks, full-frame stats in
 
 | Region | C lum / std / sat | off lum / std / sat | on lum / std / sat |
 | --- | --- | --- | --- |
-| full frame | 92.5 / 49.0 / .40 | 113.7 / 45.0 / .36 | 90.3 / 50.7 / .46 |
-| buildings | 102.6 / 48.6 / .40 | 130.2 / 43.4 / .34 | 103.3 / 42.4 / .41 |
-| ground | 89.8 / 47.3 / .40 | 110.0 / 41.4 / .37 | 85.5 / 44.3 / .47 |
-| sea | 125.4 / 38.1 / .42 | 151.2 / 18.0 / .46 | 121.5 / 31.2 / .39 |
+| full frame | 92.5 / 49.0 / .40 | 113.3 / 44.8 / .36 | 89.8 / 45.9 / .42 |
+| buildings | 102.6 / 48.6 / .40 | 130.2 / 43.4 / .34 | 105.6 / 47.1 / .38 |
+| ground | 89.8 / 47.3 / .40 | 109.7 / 41.1 / .37 | 88.5 / 45.9 / .42 |
+| sea | 125.4 / 38.1 / .42 | 148.6 / 19.3 / .45 | 122.1 / 26.4 / .39 |
 
-Mean absolute PNG difference day off→on: **26.52/255** (p95 49.3, 95.5% of
+Mean absolute PNG difference day off→on: **27.10/255** (p95 61.3, 94.4% of
 pixels differ by >5), versus v1's 2.72/255. Day-on building mean RGB
-`(119.7, 101.3, 74.3)` vs C `(118.2, 101.0, 72.0)`; sea `(88.9, 129.4, 139.4)`
-vs C `(92.0, 133.8, 141.1)`; full frame `(91.1, 92.3, 68.0)` vs C
-`(94.5, 93.9, 72.9)`. Two off captures differ by ~3.2/255 because the ambient
-sea/canopy clock is live; the art delta is an order of magnitude above that
-noise floor.
+`(120.0, 104.0, 80.0)` vs C `(118.2, 101.0, 72.0)`; ground `(87.6, 90.7, 69.1)`
+vs C `(93.4, 90.8, 68.5)`; sea `(91.4, 128.9, 145.7)` vs C `(92.0, 133.8,
+141.1)`; full frame `(87.9, 92.2, 72.0)` vs C `(94.5, 93.9, 72.9)`. Two off
+captures differ by ~3.2/255 because the ambient sea/canopy clock is live; the
+art delta is an order of magnitude above that noise floor. The owner's second
+look asked to push the sea and sky further; that's the calibration recorded
+above (cyan-blue sky band, deeper blue sea with brighter path and horizon
+line). Night captures were taken with the same night parameters (the nocturnal
+keys did not change when the daytime sea/sky were pushed).
 
 Night: `night-off` vs `night-on` mean absolute diff 1.41/255; mean luminance
 41.9 → 41.9 (R9 night preserved). On-night layers are faded/desaturated by the

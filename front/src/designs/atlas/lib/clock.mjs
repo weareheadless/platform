@@ -346,11 +346,11 @@ const SUNNY_GOLDEN = {
 // deeper teal sea). Night, dusk and the landscape look are untouched; the override fades in
 // with the sun's elevation so dawn/dusk stay continuous.
 const CINEMATIC_DAY = {
-	sky: { ...SUNNY_DAY.sky, skyColor: "#b9d5df", horizonColor: "#efdfc4", fogColor: "#e8d8bc" },
-	landcover: { opacity: 1, min: 0.02, max: 0.86, contrast: 0.2, saturation: 0.04 },
+	sky: { ...SUNNY_DAY.sky, skyColor: "#70afc6", horizonColor: "#4d97ae", fogColor: "#cadfe4" },
+	landcover: { opacity: 1, min: 0.02, max: 0.86, contrast: 0.2, saturation: 0.03 },
 	canopy: { opacity: 0.86, min: 0.0, max: 0.28, contrast: 0.32 },
-	trees: { leaf: "#7fae4d", trunk: "#5a4834", contact: "#192818", contactAlpha: 0.38, ambient: 0.02, topGain: 0.30 },
-	shadow: { color: "#241f1a", alpha: 0.34 },
+	trees: { leaf: "#7fae4d", trunk: "#5a4834", contact: "#192818", contactAlpha: 0.45, ambient: 0.0, topGain: 0.36 },
+	shadow: { color: "#241f1a", alpha: 0.40 },
 	beach: "#e6d3ae",
 	water: "#2a9daa",
 	shallow: "#84cac4",
@@ -359,18 +359,18 @@ const CINEMATIC_DAY = {
 	coast: "#aac4cc",
 	road: "#ceb892",
 	walk: "#e9d7b4",
-	walls: ["#fbf0d8", "#f0dcb9", "#dcc08f", "#c09a6d", "#9e7b59"],
+	walls: ["#fff8e8", "#f3e2c1", "#dcc091", "#b28b5f", "#7d5d47"],
 	flat: "#e5d5b6",
-	light: { color: "#ffe3bd", intensity: 0.36 },
-	mesh: { skyColor: "#cbb694", skyFill: 0.64, desat: 0.34 },
+	light: { color: "#ffe3bd", intensity: 0.40 },
+	mesh: { skyColor: "#b9c6d6", skyFill: 0.74, desat: 0.52 },
 	sea: {
 		...SUNNY_DAY.sea,
-		deep: [0.28, 0.66, 0.73],
-		far: [0.15, 0.48, 0.62],
-		warm: [1.0, 0.80, 0.52],
-		edge: [0.57, 0.78, 0.82],
-		pathGain: 0.36,
-		horizonGain: 0.9,
+		deep: [0.10, 0.34, 0.47],
+		far: [0.17, 0.50, 0.68],
+		warm: [1.0, 0.86, 0.68],
+		edge: [0.54, 0.78, 0.88],
+		pathGain: 0.72,
+		horizonGain: 1.0,
 	},
 	miniature: {
 		...SUNNY_DAY.miniature,
@@ -378,15 +378,15 @@ const CINEMATIC_DAY = {
 		lift: [0.012, 0.006, 0.0],
 		vignette: 0.36,
 		ao: "#1f150d",
-		aoOpacity: 0.58,
-		sparkle: 1.45,
+		aoOpacity: 0.66,
+		sparkle: 1.35,
 		swell: 0.6,
 		// Calibrated against the C reference on the 01 close-day pose:
 		// full exposure, a stronger contrast around the 0.34 pivot (shader), and
 		// a desaturated grade so the warm tint stays in the tan/olive range.
-		exposure: 1.06,
-		contrast: 1.32,
-		saturation: 0.57,
+		exposure: 1.12,
+		contrast: 1.36,
+		saturation: 0.50,
 	},
 };
 

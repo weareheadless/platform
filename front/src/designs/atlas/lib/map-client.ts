@@ -303,8 +303,8 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		set("atlas-canopy-mat", "raster-opacity", 0.94 - 0.58 * nightF);
 		set("atlas-canopy-mat", "raster-brightness-min", 0.02);
 		set("atlas-canopy-mat", "raster-brightness-max", 1.0 - 0.66 * nightF);
-		set("atlas-canopy-mat", "raster-contrast", 0.10 + 0.08 * nightF);
-		set("atlas-canopy-mat", "raster-saturation", -0.12 - 0.41 * nightF);
+		set("atlas-canopy-mat", "raster-contrast", 0.16 + 0.02 * nightF);
+		set("atlas-canopy-mat", "raster-saturation", -0.16 - 0.37 * nightF);
 	}
 	// The wall and roof pattern overlays follow the clock too: full in daylight, held back
 	// after dark so the warm window light stays the only bright thing in the night frame.
@@ -3068,7 +3068,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						});
 						seaLayer.setSunAzimuth(seaAz);
 					}
-					if (MATERIALS) roofMeshLayer?.setRoofScale?.(1.0 - 0.07 * (1.0 - clock.night));
+					if (MATERIALS) roofMeshLayer?.setRoofScale?.(1.0 - 0.03 * (1.0 - clock.night));
 					if (MINIATURE) {
 						miniatureLayer?.setGrade(clock.miniature);
 						// The warm grade is the town's material; water keeps the sea palette.

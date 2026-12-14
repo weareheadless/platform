@@ -158,11 +158,11 @@ the flag off issues zero material/canopy-mat requests and compiles the original
 shaders. Evidence, paired frames and measurements:
 [materials/prototype](../evidence/ai-map/materials/prototype/README.md).
 
-Measured v2 (close pose, day): off→on mean PNG diff 26.52/255; full-frame
-luminance 113.7→90.3 (C 92.5), std 45.0→50.7 (C 49.0), buildings mean RGB
-`(119.7, 101.3, 74.3)` vs C `(118.2, 101.0, 72.0)`; night mean luminance
-unchanged at 41.9. Off requests none; on transfers 434,706 B on dev (kit +
-canopy-mat ranges).
+Measured v2 (close pose, day): off→on mean PNG diff 27.10/255; full-frame
+luminance 113.3→89.8 (C 92.5), std 44.8→45.9 (C 49.0), buildings mean RGB
+`(120.0, 104.0, 80.0)` vs C `(118.2, 101.0, 72.0)`, sea `(91.4, 128.9, 145.7)`
+vs C `(92.0, 133.8, 141.1)`; night mean luminance unchanged at 41.9. Off
+requests none; on transfers 434,706 B on dev (kit + canopy-mat ranges).
 
 Next gate: owner visual verdict on the paired day/night frames, then motion,
 phone and cost checks (section 5) before any default-on or wider material set.
