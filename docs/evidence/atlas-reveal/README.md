@@ -135,6 +135,14 @@ All captured by the verifier into this folder:
 - **The beacon hit test is screen space.** A custom layer is not queryable, so a click is matched
   against the same stem box the shader draws (`beaconMetrics`). The roof's dot keeps the existing
   listing handler; the stem above it belongs to the beacon. One click, one selection.
+- **The phone's safe area ends at the sheet's top edge** (`workspace.ts`, `measure()`). The
+  reading sheet extends below the map and its height includes content the map never sees, so a
+  height-based reservation left a 32 px band at the header and put the selected home on the top
+  edge, its lantern behind the header. The padding is now measured from the map canvas to the
+  sheet's top (96 px of free band reserved, capped by the canvas), and a ResizeObserver on
+  `[data-context]` re-measures when the sheet opens or resizes. On a 390×844 phone the home sits
+  at y 173.8 in the 59–236 map band and the bulb spans 86–112, both clear of the header and the
+  sheet.
 - **The card is inserted synchronously at the settle** and animated by CSS; there is no timer
   between the camera settling and the card being in the layout.
 - **Escape folds the reveal first**, and only a second Escape closes the record (workspace

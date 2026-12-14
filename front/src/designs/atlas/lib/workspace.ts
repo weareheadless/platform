@@ -247,15 +247,24 @@ export function initWorkspace() {
 	const measure = () => {
 		if (disposed || !stage) return null;
 		const stageRect = stage.getBoundingClientRect();
+		// MapLibre's padding is measured against the map canvas, not the stage wrapper (which
+		// is taller and starts above it): a stage-based bottom cap left the safe band at the
+		// height of the old height reservation.
+		const surface = map?.getBoundingClientRect() ?? stageRect;
 		let pad: { top: number; right: number; bottom: number; left: number };
 		if (phone()) {
-			const reading = context?.classList.contains("is-open") ? context.offsetHeight : 0;
+			// Reserve the sheet by its top edge against the map, not by its height: the sheet
+			// extends below the map and grows downward with the record, so a height-based
+			// reservation collapsed the free band to a strip at the header and pushed the
+			// selected home (and its lantern) against the top edge. The band above the sheet is
+			// what the home and the card's anchor need; the card itself docks to the sheet.
+			const reading = context?.classList.contains("is-open") ? context.getBoundingClientRect() : null;
+			const inset = reading ? Math.max(0, surface.bottom - reading.top) : 0;
+			const free = 96;
 			pad = {
 				top: 62,
 				right: 10,
-				// Reserve the actual sheet: a clamped fraction left the selected pin under it
-				// once the record opened at 72 svh.
-				bottom: Math.min(stageRect.height - 80, Math.max(20, reading + 18)),
+				bottom: Math.min(surface.height - 62 - free, Math.max(20, inset + 10)),
 				left: 10,
 			};
 			root.style.setProperty("--cw-safe-left", "10px");
@@ -291,6 +300,9 @@ export function initWorkspace() {
 	if (typeof ResizeObserver !== "undefined" && stage) {
 		stageObserver = new ResizeObserver(scheduleMeasure);
 		stageObserver.observe(stage);
+		// The reading sheet opens, closes and docks the card after the page's first measure;
+		// its top edge is the phone's safe-area boundary, so a change must move the padding.
+		if (context) stageObserver.observe(context);
 	}
 
 	const cameraHome = (card: Card, duration = 850) => ({
