@@ -1,0 +1,136 @@
+{
+  "startedAt": "2026-12-14T01:29:36.823Z",
+  "finishedAt": "2026-12-14T01:31:35.548Z",
+  "wait": "data-map.dataset.atlasLive === '1' (90 s)",
+  "waitError": "TimeoutError: page.waitForFunction: Timeout 90000ms exceeded.",
+  "url": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12&miniature=on&reveal=off",
+  "readyState": "complete",
+  "atlasLive": "1",
+  "mapDataset": {
+    "map": "",
+    "mapVariant": "coast",
+    "mapMode": "home",
+    "mapId": "workspace",
+    "enhance": "ss grain",
+    "atlasReady": "1",
+    "atlasDegraded": "1",
+    "atlasLive": "1"
+  },
+  "atlasMapKeys": [
+    "mode",
+    "look",
+    "layers",
+    "patterns",
+    "styleAt",
+    "liveAt",
+    "usefulAt",
+    "explorer",
+    "camera",
+    "shade",
+    "roofmesh",
+    "trees",
+    "shadows",
+    "sea",
+    "roofDetail",
+    "raw",
+    "renders",
+    "miniature",
+    "enhance",
+    "moving",
+    "travelling",
+    "progress",
+    "pose",
+    "pins",
+    "reveal",
+    "following",
+    "counts",
+    "bloom",
+    "handoverAt"
+  ],
+  "performanceMarks": [
+    {
+      "name": "atlas:engine-start",
+      "startTime": 4469.10000038147,
+      "duration": 0
+    },
+    {
+      "name": "atlas:engine-loaded",
+      "startTime": 4586.10000038147,
+      "duration": 0
+    },
+    {
+      "name": "atlas:map-created",
+      "startTime": 5295.5,
+      "duration": 0
+    },
+    {
+      "name": "atlas:tiles-requested",
+      "startTime": 5345.10000038147,
+      "duration": 0
+    },
+    {
+      "name": "atlas:style-loaded",
+      "startTime": 5373.199999809265,
+      "duration": 0
+    },
+    {
+      "name": "atlas:tiles-loaded",
+      "startTime": 6099.800000190735,
+      "duration": 0
+    },
+    {
+      "name": "atlas:tile-first",
+      "startTime": 13863.10000038147,
+      "duration": 0
+    },
+    {
+      "name": "atlas:geography-painted",
+      "startTime": 24568.800000190735,
+      "duration": 0
+    },
+    {
+      "name": "atlas:handover",
+      "startTime": 24638.699999809265,
+      "duration": 0
+    }
+  ],
+  "navigation": [
+    {
+      "domContentLoadedEventEnd": 2407.699999809265,
+      "loadEventEnd": 2414.699999809265,
+      "responseEnd": 1780.6000003814697,
+      "transferSize": 292123
+    }
+  ],
+  "consoleErrors": [
+    {
+      "type": "requestfailed",
+      "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SDPNNVEKKNSFQSYE3BW7E.webp&w=184&h=144&fit=cover&position=center",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "type": "requestfailed",
+      "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SV6S1ABXK9C8E94S7AE83.webp&w=184&h=144&fit=cover&position=center",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "type": "requestfailed",
+      "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SBDVHQ69TYW98KVNRH2N9.webp&w=184&h=144&fit=cover&position=center",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "type": "requestfailed",
+      "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SCCPQ0BMN0TXYF2BDT6NZ.webp&w=184&h=144&fit=cover&position=center",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "type": "requestfailed",
+      "url": "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SGMWNKNCVG76PJS0MTS0Y.webp&w=184&h=144&fit=cover&position=center",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "type": "console",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+  ]
+}

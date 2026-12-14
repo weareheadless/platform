@@ -86,7 +86,11 @@ async function open({ time, reducedMotion = "no-preference", battery = null }) {
 	page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(`${time} console: ${m.text().slice(0, 200)}`); });
 	const q = query ? `&${query}` : "";
 	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&t=${time}&date=${DATE}${q}`, { waitUntil: "domcontentloaded", timeout: 400000 });
-	await page.waitForFunction(() => Boolean(window.__atlasMap?.usefulAt), null, { timeout: 300000 });
+	// Poll on a timer, not on requestAnimationFrame: on this box the browser window can be
+	// reported hidden while a capture runs, which pauses RAF inside the page — the map still
+	// hands over on its own frames but a RAF-polled predicate never runs and the step times out
+	// with the map live underneath it (observed 14 Dec: atlasLive "1", the wait timed out).
+	await page.waitForFunction(() => Boolean(window.__atlasMap?.usefulAt), null, { timeout: 300000, polling: 250 });
 	await page.evaluate(() => {
 		const w = window;
 		if (w.__glLost !== undefined) return;

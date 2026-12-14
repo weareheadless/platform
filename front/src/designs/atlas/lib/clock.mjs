@@ -269,7 +269,7 @@ const SUNNY_DAY = {
 	water: "#2fb7c2",
 	shallow: "#9fe4dc",
 	sand: "#f2e6c8",
-	surf: "#eee8d8",
+	surf: "#f8fbf6",
 	coast: "#c8dceb",
 	// R4: one warm sand for every carriageway (see the style's `roadMinor`), and the casing is
 	// only the night street light's pool by day above z14.

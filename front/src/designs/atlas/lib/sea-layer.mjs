@@ -138,7 +138,9 @@ void main() {
   // roll slowly towards the reader.
   float driving = step(0.0001, u_swell);
   float swellPhase = u_time * u_swell;
-  sea *= 1.0 + driving * 0.028 * sin(v_uv.y * 420.0 + sin(v_uv.x * 36.0 + swellPhase * 0.23) * 2.2 + swellPhase) * (1.0 - t);
+  // R6c: the coast pose's sea is all t=1 (its horizon is the far tile edge), so a (1-t) term is
+  // dead water there. The bands are strongest under the horizon and never off.
+  sea *= 1.0 + driving * 0.042 * sin(v_uv.y * 22.0 + sin(v_uv.x * 9.0 + swellPhase * 0.23) * 1.4 + swellPhase) * mix(0.55, 1.0, t);
   // The sun path: a soft vertical column at the sun's screen bearing, widening towards the
   // reader and fading before it reaches the near water. It is a screen treatment because the
   // sun is fixed in the world and the camera only changes where it lands.
@@ -167,28 +169,28 @@ void main() {
   if (u_cloud > 0.0) {
     vec2 q = v_uv * u_cloudScale + vec2(u_time * u_cloudDrift, u_time * u_cloudDrift * 0.55);
     float cloud = vnoise(q) * 0.62 + vnoise(q * 2.1 + 11.3) * 0.26 + vnoise(q * 4.3 + 3.7) * 0.12;
-    sea *= 1.0 - u_cloud * smoothstep(0.30, 0.82, cloud);
+    sea *= 1.0 - u_cloud * smoothstep(0.30, 0.74, cloud);
   }
   // Sun glints: a sparse field of small, round glints on the sun's side of the frame, each
   // twinkling on its own phase. A cell is a CSS size, so a 2x buffer does not turn them into
   // beads, and a glint is a dot inside its cell rather than the whole cell.
   if (u_sparkle > 0.0) {
-    float cell = mix(8.0, 4.0, t) * u_pixelRatio;
+    float cell = mix(6.0, 3.5, t) * u_pixelRatio;
     vec2 g = gl_FragCoord.xy / cell;
     vec2 id = floor(g);
     vec2 f = fract(g) - 0.5;
     float h = hash(id);
-    float gate = step(0.74, hash(id + 17.0));
+    float gate = step(0.64, hash(id + 17.0));
     float tw = pow(max(0.0, sin(u_time * (1.9 + 3.1 * h) + h * 6.2832)), 5.0);
     // Only cells near the top of their own twinkle draw at all: a field of always-faint dots
     // reads as noise, not as the sun on water.
     float on = gate * smoothstep(0.15, 0.45, tw);
-    float glint = 1.0 - smoothstep(0.32, 0.52, length(f));
+    float glint = 1.0 - smoothstep(0.36, 0.58, length(f));
     // The sun itself can sit outside the frame at this bearing; the glitter is its reflection,
     // so the field is kept on screen at the sun's side and is wide, not a laser.
     float gx = clamp(u_sun, 0.30, 0.80);
-    float field = exp(-pow((v_uv.x - gx) / 0.30, 2.0)) * smoothstep(0.30, 0.72, t);
-    sea = mix(sea, vec3(1.0, 0.98, 0.92), on * tw * glint * field * u_sparkle * 1.9);
+    float field = exp(-pow((v_uv.x - gx) / 0.16, 2.0)) * smoothstep(0.30, 0.72, t);
+    sea = mix(sea, vec3(1.0, 0.98, 0.92), on * tw * glint * field * u_sparkle * 3.0);
   }
   // The far edge: a thin luminous line where the plane meets the sky, and a little haze just
   // under it so the sea does not end in a cut. It belongs to the void above the sea; where the
@@ -237,7 +239,7 @@ const LOOKS = {
 		deep: [0.0005, 0.0012, 0.0018], far: [0.004, 0.010, 0.013], warm: [1.0, 0.80, 0.52],
 		edge: [0.90, 0.87, 0.76], pathGain: 0.55, horizonGain: 1.0, greenInvert: 1,
 		shelf: null, shelfFrom: [0.62, 0.73], shelfGain: 0, foam: null, foamFrom: [0.79, 0.86], foamGain: 0,
-		cloud: 0, cloudScale: 2.6, cloudDrift: 0.02,
+		cloud: 0, cloudScale: 4.2, cloudDrift: 0.02,
 	},
 };
 

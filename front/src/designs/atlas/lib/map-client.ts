@@ -209,7 +209,7 @@ const CASING_DAY: Ramp = [[13.9, 1], [14.4, 0]];
  *
  * The landscape look does not call this function; its first-light stills are unchanged.
  */
-function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any = null) {
+function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any = null, coast = false) {
 	const set = (id: string, property: string, value: any) => {
 		if (!map.getLayer(id)) return;
 		try {
@@ -324,6 +324,18 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		for (const z of stops) folded.push(z, +(rampAt(base, z) * (rampAt(CASING_DAY, z) * (1 - atGlow) + atGlow)).toFixed(4));
 		return ["interpolate", ["linear"], ["zoom"], ...folded];
 	};
+	// Coast-only jungle fade: below the detailed town scale a carriageway sits closer to the
+	// ground so the canopy reads over it; by z14.5 the shipped paint is back. This is folded
+	// here, not in the style, because the style's own opacity for these layers is replaced by
+	// the hour's paint on every clock tick (this function is the last writer). A zoom ramp is
+	// always one top-level interpolate — MapLibre rejects a zoom expression nested inside a
+	// product, and a rejected paint is silent apart from a console `map error`.
+	const COAST_ROAD_FADE: Ramp = [[11.9, 1], [12.4, 0.14], [13, 0.2], [14, 0.58], [14.5, 1]];
+	const faded = (base: Ramp): Ramp => {
+		if (!coast) return base;
+		const stops = [...new Set([...base.map(([z]) => z), ...COAST_ROAD_FADE.map(([z]) => z)])].sort((a, b) => a - b);
+		return stops.map((z) => [z, rampAt(base, z) * rampAt(COAST_ROAD_FADE, z)] as [number, number]);
+	};
 	// The road group is split at z14: above it the `--merged` copies read the rebuilt source, and
 	// those are the layers a casing is actually drawn from at the close pose. A casing and its
 	// twin are one material, so both take the same paint.
@@ -332,20 +344,20 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		set(id, "line-color", clock.casing);
 		set(id, "line-blur", 4 * glow);
 	}
-	for (const id of withMerged(["road-casing-service"])) set(id, "line-opacity", casingAt([[13, 0], [14, 0.7]]));
+	for (const id of withMerged(["road-casing-service"])) set(id, "line-opacity", casingAt(faded([[13, 0], [14, 0.7]])));
 	for (const id of withMerged(["road-casing-minor", "road-casing-major"])) {
-		set(id, "line-opacity", casingAt([[8, 0.3], [10.5, 1]]));
+		set(id, "line-opacity", casingAt(faded([[8, 0.3], [10.5, 1]])));
 	}
-	for (const id of withMerged(["road-casing-path"])) set(id, "line-opacity", casingAt([[0, 1]]));
+	for (const id of withMerged(["road-casing-path"])) set(id, "line-opacity", casingAt(faded([[0, 1]])));
 	for (const id of ["roads-service", "roads-minor", "roads-major"]) {
 		set(id, "line-color", clock.road);
-		set(id, "line-opacity", 0.7 + 0.25 * glow);
+		set(id, "line-opacity", coast ? rampPaint(COAST_ROAD_FADE, 0.7 + 0.25 * glow) : 0.7 + 0.25 * glow);
 	}
 	// A footpath or a dirt track through the jungle is not a carriageway: same sand, half the
 	// presence, so the blocks read as one network rather than as a web of pale scratches.
 	for (const id of ["roads-path", "roads-cycleway", "roads-track"]) {
 		set(id, "line-color", clock.road);
-		set(id, "line-opacity", 0.45 + 0.35 * glow);
+		set(id, "line-opacity", coast ? rampPaint(COAST_ROAD_FADE, 0.45 + 0.35 * glow) : 0.45 + 0.35 * glow);
 	}
 	set("road-walk", "line-color", clock.walk);
 	// The kerb keeps its own behaviour: 0.3 by day below z13.9, gone above z14.4, and no night
@@ -2716,7 +2728,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					const grain = treesGrainFade && treesLayer
 						? ["interpolate", ["linear"], ["zoom"], 15.5, clock.canopy.opacity, 16.0, clock.canopy.opacity * 0.4]
 						: clock.canopy.opacity;
-					applyModelLook(map, clock, shade, grain);
+					applyModelLook(map, clock, shade, grain, payload.variant === "coast");
 					applyClockLight(map, clock, { ...celestial, label: moment.label }, roofMeshLayer, seaLayer, treesLayer, shadowLayer);
 					if (seaLayer) {
 						seaLayer.setLook("model");
@@ -2739,12 +2751,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							// The shelf and the foam are the style's own `shallow` and `surf` lines,
 							// read back by the pass as luminance; the hour supplies their colours
 							// and lets them fade out with the sun (a night sea has no lit shelf).
-							shelf: [0.529, 0.863, 0.878],
+							shelf: [0.40, 0.78, 0.70],
 							shelfGain: 0.9 * (1 - clock.night),
 							foam: color01(clock.surf),
 							foamGain: 0.85 * (1 - clock.night),
 							// One low-frequency shadow field on the water, day only.
-							cloud: 0.11 * (1 - clock.night),
+							cloud: 0.18 * (1 - clock.night),
 						});
 						seaLayer.setSunAzimuth(seaAz);
 					}

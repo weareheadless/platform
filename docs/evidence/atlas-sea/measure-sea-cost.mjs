@@ -36,7 +36,7 @@ async function open(query) {
 	page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
 	page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
 	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12${query}`, { waitUntil: "domcontentloaded", timeout: 400000 });
-	await page.waitForFunction(() => Boolean(window.__atlasMap?.usefulAt), null, { timeout: 300000 });
+	await page.waitForFunction(() => Boolean(window.__atlasMap?.usefulAt), null, { timeout: 300000, polling: 250 });
 	const bytes = await page.evaluate(() => {
 		const res = performance.getEntriesByType("resource");
 		let transfer = 0;
@@ -51,7 +51,7 @@ async function open(query) {
 		window.__atlasMap.raw.setMaxZoom(18);
 		window.__atlasMap.raw.jumpTo(pose);
 	}, { css: HIDE, pose: COAST });
-	await page.waitForFunction(() => window.__atlasMap.raw.loaded() && !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling(), null, { timeout: 180000 }).catch(() => {});
+	await page.waitForFunction(() => window.__atlasMap.raw.loaded() && !window.__atlasMap.raw.isMoving() && !window.__atlasMap.travelling(), null, { timeout: 180000, polling: 250 }).catch(() => {});
 	await page.waitForTimeout(4000);
 	return { context, page, bytes };
 }

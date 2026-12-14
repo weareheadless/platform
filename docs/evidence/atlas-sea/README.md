@@ -1,5 +1,8 @@
 # R6b — the sea at the reference's colour, the lens at its numbers
 
+> R6c (water swell, sun-side glitter, coast road fade) supersedes the sea in this file:
+> see [README-r6c.md](README-r6c.md).
+
 The round is PLAN §V's seventh criterion (sea) and the lens's own V.3, plus the owner's 13 Dec
 verdict on the tilted lens. Poses (1440×900 page, 1440×833 `.ca-map` frame):
 
