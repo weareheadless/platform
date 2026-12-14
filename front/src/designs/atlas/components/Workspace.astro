@@ -16,6 +16,8 @@ import type { HoodSummary } from "../lib/workspace-state";
 import AtlasMap from "./Map.astro";
 import { resolveMedia } from "../../../kit/media";
 import Photo from "./Photo.astro";
+import FocusScale from "./FocusScale.astro";
+import type { FocusUnfoldedView } from "../lib/focus-unfolded";
 
 interface Props {
 	locale: Locale;
@@ -43,9 +45,11 @@ interface Props {
 	bootScope: "city" | "neighbourhood" | "home";
 	origin: string;
 	homeHref: string;
+	focusView?: FocusUnfoldedView | null;
+	focusExperiment?: boolean;
 }
 
-const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, bootScope, origin, homeHref } = Astro.props;
+const { locale, units, fx, t, cities, city, hood, cards, selected, listings, place, signals, hoodPoints, hoods, points, bounds, frameNote, poiUrl, poiAttribution, poiAsOf, cardsScope, bootScope, origin, homeHref, focusView = null, focusExperiment = false } = Astro.props;
 const es = locale === "es";
 const rowHref = (slug: string) => {
 	const query = new URLSearchParams();
@@ -59,6 +63,8 @@ const listingOf = (card: ExplorerCard) => listings.get(card.slug) ?? null;
 const money = (value: number | null, currency: string | null) => (value === null || !currency ? null : formatMoneyHonest(value, currency, currency, locale));
 const cardPrice = (card: ExplorerCard) => card.price ?? t.common.statusUnknown;
 const selectedListing = selected ? listingOf(selected) : null;
+const firstFocusCard = cards[0] ?? null;
+const firstFocusListing = firstFocusCard ? listingOf(firstFocusCard) : null;
 const selectedView = selectedListing ? priceView(selectedListing, { units, fx, locale }) : null;
 const per = place ? perSqm(place) : null;
 const perDisplay = per === null ? null : perAreaValue(per, units, fx);
@@ -176,6 +182,7 @@ const workspace = {
 	poiAttribution,
 	poiAsOf,
 	cardsScope,
+	...(focusView ? { focus: focusView.payload } : {}),
 	strings: {
 		nearby: t.discovery.nearby,
 		noNearby: t.discovery.noNearby,
@@ -231,7 +238,19 @@ const workspace = {
 };
 ---
 
-<section class:list={["cw", { "is-reading": Boolean(selected) }]} data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-boot-scope={bootScope} data-cards-scope={cardsScope}>
+<section class:list={["cw", { "is-reading": Boolean(selected), "cw--focus": Boolean(focusView) }]} data-workspace data-city={city.slug} data-dev={selected?.slug ?? ""} data-hood={hood ?? ""} data-boot-scope={bootScope} data-cards-scope={cardsScope} data-focus-unfolded={focusView ? focusView.depth : undefined} data-focus-experiment={focusExperiment ? "unfolded" : undefined}>
+	{focusView && (
+		<FocusScale
+			view={focusView}
+			locale={locale}
+			units={units}
+			variant="workspace"
+			subjectCard={selected}
+			subjectListing={selectedListing}
+			firstCard={firstFocusCard}
+			firstListing={firstFocusListing}
+		/>
+	)}
 	<aside class="cw__rail" aria-label={t.workspace.results}>
 		<div class="cw__rail-scroll">
 			<header class="cw__scope">

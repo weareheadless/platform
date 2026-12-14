@@ -1,0 +1,924 @@
+{
+  "schema": "atlas-world-focus/P03/run/1",
+  "generatedUtc": "2026-12-14T23:56:16.559Z",
+  "scope": "P03 / A Unfolded SSR comparison scale and phone sheet: reversible default-off ?focus=unfolded experiment using existing map/controls/data. No P04 selection/camera/gesture/motion, no world/renderer/assets, no upload/deploy/spend/commit; pre-existing dirty docs/P00-P02 evidence untouched.",
+  "checkout": {
+    "branch": "feat/first-light",
+    "head": "c8d97e4b0a97555ef9fe7dc20b02e68a25a3481d",
+    "dirtyOnEntry": [
+      "M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      "M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      "M docs/art-direction/PLAN.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/"
+    ],
+    "dirtyHandling": "Pre-existing dirty docs/P00/P02 left untouched; only the P03 application/test changes and new P03 evidence are added/untracked.",
+    "workingTreeNote": "No commit made (as authorized); all P03 source/test/evidence changes remain uncommitted on feat/first-light."
+  },
+  "codeChanges": {
+    "modified": [
+      "front/src/designs/atlas/Shell.astro",
+      "front/src/designs/atlas/components/Region.astro",
+      "front/src/designs/atlas/components/Workspace.astro",
+      "front/src/designs/atlas/lib/copy.ts",
+      "front/src/designs/atlas/pages/Explore.astro"
+    ],
+    "created": [
+      "front/src/designs/atlas/components/FocusScale.astro",
+      "front/src/designs/atlas/design-focus.css",
+      "front/src/designs/atlas/lib/focus-flag.ts",
+      "front/src/designs/atlas/lib/focus-unfolded.ts",
+      "scripts/test-atlas-focus-view.mjs",
+      "scripts/verify-atlas-focus-p03.mjs"
+    ]
+  },
+  "flagIsolation": {
+    "value": "focus=unfolded",
+    "parsedOnceIn": "front/src/designs/atlas/pages/Explore.astro (Astro.url.searchParams)",
+    "helper": "front/src/designs/atlas/lib/focus-flag.ts",
+    "persistent": false,
+    "canonicalContainsFlag": false,
+    "retainedAcrossSamePageLinks": true,
+    "retainedAcrossLanguageAndCurrencySwitch": true,
+    "defaultRouteUnchanged": {
+      "schema": "atlas-world-focus/P03/default-ssr-check/1",
+      "source": "dev SSR http://127.0.0.1:4348 with scripts/atlas-dev/atlas.dev.config.mjs, before edits captured in control/before-*.html and after edits fetched at end of P03",
+      "allIdentical": true,
+      "routes": [
+        {
+          "route": "/explore",
+          "beforeFile": "before-explore.html",
+          "beforeSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+          "afterSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+          "beforeBytes": 128792,
+          "afterBytes": 128792,
+          "identical": true
+        },
+        {
+          "route": "/explore?city=tulum",
+          "beforeFile": "before-explore_city_tulum.html",
+          "beforeSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+          "afterSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+          "beforeBytes": 681357,
+          "afterBytes": 681357,
+          "identical": true
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea+zama",
+          "beforeFile": "before-explore_city_tulum_hood_aldea_zama.html",
+          "beforeSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+          "afterSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+          "beforeBytes": 291544,
+          "afterBytes": 291544,
+          "identical": true
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea+zama&dev=muwan",
+          "beforeFile": "before-explore_city_tulum_hood_aldea_zama_dev_muwan.html",
+          "beforeSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+          "afterSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+          "beforeBytes": 295197,
+          "afterBytes": 295197,
+          "identical": true
+        }
+      ]
+    },
+    "normalClientBuildIsolated": [
+      "baseline=/home/admin/.cache/opencode-tmp/opencode/p03/dist-client-before.txt",
+      "baseline_files=74",
+      "after_files=74",
+      "file_list_diff=identical",
+      "client_focus_marker_matches=0",
+      "client_focus_markers_checked=focus-unfolded,focusExperiment,data-focus-panel,design-focus,cf__sheet",
+      "server_ssr_focus_route_present=2 (expected: gated SSR route renderer)"
+    ]
+  },
+  "dataProvenance": {
+    "source": "complete deduplicated published Bundle passed into buildFocusUnfoldedView() server-side",
+    "committedRules": "front/src/designs/atlas/lib/focus-metrics.ts",
+    "notUsed": [
+      "PlaceFacts",
+      "hood-filtered SSR cards as denominator",
+      "concept PNG values",
+      "browser catalogue fetches",
+      "second catalogue JSON block"
+    ],
+    "populationKeys": {
+      "enUsd": "focus-v1-6f8b1175-286",
+      "esMxn": "focus-v1-c489563f-286",
+      "enMxn": "focus-v1-05b38a68-286"
+    },
+    "verifiedValues": {
+      "region": {
+        "priced": 170,
+        "total": 286,
+        "medianUsdDisplay": "$176,601",
+        "excludes": "13 No price published · 103 Price withdrawn",
+        "priceListsThrough": "4 Dec 2026"
+      },
+      "cityTulum": {
+        "priced": 66,
+        "total": 145,
+        "medianUsdDisplay": "$167,551",
+        "excludes": "7 No price published · 72 Price withdrawn",
+        "priceListsThrough": "25 Nov 2026"
+      },
+      "neighbourhoodAldeaZama": {
+        "priced": 10,
+        "total": 22,
+        "medianUsdDisplay": "$230,607",
+        "excludes": "12 Price withdrawn",
+        "priceListsThrough": "19 Nov 2026",
+        "precision": "Location precision unknown · no verified rooftop point"
+      },
+      "homeMuwan": {
+        "askUsdDisplay": "$145,485",
+        "isFrom": false,
+        "delta": "-36.9% below neighbourhood median",
+        "n": "10 (22 total)",
+        "sourceAsk": "Price list 17 Sept 2026 · MXN 2,887,500",
+        "esAsk": "$2,887,500 MXN",
+        "esPriceList": "Lista de precios 17 sep 2026 · MXN 2,887,500"
+      },
+      "homeItzaSelva2": {
+        "askUsdDisplay": "From $265,000",
+        "isFrom": true,
+        "delta": "+14.9% above neighbourhood median",
+        "esAsk": "Desde $5,259,561",
+        "sourceAsk": "Price list 14 Apr 2026 · USD 265,000–395,000"
+      }
+    },
+    "fxSnapshot": {
+      "asOf": "2026-12-14T11:15:06.990192+00:00",
+      "display": "FX snapshot 14 Dec 2026 11:15 UTC · 1 USD = 19.8474 MXN"
+    },
+    "knownDomainDifference": "P03 region/city show visible benchmark rows only (axis 0-$200,000); neighbourhood/home include eligible visible Aldea Zama sibling asks (axis 0-$500,000, matching P02 Tulum/Aldea Zama/Muwan values). P02 storyboard used fixed 0-$500,000 across depths."
+  },
+  "leadReviewCorrection": {
+    "issue": "Original P03 day routes (region/city/hood/home/homeEs/homeMxn/homeNoFlag) omitted explicit t/date; the capture ran at 18:18 local Tulum time and therefore rendered dusk/night palette despite being labelled day.",
+    "fix": "capture-focus.mjs now pins t=12:30&date=2026-12-12 for all day routes and keeps t=21:00&date=2026-12-12 for homeNight (America/Cancun); stale JPEGs and capture.json were removed before re-capture; capture.json schema capture/3 records sceneClock and per-capture clock; report.md and run.json updated; no application source changed.",
+    "commands": [
+      {
+        "command": "cd front && WH_DEV_SITE=... WH_DEV_TOKEN=<token path> WH_DEV_ASSETS=... WH_DEV_POI=... WH_DEV_TITLE='Costa Atlas' WH_DEV_TAGLINE='Riviera Maya, measured.' ./node_modules/.bin/astro build --config scripts/atlas-dev/atlas.dev.config.mjs",
+        "exit": 0,
+        "note": "preview build log overwritten; exit 0"
+      },
+      {
+        "command": "rm -f docs/evidence/atlas-world-focus/P03/shots/*.jpg docs/evidence/atlas-world-focus/P03/shots/capture.json && xvfb-run -a node docs/evidence/atlas-world-focus/P03/scripts/capture-focus.mjs http://127.0.0.1:4361 docs/evidence/atlas-world-focus/P03/shots all",
+        "exit": 0,
+        "note": "15 route/viewport captures + 7 scrolled phone views; day 12:30, night 21:00"
+      },
+      {
+        "command": "npm --prefix front run build",
+        "exit": 0,
+        "note": "restored normal build in dist; logs/front-build.log"
+      },
+      {
+        "command": "find front/dist/client -type f | sort > after.txt && diff -u before.txt after.txt",
+        "exit": 0,
+        "note": "74/74 identical, 0 focus markers"
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0,
+        "note": "no whitespace errors"
+      }
+    ],
+    "dayRoutes": [
+      "region",
+      "city",
+      "hood",
+      "home",
+      "homeEs",
+      "homeMxn",
+      "homeNoFlag"
+    ],
+    "nightRoutes": [
+      "homeNight"
+    ],
+    "applicationSourceChanged": false
+  },
+  "composition": {
+    "cssLoadedOnlyWithFlag": true,
+    "allFocusSelectorsScoped": "source: front/src/designs/atlas/design-focus.css; top_level_selectors=204 unscoped=0; scoped_only= True",
+    "localGradientsNoBlurNoOpaquePanel": true,
+    "onePxRules": true,
+    "warmAccentOnlySelection": true,
+    "noCardsShadowsRadiiBadges": true,
+    "noConnectorLine": true,
+    "existingMapControlsDataRetained": true,
+    "oldDockHiddenByCssOnlyOnFocus": true,
+    "r7RevealAndR9NightSourceUntouched": true,
+    "regionUsesExistingStaticOverviewLikeDefaultRegion": true
+  },
+  "verification": {
+    "verify": {
+      "total": 117,
+      "passed": 117,
+      "failed": 0,
+      "artifact": "verify/verify.json",
+      "log": "logs/verify.log"
+    },
+    "suites": {
+      "passed": true,
+      "artifact": "logs/suites.log",
+      "scripts": [
+        "scripts/test-atlas-focus.mjs",
+        "scripts/test-atlas-focus-view.mjs",
+        "scripts/test-atlas-workspace-state.mjs",
+        "scripts/test-atlas-discovery-state.mjs",
+        "scripts/test-atlas-discovery-view.mjs",
+        "scripts/test-atlas-arrival.mjs",
+        "scripts/test-atlas-journey.mjs"
+      ]
+    },
+    "defaultSsrIdentical": true,
+    "gitDiffCheckExit": 0,
+    "captureCount": 15,
+    "captureSceneClock": {
+      "timezone": "America/Cancun",
+      "day": {
+        "t": "12:30",
+        "date": "2026-12-12"
+      },
+      "night": {
+        "t": "21:00",
+        "date": "2026-12-12"
+      }
+    },
+    "captures": [
+      {
+        "key": "region",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/region-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "region",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "The coast"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": false,
+        "mapLive": null,
+        "pageErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      },
+      {
+        "key": "region",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/region-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/region-phone-scrolled.jpg",
+        "depth": "region",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "The coast"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": false,
+        "mapLive": null,
+        "pageErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      },
+      {
+        "key": "city",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/city-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "city",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Tulum"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "city",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/city-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/city-phone-scrolled.jpg",
+        "depth": "city",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Tulum"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "hood",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/hood-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "neighbourhood",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Aldea Zama"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "hood",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/hood-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/hood-phone-scrolled.jpg",
+        "depth": "neighbourhood",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Aldea Zama"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "home",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/home-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "home",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "home",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/home-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/home-phone-scrolled.jpg",
+        "depth": "home",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeEs",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeEs-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "home",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeEs",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeEs-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/homeEs-phone-scrolled.jpg",
+        "depth": "home",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeMxn",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeMxn-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "home",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeMxn",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeMxn-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/homeMxn-phone-scrolled.jpg",
+        "depth": "home",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeNight",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeNight-desktop.jpg",
+        "scrolledFile": null,
+        "depth": "home",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeNight",
+        "viewport": "phone",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeNight-phone.jpg",
+        "scrolledFile": "docs/evidence/atlas-world-focus/P03/shots/homeNight-phone-scrolled.jpg",
+        "depth": "home",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Muwan"
+        ],
+        "oldRailVisible": false,
+        "oldContextVisible": false,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      },
+      {
+        "key": "homeNoFlag",
+        "viewport": "desktop",
+        "file": "docs/evidence/atlas-world-focus/P03/shots/homeNoFlag-desktop.jpg",
+        "scrolledFile": null,
+        "depth": null,
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "overflowX": false,
+        "headings": [
+          "Tulum"
+        ],
+        "oldRailVisible": true,
+        "oldContextVisible": true,
+        "mapPresent": true,
+        "mapLive": "1",
+        "pageErrors": []
+      }
+    ]
+  },
+  "commands": [
+    {
+      "step": "pure focus/metrics/state/view/arrival/journey suites",
+      "command": "node scripts/test-atlas-focus.mjs && node scripts/test-atlas-focus-view.mjs && node scripts/test-atlas-workspace-state.mjs && node scripts/test-atlas-discovery-state.mjs && node scripts/test-atlas-discovery-view.mjs && node scripts/test-atlas-arrival.mjs && node scripts/test-atlas-journey.mjs",
+      "exit": 0,
+      "produced": "logs/suites.log",
+      "note": "all suites passed; test-atlas-focus-view.mjs covers flag whitelist, complete dedupe, medians/denominators/exclusions, unknown precision, From/unavailable, EN/ES/MXN, no-FX, shared hood keys, geometry, stale population/revision cancellation"
+    },
+    {
+      "step": "normal production build",
+      "command": "npm --prefix front run build",
+      "exit": 0,
+      "produced": "logs/front-build.log",
+      "note": "dist/client file list identical to pre-P03 baseline (74 files); no focus marker/import in dist/client"
+    },
+    {
+      "step": "production-equivalent preview build with local engine shim",
+      "command": "cd front && WH_DEV_SITE=https://wh-test-adapter-emdash.weareheadless.site WH_DEV_TOKEN=<token file path, value never printed> WH_DEV_ASSETS=<local map assets> WH_DEV_POI=<local poi assets> WH_DEV_TITLE='Costa Atlas' WH_DEV_TAGLINE='Riviera Maya, measured.' ./node_modules/.bin/astro build --config scripts/atlas-dev/atlas.dev.config.mjs",
+      "exit": 0,
+      "produced": "logs/preview-build.log",
+      "note": "served locally via wrangler dev on 127.0.0.1:4360 behind front/scripts/atlas-dev/preview-proxy.mjs on 127.0.0.1:4361; logs/preview-server.log and logs/preview-proxy.log"
+    },
+    {
+      "step": "production-preview verification",
+      "command": "xvfb-run -a node scripts/verify-atlas-focus-p03.mjs http://127.0.0.1:4361 docs/evidence/atlas-world-focus/P03/verify",
+      "exit": 0,
+      "produced": "verify/verify.json, logs/verify.log, verify/phone-*.jpg",
+      "note": "117/117 assertions passed, 0 failed; HTTP/SSR text/payload/canonical/flag links, no-JS browser matrix, direct URL/back-forward, keyboard/ARIA, map/controls retained, overflow/touch stress, photo delay, default route"
+    },
+    {
+      "step": "production-preview visual captures",
+      "command": "rm -f docs/evidence/atlas-world-focus/P03/shots/*.jpg docs/evidence/atlas-world-focus/P03/shots/capture.json && xvfb-run -a node docs/evidence/atlas-world-focus/P03/scripts/capture-focus.mjs http://127.0.0.1:4361 docs/evidence/atlas-world-focus/P03/shots all",
+      "exit": 0,
+      "produced": "shots/*.jpg, shots/capture.json, logs/capture.log",
+      "note": "headed Chromium 145.0.7632.6 under xvfb-run/SwiftShader; 15 route/viewport captures (desktop 1440x900, resized phone 390x844 DPR1, EN/ES/MXN, default control); day routes pin t=12:30&date=2026-12-12 and homeNight pins t=21:00&date=2026-12-12 (America/Cancun); plus scrolled phone sheet views"
+    },
+    {
+      "step": "default dev SSR before/after comparison",
+      "command": "curl http://127.0.0.1:4348/<route> for /explore, ?city=tulum, ?city=tulum&hood=aldea+zama, ...&dev=muwan; sha256 before(control/before-*.html) vs after",
+      "exit": 0,
+      "produced": "logs/default-ssr-check.log, control/default-ssr-check.json, control/before-*.html",
+      "note": "4/4 byte-identical; default route never receives focus markup/CSS/payload"
+    },
+    {
+      "step": "focus CSS selector scoping check",
+      "command": "python3 selector-scope audit over front/src/designs/atlas/design-focus.css (script inline in logs/css-scope-check.log header)",
+      "exit": 0,
+      "produced": "logs/css-scope-check.log",
+      "note": "source: front/src/designs/atlas/design-focus.css; top_level_selectors=204 unscoped=0; scoped_only= True"
+    },
+    {
+      "step": "normal build client isolation check",
+      "command": "find front/dist/client -type f | sort > after.txt && diff -u before.txt after.txt; grep -RIl 'focus-unfolded|focusExperiment|data-focus-panel|design-focus|cf__sheet' front/dist/client",
+      "exit": 0,
+      "produced": "logs/built-client-check.log",
+      "note": "baseline=/home/admin/.cache/opencode-tmp/opencode/p03/dist-client-before.txt; baseline_files=74; after_files=74; file_list_diff=identical; client_focus_marker_matches=0; client_focus_markers_checked=focus-unfolded,focusExperiment,data-focus-panel,design-focus,cf__sheet; server_ssr_focus_route_present=2 (expected: gated SSR route renderer)"
+    },
+    {
+      "step": "whitespace check",
+      "command": "git diff --check",
+      "exit": 0,
+      "produced": "logs/git-diff-check.log",
+      "note": "git diff --check exit 0"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/control/before-explore.html",
+      "bytes": 128792,
+      "sha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/control/before-explore_city_tulum.html",
+      "bytes": 681357,
+      "sha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/control/before-explore_city_tulum_hood_aldea_zama.html",
+      "bytes": 291544,
+      "sha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/control/before-explore_city_tulum_hood_aldea_zama_dev_muwan.html",
+      "bytes": 295197,
+      "sha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/control/default-ssr-check.json",
+      "bytes": 1799,
+      "sha256": "5a6779b0eeabf30508e7049c43e8778eed15817767a34c0413db6d38c0ca6a57"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/built-client-check.log",
+      "bytes": 335,
+      "sha256": "5f21d541af9316bdf511d45d65e68b9440697e52fce61234ac0de631496497e8"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/capture.log",
+      "bytes": 3385,
+      "sha256": "3ef70f04ec43382d6f4adfbebbe0d81caccee2033c824fbac94c7b103f178c6d"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/css-scope-check.log",
+      "bytes": 102,
+      "sha256": "f3ae90b2dd420a2bb9d5cc389464596bc1f7b0c667775059a0bde78e90a8679b"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/default-ssr-check.log",
+      "bytes": 555,
+      "sha256": "9bbaf1b92b66035def3816e9ed0cff1890a2f3bc17dc800525639a8483e0bc15"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/front-build.log",
+      "bytes": 1379,
+      "sha256": "04ec459a0c04e882d77f3fb5d65cd742cb218764bea5bbd37760078a6709e2a2"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/git-diff-check.log",
+      "bytes": 24,
+      "sha256": "bbee93ad3bf0892b2b27d80bf52bd5626ceb26dfae55122100808052926c46f8"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/preview-build.log",
+      "bytes": 1518,
+      "sha256": "6dc023fe582e71fbb49e7e3a620bf04d9c18298f382f2d6451f3b67025ff6bc9"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/preview-proxy.log",
+      "bytes": 71,
+      "sha256": "df160d9c9e764ecc2cc699c77417fc12c3681544b87fe93335248e8cf5590c3f"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/preview-server.log",
+      "bytes": 16316,
+      "sha256": "b7db0ca24699c4c9da5e5142ad5232a3589d62be046fa5996be2f963bf75e11b"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/suites.log",
+      "bytes": 1522,
+      "sha256": "a02c54dc175c25ff625a01fcf461cc15c8859c3676ae376b5c47eae9f85e6106"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/logs/verify.log",
+      "bytes": 3852,
+      "sha256": "cccfe7969a828195159290c940974471ff8cf7f1e0de0800a60728cea331263f"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/report.md",
+      "bytes": 29217,
+      "sha256": "342136c56d5443aa64c5d1977f4acb707f81734d277f75b944e35fa9669820bb"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/scripts/capture-focus.mjs",
+      "bytes": 9982,
+      "sha256": "bf37e83903e506d056787051d45b7981a897c3cc1f10050a3fa88f0901bb745d"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/scripts/write-run.mjs",
+      "bytes": 15275,
+      "sha256": "8dd69411437823ee115ba6cbb49a9cb8098df0800d8055c8035638294be412c3"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/capture.json",
+      "bytes": 33912,
+      "sha256": "f8a211d7f033bbc231f46dcb19ac617e89ac293b45c7eeea9efae7b537167639"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/city-desktop.jpg",
+      "bytes": 472407,
+      "sha256": "7e8d2fd348b7e87d3749dde4e8e55749e13574e7d0fb7f5781c9b63e7fe19931"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/city-phone-scrolled.jpg",
+      "bytes": 109849,
+      "sha256": "deda8f65e36a964061d8298518c7f2d25b2baea863360604fa09bc0ef82c466e"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/city-phone.jpg",
+      "bytes": 112432,
+      "sha256": "a3e38f5dafc06387817a0f992b5390b4721e3cbe9e36ab7a95e462d60d2d65f7"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/home-desktop.jpg",
+      "bytes": 413195,
+      "sha256": "a54e114051ab3703acfe2fcadc9a929e891618605ae870660496935ee2a1d7bf"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/home-phone-scrolled.jpg",
+      "bytes": 111569,
+      "sha256": "a7caf12dc6300e7c2123445e44ddfb7da1342fcc5f389fb1fe85df8e8e4538d7"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/home-phone.jpg",
+      "bytes": 98920,
+      "sha256": "2f7f8fd3b33a40dd027cdd5101b9741d76e17b8075ff07cd85bea4a75c3ae3bb"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeEs-desktop.jpg",
+      "bytes": 418522,
+      "sha256": "566936228584fe8587d56e7e7e769e219756b22cabfa647c6d4e4a272ce2d244"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeEs-phone-scrolled.jpg",
+      "bytes": 113658,
+      "sha256": "3f41a451ec209daa7e87a95796d002f2a319571d17cd72b0a323d6544de31d9e"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeEs-phone.jpg",
+      "bytes": 101657,
+      "sha256": "bbbe44cb8fcc500d185e77545de9b1364b14020392fdd9e7c70b274c916c811a"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeMxn-desktop.jpg",
+      "bytes": 414597,
+      "sha256": "b63a45afe9dd1dca19c116f1a9a57b7f9771554fe102555803a39bf819ee7c88"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeMxn-phone-scrolled.jpg",
+      "bytes": 111702,
+      "sha256": "f42af050489bb495b840055c741227f4f9505ced3f3443ed4079b10a7d9851e9"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeMxn-phone.jpg",
+      "bytes": 99610,
+      "sha256": "fadb6be3d46206e18f9ab9b752994e862fa39330093788080b6d6dbfac46776b"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeNight-desktop.jpg",
+      "bytes": 271263,
+      "sha256": "ae9ccf47d3a371f6281789baf989df28d1da3d49347819f42672d16fa147fbaf"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeNight-phone-scrolled.jpg",
+      "bytes": 88327,
+      "sha256": "853642a6fc788f1e6845c9c40695d3b6322af3652e819463f47bc43539a4d316"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeNight-phone.jpg",
+      "bytes": 75222,
+      "sha256": "cbccc24cdd27f9e53c5126ee0e150c76ff17e4d3e40b97f01ea8831113b6985c"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/homeNoFlag-desktop.jpg",
+      "bytes": 394700,
+      "sha256": "097921ac31968cbdb199cdae34a92815d879c76c3dd31591bbfd519bd2fd6a29"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/hood-desktop.jpg",
+      "bytes": 492791,
+      "sha256": "8924dd85454c717e7a54beadc1cd3b19984efe383a17ffd5a61e6ebc65dcd645"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/hood-phone-scrolled.jpg",
+      "bytes": 108189,
+      "sha256": "51958d3e25339ae8dde2fb85cf1d5c23b857612e2374a02d21b099909a8613c1"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/hood-phone.jpg",
+      "bytes": 121632,
+      "sha256": "54231a5dc81536deb63250a5c110ac2fd6f885e677ceffab9b2c54f22a2e6ec4"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/region-desktop.jpg",
+      "bytes": 166939,
+      "sha256": "244071a12c4e2b2b5ff465365c8f96caf33246609f6a603bb0718bd425a20c17"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/region-phone-scrolled.jpg",
+      "bytes": 59036,
+      "sha256": "6892edfa5604e040859aef9ca20984be9cfd95e5eb88dcf63d39806138fe0451"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/shots/region-phone.jpg",
+      "bytes": 64324,
+      "sha256": "3a1e506cde79ab43f309703221488989654f15879c6deef51f41a1bde4fad672"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/verify/phone-320-home.jpg",
+      "bytes": 51947,
+      "sha256": "591314570890fc409c43482ff3a5f0b2fa0488ce4b7b150f4d90756cf64db0be"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/verify/phone-320-range-es.jpg",
+      "bytes": 56824,
+      "sha256": "04e11f61d82a3a9e3b717a6ca9a0354fad8cc562cb2f451ed4ff2fa3a7e1a525"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/verify/phone-390-200pct-home.jpg",
+      "bytes": 141951,
+      "sha256": "71a4b25b7bdcdc605961e1c39d709b1f9ebb6888666bb6d38d9c90cfe1199a74"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/verify/phone-390-200pct-range-es.jpg",
+      "bytes": 150071,
+      "sha256": "6c3bfe756bf273a1ad3f61d1bd7e940316adfc04f24bf4e913e3e03e914f4cd3"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P03/verify/verify.json",
+      "bytes": 68036,
+      "sha256": "b7b819174bba60fa0d9947ef789cfcc76c1ee9ea0de80adc89e311568af744d7"
+    },
+    {
+      "path": "front/src/designs/atlas/Shell.astro",
+      "bytes": 5381,
+      "sha256": "62634a97b961670281d3ef9e2a5d07c2af654d366986eb524662564bcd2a5b44"
+    },
+    {
+      "path": "front/src/designs/atlas/components/FocusScale.astro",
+      "bytes": 16957,
+      "sha256": "4299689f61504f3e3db4a947b2e3e0985cd053f2c4e983094610434fd2515dc3"
+    },
+    {
+      "path": "front/src/designs/atlas/components/Region.astro",
+      "bytes": 4593,
+      "sha256": "a76e245dd1621cc5e5dab05d704a377a943b5bc082287accd3bc0aba9d446608"
+    },
+    {
+      "path": "front/src/designs/atlas/components/Workspace.astro",
+      "bytes": 23468,
+      "sha256": "02e00bbe96f6c8288aad833d9197bb2a4a34f67dc4af69b75d2a27f350a5817d"
+    },
+    {
+      "path": "front/src/designs/atlas/design-focus.css",
+      "bytes": 27035,
+      "sha256": "dfab0264e45663cc0e719ad720e467872b521b66388d6a94b03ce717654dce97"
+    },
+    {
+      "path": "front/src/designs/atlas/lib/copy.ts",
+      "bytes": 35320,
+      "sha256": "ec24959e5b354f19a73279fe5585af993550696c95c592cacb4c4028f3b9f4a1"
+    },
+    {
+      "path": "front/src/designs/atlas/lib/focus-flag.ts",
+      "bytes": 1282,
+      "sha256": "0e27f20973f28dd83cc91776152b1063774ec76ebffa446dd0adfc5a751256df"
+    },
+    {
+      "path": "front/src/designs/atlas/lib/focus-unfolded.ts",
+      "bytes": 23117,
+      "sha256": "d5fac55792ddfc14c01d22dc7b90ac04231f0c219453361a7b1e5af4756337ca"
+    },
+    {
+      "path": "front/src/designs/atlas/pages/Explore.astro",
+      "bytes": 9957,
+      "sha256": "0ff3976a1fd0664a2edb378fdf37dc9d1aacdc6fad875d02b7f4b5c414d82200"
+    },
+    {
+      "path": "scripts/test-atlas-focus-view.mjs",
+      "bytes": 16971,
+      "sha256": "ffe742f9acd5566845cbbbcf95740ccaace3a1ff5fcb57efb8f8b2924fb74e4a"
+    },
+    {
+      "path": "scripts/verify-atlas-focus-p03.mjs",
+      "bytes": 31973,
+      "sha256": "2ab7b8c1490408f778cafd68b4c92d69075e32a4684550190db5d0675d49622d"
+    }
+  ],
+  "unverified": [
+    "P04 selection transaction, in-place map/lantern selection sync with focus panel, measured-layout camera target solving, clear-frame padding, gesture arbitration, interruptions/reverse motion, focus browser/recording tests and STOP B motion review.",
+    "Physical iOS Safari / Android Chrome, touch latency, GPU frame pacing, thermal/memory behavior, production font pipeline/fallback.",
+    "Production deployment, edge TTFB/cache, production content freshness beyond snapshot timestamp; preview uses local dev engine shim and local range assets.",
+    "Region/city axis 0-$200,000 vs P02 storyboard fixed 0-$500,000 is a recorded P03 population-domain choice; unifying it belongs to a follow-up/P04 decision if required.",
+    "Automated contrast measurement beyond P02 study; P03 retains approved local scrim tone and visual readability.",
+    "Night captures cover the home depth at t=21:00&date=2026-12-12; other depths verified in day."
+  ],
+  "p04Boundary": "Stop after P03. Do not implement P04 selection transaction rewrite, measured-layout camera target solving, gesture arbitration, interruption/reverse motion or world/renderer/assets work; wait for lead review."
+}

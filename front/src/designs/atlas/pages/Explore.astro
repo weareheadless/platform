@@ -17,6 +17,8 @@ import { cityChoices, explorerCity, regionCityList } from "../lib/explorer";
 import { hoodSummaries } from "../lib/workspace-state";
 import Workspace from "../components/Workspace.astro";
 import Region from "../components/Region.astro";
+import { focusExperimentOf, withFocusExperiment } from "../lib/focus-flag";
+import { buildFocusUnfoldedView } from "../lib/focus-unfolded";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
 // Inlined rather than imported as a side effect: a page-level `import "./x.css"` is split into
@@ -24,6 +26,7 @@ import { resolveSiteIdentity } from "../../../utils/site";
 // arrives unstyled. The design's own stylesheet takes the same route (see Base.astro).
 import workspaceCss from "../design-workspace.css?raw";
 import entryCss from "../design-entry.css?raw";
+import focusCss from "../design-focus.css?raw";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
@@ -38,6 +41,10 @@ const params = Astro.url.searchParams;
 const citySlug = params.get("city");
 const devParam = params.get("dev");
 const hoodParam = params.get("hood");
+// The dev-only Unfolded switch is parsed once from the whitelisted query pair. It is not
+// canonical, persistent or public navigation; every link rendered inside the experiment
+// carries the same flag forward.
+const focusExperiment = focusExperimentOf(params);
 
 const choices = citySlug ? cityChoices(data) : [];
 const city = citySlug ? explorerCity(data, citySlug, { fx, units, locale }) : null;
@@ -83,6 +90,60 @@ const hoodPoints = hoods
 	.map((summary) => ({ name: summary.label, key: summary.key, lng: summary.centroid![0], lat: summary.centroid![1], n: summary.count }));
 const poiLayer = city ? poiOf(data, city.slug) : null;
 const poiUrl = poiLayer ? `/atlas-map/poi/${encodeURIComponent(city!.slug)}.json` : null;
+
+// Focus experiment (P03): one server-side snapshot from the complete published bundle,
+// scoped to the visible depths. Nothing is fetched in the browser and the default route
+// (flag absent) never calls this builder or renders the focus markup/CSS.
+const focusHrefs = {
+	region: withFocusExperiment(homeHref, focusExperiment),
+	city: (townSlug: string) => withFocusExperiment(`${homeHref}?city=${encodeURIComponent(townSlug)}`, focusExperiment),
+	hood: (townSlug: string, key: string) =>
+		withFocusExperiment(`${homeHref}?city=${encodeURIComponent(townSlug)}&hood=${encodeURIComponent(key)}`, focusExperiment),
+	home: (townSlug: string, key: string | null, slug: string) => {
+		const query = new URLSearchParams();
+		query.set("city", townSlug);
+		if (key) query.set("hood", key);
+		query.set("dev", slug);
+		return withFocusExperiment(`${homeHref}?${query.toString()}`, focusExperiment);
+	},
+};
+const townLabels = Object.fromEntries(data.places.map((entry) => [entry.townSlug, entry.title]));
+const focusView = focusExperiment
+	? buildFocusUnfoldedView(
+			city
+				? {
+						listings: data.listings,
+						locale,
+						fx,
+						units,
+						depth: selected ? "home" : hood ? "neighbourhood" : "city",
+						citySlug: city.slug,
+						hoodKey: hood,
+						selectedSlug: selected?.slug ?? null,
+						selectedHref: selected?.href ?? null,
+						cards: cards.map((card) => ({ slug: card.slug, name: card.name, hoodKey: card.hood, hoodLabel: card.hoodLabel })),
+						entries:
+							!selected && !hood
+								? city.hoods.map((entry) => ({ kind: "hood" as const, hoodKey: entry.key, href: focusHrefs.hood(city.slug, entry.key) }))
+								: undefined,
+						hrefs: focusHrefs,
+						townLabels,
+						regionLabel: t.focus.region,
+					}
+				: {
+						listings: data.listings,
+						locale,
+						fx,
+						units,
+						depth: "region",
+						cards: [],
+						entries: regionCities.map((entry) => ({ kind: "city" as const, townSlug: entry.slug, href: focusHrefs.city(entry.slug) })),
+						hrefs: focusHrefs,
+						townLabels,
+						regionLabel: t.focus.region,
+					},
+		)
+	: null;
 
 // A city frame that the town actually fills: the 10th–90th percentile box of its mapped
 // homes, not the two most distant outliers. The homes outside it are counted, never hidden.
@@ -130,7 +191,7 @@ void siteTagline;
 ---
 
 <Base title={meta.title} pageTitle={city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
-	<style is:inline set:html={city ? workspaceCss : entryCss} />
+	<style is:inline set:html={focusView ? (city ? workspaceCss : entryCss) + focusCss : city ? workspaceCss : entryCss} />
 	{city ? (
 		<Workspace
 			locale={locale}
@@ -157,6 +218,8 @@ void siteTagline;
 			bootScope={selected ? "home" : hood ? "neighbourhood" : "city"}
 			origin={Astro.url.origin}
 			homeHref={homeHref}
+			focusView={focusView}
+			focusExperiment={focusExperiment}
 		/>
 	) : missingCity ? (
 		<div class="ca-wrap ca-section">
@@ -164,6 +227,6 @@ void siteTagline;
 			<p class="ca-lead"><a href={homeHref}>{t.workspace.entryChoose}</a></p>
 		</div>
 	) : (
-		<Region cities={regionCities} locale={locale} siteTitle={siteTitle} tagline={siteTagline} />
+		<Region cities={regionCities} locale={locale} siteTitle={siteTitle} tagline={siteTagline} focusView={focusView} focusExperiment={focusExperiment} />
 	)}
 </Base>

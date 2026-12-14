@@ -1,0 +1,1989 @@
+{
+  "schema": "atlas-world-focus/P03/verify/1",
+  "generatedUtc": "2026-12-14T23:18:33.896Z",
+  "base": "http://127.0.0.1:4361",
+  "browserVersion": "145.0.7632.6",
+  "results": [
+    {
+      "id": "http.status.region",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.ssr-text.region",
+      "expected": [
+        "The coast",
+        "The coast",
+        "$176,601",
+        "170 of 286 listings priced",
+        "Excludes 13 No price published · 103 Price withdrawn",
+        "Price lists through 4 Dec 2026",
+        "FX snapshot 14 Dec 2026 11:15 UTC",
+        "1 USD = 19.8474 MXN",
+        "not a market index",
+        "no trends",
+        "City entry points",
+        "Tulum",
+        "$167,551"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.forbidden-text.region",
+      "expected": [
+        "units",
+        "discount",
+        "appreciation",
+        "trend up"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.focus-panel.region",
+      "expected": "data-focus-depth=\"region\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "region",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.payload-focus.region",
+      "expected": "region route has no workspace payload; compact extension is omitted where not needed",
+      "observed": {
+        "hasWorkspacePayload": false,
+        "regionPanel": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.canonical.region",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.flag-retained-links.region",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 14,
+        "sample": [
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=playa-del-carmen&focus=unfolded",
+          "/explore?city=puerto-morelos&focus=unfolded",
+          "/explore?city=cancun&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.flag-retained-language.region",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.flag-retained-currency.region",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "http.status.city",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.ssr-text.city",
+      "expected": [
+        "Tulum",
+        "$167,551",
+        "66 of 145 listings priced",
+        "Excludes 7 No price published · 72 Price withdrawn",
+        "Price lists through 25 Nov 2026",
+        "Neighbourhoods",
+        "Aldea Zama",
+        "$230,607",
+        "10/22 priced",
+        "Holistika",
+        "not a market index",
+        "no trends"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.forbidden-text.city",
+      "expected": [
+        "units",
+        "discount",
+        "appreciation"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.focus-panel.city",
+      "expected": "data-focus-depth=\"city\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "city",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.payload-focus.city",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-6f8b1175-286",
+        "currency": "USD"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.canonical.city",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.flag-retained-links.city",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 15,
+        "sample": [
+          "/explore?focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&hood=region+15&focus=unfolded",
+          "/explore?city=tulum&hood=la+veleta&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.flag-retained-language.city",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded&city=tulum",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.flag-retained-currency.city",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;city=tulum&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "http.status.hood",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.ssr-text.hood",
+      "expected": [
+        "Aldea Zama",
+        "$230,607",
+        "10 of 22 listings priced",
+        "Excludes 12 Price withdrawn",
+        "Price lists through 19 Nov 2026",
+        "First listing · ordered",
+        "Urbano",
+        "Ordered listings",
+        "22",
+        "Approximate area",
+        "Location precision unknown",
+        "no verified rooftop point",
+        "not a market index"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.forbidden-text.hood",
+      "expected": [
+        "units",
+        "discount",
+        "appreciation",
+        "selected"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.focus-panel.hood",
+      "expected": "data-focus-depth=\"neighbourhood\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "neighbourhood",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.payload-focus.hood",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-6f8b1175-286",
+        "currency": "USD"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.canonical.hood",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.flag-retained-links.hood",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/explore?focus=unfolded",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.flag-retained-language.hood",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.flag-retained-currency.hood",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "http.status.home",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.ssr-text.home",
+      "expected": [
+        "Muwan",
+        "$145,485",
+        "1 listing · starting ask",
+        "-36.9%",
+        "below neighbourhood median",
+        "10/22 priced",
+        "n = 10 (22 total)",
+        "Median of 10 priced listings among 22 published listings",
+        "Price list 17 Sept 2026 · MXN 2,887,500",
+        "Approximate area: Aldea Zama",
+        "Location precision unknown",
+        "no verified rooftop point",
+        "Ordered listings",
+        "not a market index",
+        "one-observation flag not applicable",
+        "Type Condo",
+        "1–2",
+        "312 ft²",
+        "Ready now"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.forbidden-text.home",
+      "expected": [
+        "From $145,485",
+        "units",
+        "discount",
+        "appreciation"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.focus-panel.home",
+      "expected": "data-focus-depth=\"home\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "home",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.payload-focus.home",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-6f8b1175-286",
+        "currency": "USD"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.canonical.home",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.flag-retained-links.home",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/explore?focus=unfolded",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.flag-retained-language.home",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.flag-retained-currency.home",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;dev=muwan&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.status.homeEs",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.ssr-text.homeEs",
+      "expected": [
+        "Muwan",
+        "Precio solicitado",
+        "por debajo de la mediana de la colonia",
+        "Precisión de ubicación desconocida",
+        "sin techo verificado",
+        "Lista de precios 17 sep 2026 · MXN 2,887,500",
+        "no es un índice de mercado",
+        "sin tendencias",
+        "no aplica alerta de una sola observación"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.forbidden-text.homeEs",
+      "expected": [
+        "Discount",
+        "descuento",
+        "apreciación"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.focus-panel.homeEs",
+      "expected": "data-focus-depth=\"home\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "home",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.payload-focus.homeEs",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-c489563f-286",
+        "currency": "MXN"
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.canonical.homeEs",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/es/explore",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.flag-retained-links.homeEs",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/es/explore?focus=unfolded",
+          "/es/explore?city=tulum&focus=unfolded",
+          "/es/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/es/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.flag-retained-language.homeEs",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.flag-retained-currency.homeEs",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/es/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;dev=muwan&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.status.rangeEs",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.ssr-text.rangeEs",
+      "expected": [
+        "Itza Selva 2",
+        "Desde $5,259,561",
+        "por encima de la mediana de la colonia",
+        "Precio solicitado",
+        "Lista de precios 14 abr 2026 · USD 265,000–395,000",
+        "no es un índice de mercado"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.forbidden-text.rangeEs",
+      "expected": [
+        "From"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.focus-panel.rangeEs",
+      "expected": "data-focus-depth=\"home\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "home",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.payload-focus.rangeEs",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-c489563f-286",
+        "currency": "MXN"
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.canonical.rangeEs",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/es/explore",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.flag-retained-links.rangeEs",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/es/explore?focus=unfolded",
+          "/es/explore?city=tulum&focus=unfolded",
+          "/es/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/es/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.flag-retained-language.rangeEs",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.flag-retained-currency.rangeEs",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/es/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;dev=itza-selva-2&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.status.rangeEn",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.ssr-text.rangeEn",
+      "expected": [
+        "Itza Selva 2",
+        "From $265,000",
+        "above neighbourhood median",
+        "Price list 14 Apr 2026 · USD 265,000–395,000",
+        "not a market index"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.forbidden-text.rangeEn",
+      "expected": [
+        "Desde"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.focus-panel.rangeEn",
+      "expected": "data-focus-depth=\"home\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "home",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.payload-focus.rangeEn",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-6f8b1175-286",
+        "currency": "USD"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.canonical.rangeEn",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.flag-retained-links.rangeEn",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/explore?focus=unfolded",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.flag-retained-language.rangeEn",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.flag-retained-currency.rangeEn",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;dev=itza-selva-2&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "http.status.homeMxn",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.ssr-text.homeMxn",
+      "expected": [
+        "Muwan",
+        "MXN · published starting asks",
+        "$2,887,500",
+        "$9,923,700",
+        "-36.9%",
+        "below neighbourhood median"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.forbidden-text.homeMxn",
+      "expected": [
+        "USD · published starting asks",
+        "units"
+      ],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.focus-panel.homeMxn",
+      "expected": "data-focus-depth=\"home\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "home",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.payload-focus.homeMxn",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-05b38a68-286",
+        "currency": "MXN"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.canonical.homeMxn",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.flag-retained-links.homeMxn",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/explore?focus=unfolded",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.flag-retained-language.homeMxn",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.flag-retained-currency.homeMxn",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;dev=muwan&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "http.status.homeNight",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.ssr-text.homeNight",
+      "expected": [
+        "Muwan",
+        "$145,485",
+        "-36.9%"
+      ],
+      "observed": {
+        "missing": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.forbidden-text.homeNight",
+      "expected": [],
+      "observed": {
+        "forbidden": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.focus-panel.homeNight",
+      "expected": "data-focus-depth=\"home\" + scoped CSS",
+      "observed": {
+        "hasPanel": true,
+        "depth": "home",
+        "focusCss": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.payload-focus.homeNight",
+      "expected": "workspace payload carries compact focus object only on flag route, with the locale/unit population key",
+      "observed": {
+        "keys": [
+          "focus"
+        ],
+        "focusKeys": [
+          "benchmarks",
+          "currency",
+          "depth",
+          "domainUsd",
+          "filterKey",
+          "firstHome",
+          "fxAsOf",
+          "metric",
+          "populationKey",
+          "subject"
+        ],
+        "populationKey": "focus-v1-6f8b1175-286",
+        "currency": "USD"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.canonical.homeNight",
+      "expected": "canonical never contains focus experiment query",
+      "observed": "http://127.0.0.1:4360/explore",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-links.homeNight",
+      "expected": "every /explore link inside the focus panel carries focus=unfolded",
+      "observed": {
+        "count": 25,
+        "sample": [
+          "/explore?focus=unfolded",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=urbano&focus=unfolded"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-language.homeNight",
+      "expected": "language switch keeps the whitelisted experiment query on same page",
+      "observed": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-currency.homeNight",
+      "expected": "currency switch keeps the whitelisted experiment query",
+      "observed": "/explore?focus=unfolded&amp;city=tulum&amp;hood=aldea+zama&amp;dev=muwan&amp;t=21%3A00&amp;date=2026-12-12&amp;units=usd",
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "http.status.defaultHome",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.status.defaultRegion",
+      "expected": "200 HTML",
+      "observed": "200 text/html",
+      "status": "PASS",
+      "evidence": "/explore"
+    },
+    {
+      "id": "http.default-route.defaultHome",
+      "expected": "200, no focus markup/CSS/payload, original workspace payload keys",
+      "observed": {
+        "status": 200,
+        "focusMarkers": [],
+        "keys": [
+          "locale",
+          "units",
+          "fx",
+          "city",
+          "hood",
+          "homeHref",
+          "selected",
+          "cards",
+          "bounds",
+          "center",
+          "frameNote",
+          "hoodPoints",
+          "hoods",
+          "poiUrl",
+          "poiAttribution",
+          "poiAsOf",
+          "cardsScope",
+          "strings"
+        ],
+        "keysMatchBaseline": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "http.default-route.defaultRegion",
+      "expected": "200, no focus markup/CSS/payload, original workspace payload keys",
+      "observed": {
+        "status": 200,
+        "focusMarkers": [],
+        "keysMatchBaseline": "region has no workspace payload",
+        "regionEntry": true
+      },
+      "status": "PASS",
+      "evidence": "/explore"
+    },
+    {
+      "id": "browser.nojs.region.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "region",
+        "h1Count": 1,
+        "h1": "The coast",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 15,
+        "roleList": 3,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "browser.nojs.region.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "region",
+        "h1Count": 1,
+        "h1": "The coast",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 15,
+        "roleList": 3,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "browser.nojs.city.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "city",
+        "h1Count": 1,
+        "h1": "Tulum",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 16,
+        "roleList": 3,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "browser.nojs.city.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "city",
+        "h1Count": 1,
+        "h1": "Tulum",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 16,
+        "roleList": 3,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "browser.nojs.hood.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "neighbourhood",
+        "h1Count": 1,
+        "h1": "Aldea Zama",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 26,
+        "roleList": 3,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "browser.nojs.hood.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "neighbourhood",
+        "h1Count": 1,
+        "h1": "Aldea Zama",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 26,
+        "roleList": 3,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "browser.nojs.home.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.nojs.home.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.nojs.homeEs.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.nojs.homeEs.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.nojs.rangeEs.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Itza Selva 2",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.nojs.rangeEs.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Itza Selva 2",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.nojs.rangeEn.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Itza Selva 2",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.nojs.rangeEn.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Itza Selva 2",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.nojs.homeMxn.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "browser.nojs.homeMxn.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn"
+    },
+    {
+      "id": "browser.nojs.homeNight.desktop",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "browser.nojs.homeNight.phone",
+      "expected": "SSR readable without JS; one visible H1; lists/links; exact labels; no overflow; map noscript fallback hidden",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "missing": [],
+        "badLinks": [],
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "linkCount": 27,
+        "roleList": 4,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12"
+    },
+    {
+      "id": "browser.direct-urls-and-history",
+      "expected": "region->city->neighbourhood->home and 3 back steps keep depth and focus=unfolded",
+      "observed": [
+        {
+          "depth": "region",
+          "url": "/explore?focus=unfolded"
+        },
+        {
+          "depth": "city",
+          "url": "/explore?city=tulum&focus=unfolded"
+        },
+        {
+          "depth": "neighbourhood",
+          "url": "/explore?city=tulum&hood=aldea+zama&focus=unfolded"
+        },
+        {
+          "depth": "home",
+          "url": "/explore?city=tulum&hood=aldea+zama&dev=muwan&focus=unfolded"
+        },
+        {
+          "depth": "neighbourhood",
+          "url": "/explore?city=tulum&hood=aldea+zama&focus=unfolded"
+        },
+        {
+          "depth": "city",
+          "url": "/explore?city=tulum&focus=unfolded"
+        },
+        {
+          "depth": "region",
+          "url": "/explore?focus=unfolded"
+        }
+      ],
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded"
+    },
+    {
+      "id": "browser.keyboard-and-aria",
+      "expected": "Tab reaches focus-panel links with visible outline; aria-current and semantic lists present",
+      "observed": {
+        "focusOrder": [
+          {
+            "tag": "A",
+            "text": "Skip to the scale",
+            "href": "#cf-asking-title",
+            "outlineWidth": "2px",
+            "outlineStyle": "solid",
+            "rect": {
+              "w": 155,
+              "h": 43
+            }
+          },
+          {
+            "tag": "A",
+            "text": "The coast",
+            "href": "/explore?focus=unfolded",
+            "outlineWidth": "2px",
+            "outlineStyle": "solid",
+            "rect": {
+              "w": 53,
+              "h": 28
+            }
+          },
+          {
+            "tag": "A",
+            "text": "Tulum",
+            "href": "/explore?city=tulum&focus=unfolded",
+            "outlineWidth": "2px",
+            "outlineStyle": "solid",
+            "rect": {
+              "w": 33,
+              "h": 28
+            }
+          },
+          {
+            "tag": "A",
+            "text": "Aldea Zama",
+            "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+            "outlineWidth": "2px",
+            "outlineStyle": "solid",
+            "rect": {
+              "w": 61,
+              "h": 28
+            }
+          },
+          {
+            "tag": "A",
+            "text": "Open listing ↗",
+            "href": "/listings/muwan",
+            "outlineWidth": "2px",
+            "outlineStyle": "solid",
+            "rect": {
+              "w": 95,
+              "h": 36
+            }
+          },
+          {
+            "tag": "SUMMARY",
+            "text": "Ordered listings 22",
+            "href": null,
+            "outlineWidth": "2px",
+            "outlineStyle": "solid",
+            "rect": {
+              "w": 316,
+              "h": 32
+            }
+          }
+        ],
+        "aria": {
+          "currentCrumb": "Muwan",
+          "currentHome": "Muwan$145,485",
+          "lists": 4,
+          "headings": [
+            "H1:Muwan",
+            "H2:Asking price"
+          ]
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.existing-map-and-controls",
+      "expected": "focus route keeps existing workspace map, overview control, attribution and compact payload; old dock hidden by focus CSS",
+      "observed": {
+        "workspace": true,
+        "mapPresent": true,
+        "mapVisible": true,
+        "mapCanvas": true,
+        "mapReady": "1",
+        "mapLive": null,
+        "overviewVisible": true,
+        "overviewText": "City overview",
+        "attributionVisible": true,
+        "attributionText": "© OpenStreetMap · Overture · Foursquare · ESA WorldCover · INEGI · WRI/Meta canopy",
+        "railHidden": true,
+        "contextHidden": true,
+        "workspacePayloadPresent": true,
+        "workspacePayload": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.focus-hides-old-overlays",
+      "expected": "focus CSS hides old workspace cards, bloom labels, places button and tray even if workspace JS removes their hidden attribute",
+      "observed": {
+        ".cw__places-card": "none",
+        ".cw__poi-card": "none",
+        ".cw__hood-preview": "none",
+        ".cw__tray": "none",
+        ".cw__bloom": "none",
+        "[data-places-open]": "none"
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.stress.phone-390-home",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "sheet": {
+          "top": 483,
+          "height": 361,
+          "scrollHeight": 810,
+          "clientHeight": 360
+        },
+        "tooSmall": [],
+        "targetCount": 27
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.stress.phone-390-hood",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "sheet": {
+          "top": 420,
+          "height": 424,
+          "scrollHeight": 1912,
+          "clientHeight": 423
+        },
+        "tooSmall": [],
+        "targetCount": 26
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama"
+    },
+    {
+      "id": "browser.stress.phone-390-city",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "sheet": {
+          "top": 357,
+          "height": 487,
+          "scrollHeight": 1160,
+          "clientHeight": 486
+        },
+        "tooSmall": [],
+        "targetCount": 15
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum"
+    },
+    {
+      "id": "browser.stress.phone-320-home",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "sheet": {
+          "top": 334,
+          "height": 234,
+          "scrollHeight": 857,
+          "clientHeight": 233
+        },
+        "tooSmall": [],
+        "targetCount": 27
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.stress.phone-320-range-es",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 320,
+          "clientWidth": 320
+        },
+        "sheet": {
+          "top": 334,
+          "height": 234,
+          "scrollHeight": 910,
+          "clientHeight": 233
+        },
+        "tooSmall": [],
+        "targetCount": 27
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.stress.phone-390-200pct-home",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "sheet": {
+          "top": 483,
+          "height": 361,
+          "scrollHeight": 2189,
+          "clientHeight": 360
+        },
+        "tooSmall": [],
+        "targetCount": 27
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.stress.phone-390-200pct-range-es",
+      "expected": "no horizontal overflow (document/panel/sheet); 44px touch targets; readable content",
+      "observed": {
+        "overflowX": false,
+        "panelOverflowX": false,
+        "sheetOverflowX": false,
+        "sheetWidths": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "sheet": {
+          "top": 483,
+          "height": 361,
+          "scrollHeight": 2394,
+          "clientHeight": 360
+        },
+        "tooSmall": [],
+        "targetCount": 27
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.photo-delay.reserved-and-stable",
+      "expected": "Muwan photo box reserved and unchanged before/after a 2.6 s delayed image",
+      "observed": {
+        "before": {
+          "title": "Muwan",
+          "price": "$145,485",
+          "photo": {
+            "w": 316,
+            "h": 245,
+            "top": 241
+          },
+          "imgComplete": false,
+          "imgSrc": "/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=760&h=480&fit=cover&position=center"
+        },
+        "after": {
+          "title": "Muwan",
+          "price": "$145,485",
+          "photo": {
+            "w": 316,
+            "h": 245,
+            "top": 241
+          },
+          "imgComplete": true,
+          "naturalWidth": 374,
+          "imgSrc": "/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=760&h=480&fit=cover&position=center"
+        },
+        "stable": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan"
+    },
+    {
+      "id": "browser.photo-delay.next-home",
+      "expected": "direct URL to another home shows its own price/placeholder; no previous photo under new price",
+      "observed": {
+        "nextBefore": {
+          "title": "Itza Selva 2",
+          "photo": {
+            "w": 316,
+            "h": 245
+          },
+          "imgCount": 1
+        },
+        "nextAfter": {
+          "title": "Itza Selva 2",
+          "price": "From $265,000",
+          "imgComplete": true,
+          "naturalWidth": 374,
+          "imgCount": 1
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=itza-selva-2"
+    },
+    {
+      "id": "browser.default-route",
+      "expected": "default route keeps existing workspace, no focus markup/CSS/payload/requests",
+      "observed": {
+        "hasFocusPanel": false,
+        "hasFocusAttr": false,
+        "hasFocusCss": false,
+        "railVisible": true,
+        "contextVisible": true,
+        "payloadHasFocus": false,
+        "h1": [
+          "Tulum"
+        ],
+        "url": "/explore?city=tulum&hood=aldea+zama&dev=muwan",
+        "focusRequests": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan"
+    }
+  ],
+  "failedRequests": [
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TZZJVZ1FEYZF4MV3Q0MC3.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T6ZQCQMKTHYE86CNPJDGG.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T9QKNE99K4MXKDJ0G2R6K.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TR05SBWS55M2E4C5J7VCS.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T1GJ8302XKRZW31H5967M.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TXNY15BVDPT86PYVCKFSM.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SHQHHBPR3J7A376MWZ2CP.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TPSXJW0NYXR51KYCDRSV8.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V2P7RWNCPG34CZNZT27SG.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SAW2QWKZ5B63ZV3ZZ08PV.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V0PJY552BMHPT6CSKCPAP.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTQ1M0EJHX3BV0H05XSX5.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SGDY0J1QFMJ0425G8KRB3.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TABA12R4E4FXVAQFEQP0N.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V4M8H81SV38R4ZKJ9XXK2.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T4G0G49XPVCB5VY32DCP0.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96Y6FS1RFH4W7YGARBNF375.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S8E6Z61NGT1X57KGE6G5F.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TX46Y6P9P2QFB9QSTGB2W.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S914C7WCKBE21WC9E82KJ.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SJDWMRXZ7BK8CSWHKD5B2.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SEE9EJE09CSX0TDW6T33V.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V0H5AMH77EDFJQDT27PZT.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TM4NG0AC4T06B0XBDTV1K.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SE9QENTCEP2WXN25J349Y.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T57R48AKA5SE9V07CH7Z2.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T8184559YKRBYPF2K7D08.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TQ5XABAYWZ0C6F6DF26HK.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T5HBMSRHXMRFXCS64JQ84.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SX4D30HRHZ645NJRD88FP.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96Y6QEM78A83DTAPEZBBNZD.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SGMWNKNCVG76PJS0MTS0Y.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TZ379SMFKVKRWQ32DG6H3.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SAF356SD3N3MX4M3HS7RG.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TRFE6XD7CTYN1HH7XDJRZ.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TT17G7XSB4WR1DG947VCT.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SVE0Z6PDSWW7E0YBS05SM.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TVK3VZWD80P46M03V635Z.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96Y6W4NN4JE44CTX66WNER6.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TN2WWF9H2DFN1E9QARHZ0.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T35V81BB90JXP22JXWHKQ.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T2XM16H4GPV97GZ9GE3Y4.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTG6JDMNWY7SR0EBZM6AH.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S633CVWMZKDKAQT0XF7PT.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S4220354J994HKYD5CZYA.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T93RT2B0SAWV8GSZXH8C1.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T88MYBD0KHKT7768KZH8P.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T8XSH8KQ8RD4BH0ZTCCG9.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SBKCTW3HPNPGR664AWGYZ.webp&w=184&h=144&fit=cover&position=center",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "summary": {
+    "total": 117,
+    "passed": 117,
+    "failed": 0
+  }
+}

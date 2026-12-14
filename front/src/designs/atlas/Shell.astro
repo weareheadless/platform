@@ -8,6 +8,7 @@ import type { ShellProps } from "../index";
 import { linkableColumns, linkableItems } from "../../kit/menu";
 import { copy as copyFor } from "./lib/copy";
 import { localeHref, otherLocale } from "../router";
+import { focusExperimentOf } from "./lib/focus-flag";
 
 type Props = ShellProps;
 const props = Astro.props;
@@ -19,7 +20,10 @@ const t = copyFor(locale === "es" ? "es" : "en");
 const home = localeHref("/", locale);
 const isHome = path === "/" || path === "/es";
 const other = otherLocale(locale);
-const otherHref = locale === "en" ? (path === "/" ? "/es" : `/es${path}`) : path === "/es" ? "/" : path.replace(/^\/es/, "") || "/";
+const otherBase = locale === "en" ? (path === "/" ? "/es" : `/es${path}`) : path === "/es" ? "/" : path.replace(/^\/es/, "") || "/";
+// The Unfolded experiment carries only its whitelisted dev query across the same-page
+// language switch; every default route keeps the exact existing address.
+const otherHref = focusExperimentOf(Astro.url.searchParams) && Astro.url.search ? `${otherBase}${Astro.url.search}` : otherBase;
 const cookieUnits = Astro.cookies.get("atlas_units")?.value;
 const units = cookieUnits === "usd" || cookieUnits === "mxn" ? cookieUnits : locale === "es" ? "mxn" : "usd";
 const mapPage = path === "/explore" || path === "/es/explore";

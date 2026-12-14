@@ -1,0 +1,43 @@
+{
+  "schema": "atlas-world-focus/P03/default-ssr-check/1",
+  "source": "dev SSR http://127.0.0.1:4348 with scripts/atlas-dev/atlas.dev.config.mjs, before edits captured in control/before-*.html and after edits fetched at end of P03",
+  "allIdentical": true,
+  "routes": [
+    {
+      "route": "/explore",
+      "beforeFile": "before-explore.html",
+      "beforeSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+      "afterSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+      "beforeBytes": 128792,
+      "afterBytes": 128792,
+      "identical": true
+    },
+    {
+      "route": "/explore?city=tulum",
+      "beforeFile": "before-explore_city_tulum.html",
+      "beforeSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+      "afterSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+      "beforeBytes": 681357,
+      "afterBytes": 681357,
+      "identical": true
+    },
+    {
+      "route": "/explore?city=tulum&hood=aldea+zama",
+      "beforeFile": "before-explore_city_tulum_hood_aldea_zama.html",
+      "beforeSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+      "afterSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+      "beforeBytes": 291544,
+      "afterBytes": 291544,
+      "identical": true
+    },
+    {
+      "route": "/explore?city=tulum&hood=aldea+zama&dev=muwan",
+      "beforeFile": "before-explore_city_tulum_hood_aldea_zama_dev_muwan.html",
+      "beforeSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+      "afterSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+      "beforeBytes": 295197,
+      "afterBytes": 295197,
+      "identical": true
+    }
+  ]
+}

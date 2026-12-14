@@ -1,0 +1,373 @@
+---
+/**
+ * The Unfolded comparison scale and phone sheet (P03 experiment, focus=unfolded).
+ *
+ * Server-rendered from the complete published catalogue through lib/focus-unfolded.ts and
+ * the committed P01 model. It adds the approved composition without changing the default
+ * route: existing map, controls and records stay in place, and every link here is a real
+ * link to the same URL contract (with the dev-only flag carried forward).
+ */
+import type { Locale, Listing, Units } from "../lib/model";
+import { deliveryText, formatArea, formatNumber, type Media } from "../lib/model";
+import type { ExplorerCard } from "../lib/explorer";
+import { copy as copyFor } from "../lib/copy";
+import Photo from "./Photo.astro";
+import type { FocusUnfoldedView, FocusSubjectView } from "../lib/focus-unfolded";
+import { focusExclusionText, focusSampleShort, focusSubjectMeta } from "../lib/focus-unfolded";
+
+interface Props {
+	view: FocusUnfoldedView;
+	locale: Locale;
+	units: Units;
+	subjectListing?: Listing | null;
+	subjectCard?: ExplorerCard | null;
+	firstListing?: Listing | null;
+	firstCard?: ExplorerCard | null;
+	variant?: "workspace" | "region";
+	credit?: string | null;
+}
+
+const { view, locale, units, subjectListing = null, subjectCard = null, firstListing = null, firstCard = null, variant = "workspace", credit = null } = Astro.props;
+const t = copyFor(locale);
+const es = locale === "es";
+const labels = view.labels;
+const depthLabel = { region: labels.region, city: labels.city, neighbourhood: labels.neighbourhood, home: labels.home }[view.depth];
+const subject = view.subject;
+const firstHome = view.firstHome;
+const activeBenchmark = view.neighbourhood ?? view.city ?? view.region;
+const activeMedianSubject = view.depth === "home" && subject ? subject : null;
+
+const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+const factsFor = (listing: Listing | null): { label: string; value: string }[] => {
+	if (!listing) return [];
+	const size = formatArea(listing.sizeMax ?? listing.sizeMin, units, locale);
+	const beds = listing.bedsMin === null ? null : listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `${listing.bedsMin}–${listing.bedsMax}` : String(listing.bedsMin);
+	const delivery = deliveryText(listing.delivery, listing.deliveryDate, locale);
+	const type = listing.types.length ? listing.types.map(titleCase).join(", ") : null;
+	return [
+		{ label: es ? "Tipo" : "Type", value: type },
+		{ label: t.workspace.beds, value: beds },
+		{ label: t.workspace.size, value: size },
+		{ label: t.workspace.delivery, value: delivery },
+	].filter((row): row is { label: string; value: string } => Boolean(row.value));
+};
+
+const crumbs: { label: string; href: string | null; current: boolean }[] = [
+	{ label: labels.region, href: view.links.region, current: view.depth === "region" },
+];
+if (view.cityName && view.depth !== "region") {
+	crumbs.push({ label: view.cityName, href: view.links.city, current: view.depth === "city" });
+}
+if (view.hoodLabel && (view.depth === "neighbourhood" || view.depth === "home")) {
+	crumbs.push({ label: view.hoodLabel, href: view.links.hood, current: view.depth === "neighbourhood" });
+}
+if (view.depth === "home" && subject) {
+	crumbs.push({ label: subject.title, href: view.links.home, current: true });
+}
+
+const scopeTitle =
+	view.depth === "home" && subject
+		? subject.title
+		: view.depth === "neighbourhood"
+			? (view.hoodLabel ?? labels.neighbourhood)
+			: view.depth === "city"
+				? (view.cityName ?? labels.city)
+				: labels.region;
+const scopeBenchmark = view.depth === "home" || view.depth === "neighbourhood" ? view.neighbourhood ?? view.city ?? view.region : view.depth === "city" ? view.city ?? view.region : view.region;
+const scopeKicker = {
+	region: es ? "ÁMBITO 01 · REGIÓN" : "SCOPE 01 · REGION",
+	city: es ? "ÁMBITO 02 · DESTINO" : "SCOPE 02 · CITY",
+	neighbourhood: es ? "ÁMBITO 03 · COLONIA" : "SCOPE 03 · NEIGHBOURHOOD",
+	home: es ? "INICIO · LISTADO" : "HOME · LISTING",
+}[view.depth];
+
+const unitNote = `${view.currency} · ${labels.publishedStartingAsks}`;
+const axisMax = view.domainDisplay ?? labels.unavailable;
+const subjectMeta = subject ? focusSubjectMeta(subject, locale) : null;
+const primaryMeta = activeMedianSubject ? `${focusSampleShort(activeBenchmark, locale)}` : focusSampleShort(scopeBenchmark, locale);
+const exclusionLine = focusExclusionText(scopeBenchmark, locale);
+const scopeDateLine = scopeBenchmark.asOfDisplay ? `${labels.priceListsThrough} ${scopeBenchmark.asOfDisplay}` : `${labels.priceListsThrough} ${labels.unavailable}`;
+const geoColumns = [view.region, view.city, view.neighbourhood].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+const subjectFacts = factsFor(subjectListing);
+const firstFacts = factsFor(firstListing);
+
+const benchmarkNote = (benchmark: typeof scopeBenchmark) =>
+	es
+		? `Mediana de ${formatNumber(benchmark.priced, locale)} listados con precio entre ${formatNumber(benchmark.total, locale)} publicados; ${labels.notMarketIndex}.`
+		: `Median of ${formatNumber(benchmark.priced, locale)} priced listings among ${formatNumber(benchmark.total, locale)} published listings; ${labels.notMarketIndex}.`;
+const benchmarkNotes = [
+	benchmarkNote(activeBenchmark),
+	`${exclusionLine} · ${labels.noTrends}.`,
+	`${view.fxLine} · ${scopeDateLine}.`,
+	`${activeBenchmark.status === "single" ? labels.singleObservation : labels.oneObsNotApplicable} · ${labels.notMarketIndex}.`,
+];
+---
+
+<section
+	class:list={["cf", `cf--${variant}`, `cf--${view.depth}`]}
+	data-focus-panel
+	data-focus-depth={view.depth}
+	data-focus-variant={variant}
+	aria-labelledby="cf-title"
+>
+	<a class="cf__skip" href="#cf-asking-title">{es ? "Saltar a la escala" : "Skip to the scale"}</a>
+	<div class="cf__sheet">
+		<nav class="cf__crumb" aria-label={es ? "Profundidad" : "Depth"}>
+			<p class="cf__crumb-kicker">{scopeKicker}</p>
+			<ol role="list">
+				{
+					crumbs.map((crumb, index) => (
+						<li>
+							{index > 0 && <span class="cf__crumb-sep" aria-hidden="true">/</span>}
+							{crumb.current || !crumb.href ? (
+								<span class="cf__crumb-current" aria-current={crumb.current ? "location" : undefined}>
+									{crumb.label}
+								</span>
+							) : (
+								<a class="cf__crumb-link" href={crumb.href}>{crumb.label}</a>
+							)}
+						</li>
+					))
+				}
+			</ol>
+		</nav>
+
+		<div class="cf__subject">
+			<header class="cf__subject-head">
+				<div class="cf__subject-titles">
+					<p class="cf__kicker">{scopeKicker}</p>
+					<h1 class="cf__title" id="cf-title">{scopeTitle}</h1>
+					<div class="cf__price-line">
+						{view.depth === "home" && subject ? (
+							<>
+								<strong class="cf__price cf__num">
+									{subject.askUsd !== null ? (
+										<>
+											{subject.isFrom && <span class="cf__from">{labels.from}</span>} {subject.askDisplay}
+										</>
+									) : (
+										<span class="cf__unavailable">{labels.unavailable}</span>
+									)}
+								</strong>
+								<span class="cf__unit">{view.currency}</span>
+							</>
+						) : (
+							<>
+								<strong class="cf__price cf__num">{scopeBenchmark.medianDisplay ?? labels.unavailable}</strong>
+								<span class="cf__unit">{scopeBenchmark.medianDisplay ? view.currency : ""}</span>
+							</>
+						)}
+					</div>
+				</div>
+				{view.depth !== "region" && (
+					<p class="cf__subject-meta">
+						<span>{primaryMeta}</span>
+						{view.hoodLabel && view.depth === "home" && <span>{view.hoodLabel}</span>}
+					</p>
+				)}
+				{view.depth === "region" ? (
+					<p class="cf__subject-meta">
+						<span>{focusSampleShort(view.region, locale)}</span>
+					</p>
+				) : null}
+			</header>
+
+			{
+				view.depth === "home" && subject ? (
+					<>
+						<div class="cf__subject-media">
+							<figure class="cf__photo cf__photo--home">
+								{subjectCard?.hero ? (
+									<Photo image={subjectCard.hero} width={760} height={480} sizes="(max-width: 1023px) 52vw, 374px" priority />
+								) : (
+									<span class="cf__photo-empty" role="img" aria-label={es ? "Sin fotografía publicada" : "No photo published"}></span>
+								)}
+							</figure>
+							<div class="cf__subject-side">
+								<ul class="cf__facts" role="list">
+									{subjectFacts.map((fact) => (
+										<li><span class="cf__fact-label">{fact.label}</span><span>{fact.value}</span></li>
+									))}
+								</ul>
+								<p class="cf__subject-note">
+									{subject.priceSheetDateDisplay ? `${es ? "Lista de precios" : "Price list"} ${subject.priceSheetDateDisplay}` : ""}
+									{subject.sourceAskDisplay ? `${subject.priceSheetDateDisplay ? " · " : ""}${subject.sourceAskDisplay}` : ""}
+								</p>
+								{subject.unavailableReason && <p class="cf__subject-note cf__warn">{subject.unavailableReason}</p>}
+								<p class="cf__subject-note">
+									{labels.approxArea}: {subject.areaLabel ?? scopeTitle} · {subject.precisionLabel}
+									{subject.noVerifiedRooftop ? ` · ${labels.noVerifiedRooftop}` : ""}
+								</p>
+								{subject.href && (
+									<a class="cf__action" href={subject.href}>{labels.viewProperty} <span aria-hidden="true">↗</span></a>
+								)}
+							</div>
+						</div>
+						{subject.delta.text ? (
+							<div class="cf__delta">
+								<strong class="cf__delta-num cf__num">{subject.delta.formatted}</strong>
+								<span class="cf__delta-caption">{subject.delta.caption}</span>
+								<p class="cf__delta-note">
+									{view.hoodLabel ?? labels.neighbourhood} · n = {formatNumber(activeBenchmark.priced, locale)} {labels.priced} ({formatNumber(activeBenchmark.total, locale)} {es ? "en total" : "total"}) · {labels.notMarketIndex}
+								</p>
+							</div>
+						) : (
+							<p class="cf__subject-note cf__warn">{t.focus.delta.unavailable}</p>
+						)}
+					</>
+				) : view.depth === "neighbourhood" ? (
+					<>
+						<p class="cf__subject-note">{exclusionLine} · {scopeDateLine}</p>
+						{firstHome && firstCard ? (
+							<div class="cf__first-home" data-focus-first-home>
+								<p class="cf__first-kicker">{labels.firstListing}</p>
+								<div class="cf__first-body">
+									<figure class="cf__photo cf__photo--thumb">
+										{firstCard.hero ? (
+											<Photo image={firstCard.hero} width={340} height={192} sizes="(max-width: 1023px) 126px, 170px" />
+										) : (
+											<span class="cf__photo-empty" role="img" aria-label={es ? "Sin fotografía publicada" : "No photo published"}></span>
+										)}
+									</figure>
+									<div class="cf__first-text">
+										<a class="cf__home-name" href={firstHome.href}>{firstHome.title}</a>
+										<p class="cf__price cf__price--small cf__num">
+											{firstHome.askUsd !== null && firstHome.isFrom ? `${labels.from} ` : ""}{firstHome.askDisplay} <span class="cf__unit">{firstHome.available ? view.currency : ""}</span>
+										</p>
+										{firstHome.delta.text ? (
+											<p class="cf__delta-inline"><strong>{firstHome.delta.formatted}</strong> {firstHome.delta.caption}</p>
+										) : (
+											<p class="cf__subject-note">{firstHome.unavailableReason ?? t.focus.delta.unavailable}</p>
+										)}
+										{firstFacts.length > 0 && <p class="cf__subject-note">{firstFacts.map((fact) => fact.value).join(" · ")}</p>}
+										<p class="cf__subject-note">
+											{labels.approxArea}: {firstHome.areaLabel ?? scopeTitle} · {firstHome.precisionLabel}
+											{firstHome.noVerifiedRooftop ? ` · ${labels.noVerifiedRooftop}` : ""}
+										</p>
+									</div>
+								</div>
+							</div>
+						) : null}
+					</>
+				) : (
+					<>
+						<p class="cf__subject-note">{exclusionLine} · {scopeDateLine}</p>
+						<div class="cf__photo cf__photo--reserved" role="img" aria-label={es ? "Fotografía de paisaje reservada; se elige un listado en la colonia o en el listado" : "Landscape photo reserved; choose a listing in the neighbourhood or the home"}>
+							<span class="cf__photo-label">{es ? "FOTOGRAFÍA DE PAISAJE RESERVADA" : "RESERVED LANDSCAPE PHOTO"}</span>
+							<span class="cf__photo-sub">{es ? "sin vivienda seleccionada · aparece al elegir colonia o listado" : "no home selected yet · arrives at neighbourhood or home"}</span>
+						</div>
+					</>
+				)
+			}
+
+			{
+				view.entries.length > 0 && (
+					<nav class="cf__entries" aria-label={view.entriesKind === "city" ? labels.cityEntries : labels.hoodEntries}>
+						<h2 class="cf__subhead">{view.entriesKind === "city" ? labels.cityEntries : labels.hoodEntries}</h2>
+						<ol role="list">
+							{view.entries.map((entry) => (
+								<li>
+									<a class:list={["cf__entry-link", { "is-current": entry.isCurrent }]} href={entry.href} aria-current={entry.isCurrent ? "true" : undefined}>
+										<span class="cf__entry-name">{entry.label}</span>
+										<span class="cf__entry-meta cf__num">
+											{entry.medianDisplay ? `${entry.medianDisplay} · ` : ""}
+											{focusSampleShort(entry, locale)}
+										</span>
+										{entry.statusLabel && <span class="cf__entry-status">{entry.statusLabel}</span>}
+									</a>
+								</li>
+							))}
+						</ol>
+					</nav>
+				)
+			}
+
+			{
+				view.homes.length > 0 && (view.depth === "home" || view.depth === "neighbourhood") && (
+					<details class="cf__homes" open={view.depth === "neighbourhood"}>
+						<summary class="cf__subhead">{labels.orderedListings} <span class="cf__num">{formatNumber(view.homes.length, locale)}</span></summary>
+						<ol role="list">
+							{view.homes.map((home) => (
+								<li>
+									<a class:list={["cf__home-link", { "is-selected": home.isSelected }]} href={home.href} aria-current={home.isSelected ? "true" : undefined}>
+										<span class="cf__home-name">{home.title}</span>
+										<span class="cf__home-price cf__num">
+											{home.askUsd !== null && home.isFrom ? `${labels.from} ` : ""}{home.askDisplay}
+										</span>
+									</a>
+								</li>
+							))}
+						</ol>
+					</details>
+				)
+			}
+		</div>
+
+		<section class="cf__compare" aria-labelledby="cf-asking-title">
+			<header class="cf__compare-head">
+				<h2 class="cf__asking-title" id="cf-asking-title">{labels.askingPrice}</h2>
+				<p class="cf__unit">{unitNote}</p>
+			</header>
+			<div class="cf__axis-ends cf__num" aria-hidden="true">
+				<span>0</span>
+				<span>{axisMax}</span>
+			</div>
+			<ol class="cf__rows" role="list" aria-label={es ? "Comparación de precios solicitados" : "Asking-price comparison"}>
+				{
+					view.rows.map((row) => (
+						<li
+							class:list={["cf__row", { "is-selected": row.isSelected, "is-unavailable": !row.available }]}
+							data-focus-row={row.kind}
+							data-focus-key={row.key}
+						>
+							<div class="cf__row-label">
+								<span class="cf__row-name">{row.label}</span>
+								<span class="cf__row-sub">{row.sublabel}</span>
+							</div>
+							<div class="cf__row-track">
+								{row.available && row.xPercent !== null ? (
+									<>
+										<span class="cf__row-rule" style={`--cf-x:${row.xPercent.toFixed(2)}%`} aria-hidden="true"></span>
+										<span class="cf__row-dot" style={`--cf-x:${row.xPercent.toFixed(2)}%`} aria-hidden="true"></span>
+										<span class:list={["cf__row-value", `is-${row.labelSide}`]} style={`--cf-x:${row.xPercent.toFixed(2)}%`}>{row.valueDisplay}</span>
+									</>
+								) : (
+									<span class="cf__row-value cf__row-value--unavailable">{row.valueDisplay}</span>
+								)}
+							</div>
+						</li>
+					))
+				}
+			</ol>
+			<div class="cf__notes">
+				{benchmarkNotes.map((note) => <p>{note}</p>)}
+			</div>
+		</section>
+
+		<aside class="cf__geo" aria-label={es ? "Escala común por ámbito" : "Common scale by scope"}>
+			<div class="cf__geo-cols" style={`--cf-cols:${geoColumns.length}`}>
+				{
+					geoColumns.map((column) => {
+						const isActive = view.depth === "neighbourhood" || view.depth === "home" ? column.key === view.neighbourhood?.key : view.depth === "city" ? column.key === view.city?.key : column.key === view.region.key;
+						return (
+							<div class:list={["cf__geo-col", { "is-active": isActive }]}>
+								<p class="cf__geo-label">{column.label}</p>
+								<p class="cf__geo-value cf__num">{column.medianDisplay ?? labels.unavailable}</p>
+								<p class="cf__geo-meta">{focusSampleShort(column, locale)}</p>
+								<p class="cf__geo-meta">{focusExclusionText(column, locale)} · {column.asOfDisplay ? `${labels.priceListsThrough} ${column.asOfDisplay}` : labels.unavailable}</p>
+								<div class="cf__geo-axis" aria-hidden="true">
+									<span class="cf__geo-axis-rule"></span>
+									{column.medianDisplay && (
+										<span class="cf__geo-marker" style={`--cf-x:${column.medianUsd && view.domainUsd ? Math.max(0, Math.min(100, (column.medianUsd / view.domainUsd[1]) * 100)).toFixed(2) : 0}%`}></span>
+									)}
+								</div>
+								<p class="cf__geo-ends cf__num" aria-hidden="true"><span>0</span><span>{axisMax}</span></p>
+							</div>
+						);
+					})
+				}
+			</div>
+		</aside>
+	</div>
+	{credit && <p class="cf__credit">{credit}</p>}
+</section>
