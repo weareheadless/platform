@@ -75,8 +75,9 @@ describe("a prepared change", () => {
       site,
       "two changes",
       [
-        { tool: "content_create", args: { collection: "Testimonials", data: { name: "Ann" } }, swaps: [] },
-        { tool: "content_publish", args: { collection: "Testimonials", id: "t-1" }, swaps: [] },
+        // A creation has no before: the empty block is that known state, not an unknown one.
+        { tool: "content_create", args: { collection: "Testimonials", data: { name: "Ann" } }, swaps: [], expect: {} },
+        { tool: "content_publish", args: { collection: "Testimonials", id: "t-1" }, swaps: [], expect: {} },
       ],
       "owner",
     );

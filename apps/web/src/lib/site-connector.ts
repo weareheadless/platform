@@ -288,6 +288,9 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
     const held: HeldCall = { tool: name, args: { collection }, swaps: [] };
     if (name === "content_create") {
       held.args.data = (args.data ?? {}) as Record<string, unknown>;
+      /* A creation has no item to check against: the empty block says that was known, rather
+         than leaving its state unknown (approved without it is refused at apply). */
+      held.expect = {};
     } else if (name === "content_update") {
       const id = String(args.id);
       const data = (args.data ?? {}) as Record<string, unknown>;
@@ -304,6 +307,14 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
           return typeof now === "string" && typeof value === "string" && now && now !== value ? [{ find: now, replace: value, all: true }] : [];
         })
         .slice(0, 12);
+    } else if (name === "content_publish" || name === "content_unpublish") {
+      /* The item's own fields are what the call would put live, so they are read here and
+         checked at approval: a publish is not "whatever the item holds then". */
+      const id = String(args.id);
+      const current = await wixGet(credential, collection, id).catch(() => null);
+      if (!current) throw new Error(`There is no ${collection} item with that id, so nothing could be prepared.`);
+      held.args = { collection, id };
+      held.expect = current.data;
     } else {
       held.args = { collection, id: String(args.id) };
     }
@@ -489,7 +500,14 @@ export type HeldCall = {
    * and a publish is what would put it on the live site. The rest are a connected site's calls,
    * which replay through its connector.
    */
-  tool: "content_create" | "content_update" | "content_publish" | "content_unpublish" | "publish_draft";
+  tool:
+    | "content_create"
+    | "content_update"
+    | "content_publish"
+    | "content_unpublish"
+    | "publish_draft"
+    | "menu_set_items"
+    | "menu_update";
   /** What the connector would be called with, exactly. */
   args: Record<string, unknown>;
   /** Strings on the page now and what they become: the sketch, derived from the item itself. */

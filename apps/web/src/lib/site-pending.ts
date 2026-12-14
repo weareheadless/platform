@@ -84,6 +84,20 @@ export function describeCalls(calls: HeldCall[]): string {
       parts.push(`Publish in ${collection}`);
     } else if (call.tool === "content_unpublish") {
       parts.push(`Unpublish in ${collection}`);
+    } else if (call.tool === "menu_update") {
+      const before = call.expect?.label;
+      const after = call.args.label;
+      parts.push(
+        `Menu ${String(call.args.name ?? "")}: ${
+          typeof before === "string" && typeof after === "string" ? `“${before}” → “${after}”` : "heading"
+        }`,
+      );
+    } else if (call.tool === "menu_set_items") {
+      const changed = (call.edits ?? []).filter((edit) => edit.before !== edit.after).slice(0, 3);
+      const detail = changed.length
+        ? changed.map((edit) => `${edit.before ? `“${edit.before}” → ` : ""}“${edit.after || "removed"}”`).join(", ")
+        : `${Array.isArray(call.args.items) ? call.args.items.length : 0} item(s)`;
+      parts.push(`Menu ${String(call.args.name ?? "")}: ${detail}`);
     }
   }
   const line = parts.join("; ");
@@ -124,6 +138,67 @@ export const defaultDraftGateway: DraftGateway = {
   view: (_database, site, collection, id) => readEntryView(site, collection, id),
   publish: (database, site, collection, id, title, author) => publishEntry(database, site, collection, id, title, author),
   discard: (database, site, collection, id, title, author) => discardDraft(database, site, collection, id, title, author),
+};
+
+// --- Menus ---------------------------------------------------------------------------------
+//
+// A menu write is not a draft: the engine replaces the whole item list (or the label) in place
+// with no revision to publish later. So it is held like a connected site's call instead: the
+// read runs when the turn asks for the change, and approval replays the write only while the
+// menu still holds exactly what the owner was shown.
+
+/**
+ * What a `menu_set_items` write replaces, by position: the fields the call owns, with a parent
+ * named as the index the write takes. The engine gives every item a fresh id on replace, so ids
+ * and the menu row's timestamps cannot be part of the comparison.
+ */
+export function menuItemsState(items: unknown): Record<string, unknown>[] {
+  const list = (Array.isArray(items) ? items : []).filter(
+    (item): item is Record<string, unknown> => Boolean(item) && typeof item === "object",
+  );
+  const position = new Map<string, number>();
+  list.forEach((item, index) => {
+    if (typeof item.id === "string") position.set(item.id, index);
+  });
+  const field = (item: Record<string, unknown>, name: string): unknown => (item[name] === undefined ? null : item[name]);
+  return list.map((item) => {
+    const parent = typeof item.parentId === "string" ? position.get(item.parentId) : undefined;
+    return {
+      label: field(item, "label"),
+      type: field(item, "type"),
+      customUrl: field(item, "customUrl"),
+      referenceCollection: field(item, "referenceCollection"),
+      referenceId: field(item, "referenceId"),
+      titleAttr: field(item, "titleAttr"),
+      target: field(item, "target"),
+      cssClasses: field(item, "cssClasses"),
+      parentIndex: parent ?? null,
+    };
+  });
+}
+
+/** The part of a menu a held call pins: a label change checks the label, items check the items. */
+export function menuStateForWrite(tool: HeldCall["tool"], menu: { label?: unknown; items?: unknown }): Record<string, unknown> {
+  return tool === "menu_update" ? { label: menu.label ?? null } : { items: menuItemsState(menu.items) };
+}
+
+/** Where a hosted site's menus are read and written; a test passes its own. */
+export type MenuGateway = {
+  read(database: D1Database, site: SiteRow, name: string, locale?: unknown): Promise<{ label?: unknown; items?: unknown }>;
+  apply(database: D1Database, site: SiteRow, tool: "menu_set_items" | "menu_update", args: Record<string, unknown>): Promise<unknown>;
+};
+
+export const defaultMenuGateway: MenuGateway = {
+  read: async (database, site, name, locale) => {
+    const connector = await connectorFor(database, site);
+    return JSON.parse(
+      await connector.call("menu_get", { name, ...(locale ? { locale: String(locale) } : {}) }),
+    ) as { label?: unknown; items?: unknown };
+  },
+  apply: async (database, site, tool, args) => {
+    const connector = await connectorFor(database, site);
+    return connector.call(tool, args);
+  },
 };
 
 /** Keys that say where an entry is, never what it says. */
@@ -255,25 +330,41 @@ export async function applyDrafts(
   change: PendingChange,
   author: string,
   gateway: DraftGateway = defaultDraftGateway,
+  menus: MenuGateway = defaultMenuGateway,
 ): Promise<{ writes: string[] }> {
+  /* Check the whole batch before any write: one call that cannot be checked is not an approval
+     for the others. The absence of an `expect` block is the mark of a hold taken while the value
+     could not be read — a new entry is not this case, because its empty block records that
+     nothing existed to check (see holdDrafts and the Wix hold in site-connector). */
   for (const call of change.calls) {
-    if (call.tool !== "publish_draft") throw new Error("This change cannot be applied to a site we host");
     const expect = call.expect;
-    /* No expectations means the hold could not read the entry, so there are no revisions to check
-       it against. Refusing is the point: refusing is what keeps "we could not see it" from turning
-       into "we published it anyway". A new entry is not this case — its live revision is known, and
-       null — so the test is the presence of the block, never the value in it. */
     if (!expect) {
-      throw new Error("This change was prepared while the page could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.");
+      throw new Error(
+        "This change was prepared while the page could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
+      );
     }
-    const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
-    if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
-      await setStatus(database, change.id, "stale");
-      throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+    if (call.tool === "publish_draft") {
+      const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
+      if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
+        await setStatus(database, change.id, "stale");
+        throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+      }
+    } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+      const current = await menus.read(database, site, String(call.args.name), call.args.locale);
+      if (JSON.stringify(menuStateForWrite(call.tool, current)) !== JSON.stringify(expect)) {
+        await setStatus(database, change.id, "stale");
+        throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
+      }
+    } else {
+      throw new Error("This change cannot be applied to a site we host");
     }
   }
   for (const call of change.calls) {
-    await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+    if (call.tool === "publish_draft") {
+      await gateway.publish(database, site, String(call.args.collection), String(call.args.id), String(call.args.title ?? ""), author);
+    } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+      await menus.apply(database, site, call.tool, call.args);
+    }
   }
   await setStatus(database, change.id, "applied", true);
   return { writes: [] };
@@ -373,6 +464,8 @@ export async function applyPending(
   author: string,
   /** Where a hosted site's drafts are read and published; a test passes its own. */
   drafts: DraftGateway = defaultDraftGateway,
+  /** Where a hosted site's menus are read and written; a test passes its own. */
+  menus: MenuGateway = defaultMenuGateway,
 ): Promise<{ writes: string[] }> {
   const change = await readPending(database, id);
   if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
@@ -380,15 +473,41 @@ export async function applyPending(
 
   // A site we host: the turn saved a draft and the publish is what the owner is approving, so
   // approving it publishes exactly the version she was shown.
-  if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts);
+  if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts, menus);
 
-  const connection = site.provider === "wix" ? await wixConnection(database, site.id) : null;
+  /* Nothing is written until the whole batch has been checked. A missing connection, a call held
+     without expectations, and a value that cannot be read now are all "not unchanged": approving
+     on the strength of the calls that happened to have a check is how an unchecked write went
+     live. A known null is not unknown: it is compared like any other value. */
+  const connection = await wixConnection(database, site.id);
+  if (!connection) {
+    throw new Error(
+      "This site's Wix connection is missing or was disconnected, so this change cannot be checked against the site. Reconnect it in Settings and ask for the change again.",
+    );
+  }
   for (const call of change.calls) {
-    if (!call.expect || !connection) continue;
-    const current = await wixGet(connection.credential, String(call.args.collection), String(call.args.id)).catch(() => null);
-    for (const [field, value] of Object.entries(call.expect)) {
-      if (JSON.stringify((current?.data as Record<string, unknown> | undefined)?.[field]) !== JSON.stringify(value)) {
-        await setStatus(database, id, "stale");
+    if (!call.expect) {
+      throw new Error(
+        "This change was prepared while the site could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
+      );
+    }
+  }
+  for (const call of change.calls) {
+    // A creation has no current item to read: its hold recorded the empty block, which is known.
+    const itemId = call.args.id;
+    if (call.tool === "content_create" || itemId === undefined) continue;
+    let current: Awaited<ReturnType<typeof wixGet>>;
+    try {
+      current = await wixGet(connection.credential, String(call.args.collection), String(itemId));
+    } catch (error) {
+      console.warn(`[pending] ${site.id} could not read ${String(call.args.collection)}/${String(itemId)} to approve it`, error);
+      throw new Error(
+        "The site could not be read just now, so this change cannot be checked against what is there. Nothing was applied; ask for the change again in a moment.",
+      );
+    }
+    for (const [field, value] of Object.entries(call.expect ?? {})) {
+      if (JSON.stringify(current.data?.[field]) !== JSON.stringify(value)) {
+        await setStatus(database, change.id, "stale");
         throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
       }
     }

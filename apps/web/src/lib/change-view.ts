@@ -90,6 +90,17 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     } else if (call.tool === "publish_draft") {
       // A site we host: the draft already holds the change, so it is listed as the words it sets.
       edits.push(...(call.edits ?? [{ label: collection, before: "the page as it is now", after: "the page with your change" }]));
+    } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+      // A held menu write names the menu and each item the owner would gain, lose or rename.
+      edits.push(
+        ...(call.edits ?? [
+          {
+            label: `Menu ${String(call.args.name ?? "")}`,
+            before: "the menu as it is now",
+            after: "the menu with your change",
+          },
+        ]),
+      );
     } else {
       edits.push({
         label: collection,

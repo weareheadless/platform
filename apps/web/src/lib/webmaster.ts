@@ -35,7 +35,7 @@ import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
 import { ensureReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
-import { createPending, describeCalls, holdDrafts } from "./site-pending";
+import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
 import { mcp } from "./site-mcp";
@@ -659,6 +659,11 @@ type Turn = {
   writes: Set<string>;
   /** Writes held for the owner's approval instead of being made: what the preview shows. */
   holds: HeldCall[];
+  /**
+   * An ordinary turn: a menu write is held for the owner rather than sent to the site. A first
+   * build is not this: there the owner watches her site appear, so menus go live with it.
+   */
+  hold: boolean;
 };
 
 type Loop = {
@@ -815,6 +820,82 @@ async function modelCall<M>(turn: Turn, body: Record<string, unknown>, what: str
 /** Whether this turn may start another round or call. A turn that is out of time answers now. */
 function checkDeadline(turn: Turn, what: string) {
   if (Date.now() >= turn.deadline) throw new TurnTimeout(`${what} was stopped at the end of this turn's time`);
+}
+
+/** The two writes that change the owner's live menus directly; both are held on an ordinary turn. */
+const MENU_WRITES = new Set(["menu_set_items", "menu_update"]);
+
+/**
+ * Hold a menu write for the owner, the way a draft is held.
+ *
+ * The engine's `menu_set_items`/`menu_update` have no draft revision: they replace the live menu
+ * in place, so a chat turn used to change the owner's navigation before she had seen it while the
+ * equivalent page edit waited for approval. Here the menu is read once (the values the call would
+ * replace), the call is recorded with those values, and nothing is sent.
+ *
+ * The read is also the refusal: a menu that cannot be read now cannot be shown or checked, so the
+ * call fails before the site is touched. The model reads the refusal as the tool result.
+ */
+async function holdMenuWrite(turn: Turn, name: "menu_set_items" | "menu_update", args: Record<string, unknown>): Promise<string> {
+  const menuName = typeof args.name === "string" ? args.name.trim() : "";
+  if (!menuName) throw new Error("A menu change needs the menu's name, so nothing was changed.");
+  const locale = args.locale;
+  let current: { label?: unknown; items?: unknown };
+  try {
+    current = JSON.parse(
+      await turn.connector.call("menu_get", { name: menuName, ...(locale ? { locale } : {}) }),
+    ) as { label?: unknown; items?: unknown };
+  } catch (error) {
+    console.error(`[webmaster] ${turn.site.id} could not read menu ${menuName} to hold its change`, error);
+    throw new Error("I couldn't read that menu just now, so I haven't changed it. Ask me again in a moment.");
+  }
+
+  const held: HeldCall = {
+    tool: name,
+    args: name === "menu_update" ? { name: menuName, ...(locale ? { locale } : {}), label: args.label } : { name: menuName, ...(locale ? { locale } : {}), items: args.items },
+    swaps: [],
+  };
+  if (name === "menu_update") {
+    if (typeof args.label !== "string") throw new Error("A menu heading must be text, so nothing was changed.");
+    const after = args.label;
+    const before = typeof current.label === "string" ? current.label : "";
+    if (after === before) {
+      return JSON.stringify({ prepared: false, menu: menuName, note: "The menu's heading already says that, so nothing was changed." });
+    }
+    held.expect = menuStateForWrite(name, current);
+    held.edits = [{ label: "Menu heading", before: before || "empty", after: after || "empty" }];
+    if (before && after) held.swaps = [{ find: before, replace: after, all: true }];
+  } else {
+    if (!Array.isArray(args.items)) throw new Error("A menu's items must be a list, so nothing was changed.");
+    const items = args.items as Record<string, unknown>[];
+    if (!items.every((item) => Boolean(item) && typeof item === "object")) {
+      throw new Error("Every menu item must be an object, so nothing was changed.");
+    }
+    held.expect = menuStateForWrite(name, current);
+    const before = (Array.isArray(current.items) ? current.items : []) as { label?: unknown }[];
+    const edits: NonNullable<HeldCall["edits"]> = [];
+    const swaps: HeldCall["swaps"] = [];
+    items.forEach((item, index) => {
+      const was = typeof before[index]?.label === "string" ? (before[index]!.label as string) : "";
+      const now = typeof item.label === "string" ? item.label : "";
+      if (was === now) return;
+      edits.push({ label: `Menu item ${index + 1}`, before: was || "new", after: now || "removed" });
+      if (was && now) swaps.push({ find: was, replace: now, all: true });
+    });
+    // An item after the new list's end was removed; its label is what the owner loses.
+    before.slice(items.length).forEach((item, offset) => {
+      const was = typeof item.label === "string" ? item.label : "";
+      if (was) edits.push({ label: `Menu item ${items.length + offset + 1}`, before: was, after: "removed" });
+    });
+    held.edits = edits.slice(0, 8);
+    held.swaps = swaps.slice(0, 12);
+  }
+  turn.holds.push(held);
+  return JSON.stringify({
+    prepared: true,
+    menu: menuName,
+    note: "Saved for the owner to approve. Nothing on the live site has changed yet. Do not say it is live or done: say it is ready, and that she can see it and approve it.",
+  });
 }
 
 /** Look at the page when the turn decides to, not only after it proposes. */
@@ -1025,6 +1106,11 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             const looked = await lookAt(turn, args);
             seenImages.push(...looked.shots.map((shot) => ({ ...shot, kind: "shot" as const })));
             text = looked.note;
+          } else if (turn.hold && MENU_WRITES.has(call.function.name)) {
+            // An ordinary turn's menu change is never sent: it becomes the held change the owner
+            // approves, with the menu it read recorded as what the write replaces.
+            if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
+            text = await holdMenuWrite(turn, call.function.name as "menu_set_items" | "menu_update", args);
           } else {
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
             const emdash = turn.connector.provider === "emdash";
@@ -1229,7 +1315,7 @@ async function runSectionWriter(
   return null;
 }
 
-async function startTurn(database: D1Database, site: SiteRow, deadline: number) {
+async function startTurn(database: D1Database, site: SiteRow, deadline: number, hold = false) {
   /* The connector reports a proposal as it is made, so the turn's card is the one this turn
      offered — never a neighbour's that happened to land in the same second. */
   const proposals = new Set<string>();
@@ -1239,7 +1325,9 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     connectorFor(database, site, {
       onProposal: (id) => proposals.add(id),
       onWrite: (id) => writes.add(id),
-      onHold: (call) => holds.push(call),
+      // Only a turn whose change is held asks its connector to hold writes; a first build is
+      // watched as it goes and writes live.
+      ...(hold ? { onHold: (call: HeldCall) => holds.push(call) } : {}),
     }),
     Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())),
     "connecting to this site",
@@ -1266,7 +1354,7 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes, holds };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes, holds, hold };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -2070,7 +2158,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const history = (await readMessages(database, site.id)).filter((message) => message.id !== askedId).slice(-HISTORY_MESSAGES);
     asked.id = askedId ?? (await saveMessage(database, site.id, "user", userText, [], author));
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
-    const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
+    const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline, true), recipeOf(site)]);
     const siteNow = await withTimeout(readSiteNow(callTool, turn.connector), SITE_CALL_MS, "reading the site").catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the site before the turn`, error);
       return "";
