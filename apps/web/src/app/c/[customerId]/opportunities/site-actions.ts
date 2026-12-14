@@ -14,7 +14,7 @@ import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/li
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
 import { editorLink, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
 import { enqueueSiteJob } from "@/lib/site-jobs";
-import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
+import { discardDraft, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
 import { readUndoPoint, revertWrites } from "@/lib/site-undo";
 import { answerIfUnanswered, saveOwnerMessage } from "@/lib/webmaster";
@@ -86,18 +86,6 @@ export async function deleteSiteAction(customerId: string, siteId: string, formD
   }
   revalidatePath(`/c/${customerId}`, "layout");
   redirect(nextSiteId ? sitePath(customerId, nextSiteId) : `/c/${customerId}/site/new`);
-}
-
-export async function publishAllAction(customerId: string, siteId: string, messageId: string): Promise<void> {
-  await siteAction(customerId, siteId, async (site, author) => {
-    const database = await db();
-    const row = await first<{ cards_json: string | null }>(database.prepare("SELECT cards_json FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
-    const cards = (row?.cards_json ? (JSON.parse(row.cards_json) as { collection: string; id: string; title: string }[]) : []).sort(
-      (a, b) => Number(b.collection === "theme") - Number(a.collection === "theme"),
-    );
-    await takeSnapshot(database, site, cards.length > 1 ? `Before publishing ${cards.length} changes` : "Before publishing", author);
-    for (const card of cards) await publishEntry(database, site, card.collection, card.id, card.title, author);
-  });
 }
 
 export async function openEditorAction(customerId: string, siteId: string): Promise<void> {
@@ -280,14 +268,6 @@ async function siteAction(customerId: string, siteId: string, run: (site: SiteRo
     }
   }
   revalidatePath(sitePath(customerId, siteId));
-}
-
-export async function publishAction(customerId: string, siteId: string, collection: string, entryId: string, title: string): Promise<void> {
-  await siteAction(customerId, siteId, async (site, author) => {
-    const database = await db();
-    await takeSnapshot(database, site, `Before publishing ${title}`, author);
-    await publishEntry(database, site, collection, entryId, title, author);
-  });
 }
 
 export async function restoreAction(customerId: string, siteId: string, snapshotId: string): Promise<void> {

@@ -196,7 +196,7 @@ export async function Workspace({
               }
             />
           }
-          conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} sandbox={sandbox} />}
+          conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} snapshots={snapshots} sandbox={sandbox} />}
           dialogs={<></>}
         />
       </section>
@@ -392,7 +392,7 @@ export async function Workspace({
             }
           />
         } />}
-        conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} publishes={publishes} snapshots={snapshots} sandbox={sandbox} />}
+        conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} snapshots={snapshots} sandbox={sandbox} />}
         dialogs={dialogs}
       />
     </section>

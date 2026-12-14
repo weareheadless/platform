@@ -1,4 +1,4 @@
-import { publishAllAction, restoreAction, sendMessageAction, undoTurnAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import { restoreAction, sendMessageAction, undoTurnAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
 import { Elapsed } from "@/components/elapsed";
 import { AutoStart } from "@/components/auto-start";
@@ -9,7 +9,6 @@ import { TurnTimingLine } from "@/components/turn-timing";
 import { RefreshWhile } from "@/components/refresh-while";
 import { NativeSurface, RestoreAction, SurfaceTrigger } from "@/components/workspace-surfaces";
 import { wakeSandboxAction } from "@/lib/sandbox-actions";
-import type { PublishEvent } from "@/lib/site-publish";
 import type { SandboxState } from "@/lib/site-agent-api";
 import type { SiteRow } from "@/lib/sites";
 import type { SnapshotRow } from "@/lib/snapshots";
@@ -61,14 +60,12 @@ export function WebmasterChat({
   customerId,
   site,
   messages,
-  publishes,
   snapshots,
   sandbox = null,
 }: {
   customerId: string;
   site: SiteRow;
   messages: StoredMessage[];
-  publishes: PublishEvent[];
   snapshots: SnapshotRow[];
   /** The workspace's own condition, once the coordinator returns it. Nothing is drawn without it. */
   sandbox?: SandboxState | null;
@@ -79,16 +76,6 @@ export function WebmasterChat({
      wait with no name on it was what made a three-minute turn read as a hang. */
   const stage = messages.at(-1)?.progress ?? null;
   const undoable = [...messages].reverse().find((m) => m.role === "assistant" && (m.snapshot_id || m.undo_writes.length));
-  // Changes made before changes went live by themselves: offer to put them on the site.
-  const published = new Set(publishes.map((event) => event.entry_id));
-  // A proposal or a prepared change is not a draft waiting to be published: it has its own page.
-  const waiting = messages.filter(
-    (m) =>
-      m.role === "assistant" &&
-      !m.snapshot_id &&
-      m.cards.some((card) => card.kind !== "proposal" && card.kind !== "pending" && !published.has(card.id)),
-  );
-  const lastWaiting = waiting.at(-1);
   /* What she sent that a reply answers: its timestamp is the start of the wait she felt. */
   const askedBefore = (index: number) => [...messages.slice(0, index)].reverse().find((m) => m.role === "user")?.created_at ?? null;
 
@@ -133,13 +120,6 @@ export function WebmasterChat({
         ) : null}
         <ScrollEnd count={messages.length + (working ? 1 : 0)} />
       </ol>
-
-      {lastWaiting && !working ? (
-        <div className="chat-pending">
-          <p>Earlier changes are ready but not on your site yet.</p>
-          <ActionButton action={publishAllAction.bind(null, customerId, site.id, lastWaiting.id)} label="Put them on my site" busy="Updating…" />
-        </div>
-      ) : null}
 
       {needsFirstBuild ? <AutoStart customerId={customerId} siteId={site.id} /> : null}
       {working ? <RefreshWhile ms={3000} /> : null}
