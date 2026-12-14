@@ -132,27 +132,49 @@ def value_noise(gx, gy, wavelength, seed):
 	return a * (1 - ty) + b * ty
 
 
-def grain_alpha(tree, z, tx, ty):
-	"""A soft canopy mottle, only where tree is true."""
+# One z14 pixel is 9.55 m of ground in Web Mercator; the clump wavelengths below are stated
+# in that unit and then keyed on world metres, so the same clump appears at z12, z13 and z14
+# and the handover moves no pattern.
+M_PER_PX = 2.0 * math.pi * R / (TS * 2 ** 14)
+# The sunlit crown top, at a clump's alpha: the tree renderer's own leaf (#a8d47d).
+LIGHT = (168, 212, 125)
+
+
+def grain_rgba(tree, z, tx, ty, lon0, lat0, lon1, lat1):
+	"""The canopy mottle: shade clumps everywhere, sunlit clumps below the detailed town zoom.
+
+	At z12-13 no crowns draw (they are subpixel), so the classified raster is the whole canopy
+	and it needs both a lit side and a shaded side; at z14+ the 3D crowns carry the lit side and
+	the grain stays the shade between them, as shipped. Zero where tree is false.
+	"""
 	if not tree.any():
 		return None
-	ys, xs = np.nonzero(tree)
-	# global pixel coordinates, so the mottle is continuous across a tile edge
-	gx = (tx * TS + np.arange(TS))[None, :].repeat(TS, 0)
-	gy = (ty * TS + np.arange(TS))[:, None].repeat(TS, 1)
+	mx0, my0 = merc(lon0, lat0)
+	mx1, my1 = merc(lon1, lat1)
+	step = (mx1 - mx0) / TS
+	xw = mx0 + (np.arange(TS) + 0.5) * step
+	yw = my0 + (np.arange(TS) + 0.5) * step
+	gx = xw[None, :] / M_PER_PX
+	gy = yw[:, None] / M_PER_PX
 	n = (
 		0.50 * value_noise(gx, gy, 2.0, 11)
 		+ 0.30 * value_noise(gx, gy, 4.0, 23)
 		+ 0.20 * value_noise(gx, gy, 8.0, 37)
 	)
-	# Two alpha levels, not a continuous field: the canopy mottle is clumps of shade, and an
-	# 8-bit per-pixel alpha plane is pure entropy (37 KB a tile). Thresholded smooth noise is
-	# the same picture for a tenth of the bytes, and it reads as canopy rather than as dither.
-	alpha = np.where(tree & (n > 0.56), ALPHA_MAX, 0.0)
-	a8 = np.clip(np.round(alpha * 255), 0, 255).astype(np.uint8)
-	if not (a8 > 0).any():
+	# Thresholded levels, not a continuous field: the mottle is clumps, and an 8-bit per-pixel
+	# alpha plane is pure entropy. Two tones below z14 (sunlit tops, shade) and the shade alone
+	# above it; a tile with neither tone is not written.
+	rgba = np.zeros((TS, TS, 4), dtype=np.uint8)
+	# MapLibre asks a 256 px raster source for zoom round(mapZoom + 1), so at the 13.2 coast
+	# camera the z14 tiles are the ones on screen (minified 0.57x): the lit side has to exist at
+	# every zoom the layer can land on, not only below z14.
+	shade = tree & (n < 0.46)
+	light = tree & (n > 0.62)
+	rgba[shade] = (INK[0], INK[1], INK[2], int(round(0.44 * 255)))
+	rgba[light] = (LIGHT[0], LIGHT[1], LIGHT[2], int(round(0.55 * 255)))
+	if not (rgba[..., 3] > 0).any():
 		return None
-	return a8
+	return rgba
 
 
 def render_tree(cls, lon0, lat0, lon1, lat1, z, tx, ty):
@@ -175,30 +197,35 @@ def main():
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--out", default=os.path.join(HERE, "out", "canopy-grain.pmtiles"))
 	ap.add_argument("--only", action="append", default=None)
-	ap.add_argument("--zooms", default=str(Z))
+	ap.add_argument("--zooms", default="12,13,14")
 	ap.add_argument("--verify", default=None)
 	a = ap.parse_args()
 	towns = {k: v for k, v in TOWNS.items() if not a.only or k in a.only}
 	src = Sources()
-	z = int(a.zooms)
+	zooms = [int(v) for v in str(a.zooms).split(",") if v.strip()]
+	zooms.sort()
+	z = zooms[-1]
 	# One z tile covers ~2.3 km at z14; the box is RADIUS_KM in each direction.
 	radius = RADIUS_KM * 1000.0
-	keys = set()
-	for slug, (lng, lat) in towns.items():
-		x, y = merc(lng, lat)
-		n = 2 ** z
-		x0, y0 = tile_xy(lng, lat, z)
-		r = radius / (2 * math.pi * R / n)  # in tiles
-		for tx in range(int(x0 - r), int(x0 + r) + 1):
-			for ty in range(int(y0 - r * 1.25), int(y0 + r * 1.25) + 1):
-				# keep only tiles whose centre is within the box (a square, stated)
-				cx = (tx + 0.5) * (2 * math.pi * R / n) - math.pi * R
-				cy = math.pi * R - (ty + 0.5) * (2 * math.pi * R / n)
-				if abs(cx - x) > radius * 1.6 or abs(cy - y) > radius * 1.6:
-					continue
-				keys.add((tx, ty))
-	keys = sorted(keys, key=lambda p: zxy_to_tileid(z, *p))
-	print(f"{len(towns)} towns, {len(keys)} candidate tiles", flush=True)
+	keys_by_zoom = {}
+	for zz in zooms:
+		keys = set()
+		for slug, (lng, lat) in towns.items():
+			x, y = merc(lng, lat)
+			n = 2 ** zz
+			x0, y0 = tile_xy(lng, lat, zz)
+			r = radius / (2 * math.pi * R / n)  # in tiles
+			for tx in range(int(x0 - r), int(x0 + r) + 1):
+				for ty in range(int(y0 - r * 1.25), int(y0 + r * 1.25) + 1):
+					# keep only tiles whose centre is within the box (a square, stated)
+					cx = (tx + 0.5) * (2 * math.pi * R / n) - math.pi * R
+					cy = math.pi * R - (ty + 0.5) * (2 * math.pi * R / n)
+					if abs(cx - x) > radius * 1.6 or abs(cy - y) > radius * 1.6:
+						continue
+					keys.add((tx, ty))
+		keys_by_zoom[zz] = sorted(keys, key=lambda p: zxy_to_tileid(zz, *p))
+		print(f"z{zz}: {len(keys_by_zoom[zz])} candidate tiles", flush=True)
+	print(f"{len(towns)} towns, {sum(len(v) for v in keys_by_zoom.values())} candidate tiles", flush=True)
 	out = a.out
 	os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 	counts = {}
@@ -206,33 +233,31 @@ def main():
 	started = time.time()
 	with open(out, "wb") as f:
 		w = Writer(f)
-		for tx, ty in keys:
-			lon0, lat0, lon1, lat1 = tile_bounds(z, tx, ty)
-			cls = src.window(lon0, lat0, lon1, lat1, TS * 2)
-			tree = render_tree(cls, lon0, lat0, lon1, lat1, z, tx, ty)
-			a8 = grain_alpha(tree, z, tx, ty)
-			if a8 is None:
-				continue
-			rgba = np.zeros((TS, TS, 4), dtype=np.uint8)
-			rgba[..., 0], rgba[..., 1], rgba[..., 2] = INK
-			rgba[..., 3] = a8
-			buf = io.BytesIO()
-			Image.fromarray(rgba, "RGBA").save(buf, format="WEBP", lossless=True, method=4)
-			data = buf.getvalue()
-			w.write_tile(zxy_to_tileid(z, tx, ty), data)
-			counts[str(z)] = counts.get(str(z), 0) + 1
-			sizes.append(len(data))
+		for zz in zooms:
+			for tx, ty in keys_by_zoom[zz]:
+				lon0, lat0, lon1, lat1 = tile_bounds(zz, tx, ty)
+				cls = src.window(lon0, lat0, lon1, lat1, TS * 2)
+				tree = render_tree(cls, lon0, lat0, lon1, lat1, zz, tx, ty)
+				rgba = grain_rgba(tree, zz, tx, ty, lon0, lat0, lon1, lat1)
+				if rgba is None:
+					continue
+				buf = io.BytesIO()
+				Image.fromarray(rgba, "RGBA").save(buf, format="WEBP", lossless=True, method=4)
+				data = buf.getvalue()
+				w.write_tile(zxy_to_tileid(zz, tx, ty), data)
+				counts[str(zz)] = counts.get(str(zz), 0) + 1
+				sizes.append(len(data))
 		w.finalize(
 			{
 				"tile_type": TileType.WEBP,
 				"tile_compression": Compression.NONE,
-				"min_zoom": z,
-				"max_zoom": z,
+				"min_zoom": zooms[0],
+				"max_zoom": zooms[-1],
 				"min_lon_e7": -885000000,
 				"min_lat_e7": 184000000,
 				"max_lon_e7": -866000000,
 				"max_lat_e7": 216000000,
-				"center_zoom": 14,
+				"center_zoom": 13,
 				"center_lon_e7": -875500000,
 				"center_lat_e7": 200000000,
 			},
@@ -252,7 +277,7 @@ def main():
 		"max_bytes": max(sizes) if sizes else 0,
 		"sum_bytes": sum(sizes),
 		"seconds": round(time.time() - started, 1),
-		"zoom": z,
+		"zooms": zooms,
 		"radius_km": RADIUS_KM,
 		"towns": sorted(towns),
 	}
@@ -279,21 +304,22 @@ def verify(grain_path, landcover_path):
 		mask = a > 0
 		if not mask.any():
 			continue
-		# The landcover tile is z13; sample it at the grain pixel's own lon/lat.
-		raw_lc = lc.get(tx // 2, ty // 2, 13)
+		# The landcover archive is z13 (`build_landcover.py`, ZMIN..ZMAX 9..13); sample it at
+		# the grain pixel's own lon/lat, whatever zoom the grain tile is.
+		scale = 2.0 ** (13 - z)
+		lx0 = int(math.floor(tx * scale))
+		ly0 = int(math.floor(ty * scale))
+		raw_lc = lc.get(13, lx0, ly0)
 		if not raw_lc:
 			continue
 		img = np.array(Image.open(io.BytesIO(raw_lc)).convert("RGB"))
 		for py, px in zip(*np.nonzero(mask)):
-			lon = (tx + (px + 0.5) / TS) / 2 ** z * 360 - 180
-			lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (ty + (py + 0.5) / TS) / 2 ** z))))
 			# landcover z13 pixel
-			n13 = 2 ** 13
-			lx = int((lon + 180) / 360 * n13 * TS - (tx // 2) * TS)
-			ly = int((0.5 - math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) / (2 * math.pi)) * n13 * TS - (ty // 2) * TS)
+			lx = int((tx * scale - lx0) * TS + (px + 0.5) * scale)
+			ly = int((ty * scale - ly0) * TS + (py + 0.5) * scale)
 			if 0 <= lx < TS and 0 <= ly < TS:
 				r, g, b = img[ly, lx]
-				if abs(int(r) - 155) > 8 or abs(int(g) - 186) > 8 or abs(int(b) - 133) > 8:
+				if abs(int(r) - 70) > 8 or abs(int(g) - 76) > 8 or abs(int(b) - 44) > 8:
 					bad += 1
 				checked += 1
 	print(f"verify: {checked} grain pixels checked against landcover z13, {bad} not tree")

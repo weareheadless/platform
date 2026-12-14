@@ -1,61 +1,71 @@
 # The canopy grain: tree cover only
 
 `canopy-grain.pmtiles` is a soft mottle drawn on the jungle, and only on the jungle. It exists
-because the landing frame is mostly flat green land cover, and a flat green field is the
-opposite of a forest. The earlier round's painted canopy was rejected because it painted where
-no survey said trees are; this one cannot: every alpha value outside ESA WorldCover class 10
-(tree cover) is zero.
+because the ground below the crowns' z14.5 floor is a flat classified raster, and a flat green
+field is the opposite of a forest. The earlier round's painted canopy was rejected because it
+painted where no survey said trees are; this one cannot: every alpha value outside ESA
+WorldCover class 10 (tree cover) is zero.
 
-It is its **own content-addressed asset**, not a member of the map asset set. The set hash stays
-`a07d87a4219a`.
+It is its **own content-addressed asset**, not a member of the map asset set. The set hash does
+not move for it.
 
 ## Source and method
 
-- The classification is ESA WorldCover 2021 v200, class 10, the same class
-  `landcover.pmtiles` paints as `COL[10] = (155,186,133)`. The builder reads the two source
-  sheets that cover each town and reprojects the class to Web Mercator at z14 (256 px,
-  ~9 m/px at Tulum's latitude).
-- The grain is a thresholded 3-octave value noise (2, 4 and 8 source pixels, i.e. ~18, 36 and
-  72 m clumps), not per-pixel randomness: the alpha plane is clumps of shade, which is both
-  what a canopy looks like and what compresses. Two alpha levels, 0 and 0.30, encoded as one
-  straight-alpha WebP tile.
-- Tiles are written only for an 8 km square around each of the 14 published town points, so the
-  asset is 2.06 MB instead of carrying the whole 2 x 3.2 degree corridor. At the city landing
-  one source pixel is ~1.5 screen px; at home it is ~5 px, where it reads as tree crowns.
+- The classification is ESA WorldCover 2021 v200, class 10. The builder reads the four source
+  sheets that cover the corridor and reprojects the class to Web Mercator.
+- The mottle is a thresholded 3-octave value noise, keyed on **world metres** at a 9.55 m unit
+  (one z14 pixel), so the same clump appears at z13 and z14 and a zoom handover moves no
+  pattern. Clumps are ~19, 38 and 76 m.
+- Two tones: **shade** (the archive ink, `#12313b`) where the noise is low, **sunlit crown**
+  (`#a8d47d`, the tree renderer's own leaf) where it is high. Below the crowns no 3D tree draws,
+  so the raster has to carry both sides; the grain gives it a lit side and a shaded side.
+- Alpha is two levels (0.44 shade / 0.55 light), not a continuous field: the mottle is clumps
+  of tone, and an 8-bit per-pixel alpha plane is pure entropy. A tile with no tree pixel is not
+  written.
 - No other class is painted: not grass, shrub, crop, built-up, bare, wetland, mangrove or water.
-  The style draws the layer over the WorldCover raster and the OSM greens, at opacity 0.8; the
-  alpha clamp is the only strength knob.
 - The classification is 10 m. A single tree, a clearing smaller than a class cell, or a roof
   inside a tree cell cannot be resolved. It is a canopy texture, not a tree survey.
 
-The builder and its `--verify` pass are in `tools/canopy-grain/build.py`. The verify pass reads
-the grain and `landcover.pmtiles` back and checks that every grain pixel sits on a landcover
-pixel within tolerance of the tree colour.
+The builder is `tools/canopy-grain/build.py` (`--zooms 13,14 --out out/canopy-grain.pmtiles`,
+`--only tulum` to inspect one town) and `upload.sh` publishes it. `--verify <landcover>` reads
+the grain and `landcover.pmtiles` back and checks the grain's pixels against the archive's tree
+colour: on the shipped archive 2,275,731 Tulum pixels were checked and 12,357 (0.54 %) read as
+another class — the two resamplings disagree only on class-boundary pixels.
+
+## Why z13 and z14
+
+A 256 px raster source is asked for tiles at zoom `round(mapZoom + 1)`: the 13.2 coast camera
+draws **z14** tiles (minified 0.57×), and only the 12.2–12.5 band draws z13. R6's coast test
+(minzoom 12.2 against a z14-only archive) therefore measured the z14 grain, and the numbers did
+not pay (9 px local L\* sd 6.42 with no layer; 6.49 / 6.61 / 6.90 at opacity 0.23 / 0.55 / 1.0).
+The archive now carries both zooms and both tones; the coast pose's ground texture reads
+5.93 → 7.09 on the same mask (measured on the instrument's 02 stills, see
+`docs/evidence/atlas-canopy-coast/`). Still short of the reference's 10.38: the rest is the
+fill-crown lane, not this one.
 
 ## The asset
 
 | | |
 |---|---|
-| URL | `/atlas-map/6a74f6eb53d9/canopy-grain.pmtiles` |
-| Fingerprint | `6a74f6eb53d9` (first 12 hex of sha256) |
-| Archive | 2,064,334 B, 545 tiles, z14 only |
-| Median / p95 / max tile | 4,732 / 5,882 / 5,988 B |
-| Attribution | Derived from ESA WorldCover 2021 v200 (CC BY 4.0) |
-| In the style | source `canopy-grain` (minzoom 14, maxzoom 14), layer `canopy-grain` over the greens, opacity 0.8 |
+| URL | `/atlas-map/3fd0afa88174/canopy-grain.pmtiles` |
+| Fingerprint | `3fd0afa88174` (sha256 prefix of the archive) |
+| Archive | 4,392,099 B, z13 + z14, ~600 tiles, 14 town boxes (8 km radius) |
+| In the style | source `canopy-grain` (minzoom 13, maxzoom 14); layer `canopy-grain`, minzoom 12.2, over the greens, day opacity 0.55, 0.22 under the crowns at z16 |
 
-A 1440-wide city frame asks for ~20-25 z14 tiles: ~100-150 KB typical, ~150 KB at p95. It is
-requested only at z14 and above, i.e. at the city landing and closer, never on the opening.
+A 1440-wide coast frame (z13.2) asks for ~20–25 z14 tiles, roughly 180 KB. It is requested only
+from z12.2 up, never on the opening approach.
 
 ## Rebuild
 
 ```sh
-python3 tools/canopy-grain/build.py --out out/canopy-grain.pmtiles
-python3 tools/canopy-grain/build.py --only tulum --out out/tulum.pmtiles   # inspect one town
+python3 tools/canopy-grain/build.py --zooms 13,14 --out tools/canopy-grain/out/canopy-grain.pmtiles
+sh tools/canopy-grain/upload.sh tools/canopy-grain/out/canopy-grain.pmtiles
 ```
 
-The output's sha256 prefix is the new URL; the dev preview serves it from
-`/home/admin/hp-atlas/.map-assets/<fingerprint>/canopy-grain.pmtiles`, production from the same
-prefix in `wh-atlas-map`. The old asset is never overwritten.
+The output's sha256 prefix is the new URL; dev serves it from
+`<WH_DEV_ASSETS>/<fingerprint>/canopy-grain.pmtiles`, production from the same prefix in
+`wh-atlas-map` (the upload script reads it back byte-identical). The old asset is never
+overwritten, and the style names one fingerprint: a new archive is a front release.
 
 ## Limits
 
@@ -65,3 +75,5 @@ prefix in `wh-atlas-map`. The old asset is never overwritten.
 - The pattern is a texture, not a species or density measurement. It uses the class mask only;
   it does not claim a canopy height, a coverage percentage or a species.
 - It is baked from the 2021 WorldCover edition; new clearings and new growth are not in it.
+- At z16+ the layer fades to 0.22 of its hour opacity under the real crowns; it is a shade
+  between them, not a ground texture that competes with the trees.

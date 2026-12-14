@@ -279,15 +279,17 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 		set(layer, "fill-opacity", vegOpacity);
 		set(layer, "fill-pattern", image);
 	}
-	// The tree-only mottle is the archive's own dark ink (`canopy-grain.pmtiles`), so it takes
-	// identity levels and the hour's opacity: a shade between crowns, never a bright wash.
+	// The tree-only mottle (`canopy-grain.pmtiles`) is a shade between crowns by day and by
+	// night: identity levels, the hour's opacity. It now carries a lit side as well as shade,
+	// because below the crowns' z14.5 floor the classified raster is the whole canopy.
 	//
-	// R6 measured the lane of drawing it at the coast pose (minzoom 12.2, overzoomed) and it does
-	// not pay: the frame's 9 px local L* sd reads 6.42 with no layer and 6.49 / 6.61 / 6.90 at
-	// opacity 0.23 / 0.55 / 1.0, against the 7.92 the coast pose needs — and at the 13.2 camera
-	// the mottle's 18-72 m clumps are 1-4 screen px, i.e. grain rather than canopy (stills:
-	// docs/evidence/atlas-ground/). The layer keeps its z14 floor; the coast pose's texture is
-	// the coarse raster's, and closing that gap is the fill-crown lane, not this one.
+	// R6 drew the z14-only archive at the coast pose and the numbers did not pay (9 px local
+	// L* sd 6.42 with no layer, 6.49 / 6.61 / 6.90 at opacity 0.23 / 0.55 / 1.0). The reason
+	// was not the mottle but its range: a 256 px raster source is asked for zoom
+	// round(mapZoom + 1), so the 13.2 coast camera draws z14 tiles minified, and an archive
+	// with no z13 tiles cannot paint the band above them at all. The archive now carries z13
+	// and z14, and both tones at both zooms; the coast pose's ground texture reads 5.93 -> 7.09
+	// (still short of the reference's 10.38; the fill-crown lane owns the rest).
 	set("canopy-grain", "raster-opacity", grain ?? clock.canopy.opacity);
 	set("canopy-grain", "raster-brightness-min", clock.canopy.min);
 	set("canopy-grain", "raster-brightness-max", clock.canopy.max);
@@ -507,7 +509,7 @@ const BAKED_LIGHT = {
  * it; it is not a hand-painted wash over the jungle.
  */
 const CANOPY_GRAIN = {
-	url: "/atlas-map/6a74f6eb53d9/canopy-grain.pmtiles",
+	url: "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
 	attribution: "Canopy texture derived from ESA WorldCover 2021 v200 tree cover (CC BY 4.0)",
 	opacity: 0.95,
 };
@@ -848,16 +850,17 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 				? {
 						"landcover-coarse": { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 9, maxzoom: 9 },
 						landcover: { type: "raster", url: `pmtiles://${MAP_BASE}landcover.pmtiles`, tileSize: 256, minzoom: 13, maxzoom: 13 },
-						// Tree-only canopy grain, its own content-addressed raster. z14 only: at
-						// the city landing one source pixel is ~1.5 screen px; the style overzooms
-						// it at area and home. Declared minzoom 14 so it never asks for a tile the
-						// archive does not have. R6 tested drawing it at the coast pose and the
-						// numbers did not pay (see `applyModelLook`).
+						// Tree-only canopy grain, its own content-addressed raster. z13 (the
+						// handover band) and z14; a 256 px source is asked for zoom
+						// round(mapZoom + 1), so the z14 tiles are what the 13.2 coast camera
+						// actually draws, and the z13 tiles answer 12.2-12.5. Both zooms carry
+						// the lit and the shaded tone; the archive is 4.4 MB, ~180 KB for a
+						// coast frame. See `applyModelLook` for the R6 re-measurement.
 						"canopy-grain": {
 							type: "raster",
 							url: `pmtiles://${CANOPY_GRAIN.url}`,
 							tileSize: 256,
-							minzoom: 14,
+							minzoom: 13,
 							maxzoom: 14,
 							attribution: CANOPY_GRAIN.attribution,
 						},
@@ -1021,7 +1024,7 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							id: "canopy-grain",
 							type: "raster",
 							source: "canopy-grain",
-							minzoom: 14,
+							minzoom: 12.2,
 							paint: { "raster-opacity": CANOPY_GRAIN.opacity, "raster-fade-duration": 0, "raster-brightness-min": 0.03, "raster-brightness-max": 0.30, "raster-contrast": 0.24, "raster-saturation": -0.15 },
 						},
 					]

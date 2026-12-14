@@ -23,3 +23,7 @@ front/public/atlas-plates/
 
 # Raw capture frames for the roof/wall round (large, local); the montages beside them are committed.
 docs/evidence/atlas-roofs-living/raw-*/
+
+# The canopy grain archive is built and published to R2; the repo keeps its builder, not bytes.
+tools/canopy-grain/out/
+__pycache__/
