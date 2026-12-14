@@ -91,6 +91,19 @@ fit moved because the road fade removed the bright gridlines the registration wa
 Read 02 V1.whole and V5.ground_texture as measured under a moving fit, not as art deltas; the
 sea checks (V7) are computed on the capture's own masks and are stable.
 
+## Stills, night and the recording
+
+`capture-sea.mjs` now pins `miniature=on&reveal=off`, the instrument's own query.
+
+- `01-close-look-r6c.png`, `02-coast-look-r6c.png`: the two day poses at 1440×833.
+- `02-foam-r6c.png`: a 2× crop of the surf at the coast pose (white foam, green shelf).
+- `z13-entry-r6c.png`: the frame just above the sea pass's z12.6 floor.
+- `02-night-r6c.png`: the night sea keeps its previous look (black water, moon path, the
+  far-edge line); R9 owns night.
+- `02-glitter-cloud-r6c.webm`: the last 6.0 s of the settled coast, cut from the capture.
+  Between its first and last frame 24 % of pixels change above noise: swell, cloud drift and
+  glitter are moving. The page header stays in frame; the map itself is the `.ca-map` stills.
+
 ## Cost
 
 No new layers and no new draws: the round is paint and shader only, so the draw count is R7's

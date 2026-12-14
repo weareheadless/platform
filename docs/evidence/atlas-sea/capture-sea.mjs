@@ -39,7 +39,7 @@ async function open({ time = "12:30", query = "", video = false } = {}) {
 	page.setDefaultTimeout(400000);
 	page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
 	page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
-	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&t=${time}&date=2026-12-12${query}`, { waitUntil: "domcontentloaded", timeout: 400000 });
+	await page.goto(`${base}/explore?city=tulum&hood=aldea%20zama&t=${time}&date=2026-12-12&miniature=on&reveal=off${query}`, { waitUntil: "domcontentloaded", timeout: 400000 });
 	// Timer polling: this box can report the window hidden mid-capture, which pauses RAF inside
 	// the page, so a RAF-polled predicate never runs even with the map live underneath it.
 	await page.waitForFunction(() => Boolean(window.__atlasMap?.usefulAt), null, { timeout: 300000, polling: 250 });
