@@ -65,6 +65,30 @@ function refusingToHold(database: D1Database): D1Database {
   };
 }
 
+/**
+ * Refuses only the first pending-change insert: the draft hold fails, while a later fallback
+ * recording only the menu calls would still succeed. The turn must not take that fallback.
+ */
+function refusingFirstHold(database: D1Database): D1Database {
+  let refused = false;
+  return {
+    prepare(sql: string): D1PreparedStatement {
+      if (!sql.includes("INSERT INTO pending_changes") || refused) return database.prepare(sql);
+      refused = true;
+      const refusing: D1PreparedStatement = {
+        bind: () => refusing,
+        run: async () => {
+          throw new Error("D1_ERROR: the change could not be saved");
+        },
+        first: async () => null,
+        all: async () => ({ results: [], success: true, meta: {} }),
+      };
+      return refusing;
+    },
+    batch: (statements) => database.batch(statements),
+  };
+}
+
 const siteRow = { id: "site-a", customer_id: "tenant-a", url: "https://fixture.invalid", status: "ready", provider: "emdash" };
 
 function world(touched: { collection: string; id: string }[] = [{ collection: "pages", id: "home" }]) {
@@ -131,6 +155,32 @@ describe("an ordinary turn on a site we host", () => {
     // The owner is told the change is kept but not shown, and that asking again is the retry.
     expect(answer(sqlite)?.body).toMatch(/Ask me again/);
     expect(answer(sqlite)?.body).toMatch(/not on your site yet/);
+  });
+
+  it("records neither change when the draft hold fails while a menu write was also held", async () => {
+    const { database, sqlite, turn } = world();
+    (turn as unknown as { holds: unknown[] }).holds.push({
+      tool: "menu_set_items",
+      args: { name: "primary", items: [{ label: "Home", type: "custom", customUrl: "/" }] },
+      swaps: [],
+      edits: [{ label: "Menu item 3", before: "new", after: "Shop" }],
+      expect: {
+        items: [
+          { label: "Home", type: "custom", customUrl: "/", parentIndex: null },
+          { label: "About", type: "custom", customUrl: "/about", parentIndex: null },
+        ],
+      },
+    });
+
+    await finishTurn(refusingFirstHold(database), site, {} as never, turn, "I shortened the headline and added a Shop link.", "owner", Promise.resolve(null), "asked", true);
+
+    // Neither a draft publish nor a menu-only pending change happened.
+    expect(state.published).toEqual([]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
+    // The owner is told nothing was prepared and that asking again is the retry.
+    expect(answer(sqlite)?.body).toMatch(/Nothing was prepared/);
+    expect(answer(sqlite)?.body).toMatch(/menu change wasn't prepared either/);
+    expect(answer(sqlite)?.body).toMatch(/Ask me again/);
   });
 
   it("publishes nothing when the hold found nothing to approve", async () => {

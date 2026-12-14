@@ -1421,12 +1421,25 @@ async function afterResponse(work: Promise<unknown>): Promise<void> {
 const HOLD_FAILED_NOTE =
   "Your new version is saved, but I couldn't get it ready for you to approve, so it is not on your site yet. Ask me again in a moment and I'll get it ready.";
 
+/**
+ * The same when a menu write was also held: the whole turn is refused together rather than
+ * recording the menu alone, so neither the draft nor the menu change is prepared for approval.
+ */
+const HOLD_FAILED_WITH_MENU_NOTE =
+  "Your new version is saved, but I couldn't get it ready for you to approve, so the menu change wasn't prepared either. Nothing was prepared: nothing is waiting for your approval, and neither change is on your site yet. Ask me again in a moment and I'll get both ready.";
+
 /** Add that sentence to the answer just stored: the reply is kept, the retry is stated after it. */
-async function noteHoldFailed(database: D1Database, siteId: string, messageId: string | null, reply: string): Promise<void> {
+async function noteHoldFailed(
+  database: D1Database,
+  siteId: string,
+  messageId: string | null,
+  reply: string,
+  withMenu = false,
+): Promise<void> {
   if (!messageId) return;
   await database
     .prepare("UPDATE chat_messages SET body = ?2 WHERE id = ?1")
-    .bind(messageId, `${reply}\n\n${HOLD_FAILED_NOTE}`)
+    .bind(messageId, `${reply}\n\n${withMenu ? HOLD_FAILED_WITH_MENU_NOTE : HOLD_FAILED_NOTE}`)
     .run()
     .catch((error) => console.error(`[webmaster] ${siteId} could not note a failed hold`, error));
 }
@@ -1468,7 +1481,9 @@ export async function finishTurn(
     let holdFailed = false;
     if (review && entries.length) {
       try {
-        held = await holdDrafts(database, site, entries, author, firstSentence(reply) || null);
+        // Menu writes held in the same turn are recorded in the same change: the owner approves
+        // the drafts and the menu together, and neither disappears behind the other.
+        held = await holdDrafts(database, site, entries, author, firstSentence(reply) || null, undefined, turn.holds);
       } catch (error) {
         /* The drafts are in the CMS and nothing went live. What happens next is decided by the
            mode the turn is in, never by the result of the hold: there is no publish to fall back
@@ -1483,7 +1498,7 @@ export async function finishTurn(
       for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
       await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
     }
-    if (holdFailed) await noteHoldFailed(database, site.id, messageId, reply);
+    if (holdFailed) await noteHoldFailed(database, site.id, messageId, reply, turn.holds.length > 0);
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
@@ -1518,7 +1533,7 @@ export async function finishTurn(
     // how the owner finds it. Nothing about it is live, so no Undo is offered yet.
     const pending =
       held ??
-      (turn.holds.length
+      (!holdFailed && turn.holds.length
         ? await createPending(database, site, firstSentence(reply) || describeCalls(turn.holds), turn.holds, author).catch((error) => {
             console.error(`[webmaster] ${site.id} pending`, error);
             return null;

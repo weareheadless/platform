@@ -288,6 +288,8 @@ export async function holdDrafts(
   author: string | null,
   message: string | null = null,
   gateway: DraftGateway = defaultDraftGateway,
+  /** Other held calls from the same turn (menu writes), approved together with the drafts. */
+  extraCalls: HeldCall[] = [],
 ): Promise<PendingChange | null> {
   const calls: HeldCall[] = [];
   for (const entry of entries) {
@@ -319,6 +321,7 @@ export async function holdDrafts(
       expect: { live_revision: view.liveRevision, draft_revision: view.draftRevision },
     });
   }
+  calls.push(...extraCalls);
   if (!calls.length) return null;
   return createPending(database, site, message ?? describeCalls(calls), calls, author);
 }

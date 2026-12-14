@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { EntryView } from "@/lib/site-publish";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
@@ -16,7 +17,18 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 const state = vi.hoisted(() => ({
   calls: [] as { name: string; args: Record<string, unknown> }[],
   unreadableMenu: false,
+  mixed: false,
+  published: [] as string[],
+  view: null as EntryView | null,
 }));
+
+const pageView: EntryView = {
+  live: { title: "Homes by the sea", content: [{ heading: "Find your place in the sun" }] },
+  draft: { title: "Homes by the sea", content: [{ heading: "Find your place" }] },
+  liveRevision: "rev-1",
+  draftRevision: "rev-2",
+  title: "Home",
+};
 
 const currentMenu = {
   id: "menu-1",
@@ -64,13 +76,57 @@ vi.mock("@/lib/turn-briefing", async (importOriginal) => ({
   readBriefing: async () => "",
 }));
 
+vi.mock("@/lib/site-publish", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/site-publish")>()),
+  readEntryView: async (): Promise<EntryView> => {
+    if (!state.view) throw new Error("that entry could not be read");
+    return state.view;
+  },
+  // The live write itself: one call here is one entry the site now serves.
+  publishEntry: async (_database: unknown, _site: unknown, collection: string, id: string) => {
+    state.published.push(`${collection}/${id}`);
+    return "publish-row";
+  },
+  discardDraft: async () => undefined,
+}));
+
 vi.mock("@/lib/llm", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/llm")>()),
   llmSession: async () => async (body: { messages?: { role?: string }[] }) => {
-    // One menu call, then the model's own words. No other tool is needed for the change.
+    // One menu call (or a mixed draft + menu call), then the model's own words.
     if ((body.messages ?? []).some((message) => message.role === "tool")) {
       return {
-        message: { content: "I added a Shop link to the top menu.", tool_calls: [] },
+        message: {
+          content: state.mixed
+            ? "I updated the page and added a Shop link to the top menu."
+            : "I added a Shop link to the top menu.",
+          tool_calls: [],
+        },
+        usage: null,
+        provider: "fixture",
+        model: "fixture",
+      };
+    }
+    if (state.mixed) {
+      return {
+        message: {
+          content: null,
+          tool_calls: [
+            {
+              id: "call-1",
+              type: "function",
+              function: {
+                name: "content_update",
+                arguments: JSON.stringify({ collection: "pages", id: "home", data: { title: "Homes by the sea" } }),
+              },
+            },
+            {
+              id: "call-2",
+              type: "function",
+              function: { name: "menu_set_items", arguments: JSON.stringify({ name: "primary", items: nextMenuItems }) },
+            },
+          ],
+        },
         usage: null,
         provider: "fixture",
         model: "fixture",
@@ -108,6 +164,12 @@ vi.mock("@/lib/site-connector", () => ({
         return JSON.stringify(currentMenu);
       }
       if (name === "menu_set_items" || name === "menu_update") return JSON.stringify({ ok: true });
+      if (name === "content_update") {
+        return JSON.stringify({
+          item: { id: String(args.id ?? "home"), status: "draft", data: args.data ?? {} },
+          _rev: "rev-2",
+        });
+      }
       return JSON.stringify({ items: [], count: 0 });
     },
     pages: async () => [],
@@ -132,6 +194,9 @@ const site = siteRow as never;
 beforeEach(() => {
   state.calls.length = 0;
   state.unreadableMenu = false;
+  state.mixed = false;
+  state.published.length = 0;
+  state.view = pageView;
 });
 
 describe("a menu write from an ordinary chat turn", () => {
@@ -231,5 +296,116 @@ describe("a menu write from an ordinary chat turn", () => {
     );
     expect((await readPending(database, change.id))?.status).toBe("stale");
     expect(state.calls.filter((call) => call.name === "menu_set_items")).toEqual([]);
+  });
+});
+
+describe("one turn with both a draft edit and a menu write", () => {
+  it("records both in one pending change and writes nothing live", async () => {
+    const { database, sqlite } = world();
+    state.mixed = true;
+    const { webmasterTurn } = await import("@/lib/webmaster");
+    const { latestPending } = await import("@/lib/site-pending");
+
+    await webmasterTurn(database, site, "Shorten the headline and add a Shop link to the menu.", "owner");
+
+    // Neither the menu write nor any live publish reached the site.
+    expect(state.calls.filter((call) => call.name === "menu_set_items" || call.name === "menu_update")).toEqual([]);
+    expect(state.published).toEqual([]);
+    expect(state.calls.some((call) => call.name === "menu_get")).toBe(true);
+
+    // Exactly one change is waiting, holding both the draft publish and the menu write.
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 1 });
+    const pending = await latestPending(database, "site-a");
+    expect(pending?.status).toBe("pending");
+    expect(pending?.calls).toHaveLength(2);
+    expect(pending?.calls).toMatchObject([
+      {
+        tool: "publish_draft",
+        args: { collection: "pages", id: "home", title: "Home" },
+        expect: { live_revision: "rev-1", draft_revision: "rev-2" },
+      },
+      {
+        tool: "menu_set_items",
+        args: { name: "primary" },
+        expect: {
+          items: [
+            { label: "Home", type: "custom", customUrl: "/", parentIndex: null },
+            { label: "About", type: "custom", customUrl: "/about", parentIndex: null },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("publishes the draft and applies the menu under one approval", async () => {
+    const { database } = world();
+    state.mixed = true;
+    const { webmasterTurn } = await import("@/lib/webmaster");
+    const { applyPending, latestPending, readPending } = await import("@/lib/site-pending");
+
+    await webmasterTurn(database, site, "Shorten the headline and add a Shop link to the menu.", "owner");
+    const pending = await latestPending(database, "site-a");
+    expect(pending).not.toBeNull();
+
+    const published: string[] = [];
+    const drafts = {
+      view: async () => pageView,
+      publish: async (_database: unknown, _site: unknown, collection: string, id: string) => {
+        published.push(`${collection}/${id}`);
+      },
+      discard: async () => undefined,
+    };
+    const applied: { tool: string; args: Record<string, unknown> }[] = [];
+    const menus = {
+      read: async () => currentMenu,
+      apply: async (_database: unknown, _site: unknown, tool: string, args: Record<string, unknown>) => {
+        applied.push({ tool, args });
+      },
+    };
+
+    await applyPending(database, site, pending!.id, "owner", drafts as never, menus as never);
+
+    expect(published).toEqual(["pages/home"]);
+    expect(applied).toMatchObject([{ tool: "menu_set_items", args: { name: "primary" } }]);
+    expect(state.published).toEqual([]);
+    expect((await readPending(database, pending!.id))?.status).toBe("applied");
+  });
+
+  it("refuses the whole mixed change once the menu moved, before any publish happens", async () => {
+    const { database } = world();
+    state.mixed = true;
+    const { webmasterTurn } = await import("@/lib/webmaster");
+    const { applyPending, latestPending, readPending } = await import("@/lib/site-pending");
+
+    await webmasterTurn(database, site, "Shorten the headline and add a Shop link to the menu.", "owner");
+    const pending = await latestPending(database, "site-a");
+    expect(pending).not.toBeNull();
+
+    const published: string[] = [];
+    const drafts = {
+      view: async () => pageView,
+      publish: async (_database: unknown, _site: unknown, collection: string, id: string) => {
+        published.push(`${collection}/${id}`);
+      },
+      discard: async () => undefined,
+    };
+    const applied: { tool: string; args: Record<string, unknown> }[] = [];
+    const menus = {
+      read: async () => ({
+        ...currentMenu,
+        items: [{ ...currentMenu.items[0], label: "Start" }, currentMenu.items[1]],
+      }),
+      apply: async (_database: unknown, _site: unknown, tool: string, args: Record<string, unknown>) => {
+        applied.push({ tool, args });
+      },
+    };
+
+    await expect(applyPending(database, site, pending!.id, "owner", drafts as never, menus as never)).rejects.toThrow(
+      /changed since this was prepared/,
+    );
+    expect(published).toEqual([]);
+    expect(applied).toEqual([]);
+    expect(state.published).toEqual([]);
+    expect((await readPending(database, pending!.id))?.status).toBe("stale");
   });
 });
