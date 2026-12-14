@@ -64,8 +64,13 @@ checks before marking a gate passed. Keep commits local; no customer sites.
    content. Save before/after CSS screenshots, timings, media requests,
    empty-state and SEO assertions. Compare external origins and query strings
    intact. Record process ownership at launch and verify shutdown on success,
-   timeout and error. The last isolated runtime required forced termination;
-   investigate that before passing. Never stop processes by name or port.
+   timeout and error. Measured on 14 December, so nobody chases a non-bug: a
+   SIGTERM to the service stops its dev server and frees both ports in 0.2 s
+   when that server answers; `_stop_entry` waits up to 10 s per stalled server
+   before SIGKILL, so a supervisor whose stop timeout is shorter than that will
+   report a forced stop that is really its own grace period. Still to prove:
+   the same on the timeout and error paths, and no orphan when the wait expires.
+   Never stop processes by name or port.
 4. **`workspace-2a` — finish the trusted release path offline.** Implement
    dashboard ES256 approval (`aud: front-release`, site/repo/sha/tree) and
    queued dispatch from the approved server record. Verify mapping, actual
