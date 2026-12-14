@@ -521,8 +521,9 @@ chat card links to the sketch. Nothing about a proposal can go live; the release
 act. Probed against the live site: `brand__tag-part` found in the served HTML, patch applied, 0
 scripts left.
 
-This is why the preview is not a build: `wix preview` mints a new dev instance per run, and a CI
-build is minutes. Both remain the check, not the thing the owner looks at.
+Historical rationale: the sketch avoided creating a deployment on every edit.
+For owner approval, [the workspace plan](ONE-WEBSITE-WORKSPACE.md) supersedes
+this approach: create one native Wix preview per supported code review.
 
 The editor opens on the sketch: `Workspace` reads this customer's latest `proposed` row and
 passes it to `SiteFrame`, which opens in preview mode, labels the address bar `Preview` with the

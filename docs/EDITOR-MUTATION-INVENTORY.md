@@ -532,7 +532,7 @@ A chat turn on a site that has a workspace does not go through this section at a
   content only (`wh-content-v1.ts:32-57`).
 - **Lands on** — nothing.
 - **Gate** — read-only by construction.
-- **Test** — the parity gate in `docs/ONE-WEBSITE-WORKSPACE.md` (slice 1); **no unit
+- **Test** — the browser checks in `docs/ONE-WEBSITE-WORKSPACE.md` (step 2); **no unit
   test** for the endpoint itself.
 
 ---
