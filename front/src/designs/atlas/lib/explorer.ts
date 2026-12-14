@@ -9,6 +9,7 @@
 import { placeOf, poiOf, townsWithListings, type Bundle } from "./data";
 import { deliveryText, distanceMeters, formatDistance, poiCategorySingular, priceView, text, type Fx, type Locale, type Listing, type Media, type Units } from "./model";
 import { nearestPoi, poiValue } from "./tour";
+import { hoodKey, hoodLabelFromKey } from "./hood-key";
 
 export type ExplorerPoint = { lng: number; lat: number; label: string };
 export type ExplorerHood = { key: string; label: string; count: number };
@@ -96,27 +97,7 @@ function isPlan(media: Media | null | undefined): boolean {
 	return PLAN.test([media.alt, media.caption, media.filename, media.meta?.raw].filter(Boolean).join(" "));
 }
 
-/** Lowercase, no accents, no trailing ", TOWN" / "(TOWN)", single spaces. */
-const TOWNS = ["tulum", "playa del carmen", "puerto aventuras", "bacalar", "cancun", "akumal", "chemuyil", "cozumel", "puerto morelos"];
-
-export function hoodKey(value: string | null | undefined, town: string | null | undefined): string {
-	if (!value) return "";
-	let label = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-	const names = [...new Set([...(town ? [town] : []), ...TOWNS])].map((name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
-	for (const name of names) {
-		const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-		// "Holistika, Tulum" / "Holistika (Tulum)" / "Holistika Tulum" all become "holistika".
-		label = label.replace(new RegExp(`\\s*[,;(]\\s*${escaped}\\s*\\)?\\s*$`), "").replace(new RegExp(`\\s+${escaped}\\s*$`), "").trim();
-	}
-	label = label.replace(/^[,;(\s]+|[,;)\s]+$/g, "").trim();
-	// A label that is only the town is not an area.
-	return names.includes(label) ? "" : label;
-}
-
-/** The display form comes from the canonical key: case and accents are not source data. */
-export function hoodLabelFromKey(key: string): string {
-	return key.replace(/\b\p{L}/gu, (char) => char.toLocaleUpperCase());
-}
+export { hoodKey, hoodLabelFromKey } from "./hood-key";
 
 function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; units: Units; locale: Locale }): ExplorerCard {
 	const view = priceView(listing, options);
