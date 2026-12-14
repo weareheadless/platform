@@ -33,12 +33,42 @@ describe("the development server's path guard", () => {
 		}
 	});
 
-	it("refuses a node_modules segment", () => {
-		for (const url of ["/node_modules/astro/package.json", "/node_modules", "/x/node_modules/y/index.js"]) {
+	it("refuses a node_modules segment, except Vite's pre-bundled dependencies", () => {
+		for (const url of [
+			"/node_modules/astro/package.json",
+			"/node_modules",
+			"/src/node_modules/x",
+			"/x/node_modules/y/index.js",
+			// The allowance is exactly `.vite/deps/<file>`: a `.vite` path outside `deps`, the
+			// `deps` directory itself, and a name that only starts with `deps` are all refused.
+			"/node_modules/.vite/config.js",
+			"/node_modules/.vite/deps",
+			"/node_modules/.vite/deps/",
+			"/node_modules/.vite/depsX/gsap.js",
+			"/.vite/deps/gsap.js",
+			"/node_modules/.vite/deps/../astro/package.json",
+			// Only the literal path is the allowance: a form that still has its dot encoded does not
+			// name it, and no real request needs the encoding.
+			"/node_modules/%2evite/deps/gsap.js",
+		]) {
 			assert.equal(refusesDevRequest(url), true, url);
 		}
 		// A name that merely starts with it is a page, not the directory.
 		assert.equal(refusesDevRequest("/node_modulesX/y"), false);
+	});
+
+	it("allows Vite's pre-bundled dependency files, which the browser is meant to fetch", () => {
+		/* `src/designs/_shared/motion-kit.ts` imports `gsap` and `lenis`, and Vite rewrites those to
+		   these URLs; refusing them lost a review's animation. They are generated code, not the
+		   snapshot's own files. */
+		for (const url of [
+			"/node_modules/.vite/deps/gsap.js",
+			"/node_modules/.vite/deps/lenis.js",
+			"/node_modules/.vite/deps/chunk-ABC123.js?v=9f2c1a",
+			"/node_modules/.vite/deps/_metadata.json",
+		]) {
+			assert.equal(refusesDevRequest(url), false, url);
+		}
 	});
 
 	it("refuses a Windows-style path", () => {

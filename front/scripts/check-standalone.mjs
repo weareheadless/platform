@@ -17,8 +17,12 @@
  *    written inside the server's own root — where a review's content really is — the same server
  *    must refuse `/.review/content.json`, `/.env`, `/.git/config` and `/node_modules/...` with 404
  *    and no body, and still serve `/`. A review is the owner's unpublished words, and this process
- *    is the only thing between that file and an HTTP client. The port is checked free after it is
- *    stopped, so a refused request cannot come from a server still listening.
+ *    is the only thing between that file and an HTTP client. The one `node_modules` path the
+ *    browser is meant to fetch — Vite's pre-bundled dependency output, `/node_modules/.vite/deps/…`,
+ *    which a design's motion imports resolve to — is allowed by the same rule, and is asserted as a
+ *    rule here rather than over HTTP because Vite serves it only once its dependency cache is warm.
+ *    The port is checked free after it is stopped, so a refused request cannot come from a server
+ *    still listening.
  * 3. `astro dev` with WH_REVIEW_SNAPSHOT pointing at a path that does not exist yet, which is
  *    the workspace's real order: it starts the server during prepare and freezes the review's
  *    content afterwards. The first request must answer 500 carrying the reader's sentence and
@@ -38,6 +42,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { refusesDevRequest } from "../src/kit/dev-content.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 /** The dev reader's inlined snapshot marker and module id (src/kit/dev-content.ts). */
@@ -345,6 +351,17 @@ try {
 			pass(clean, `dev: GET ${url} answered ${refused.status} with ${refused.body.length} bytes${clean ? "" : `, expected 404 and no body`}`);
 			pass(!refused.body.includes(REVIEW_ONLY), `dev: GET ${url} carries none of the review's words`);
 		}
+
+		/* The one path under a `node_modules` segment (and a dot-led one) the browser is meant to
+		   fetch: Vite's pre-bundled dependency output, which `gsap`/`lenis` imports resolve to. It
+		   is generated code, not the snapshot, so the middleware allows exactly it — and the
+		   review's own content stays refused. Asserted as the rule the middleware applies, because
+		   the file exists only once Vite's dependency cache is warm. */
+		for (const url of ["/node_modules/.vite/deps/gsap.js", "/node_modules/.vite/deps/lenis.js"]) {
+			pass(refusesDevRequest(url) === false, `dev: the guard does not refuse Vite's ${url}`);
+		}
+		pass(refusesDevRequest("/.review/content.json") === true, "dev: the guard still refuses /.review/content.json as a rule");
+		pass(refusesDevRequest("/node_modules/astro/package.json") === true, "dev: the guard still refuses /node_modules/astro/package.json as a rule");
 	}
 } finally {
 	const end = await stopDev();

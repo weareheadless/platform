@@ -202,6 +202,38 @@ export const byCodePoint = (a: string, b: string): number => {
 };
 
 /**
+ * One number, as Python's `json.dumps` prints it.
+ *
+ * A JSON number with no `.` and no `e` is an **int** to Python and prints as its digits; every
+ * other number is a **float** and prints with `repr`. JavaScript has one number kind, so the wire
+ * text the two sides agree on is what decides: `String` already prints every integral value below
+ * 1e21 as its digits, which Python reads back as that int and prints unchanged, so those are
+ * emitted as they are. Every other value is printed by JavaScript with a `.` or an `e` — a float to
+ * Python — and this reproduces the float `repr` instead: the shortest digits that round-trip
+ * (`toExponential` with no argument), scientific when the decimal exponent is below -4 or at least
+ * 16, fixed otherwise, an integral float keeping its `.0`, and at least two exponent digits.
+ *
+ * `1e-7` is the difference that matters: JavaScript prints `1e-7`, Python prints `1e-07`, and the
+ * runtime refuses the digest over the first because it does not describe the bytes it stores.
+ */
+function pythonNumber(value: number): string {
+  if (Number.isInteger(value) && Math.abs(value) < 1e21) return String(value);
+  const [mantissa = "", exponent = "0"] = value.toExponential().split("e");
+  const digits = mantissa.replace("-", "").replace(".", "");
+  const exp = Number(exponent);
+  const sign = value < 0 ? "-" : "";
+  // The value is 0.<digits> × 10^point; Python calls this `decpt` and switches form around it.
+  const point = exp + 1;
+  if (point > -4 && point <= 16) {
+    if (point <= 0) return `${sign}0.${"0".repeat(-point)}${digits}`;
+    if (point >= digits.length) return `${sign}${digits}${"0".repeat(point - digits.length)}.0`;
+    return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
+  }
+  const head = digits.length > 1 ? `${digits.charAt(0)}.${digits.slice(1)}` : digits;
+  return `${sign}${head}e${exp < 0 ? "-" : "+"}${String(Math.abs(exp)).padStart(2, "0")}`;
+}
+
+/**
  * The one canonical encoding of the body, byte for byte what the workspace runtime re-encodes
  * before it verifies the digest (`revisions.review_json`):
  *
@@ -209,15 +241,16 @@ export const byCodePoint = (a: string, b: string): number => {
  *
  * So: object keys sorted by code point at every level (inside arrays of objects too), no
  * whitespace between tokens, strings escaped only where JSON requires and non-ASCII left as raw
- * UTF-8, absent fields not emitted at all. A digest over any other encoding is a review the
- * runtime refuses, so this is the only encoder the digest may use.
+ * UTF-8, numbers as Python prints them (`pythonNumber`), absent fields not emitted at all. A
+ * digest over any other encoding is a review the runtime refuses, so this is the only encoder the
+ * digest may use.
  */
 export function canonicalJson(value: unknown): string {
   if (value === null) return "null";
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw new Error("Review content cannot carry a non-finite number.");
-    return JSON.stringify(value);
+    return pythonNumber(value);
   }
   if (typeof value === "boolean") return value ? "true" : "false";
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;

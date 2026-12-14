@@ -117,6 +117,13 @@ function fixtureSource(snapshot: unknown): string {
  * (dependency source and manifests, which never belong to a rendered page) and a Windows-style
  * path (`\` separators, a drive letter), which no route serves and some clients send.
  *
+ * One `node_modules` path is not refused: Vite's pre-bundled dependency output,
+ * `/node_modules/.vite/deps/…`. The browser is *meant* to fetch it — `src/designs/_shared/
+ * motion-kit.ts` imports `gsap` and `lenis` and Vite rewrites those imports to those URLs — and it
+ * is generated code, not the snapshot's own files. Refusing it took the animation off a review of a
+ * design that uses motion (measured). The allowance is exactly that prefix: `node_modules` anywhere
+ * else, a `.vite` path outside `deps`, and the `deps` directory itself are all still refused.
+ *
  * It lives in this file rather than beside it because `astro.config.mjs` imports this one, and a
  * second local module in the config's own graph makes Astro load the config through Vite's module
  * runner — which is closed by the time `astro:build:done` runs, so the content-contract hook's
@@ -143,6 +150,27 @@ function forms(path: string): string[] | null {
 	return seen;
 }
 
+/**
+ * A path's segments, with Vite's pre-bundled dependency output taken out: the one dot-led
+ * `node_modules` path the browser is meant to fetch, and the reason this rule cannot simply refuse
+ * every dot-led segment. A `node_modules` segment must be followed by `.vite`, then `deps`, then a
+ * file for that to apply; anything else keeps its segments and is refused below.
+ */
+function segmentsOutsideViteDeps(form: string): string[] {
+	const segments = form.split("/");
+	const kept: string[] = [];
+	for (let index = 0; index < segments.length; index += 1) {
+		const bundled =
+			segments[index] === "node_modules" && segments[index + 1] === ".vite" && segments[index + 2] === "deps" && (segments[index + 3] ?? "") !== "";
+		if (bundled) {
+			index += 2;
+			continue;
+		}
+		kept.push(segments[index]!);
+	}
+	return kept;
+}
+
 /** Whether a request URL names a path the development server must refuse (404, no body). */
 export function refusesDevRequest(rawUrl: string | undefined | null): boolean {
 	if (!rawUrl) return false;
@@ -155,7 +183,7 @@ export function refusesDevRequest(rawUrl: string | undefined | null): boolean {
 		if (form.includes("\\")) return true;
 		// `C:/srv/site/.env` is a filesystem path, not a route.
 		if (/^\/?[A-Za-z]:(\/|\\|$)/.test(form)) return true;
-		return form.split("/").some((segment) => segment.startsWith(".") || segment === "node_modules");
+		return segmentsOutsideViteDeps(form).some((segment) => segment.startsWith(".") || segment === "node_modules");
 	});
 }
 
@@ -251,11 +279,13 @@ export default function devContent(contract: string): AstroIntegration {
 								   words, one HTTP request away from any client that can reach this port,
 								   because Vite serves a file under its root by URL when asked for one.
 								   Nothing on a page is ever a dot-led segment, a `node_modules` segment or
-								   a Windows path, so this refuses those before Vite's own static and file
-								   serving can answer, with 404 and no body — not a directory listing, not a
-								   file, and not a sentence that confirms the path exists. `enforce: "pre"`
-								   keeps this ahead of the server's own middlewares, which are installed
-								   after every configureServer hook returns. */
+								   a Windows path — except Vite's pre-bundled dependency output, which is
+								   generated code the browser must be able to fetch — so this refuses
+								   those before Vite's own static and file serving can answer, with 404
+								   and no body — not a directory listing, not a file, and not a sentence
+								   that confirms the path exists. `enforce: "pre"` keeps this ahead of the
+								   server's own middlewares, which are installed after every
+								   configureServer hook returns. */
 								name: "wh-dev-content:deny-files",
 								enforce: "pre",
 								configureServer(server) {
