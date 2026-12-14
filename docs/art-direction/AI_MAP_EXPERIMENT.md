@@ -136,15 +136,33 @@ the coast model look). Four raw 1024² sheets cost four of the ten approved
 image calls (wall plaster, concrete roof, canopy foliage, limestone sand).
 The deterministic offline builder (`front/scripts/atlas-materials/build_kit.py`)
 turns them into four seamless 512² WebP sheets in a content-addressed kit
-`front/public/atlas-materials/b1343acf10de/` (247.7 KiB total; only wall, roof
-and canopy are requested by the prototype).
+`front/public/atlas-materials/ddd62d6449a6/` (246.0 KiB total; wall, roof and
+canopy requested by the prototype, v2 since 2026-12-14).
+
+v1 (`b1343acf10de`) kept the raw sheets' low contrast and moved the day frame
+by only 2.72/255 mean; the owner rejected it as invisible. v2 rebuilds the wall
+and roof detail from the same raw sheets with a deterministic tileable
+weathering field under the same 256 KiB budget (no new generation or spend),
+and adds the C cinematic day calibration (`clock.mjs` `CINEMATIC_DAY`: warm
+tint, lower exposure, deeper contrast, richer sea/canopy, stronger shadows,
+roof value scale) behind the same flag; night stays on the shipped R9 palette.
+The flag also adds a textured tree-class ground layer from the separate
+`canopy-mat.pmtiles` archive (AI foliage sheet masked to WorldCover tree cover,
+`9a6eb0770083`, 10.7 MB; not part of the kit).
 
 At runtime the flag adds two translucent `fill-extrusion-pattern` overlays on
-the existing walls and roof caps and textures the existing pitched-roof mesh
-and canopy shaders with world-/crown-anchored UVs. Palettes, the day/night
-clock, layer order and geometry are unchanged; the flag off issues zero
-material requests and compiles the original shaders. Evidence, paired frames
-and measurements: [materials/prototype](../evidence/ai-map/materials/prototype/README.md).
+the existing walls and roof caps, textures the existing pitched-roof mesh and
+canopy shaders with world-/crown-anchored UVs, and adds the canopy material
+raster layer. Geometry, layer order and the live day/night clock are unchanged;
+the flag off issues zero material/canopy-mat requests and compiles the original
+shaders. Evidence, paired frames and measurements:
+[materials/prototype](../evidence/ai-map/materials/prototype/README.md).
+
+Measured v2 (close pose, day): off→on mean PNG diff 26.52/255; full-frame
+luminance 113.7→90.3 (C 92.5), std 45.0→50.7 (C 49.0), buildings mean RGB
+`(119.7, 101.3, 74.3)` vs C `(118.2, 101.0, 72.0)`; night mean luminance
+unchanged at 41.9. Off requests none; on transfers 434,706 B on dev (kit +
+canopy-mat ranges).
 
 Next gate: owner visual verdict on the paired day/night frames, then motion,
 phone and cost checks (section 5) before any default-on or wider material set.

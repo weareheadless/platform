@@ -1,71 +1,116 @@
-# AI material kit — runtime prototype (`?materials=on`)
+# AI material kit — runtime prototype (`?materials=on`, v2)
 
 Default-off, reversible A/B prototype on the coast model look. Off = the shipped
-map runs its original shaders and layer list, with no `/atlas-materials/`
-request. On = three material sheets from the kit
-(`front/public/atlas-materials/b1343acf10de/`, hash `b1343acf10de`) are applied
-to the existing geometry; no palette, day/night clock or new geometry changes.
+map runs its original shaders, layer list and clock with no `/atlas-materials/`
+or `canopy-mat` request. On = the v2 material kit
+(`front/public/atlas-materials/ddd62d6449a6/`, hash `ddd62d6449a6`) is applied to
+the existing geometry, the textured canopy ground archive is added, and the C
+cinematic daylight calibration (`clock.mjs` `CINEMATIC_DAY`) is blended in by
+sun elevation. Night keeps the approved R9 palette.
 
-## What the flag does
+v1 evidence (the rejected first pass, kit `b1343acf10de`) stays in this
+directory: `day-off.png`, `day-on.png`, `night-off.png`, `night-on.png`,
+`run.json`. v2 evidence is in `v2/`.
+
+## What the flag does (v2)
 
 - **Walls**: `fill-extrusion-pattern` overlay `atlas-mat-walls` above
-  `buildings-wall`, using `wall-detail.webp` (black/white RGB, alpha perturbs
-  the already-coloured wall). 94% opacity, `pixelRatio: 4`.
+  `buildings-wall`, using the v2 `wall-detail.webp` (black/white RGB, alpha is
+  the signed perturbation; v2 adds a deterministic tileable weathering field).
+  Opacity is clock-graded: `1.0 - 0.7 * night` (1.0 day, 0.3 night), so the
+  night town stays dark.
 - **Roof caps**: `fill-extrusion-pattern` overlay `atlas-mat-roofs` below
-  `roof-rim` (above `buildings`), using `roof-detail.webp`, same settings.
+  `roof-rim` (above `buildings`), using v2 `roof-detail.webp`, same opacity
+  rule.
 - **Pitched roofs**: `roofmesh-layer.mjs` samples `roof-detail.webp` with
-  world-anchored UVs (7 m repeat, gables use horizontal distance + height),
-  multiplying the roof ramp before lighting at `strength: 1.4`. No extra draw.
-- **Canopy**: `trees-layer.mjs` samples `canopy-foliage.webp` on crown-local,
-  sway-independent UVs (6 m repeat), normalised by the sheet mean RGB
-  `[105.23, 162.1, 29.42]`, `strength: 0.7`. Trunks and the contact quad keep
-  the flat palette. No extra draw.
-- **Fail-soft**: a failed image fetch/decode warns once and leaves the flat
-  look; the map stays usable.
-
-Alpha note: the generated wall/roof detail is smooth, so the kit's alpha
-envelope (wall max 0.118, roof max 0.212) is rescaled once in the browser to
-the target 0.35 / 0.30 before `addImage` (×2.975 / ×1.417, RGB remains pure
-black/white). The roof sheet is fetched twice (pattern image + roof shader
-texture); all three sheets total 207,910 bytes in the manifest, 260,936 bytes
-transferred on the dev server (4 GETs, no cache there).
-
-`ground-sand.webp` is in the kit for a later ground round and is not requested
-by this prototype.
+  world-anchored UVs (18 m repeat, gables use horizontal distance + height),
+  multiplying the roof ramp before lighting at `strength: 1.1`. A roof-only
+  neutral value scale (`u_roofScale`, 0.93 day → 1.0 night) darkens roof planes
+  without changing hue or walls. No extra draw.
+- **Canopy crowns**: `trees-layer.mjs` samples v2 `canopy-foliage.webp` on
+  crown-local sway-independent UVs (12 m repeat), normalised by sheet mean RGB
+  `[105.18, 162.06, 29.77]`, `strength: 0.9`, widened detail clamp. Trunks and
+  the contact quad keep the flat palette. No extra draw.
+- **Canopy ground material**: a content-addressed raster PMTiles source
+  `canopy-mat` (`/atlas-map/9a6eb0770083/canopy-mat.pmtiles`, 10.69 MB, 715
+  tiles z13/z14; builder `tools/canopy-material/`) painted under the 3D crowns
+  and graded by the clock: day opacity 0.94, brightness max 1.0, contrast 0.10,
+  saturation −0.12; night fades to opacity 0.36, brightness max 0.34,
+  contrast 0.18, saturation −0.53. One extra raster layer (+1 layer when on).
+- **C cinematic daylight**: `clockPalette(..., { cinematic: MATERIALS })`
+  blends `CINEMATIC_DAY` in by sun elevation (`clamp((elev−4)/16)` smoothstep);
+  night untouched. It sets warm sky/haze, paler tan walls, deeper shadows
+  (alpha 0.34, AO 0.58), stronger sun light (0.36), deeper teal sea with
+  stronger glitter (sparkle 1.45), landcover/canopy grading, and the miniature
+  grade: tint `[1.045, 0.965, 0.845]`, exposure 1.0, contrast 1.32 around the
+  0.34 pivot, saturation 0.62, vignette 0.36.
+- **Fail-soft**: a failed image fetch/decode or texture compile warns once and
+  leaves the flat look; a 404 of `canopy-mat` costs only that raster.
 
 ## Measured, pose 01 close day / 03 night (Tulum, Aldea Zama)
 
 Pose: centre `-87.4619, 20.1986`, z16.3, pitch 70, bearing 100.68; viewport
-1440×900, `.ca-map` 1440×833, headed Chromium/SwiftShader, `miniature=on&reveal=off`.
-Full console clean (only the pre-existing `/favicon.ico` 404 on day-off), no
-`webglcontextlost`.
+1440×900, `.ca-map` 1440×833, headed Chromium/SwiftShader under Xvfb,
+`miniature=on&reveal=off`, date `2026-12-12`.
 
-| Run | mat requests | map layers | GL draws/render | roofmesh draws | trees draws | errors |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| day-off | 0 | 78 | 547 | 55 | 1 | 0 |
-| day-on | 4 (3 unique) | 80 | 595 | 55 | 1 | 0 |
-| night-off | 0 | 78 | 587 | — | — | 0 |
-| night-on | 4 (3 unique) | 80 | 635 | — | — | 0 |
+Full console clean apart from the pre-existing `/favicon.ico` 404 on every run
+(1 error each); no `webglcontextlost`; no HTTP ≥400 besides the favicon.
 
-Mean absolute PNG diff off→on: day 2.72/255, night 0.77/255. Night mean
-luminance 41.23 → 41.26 (R9 night preserved). Inspected at 1:1: plaster mottling
-on walls, concrete grain on flat and pitched roofs, foliage variation in the
-canopy; no black boxes, no hue shift, palettes read the same; day and night
-both intact.
+| Run | mat/canopy requests | map layers | GL draws/render | renders/s |
+| --- | --- | ---: | ---: | ---: |
+| day-off | 0 | 78 | 546 | 0.56 |
+| day-on | 13 (4 unique URLs: wall, roof ×2, canopy, canopy-mat ×9 ranges) | 81 (+3) | 602 | 0.56 |
+| night-off | 0 | 78 | 587 | 0.56 |
+| night-on | 13 (same 4 unique URLs) | 81 (+3) | 642 | 0.56 |
+
+Added layers when on: `atlas-canopy-mat` (raster ground layer),
+`atlas-mat-walls`, `atlas-mat-roofs`. Off requests zero `/atlas-materials/`
+or `canopy-mat` bytes and leaves `materials` diagnostics inactive.
+
+Transferred on the dev server (no cache): kit sheets 298,986 B (wall 61,916;
+roof 143,004 = 2 GETs; canopy 94,066) + `canopy-mat` range requests 135,720 B
+over 9 requests = 434,706 B per on run; the kit's full kit bytes are 251,936 B
+(ground sheet unused). `canopy-mat.pmtiles` itself is 10,694,373 B in R2 /
+the asset mirror.
+
+Day grade vs the C reference (same masks, full-frame stats in
+`v2/run.json`/`compare`):
+
+| Region | C lum / std / sat | off lum / std / sat | on lum / std / sat |
+| --- | --- | --- | --- |
+| full frame | 92.5 / 49.0 / .40 | 113.7 / 45.0 / .36 | 90.3 / 50.7 / .46 |
+| buildings | 102.6 / 48.6 / .40 | 130.2 / 43.4 / .34 | 103.3 / 42.4 / .41 |
+| ground | 89.8 / 47.3 / .40 | 110.0 / 41.4 / .37 | 85.5 / 44.3 / .47 |
+| sea | 125.4 / 38.1 / .42 | 151.2 / 18.0 / .46 | 121.5 / 31.2 / .39 |
+
+Mean absolute PNG difference day off→on: **26.52/255** (p95 49.3, 95.5% of
+pixels differ by >5), versus v1's 2.72/255. Day-on building mean RGB
+`(119.7, 101.3, 74.3)` vs C `(118.2, 101.0, 72.0)`; sea `(88.9, 129.4, 139.4)`
+vs C `(92.0, 133.8, 141.1)`; full frame `(91.1, 92.3, 68.0)` vs C
+`(94.5, 93.9, 72.9)`. Two off captures differ by ~3.2/255 because the ambient
+sea/canopy clock is live; the art delta is an order of magnitude above that
+noise floor.
+
+Night: `night-off` vs `night-on` mean absolute diff 1.41/255; mean luminance
+41.9 → 41.9 (R9 night preserved). On-night layers are faded/desaturated by the
+clock: canopy-mat opacity 0.36 / brightness max 0.34 / saturation −0.53,
+pattern overlays opacity 0.30, roofScale 1.0.
 
 ## Files
 
-- `day-off.png`, `day-on.png`, `night-off.png`, `night-on.png` — full frames.
-- `*-crop.png`, `*-crop2x.png` — 1:1 / 2× crops for grain scale.
-- `review-day-full.jpg`, `review-night-full.jpg` — paired control/candidate.
-- `review-day-crop.jpg`, `review-night-crop.jpg` — paired 1:1 crops.
-- `run.json` — camera, URLs, console, layer list, requests, bytes, material
+- `v2/day-off.png`, `v2/day-on.png`, `v2/night-off.png`, `v2/night-on.png` —
+  full frames (1440×833 `.ca-map`).
+- `v2/review-*.jpg` — paired C / off / on panels.
+- `v2/run.json` — camera, URLs, console, layer list, requests, bytes, material
   diagnostics, file hashes.
+- `kit-v2-preview.jpg`, `kit-v2-tile-preview.jpg` — tiled kit sheets.
+- v1 frames and `run.json` as above.
 
 ## Re-run
 
-Dev server on `:4348` (see `docs/evidence/atlas-reveal/README.md`), then a
-headed Playwright capture of
+Dev server on `:4348` (see `docs/evidence/atlas-reveal/README.md`) with
+`WH_DEV_ASSETS` pointing at the map asset mirror containing
+`9a6eb0770083/canopy-mat.pmtiles`, then a headed Playwright capture of
 `/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12&miniature=on&reveal=off&materials=on`
 (and `materials=off`, plus `t=21:00` for night). Runtime diagnostics are on
 `window.__atlasMap.materials`.

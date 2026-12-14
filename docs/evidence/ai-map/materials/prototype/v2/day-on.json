@@ -1,0 +1,937 @@
+{
+  "url": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12&miniature=on&reveal=off&materials=on",
+  "file": "/home/admin/hp-atlas-living-light/docs/evidence/ai-map/materials/prototype/v2/day-on.png",
+  "sha256": "8efedaa015fe9cb60dcc341fe08c8d7fcc6e03b1bc527f56a7e1c26f0568b2ed",
+  "time": "12:30",
+  "materials": "on",
+  "camera": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 16.3,
+    "pitch": 70,
+    "bearing": 100.68
+  },
+  "consoleErrors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:4348/favicon.ico"
+  ],
+  "consoleWarnings": [
+    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x3b340010c200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "badResponses": [],
+  "matRequests": [
+    {
+      "url": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "type": "fetch"
+    }
+  ],
+  "matResponses": [
+    {
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "status": 200,
+      "bytes": 71502,
+      "contentLength": "71502"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+      "status": 200,
+      "bytes": 61916,
+      "contentLength": "61916"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+      "status": 200,
+      "bytes": 94066,
+      "contentLength": "94066"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "status": 200,
+      "bytes": 71502,
+      "contentLength": "71502"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 16384,
+      "contentLength": "16384"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 28176,
+      "contentLength": "28176"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 25906,
+      "contentLength": "25906"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 20278,
+      "contentLength": "20278"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 27094,
+      "contentLength": "27094"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 13190,
+      "contentLength": "13190"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 1668,
+      "contentLength": "1668"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 1318,
+      "contentLength": "1318"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "bytes": 1706,
+      "contentLength": "1706"
+    }
+  ],
+  "renders": 100,
+  "glDrawsPerRender": 602,
+  "glDrawsPerSecond": 334.4,
+  "rendersPerSecond": 0.56,
+  "info": {
+    "camera": {
+      "center": [
+        -87.4619,
+        20.1986
+      ],
+      "zoom": 16.3,
+      "pitch": 70,
+      "bearing": 100.68
+    },
+    "look": "model",
+    "layersAtReady": [
+      "bg",
+      "earth",
+      "landcover-coarse",
+      "landcover",
+      "vegetation-dark",
+      "vegetation-mid",
+      "vegetation-park",
+      "landuse-pitch",
+      "landuse-playground",
+      "landuse-cemetery",
+      "landuse-rock",
+      "landuse-pier",
+      "canopy-grain",
+      "atlas-canopy-mat",
+      "beach",
+      "urban",
+      "baked-light",
+      "water",
+      "shallow",
+      "sand-band",
+      "surf",
+      "coast",
+      "road-casing-service",
+      "road-casing-minor",
+      "road-casing-major",
+      "roads-service",
+      "roads-minor",
+      "roads-major",
+      "road-lamps",
+      "road-glow",
+      "road-walk-edge",
+      "road-walk",
+      "road-casing-path",
+      "roads-path",
+      "roads-cycleway",
+      "roads-track",
+      "road-casing-service--merged",
+      "road-casing-minor--merged",
+      "road-casing-major--merged",
+      "roads-service--merged",
+      "roads-minor--merged",
+      "roads-major--merged",
+      "road-lamps--merged",
+      "road-glow--merged",
+      "road-walk-edge--merged",
+      "road-walk--merged",
+      "road-casing-path--merged",
+      "roads-path--merged",
+      "roads-cycleway--merged",
+      "roads-track--merged",
+      "road-names--merged",
+      "street-trees-shadow",
+      "street-trees",
+      "buildings-flat",
+      "buildings-edge",
+      "buildings-ao",
+      "buildings-wall",
+      "buildings-bevel",
+      "buildings",
+      "roof-rim",
+      "roof-step",
+      "roof-ridge",
+      "roof-gear",
+      "roof-openings",
+      "road-names",
+      "places",
+      "hood-name",
+      "listing-cluster",
+      "listing-cluster-count",
+      "listing-ripple",
+      "listing-halo",
+      "listing-dot",
+      "listing-grow",
+      "pois",
+      "poi-label",
+      "poi-selected-label",
+      "poi-selected",
+      "listing-price",
+      "listing-name",
+      "atlas-mat-roofs",
+      "atlas-mat-walls"
+    ],
+    "mapLayers": [
+      "bg",
+      "earth",
+      "landcover-coarse",
+      "landcover",
+      "vegetation-dark",
+      "vegetation-mid",
+      "vegetation-park",
+      "landuse-pitch",
+      "landuse-playground",
+      "landuse-cemetery",
+      "landuse-rock",
+      "landuse-pier",
+      "canopy-grain",
+      "atlas-canopy-mat",
+      "beach",
+      "urban",
+      "baked-light",
+      "water",
+      "shallow",
+      "sand-band",
+      "surf",
+      "coast",
+      "road-casing-service",
+      "road-casing-minor",
+      "road-casing-major",
+      "roads-service",
+      "roads-minor",
+      "roads-major",
+      "road-lamps",
+      "road-glow",
+      "road-walk-edge",
+      "road-walk",
+      "road-casing-path",
+      "roads-path",
+      "roads-cycleway",
+      "roads-track",
+      "road-casing-service--merged",
+      "road-casing-minor--merged",
+      "road-casing-major--merged",
+      "roads-service--merged",
+      "roads-minor--merged",
+      "roads-major--merged",
+      "road-lamps--merged",
+      "road-glow--merged",
+      "road-walk-edge--merged",
+      "road-walk--merged",
+      "road-casing-path--merged",
+      "roads-path--merged",
+      "roads-cycleway--merged",
+      "roads-track--merged",
+      "road-names--merged",
+      "street-trees-shadow",
+      "street-trees",
+      "buildings-flat",
+      "buildings-edge",
+      "buildings-ao",
+      "buildings-wall",
+      "atlas-mat-walls",
+      "buildings-bevel",
+      "buildings",
+      "atlas-mat-roofs",
+      "roof-rim",
+      "roof-step",
+      "roof-ridge",
+      "roof-gear",
+      "roof-openings",
+      "road-names",
+      "places",
+      "hood-name",
+      "listing-cluster",
+      "listing-cluster-count",
+      "listing-ripple",
+      "listing-halo",
+      "listing-dot",
+      "listing-grow",
+      "pois",
+      "poi-label",
+      "poi-selected-label",
+      "poi-selected",
+      "listing-price",
+      "listing-name"
+    ],
+    "renders": 100,
+    "patterns": true,
+    "roofmeshStats": {
+      "visible": 55,
+      "drawn": 55,
+      "triangles": 75237,
+      "draws": 55,
+      "fetched": 64,
+      "bytes": 622118,
+      "failures": 0
+    },
+    "roofmeshMaterial": {
+      "requested": true,
+      "active": true,
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "strength": 1.1,
+      "bytes": 71502,
+      "error": null
+    },
+    "treesStats": {
+      "visible": 6,
+      "tiles": 6,
+      "instances": 33331,
+      "triangles": 1799874,
+      "draws": 1,
+      "fetched": 12,
+      "pending": 0,
+      "bytes": 799720,
+      "indexBytes": 49316,
+      "requestedBytes": 617288,
+      "failures": 0,
+      "zoom": 16.3,
+      "perTile": 40000,
+      "candidates": 33331,
+      "culled": 0,
+      "ready": true,
+      "failed": false
+    },
+    "treesMaterial": {
+      "requested": true,
+      "active": true,
+      "url": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+      "strength": 0.9,
+      "meanRGB": [
+        105.18,
+        162.06,
+        29.77
+      ],
+      "bytes": 94066,
+      "error": null
+    },
+    "materials": {
+      "on": true,
+      "images": [
+        "atlas-mat-roof",
+        "atlas-mat-wall"
+      ],
+      "layers": [
+        "atlas-mat-roofs",
+        "atlas-mat-walls"
+      ],
+      "urls": {
+        "wall": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+        "roof": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+        "canopy": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp"
+      },
+      "bytes": {
+        "wall": 61916,
+        "roof": 71502,
+        "canopy": 94066
+      },
+      "pixelRatio": 4,
+      "patternAlphaScale": {
+        "wall": 1,
+        "roof": 1
+      },
+      "requested": {
+        "wall": true,
+        "roof": true,
+        "canopy": true
+      },
+      "errors": [],
+      "roofmesh": {
+        "requested": true,
+        "active": true,
+        "strength": 1.1,
+        "bytes": 71502,
+        "error": null
+      },
+      "trees": {
+        "requested": true,
+        "active": true,
+        "strength": 0.9,
+        "bytes": 94066,
+        "error": null
+      }
+    },
+    "mapImages": {
+      "atlas-mat-wall": true,
+      "atlas-mat-roof": true
+    },
+    "canopyMat": {
+      "opacity": 0.94,
+      "brightnessMax": 1,
+      "contrast": 0.1,
+      "saturation": -0.12
+    },
+    "patternLayers": {
+      "atlas-mat-walls": {
+        "type": "fill-extrusion",
+        "orderIndex": 57,
+        "pattern": "atlas-mat-wall",
+        "opacity": 1,
+        "height": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13.4,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                0
+              ],
+              0.5
+            ]
+          ],
+          13.6,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                0.3
+              ],
+              0.5
+            ]
+          ],
+          13.8,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                0.95
+              ],
+              0.5
+            ]
+          ],
+          14,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                2.6
+              ],
+              0.5
+            ]
+          ],
+          15.5,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                1.9
+              ],
+              0.5
+            ]
+          ],
+          16.6,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                1.3
+              ],
+              0.5
+            ]
+          ],
+          17.4,
+          [
+            "max",
+            0,
+            [
+              "-",
+              [
+                "*",
+                [
+                  "max",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "height"
+                    ],
+                    6
+                  ],
+                  3
+                ],
+                1
+              ],
+              0.5
+            ]
+          ]
+        ],
+        "base": null,
+        "verticalGradient": true,
+        "color": null
+      },
+      "atlas-mat-roofs": {
+        "type": "fill-extrusion",
+        "orderIndex": 60,
+        "pattern": "atlas-mat-roof",
+        "opacity": 1,
+        "height": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13.4,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              0
+            ],
+            0.25
+          ],
+          13.6,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              0.3
+            ],
+            0.25
+          ],
+          13.8,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              0.95
+            ],
+            0.25
+          ],
+          14,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              2.6
+            ],
+            0.25
+          ],
+          15.5,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              1.9
+            ],
+            0.25
+          ],
+          16.6,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              1.3
+            ],
+            0.25
+          ],
+          17.4,
+          [
+            "+",
+            [
+              "*",
+              [
+                "max",
+                [
+                  "coalesce",
+                  [
+                    "get",
+                    "height"
+                  ],
+                  6
+                ],
+                3
+              ],
+              1
+            ],
+            0.25
+          ]
+        ],
+        "base": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13.4,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            0
+          ],
+          13.6,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            0.3
+          ],
+          13.8,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            0.95
+          ],
+          14,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            2.6
+          ],
+          15.5,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            1.9
+          ],
+          16.6,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            1.3
+          ],
+          17.4,
+          [
+            "*",
+            [
+              "max",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "height"
+                ],
+                6
+              ],
+              3
+            ],
+            1
+          ]
+        ],
+        "verticalGradient": true,
+        "color": null
+      }
+    },
+    "webglLost": 0
+  }
+}

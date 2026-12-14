@@ -62,6 +62,9 @@ uniform vec3 u_tint;
 uniform vec3 u_lift;
 uniform float u_vignette;
 uniform float u_intro;      // 0..1 fade-in after a flight; the grade and lens arrive together
+uniform float u_exposure;   // R10 material prototype grade; 1 = identity
+uniform float u_contrast;
+uniform float u_saturation;
 uniform float u_aspect;
 uniform vec4 u_water;       // b-r lo/hi, g-r lo/hi: the sea pass's own water key
 uniform float u_waterInvert; // 1: the slate sea (greener is not water)
@@ -121,6 +124,15 @@ void main() {
   float wet = smoothstep(u_water.x, u_water.y, blueness) * greenTest;
   wet = smoothstep(0.25, 0.75, wet);
   vec3 lit = gain(wet) * (col + u_lift * u_intro * (1.0 - wet));
+  // R10 cinematic grade (identity by default: exposure/contrast/saturation = 1):
+  // enrich/desaturate around luma, deepen contrast around the calibrated 0.34 pivot,
+  // then expose. Applied before the reveal veil so the unveiled frame keeps its relief.
+  if (u_contrast != 1.0 || u_saturation != 1.0 || u_exposure != 1.0) {
+    float l0 = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+    lit = mix(vec3(l0), lit, u_saturation);
+    lit = (lit - 0.34) * u_contrast + 0.34;
+    lit = max(lit, 0.0) * u_exposure;
+  }
   // The listing reveal quiets the town, not the home: L* of the graded frame is mixed back in
   // everywhere outside a soft disc around the revealed building. Nothing outside the canvas is
   // touched (this is the map's own composite), the hero area keeps its colour, and the cost is
@@ -153,6 +165,7 @@ export function lensForPitch(pitch) {
 
 const IDENTITY = {
 	tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0,
+	exposure: 1, contrast: 1, saturation: 1,
 	lens: 1, band: 0.28, rampUp: 0.30, rampDown: 0.20, spread: 1.15, disc: 4.0,
 };
 
@@ -212,6 +225,9 @@ export function createMiniatureLayer(options) {
 		gl.uniform3f(L.u_tint, g.tint[0], g.tint[1], g.tint[2]);
 		gl.uniform3f(L.u_lift, g.lift[0], g.lift[1], g.lift[2]);
 		gl.uniform1f(L.u_vignette, g.vignette);
+		gl.uniform1f(L.u_exposure, g.exposure ?? 1);
+		gl.uniform1f(L.u_contrast, g.contrast ?? 1);
+		gl.uniform1f(L.u_saturation, g.saturation ?? 1);
 		gl.uniform1f(L.u_intro, state.intro);
 		gl.uniform1f(L.u_aspect, width / Math.max(1, height));
 		const w = g.water || state.water;
@@ -232,7 +248,7 @@ export function createMiniatureLayer(options) {
 			gl.linkProgram(prog);
 			if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
 			state.program = prog;
-			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_aspect", "u_water", "u_waterInvert", "u_spot", "u_veil"];
+			const names = ["u_src", "u_blur", "u_mode", "u_texel", "u_spread", "u_focus", "u_band", "u_rampUp", "u_rampDown", "u_strength", "u_px", "u_disc", "u_tint", "u_lift", "u_vignette", "u_intro", "u_exposure", "u_contrast", "u_saturation", "u_aspect", "u_water", "u_waterInvert", "u_spot", "u_veil"];
 			state.loc = { a_pos: gl.getAttribLocation(prog, "a_pos") };
 			for (const n of names) state.loc[n] = gl.getUniformLocation(prog, n);
 			state.quad = gl.createBuffer();
@@ -376,6 +392,10 @@ export function createMiniatureLayer(options) {
 				gl.colorMask(true, true, true, false);
 				gl.uniform1i(L.u_mode, 3);
 				setCommon(gl, g, width, height);
+				// The linear blend path can only carry exposure (fold it into the tint); the
+				// nonlinear contrast/saturation grade lives in the lens composite path.
+				const ex = g.exposure ?? 1;
+				if (ex !== 1) gl.uniform3f(L.u_tint, g.tint[0] * ex, g.tint[1] * ex, g.tint[2] * ex);
 				gl.drawArrays(gl.TRIANGLES, 0, 6);
 				gl.colorMask(true, true, true, true);
 				gl.blendColor(0, 0, 0, 0);

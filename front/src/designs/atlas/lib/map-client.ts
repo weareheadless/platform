@@ -296,6 +296,21 @@ function applyModelLook(map: any, clock: ClockPalette, shade: number, grain: any
 	set("canopy-grain", "raster-brightness-min", clock.canopy.min);
 	set("canopy-grain", "raster-brightness-max", clock.canopy.max);
 	set("canopy-grain", "raster-contrast", clock.canopy.contrast);
+	// R10 material prototype: the textured canopy layer exists only with ?materials=on. Day is
+	// the full foliage sheet; at night it is dimmed and desaturated so R9's dark town is kept.
+	if (map.getLayer("atlas-canopy-mat")) {
+		const nightF = clock.night;
+		set("atlas-canopy-mat", "raster-opacity", 0.94 - 0.58 * nightF);
+		set("atlas-canopy-mat", "raster-brightness-min", 0.02);
+		set("atlas-canopy-mat", "raster-brightness-max", 1.0 - 0.66 * nightF);
+		set("atlas-canopy-mat", "raster-contrast", 0.10 + 0.08 * nightF);
+		set("atlas-canopy-mat", "raster-saturation", -0.12 - 0.41 * nightF);
+	}
+	// The wall and roof pattern overlays follow the clock too: full in daylight, held back
+	// after dark so the warm window light stays the only bright thing in the night frame.
+	for (const id of ["atlas-mat-walls", "atlas-mat-roofs"]) {
+		if (map.getLayer(id)) set(id, "fill-extrusion-opacity", 1.0 - 0.7 * clock.night);
+	}
 	for (const id of ["landuse-pitch", "landuse-playground", "landuse-cemetery", "landuse-rock"]) {
 		set(id, "fill-color", clock.vegetation.park);
 		set(id, "fill-opacity", 0.35);
@@ -555,6 +570,14 @@ const BAKED_LIGHT = {
  * it. Zero alpha on every other class means grass, sand, road, roof and sea can never receive
  * it; it is not a hand-painted wash over the jungle.
  */
+// R10 material prototype (`?materials=on`): a textured canopy material generated from the AI
+// foliage sheet and masked to ESA WorldCover tree cover, as its own content-addressed raster
+// (not a member of the map asset set). Only named in the style when the prototype is on.
+const CANOPY_MAT = {
+	url: "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+	attribution: "AI-generated tileable canopy material applied to ESA WorldCover 2021 v200 tree class (CC BY 4.0)",
+};
+
 const CANOPY_GRAIN = {
 	url: "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
 	attribution: "Canopy texture derived from ESA WorldCover 2021 v200 tree cover (CC BY 4.0)",
@@ -817,7 +840,7 @@ const roofCapHeight = [
 	...RISE.flatMap(([at, factor]) => [at, ["+", ["*", ["max", ["coalesce", ["get", "height"], 6], 3], factor], 0.25]]),
 ];
 
-function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) {
+function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false, materials = false) {
 	const mono = ["costa-mono"];
 	const coast = payload.variant === "coast";
 	// R4's road width is the workspace's, not the reading pages': their stills are a shipped
@@ -910,6 +933,19 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							maxzoom: 14,
 							attribution: CANOPY_GRAIN.attribution,
 						},
+						// R10 material prototype only: textured foliage over the tree class.
+						...(materials
+							? {
+									"canopy-mat": {
+										type: "raster",
+										url: `pmtiles://${CANOPY_MAT.url}`,
+										tileSize: 256,
+										minzoom: 13,
+										maxzoom: 14,
+										attribution: CANOPY_MAT.attribution,
+									},
+								}
+							: {}),
 						// The bake draws no footprint the style does not draw a roof for: its floor is
 						// z14, exactly where `heights` begins. Declared as its manifest entry is
 						// (`docs/research/baked-light.asset.json`), and excluded from the handover
@@ -1073,6 +1109,20 @@ function styleFor(payload: MapPayload, phone: boolean, firstLightShade = false) 
 							minzoom: 12.2,
 							paint: { "raster-opacity": CANOPY_GRAIN.opacity, "raster-fade-duration": 0, "raster-brightness-min": 0.03, "raster-brightness-max": 0.30, "raster-contrast": 0.24, "raster-saturation": -0.15 },
 						},
+						...(materials
+							? [
+									{
+										// R10 material prototype: textured foliage on the WorldCover tree class,
+										// above the canopy mottle and under the beach/roads/volumes. Its opacity and
+										// grading are set by the clock in applyModelLook (day full, night held back).
+										id: "atlas-canopy-mat",
+										type: "raster",
+										source: "canopy-mat",
+										minzoom: 12.2,
+										paint: { "raster-opacity": 0, "raster-fade-duration": 0, "raster-brightness-min": 0.02, "raster-brightness-max": 0.94, "raster-contrast": 0.10, "raster-saturation": 0.02 },
+									},
+								]
+							: []),
 					]
 				: []),
 			{ id: "beach", type: "fill", source: "basemap", "source-layer": "landuse", filter: ["in", ["get", "kind"], ["literal", ["beach", "sand"]]], paint: { "fill-color": coast ? COAST.beach : PALETTE.beach } },
@@ -2174,6 +2224,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// The AI material prototype's A/B door: `?materials=on` or `=1`, model look and coast only.
 	// Absent/empty/off/anything else is OFF, which runs the pre-material code path unchanged.
 	const MATERIALS = MODEL_LOOK && initial.variant === "coast" && parseMaterialsFlag(search);
+	// R10: `?materials=on` carries both the material sheets and the approved C cinematic daylight
+	// calibration (clockPalette `cinematic`); `?materials=off`/absent is the shipped map.
 	// Diagnostics for the capture harness. With MATERIALS off nothing writes to it beyond the
 	// manifest's own immutable metadata; no image is fetched and no layer or array grows.
 	const materialsDiag: Record<string, any> = {
@@ -2201,7 +2253,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const dayKey = dayParam === "landscape" ? "landscape" : dayParam === "model" ? "model" : "sunny";
 	const initialMoment = resolveMoment(window.location.search);
 	const initialCelestial = celestialLight(initialMoment.utc);
-	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: dayKey });
+	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: dayKey, cinematic: MATERIALS });
 	// The hour currently painted, for the one asynchronous consumer (the tree index landing)
 	// that has to set a zoom-graded grain opacity without waiting for the next clock tick.
 	let clockNow: ClockPalette = initialClock;
@@ -2342,18 +2394,19 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						"source-layer": "buildings",
 						minzoom: FLOOR,
 					};
+					const patOpacity = 1.0 - 0.7 * (clockNow?.night ?? 0);
 					const paint =
 						kind === "wall"
 							? {
 									"fill-extrusion-height": wallBodyHeight,
-									"fill-extrusion-opacity": 0.94,
+									"fill-extrusion-opacity": patOpacity,
 									"fill-extrusion-vertical-gradient": true,
 									"fill-extrusion-pattern": imageName,
 								}
 							: {
 									"fill-extrusion-base": volumeHeight,
 									"fill-extrusion-height": roofCapHeight,
-									"fill-extrusion-opacity": 0.94,
+									"fill-extrusion-opacity": patOpacity,
 									"fill-extrusion-vertical-gradient": true,
 									"fill-extrusion-pattern": imageName,
 								};
@@ -2375,7 +2428,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 
 	const map = new maplibregl.Map({
 		container: mount,
-		style: styleFor(payload, payload.variant === "coast" ? band : phone, firstLightShade),
+		style: styleFor(payload, payload.variant === "coast" ? band : phone, firstLightShade, MATERIALS),
 		attributionControl: false,
 		// Browsing is free: the reader can drag and rotate the one map themselves.
 		dragRotate: true,
@@ -2765,7 +2818,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			if (TREES_ENABLED && !map.getLayer("atlas-trees") && map.getLayer("buildings-flat")) {
 				try {
 					const treesMaterial = MATERIALS
-						? { url: MATERIAL_KIT.sheets.canopy.url, meanRGB: [...MATERIAL_KIT.sheets.canopy.meanRGB], strength: 0.7 }
+						? { url: MATERIAL_KIT.sheets.canopy.url, meanRGB: [...MATERIAL_KIT.sheets.canopy.meanRGB], strength: 0.9 }
 						: null;
 					if (treesMaterial) {
 						materialsDiag.requested.canopy = true;
@@ -2827,9 +2880,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			// The same immutable set that supplies the heights archive supplies its tiles.
 			if (!map.getLayer("roofmesh") && map.getLayer("buildings")) {
 				try {
-					// Strength 1.4 aligns the roof sheet's measured max delta (~0.21) with the
-					// contract's ~0.30 envelope; modest and neutral on average.
-					const roofMaterial = MATERIALS ? { url: MATERIAL_KIT.sheets.roof.url, strength: 1.4 } : null;
+					// v2 roof sheet strength: neutral roof grain at the prototype scale,
+					// balanced against the roof-only value scale from the clock.
+					const roofMaterial = MATERIALS ? { url: MATERIAL_KIT.sheets.roof.url, strength: 1.1 } : null;
 					if (roofMaterial) {
 						materialsDiag.requested.roof = true;
 						materialsDiag.roofmesh.requested = true;
@@ -3015,6 +3068,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						});
 						seaLayer.setSunAzimuth(seaAz);
 					}
+					if (MATERIALS) roofMeshLayer?.setRoofScale?.(1.0 - 0.07 * (1.0 - clock.night));
 					if (MINIATURE) {
 						miniatureLayer?.setGrade(clock.miniature);
 						// The warm grade is the town's material; water keeps the sea palette.
@@ -3043,7 +3097,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					if (Math.abs(nextCelestial.sun.elevation - celestial.sun.elevation) < 0.01) return;
 					moment = nextMoment;
 					celestial = nextCelestial;
-					clock = clockPalette(celestial.sun.elevation, { day: dayKey });
+					clock = clockPalette(celestial.sun.elevation, { day: dayKey, cinematic: MATERIALS });
 					paintClock();
 					map.triggerRepaint();
 				};

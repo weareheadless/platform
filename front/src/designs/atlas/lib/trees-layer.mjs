@@ -30,7 +30,7 @@ const EARTH_C = 40075016.68557849;
 const DEG = Math.PI / 180;
 // Crown-local material UVs are in metres, wrapped once every TREE_MATERIAL_PERIOD metres so the
 // foliage sheet tiles at leaf-clump scale on every crown.
-const TREE_MATERIAL_PERIOD = 6.0;
+const TREE_MATERIAL_PERIOD = 12.0;
 const TREE_MATERIAL_STRENGTH = 0.7;
 const Z = 14;
 const TILE_N = 1 << Z;
@@ -445,7 +445,7 @@ function materialFragSource(src) {
     // Opaque foliage albedo normalised by its own mean: average colour is unchanged (1,1,1),
     // hue variation is real, and the palette/night floor below still owns light and value.
     vec3 detail = texture(u_materialTex, v_matUV).rgb / max(u_materialMean, vec3(0.05));
-    detail = clamp(detail, vec3(0.5), vec3(1.9));
+    detail = clamp(detail, vec3(0.35), vec3(2.2));
     base *= mix(vec3(1.0), detail, u_materialStrength);
   }
 

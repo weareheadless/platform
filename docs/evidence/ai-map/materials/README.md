@@ -5,11 +5,12 @@ Approved generative-AI material source for the Atlas map prototype
 deterministic offline builder turns them into a content-addressed set of
 512x512 WebP runtime sheets.
 
-- Kit hash: **`b1343acf10de`**
-- Runtime directory: `front/public/atlas-materials/b1343acf10de/`
+- Kit hash: **`ddd62d6449a6`** (v2; v1 was `b1343acf10de`)
+- Runtime directory: `front/public/atlas-materials/ddd62d6449a6/`
 - Manifest: `front/src/designs/atlas/lib/materials-manifest.ts`
 - Builder: `front/scripts/atlas-materials/build_kit.py`
-- Total runtime bytes: **253,592 bytes (247.65 KiB)**, within the 256 KiB budget.
+- Total runtime bytes: **251,936 bytes (246.03 KiB)**, within the 256 KiB budget.
+- Tiled previews: `prototype/kit-v2-preview.jpg`, `prototype/kit-v2-tile-preview.jpg`
 
 ## Rebuild
 
@@ -35,42 +36,54 @@ The hash is the first 12 hex chars of `sha256` over the sorted list of
 
 | Key | Runtime file | Role | Mode | Bytes | Raw source (Rec.709 mean lum) |
 | --- | --- | --- | --- | ---: | --- |
-| `wall` | `wall-detail.webp` | multiplicative wall detail overlay | RGBA | 29,696 | `wall-plaster.png` (217.568) |
-| `roof` | `roof-detail.webp` | neutral achromatic roof detail overlay | RGBA | 53,026 | `roof-concrete.png` (162.649) |
-| `canopy` | `canopy-foliage.webp` | dense tropical foliage | RGB opaque | 125,188 | `canopy-foliage.png` (82.817); saved mean RGB `[105.23, 162.1, 29.42]`, mean lum ≈ 140.43 (0.55 normalised) |
-| `ground` | `ground-sand.webp` | pale limestone sand (stored for a later ground round, not wired into the map yet) | RGB opaque | 45,682 | `ground-sand.png` (208.624) |
+| `wall` | `wall-detail.webp` | multiplicative wall detail overlay | RGBA | 61,916 | `wall-plaster.png` (217.568); `|p|` p95 0.2925, max 0.55 |
+| `roof` | `roof-detail.webp` | neutral achromatic roof detail overlay | RGBA | 71,502 | `roof-concrete.png` (162.649); `|p|` p95 0.4141, max 0.55 |
+| `canopy` | `canopy-foliage.webp` | dense tropical foliage | RGB opaque | 94,066 | `canopy-foliage.png` (82.817); saved mean RGB `[105.18, 162.06, 29.77]` |
+| `ground` | `ground-sand.webp` | pale limestone sand (stored for a later ground round, not wired into the map yet) | RGB opaque | 24,452 | `ground-sand.png` (208.624) |
 
-Total: 253,592 bytes. Runtime code fetches only the sheet(s) the map actually
-requests from `/atlas-materials/b1343acf10de/<file>`; nothing is bundled or
+Total: 251,936 bytes. Runtime code fetches only the sheet(s) the map actually
+requests from `/atlas-materials/ddd62d6449a6/<file>`; nothing is bundled or
 loaded eagerly by the manifest.
+
+The canopy sheet is also the texture source for the separate, content-addressed
+ground archive `canopy-mat.pmtiles` (builder `tools/canopy-material/build.py`,
+output `tools/canopy-material/out/canopy-mat.pmtiles`, fp `9a6eb0770083`,
+10,694,373 bytes, 715 tiles at z13/z14). Its foliage repeats every 640 Web
+Mercator metres per 512 texels, graded to mean RGB `[78,102,46]`, masked to the
+ESA WorldCover tree class with a 3×3×2 box-feathered alpha (zero outside trees).
+It is not part of the 256 KiB kit: the prototype fetches it only with
+`?materials=on` from `/atlas-map/9a6eb0770083/canopy-mat.pmtiles`; upload the
+archive to R2 `wh-atlas-map` before releasing any front that names it.
 
 ### Wall and roof detail overlays (RGBA)
 
 Both detail sheets are derived from the raw source after a 512x512 downsample:
 
 1. Luminance `L = 0.2126 R + 0.7152 G + 0.0722 B` (Rec.709, 0..255).
-2. Mean luminance `Lmean`; ratio `m = L / Lmean`.
-3. Perturbation `p = clamp((m - 1) * strength, -0.35, 0.35)`, with
-   `strength = 0.55` for wall and `0.50` for roof.
+2. Mean luminance `Lmean`; deviation `dev = L / Lmean - 1`.
+3. A deterministic tileable multi-octave weathering field `m` in `[-1, 1]`
+   (periodic value-noise octaves at 170/73/34/15 px weights 0.42/0.30/0.18/0.10
+   plus two stain octaves at 240/110 px weights 0.65/0.35, fixed seeds wall
+   101/202, roof 303/404) is blended in:
+   `p = clip(dev * rawGain + m * macroAmp, -0.55, 0.55)` with `rawGain = 2.2`,
+   `macroAmp = 0.26` for wall and `rawGain = 1.25`, `macroAmp = 0.34` for roof.
 4. If `p < 0`: RGB = `(0, 0, 0)` (darken), alpha = `|p| * 255`.
    Else RGB = `(255, 255, 255)` (lighten), alpha = `p * 255`.
 
 The runtime alpha-blends the overlay over the existing flat wall colour, so it
 darkens or lightens the palette without replacing it. Roof detail uses the same
 algorithm and stays strictly achromatic, preserving the roof neutrals rule.
-Alpha is quantised in the builder (wall step 6, roof step 9, i.e. ≤ ~0.035
-blend-weight resolution) and saved as lossless WebP: RGB stays pure black/white
-and the file fits the 256 KiB budget. `meanLum` in the manifest is the Rec.709
-mean of the raw 1024x1024 source.
+Alpha is quantised in the builder (wall step 14, roof step 16) and saved as
+lossless WebP: RGB stays pure black/white and the file fits the 256 KiB budget.
+`meanLum` in the manifest is the Rec.709 mean of the raw 1024x1024 source.
 
 ### Canopy and ground
 
 `canopy-foliage.webp` is the downscaled raw foliage (512x512, opaque RGB) with
-mean Rec.709 luminance normalised to 0.55 of full scale (≈ 140.25/255) by a
-uniform scale with clamping; natural green hue variation is
-preserved. `ground-sand.webp` is the downscaled raw sand (512x512, opaque RGB)
-saved for a later ground round and not yet wired into the map. Both are WebP
-quality 82 (`method=6`).
+mean Rec.709 luminance normalised to 0.55 of full scale by a uniform scale with
+clamping; natural green hue variation is preserved. `ground-sand.webp` is the
+downscaled raw sand (512x512, opaque RGB) saved for a later ground round and not
+yet wired into the map. Both are WebP quality 64 (`method=6`).
 
 ### Seam handling
 
@@ -78,12 +91,12 @@ Seam jump ratio = mean absolute last-vs-first row/column difference divided by
 mean interior neighbour difference along the same axis (1.0 = statistically
 indistinguishable from the interior). Measured on the raw 1024x1024 sheets:
 
-| Sheet | Raw seam x (left/right) | Raw seam y (top/bottom) | After output (x / y) |
+| Sheet | Raw seam x (left/right) | Raw seam y (top/bottom) | Runtime output (x / y) |
 | --- | ---: | ---: | ---: |
-| wall (`wall-plaster.png` → `wall-detail.webp`) | 1.000 | 0.788 | 0.000 / 0.000 (alpha channel) |
-| roof (`roof-concrete.png` → `roof-detail.webp`) | 0.825 | 0.881 | 0.000 / 0.000 (alpha channel) |
-| canopy (`canopy-foliage.png` → `canopy-foliage.webp`) | 1.655 | 1.862 | 0.167 / 0.188 |
-| ground (`ground-sand.png` → `ground-sand.webp`) | 0.935 | 1.074 | 0.370 / 0.401 |
+| wall (`wall-plaster.png` → `wall-detail.webp`) | 1.000 | 0.788 | 0.012 / 0.003 (alpha channel) |
+| roof (`roof-concrete.png` → `roof-detail.webp`) | 0.825 | 0.881 | 0.009 / 0.009 (alpha channel) |
+| canopy (`canopy-foliage.png` → `canopy-foliage.webp`) | 1.655 | 1.862 | 0.238 / 0.234 |
+| ground (`ground-sand.png` → `ground-sand.webp`) | 0.935 | 1.074 | 0.517 / 0.608 |
 
 All inputs are downsampled with bilinear filtering; if the resized image's seam
 ratio exceeds 1.15, a symmetric wrap cross-fade (48 px band) smooths the wrap
@@ -92,6 +105,19 @@ seam was clearly visible (1.66x/1.86x); all four outputs are verified after
 the final WebP save and are well below the 1.25 limit. Detail-sheet seam ratios
 are measured on the stored alpha channel (the visible perturbation); their RGB
 channels are also seamless (0.000/0.000).
+
+### Why v2
+
+The first kit (`b1343acf10de`) kept the raw sheets' already low contrast: on the
+map its day-on frame differed from day-off by only 2.72/255 mean, with global
+colour, contrast and detail essentially unchanged, and the owner rejected it as
+having no effect. v2 reuses the same four raw AI sheets (no new generation, no
+additional spend) and amplifies their luminance deviation with a deterministic
+tileable macro-weathering field so the wall/roof patterns read at the close pose
+and the frame moves toward the C look; the canopy sheet is also the source of
+the textured tree-class ground archive above. Shifting to a smaller quantisation
+step and quality 64 for the opaque sheets keeps the kit at 246.03 KiB, still
+inside the 256 KiB budget.
 
 ## Generation record
 

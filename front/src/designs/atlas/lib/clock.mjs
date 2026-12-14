@@ -341,6 +341,64 @@ const SUNNY_GOLDEN = {
 	miniature: { ...SUNNY_DAY.miniature, tint: [1.0, 0.935, 0.85], lift: [0.028, 0.016, 0.002], vignette: 0.24, ao: "#30200f" },
 };
 
+// R10 material prototype: the cinematic daylight key, blended in only with `?materials=on`
+// (owner-approved direction C — warm golden light, deeper contrast, richer jungle and a
+// deeper teal sea). Night, dusk and the landscape look are untouched; the override fades in
+// with the sun's elevation so dawn/dusk stay continuous.
+const CINEMATIC_DAY = {
+	sky: { ...SUNNY_DAY.sky, skyColor: "#b9d5df", horizonColor: "#efdfc4", fogColor: "#e8d8bc" },
+	landcover: { opacity: 1, min: 0.02, max: 0.86, contrast: 0.2, saturation: 0.04 },
+	canopy: { opacity: 0.86, min: 0.0, max: 0.28, contrast: 0.32 },
+	trees: { leaf: "#7fae4d", trunk: "#5a4834", contact: "#192818", contactAlpha: 0.38, ambient: 0.02, topGain: 0.30 },
+	shadow: { color: "#241f1a", alpha: 0.34 },
+	beach: "#e6d3ae",
+	water: "#2a9daa",
+	shallow: "#84cac4",
+	sand: "#e6d3ae",
+	surf: "#f2efe6",
+	coast: "#aac4cc",
+	road: "#ceb892",
+	walk: "#e9d7b4",
+	walls: ["#fbf0d8", "#f0dcb9", "#dcc08f", "#c09a6d", "#9e7b59"],
+	flat: "#e5d5b6",
+	light: { color: "#ffe3bd", intensity: 0.36 },
+	mesh: { skyColor: "#cbb694", skyFill: 0.64, desat: 0.34 },
+	sea: {
+		...SUNNY_DAY.sea,
+		deep: [0.28, 0.66, 0.73],
+		far: [0.15, 0.48, 0.62],
+		warm: [1.0, 0.80, 0.52],
+		edge: [0.57, 0.78, 0.82],
+		pathGain: 0.36,
+		horizonGain: 0.9,
+	},
+	miniature: {
+		...SUNNY_DAY.miniature,
+		tint: [1.045, 0.965, 0.845],
+		lift: [0.012, 0.006, 0.0],
+		vignette: 0.36,
+		ao: "#1f150d",
+		aoOpacity: 0.58,
+		sparkle: 1.45,
+		swell: 0.6,
+		// Calibrated against the C reference on the 01 close-day pose:
+		// full exposure, a stronger contrast around the 0.34 pivot (shader), and
+		// a desaturated grade so the warm tint stays in the tan/olive range.
+		exposure: 1.06,
+		contrast: 1.32,
+		saturation: 0.57,
+	},
+};
+
+function cinematicBlend(out, elevation) {
+	const t = clamp((elevation - 4) / 16, 0, 1);
+	const k = t * t * (3 - 2 * t);
+	if (k <= 0) return out;
+	const merged = { ...out };
+	for (const key of Object.keys(CINEMATIC_DAY)) merged[key] = mixValue(out[key], CINEMATIC_DAY[key], k);
+	return merged;
+}
+
 const keysFor = (day) => {
 	const sixteen = day === "sunny" ? SUNNY_GOLDEN : day === "model" ? GOLDEN_16 : GOLDEN;
 	const dayKey = day === "landscape" ? LANDSCAPE_DAY : day === "model" ? MODEL_DAY : SUNNY_DAY;
@@ -367,7 +425,11 @@ function mixValue(a, b, t) {
 	if (Array.isArray(a)) return a.every((v) => typeof v === "string") ? mixHexArray(a, b, t) : mixArray(a, b, t);
 	if (a && typeof a === "object") {
 		const out = {};
-		for (const key of Object.keys(a)) out[key] = mixValue(a[key], b[key], t);
+		for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+			if (a[key] === undefined) out[key] = b[key];
+			else if (b[key] === undefined) out[key] = a[key];
+			else out[key] = mixValue(a[key], b[key], t);
+		}
 		return out;
 	}
 	return t < 0.5 ? a : b;
@@ -375,9 +437,10 @@ function mixValue(a, b, t) {
 
 /**
  * @param {number} elevation sun elevation in degrees
- * @param {{ day?: "sunny" | "model" | "landscape" }} [options] `day` selects the day key: the
- *   shipped sunny Caribbean (default), the earlier slate/teal model day for reference, or the
- *   old landscape wash for the A/B.
+ * @param {{ day?: "sunny" | "model" | "landscape", cinematic?: boolean }} [options] `day`
+ *   selects the day key: the shipped sunny Caribbean (default), the earlier slate/teal model
+ *   day for reference, or the old landscape wash for the A/B. `cinematic` blends the
+ *   `?materials=on` C-key daylight overrides in with the sun's elevation.
  * @returns the material state at that elevation
  */
 export function clockPalette(elevation, options = {}) {
@@ -389,12 +452,13 @@ export function clockPalette(elevation, options = {}) {
 	const b = KEYS[i + 1];
 	const raw = clamp((e - a.at) / (b.at - a.at), 0, 1);
 	const t = smoothstep(0, 1, raw);
-	const out = mixValue(a, b, t);
+	let out = mixValue(a, b, t);
 	// The name belongs to the nearer keyframe; it is for the evidence, not for a branch.
 	out.name = raw < 0.5 ? a.name : b.name;
 	out.elevation = elevation;
 	out.night = 1 - smoothstep(-8, 0, elevation);
 	out.windows = 1 - smoothstep(2, 10, elevation);
+	if (options.cinematic) out = cinematicBlend(out, elevation);
 	return out;
 }
 

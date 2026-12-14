@@ -19,7 +19,7 @@ const DEG = Math.PI / 180;
 // One repeat of the AI roof/wall detail sheet spans about this many ground metres; the
 // mercator metres used in the shader are inflated by 1/cos(lat), so the shipped 0.938 factor
 // (Tulum's latitude) turns them back into ground metres.
-const MATERIAL_UV_PERIOD = 7.0;
+const MATERIAL_UV_PERIOD = 18.0;
 const MATERIAL_LAT_COS = 0.938;
 
 // the coast style's ROOF_STOPS / ROOF_HEX, plus its 255 terracotta case
@@ -121,6 +121,7 @@ uniform vec3 u_skycolor;     // the cool fill: open sky at first light
 uniform float u_intensity;
 uniform float u_skyfill;     // how much of the sky reaches a face turned from the sun
 uniform float u_desat;       // model only: pull the roof ramp toward bone without changing its value
+uniform float u_roofScale;   // R10 material prototype: roof value multiplier (1 = shipped)
 uniform float u_emissive;    // model only: the town carries its own warm light after dark
 uniform vec3 u_emissiveColor;
 uniform float u_emissiveGain;
@@ -154,6 +155,7 @@ void main() {
   vec4 col = v_wall > 0.5
     ? texture(u_wallRamp, vec2((v_value + 0.5) / 256.0, 0.5))
     : texture(u_roofRamp, vec2((v_value + 0.5) / 256.0, 0.5));
+  if (v_wall < 0.5) col.rgb *= u_roofScale;
   float lum = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
   // A low sun has a soft terminator: wrap the last 10 deg of the geometric dot so a roof
   // plane that is just past the sun does not fall off a cliff into a black facet.
@@ -304,6 +306,7 @@ export function createRoofMeshLayer(options) {
     // The shade's own light: cool open sky, carrying about half of the ambient a roof sees.
     sky: { color: "#aec4e0", fill: 0.78 },
     desat: 0,
+    roofScale: 1,
     emissive: 0,
     emissiveColor: "#ffd9b0",
     emissiveGain: 1.1,
@@ -324,6 +327,7 @@ export function createRoofMeshLayer(options) {
     stats: { visible: 0, drawn: 0, triangles: 0, draws: 0, fetched: 0, bytes: 0, failures: 0 },
     disposed: false,
     lastScale: null,
+    roofScale: Number(opts.roofScale ?? 1),
     materialTex: null,
     materialFallback: null,
     material: opts.material
@@ -544,6 +548,7 @@ export function createRoofMeshLayer(options) {
         u_intensity: gl.getUniformLocation(prog, "u_intensity"),
         u_skyfill: gl.getUniformLocation(prog, "u_skyfill"),
         u_desat: gl.getUniformLocation(prog, "u_desat"),
+        u_roofScale: gl.getUniformLocation(prog, "u_roofScale"),
         u_emissive: gl.getUniformLocation(prog, "u_emissive"),
         u_emissiveColor: gl.getUniformLocation(prog, "u_emissiveColor"),
         u_emissiveGain: gl.getUniformLocation(prog, "u_emissiveGain"),
@@ -673,6 +678,7 @@ export function createRoofMeshLayer(options) {
         gl.uniform1f(state.loc.u_intensity, light.intensity);
         gl.uniform1f(state.loc.u_skyfill, sky.fill);
         gl.uniform1f(state.loc.u_desat, opts.desat || 0);
+        if (state.loc.u_roofScale) gl.uniform1f(state.loc.u_roofScale, state.roofScale);
         gl.uniform1f(state.loc.u_emissive, opts.emissive || 0);
         gl.uniform3f(state.loc.u_emissiveColor, ...hexRgb(opts.emissiveColor || "#ffd9b0").map((v) => v / 255));
         gl.uniform1f(state.loc.u_emissiveGain, opts.emissiveGain || 1.05);
@@ -785,6 +791,14 @@ export function createRoofMeshLayer(options) {
     /** Diagnostics for the capture harness: whether the AI roof detail texture is in force. */
     getMaterial() {
       return { ...state.material, active: Boolean(state.materialTex) };
+    },
+
+    /** R10 material prototype: darken the neutral roof ramp without changing its hue. */
+    setRoofScale(scale) {
+      const next = Math.max(0.3, Math.min(1.5, Number(scale) || 1));
+      if (Math.abs(next - state.roofScale) < 0.0005) return;
+      state.roofScale = next;
+      state.map?.triggerRepaint();
     },
 
     /** Project lon/lat/altitude to screen pixels with the frame's own matrix.
