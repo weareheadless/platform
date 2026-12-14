@@ -19,6 +19,7 @@ const LIVE = `<!doctype html><html><head><script>window.x=1</script></head>
 <body><header><span class="brand__tag-part">Susi MacDonald</span></header></body></html>`;
 
 beforeEach(() => {
+  process.env.SESSION_SECRET = "test-secret";
   vi.stubGlobal("fetch", async () => new Response(LIVE, { status: 200 }));
 });
 
@@ -72,6 +73,44 @@ describe("a change waiting for the owner", () => {
     expect(html).toContain('sandbox="allow-scripts"');
     expect(html).toContain("Approve and put it live");
     expect(html).toContain("Discard");
+  });
+
+  it("draws a held change through its stored review revision and carries its digest in the frame URL", async () => {
+    let digest = "";
+    const html = await render(async (database, site) => {
+      const { createPending } = await import("@/lib/site-pending");
+      const { freezeReview } = await import("@/lib/site-reviews");
+      const change = await createPending(
+        database,
+        site as never,
+        "SiteText en: “Susi MacDonald” → “Susi MacDonald · Riviera Maya”",
+        [
+          {
+            tool: "content_update",
+            args: { collection: "SiteText", id: "row-1", data: { en: "Susi MacDonald · Riviera Maya" } },
+            swaps: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya" }],
+            expect: { en: "Susi MacDonald" },
+          },
+        ],
+        "owner",
+      );
+      const review = await freezeReview(database, site as never, {
+        message: change.message,
+        changeId: change.id,
+        identity: "rev-held1234567890",
+        baseCommit: "abc123",
+        author: "owner",
+        content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} } },
+      });
+      digest = review.content_digest!;
+      return change.id;
+    });
+    expect(html).toContain("rev-held1234567890");
+    expect(html).toContain(`c=${digest}`);
+    expect(html).toContain('/frame?k=');
+    // The revision frame is used, not the old sketch iframe.
+    expect(html).toContain("revision rev-held1234567890");
+    expect(html).not.toContain("The change, drawn on the live page");
   });
 
   it("says the change was not applied when it was discarded, and offers no approval", async () => {

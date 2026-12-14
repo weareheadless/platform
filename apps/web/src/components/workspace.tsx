@@ -86,11 +86,23 @@ export async function Workspace({
      It is public (it names bytes the review renders, not a credential) and it is in the frame URL
      and the iframe's key, so content that changed under an unchanged source identity gets its own
      document instead of the previous one from a browser cache. Read from the dashboard's own
-     review row, never from the workspace. */
-  const contentDigest =
-    review?.kind === "code" && review.proposal.revision?.identity
-      ? ((await reviewForProposal(database, site.id, review.id, review.proposal.revision.identity))?.content_digest ?? null)
-      : null;
+     review row, never from the workspace. A code proposal and a held content change are both
+     stored by their preview id (proposal_id or change_id), so either kind resolves its review. */
+  const storedReview =
+    review?.kind === "code"
+      ? review.proposal.revision?.identity
+        ? await reviewForProposal(database, site.id, review.id, review.proposal.revision.identity).catch(() => null)
+        : null
+      : review?.kind === "pending"
+        ? await reviewForProposal(database, site.id, review.id).catch(() => null)
+        : null;
+  const contentDigest = storedReview?.content_digest ?? null;
+  const preparedRevision =
+    review?.kind === "code"
+      ? (review.proposal.revision?.identity ?? null)
+      : review?.kind === "pending"
+        ? (storedReview?.source?.identity ?? null)
+        : null;
   /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
      capability for this one change instead of the session. See lib/preview-frame-token.ts. A
      review that cannot be drawn does not take the window over; the live site stays. */
@@ -103,7 +115,7 @@ export async function Workspace({
         revision: `${review.id}:${review.created_at}`,
         /* The workspace's own revision identity, which the frame's document carries too: the window
            and a picture the assistant took of the same URL name one revision between them. */
-        preparedRevision: review.kind === "code" ? (review.proposal.revision?.identity ?? null) : null,
+        preparedRevision,
         digest: contentDigest,
         src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(await frameToken(customerId, review.id))}${
           contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""

@@ -209,4 +209,25 @@ describe("the workspace's one review", () => {
     expect(frame).toContain("k=");
     expect(calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
+
+  it("carries the frozen content digest for a held content change too", async () => {
+    const { database, sqlite } = world();
+    const held = await pending(database, "site-a", "2026-12-01T10:00:00Z");
+    const identity = "rev-held1234567890";
+    const digest = "f".repeat(64);
+    sqlite
+      .prepare(
+        `INSERT INTO site_reviews (id, site_id, customer_id, status, message, proposal_id, change_id, source_json,
+           content_contract, content_digest, content_text, created_at, frozen_at)
+         VALUES ('review-held', 'site-a', 'tenant-a', 'ready', 'A held change', NULL, ?, ?, 'content-v1', ?, ?, '2026-12-01T10:00:01Z', '2026-12-01T10:00:01Z')`,
+      )
+      .run(held.id, JSON.stringify({ identity }), digest, JSON.stringify({ settings: {}, menus: {}, entries: {} }));
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+
+    const { frame, open } = previewUrls(await render("site-a"));
+
+    expect(frame).toContain(`c=${digest}`);
+    expect(open).toContain(`c=${digest}`);
+    expect(frame).toContain("k=");
+  });
 });

@@ -248,7 +248,12 @@ export async function currentReview(database: D1Database, siteId: string): Promi
   return row ? show(row) : null;
 }
 
-/** The latest review recorded for one proposal (and source identity, when given). */
+/**
+ * The latest review recorded for one proposal or held change (and source identity, when given).
+ *
+ * A code proposal's id is stored in `proposal_id`; a held content change's id is stored in
+ * `change_id`. Both are the id in `/preview/:id`, so one lookup resolves either kind of review.
+ */
 export async function reviewForProposal(
   database: D1Database,
   siteId: string,
@@ -256,7 +261,9 @@ export async function reviewForProposal(
   identity?: string | null,
 ): Promise<SiteReview | null> {
   const { results } = await database
-    .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 AND proposal_id = ?2 ORDER BY created_at DESC, rowid DESC")
+    .prepare(
+      "SELECT * FROM site_reviews WHERE site_id = ?1 AND (proposal_id = ?2 OR change_id = ?2) ORDER BY created_at DESC, rowid DESC",
+    )
     .bind(siteId, proposalId)
     .all<ReviewRow>();
   const reviews = (results ?? []).map(show);
@@ -313,13 +320,15 @@ export async function restoreReviewContent(
   if (!agent) return null;
   const held = await readReviewContent(agent, identity);
   if (held?.digest === digest) return { digest };
-  const { body } = await reviewContent(review);
+  /* Verify the stored bytes against their digest, then send those exact bytes — never a re-parsed
+     and re-encoded object — so what the workspace verifies is byte for byte what was frozen. */
+  const verified = await reviewContent(review);
   const answered = await workspaceCall(
     `${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`,
     agent.token,
     {
       method: "POST",
-      body: { digest, content: body },
+      body: { digest: verified.digest, content_text: verified.text },
       timeout: 20_000,
     },
   );

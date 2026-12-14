@@ -357,9 +357,9 @@ describe("the content of the revision the frame draws", () => {
         body: expect.any(String),
       },
     ]);
-    const posted = JSON.parse(state.writes[0]!.body!) as { digest: string; content: unknown };
+    const posted = JSON.parse(state.writes[0]!.body!) as { digest: string; content_text: string };
     expect(posted.digest).toBe(digest);
-    expect(posted.content).toEqual({ settings: { title: "Fixture Site" }, menus: {}, entries: {} });
+    expect(JSON.parse(posted.content_text)).toEqual({ settings: { title: "Fixture Site" }, menus: {}, entries: {} });
     expect(answer.headers.get("x-preview-content")).toBe(digest);
 
     // Drawn again with the content now present: the question is asked, and nothing is written.
@@ -447,6 +447,65 @@ describe("the content of the revision the frame draws", () => {
     expect(answer.status).toBe(404);
     // The change's own site is what decides: no content was frozen and no workspace asked.
     expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
+  });
+});
+
+describe("a held content change with a durable review", () => {
+  it("draws through the stored review's revision and restores its exact bytes; without one it keeps the sketch path", async () => {
+    const { createPending } = await import("@/lib/site-pending");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const { readChange } = await import("@/lib/change-view");
+    const { readSiteById } = await import("@/lib/sites");
+    const site = (await readSiteById(state.database, "site-a"))!;
+    const held = await createPending(
+      state.database,
+      site,
+      "Extend the spring offer",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      "owner",
+    );
+    // No stored review yet: the pending change has no revision, exactly as before.
+    expect((await readChange(state.database, held.id))?.revision).toBeNull();
+
+    const review = await freezeReview(state.database, site, {
+      message: held.message,
+      changeId: held.id,
+      identity: IDENTITY,
+      baseCommit: "abc123",
+      author: "owner",
+      content: {
+        contract: "content-v1",
+        digest: "",
+        body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [{ id: "home", data: { title: "Spring offers" } }] } },
+      },
+    });
+    const shown = await readChange(state.database, held.id);
+    expect(shown?.revision).toEqual({
+      identity: IDENTITY,
+      state: "prepared",
+      baseCommit: "abc123",
+      manifest: [],
+      manifestTotal: 0,
+      error: null,
+      preparedAt: review.frozen_at,
+    });
+
+    state.reviewContent = "missing";
+    const answer = await frame(held.id);
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(answer.headers.get("x-preview-content")).toBe(review.content_digest);
+    expect(await answer.text()).toContain("the revision");
+    expect(state.writes).toHaveLength(1);
+    const posted = JSON.parse(state.writes[0]!.body!) as { digest: string; content_text: string };
+    expect(posted).toEqual({ digest: review.content_digest, content_text: review.content_text });
   });
 });
 

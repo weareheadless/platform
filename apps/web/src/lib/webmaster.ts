@@ -26,7 +26,7 @@ import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
-import { askSiteAgent, readAgentTurn, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
+import { askSiteAgent, prepareWorkspace, readAgentTurn, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
@@ -34,6 +34,7 @@ import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
 import { freezeReview, restoreReviewContent } from "./site-reviews";
+import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
 import { firstSentence } from "./site-history";
@@ -1549,6 +1550,13 @@ export async function finishTurn(
         href: `/c/${site.customer_id}/preview/${pending.id}`,
         kind: "pending" as const,
       });
+      /* A hosted site with a workspace and a repository can render the held change as its own
+         revision, so freeze its proposed content once, tied to this pending change. A site without
+         either keeps the existing sketch path; a failure here is logged only and never changes the
+         turn's reply or loses the pending row. */
+      if (site.provider === "emdash" && site.code_repo) {
+        await freezeHeldReview(database, site, pending, author);
+      }
     }
     // What this turn wrote on a connected site, in order: Undo puts exactly these back. It is
     // kept even when the turn produced no card, because a publish is a change too.
@@ -1926,6 +1934,54 @@ async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity:
   ).catch((failure) => {
     console.error(`[webmaster] ${site.id} could not note that revision ${identity}'s content was not frozen`, failure);
   });
+}
+
+/**
+ * Freeze a held content change's proposed content into one durable review and push those stored
+ * bytes to the workspace that renders it.
+ *
+ * Best effort by design: the pending change is already recorded before this runs, and a failure
+ * here is logged only — it must never lose the change, fail the turn or alter what the owner is
+ * told. The source identity comes from the workspace's own prepared working copy (`prepare`); a
+ * workspace that reports none gets no review rather than an invented identity. A content-only edit
+ * leaves the source revision unchanged, so the same identity is reused and a repeat freeze for
+ * the same change and identity returns the existing row. A runtime refusal that a revision is
+ * still being prepared is expected and logged quietly; the frame retries the restore later.
+ */
+async function freezeHeldReview(
+  database: D1Database,
+  site: SiteRow,
+  pending: { id: string; message: string; calls: HeldCall[] },
+  author: string,
+): Promise<void> {
+  try {
+    const agent = await readSiteAgent(database, site.id);
+    if (!agent) return;
+    const identity = await prepareWorkspace(agent);
+    if (!identity) return;
+    const content = await buildReviewContent(database, site, { calls: pending.calls });
+    const review = await freezeReview(database, site, {
+      message: pending.message,
+      changeId: pending.id,
+      identity,
+      calls: pending.calls,
+      bases: { calls: pending.calls.map((call) => call.expect ?? null) },
+      author,
+      content,
+    });
+    try {
+      await restoreReviewContent(database, site, review);
+    } catch (error) {
+      const said = error instanceof Error ? error.message.trim() : String(error).trim();
+      if (/not prepared/i.test(said)) {
+        console.info(`[webmaster] ${site.id} review ${review.id}'s content is not frozen yet (still being prepared)`);
+        return;
+      }
+      console.error(`[webmaster] ${site.id} could not restore review ${review.id}'s content`, error);
+    }
+  } catch (error) {
+    console.error(`[webmaster] ${site.id} could not freeze the held change's review`, error);
+  }
 }
 
 /**

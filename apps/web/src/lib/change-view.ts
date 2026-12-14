@@ -9,6 +9,7 @@ import { readProposal, releaseBranch } from "./code-proposals";
 import { pendingSketch, readPending } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
+import { reviewForProposal } from "./site-reviews";
 
 export type ShownChange = {
   id: string;
@@ -26,8 +27,9 @@ export type ShownChange = {
   preview: PreviewPatch | null;
   /**
    * The prepared revision of the site's own source, when there is one: what the frame draws.
-   * `null` for a content change, and for a source change whose revision could not be prepared —
-   * in which case the sketch is the labelled approximation and nothing claims more.
+   * A held content change gets one when its proposed content was frozen into a durable review;
+   * otherwise `null` (a content change with only a sketch, and a source change whose revision could
+   * not be prepared), in which case the sketch is the labelled approximation and nothing claims more.
    */
   revision: PreviewRevision | null;
   status: string;
@@ -109,6 +111,24 @@ export async function readChange(database: D1Database, id: string): Promise<Show
       });
     }
   }
+  /* A held change whose proposed content was frozen into a durable review has a source revision
+     the workspace already rendered; draw that revision rather than the old HTML sketch. Anything
+     without a frozen review (no workspace, a failed freeze, an older change) keeps revision null
+     and falls back to the sketch path exactly as before. */
+  const stored = await reviewForProposal(database, pending.site_id, pending.id).catch(() => null);
+  const identity = stored?.source?.identity ?? null;
+  const revision: PreviewRevision | null =
+    stored && identity && stored.content_text !== null && stored.content_digest
+      ? {
+          identity,
+          state: "prepared",
+          baseCommit: stored.source?.base_commit ?? null,
+          manifest: [],
+          manifestTotal: 0,
+          error: null,
+          preparedAt: stored.frozen_at,
+        }
+      : null;
   return {
     id: pending.id,
     kind: "pending",
@@ -116,7 +136,7 @@ export async function readChange(database: D1Database, id: string): Promise<Show
     siteId: pending.site_id,
     title: pending.message,
     preview: pendingSketch(pending),
-    revision: null,
+    revision,
     status: pending.status,
     files: [],
     url: null,

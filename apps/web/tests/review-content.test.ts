@@ -52,6 +52,7 @@ type Entry = {
   status: string;
   data?: Record<string, unknown>;
   liveData?: Record<string, unknown> | null;
+  liveRevisionId?: string | null;
   draftRevisionId?: string | null;
 };
 
@@ -267,6 +268,148 @@ describe("the content a review is frozen with", () => {
       { id: "polish", data: { title: "Polish", slug: "polish", published_at: "2026-03-01T00:00:00.000Z" } },
     ]);
     expect(text).not.toContain("An edit nobody approved");
+  });
+
+  it("merges a held publish_draft's draft data for that entry and leaves other published entries alone", async () => {
+    const draftPage = {
+      ...page,
+      content: [{ ...page.content[0]!, headline: "Welcome to the draft" }],
+    };
+    const home = world.entries.pages!.find((entry) => entry.id === "pg_home")!;
+    Object.assign(home, { data: draftPage, liveData: page, liveRevisionId: "live-1", draftRevisionId: "draft-1" });
+
+    const publishedOnly = await buildReviewContent(database, site);
+    const held = await buildReviewContent(database, site, {
+      calls: [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+    });
+
+    // Published-only still carries the live version, untouched.
+    expect(JSON.stringify(publishedOnly.body)).not.toContain("Welcome to the draft");
+    expect(publishedOnly.body.entries.pages?.find((entry) => entry.id === "home")?.data).toMatchObject(page);
+    // The held build carries the draft for that entry, keeping the live slug and publication time.
+    const merged = held.body.entries.pages?.find((entry) => entry.id === "home");
+    expect(merged?.data).toMatchObject(draftPage);
+    expect(merged?.data.slug).toBe("home");
+    expect(merged?.data.published_at).toBe("2026-01-01T00:00:00.000Z");
+    expect(held.digest).not.toBe(publishedOnly.digest);
+    expect(await sha256(canonicalJson(held.body))).toBe(held.digest);
+    // Every other collection and entry is what was published.
+    expect(held.body.entries.products).toEqual(publishedOnly.body.entries.products);
+    expect(held.body.entries.pages?.find((entry) => entry.data.title === "About")).toEqual(
+      publishedOnly.body.entries.pages?.find((entry) => entry.data.title === "About"),
+    );
+    expect(held.body.menus).toEqual(publishedOnly.body.menus);
+  });
+
+  it("includes a never-published held draft only when its slug or title is determinable", async () => {
+    world.entries.pages!.push(
+      { id: "pg_new", slug: "new", status: "draft", data: { title: "New page", slug: "new-page" } },
+      { id: "pg_blind", status: "draft", data: {} },
+    );
+    const content = await buildReviewContent(database, site, {
+      calls: [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_new", title: "New page" },
+          swaps: [],
+          expect: { live_revision: null, draft_revision: "draft-new" },
+        },
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_blind", title: "pg_blind" },
+          swaps: [],
+          expect: { live_revision: null, draft_revision: "draft-blind" },
+        },
+      ],
+    });
+
+    expect(content.body.entries.pages?.find((entry) => entry.id === "new-page")?.data).toMatchObject({
+      title: "New page",
+      slug: "new-page",
+    });
+    // No slug and no title in the draft view: skipped honestly, never invented.
+    expect(JSON.stringify(content.body)).not.toContain("pg_blind");
+  });
+
+  it("applies a held menu_set_items or menu_update to that menu only", async () => {
+    const publishedOnly = await buildReviewContent(database, site);
+    const content = await buildReviewContent(database, site, {
+      calls: [
+        {
+          tool: "menu_set_items",
+          args: {
+            name: "primary",
+            items: [
+              { id: "m1", label: "Home", type: "custom", customUrl: "/", parentId: null },
+              { id: "m9", label: "Shop", type: "custom", customUrl: "/shop", parentId: null },
+              { id: "m10", label: "Blog", type: "custom", customUrl: "/blog", parentId: null },
+            ],
+          },
+          swaps: [],
+          expect: {},
+        },
+        { tool: "menu_update", args: { name: "footer", label: "Footer links" }, swaps: [], expect: {} },
+      ],
+    });
+
+    expect(content.body.menus.primary).toEqual({
+      name: "primary",
+      label: "Primary",
+      items: [
+        { id: "m1", label: "Home", url: "/" },
+        { id: "m9", label: "Shop", url: "/shop" },
+        { id: "m10", label: "Blog", url: "/blog" },
+      ],
+    });
+    expect(content.body.menus.footer).toEqual({
+      name: "footer",
+      label: "Footer links",
+      items: [{ id: "f1", label: "Contact", url: "/contact" }],
+    });
+    // Nothing else in the body moved.
+    expect(content.body.entries).toEqual(publishedOnly.body.entries);
+    expect(content.body.settings).toEqual(publishedOnly.body.settings);
+  });
+
+  it("does not crash on unknown, failed or non-hosted held calls", async () => {
+    const publishedOnly = await buildReviewContent(database, site);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const failingGateway = {
+      view: async () => {
+        throw new Error("draft store unavailable");
+      },
+      publish: async () => undefined,
+      discard: async () => undefined,
+    };
+    const content = await buildReviewContent(database, site, {
+      calls: [
+        // The draft cannot be read: the published entry is kept.
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_about", title: "About" },
+          swaps: [],
+          expect: { live_revision: "live-about", draft_revision: "draft-about" },
+        },
+        // Unknown menu, malformed menu write, and tools this builder does not merge.
+        { tool: "menu_set_items", args: { name: "missing", items: [] }, swaps: [], expect: {} },
+        { tool: "menu_update", args: { name: "primary", label: 42 }, swaps: [], expect: {} },
+        { tool: "content_update", args: { collection: "pages", id: "pg_home", data: { title: "ignored" } }, swaps: [] },
+        { tool: "unknown_tool", args: {}, swaps: [] } as never,
+      ],
+      gateway: failingGateway,
+    });
+
+    expect(content.body).toEqual(publishedOnly.body);
+    expect(content.digest).toBe(publishedOnly.digest);
+    expect(warned).toHaveBeenCalled();
+    warned.mockRestore();
   });
 
   it("encodes the body exactly as the runtime does, byte for byte", async () => {

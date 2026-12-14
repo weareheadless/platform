@@ -6,12 +6,13 @@
  * entries) is frozen beside it: the same JSON snapshot shape `front/src/kit/dev-content.ts`
  * answers `virtual:wh-review-content` from, written once per prepared revision.
  *
- * **Published content only.** This is not the merged read model: a draft, or a held edit waiting
- * for the owner's approval, is never in the body — it is exactly what a visitor can already see.
- * Held edits join the read model in slice 4, together with the review that applies them; until
- * then a review must not show one, because the press that publishes it does not. That rule lives
- * here, where the site is read: `./review-body.ts` is handed the entries this file has already
- * chosen as published and has no status logic of its own.
+ * **Published content, plus the held calls a review is for.** With no held calls this is exactly
+ * what a visitor can already see: published entries only, never a draft. When a held change is
+ * passed in, its proposed effect is merged on top of that published read — a held entry's draft
+ * data replaces its live data, and a held menu write replaces that menu — so the review draws the
+ * change the owner is being asked to approve. Everything else stays published content. That rule
+ * lives here, where the site is read: `./review-body.ts` is handed the entries this file has
+ * already chosen and has no status logic of its own.
  *
  * The body itself — its assembly, its order and the canonical encoding it is digested in — is
  * `./review-body.ts`, which imports no framework so the parity script can load it under plain Node
@@ -26,14 +27,17 @@ import type { D1Database } from "./d1";
 import {
   buildBody,
   canonicalJson,
+  textOf,
   type ReviewBodyEntry,
   type ReviewContentBody,
   type ReviewMenuItem,
   type ReviewMenu,
 } from "./review-body";
-import { readLive, readMenus, signingJwk, type SnapshotFile } from "./snapshots";
+import { readLive, readMenus, signingJwk, type LiveMenu, type SnapshotFile } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
 import { readSiteAgent, workspaceCall } from "./site-agent-api";
+import { defaultDraftGateway, type DraftGateway, type DraftView } from "./site-pending";
+import type { HeldCall } from "./site-connector";
 
 export { canonicalJson, type ReviewContentBody, type ReviewMenuItem, type ReviewMenu } from "./review-body";
 
@@ -68,6 +72,109 @@ function publishedEntries(live: SnapshotFile): ReviewBodyEntry[] {
     entries.push({ collection: entry.collection, id: entry.id, slug: entry.slug, publishedAt: entry.publishedAt, data: entry.data });
   }
   return entries;
+}
+
+/** The key under which one entry in the live read is held. */
+const entryKey = (collection: string, id: string): string => `${collection}:${id}`;
+
+/**
+ * The published entries, with each held `publish_draft`'s draft data merged on top.
+ *
+ * Only the entries the held calls name are read again, and only through the draft gateway's view
+ * — the same view that held the publish — never a second full live read. The draft keeps the live
+ * entry's slug and publication time where it does not state its own. A held entry that was never
+ * published has no live metadata to borrow; it is included only when its draft states a slug or a
+ * title, and otherwise skipped rather than invented. A call whose draft cannot be read is logged
+ * and left out, so one unreadable draft never loses the rest of the review.
+ */
+async function proposedEntries(
+  database: D1Database,
+  site: SiteRow,
+  live: SnapshotFile,
+  calls: readonly HeldCall[],
+  gateway: DraftGateway,
+): Promise<ReviewBodyEntry[]> {
+  const order: string[] = [];
+  const byKey = new Map<string, ReviewBodyEntry>();
+  for (const entry of publishedEntries(live)) {
+    const key = entryKey(entry.collection, entry.id);
+    byKey.set(key, entry);
+    order.push(key);
+  }
+  for (const call of calls) {
+    if (call.tool !== "publish_draft") continue;
+    const collection = typeof call.args.collection === "string" ? call.args.collection : "";
+    const id = typeof call.args.id === "string" ? call.args.id : "";
+    if (!collection || !id) continue;
+    let view: DraftView;
+    try {
+      view = await gateway.view(database, site, collection, id);
+    } catch (error) {
+      console.warn(`[review-content] ${site.id} could not read the draft of ${collection}/${id}`, error);
+      continue;
+    }
+    const draft = view.draft;
+    if (!draft) continue;
+    const key = entryKey(collection, id);
+    const published = byKey.get(key);
+    const slug = textOf(draft.slug) ?? published?.slug ?? null;
+    const publishedAt = textOf(draft.published_at) ?? published?.publishedAt ?? null;
+    if (published) {
+      byKey.set(key, {
+        collection: published.collection,
+        id: published.id,
+        slug,
+        publishedAt,
+        data: draft,
+      });
+      continue;
+    }
+    /* Never published: there is no live entry to carry its route or order, so it joins only when
+       the draft itself says what it is. A draft with neither a slug nor a title cannot be placed
+       honestly and is skipped. */
+    const title = textOf(draft.title) ?? textOf(view.title);
+    if (!slug && !title) continue;
+    byKey.set(key, { collection, id, slug, publishedAt, data: draft });
+    order.push(key);
+  }
+  return order.map((key) => byKey.get(key)!);
+}
+
+/**
+ * The live menus with each held menu write applied to the one menu it names.
+ *
+ * A `menu_set_items` call replaces that menu's item list; a `menu_update` call replaces its label.
+ * The arguments are the stored shape the engine writes and `holdMenuWrite` recorded, so the same
+ * write `applyDrafts` would replay is applied here to the read copy. Other menus are untouched, and
+ * a call naming a menu the site does not have (or carrying malformed arguments) is left out rather
+ * than failing the snapshot.
+ */
+function proposedMenus(menus: readonly LiveMenu[], calls: readonly HeldCall[]): readonly LiveMenu[] {
+  let result: LiveMenu[] = [...menus];
+  for (const call of calls) {
+    if (call.tool !== "menu_set_items" && call.tool !== "menu_update") continue;
+    const name = typeof call.args.name === "string" ? call.args.name.trim() : "";
+    if (!name) continue;
+    const wantedLocale = typeof call.args.locale === "string" && call.args.locale ? call.args.locale : undefined;
+    const index = result.findIndex(
+      (menu) => menu.name === name && (wantedLocale === undefined || String(menu.locale ?? "") === wantedLocale),
+    );
+    if (index < 0) continue;
+    const current = result[index]!;
+    if (call.tool === "menu_update") {
+      if (typeof call.args.label !== "string") continue;
+      result[index] = { ...current, label: call.args.label };
+      continue;
+    }
+    if (!Array.isArray(call.args.items)) continue;
+    const items: Record<string, unknown>[] = [];
+    for (const item of call.args.items) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      items.push({ ...(item as Record<string, unknown>) });
+    }
+    result[index] = { ...current, items };
+  }
+  return result;
 }
 
 /** The collection URL patterns the site stores, which turn a reference into its own route. */
@@ -105,7 +212,11 @@ function connectedBody(site: SiteRow): ReviewContentBody {
  * sentence rather than written as an empty document. A connected site whose CMS this platform does
  * not host is not that case: it renders source only and gets the valid empty snapshot above.
  */
-export async function buildReviewContent(database: D1Database, site: SiteRow): Promise<ReviewContent> {
+export async function buildReviewContent(
+  database: D1Database,
+  site: SiteRow,
+  options: { calls?: readonly HeldCall[]; gateway?: DraftGateway } = {},
+): Promise<ReviewContent> {
   if (!site.code_repo) throw new Error("This site has no repository, so its content cannot be frozen for a review.");
   /* The connector decides, not the token: a connected repository must never need an EmDash
      credential it does not have, and a hosted site without a token still has content nobody can
@@ -122,11 +233,16 @@ export async function buildReviewContent(database: D1Database, site: SiteRow): P
     readMenus(site, token),
     patternsOf(site.id, key),
   ]);
+  const calls = options.calls ?? [];
+  const entries = calls.length
+    ? await proposedEntries(database, site, live, calls, options.gateway ?? defaultDraftGateway)
+    : publishedEntries(live);
+  const proposed = calls.length ? proposedMenus(menus, calls) : menus;
 
-  /* What may be in the body is decided here (published entries only, and a menu link only to one
-     of them); how the body is assembled is the shared builder's, so this file and the parity script
-     cannot disagree about it. */
-  const body = buildBody({ settings: live.settings, menus, entries: publishedEntries(live), patterns });
+  /* What may be in the body is decided here (published entries only, plus the held calls this
+     review is for, and a menu link only to one of them); how the body is assembled is the shared
+     builder's, so this file and the parity script cannot disagree about it. */
+  const body = buildBody({ settings: live.settings, menus: proposed, entries, patterns });
   const digest = await sha256(canonicalJson(body));
   return { contract: REVIEW_CONTENT_CONTRACT, digest, body };
 }

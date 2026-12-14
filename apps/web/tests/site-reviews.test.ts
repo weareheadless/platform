@@ -152,6 +152,29 @@ describe("freezing a review", () => {
     expect((sqlite.prepare("SELECT COUNT(*) AS count FROM site_reviews").get() as { count: number }).count).toBe(1);
   });
 
+  it("records a held change by change_id, resolves it by that id, and returns it on a repeat", async () => {
+    const { freezeReview, reviewForProposal } = await import("@/lib/site-reviews");
+    const input = {
+      message: "Extend the offer",
+      changeId: "change-1",
+      identity: "rev-1234aaaa5678bbbb",
+      author: "owner",
+    };
+    const first = await freezeReview(database, site, input);
+    expect(first.proposal_id).toBeNull();
+    expect(first.change_id).toBe("change-1");
+    expect(state.builder.calls).toBe(1);
+
+    const found = await reviewForProposal(database, site.id, "change-1", "rev-1234aaaa5678bbbb");
+    expect(found?.id).toBe(first.id);
+    expect(found?.content_digest).toBe(first.content_digest);
+
+    const again = await freezeReview(database, site, input);
+    expect(again.id).toBe(first.id);
+    expect(state.builder.calls).toBe(1);
+    expect((sqlite.prepare("SELECT COUNT(*) AS count FROM site_reviews").get() as { count: number }).count).toBe(1);
+  });
+
   it("does not rebuild content when a review for the proposal and identity already exists", async () => {
     const { freezeReview } = await import("@/lib/site-reviews");
     const first = await freezeReview(database, site, {
@@ -229,8 +252,12 @@ describe("restoring stored content", () => {
       "GET /v1/workspace/revision/rev-7777aaaa8888bbbb/review-content",
       "POST /v1/workspace/revision/rev-7777aaaa8888bbbb/review-content",
     ]);
-    const posted = JSON.parse(state.requests[1]!.body!) as { digest: string; content: unknown };
-    expect(posted).toEqual({ digest, content: (await reviewContent(review)).body });
+    const posted = JSON.parse(state.requests[1]!.body!) as { digest: string; content_text: string; content?: unknown };
+    // The exact stored bytes travel beside the digest; nothing is re-parsed and re-encoded.
+    expect(posted).toEqual({ digest, content_text: review.content_text });
+    expect(sha(posted.content_text)).toBe(digest);
+    expect(JSON.parse(posted.content_text)).toEqual((await reviewContent(review)).body);
+    expect(posted.content).toBeUndefined();
 
     // The workspace now holds that digest: a restore asks once and writes nothing.
     state.requests = [];
@@ -310,9 +337,10 @@ describe("preview reads never recapture live content", () => {
     expect(state.builder.calls).toBe(1);
     const posted = state.requests.find((call) => call.method === "POST");
     expect(posted?.path).toBe("/v1/workspace/revision/rev-a/review-content");
-    const body = JSON.parse(posted!.body!) as { digest: string; content: { settings: { title: string } } };
+    const body = JSON.parse(posted!.body!) as { digest: string; content_text: string };
     expect(body.digest).toBe(digestA);
-    expect(body.content.settings.title).toBe("Content A");
+    expect(JSON.parse(body.content_text).settings.title).toBe("Content A");
+    expect(sha(body.content_text)).toBe(digestA);
 
     // The workspace now holds digest A: the next draw makes no write and still builds nothing.
     state.requests = [];
