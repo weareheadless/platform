@@ -141,6 +141,102 @@ describe("approving a Wix change", () => {
     expect(writes(sqlite)).toBe(0);
     expect((await readPending(database, change.id))?.status).toBe("stale");
   });
+
+  it("refuses the whole batch when an expectation is empty", async () => {
+    const { database, sqlite } = world();
+    const { applyPending, createPending, readPending } = await import("@/lib/site-pending");
+    state.data.set("SiteText/row-1", { en: "Real estate · Riviera Maya" });
+    const change = await createPending(database, site, "the name's line", [held({})], "owner");
+
+    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/no values|cannot be checked/i);
+
+    expect(state.calls).toEqual([]);
+    expect(writes(sqlite)).toBe(0);
+    expect((await readPending(database, change.id))?.status).toBe("pending");
+  });
+
+  it("refuses an update call with a missing id", async () => {
+    const { database, sqlite } = world();
+    const { applyPending, createPending, readPending } = await import("@/lib/site-pending");
+    const change = await createPending(
+      database,
+      site,
+      "the name's line",
+      [
+        {
+          tool: "content_update",
+          args: { collection: "SiteText", data: { en: "Real estate" } },
+          swaps: [],
+          expect: { en: "Real estate · Riviera Maya" },
+        },
+      ],
+      "owner",
+    );
+
+    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/which item|cannot be checked/i);
+
+    expect(state.calls).toEqual([]);
+    expect(writes(sqlite)).toBe(0);
+    expect((await readPending(database, change.id))?.status).toBe("pending");
+  });
+
+  it("refuses an update call with a blank id", async () => {
+    const { database, sqlite } = world();
+    const { applyPending, createPending, readPending } = await import("@/lib/site-pending");
+    const change = await createPending(database, site, "the name's line", [held({ en: "Real estate · Riviera Maya" }, "   ")], "owner");
+
+    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/which item|cannot be checked/i);
+
+    expect(state.calls).toEqual([]);
+    expect(writes(sqlite)).toBe(0);
+    expect((await readPending(database, change.id))?.status).toBe("pending");
+  });
+
+  it("refuses the whole batch when only the last call is bad", async () => {
+    const { database, sqlite } = world();
+    const { applyPending, createPending, readPending } = await import("@/lib/site-pending");
+    state.data.set("SiteText/row-1", { en: "Real estate · Riviera Maya" });
+    state.data.set("SiteText/row-2", { en: "Book now" });
+    const change = await createPending(
+      database,
+      site,
+      "two good calls and a bad one",
+      [
+        held({ en: "Real estate · Riviera Maya" }, "row-1"),
+        held({ en: "Book now" }, "row-2"),
+        held({}, "row-3"),
+      ],
+      "owner",
+    );
+
+    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/no values|cannot be checked/i);
+
+    expect(state.calls).toEqual([]);
+    expect(writes(sqlite)).toBe(0);
+    expect((await readPending(database, change.id))?.status).toBe("pending");
+  });
+
+  it("still applies a valid batch in order", async () => {
+    const { database, sqlite } = world();
+    const { applyPending, createPending, readPending } = await import("@/lib/site-pending");
+    state.data.set("SiteText/row-1", { en: "Real estate · Riviera Maya" });
+    state.data.set("SiteText/row-2", { en: "Book now" });
+    const change = await createPending(
+      database,
+      site,
+      "two good calls",
+      [held({ en: "Real estate · Riviera Maya" }, "row-1"), held({ en: "Book now" }, "row-2")],
+      "owner",
+    );
+
+    await applyPending(database, site, change.id, "owner");
+
+    expect(state.calls).toMatchObject([
+      { name: "content_update", args: { collection: "SiteText", id: "row-1" } },
+      { name: "content_update", args: { collection: "SiteText", id: "row-2" } },
+    ]);
+    expect((await readPending(database, change.id))?.status).toBe("applied");
+  });
 });
 
 function after(sqlite: ReturnType<typeof testDatabase>["sqlite"]): string | null {

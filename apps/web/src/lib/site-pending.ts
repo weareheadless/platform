@@ -451,6 +451,77 @@ async function setStatus(database: D1Database, id: string, status: PendingStatus
     .run();
 }
 
+/** A plain key/value record, not null, an array or another kind of object. */
+function plainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function nonBlank(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
+ * The structural checks for an approved change on a connected site: every call must have
+ * identifiers its preflight can use and expectations that actually pin something. This runs
+ * over the whole batch before any read or write, so a malformed last call refuses the batch
+ * without touching the site.
+ */
+function checkWixCall(call: HeldCall): void {
+  const expect: unknown = call.expect;
+  if (!plainRecord(expect)) {
+    throw new Error(
+      "This change was prepared without readable values to check against the site, so it cannot be approved. Nothing was applied; ask for the change again.",
+    );
+  }
+  const isCreate = call.tool === "content_create";
+  if (!isCreate && Object.keys(expect).length === 0) {
+    throw new Error(
+      "This change has no values to compare against the site, so it cannot be checked. Nothing was applied; ask for the change again.",
+    );
+  }
+  if (
+    call.tool === "content_create" ||
+    call.tool === "content_update" ||
+    call.tool === "content_publish" ||
+    call.tool === "content_unpublish"
+  ) {
+    if (!nonBlank(call.args.collection)) {
+      throw new Error(
+        "This change does not say which collection it would change, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
+      );
+    }
+    if (call.tool !== "content_create" && !nonBlank(call.args.id)) {
+      throw new Error(
+        "This change does not say which item it would change, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
+      );
+    }
+    if (call.tool === "content_update" && plainRecord(call.args.data)) {
+      const fields = Object.keys(call.args.data);
+      if (fields.some((field) => !Object.prototype.hasOwnProperty.call(expect, field))) {
+        throw new Error(
+          "This change does not record what the site holds for everything it would change, so it cannot be checked. Nothing was applied; ask for the change again.",
+        );
+      }
+    }
+    return;
+  }
+  if (call.tool === "menu_set_items" || call.tool === "menu_update") {
+    if (!nonBlank(call.args.name)) {
+      throw new Error(
+        "This change does not say which menu it would change, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
+      );
+    }
+    throw new Error(
+      "This kind of change cannot be applied to a connected site, so nothing was applied. Ask for the change again.",
+    );
+  }
+  throw new Error(
+    "This kind of change has no check we can make against the site, so nothing was applied. Ask for the change again.",
+  );
+}
+
 /**
  * The owner approved it. The calls are replayed in the order the turn made them, so a create whose
  * id a later update needs still works, and every one of them writes its own ledger row. The fields
@@ -491,21 +562,23 @@ export async function applyPending(
         "This change was prepared while the site could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
       );
     }
+    checkWixCall(call);
   }
   for (const call of change.calls) {
     // A creation has no current item to read: its hold recorded the empty block, which is known.
-    const itemId = call.args.id;
-    if (call.tool === "content_create" || itemId === undefined) continue;
+    if (call.tool === "content_create") continue;
+    const itemId = String(call.args.id);
     let current: Awaited<ReturnType<typeof wixGet>>;
     try {
-      current = await wixGet(connection.credential, String(call.args.collection), String(itemId));
+      current = await wixGet(connection.credential, String(call.args.collection), itemId);
     } catch (error) {
-      console.warn(`[pending] ${site.id} could not read ${String(call.args.collection)}/${String(itemId)} to approve it`, error);
+      console.warn(`[pending] ${site.id} could not read ${String(call.args.collection)}/${itemId} to approve it`, error);
       throw new Error(
         "The site could not be read just now, so this change cannot be checked against what is there. Nothing was applied; ask for the change again in a moment.",
       );
     }
-    for (const [field, value] of Object.entries(call.expect ?? {})) {
+    const expect = call.expect as Record<string, unknown>;
+    for (const [field, value] of Object.entries(expect)) {
       if (JSON.stringify(current.data?.[field]) !== JSON.stringify(value)) {
         await setStatus(database, change.id, "stale");
         throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
