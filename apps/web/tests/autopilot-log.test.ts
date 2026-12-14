@@ -12,6 +12,10 @@ describe("how an autopilot action reads on the dashboard", () => {
     expect(actionState({ verdict: "accepted", status: "implemented" })).toBe("working");
   });
 
+  it("waits for the owner when the change is prepared and awaiting approval", () => {
+    expect(actionState({ verdict: "accepted", status: "awaiting-approval" })).toBe("waiting");
+  });
+
   it("is a failure when the check found a problem it could not fix", () => {
     expect(actionState({ verdict: "adapted", status: "unresolved" })).toBe("failed");
   });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
+import { recordStep, setStatus } from "@/lib/autopilot-log";
 import { settleChange } from "@/lib/autopilot-settle";
 import { readBrief, readSiteContext, type SiteContext } from "@/lib/crawlseo";
 import { db, first, nowIso } from "@/lib/db";
@@ -16,6 +17,28 @@ import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
 
 type RunVerdict = "accepted" | "adapted" | "held" | "refused" | "failed";
+
+/** The reason recorded when no site can be identified for the idea's page. */
+function noSiteReason(pageUrl: string | null | undefined): string {
+  if (!pageUrl) return "Could not identify the site: this idea names no page, so nothing was changed.";
+  try {
+    const host = new URL(pageUrl).host.toLowerCase();
+    return `No live site under that address (${host}), so nothing was changed.`;
+  } catch {
+    return "Could not identify the site: the idea's page address could not be read, so nothing was changed.";
+  }
+}
+
+/** Whether the turn attached a held change card (a pending change waiting for approval). */
+function hasPendingCard(cardsJson: string | null | undefined): boolean {
+  if (!cardsJson) return false;
+  try {
+    const cards = JSON.parse(cardsJson) as unknown;
+    return Array.isArray(cards) && cards.some((card) => Boolean(card) && typeof card === "object" && (card as { kind?: unknown }).kind === "pending");
+  } catch {
+    return false;
+  }
+}
 
 async function record(input: {
   customerId: string;
@@ -72,9 +95,25 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
   const brief = await readBrief(projectId, opportunityId).catch(() => null);
   if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
 
-  // The site that serves the page the idea is about, not simply the newest one.
+  // The site that serves the page the idea is about, not simply the newest one. When no site
+  // serves that address (or the address is missing or unreadable), nothing is sent to any site.
   const site = await readSiteForPage(database, customerId, brief.pageUrl);
-  if (!site || site.status !== "ready") redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  if (!site) {
+    await record({
+      customerId,
+      // No site was identified; the empty id keeps the decision without pointing at another site.
+      siteId: "",
+      opportunityId,
+      title: brief.title,
+      verdict: "failed",
+      reason: noSiteReason(brief.pageUrl),
+      instruction: null,
+      model: null,
+    });
+    revalidatePath(ideaPath(customerId, opportunityId));
+    return redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  }
+  if (site.status !== "ready") redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
   // An idea without a change and a measure is not a decision yet; sending it to the webmaster
   // would be sending it our own guess at what the engine meant.
   if (!brief.action || !brief.successMeasure) redirect(`${ideaPath(customerId, opportunityId)}?notice=not-ready`);
@@ -177,16 +216,51 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
   if (asked?.id) await database.prepare("UPDATE idea_runs SET message_id = ?1 WHERE id = ?2").bind(asked.id, runId).run();
 
   // A turn that changed nothing saved nothing: whatever it replied, the site was not touched.
-  const reply = await first<{ body: string; snapshot_id: string | null }>(
+  // A held change is not a failure: it is recorded as a pending change and its message carries a
+  // pending card, with no snapshot because nothing went live. Only when there is neither a
+  // snapshot (a publish) nor a held pending change did the turn really change nothing.
+  const reply = await first<{ body: string; snapshot_id: string | null; cards_json: string | null }>(
     database
-      .prepare("SELECT body, snapshot_id FROM chat_messages WHERE site_id = ?1 AND role = 'assistant' AND created_at >= ?2 ORDER BY rowid DESC LIMIT 1")
+      .prepare("SELECT body, snapshot_id, cards_json FROM chat_messages WHERE site_id = ?1 AND role = 'assistant' AND created_at >= ?2 ORDER BY rowid DESC LIMIT 1")
       .bind(site.id, startedIso),
   );
   if (!reply?.snapshot_id) {
+    const held =
+      hasPendingCard(reply?.cards_json) ||
+      Boolean(
+        await database
+          .prepare("SELECT id FROM pending_changes WHERE site_id = ?1 AND status = 'pending' AND created_at >= ?2 ORDER BY created_at DESC, rowid DESC LIMIT 1")
+          .bind(site.id, startedIso)
+          .first<{ id: string }>(),
+      );
+    if (held) {
+      const said = (reply?.body ?? "the change is ready").split("\n")[0]?.slice(0, 200) ?? "the change is ready";
+      await recordStep(database, {
+        runId,
+        customerId,
+        siteId: site.id,
+        kind: "sent",
+        verdict: "awaiting approval",
+        detail: `Prepared for your approval: ${said}`,
+        instruction: check.instruction,
+        messageId: asked?.id ?? null,
+        model: check.model,
+      });
+      await setStatus(
+        database,
+        runId,
+        "awaiting-approval",
+        "The change is ready and waits for your approval. Nothing is live until you approve it.",
+        0,
+      );
+      revalidatePath(ideaPath(customerId, opportunityId));
+      revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
+      return redirect(`${ideaPath(customerId, opportunityId)}?notice=awaiting-approval`);
+    }
     const said = (reply?.body ?? "it answered nothing").split("\n")[0]?.slice(0, 200) ?? "it answered nothing";
     await database.prepare("UPDATE idea_runs SET verdict = 'failed', reason = ?1 WHERE id = ?2").bind(`nothing went live: ${said}`, runId).run();
     revalidatePath(ideaPath(customerId, opportunityId));
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=turn-failed`);
+    return redirect(`${ideaPath(customerId, opportunityId)}?notice=turn-failed`);
   }
 
   // Then the same second look the programmatic lane makes: read the site, and correct it once.

@@ -10,7 +10,7 @@ import type { D1Database } from "./d1";
 import { nowIso } from "./db";
 
 /** The outcome of the second look, as stored on the decision. */
-export type Status = "implemented" | "verified" | "corrected" | "unresolved" | "failed";
+export type Status = "awaiting-approval" | "implemented" | "verified" | "corrected" | "unresolved" | "failed";
 
 export type StepKind = "sent" | "checked" | "corrected" | "settled";
 
@@ -46,6 +46,7 @@ export type Action = {
 export function actionState(action: Pick<Action, "verdict" | "status">): "done" | "refused" | "waiting" | "failed" | "working" {
   if (action.status === "unresolved") return "failed";
   if (action.status === "verified" || action.status === "corrected") return "done";
+  if (action.status === "awaiting-approval") return "waiting";
   if (action.status === "implemented") return "working";
   if (action.verdict === "held") return "waiting";
   if (action.verdict === "refused") return "refused";

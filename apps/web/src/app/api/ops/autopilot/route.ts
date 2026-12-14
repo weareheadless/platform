@@ -13,7 +13,7 @@ import { readSiteContext } from "@/lib/crawlseo";
 import { db, first } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { verifyChange } from "@/lib/idea-implement";
-import { readSiteForPage } from "@/lib/sites";
+import { readSite } from "@/lib/sites";
 import { readBindings } from "@/lib/views";
 
 /** How many customers one fleet call looks at before it gives up and asks the timer again. */
@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
     const database = await db();
     const bindings = await readBindings(database, body.customerId);
     const contextSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
-    const site = await readSiteForPage(database, body.customerId, null);
+    const site = await readSite(database, body.customerId);
     if (!site) return Response.json({ error: "this account has no site" }, { status: 404 });
     const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(body.customerId));
     const context = contextSiteId ? await readSiteContext(contextSiteId).catch(() => null) : null;

@@ -123,22 +123,24 @@ export async function readSite(database: D1Database, customerId: string): Promis
 }
 
 /**
- * The site an idea is about.
+ * The site an idea is about: the account's site whose domain or platform address serves the
+ * brief's page.
  *
- * A brief names the page it wants changed. When one of the account's sites serves that page
- * (its own domain, or the platform address it was published on), that is the site to change;
- * otherwise the newest site, which is what every other screen here uses. The match is on the
- * host, never on a path, so an idea about `/pricing` still finds the site that owns the domain.
+ * The match is on the host, never on a path, so an idea about `/pricing` still finds the site
+ * that owns the domain. It never guesses: a page URL whose host matches none of the account's
+ * sites returns null, and so do a missing or unparseable page URL. Callers that want the
+ * account's newest site for a screen (and are not acting on behalf of a named page) use
+ * `readSite` instead.
  */
 export async function readSiteForPage(database: D1Database, customerId: string, pageUrl: string | null | undefined): Promise<SiteRow | null> {
-  const newest = await readSite(database, customerId);
-  if (!pageUrl) return newest;
+  if (!pageUrl) return null;
   let host: string;
   try {
     host = new URL(pageUrl).host.toLowerCase();
   } catch {
-    return newest;
+    return null;
   }
+  if (!host) return null;
   const sites = await database
     .prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC`)
     .bind(customerId)
@@ -154,7 +156,7 @@ export async function readSiteForPage(database: D1Database, customerId: string, 
     }
     return false;
   });
-  return stale(found ?? newest);
+  return found ? stale(found) : null;
 }
 
 /** One site by its id. */
