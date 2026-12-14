@@ -33,7 +33,7 @@ import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity } from "./preview-revision";
-import { ensureReviewContent } from "./review-content";
+import { freezeReview, restoreReviewContent } from "./site-reviews";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
 import { firstSentence } from "./site-history";
@@ -1903,10 +1903,10 @@ function businessBlock(profile: BusinessProfile | null): string {
 async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity: string, error: unknown): Promise<void> {
   const said = error instanceof Error ? error.message.trim() : String(error).trim();
   /* A revision that is still being prepared has not failed: the runtime refuses content for an
-     identity it has not finished, and the frame freezes it later, when it draws that revision
-     (`ensureReviewContent`, in the frame route). Telling the owner here is the scare message for a
-     revision that is merely on its way — so it is a log line and nothing more. Detected from what
-     the runtime said, because the refusal is a 404 body, not a status this layer holds. */
+     identity it has not finished, and the preview restores the stored content later, when it draws
+     that revision. Telling the owner here is the scare message for a revision that is merely on its
+     way — so it is a log line and nothing more. Detected from what the runtime said, because the
+     refusal is a 404 body, not a status this layer holds. */
   if (/not prepared/i.test(said)) {
     console.info(`[webmaster] ${site.id} revision ${identity}'s content is not frozen yet (still being prepared)`);
     return;
@@ -1929,20 +1929,35 @@ async function noteUnfrozenReview(database: D1Database, site: SiteRow, identity:
 }
 
 /**
- * Give one prepared revision the content it renders, and report a refusal rather than swallow it.
+ * Freeze one prepared revision's durable review and push its stored content to the workspace.
  *
  * Called from the one place every recording of a working copy goes through, so a revision the turn
- * prepared has its content before the window can draw it — not only a revision the window asked
- * for itself. It asks first and writes only when the content is missing (`ensureReviewContent`), so
- * the recording of an already-frozen revision costs one small GET instead of a full read of the
- * live site. A revision that cannot take content yet (still preparing, per the runtime's own
- * refusal) is retried by the next recording and by the frame that draws it; nothing here is
- * remembered between calls.
+ * prepared has its review content saved once before the window can draw it. The dashboard's review
+ * row is the one frozen copy: a repeat for the same proposal and identity returns that row without
+ * building live content again. Restoring it to the workspace is the only write here; a revision
+ * still being prepared (the runtime's own refusal) is logged as information and no scare message,
+ * and the next restore retries it.
  */
-async function freezeRevisionContent(database: D1Database, site: SiteRow, identity: string | null | undefined): Promise<void> {
+async function freezeRevisionContent(
+  database: D1Database,
+  site: SiteRow,
+  identity: string | null | undefined,
+  proposalId?: string | null,
+  author?: string | null,
+): Promise<void> {
   if (!identity) return;
   try {
-    await ensureReviewContent(database, site, identity);
+    const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
+    const revision = proposal?.revision?.identity === identity ? proposal.revision : null;
+    const review = await freezeReview(database, site, {
+      message: proposal?.message ?? "",
+      proposalId: proposal?.id ?? proposalId ?? null,
+      identity,
+      baseCommit: revision?.baseCommit ?? null,
+      author: author ?? proposal?.author ?? null,
+      calls: [],
+    });
+    await restoreReviewContent(database, site, review);
   } catch (error) {
     await noteUnfrozenReview(database, site, identity, error);
   }
@@ -1971,12 +1986,6 @@ export async function recordWorkingCopy(
   const preview = patch ? { css: patch.css ?? undefined, html: patch.html ?? [] } : null;
   const drew = Boolean(preview?.css?.trim()) || Boolean(preview?.html?.length);
   const diff = (working.diff || "").slice(0, 8_000);
-  /* The revision is prepared before this is called, so its content is frozen here — once, before
-     either way of recording the row, because the turn's own revision is the one the window opens
-     on and a prepared revision with no content is a review the runtime answers with its "no
-     snapshot" refusal instead of the site. Both callers (the inline turn and the collecting job)
-     come through this function, so the turn is covered as well as the window's own ask. */
-  await freezeRevisionContent(database, site, revision?.identity);
   /* Asked to look at the change it already made, the turn leaves the same working copy behind.
      That is the same change, not a second one: it keeps its row and its place in the list, and the
      row is pointed at whatever has been prepared since — a revision recorded while it was still
@@ -1984,9 +1993,13 @@ export async function recordWorkingCopy(
   const previous = await latestWorkspaceProposal(database, site.id).catch(() => null);
   if (previous && previous.files[0]?.replace === diff) {
     await setProposalRevision(database, previous.id, drew ? preview : previous.preview, revision ?? previous.revision);
+    /* The turn's own revision is frozen against the row it belongs to, so the durable review and
+       the proposal always point at the same revision. Both callers (the inline turn and the
+       collecting job) come through this function, so the turn is covered as well as a window ask. */
+    await freezeRevisionContent(database, site, revision?.identity, previous.id, author);
     return;
   }
-  await createProposal(database, {
+  const created = await createProposal(database, {
     site_id: site.id,
     customer_id: site.customer_id,
     message: (asked.trim() || firstSentence(reply) || "A change to your site's code").slice(0, 160),
@@ -2004,6 +2017,7 @@ export async function recordWorkingCopy(
     revision,
     author,
   });
+  await freezeRevisionContent(database, site, revision?.identity, created.id, author);
 }
 
 /**

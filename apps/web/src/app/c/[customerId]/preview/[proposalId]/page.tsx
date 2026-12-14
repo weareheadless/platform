@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { encodeRoute } from "@/lib/preview-route";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
-import { frozenReviewDigest } from "@/lib/review-content";
+import { reviewForProposal } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal } from "@/lib/site-release";
 
@@ -102,10 +102,13 @@ export default async function PreviewPage({
   /* A change the workspace prepared a revision of is shown as that revision: the frame's own
      document — the site's source, served by its own runtime — under this change's capability. */
   const revision = change.revision;
-  /* The content digest this review's frame is drawn from, when the workspace has frozen one. It is
-     carried in the frame's URL so the same source rendering different content is a different URL —
-     a content-only change must not be answered from a cache with the previous review's bytes. */
-  const contentDigest = revision?.identity ? await frozenReviewDigest(database, site, revision.identity) : null;
+  /* The content digest this review's frame is drawn from, taken from the stored review record. It
+     is carried in the frame's URL so the same source rendering different content is a different
+     URL — a content-only change must not be answered from a cache with the previous review's bytes.
+     No stored review means no digest, never a workspace capture. */
+  const contentDigest = revision?.identity
+    ? ((await reviewForProposal(database, site.id, change.id, revision.identity))?.content_digest ?? null)
+    : null;
   const revisionUrl = revision?.identity
     ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
         await frameToken(customerId, change.id),

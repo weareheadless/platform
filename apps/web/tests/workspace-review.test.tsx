@@ -182,28 +182,31 @@ describe("the workspace's one review", () => {
   it("carries the review's frozen content digest in the iframe URL", async () => {
     const { database, sqlite } = world();
     const identity = "rev-abc1234567890a";
-    await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
+    const digest = "e".repeat(64);
+    sqlite
+      .prepare(
+        `INSERT INTO site_reviews (id, site_id, customer_id, status, message, proposal_id, source_json,
+           content_contract, content_digest, content_text, created_at, frozen_at)
+         VALUES ('review-1', 'site-a', 'tenant-a', 'ready', 'A source change', ?, ?, 'content-v1', ?, ?, '2026-12-01T11:00:01Z', '2026-12-01T11:00:01Z')`,
+      )
+      .run(source.id, JSON.stringify({ identity }), digest, JSON.stringify({ settings: {}, menus: {}, entries: {} }));
     sqlite
       .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)")
       .run("site-a", "https://workspace.test/v1/workspace", "ws-token", "2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z");
-    const digest = "e".repeat(64);
+    const calls: string[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith(`/revision/${identity}/review-content`)) {
-        return new Response(JSON.stringify({ identity, digest, bytes: 4_096 }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
+      calls.push(String(input));
       return new Response("Not found", { status: 404 });
     });
 
     const { frame, open } = previewUrls(await render("site-a"));
 
     // The same source with different content is a different URL, so a browser cannot answer it
-    // with the previous review's bytes.
+    // with the previous review's bytes. The digest is the dashboard's stored review, not a workspace read.
     expect(frame).toContain(`c=${digest}`);
     expect(open).toContain(`c=${digest}`);
     expect(frame).toContain("k=");
+    expect(calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
 });

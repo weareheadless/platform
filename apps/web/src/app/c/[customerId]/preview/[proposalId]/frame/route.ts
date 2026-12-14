@@ -4,8 +4,8 @@ import type { D1Database } from "@/lib/d1";
 import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
-import { readReviewContent, readSiteAgent } from "@/lib/site-agent-api";
-import { ensureReviewContent } from "@/lib/review-content";
+import { readSiteAgent } from "@/lib/site-agent-api";
+import { restoreReviewContent, reviewForProposal } from "@/lib/site-reviews";
 import { splitRoute } from "@/lib/preview-route";
 import { readSiteById, type SiteRow } from "@/lib/sites";
 import { APPROXIMATION_LABEL, type PreviewRevision } from "@/lib/preview-revision";
@@ -163,43 +163,29 @@ async function fromRevision(input: {
 }
 
 /**
- * The content the revision this frame is about to draw renders, frozen when there is none yet.
+ * Restore the content the stored review for this change was frozen with, and return its digest.
  *
- * This is the one place every draw of a review passes through — the owner's window, a reload, a
- * click through the site's own routes, a picture the assistant takes of the same URL — which is
- * why the guarantee lives here: a revision the owner is shown has its content by construction, not
- * because some earlier write happened to succeed. A freeze refused while the revision was still
- * being prepared is retried at the moment it is drawn.
+ * A preview read never builds content and never reads the live site/CMS: the durable review record
+ * was frozen when the change was recorded, and this only pushes those exact stored bytes back to
+ * the workspace when it does not already hold that digest. No stored review for this proposal and
+ * identity means `null` (the frame falls back to what it does with no content), never a capture.
  *
- * **The workspace's own answer decides, and nothing else does.** The review is frozen exactly when
- * the workspace reports there is no review to draw — its content route answers 404, or it holds no
- * digest for this revision. A digest in the frame's URL came from a browser (`c`), so it is never
- * what decides: an old or invented but well-formed value that differs from what the workspace
- * reports is stale, and acting on it would rewrite a review that is already frozen, which is a
- * recapture of the owner's content caused by a query value.
- *
- * Only for a revision the workspace says is prepared: an identity it is still building has no
- * content to freeze, and asking is the runtime's own refusal. Silent on every failure — this must
- * never replace the frame with an error page. `fromRevision` already answers for a revision with no
- * content (the workspace's "not drawing this yet"), and the next draw asks again.
+ * Silent on every failure — this must never replace the frame with an error page.
  */
 async function ensureContentForDraw(
   database: D1Database,
   site: SiteRow,
+  proposalId: string,
   revision: PreviewRevision,
 ): Promise<string | null> {
   if (revision.state !== "prepared") return null;
   try {
-    const agent = await readSiteAgent(database, site.id);
-    if (!agent) return null;
-    // The cheap question first: a frozen revision is one GET, never a rebuild of the whole review.
-    const frozen = await readReviewContent(agent, revision.identity);
-    if (frozen?.digest) return frozen.digest;
-    // Nothing to draw for this revision: freeze it once, now, and draw what was written.
-    const written = await ensureReviewContent(database, site, revision.identity);
-    return written.digest;
+    const review = await reviewForProposal(database, site.id, proposalId, revision.identity);
+    if (!review) return null;
+    const restored = await restoreReviewContent(database, site, review);
+    return restored?.digest ?? null;
   } catch (error) {
-    console.error(`[preview] ${site.id} could not freeze revision ${revision.identity}'s content before drawing it`, error);
+    console.error(`[preview] ${site.id} could not restore revision ${revision.identity}'s content before drawing it`, error);
     return null;
   }
 }
@@ -261,7 +247,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     if (suppliedDigest !== null && !/^[0-9a-f]{64}$/.test(suppliedDigest)) {
       console.warn(`[preview] ${proposalId} was drawn with a digest that is not a digest; ignoring it`);
     }
-    const content = await ensureContentForDraw(database, site, change.revision);
+    const content = await ensureContentForDraw(database, site, change.id, change.revision);
     const served = await fromRevision({
       database,
       site,

@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SiteApiError } from "@platform/sites";
 
-import { buildReviewContent, canonicalJson, ensureReviewContent, writeReviewContent } from "@/lib/review-content";
+import { buildReviewContent, canonicalJson, writeReviewContent } from "@/lib/review-content";
 import type { SiteRow } from "@/lib/sites";
 
 import { testDatabase } from "./fixtures/fake-d1";
@@ -431,77 +431,3 @@ describe("the content a review is frozen with", () => {
   });
 });
 
-/**
- * Freezing only what is not frozen.
- *
- * Every draw of a revision asks for its content, and a freeze reads the whole live site, so the
- * question comes before the work: a revision that already has content costs one small GET and
- * nothing else.
- */
-describe("the content a revision is ensured to have", () => {
-  const json = { "content-type": "application/json" };
-
-  it("asks the workspace once and builds nothing when the revision already has content", async () => {
-    state.workspace = (pathname, method) =>
-      pathname.endsWith("/revision/rev-abc123/review-content") && method === "GET"
-        ? new Response(JSON.stringify({ identity: "rev-abc123", digest: "a".repeat(64), bytes: 4_096, prepared_at: "2026-12-13T00:00:00Z" }), {
-            status: 200,
-            headers: json,
-          })
-        : new Response(JSON.stringify({ error: "unexpected request" }), { status: 500 });
-
-    await expect(ensureReviewContent(database, site, "rev-abc123")).resolves.toEqual({ digest: "a".repeat(64), bytes: 4_096 });
-
-    // One question, on the revision's own route, and the answer is the digest that was already there.
-    const asked = state.calls.filter((call) => call.url.startsWith("https://agent.test/"));
-    expect(asked.map((call) => call.url)).toEqual(["https://agent.test/api/revision/rev-abc123/review-content"]);
-    expect(asked[0]!.init?.method).toBe("GET");
-    // No write, and — the point of asking — no read of the live site at all.
-    expect(state.calls.filter((call) => call.url.includes("/_emdash/"))).toEqual([]);
-  });
-
-  it("builds and writes the content when the revision has none", async () => {
-    state.workspace = (pathname, method) =>
-      pathname.endsWith("/review-content") && method === "GET"
-        ? new Response(JSON.stringify({ error: "this revision has no review content yet" }), { status: 404, headers: json })
-        : new Response(JSON.stringify({ ok: true }), { status: 200, headers: json });
-
-    const result = await ensureReviewContent(database, site, "rev-abc123");
-
-    expect(result.digest).toMatch(/^[0-9a-f]{64}$/);
-    // The live site was read, and the content was posted against the revision whose content was missing.
-    expect(state.calls.some((call) => call.url.includes("/_emdash/api/mcp"))).toBe(true);
-    const posted = state.calls.find((call) => call.url.endsWith("/review-content") && call.init?.method === "POST");
-    expect(posted?.url).toBe("https://agent.test/api/revision/rev-abc123/review-content");
-    expect(result.bytes).toBe(new TextEncoder().encode(String(posted!.init!.body)).length);
-  });
-
-  it("rewrites the content when the digest it is asked for is not the one frozen", async () => {
-    /* Same source identity, different content: a content-only change. The frozen snapshot is
-       another review's content, so it must not be drawn as this one's. */
-    const frozenDigest = "a".repeat(64);
-    state.workspace = (pathname, method) =>
-      pathname.endsWith("/review-content") && method === "GET"
-        ? new Response(JSON.stringify({ identity: "rev-abc123", digest: frozenDigest, bytes: 4_096 }), { status: 200, headers: json })
-        : new Response(JSON.stringify({ ok: true }), { status: 200, headers: json });
-
-    const result = await ensureReviewContent(database, site, "rev-abc123", "b".repeat(64));
-
-    expect(result.digest).toMatch(/^[0-9a-f]{64}$/);
-    expect(result.digest).not.toBe(frozenDigest);
-    // The live site was read and the new content posted, instead of trusting the old digest.
-    expect(state.calls.some((call) => call.url.includes("/_emdash/api/mcp"))).toBe(true);
-    expect(state.calls.find((call) => call.url.endsWith("/review-content") && call.init?.method === "POST")).toBeTruthy();
-  });
-
-  it("trusts the frozen content when it is the digest this review is about", async () => {
-    const expected = "a".repeat(64);
-    state.workspace = (pathname) =>
-      pathname.endsWith("/review-content")
-        ? new Response(JSON.stringify({ identity: "rev-abc123", digest: expected, bytes: 4_096 }), { status: 200, headers: json })
-        : new Response(JSON.stringify({ error: "unexpected request" }), { status: 500 });
-
-    await expect(ensureReviewContent(database, site, "rev-abc123", expected)).resolves.toEqual({ digest: expected, bytes: 4_096 });
-    expect(state.calls.filter((call) => call.url.includes("/_emdash/"))).toEqual([]);
-  });
-});

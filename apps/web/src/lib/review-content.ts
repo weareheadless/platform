@@ -33,7 +33,7 @@ import {
 } from "./review-body";
 import { readLive, readMenus, signingJwk, type SnapshotFile } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
-import { readSiteAgent, readReviewContent, workspaceCall } from "./site-agent-api";
+import { readSiteAgent, workspaceCall } from "./site-agent-api";
 
 export { canonicalJson, type ReviewContentBody, type ReviewMenuItem, type ReviewMenu } from "./review-body";
 
@@ -163,46 +163,4 @@ export async function writeReviewContent(
   return { digest, bytes: new TextEncoder().encode(payload).length };
 }
 
-/**
- * The revision's content, frozen exactly once: what the workspace already holds, or what is built
- * and written now when it holds nothing.
- *
- * The cheap question comes first on purpose — asking the workspace what digest it has for an
- * identity is one small GET, while a freeze is a read of the whole live site (every published entry
- * of seven collections, both menus, the schema). Every draw of a revision passes through here, and
- * a revision's content does not usually change once prepared, so re-freezing on each draw paid the
- * full read to write bytes the runtime already had.
- *
- * `expectedDigest` is the content this review is about, when the caller has one. A revision's
- * source identity does not move when only its content changed, so a frozen snapshot whose digest is
- * not the expected one is another review's content under this revision's name: it is rebuilt and
- * rewritten rather than drawn.
- */
-export async function ensureReviewContent(
-  database: D1Database,
-  site: SiteRow,
-  identity: string,
-  expectedDigest: string | null = null,
-): Promise<{ digest: string; bytes: number }> {
-  const agent = await readSiteAgent(database, site.id);
-  if (!agent) throw new Error("This site has no workspace, so there is nowhere to freeze its review content.");
-  const frozen = await readReviewContent(agent, identity);
-  // A digest is what binds the content to the revision; content the workspace cannot name a digest
-  // for is not content this review can claim, so it is built rather than trusted.
-  if (frozen?.digest && (!expectedDigest || frozen.digest === expectedDigest)) return { digest: frozen.digest, bytes: frozen.bytes };
-  return writeReviewContent(database, site, identity);
-}
 
-/**
- * The digest the workspace already holds for this revision, without building or writing one.
- *
- * The frame URL and its client-side key carry this digest so a browser cannot reuse bytes from
- * the previous review of the same source identity. A missing workspace or a refused read is `null`
- * here: the caller is building a URL, not claiming the content exists.
- */
-export async function frozenReviewDigest(database: D1Database, site: SiteRow, identity: string): Promise<string | null> {
-  const agent = await readSiteAgent(database, site.id).catch(() => null);
-  if (!agent) return null;
-  const frozen = await readReviewContent(agent, identity).catch(() => null);
-  return frozen?.digest ?? null;
-}

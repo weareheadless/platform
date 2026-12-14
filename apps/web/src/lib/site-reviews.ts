@@ -1,0 +1,333 @@
+/**
+ * Durable review records owned by the dashboard, frozen once.
+ *
+ * A review saves the exact source revision and the exact content bytes it renders before the owner
+ * is shown it. The row lives outside the workspace, so a preview read can only restore stored
+ * inputs — never recapture live CMS data or select a different review. Superseded rows stay
+ * readable by id with their immutable content.
+ */
+import type { D1Database } from "./d1";
+
+import { nowIso } from "./db";
+import { buildReviewContent, canonicalJson, type ReviewContent, type ReviewContentBody } from "./review-content";
+import { readReviewContent, readSiteAgent, workspaceCall } from "./site-agent-api";
+import type { SiteRow } from "./sites";
+
+export type SiteReviewStatus = "preparing" | "ready" | "publishing" | "published" | "failed" | "superseded";
+
+export type SiteReviewSource = {
+  identity?: string;
+  base_commit?: string;
+  tree?: string;
+};
+
+export type SiteReview = {
+  id: string;
+  site_id: string;
+  customer_id: string;
+  status: SiteReviewStatus;
+  message: string;
+  proposal_id: string | null;
+  change_id: string | null;
+  source: SiteReviewSource | null;
+  content_contract: string | null;
+  content_digest: string | null;
+  content_text: string | null;
+  calls: unknown[];
+  bases: Record<string, unknown>;
+  preview_url: string | null;
+  author: string | null;
+  error: string | null;
+  created_at: string;
+  frozen_at: string | null;
+  finished_at: string | null;
+  superseded_by: string | null;
+};
+
+type ReviewRow = {
+  id: string;
+  site_id: string;
+  customer_id: string;
+  status: SiteReviewStatus;
+  message: string;
+  proposal_id: string | null;
+  change_id: string | null;
+  source_json: string | null;
+  content_contract: string | null;
+  content_digest: string | null;
+  content_text: string | null;
+  calls_json: string;
+  bases_json: string;
+  preview_url: string | null;
+  author: string | null;
+  error: string | null;
+  created_at: string;
+  frozen_at: string | null;
+  finished_at: string | null;
+  superseded_by: string | null;
+};
+
+export type FreezeReviewInput = {
+  message: string;
+  proposalId?: string | null;
+  changeId?: string | null;
+  identity?: string | null;
+  baseCommit?: string | null;
+  tree?: string | null;
+  calls?: unknown;
+  bases?: unknown;
+  previewUrl?: string | null;
+  author?: string | null;
+  content?: ReviewContent;
+};
+
+export type ReviewRestoreResult = { digest: string };
+
+/** A workspace refusal while restoring stored review content. */
+export class ReviewRestoreError extends Error {}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function parseJson<T>(value: string | null, fallback: T): T {
+  if (value === null) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function show(row: ReviewRow): SiteReview {
+  const source = parseJson<SiteReviewSource | null>(row.source_json, null);
+  return {
+    id: row.id,
+    site_id: row.site_id,
+    customer_id: row.customer_id,
+    status: row.status,
+    message: row.message,
+    proposal_id: row.proposal_id,
+    change_id: row.change_id,
+    source: source && typeof source === "object" ? source : null,
+    content_contract: row.content_contract,
+    content_digest: row.content_digest,
+    content_text: row.content_text,
+    calls: parseJson<unknown[]>(row.calls_json, []),
+    bases: parseJson<Record<string, unknown>>(row.bases_json, {}),
+    preview_url: row.preview_url,
+    author: row.author,
+    error: row.error,
+    created_at: row.created_at,
+    frozen_at: row.frozen_at,
+    finished_at: row.finished_at,
+    superseded_by: row.superseded_by,
+  };
+}
+
+async function linkedReviews(database: D1Database, siteId: string, input: FreezeReviewInput): Promise<SiteReview[]> {
+  if (input.proposalId) {
+    const { results } = await database
+      .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 AND proposal_id = ?2 ORDER BY created_at DESC, rowid DESC")
+      .bind(siteId, input.proposalId)
+      .all<ReviewRow>();
+    return (results ?? []).map(show);
+  }
+  if (input.changeId) {
+    const { results } = await database
+      .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 AND change_id = ?2 ORDER BY created_at DESC, rowid DESC")
+      .bind(siteId, input.changeId)
+      .all<ReviewRow>();
+    return (results ?? []).map(show);
+  }
+  return [];
+}
+
+function sameIdentity(review: SiteReview, identity: string | null): boolean {
+  return (review.source?.identity ?? null) === identity;
+}
+
+/**
+ * Freeze one review's content once, always from the same stored bytes.
+ *
+ * The content is built once and serialised to canonical JSON text; the digest is sha256 over the
+ * exact UTF-8 bytes stored in `content_text`. A review already frozen for this proposal/change and
+ * source identity is returned as it is (no live read, no second row). Inserting a new review
+ * supersedes earlier `ready`/`preparing` rows of the same site and never alters `publishing` or
+ * `published` rows.
+ */
+export async function freezeReview(database: D1Database, site: SiteRow, input: FreezeReviewInput): Promise<SiteReview> {
+  const identity = input.identity?.trim() || null;
+  const suppliedText = input.content ? canonicalJson(input.content.body) : null;
+  const suppliedDigest = suppliedText !== null ? await sha256(suppliedText) : null;
+
+  const existing = (await linkedReviews(database, site.id, input)).filter((review) => sameIdentity(review, identity));
+  if (existing.length) {
+    if (suppliedDigest !== null) {
+      const match = existing.find((review) => review.content_digest === suppliedDigest);
+      if (match) return match;
+    } else {
+      return existing[0]!;
+    }
+  }
+
+  const content = input.content ?? (await buildReviewContent(database, site));
+  const text = canonicalJson(content.body);
+  const digest = await sha256(text);
+
+  // Recheck by digest after a build/freeze to keep a concurrent repeat from inserting a second row.
+  if (suppliedDigest === null) {
+    const match = (await linkedReviews(database, site.id, input)).find(
+      (review) => sameIdentity(review, identity) && review.content_digest === digest,
+    );
+    if (match) return match;
+  }
+
+  const id = crypto.randomUUID();
+  const now = nowIso();
+  const source: SiteReviewSource = {};
+  if (identity) source.identity = identity;
+  if (input.baseCommit) source.base_commit = input.baseCommit;
+  if (input.tree) source.tree = input.tree;
+  const sourceJson = Object.keys(source).length ? JSON.stringify(source) : null;
+  const calls = JSON.stringify(input.calls ?? []);
+  const bases = JSON.stringify(input.bases ?? {});
+
+  await database.batch([
+    database
+      .prepare(
+        `INSERT INTO site_reviews
+          (id, site_id, customer_id, status, message, proposal_id, change_id, source_json,
+           content_contract, content_digest, content_text, calls_json, bases_json,
+           preview_url, author, error, created_at, frozen_at, finished_at, superseded_by)
+         VALUES (?1, ?2, ?3, 'ready', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, ?15, ?15, NULL, NULL)`,
+      )
+      .bind(
+        id,
+        site.id,
+        site.customer_id,
+        input.message ?? "",
+        input.proposalId ?? null,
+        input.changeId ?? null,
+        sourceJson,
+        content.contract,
+        digest,
+        text,
+        calls,
+        bases,
+        input.previewUrl ?? null,
+        input.author ?? null,
+        now,
+      ),
+    database
+      .prepare(
+        `UPDATE site_reviews
+            SET status = 'superseded', superseded_by = ?1, finished_at = ?2
+          WHERE site_id = ?3 AND id != ?1 AND status IN ('ready', 'preparing')`,
+      )
+      .bind(id, now, site.id),
+  ]);
+
+  const saved = await readReview(database, id);
+  if (!saved) throw new Error(`The review record ${id} could not be read back after freezing.`);
+  return saved;
+}
+
+export async function readReview(database: D1Database, id: string): Promise<SiteReview | null> {
+  const row = await database.prepare("SELECT * FROM site_reviews WHERE id = ?1").bind(id).first<ReviewRow>();
+  return row ? show(row) : null;
+}
+
+/** The newest review of a site that has not been superseded. */
+export async function currentReview(database: D1Database, siteId: string): Promise<SiteReview | null> {
+  const row = await database
+    .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 AND status != 'superseded' ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    .bind(siteId)
+    .first<ReviewRow>();
+  return row ? show(row) : null;
+}
+
+/** The latest review recorded for one proposal (and source identity, when given). */
+export async function reviewForProposal(
+  database: D1Database,
+  siteId: string,
+  proposalId: string,
+  identity?: string | null,
+): Promise<SiteReview | null> {
+  const { results } = await database
+    .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 AND proposal_id = ?2 ORDER BY created_at DESC, rowid DESC")
+    .bind(siteId, proposalId)
+    .all<ReviewRow>();
+  const reviews = (results ?? []).map(show);
+  if (identity) return reviews.find((review) => review.source?.identity === identity) ?? null;
+  return reviews[0] ?? null;
+}
+
+/** The latest review recorded for one source identity on this site. */
+export async function reviewByIdentity(database: D1Database, siteId: string, identity: string): Promise<SiteReview | null> {
+  const { results } = await database
+    .prepare("SELECT * FROM site_reviews WHERE site_id = ?1 ORDER BY created_at DESC, rowid DESC")
+    .bind(siteId)
+    .all<ReviewRow>();
+  return (results ?? []).map(show).find((review) => review.source?.identity === identity) ?? null;
+}
+
+/** The stored content of a review, verified against its digest before it is handed out. */
+export async function reviewContent(review: SiteReview): Promise<{ digest: string; text: string; body: ReviewContentBody }> {
+  if (review.content_text === null || !review.content_digest) {
+    throw new Error(`The stored review ${review.id} has no frozen content.`);
+  }
+  const actual = await sha256(review.content_text);
+  if (actual !== review.content_digest) {
+    throw new Error(`The stored review ${review.id}'s content does not match its digest.`);
+  }
+  let body: ReviewContentBody;
+  try {
+    body = JSON.parse(review.content_text) as ReviewContentBody;
+  } catch {
+    throw new Error(`The stored review ${review.id}'s content is not valid JSON.`);
+  }
+  return { digest: review.content_digest, text: review.content_text, body };
+}
+
+/**
+ * Push a review's stored content back to the workspace that renders it, and nothing else.
+ *
+ * Never builds content and never reads the live site/CMS. A workspace that already holds the
+ * review's digest is left alone; one that holds nothing (or another digest) receives the exact
+ * stored bytes and digest. A connected site has no workspace content freeze for now, so its
+ * review's digest is returned without calling any workspace.
+ */
+export async function restoreReviewContent(
+  database: D1Database,
+  site: SiteRow,
+  review: SiteReview,
+): Promise<ReviewRestoreResult | null> {
+  const digest = review.content_digest;
+  if (!digest) return null;
+  if (site.provider !== "emdash") return { digest };
+  const identity = review.source?.identity;
+  if (!identity) return null;
+  const agent = await readSiteAgent(database, site.id);
+  if (!agent) return null;
+  const held = await readReviewContent(agent, identity);
+  if (held?.digest === digest) return { digest };
+  const { body } = await reviewContent(review);
+  const answered = await workspaceCall(
+    `${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`,
+    agent.token,
+    {
+      method: "POST",
+      body: { digest, content: body },
+      timeout: 20_000,
+    },
+  );
+  if (!answered.ok) {
+    const said = await answered.text().catch(() => "");
+    throw new ReviewRestoreError(
+      `The workspace would not take this review's content (${answered.status})${said ? `: ${said.slice(0, 200)}` : ""}`,
+    );
+  }
+  return { digest };
+}

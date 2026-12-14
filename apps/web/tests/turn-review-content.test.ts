@@ -42,21 +42,17 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   db: async () => state.database,
 }));
 
-/* The content itself is `tests/review-content.test.ts`'s subject. What is under test here is which
-   revision the turn freezes, how often, and what a refused write leaves behind. */
-vi.mock("@/lib/review-content", () => ({
-  /* The turn asks before it writes (`ensureReviewContent`): what this fake records is the revision
-     that was frozen, and a refusal is thrown the way the real one throws it — with the runtime's
-     own body in the sentence. */
-  ensureReviewContent: async (_database: unknown, site: { id: string }, revisionIdentity: string) => {
-    if (state.refusal) throw new Error(state.refusal);
-    state.frozen.push({ site: site.id, identity: revisionIdentity });
-    return { digest: "0".repeat(64), bytes: 1_024 };
+/* The content itself and the durable row are `tests/site-reviews.test.ts`'s subject. What is under
+   test here is which revision the turn freezes, how often, and what a refused restore leaves
+   behind. */
+vi.mock("@/lib/site-reviews", () => ({
+  freezeReview: async (_database: unknown, site: { id: string }, input: { identity?: string | null }) => {
+    state.frozen.push({ site: site.id, identity: input.identity ?? "" });
+    return { id: "review-1", content_digest: "0".repeat(64) };
   },
-  writeReviewContent: async (_database: unknown, site: { id: string }, revisionIdentity: string) => {
+  restoreReviewContent: async () => {
     if (state.refusal) throw new Error(state.refusal);
-    state.frozen.push({ site: site.id, identity: revisionIdentity });
-    return { digest: "0".repeat(64), bytes: 1_024 };
+    return { digest: "0".repeat(64) };
   },
 }));
 
