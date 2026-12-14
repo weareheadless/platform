@@ -90,8 +90,18 @@ checks before marking a gate passed. Keep commits local; no customer sites.
 
 ### Acceptance evidence — component results only
 
-The slice 0 failed-hold regression passed. Menu writes and unchecked Wix
-approvals remain open.
+**Platform state, 14 December: `current.json` names front `786a92c7e15f`
+(`content-v2`, stored 14:08Z) beside engine `ffedbf761b99` (`content-v1`), so
+creating a hosted site fails — `openRelease` refuses the pair and a parity proof
+could not run. The pair was pinned to `52bf893aacca` for today's proof. Repairing
+the default is a platform write and needs the owner's word.**
+
+Slice 0 is closed on both counts and was reproduced before it was accepted:
+reverting `8fb190b`'s four source files made six of the new tests fail (the menu
+write reached the connector; a Wix batch applied unchecked), and with it they
+pass. Still open from slice 0: the mutation inventory and the baseline
+measurements ("Capture baseline cold start, warm look, tab shell, frame paint,
+failed network requests and observed live revisions").
 
 1. **Slice 1 — seven normalized HTML comparisons passed; gate open.** Seven
    URLs of a seeded disposable site were rendered by both the review (an
@@ -119,24 +129,53 @@ approvals remain open.
      front's watcher was armed before `.review/` existed, so the page answered
      the reader's refusal until the file changed again (`d084882`: the
      directory is made before the server starts).
-   A **manual snapshot POST** on that fixture kept the revision's
-   identity, produced a new `review` key (`identity@digest`), reported
-   `replaced: true`, changed `x-preview-content`, and re-rendered the page with
-   the new words without rebuilding. This replaced the previous snapshot;
-   dashboard invalidation and immutability remain unproven. Snapshot 7 060 bytes,
-   capture 3 572–4 430 ms, **25 reads** (7 collection pages, 10 entry details, 6
-   menus, 1 settings, 1 schema). The 6 menu reads are an inefficiency, not a
-   requirement: `readLive` reads menus and `readMenus` reads them again.
+   Re-measured on `proof-parity-20261214` (23 s to create, deleted with Worker,
+   D1 and R2 verified gone, pinned pair): **7/7 URLs identical** again after the
+   encoder and transport changes, snapshot 7 060 bytes, capture 4 957 ms,
+   **25 reads** (7 collection pages, 10 entry details, 6 menus, 1 settings,
+   1 schema). The 6 menu reads are an inefficiency, not a requirement:
+   `readLive` reads menus and `readMenus` reads them again. The dashboard's
+   encoder and the runtime's re-encode name the same digest
+   (`0c859955…`), and a separate fuzz of **3 014** random and boundary numbers
+   round-trips byte-identically through both.
+   **Proven over HTTP on an isolated runtime, not in tests:** two freezes under
+   one revision keep both digests (a digest with different bytes is refused
+   409, the same digest is a no-op); `x-preview-content` is the review the
+   document was rendered from and says `x-preview-content-superseded` when one
+   lands mid-render; `?c=` is current 200, superseded-but-held 409 naming the
+   current digest, never-held 409, and any non-digest `c` travels to the site
+   untouched; `/.review/content.json`, `.env`, `.git/config` and `node_modules`
+   are 404 through the mount **and** straight at the dev server, while
+   `/node_modules/.vite/deps/gsap.js` is 200 (the motion loss the first rule
+   caused) and `/.well-known/security.txt` is the site's own route.
+   **The warm-checkout lane, measured rather than assumed.** It answered 500 on
+   every page until `44360f7`: the front's only development engine is the
+   review reader, and that lane was never told where a review is. Now it renders
+   the working copy's review (`d9935b3` follows the review by digest, replacing
+   its process once per re-freeze): a page renders, a CSS edit
+   (`padding-block-start` 56→57 px) appears on the next request with the same
+   pid, the frozen revision beside it keeps its snapshot, a content-only freeze
+   moves the digest and the words with no new revision, and the repo edition is
+   0.48–0.52 s warm (11.8 s for the first look after a replacement, which pays
+   the compile). A browser look on that lane reported `source: live`, real
+   computed styles and the page's own text, and wrote an 8.8 KB PNG.
+   The dashboard half: an approval re-freezes the review under the workspace's
+   served identity (`506fe68`), bounded and never part of the approval, and the
+   front approval and its dispatch now exist (`66858cf`: ES256, `aud:
+   front-release`, site/repo/sha/tree, ten minutes, raw `r||s`, verified in
+   tests against the public half the way the workflow verifies it).
    Open, and each is stated rather than assumed:
-   - **privacy**: nothing yet requests `/.review/content.json` from a running
-     dev server to prove it is unreachable over HTTP;
-   - **ascending order**: with no `published_at` in the snapshot, a collection
-     asked for `asc` (the `faqs` pattern) cannot be ordered as the engine does;
-   - **a nested-slug link from the page**: Next decodes `searchParams`, so a
-     page that seeds the frame from a decoded `?path=/about/team` cannot
-     recover the encoded form; the frame route and the runtime do preserve it;
-   - **the warm-checkout path** (the live server rendering the working copy) has
-     not been driven with a real review — the frozen revision path has.
+   - **ascending order**: `published_at` reaches `data` only when the CMS states
+     it, and the real fixture's entries state none, so a collection asked for
+     `asc` cannot be ordered as the engine would order it;
+   - **a nested-slug link from the page**: Next decodes `searchParams`, so a page
+     that seeds the frame from a decoded `?path=/about/team` cannot recover the
+     encoded form; the frame route and the runtime do preserve it;
+   - **shutdown on timeout and error**: only the healthy path is measured
+     (0.2 s, ports free); the error paths and an expired 10 s wait are not;
+   - **empty state and media** are in the snapshot but not asserted on a page,
+     and the parity comparator still normalises origins, query strings and fonts
+     rather than proving external destinations or browser rendering.
 2. **Slice 2 — closer, still short of its gate.** Proven on a disposable site
    (`proof-front-engine-20261213`, created 22 s, then deleted with its Worker,
    D1 and R2 verified gone): a front stored **for one site** with locally
