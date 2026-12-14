@@ -5,7 +5,7 @@ Generated 2026-12-14T13:38:14.984Z against `http://localhost:4362` with `?miniat
 Command:
 
 ```bash
-node scripts/compare-art-reference.mjs http://localhost:4362 --query miniature=on&reveal=off --out docs/evidence/atlas-night-run8 --poses 03
+node scripts/compare-art-reference.mjs http://localhost:4362 --query miniature=on&reveal=off --out docs/evidence/atlas-night --poses 03
 ```
 
 Reference values are measured on the reference frame (scaled to the capture size) with the app's masks; `ref` for V.1 is 0 by
