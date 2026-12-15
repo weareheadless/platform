@@ -339,6 +339,30 @@ describe("showing only the stored native Wix preview", () => {
     expect(state.fetchCalls).toEqual([]);
   });
 
+  it("offers Publish for the staged Wix preview and queues that exact review on click", async () => {
+    world("wix");
+    const row = await proposal();
+    const review = await freezeProposal(row.id, NATIVE);
+    const { markStaged } = await import("@/lib/code-proposals");
+    await markStaged(state.database, row.id, {
+      revision: IDENTITY, branch: "webmaster/header", sha: "a".repeat(40), tree: "tree-workspace-1",
+    });
+    const jobs = await import("@/lib/site-jobs");
+    const enqueue = vi.spyOn(jobs, "enqueueSiteJob").mockResolvedValue("queued");
+    const { Workspace } = await import("@/components/workspace");
+    const html = renderToStaticMarkup(await Workspace({
+      customerId: "tenant-a", site: await siteRow(), messages: [], publishes: [], snapshots: [], subscription: null,
+    }));
+    expect(html).toContain(`src="${NATIVE}"`);
+    expect(html).toContain(`Publish ${IDENTITY.slice(4, 12)}`);
+    expect(enqueue).not.toHaveBeenCalled();
+    const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    await publishRevisionAction("tenant-a", "site-a", row.id, review.id);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(state.sqlite.prepare("SELECT review_id, proposal_id FROM publish_operations").get())
+      .toEqual({ review_id: review.id, proposal_id: row.id });
+  });
+
   it.each(["absent", "starting", "failed"] as const)("renders the saved native frame and link when the sandbox is %s", async (status) => {
     world("wix");
     const proposalRow = await proposal();
