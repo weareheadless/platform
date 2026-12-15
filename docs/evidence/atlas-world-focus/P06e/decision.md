@@ -1,7 +1,7 @@
-# Stop C decision — skeleton (UNFILLED, no verdict claimed)
+# Stop C decision — owner reviewed
 
-**Status:** OPEN — awaiting owner art review. This file is a skeleton only. Nothing here is a
-decision, approval or claim that Stop C passed. Do not fill it on the owner's behalf.
+**Status:** DECIDED 2026-12-15 — owner rejected native A at Stop C and authorised the matched
+Three.js comparison B with the Three.js dependency.
 
 **Review order (required):** integrated films first (desktop + phone, day + night, dashboard and
 clean home, real CDP screencast approach / reverse / wind / sea clips), then the ablation frames
@@ -32,14 +32,20 @@ failure/fallback frames and the two context loss/restore proof cycles.
 
 ## Owner decision (to be completed by the owner)
 
-- Decision: _[unfilled]_
-- Conditions / defects accepted or required: _[unfilled]_
-- Follow-up owner / date: _[unfilled]_
-- Signature or recorded message reference: _[unfilled]_
+- Decision: **Reject native A at Stop C; proceed to the matched Three.js B comparison.** Three.js
+  dependency approved for the trial. Owner: "yes go, we need to try the generated textures for the
+  living world, right now it still looks like minecraft."
+- Conditions / defects accepted or required: Native A fails the cinematic C bar — it reads as a
+  blocky Minecraft-like scene; generated textures/roofs are not visibly carrying the living world.
+  B must show the generated textures in a living world (depth, silhouettes, roofs, vegetation,
+  water/sky) on the same assets, dashboard and poses, not a colour-only or box-only change.
+- Follow-up owner / date: owner / 2026-12-15 (remains at Stop D for renderer selection).
+- Signature or recorded message reference: owner chat message in lead session ses_dad3ebbb0ffefbRZx46pUSfLuj, 2026-12-15.
 
 ## Not decided by this file
 
-- No adoption, deployment, upload, R2, wh-dispatch, map-set rebuild, spend or P07 work is
-  authorised by this skeleton.
+- No adoption of A or B, deployment, upload, R2, wh-dispatch, map-set rebuild or spend is
+  authorised here; P07 is authorised only as the matched comparison trial, with renderer
+  selection still at Stop D.
 - Hardware GPU/phone frame timings and driver VRAM remain UNVERIFIED (SwiftShader diagnostics
   only).
