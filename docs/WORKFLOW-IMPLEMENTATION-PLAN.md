@@ -43,6 +43,8 @@ Use `apps/web/src/lib/content-job-schedule.ts`, `content-jobs.ts`, `worker.mjs` 
 
 **Local continuation experiment:** `tests/content-job-capacity.test.ts` admitted 500/500 by minute 8 (2,026 statements including empty scan). With continuation sends failing after tick zero, 140 missed. Under 400/75/25 simultaneous demand the last tenant first got work after seven minutes in one SQLite ordering. Fake queue and in-memory dedup only. Next compare two direct admission pages per tick plus one optional continuation, with round-robin selection within each due instant. Require all three tenants on page one and 500/500 within grace without continuations. Prove the direct-page D1 budget and atomic ownership before adoption; no provider calls.
 
+**Fairness fixture:** 400/75/25 split, 7/7/6 on page one. All 500 admitted by minute 8 with continuations, minute 12 without. Test-local SQL, synthetic latency, no generation. Not a general fairness proof: recomputing rank on each page and breaking ties by job ID can repeatedly select the same 20 customers when more than 20 are due. Window ranking also sorts the entire due set. Before selecting production SQL, test adversarial IDs across 50 customers, older slots first, and bound first service to one round (three pages for 50) using a cursor across pages and ticks. Measure scanned rows, not only statements.
+
 ## 2 · Persistence and transport
 
 Use the next free migration numbers (0046 onward at baseline). Add **only** the fields needed by the slice. Additive schema, no conversion of historical executions. Validate `tests/fixtures/fake-d1.ts` and local Wrangler D1 from both fresh and previously migrated DBs.
