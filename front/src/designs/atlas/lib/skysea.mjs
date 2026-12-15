@@ -76,12 +76,13 @@ export function parseAtmosphereFlag(search) {
 	return null;
 }
 
-/** Parse the opt-in P06d world preview flag. Ablation modes only; unknown/off is off. */
+/** Parse the opt-in P06d/P07 world preview flag. Ablation/shared modes only; unknown/off is off. */
 export function parseWorldFlag(search) {
 	const params = typeof search === "string" ? new URLSearchParams(search) : search;
 	if (!params || typeof params.get !== "function") return null;
 	const value = params.get("world");
 	if (value === "architecture" || value === "foliage") return value;
+	if (value === "shared" || value === "three") return "shared";
 	if (value === "both" || value === "on" || value === "1") return "both";
 	return null;
 }

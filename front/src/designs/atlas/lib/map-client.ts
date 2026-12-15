@@ -2267,6 +2267,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let worldModule: any = null;
 	let worldArchLayer: any = null;
 	let worldFoliageLayer: any = null;
+	let worldSharedLayer: any = null;
+	let worldSharedModule: any = null;
+	let worldSharedStarted = false;
 	let worldDiag: any = null;
 	let worldClockState: ClockPalette = initialClock;
 	let worldCelestialState: any = initialCelestial;
@@ -2791,10 +2794,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 
 	const applyWorldOwnership = (masked: boolean) => {
 		if (!WORLD) return;
-		if (worldOwnershipMasked === masked) return;
+		if (masked && worldOwnershipMasked) return;
+		if (!masked && !worldOwnershipMasked && worldOwnershipPrev.size === 0) return;
 		if (masked) {
-			const own = worldArchLayer?.getOwnership?.();
-			const filter = own?.reliable && own.keys?.length && worldModule?.nativeOwnershipFilter ? worldModule.nativeOwnershipFilter(own.keys) : null;
+			const ownLayer = worldArchLayer ?? worldSharedLayer;
+			const own = ownLayer?.getOwnership?.();
+			const filter = own?.reliable && own.keys?.length ? (ownLayer?.getOwnershipFilter?.() ?? (worldModule?.nativeOwnershipFilter ? worldModule.nativeOwnershipFilter(own.keys) : null)) : null;
 			if (!filter) return; // unreliable/empty key list: leave the native features and record the gap
 			for (const id of WORLD_MASK_LAYERS) {
 				let has = false;
@@ -2806,16 +2811,21 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			worldMaskedLayers = [...worldOwnershipPrev.keys()];
 			worldOwnershipMasked = true;
 		} else {
-			for (const [id, prev] of worldOwnershipPrev) {
+			// A context loss tears the style down before the listener can call setFilter, so keep
+			// entries whose layer is temporarily absent and restore them once the style is back.
+			for (const [id, prev] of [...worldOwnershipPrev]) {
+				let has = false;
+				try { has = Boolean(map.getLayer(id)); } catch { has = false; }
+				if (!has) continue;
 				try {
-					if (map.getLayer(id)) map.setFilter(id, prev ?? null);
+					map.setFilter(id, prev ?? null);
+					worldOwnershipPrev.delete(id);
 				} catch {}
 			}
-			worldOwnershipPrev.clear();
-			worldMaskedLayers = [];
+			worldMaskedLayers = [...worldOwnershipPrev.keys()];
 			worldOwnershipMasked = false;
 		}
-		worldDiag?.setOwnership?.(worldOwnershipMasked, worldArchLayer?.getOwnership?.().keys?.length ?? 0, worldMaskedLayers);
+		worldDiag?.setOwnership?.(worldOwnershipMasked, (worldArchLayer ?? worldSharedLayer)?.getOwnership?.().keys?.length ?? 0, worldMaskedLayers);
 		try { if ((map as any).style) map.triggerRepaint?.(); } catch {}
 	};
 	const worldRecordFallback = (layer: string, reason: string) => {
@@ -3028,6 +3038,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			// the coarse layer if the canopy texture/archive fails.
 			if (WORLD && !worldModule) {
 				(async () => {
+					if (WORLD === "shared") return;
 					try {
 						const mod = await import("./world/native.ts");
 						if (!mod) return;
@@ -3283,11 +3294,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						});
 						seaLayer.setSun(seaAz, seaEl);
 					}
-					if (worldArchLayer || worldFoliageLayer) {
+					if (worldArchLayer || worldFoliageLayer || worldSharedLayer) {
 						const payload = worldLightPayload(celestial);
 						const opts = { day: dayKey, cinematic: MATERIALS };
 						worldArchLayer?.setLight?.(payload, opts);
 						worldFoliageLayer?.setLight?.(payload, opts);
+						worldSharedLayer?.setLight?.(payload, opts);
 						worldFoliageLayer?.setPalette?.({ trunk: clock.trees.trunk, contact: clock.trees.contact });
 					}
 					if (MATERIALS) roofMeshLayer?.setRoofScale?.(1.0 - 0.03 * (1.0 - clock.night));
@@ -3407,16 +3419,26 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						tier: phone ? "mobile" : "desktop",
 						architecture: worldArchLayer,
 						foliage: worldFoliageLayer,
+						shared: {
+							stats: () => worldSharedLayer?.getStats?.() ?? null,
+							measureProbes: () => worldSharedLayer?.measureProbes?.(map) ?? null,
+							setProbes: (visible: boolean) => worldSharedLayer?.setProbes?.(visible) ?? false,
+							sentinelCheck: (timeoutMs?: number) => worldSharedLayer?.sentinelCheck?.(timeoutMs) ?? Promise.resolve(null),
+							getProbeDefinitions: () => worldSharedLayer?.getProbeDefinitions?.() ?? [],
+							isReady: () => Boolean(worldSharedLayer?.isReady?.()),
+							hasFailed: () => Boolean(worldSharedLayer?.hasFailed?.()),
+						},
 						stats: () => ({
 							mode: WORLD,
 							tier: phone ? "mobile" : "desktop",
 							architecture: worldArchLayer?.getStats?.() ?? { ready: false, failed: false, draws: 0 },
 							foliage: worldFoliageLayer?.getStats?.() ?? { ready: false, failed: false, draws: 0 },
+							shared: worldSharedLayer?.getStats?.() ?? null,
 							ownership: {
 								masked: worldOwnershipMasked,
 								layers: [...worldMaskedLayers],
 								previousFilters: worldOwnershipPrev.size,
-								keys: worldArchLayer?.getOwnership?.() ?? null,
+								keys: (worldArchLayer ?? worldSharedLayer)?.getOwnership?.() ?? null,
 							},
 							coarseTreesDisabled: !treesVisible,
 							originalOrder: worldOriginalOrder ? [...worldOriginalOrder] : null,
@@ -3582,6 +3604,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			try { worldModule?.invalidateSharedWorldResidency?.(); } catch {}
 			try { worldArchLayer?.noteContextLost?.(); } catch {}
 			try { worldFoliageLayer?.noteContextLost?.(); } catch {}
+			try { worldSharedLayer?.noteContextLost?.(); } catch {}
 			applyWorldOwnership(false);
 			if (TREES_ENABLED) treesVisible = true;
 			worldRecordFallback("context", "webgl context lost");
@@ -3595,9 +3618,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					if (attempt < 120) setTimeout(() => reattach(attempt + 1), 100);
 					return;
 				}
+				// The style may have survived the loss with our mask filter still attached. Put the
+				// saved native filters back before a layer can claim ownership again.
+				applyWorldOwnership(false);
 				for (const [kind, layer, id] of [
 					["foliage", worldFoliageLayer, "atlas-world-foliage"],
 					["architecture", worldArchLayer, "atlas-world-architecture"],
+					["shared", worldSharedLayer, "atlas-world-shared"],
 				] as const) {
 					if (!layer) continue;
 					let has = false;
@@ -3803,6 +3830,52 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		};
 		requestAnimationFrame(step);
 	};
+	const startWorldShared = () => {
+		if (WORLD !== "shared" || revealed !== true || worldSharedStarted) return;
+		worldSharedStarted = true;
+		(async () => {
+			try {
+				const mod = await import("./world-shared/adapter.ts");
+				if (!mod) return;
+				worldSharedModule = mod;
+				if (!worldOriginalOrder) worldOriginalOrder = worldOrderNow();
+				if (!worldSharedLayer && !map.getLayer("atlas-world-shared")) {
+					const layer = mod.createSharedWorldLayer({
+						id: "atlas-world-shared",
+						tier: phone ? "mobile" : "desktop",
+						time: ambient ? () => ambient.time() : undefined,
+						onReady: () => {
+							try { map.triggerRepaint?.(); } catch {}
+						},
+						onError: () => {
+							// recorded/restored through onFallback (deferred by the adapter)
+						},
+						onFallback: (message: string = "fallback") => {
+							applyWorldOwnership(false);
+							const failed = worldSharedLayer;
+							worldSharedLayer = null;
+							try { if (map.getLayer("atlas-world-shared")) map.removeLayer("atlas-world-shared"); } catch {}
+							worldRecordFallback("shared", message);
+							try { map.triggerRepaint?.(); } catch {}
+						},
+						onOwnershipChange: (masked: boolean) => applyWorldOwnership(masked),
+						onCoarseTrees: (disabled: boolean) => {
+							if (TREES_ENABLED) treesVisible = !disabled;
+							map.triggerRepaint?.();
+						},
+					});
+					worldSharedLayer = layer;
+					layer.setLight(worldLightPayload(worldCelestialState), { day: dayKey, cinematic: MATERIALS });
+					map.addLayer(layer, "buildings-flat");
+				}
+				map.triggerRepaint?.();
+			} catch (error) {
+				worldSharedStarted = false;
+				worldRecordFallback("shared", String((error as any)?.message ?? error));
+				try { map.triggerRepaint?.(); } catch {}
+			}
+		})();
+	};
 	const reveal = () => {
 		if (revealed) return;
 		revealed = true;
@@ -3819,6 +3892,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		// A discovery selection may have been made while the map was still a still; the page
 		// re-sends it now that there is a camera to move.
 		root.dispatchEvent(new CustomEvent("atlas:map-live"));
+		if (WORLD === "shared") startWorldShared();
 		if (pendingDescent) startDescent();
 		else if (reduced && descentView) paintArrivalPins(map.getZoom());
 		requestAnimationFrame(() => map.resize());

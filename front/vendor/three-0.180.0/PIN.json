@@ -1,0 +1,94 @@
+{
+  "schema": "atlas-world-focus/P07/three-pin/1",
+  "package": "three",
+  "version": "0.180.0",
+  "license": "MIT",
+  "spdx": "MIT",
+  "purpose": "P07a isolated B preview adapter dependency (default-off, repo-local vendor pin; never imported on default/A paths)",
+  "source": {
+    "kind": "local-installed-npm-package-copy",
+    "path": "/home/admin/scratch-inmers/node_modules/three",
+    "fetchedByThisTask": false,
+    "tarballIntegrity": "sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w==",
+    "resolved": "https://registry.npmjs.org/three/-/three-0.180.0.tgz",
+    "tarballIntegritySource": "/home/admin/scratch-inmers/node_modules/.package-lock.json (existing lockfile record; no network fetch was made by P07a)"
+  },
+  "repoLocalVendorDir": "front/vendor/three-0.180.0",
+  "viteAlias": {
+    "find": "^three$",
+    "replacement": "front/vendor/three-0.180.0/build/three.module.min.js",
+    "configuredIn": "front/astro.config.mjs"
+  },
+  "files": {
+    "build/three.module.min.js": {
+      "bytes": 338908,
+      "sha256": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
+    },
+    "build/three.core.min.js": {
+      "bytes": 381124,
+      "sha256": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de"
+    },
+    "LICENSE": {
+      "bytes": 1081,
+      "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+    },
+    "package.json": {
+      "bytes": 4635,
+      "sha256": "aa42494664dba4cf76d89c6975ee38321a402f09a048672e190bad6f13beec93"
+    }
+  },
+  "packageJsonDependency": {
+    "addedToFrontPackageJson": false,
+    "reason": "front/node_modules is a symlink to /home/admin/headless-platform/site/node_modules and must not be mutated; P06d isolation test asserts front/package.json has no dependency key matching /three/i. Three is resolved repo-locally through the Vite alias instead of npm install.",
+    "frontPackageJsonSha256": "e2b3568a8e80925e58880696281fb8277808a33ee7c86f480e441286a4933cf9"
+  },
+  "lockfile": {
+    "npmLockfileRecordAdded": false,
+    "lockfileDiff": "none in repository npm lockfiles; repo-local vendor directory + Vite alias only (no package install). The exact source tarball integrity is recorded above from the existing external scratch lockfile.",
+    "frontPackageLock": null,
+    "rootPackageLock": {
+      "path": "package-lock.json",
+      "bytes": 315512,
+      "sha256": "58fb2818c2f8d52f0980b128799575f4f309266b95defbbe63326698882b9ddb"
+    }
+  },
+  "installedMapLibre": {
+    "runtimeFile": "front/src/designs/atlas/map-assets.json asset maplibre-atlas.js (dev asset served from /home/admin/.cache/opencode-tmp/opencode/street-assets/maplibre-atlas.js; repo public path is not committed)",
+    "version": "5.24.1",
+    "bytes": 1067111,
+    "sha256": "81f16e8e2217bbfcb547a075502933e4825f37e8ae344cf54504c8937f9d2768",
+    "mapAssetSet": "857163f0c0d1",
+    "webglCompatibility": "WebGL2 (WebGLRenderer shares the MapLibre 5.24.1 canvas and supplied WebGL2 context; custom layer args expose modelViewProjectionMatrix world-pixel XY / metre Z)"
+  },
+  "lazyCost": {
+    "status": "recorded",
+    "measurement": "front production build (astro build) dist/client/_front, gzip -9 via node zlib",
+    "threeChunk": {
+      "file": "three.module.min.CJPW1x2K.js",
+      "rawBytes": 693130,
+      "gzipBytes": 173518,
+      "sha256": "14f2b20e6c0f10d8049539a70674ca4a59a9558a75d08aca7d40758e106dfa42",
+      "vendorRawModulePlusCoreBytes": 720032,
+      "note": "three.module.min + three.core.min bundled as one lazy chunk; dynamically imported inside adapter after fixture/kit/tree data load, itself after useful geography handover"
+    },
+    "adapterChunk": {
+      "file": "adapter.BIpM-8iU.js",
+      "rawBytes": 51525,
+      "gzipBytes": 17112,
+      "sha256": "b641696c884a47d787760f045f1d0e245ca0005fc8b85f35ad9dab4d3307474f",
+      "note": "world-shared adapter + geometry/projection/context; dynamically imported by map-client only in the post-handover shared branch"
+    },
+    "sharedWorldCpuChunk": {
+      "file": "diagnostics.CV9ATWin.js",
+      "rawBytes": 68048,
+      "gzipBytes": 21389,
+      "sha256": "9ea1c9e51284c045e4e11281a340a75ed34a124a183cef6e6ea91a0273dddf7b",
+      "note": "existing shared P06a/P06b CPU modules (mesh/fixture/materials/kit/diagnostics) loaded with adapter; also used by native A, counted in cold B total only when native chunk was not already loaded"
+    },
+    "coldBTotal": {
+      "rawBytes": 812703,
+      "gzipBytes": 212019,
+      "note": "worst-case cold B lazy JS after handover (adapter + shared CPU chunk + Three chunk); excludes kit WebP textures (1,232,498 B transfer for desktop tier)"
+    }
+  }
+}

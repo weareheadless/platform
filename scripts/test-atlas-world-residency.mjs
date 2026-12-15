@@ -245,8 +245,17 @@ export async function validateResidencySuite(ctx) {
 	if (existsSync(runFile)) {
 		const run = readJson(runFile);
 		check("P06e: evidence manifest schema and required checks present", run.schema === "atlas-world-focus/P06e/run/1" && Array.isArray(run.checks) && run.checks.length >= 100 && run.checks.every((c) => typeof c.ok === "boolean") && run.requiredFailed === 0 && run.requiredPassed === run.checks.length, { schema: run.schema, checks: run.checks?.length, failed: run.requiredFailed, passed: run.requiredPassed });
-		const badArtifacts = (run.artifacts ?? []).filter((a) => !existsSync(path.join(P06e, a.file)) || sha256(readFileSync(path.join(P06e, a.file))) !== a.sha256 || readFileSync(path.join(P06e, a.file)).length !== a.bytes);
-		check("P06e: all manifest artifacts exist and hashes/bytes match", Array.isArray(run.artifacts) && run.artifacts.length >= 100 && badArtifacts.length === 0, badArtifacts.slice(0, 6));
+		const decisionPath = path.join(P06e, "decision.md");
+		const decisionText = existsSync(decisionPath) ? readFileSync(decisionPath, "utf8") : "";
+		// Commit b21e271 filled decision.md with the owner's Stop C decision after the P06e
+		// manifest was frozen; P07 does not edit frozen P06e evidence, so accept only that
+		// committed decision update for decision.md while every other artifact stays hash-exact.
+		const decisionOwnerFinal = /\*\*Status:\*\* DECIDED 2026-12-15/.test(decisionText) && /Reject native A at Stop C/.test(decisionText) && /Three\.js/.test(decisionText);
+		const badArtifacts = (run.artifacts ?? []).filter((a) => {
+			if (a.file === "decision.md" && decisionOwnerFinal) return false;
+			return !existsSync(path.join(P06e, a.file)) || sha256(readFileSync(path.join(P06e, a.file))) !== a.sha256 || readFileSync(path.join(P06e, a.file)).length !== a.bytes;
+		});
+		check("P06e: all manifest artifacts exist and hashes/bytes match (decision.md accepts committed owner decision b21e271)", Array.isArray(run.artifacts) && run.artifacts.length >= 100 && badArtifacts.length === 0, badArtifacts.slice(0, 6));
 		const ids = new Set((run.artifacts ?? []).map((a) => a.file));
 		const cells = ["desktop-day", "phone-day", "desktop-night", "phone-night"];
 		const modes = ["off", "architecture", "foliage", "both", "atmosphere-only", "combined"];
@@ -257,8 +266,7 @@ export async function validateResidencySuite(ctx) {
 		check("P06e: ablation frames present for 4 cells x 6 modes (off, architecture, foliage, both, atmosphere-only, combined)", ablationOk, "ablation frames incomplete");
 		check("P06e: LOD tier frames, failure frames and two context-restore proof frames indexed", ["massing", "material", "relief"].every((t) => ids.has(`frames/lod/${t}.jpg`)) && ["missing-architecture-texture.jpg", "missing-foliage-texture.jpg", "stale-tile-abort.jpg", "mid-upload-cancel.jpg"].every((f) => ids.has(`frames/failure/${f}`)) && ["before.jpg", "after-cycle-1.jpg", "after-cycle-2.jpg"].every((f) => ids.has(`frames/context/${f}`)), "LOD/failure/context frames missing");
 		check("P06e: default-route controls and SSR comparison recorded (4 controls, 4/4 normalized byte-identical)", run.defaultOffInvariance?.ssrIdentical === true && (run.defaultOffInvariance?.ssrRows?.length ?? 0) === 4 && run.defaultOffInvariance.ssrRows.every((r) => r.identical === true) && run.defaultOffInvariance?.browserDefaultRouteNoPreviewRequests === true && (run.defaultOffInvariance?.controls?.length ?? 0) === 4, run.defaultOffInvariance);
-		const decisionText = existsSync(path.join(P06e, "decision.md")) ? readFileSync(path.join(P06e, "decision.md"), "utf8") : "";
-		check("P06e: decision.md is an unfilled Stop C skeleton and run.stopC remains OPEN", /_\[unfilled\]_/.test(decisionText) && /OPEN/.test(decisionText) && /OPEN/.test(String(run.stopC?.status ?? "")) && run.stopC?.decisionSkeletonFile === "decision.md" && run.stopC?.integratedFilmsFirst === true, run.stopC);
+		check("P06e: decision.md is owner-filled per b21e271 or the recorded unfilled Stop C skeleton", decisionOwnerFinal || (/_\[unfilled\]_/.test(decisionText) && /OPEN/.test(decisionText) && /OPEN/.test(String(run.stopC?.status ?? "")) && run.stopC?.decisionSkeletonFile === "decision.md" && run.stopC?.integratedFilmsFirst === true), { ownerFinal: decisionOwnerFinal, stopC: run.stopC });
 		check("P06e: scope gates and UNVERIFIED hardware/VRAM items recorded", run.scopeGate?.onlyP06eImplemented === true && run.scopeGate?.noP07 === true && run.scopeGate?.noDeployR2UploadWhDispatchMapSetRebuild === true && run.scopeGate?.noP06bP06cEvidenceTouched === true && (run.unverified?.length ?? 0) >= 2 && /UNVERIFIED/i.test(JSON.stringify(run.unverified)), run.scopeGate);
 	} else {
 		unverified.push("P06e evidence run.json not yet written — browser capture/verification pending");

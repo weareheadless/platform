@@ -6,6 +6,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
+// P07a: repo-local Three.js pin for the default-off B preview adapter only. Resolved by alias
+// instead of npm install because front/node_modules is a shared symlink and the default route
+// must never request it.
+const threeB = fileURLToPath(new URL("./vendor/three-0.180.0/build/three.module.min.js", import.meta.url));
 
 // Each design (src/designs/<id>/design.json) brings its own fonts. A font entry is a Google
 // font by default; one that names "provider": "local" ships its own files in the design
@@ -49,6 +53,7 @@ export default defineConfig({
 				// explicitly; the "emdash" above stays on v1, so nothing changes for a page
 				// that does not ask for it.
 				{ find: /^emdash\/content-v2$/, replacement: kit("content-v2.ts") },
+				{ find: /^three$/, replacement: threeB },
 			],
 		},
 		css: { lightningcss: { exclude: Features.LightDark } },

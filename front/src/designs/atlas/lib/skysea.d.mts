@@ -32,7 +32,7 @@ export const SKYSEA: {
 	};
 };
 export function parseAtmosphereFlag(search: string | URLSearchParams): "both" | "water" | "sky" | null;
-export function parseWorldFlag(search: string | URLSearchParams): "architecture" | "foliage" | "both" | null;
+export function parseWorldFlag(search: string | URLSearchParams): "architecture" | "foliage" | "both" | "shared" | null;
 export function angleDeltaDeg(a: number, b: number): number;
 export function sunVector(azimuthDeg: number, elevationDeg: number): [number, number, number];
 export function lngLatToMercator(lng: number, lat: number): [number, number];

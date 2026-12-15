@@ -606,6 +606,10 @@ await validateNativeSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 
 const { validateResidencySuite } = await import("./test-atlas-world-residency.mjs");
 await validateResidencySuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
+// P07a/P07b shared Three.js preview (pure CPU; pin/licence, projection, GL contract, geometry, door isolation).
+const { validateP07Suite } = await import("./test-atlas-world-p07.mjs");
+await validateP07Suite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
 	fixture: existsSync(fixturePath) ? "checked" : "UNVERIFIED",
