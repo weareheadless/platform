@@ -8,8 +8,93 @@ Promote the tested artifact when possible. If a provider rebuilds, verify the
 approved source tree and check the live result. A dev server is for fast edits;
 it is not proof that the production build works.
 
-This is the implementation plan. The previous handoff and measurements are
-in Git at `7ffcee4`. End-to-end acceptance is still open. Start at step 1.
+## Final handoff — start here
+
+Finish the four checks below, in order. The three steps further down are the
+acceptance contract, not a backlog to restart. Keep one workspace, one saved
+review and one publish lifecycle. Preserve all tools. No new services, queues,
+provider frameworks or per-site switches.
+
+Baseline: dashboard `d1b13d0`, runtime `08a9abb`. Carry forward the disposable
+workspace/browser proof (72/72), isolated native Wix preview (40/40), hosted
+content-only proof (41/41, zero builds), direct hosted lifecycle proof and
+offline workflow checks. These do not prove cloud Wix credential delivery or
+the protected dashboard-to-live path. Rerun only checks affected by a change
+or a demonstrated regression.
+
+### A. Rollback is a publish of a previously verified tree
+
+In `apps/web/src/lib/site-stage.ts`, keep rollback target selection and the
+history-preserving restore commit. Reuse the existing `publish-operations.ts`
+journal, `site-jobs.ts` queue, `front-dispatch.ts` reconciliation and
+`site-release.ts` watcher. Remove the dispatch-time success and the rollback
+exception to operation settlement. A rollback has no new review to settle.
+
+**Pass:** interrupt after moving `main`, lose the dispatch response, restart
+and click twice. Recover the same commit and exact run without a second
+restore or dispatch. Keep the site busy while the result is unknown. A refusal
+after moving `main` reports source restored but not deployed. A failed build
+fails the operation; only verified live success completes it successfully.
+Cover these cases in the existing rollback/release tests, including a competing
+publish and an unrelated run. Preserve connected-site routing.
+
+### B. Undo only the intended CMS revision
+
+In `site-publish.ts`, bind undo to the expected live **and draft** state.
+The restore endpoint lacks `_rev`; rereading afterward and publishing whatever
+draft is present is unsafe. Prefer staging the exact historical content with
+the existing conditional write, then conditionally publish that specific
+result. If exact restoration cannot be guarded, refuse before writing and
+report the missing capability. Do not silently count refusal as working undo.
+
+**Pass:** normal undo restores the intended content. Inject a competing edit
+before staging and again between staging and publish. Neither overwrites nor
+publishes the competing draft. A lost response is reconciled before retry.
+
+### C. Deliver Wix credentials to the right preview
+
+Trace the existing site credential boundary through `sandbox_cloudflare.py`
+and `revisions.py`. Resolve the pair for the authenticated site only, scoped
+to its isolated CLI invocation. No shared fallback, new credential service
+or secrets in the checkout, agent environment, logs or saved review.
+
+**Pass:** exercise the cloud bootstrap path with two isolated identities.
+Missing, incomplete or mismatched credentials fail closed. Confirm the
+intended marker in native preview using an authorized isolated fixture.
+Verify child processes and temporary credentials are gone after success,
+failure and timeout. A manually seeded parent environment is not proof.
+
+### D. One integrated acceptance run
+
+First run affected tests, dashboard type/lint checks, runtime checks for
+changed modules and `node packages/sites/scripts/check-workflow.mjs`.
+Before changing GitHub, obtain explicit authorization for the exact default
+branch workflow, `front-publish` environment, reviewers, keys, secrets and
+dispatch permissions. No push, merge or production deployment by implication.
+
+On a disposable hosted site use the dashboard approval action, real queue,
+protected workflow and watcher. Reuse `packages/sites/scripts/proof-lifecycle.mjs`
+for fixture and retention checks, not as a substitute for dashboard publishing.
+Exercise code A → B, engine update retaining B, mixed code + CMS, then
+dashboard rollback to A. Compare each approved tree and expected content with
+anonymous live output; frontend rollback must retain current CMS data and
+media. Include stale/duplicate approval, interrupted retry and another edit.
+Verify control site and fleet defaults unchanged and delete proof resources.
+
+### Stop rule
+
+For each check record **PASS**, **FAIL** (reproduction and expected vs actual)
+or **BLOCKED** (exact permission, fixture or capability needed) in one change
+report with commit IDs, test results, run IDs and cleanup evidence. Fix a
+reproduced failure against that check and rerun the affected path. Finish
+independent work before requesting missing access together. Resume at the
+blocked check, not step 1. Record unrelated findings separately; do not turn
+them into new gates. The known `content-job-real-clients.test.ts` lost-submit
+failure is baseline unless this work changes that behavior.
+
+When A–D pass, **stop and report complete**. No further architecture review
+or implementation round is required. Provisioning and rollout are separate
+decisions, never part of this assignment.
 
 ## What the owner sees
 
@@ -23,7 +108,7 @@ in Git at `7ffcee4`. End-to-end acceptance is still open. Start at step 1.
    code. Content changes apply held CMS edits without a build. A mixed edit
    does both under the same approval. Show progress and the verified result.
 
-## What to implement, in order
+## Acceptance contract — reference
 
 ### 1. Stop unintended writes
 
