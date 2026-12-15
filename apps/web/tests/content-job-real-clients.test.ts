@@ -303,8 +303,8 @@ describe("the executor with the real clients", () => {
     for (const path of stub.paths()) expect(path).not.toMatch(/publish|approve/);
   });
 
-  it("resubmits the same key after a lost submit and reconciles the replay", async () => {
-    const { database } = setup();
+  it.each(["unchanged", "tenant", "brief"])("fences lost-submit replay: %s", async (change) => {
+    const { database, sqlite } = setup();
     let generationPosts = 0;
     const queued = {
       schemaVersion: "generation/1",
@@ -365,6 +365,15 @@ describe("the executor with the real clients", () => {
       FIXED_NOW,
     );
     const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-timeout", now: FIXED_NOW });
+    if (change !== "unchanged") {
+      await runContentJob(database, message(claimed!.run), deps, FIXED_NOW);
+      if (change === "tenant") sqlite.exec("UPDATE bindings SET value='other' WHERE system='editorial_tenant'");
+      else sqlite.exec("UPDATE business_profiles SET name='Changed'");
+      await drive(database, claimed!.run.id, deps);
+      expect((await readContentJobRun(database, claimed!.run.id))?.reasonCode).toBe("submission_changed");
+      expect(stub.requests.filter((r) => r.pathname === "/v1/generations")).toHaveLength(1);
+      return;
+    }
     const result = await drive(database, claimed!.run.id, deps);
 
     const stored = (await readContentJobRun(database, claimed!.run.id))!;

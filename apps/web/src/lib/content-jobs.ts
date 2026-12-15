@@ -268,6 +268,7 @@ export type EditorialGeneration =
 /** Editorial's typed contract, called with one stable key per occurrence. */
 export interface EditorialClient {
   submit(input: {
+    pinSubmission?: (tenant: string, digest: string) => Promise<boolean>;
     generationKey: string;
     contentKind: ContentKind;
     instruction: string;
@@ -313,7 +314,7 @@ export type ContentJobExecution =
 
 // --- Reading jobs ----------------------------------------------------------------------------
 
-const JOB_COLUMNS = `j.id, j.customer_id AS customerId, j.content_kind AS contentKind, j.instruction, j.subject,
+export const JOB_COLUMNS = `j.id, j.customer_id AS customerId, j.content_kind AS contentKind, j.instruction, j.subject,
   j.locales_json AS localesJson, j.destination_ref AS destinationRef, j.target_json AS targetJson,
   j.schedule_kind AS scheduleKind, j.cron, j.once_at AS onceAt, j.timezone, j.next_due_at AS nextDueAt,
   j.delivery, j.state, j.revision, j.missed_slots AS missedSlots, j.created_by AS createdBy,
@@ -333,7 +334,7 @@ const RUN_COLUMNS = `id, job_id AS jobId, definition_revision AS definitionRevis
   external_revision AS externalRevision, delivery_receipt AS deliveryReceipt,
   created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt`;
 
-type JobRow = Omit<ContentJob, "locales" | "target" | "schedule"> & {
+export type JobRow = Omit<ContentJob, "locales" | "target" | "schedule"> & {
   localesJson: string;
   targetJson: string | null;
   scheduleKind: ScheduleKind;
@@ -351,7 +352,7 @@ function parseJson<T>(value: string | null, fallback: T): T {
   }
 }
 
-function jobFromRow(row: JobRow): ContentJob {
+export function jobFromRow(row: JobRow): ContentJob {
   return {
     id: row.id,
     customerId: row.customerId,
@@ -610,7 +611,7 @@ export function normalizeSchedule(input: Partial<ContentSchedule> | null | undef
   return { schedule, nextDueAt: next };
 }
 
-async function generationKeyFor(jobId: string, revision: number, occurrenceKey: string): Promise<string> {
+export async function generationKeyFor(jobId: string, revision: number, occurrenceKey: string): Promise<string> {
   const text = `content-job|${jobId}|${revision}|${occurrenceKey}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -799,6 +800,7 @@ const BLOCKING_HOLDS = new Set([
   "editorial_auth",
   "editorial_invalid_brief",
   "generation_key_conflict",
+  "submission_changed",
   "destination_schema_unsupported",
   "destination_draft_unsupported",
   "destination_publish_unsupported",
@@ -812,7 +814,7 @@ const BLOCKING_HOLDS = new Set([
   "blocked_by_open_hold",
 ]);
 
-async function openHold(database: D1Database, jobId: string): Promise<string | null> {
+export async function openHold(database: D1Database, jobId: string): Promise<string | null> {
   const latest = await first<{ outcome: string; reason_code: string | null }>(
     database
       .prepare("SELECT outcome, reason_code FROM content_job_runs WHERE job_id = ?1 AND outcome != 'missed' ORDER BY created_at DESC, id DESC LIMIT 1")
@@ -904,13 +906,17 @@ export async function claimDueOccurrences(
  * lease and re-enqueued, bounded, so a crash is recovered without a busy loop. Attempts are
  * counted; an execution that keeps failing becomes a visible failure, not an infinite retry.
  */
-export async function recoverExpiredExecutions(database: D1Database, nowMs: number, limit: number = RECOVERY_BATCH): Promise<{ job: ContentJob; run: ContentJobRun; leaseOwner: string }[]> {
+export async function recoverExpiredExecutions(database: D1Database, nowMs: number, limit: number = RECOVERY_BATCH, scheduledDraftsOnly = false): Promise<{ job: ContentJob; run: ContentJobRun; leaseOwner: string }[]> {
   const now = isoInstant(nowMs);
   const rows = await all<ContentJobRun>(
     database
       .prepare(
         `SELECT ${RUN_COLUMNS} FROM content_job_runs
           WHERE outcome = 'running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?1)
+          ${scheduledDraftsOnly ? `AND trigger = 'schedule'
+            AND json_extract(definition_json, '$.contentKind') = 'article'
+            AND json_extract(definition_json, '$.delivery') = 'draft'
+            AND json_extract(definition_json, '$.destinationRef') = ''` : ""}
           ORDER BY updated_at LIMIT ?2`,
       )
       .bind(now, limit),
@@ -1502,7 +1508,17 @@ export async function runContentJob(
         if (mapping.state !== "ok") {
           return { state: "held", run: await finish(database, run, input.leaseOwner, "held", mapping.code, mapping.detail, nowMs, deps) };
         }
+        const submissionRunId = run.id;
         generation = await deps.editorial.submit({
+          pinSubmission: async (tenant, digest) => {
+            const result = await database.prepare(
+              `UPDATE content_job_runs SET submission_tenant = ?1, submission_digest = ?2
+               WHERE id = ?3 AND lease_owner = ?4 AND outcome = 'running' AND editorial_post_id IS NULL
+                 AND ((submission_tenant IS NULL AND submission_digest IS NULL)
+                   OR (submission_tenant = ?1 AND submission_digest = ?2))`,
+            ).bind(tenant, digest, submissionRunId, input.leaseOwner).run();
+            return result.meta.changes === 1;
+          },
           generationKey: run.generationKey,
           contentKind: definition.contentKind,
           instruction: definition.instruction,
@@ -1788,14 +1804,25 @@ export async function dispatchContentJob(
 
 async function markDispatchFailed(database: D1Database, run: ContentJobRun, nowMs: number): Promise<void> {
   const now = isoInstant(nowMs);
+  const definition = parseJson<FrozenDefinition | null>(run.definitionJson, null);
+  if (run.trigger === "schedule" && definition?.contentKind === "article" &&
+      definition.delivery === "draft" && definition.destinationRef === "") {
+    // A lost queue acknowledgement is ambiguous. Leave the claim recoverable;
+    // the next heartbeat rotates its lease, fencing any late message.
+    await database.prepare(
+      `UPDATE content_job_runs SET lease_expires_at = ?2, updated_at = ?2
+       WHERE id = ?1 AND outcome = 'running' AND lease_owner = ?3 AND stage = ?4 AND updated_at = ?5`,
+    ).bind(run.id, now, run.leaseOwner, run.stage, run.updatedAt).run();
+    return;
+  }
   await database
     .prepare(
       `UPDATE content_job_runs SET outcome = 'held', reason_code = 'queue_unavailable',
          reason_detail = 'The job was claimed but no queue was available to run it.',
          finished_at = ?2, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?2
-       WHERE id = ?1 AND outcome = 'running'`,
+       WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?3`,
     )
-    .bind(run.id, now)
+    .bind(run.id, now, run.leaseOwner)
     .run();
 }
 
@@ -1889,6 +1916,7 @@ const REASON_COPY: Record<string, string> = {
   destination_read_failed: "The entry was written, but the destination could not be read back.",
   owner_facts_missing: "Add your business details before this job can write.",
   owner_facts_unconfirmed: "Confirm your business details before this job can write.",
+  submission_changed: "Check the original Editorial request. Its account or brief changed during recovery.",
   evidence_empty: "There was no evidence to write from.",
   evidence_gap: "Some facts this content needs have not been gathered yet.",
   evidence_provider_failed: "The research step failed; nothing was written.",

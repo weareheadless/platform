@@ -100,6 +100,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
             }}
             syncMessage={profileSyncMessage}
           >
+            {profile.status === "draft" ? (
+              <section className="profile-group">
+                <h3>Editorial needs your confirmation</h3>
+                {profile.brief ? <p>{profile.brief}</p> : null}
+                {profile.topics.length ? <p>Topics: {profile.topics.join(", ")}</p> : null}
+                <label><input type="checkbox" name="confirmEditorial" value="yes" /> I confirm these business details for writing drafts.</label>
+              </section>
+            ) : null}
             <section className="profile-group">
               <h3>Business</h3>
               <label><span>Business name</span><input name="name" defaultValue={profile.name ?? ""} maxLength={120} /></label>

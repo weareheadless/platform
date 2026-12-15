@@ -9,8 +9,7 @@
  *
  * The queue carries two discriminated kinds: site work and content-job work. A message is only
  * run when its kind and version validate; an unknown message is logged and acked, never treated
- * as a site build. There is no cron trigger in `wrangler.jsonc`: `scheduled` exists so the
- * shared due sweep has one home, and nothing is activated until that is approved.
+ * as a site build. One clock admits destination-free article drafts only.
  *
  * Two platform details, both learned the hard way:
  * - The queue handler belongs on the **default export**. A named `queue` export is not seen, and
@@ -70,22 +69,46 @@ const worker = {
     }
   },
 
-  /**
-   * The shared content-job due sweep. This handler is intentionally not wired to a cron trigger:
-   * activating a schedule is a separate, approved operation. Invoked by hand, it claims bounded
-   * due slots and expired executions and enqueues them; it never generates inline.
-   */
+  /** Admission and lease recovery only. The existing queue owns execution. */
   async scheduled(controller, env, ctx) {
     await runWithCloudflareRequestContext(new Request(SYNTHETIC_REQUEST), env, ctx, async () => {
-      const [{ sweepContentJobs }, { db }] = await Promise.all([
+      const [
+        { recoverExpiredExecutions, dispatchContentJob },
+        { db },
+        { sweepScheduledDrafts },
+        { sweepMarketResearch },
+        { productionEvidenceProviderClient },
+        { setting },
+      ] = await Promise.all([
         import("./src/lib/content-jobs.ts"),
         import("./src/lib/db.ts"),
+        import("./src/lib/scheduled-drafts.ts"),
+        import("./src/lib/market-research.ts"),
+        import("./src/lib/evidence-client.ts"),
+        import("./src/lib/env.ts"),
       ]);
       const database = await db();
-      const now = Number.isFinite(controller.scheduledTime) ? controller.scheduledTime : Date.now();
+      const now = Date.now();
       const queue = env.SITE_JOBS;
-      const result = await sweepContentJobs(database, queue ? (message) => queue.send(message) : null, now);
-      console.log("[content-jobs] sweep", result);
+      if (!queue) throw new Error("Missing content job queue");
+      const send = (message) => queue.send(message);
+      const expired = await recoverExpiredExecutions(database, now, 10, true);
+      for (const entry of expired) await dispatchContentJob(database, entry.run, entry.leaseOwner, send, now);
+      const result = await sweepScheduledDrafts(database, send, now);
+      console.log("[content-jobs] sweep", { ...result, recovered: expired.length, tick: controller.scheduledTime });
+      // Weekly market research runs after job admission and never delays it: a provider or
+      // mapping failure here is logged and left for the next tick.
+      try {
+        const provider = productionEvidenceProviderClient(database, async () => {
+          const baseUrl = (await setting("EVIDENCE_PROVIDER_URL"))?.replace(/\/$/, "") ?? "";
+          const token = (await setting("EVIDENCE_PROVIDER_TOKEN")) ?? "";
+          return baseUrl && token ? { baseUrl, token } : null;
+        });
+        const research = await sweepMarketResearch(database, provider, now);
+        console.log("[market-research] sweep", { ...research, tick: controller.scheduledTime });
+      } catch (error) {
+        console.error("[market-research] sweep failed", error);
+      }
     });
   },
 };

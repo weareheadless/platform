@@ -33,6 +33,42 @@ export const PROVIDER_MAX_LANGUAGES = 4;
 
 export type ProviderSettings = { baseUrl: string; token: string };
 
+/** How old a finished market run may be and still be pinned by a content job. */
+export const MARKET_RESEARCH_FRESH_MS = 8 * 24 * 60 * 60 * 1000;
+
+/** The `research-run/1` start body, exactly as `POST /v1/research-runs` accepts it. */
+export type ResearchRequestPayload = {
+  schemaVersion: "research-run/1";
+  kind: "research_request";
+  tenantId: string;
+  siteId: string | null;
+  purpose: string;
+  question: string;
+  scope: {
+    market: string | null;
+    city: string | null;
+    neighborhoods: string[];
+    topics: string[];
+    languages: string[];
+    window: { from: string; to: string } | null;
+    geography: string | null;
+  };
+  context: { profileRevision: number; profileHash: string };
+  budget: { maxSources: number; maxCostUsd: number; maxWallSeconds: number };
+  idempotencyKey: string;
+  requestedBy: { appId: string; runId: string | null; actionId: string | null };
+};
+
+export type ResearchStartResult =
+  | { state: "ok"; runId: string; status: string }
+  | { state: "failed"; code: string; detail: string };
+
+export type ResearchRunError = { code: string; message: string; retryable: boolean };
+
+export type ResearchReadResult =
+  | { state: "ok"; runId: string; status: string; finishedAt: string | null; error: ResearchRunError | null }
+  | { state: "failed"; code: string; detail: string };
+
 type Options = {
   settings: () => Promise<ProviderSettings | null>;
   ownerContext?: (customerId: string) => Promise<OwnerContextRead>;
@@ -108,6 +144,124 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
 
   constructor(private readonly options: Options) {
     this.fetchImpl = options.fetch ?? fetch;
+  }
+
+  /**
+   * Start (or replay) one research run. The provider creates no duplicate when a response was
+   * lost: the same idempotency key returns the existing run. Only `202`/`200` with a run id is
+   * success; every other answer is a coded failure, never an empty result.
+   */
+  async startResearch(input: ResearchRequestPayload): Promise<ResearchStartResult> {
+    const settings = await this.options.settings();
+    if (!settings) {
+      return {
+        state: "failed",
+        code: "evidence_provider_not_configured",
+        detail: "The evidence provider URL or token is not configured.",
+      };
+    }
+    const attempt = await this.call(settings, "/v1/research-runs", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    if (attempt.state !== "response") return this.researchTransportFailure(attempt);
+    const { status, body } = attempt;
+    if (status === 401 || status === 403) {
+      return {
+        state: "failed",
+        code: "provider_auth",
+        detail: providerError(body).message || "The evidence provider refused the platform credential.",
+      };
+    }
+    if (status === 400) {
+      return {
+        state: "failed",
+        code: "provider_bad_request",
+        detail: providerError(body).message || "The evidence provider rejected the research request.",
+      };
+    }
+    if (status < 200 || status > 299) {
+      const error = providerError(body);
+      return {
+        state: "failed",
+        code: "evidence_provider_failed",
+        detail: error.message || `The evidence provider returned ${status} starting research.`,
+      };
+    }
+    const record = body && typeof body === "object" ? (body as { runId?: unknown; status?: unknown }) : null;
+    const runId = typeof record?.runId === "string" ? record.runId : "";
+    const runStatus = typeof record?.status === "string" ? record.status : "";
+    if (!runId || !runStatus) {
+      return {
+        state: "failed",
+        code: "evidence_bad_response",
+        detail: "The research start answer did not carry a runId and a status.",
+      };
+    }
+    return { state: "ok", runId, status: runStatus };
+  }
+
+  /** Read one research run: a `200` finished document or a `202` in-progress summary. */
+  async readResearch(runId: string): Promise<ResearchReadResult> {
+    const settings = await this.options.settings();
+    if (!settings) {
+      return {
+        state: "failed",
+        code: "evidence_provider_not_configured",
+        detail: "The evidence provider URL or token is not configured.",
+      };
+    }
+    const attempt = await this.call(settings, `/v1/research-runs/${encodeURIComponent(runId)}`, {
+      method: "GET",
+    });
+    if (attempt.state !== "response") return this.researchTransportFailure(attempt);
+    const { status, body } = attempt;
+    if (status === 401 || status === 403) {
+      return {
+        state: "failed",
+        code: "provider_auth",
+        detail: providerError(body).message || "The evidence provider refused the platform credential.",
+      };
+    }
+    if (status === 404) {
+      return {
+        state: "failed",
+        code: "research_not_found",
+        detail: `The evidence provider has no research run ${runId}.`,
+      };
+    }
+    if (status < 200 || status > 299) {
+      const error = providerError(body);
+      return {
+        state: "failed",
+        code: "evidence_provider_failed",
+        detail: error.message || `The evidence provider returned ${status} reading research.`,
+      };
+    }
+    const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+    const runStatus = typeof record?.status === "string" ? record.status : "";
+    if (!runStatus) {
+      return {
+        state: "failed",
+        code: "evidence_bad_response",
+        detail: "The research answer carried no status.",
+      };
+    }
+    const rawError = record?.error;
+    let error: ResearchRunError | null = null;
+    if (rawError && typeof rawError === "object") {
+      const recordError = rawError as { code?: unknown; message?: unknown; retryable?: unknown };
+      if (typeof recordError.code === "string" && recordError.code) {
+        error = {
+          code: recordError.code,
+          message: typeof recordError.message === "string" ? safe(recordError.message, 500) : "",
+          retryable: recordError.retryable === true,
+        };
+      }
+    }
+    const bodyRunId = typeof record?.runId === "string" && record.runId ? record.runId : runId;
+    const finishedAt = typeof record?.finishedAt === "string" ? record.finishedAt : null;
+    return { state: "ok", runId: bodyRunId, status: runStatus, finishedAt, error };
   }
 
   async compose(input: Parameters<EvidenceProviderClient["compose"]>[0]): Promise<ManifestResult> {
@@ -251,25 +405,20 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     return { state: "ok", manifest };
   }
 
-  /**
-   * The finished runs this brief may pin, newest first.
-   *
-   * The provider's own ledger is the only honest answer: a run id the platform guessed would
-   * name evidence it never received. A provider without the list is a coded failure — treating
-   * it as "no research" would put `research_unavailable` in a manifest that was never asked.
-   */
-  private async finishedResearch(
+  private async listFinishedResearch(
     settings: ProviderSettings,
-    input: Parameters<EvidenceProviderClient["compose"]>[0],
-  ): Promise<{ state: "ok"; runIds: string[] } | { state: "failed"; result: ManifestResult }> {
+    mapping: ContentJobMapping,
+    purpose: string,
+    limit: number,
+  ): Promise<{ state: "ok"; items: { runId: string; finishedAt: string | null }[] } | { state: "failed"; result: ManifestResult }> {
     const query = new URLSearchParams({
-      tenantId: input.mapping.tenantId,
-      purpose: PURPOSE[input.contentKind],
-      limit: "5",
+      tenantId: mapping.tenantId,
+      purpose,
+      limit: String(limit),
     });
     // A tenant with no site asks about its site-less runs; omitting the parameter is how the
     // provider is told that, and it refuses to equate the two.
-    if (input.mapping.siteId) query.set("siteId", input.mapping.siteId);
+    if (mapping.siteId) query.set("siteId", mapping.siteId);
     const listed = await this.call(settings, `/v1/research-runs?${query.toString()}`, { method: "GET" });
     if (listed.state !== "response") {
       return { state: "failed", result: this.transportFailure(listed) };
@@ -315,13 +464,52 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
         },
       };
     }
-    // The list is capped by the provider too; a manifest pins at most 20.
-    const runIds = items
-      .flatMap((item) => {
-        const runId = item && typeof item === "object" ? (item as { runId?: unknown }).runId : null;
-        return typeof runId === "string" && runId ? [runId] : [];
-      })
-      .slice(0, 20);
+    return {
+      state: "ok",
+      items: items.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const record = item as { runId?: unknown; finishedAt?: unknown };
+        if (typeof record.runId !== "string" || !record.runId) return [];
+        return [{
+          runId: record.runId,
+          finishedAt: typeof record.finishedAt === "string" ? record.finishedAt : null,
+        }];
+      }),
+    };
+  }
+
+  /**
+   * The finished runs this brief may pin, newest first.
+   *
+   * The provider's own ledger is the only honest answer: a run id the platform guessed would
+   * name evidence it never received. A provider without the list is a coded failure — treating
+   * it as "no research" would put `research_unavailable` in a manifest that was never asked.
+   * Alongside the purpose-specific runs, the newest finished `market` run from the last 8 days
+   * is pinned; when there is none the manifest is still composed and the provider's own gap says
+   * why no market evidence was supplied.
+   */
+  private async finishedResearch(
+    settings: ProviderSettings,
+    input: Parameters<EvidenceProviderClient["compose"]>[0],
+  ): Promise<{ state: "ok"; runIds: string[] } | { state: "failed"; result: ManifestResult }> {
+    const own = await this.listFinishedResearch(settings, input.mapping, PURPOSE[input.contentKind], 5);
+    if (own.state === "failed") return { state: "failed", result: own.result };
+    const market = await this.listFinishedResearch(settings, input.mapping, "market", 1);
+    if (market.state === "failed") return { state: "failed", result: market.result };
+
+    const cutoff = Date.now() - MARKET_RESEARCH_FRESH_MS;
+    const newestMarket = market.items.find((item) => {
+      if (!item.finishedAt) return true;
+      const at = Date.parse(item.finishedAt);
+      return !Number.isFinite(at) || at >= cutoff;
+    });
+    // The lists are capped by the provider too; a manifest pins at most 20.
+    const runIds = [
+      ...new Set([
+        ...own.items.map((item) => item.runId),
+        ...(newestMarket ? [newestMarket.runId] : []),
+      ]),
+    ].slice(0, 20);
     return { state: "ok", runIds };
   }
 
@@ -335,6 +523,15 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
   }
 
   private transportFailure(attempt: { state: "timeout" } | { state: "unreachable"; detail: string }): ManifestResult {
+    if (attempt.state === "timeout") {
+      return { state: "failed", code: "evidence_timeout", detail: "The evidence provider did not answer in time." };
+    }
+    return { state: "failed", code: "evidence_unreachable", detail: attempt.detail };
+  }
+
+  private researchTransportFailure(
+    attempt: { state: "timeout" } | { state: "unreachable"; detail: string },
+  ): { state: "failed"; code: string; detail: string } {
     if (attempt.state === "timeout") {
       return { state: "failed", code: "evidence_timeout", detail: "The evidence provider did not answer in time." };
     }
@@ -378,7 +575,7 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
 export function productionEvidenceProviderClient(
   database: D1Database,
   settings: () => Promise<ProviderSettings | null>,
-): EvidenceProviderClient {
+): HttpEvidenceProviderClient {
   return new HttpEvidenceProviderClient({
     settings,
     ownerContext: (customerId) => readOwnerContentContext(database, customerId),

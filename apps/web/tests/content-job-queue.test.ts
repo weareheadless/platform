@@ -12,6 +12,23 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
  */
 
 describe("the shared queue", () => {
+  it("recovers an unsent scheduled draft once under a fresh lease, preserving its key", async () => {
+    const { database, sqlite } = testDatabase();
+    seedTenant(sqlite);
+    const { claimDueOccurrences, dispatchContentJob, recoverExpiredExecutions } = await import("@/lib/content-jobs");
+    await createContentJob(database, {
+      customerId: "tenant-a", contentKind: "article", instruction: "Draft an article",
+      destinationRef: "",
+      createdBy: "owner", schedule: { kind: "once", onceAt: new Date(FIXED_NOW).toISOString() },
+    }, FIXED_NOW);
+    const [claim] = (await claimDueOccurrences(database, FIXED_NOW)).claims;
+    await dispatchContentJob(database, claim!.run, claim!.leaseOwner, null, FIXED_NOW);
+    const recovered = await recoverExpiredExecutions(database, FIXED_NOW + 60000, 10, true);
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]!.run.generationKey).toBe(claim!.run.generationKey);
+    expect(recovered[0]!.leaseOwner).not.toBe(claim!.leaseOwner);
+    expect(await recoverExpiredExecutions(database, FIXED_NOW + 60000, 10, true)).toHaveLength(0);
+  });
   it("validates site messages exactly as before", () => {
     expect(isSiteJobMessage({ kind: "site-create", siteId: "site-1" })).toBe(true);
     expect(isSiteJobMessage({ kind: "first-build", siteId: "site-1", author: "owner" })).toBe(true);

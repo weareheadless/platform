@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RefreshWhile } from "@/components/refresh-while";
 import { notFound } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
@@ -38,12 +39,16 @@ export default async function JobDetailPage({
     countContentJobRuns(database, job.id),
   ]);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const latest = runs[0] ?? null;
+  const latest = page === 1 ? runs[0] ?? null : (await readContentJobRuns(database, job.id, { limit: 1, offset: 0 }))[0] ?? null;
   const ownerId = job.customerId;
   const action = latest ? plainJobReason(latest.reasonCode) : "Not run yet";
 
   return (
     <div className="ops-workspace">
+      {page === 1 && latest?.outcome === "running" ? <RefreshWhile ms={10000} /> : null}
+      {latest?.reasonCode === "owner_facts_unconfirmed" ? (
+        <p><Link href={`/c/${ownerId}/settings`}>Confirm business details</Link> before choosing Run now.</p>
+      ) : null}
       <header className="ops-head">
         <div>
           <p className="ops-muted"><Link href={`/c/${customerId}/jobs`}>← Jobs</Link></p>
@@ -187,6 +192,12 @@ export default async function JobDetailPage({
 
       <h2>Artifacts and receipts</h2>
       {latest ? <RunArtifact run={latest} /> : <p className="ops-empty">Nothing has been produced yet.</p>}
+      {runs.filter((run) => run.id !== latest?.id && run.localeOutputsJson).map((run) => (
+        <details key={run.id}>
+          <summary>Earlier draft · {shortTime(run.createdAt)}</summary>
+          <RunArtifact run={run} />
+        </details>
+      ))}
     </div>
   );
 }
@@ -221,11 +232,11 @@ function RunArtifact({ run }: { run: ContentJobRun }) {
       </dl>
       {outputs.length ? (
         <details>
-          <summary>{outputs.length} locale output{outputs.length === 1 ? "" : "s"}</summary>
+          <summary>Read draft · {outputs.map((output) => output.locale).join(", ")}</summary>
           {outputs.map((output) => (
             <div key={output.locale}>
               <h3>{output.locale}: {output.title}</h3>
-              <p>{output.body.slice(0, 2_000)}</p>
+              <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{output.body}</p>
             </div>
           ))}
         </details>

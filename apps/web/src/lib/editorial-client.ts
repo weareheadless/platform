@@ -308,7 +308,16 @@ export class HttpEditorialClient implements EditorialClient {
       return { state: "held", postId: null, code: context.code, detail: context.detail };
     }
     const brief = this.buildBrief(input, context.context);
-    const attempt = await this.call(settings, "/v1/generations", { method: "POST", body: JSON.stringify(brief) });
+    const payload = JSON.stringify(brief);
+    if (input.pinSubmission) {
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+      const digest = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      if (!await input.pinSubmission(brief.tenant, digest)) {
+        return { state: "held", postId: null, code: "submission_changed",
+          detail: "The Editorial account or brief changed. Check the original request before trying again." };
+      }
+    }
+    const attempt = await this.call(settings, "/v1/generations", { method: "POST", body: payload });
     if (attempt.state !== "response") return this.submitTransportFailure(attempt);
 
     const { status, body } = attempt;

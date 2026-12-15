@@ -1,4 +1,5 @@
 import type { RunDraft, RunInput } from "@platform/contracts/ingest";
+import { pathToFileURL } from "node:url";
 
 import { loadConfig, sinceDate } from "./config";
 import { collectAll, type Source } from "./index.helpers";
@@ -14,20 +15,45 @@ import { readEditorialContent } from "./content/editorial";
 import { readNewsletterContent } from "./content/newsletter";
 
 const LIVE_WORKER = 4;
+const BATCH_SIZE = 300;
 
-async function post(ingestUrl: string, token: string, source: string, runs: RunDraft[]): Promise<void> {
-  const response = await fetch(ingestUrl, {
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function postBatch(
+  url: string,
+  token: string,
+  body: { source: string; runs?: RunDraft[]; items?: ContentItemDraft[] },
+  label: string,
+): Promise<void> {
+  const response = await fetch(url, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ source, runs }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`ingest ${source} returned ${response.status}: ${body.slice(0, 400)}`);
+    const text = await response.text();
+    throw new Error(`${label} returned ${response.status}: ${text.slice(0, 400)}`);
   }
   const result = (await response.json()) as { upserted: number; unmapped: number };
-  console.log(`  ${source}: sent ${result.upserted}, unmapped ${result.unmapped}`);
+  console.log(`  ${label}: sent ${result.upserted}, unmapped ${result.unmapped}`);
+}
+
+export async function post(ingestUrl: string, token: string, source: string, runs: RunDraft[]): Promise<void> {
+  let firstError: Error | null = null;
+  for (let index = 0; index < runs.length; index += BATCH_SIZE) {
+    const batch = runs.slice(index, index + BATCH_SIZE);
+    try {
+      await postBatch(ingestUrl, token, { source, runs: batch }, source);
+    } catch (error) {
+      const message = errorMessage(error);
+      console.error(`  ${source}: batch ${index / BATCH_SIZE + 1} FAILED: ${message}`);
+      firstError ??= new Error(message);
+    }
+  }
+  if (firstError) throw firstError;
 }
 
 /** A HEAD without redirects: a fact about the URL, not a verdict on the run. */
@@ -60,19 +86,20 @@ async function checkLive(runs: RunDraft[], since: Date): Promise<void> {
   }
 }
 
-async function postItems(ingestUrl: string, token: string, source: string, items: ContentItemDraft[]): Promise<void> {
+export async function postItems(ingestUrl: string, token: string, source: string, items: ContentItemDraft[]): Promise<void> {
   const url = ingestUrl.replace(/\/runs$/, "/items");
-  for (let index = 0; index < items.length; index += 300) {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ source, items: items.slice(index, index + 300) }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok) throw new Error(`items ${source} returned ${response.status}: ${(await response.text()).slice(0, 400)}`);
-    const result = (await response.json()) as { upserted: number; unmapped: number };
-    console.log(`  items ${source}: sent ${result.upserted}, unmapped ${result.unmapped}`);
+  let firstError: Error | null = null;
+  for (let index = 0; index < items.length; index += BATCH_SIZE) {
+    const batch = items.slice(index, index + BATCH_SIZE);
+    try {
+      await postBatch(url, token, { source, items: batch }, `items ${source}`);
+    } catch (error) {
+      const message = errorMessage(error);
+      console.error(`  items ${source}: batch ${index / BATCH_SIZE + 1} FAILED: ${message}`);
+      firstError ??= new Error(message);
+    }
   }
+  if (firstError) throw firstError;
 }
 
 /** Facebook answers every anonymous HEAD with a login redirect, which says nothing about the post. */
@@ -113,10 +140,31 @@ async function collectContent(config: ReturnType<typeof loadConfig>): Promise<vo
       console.error(`  items ${group.source}: FAILED: ${error instanceof Error ? error.message : String(error)}`);
       continue;
     }
-    for (let index = 0; index < items.length; index += LIVE_WORKER) {
-      await Promise.all(items.slice(index, index + LIVE_WORKER).map(checkItemLink));
+    try {
+      for (let index = 0; index < items.length; index += LIVE_WORKER) {
+        await Promise.all(items.slice(index, index + LIVE_WORKER).map(checkItemLink));
+      }
+      if (items.length) await postItems(config.ingestUrl, config.ingestToken, group.source, items);
+    } catch (error) {
+      console.error(`  items ${group.source}: FAILED: ${errorMessage(error)}`);
     }
-    if (items.length) await postItems(config.ingestUrl, config.ingestToken, group.source, items);
+  }
+}
+
+export async function postGroups(
+  ingestUrl: string,
+  token: string,
+  groups: { source: string; runs: RunDraft[] }[],
+): Promise<void> {
+  for (const group of groups) {
+    if (group.runs.length === 0) continue;
+    try {
+      await post(ingestUrl, token, group.source, group.runs);
+    } catch (error) {
+      // A failed source post must not stop the sources that follow, including the article
+      // report and the content items. Its own failed run is still posted when it can be.
+      console.error(`  ${group.source}: POST FAILED: ${errorMessage(error)}`);
+    }
   }
 }
 
@@ -148,15 +196,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     );
   }
 
-  for (const group of groups) {
-    if (group.runs.length === 0) continue;
-    await post(config.ingestUrl, config.ingestToken, group.source, group.runs);
-  }
+  await postGroups(config.ingestUrl, config.ingestToken, groups);
 
   await collectContent(config);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

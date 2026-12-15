@@ -28,6 +28,8 @@ export async function saveBusinessProfileAction(customerId: string, formData: Fo
   const current = await readProfile(database, customerId);
   if (!current) return;
   const saved = await saveProfile(database, current.id, {
+    ...(current.status === "draft" && text(formData, "confirmEditorial") === "yes" && text(formData, "name")
+      ? { status: "ready" as const } : {}),
     name: text(formData, "name") || null,
     audience: text(formData, "audience") || null,
     market: text(formData, "market") || null,

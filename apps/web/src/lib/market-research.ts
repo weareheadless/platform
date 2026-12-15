@@ -1,0 +1,509 @@
+/**
+ * Weekly market research: one shared run per customer per ISO week.
+ *
+ * The platform's scheduled sweep admits customers, not content jobs: jobs only pin whatever
+ * finished market research the provider already has. A row is inserted before the provider is
+ * called and the provider's idempotency key is `market:<customer>:<week>`, so a lost start
+ * response is replayed safely instead of starting a second paid run. A customer with no profile
+ * or no market is recorded as skipped for the week, not retried every minute.
+ */
+import { all, first } from "./db";
+import type { D1Database } from "./d1";
+import { isoInstant } from "./content-job-schedule";
+import { readContentJobMapping } from "./content-job-mapping";
+import { readProfile } from "./profile";
+import type {
+  ResearchReadResult,
+  ResearchRequestPayload,
+  ResearchStartResult,
+} from "./evidence-client";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const MARKET_RESEARCH_ADMIT_LIMIT = 5;
+export const MARKET_RESEARCH_POLL_LIMIT = 10;
+export const MARKET_RESEARCH_POLL_STALE_MS = 2 * 60 * 1000;
+export const MARKET_RESEARCH_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+/** The one fleet-wide research ceiling, the same for every customer. */
+export const MARKET_RESEARCH_BUDGET = { maxSources: 30, maxCostUsd: 1, maxWallSeconds: 900 } as const;
+const RESEARCH_WINDOW_MS = 7 * DAY_MS;
+
+export type MarketResearchStatus =
+  | "requested"
+  | "running"
+  | "completed"
+  | "completed_with_gaps"
+  | "failed"
+  | "skipped";
+
+export type MarketResearchRow = {
+  customerId: string;
+  weekKey: string;
+  evidenceRunId: string | null;
+  status: MarketResearchStatus;
+  reason: string | null;
+  requestedAt: string;
+  checkedAt: string;
+  finishedAt: string | null;
+};
+
+export interface MarketResearchProvider {
+  startResearch(input: ResearchRequestPayload): Promise<ResearchStartResult>;
+  readResearch(runId: string): Promise<ResearchReadResult>;
+}
+
+export type MarketResearchSweepResult = {
+  weekKey: string;
+  admitted: number;
+  started: number;
+  skipped: number;
+  startFailed: number;
+  polled: number;
+  replayed: number;
+  completed: number;
+  failed: number;
+};
+
+const ROW_COLUMNS = `customer_id AS customerId, week_key AS weekKey, evidence_run_id AS evidenceRunId,
+  status, reason, requested_at AS requestedAt, checked_at AS checkedAt, finished_at AS finishedAt`;
+
+/** The ISO week key of the Monday 00:00 UTC containing `nowMs`, e.g. `2026-W51`. */
+export function currentWeekKey(nowMs: number): string {
+  const date = new Date(nowMs);
+  const diff = (date.getUTCDay() + 6) % 7;
+  const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - diff);
+  const thursday = monday + 3 * DAY_MS;
+  const year = new Date(thursday).getUTCFullYear();
+  const jan4 = Date.UTC(year, 0, 4);
+  const firstMonday = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY_MS;
+  const week = Math.floor((monday - firstMonday) / (7 * DAY_MS)) + 1;
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function cleanTopics(values: string[]): string[] {
+  const seen = new Set<string>();
+  const topics: string[] = [];
+  for (const value of values) {
+    const cleaned = String(value).replace(/\s+/g, " ").trim().slice(0, 200);
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
+    topics.push(cleaned);
+    if (topics.length >= 20) break;
+  }
+  return topics;
+}
+
+function questionFor(input: {
+  name: string | null;
+  market: string | null;
+  audience: string | null;
+  services: string[];
+  topics: string[];
+}): string {
+  const audience = input.audience?.trim() || "local customers";
+  const subject = input.market ? `the ${input.market} market` : input.topics.slice(0, 5).join(", ");
+  const base = `What changed this week in ${subject} that matters to ${audience}? Prices, supply, demand, regulation, and notable news.`;
+  const context: string[] = [];
+  if (input.name?.trim()) context.push(`business: ${input.name.trim()}`);
+  const services = input.services.map((item) => item.trim()).filter(Boolean).slice(0, 5);
+  if (services.length) context.push(`services: ${services.join(", ")}`);
+  const topics = input.topics.slice(0, 8);
+  if (topics.length) context.push(`topics: ${topics.join(", ")}`);
+  const full = context.length ? `${base} Context — ${context.join("; ")}.` : base;
+  return full.slice(0, 2000);
+}
+
+type BuildResult =
+  | { ok: true; payload: ResearchRequestPayload }
+  | { ok: false; reason: string };
+
+async function buildRequest(
+  database: D1Database,
+  customerId: string,
+  weekKey: string,
+  nowMs: number,
+): Promise<BuildResult> {
+  const profile = await readProfile(database, customerId);
+  if (!profile) return { ok: false, reason: "no business profile" };
+  const market = (profile.market ?? "").trim() || null;
+  // A market run needs at least one topic: the owner's declared topics, else what they offer.
+  // With neither there is nothing to research, so the week is skipped with an actionable reason.
+  let topics = cleanTopics(profile.topics);
+  if (!topics.length) topics = cleanTopics(profile.services);
+  if (!topics.length) {
+    return { ok: false, reason: "add what you offer or the topics you cover in Settings" };
+  }
+  const mapping = await readContentJobMapping(database, customerId, "");
+  if (mapping.state !== "ok") return { ok: false, reason: mapping.code };
+
+  const rawLanguage = (profile.language ?? "").trim().toLowerCase();
+  const languages = [rawLanguage || "en"];
+  const usedFields = {
+    name: profile.name ?? null,
+    language: rawLanguage || "en",
+    audience: profile.audience ?? null,
+    market,
+    services: profile.services,
+    topics,
+  };
+  const profileHash = `sha256:${await sha256Hex(JSON.stringify(usedFields))}`;
+  const payload: ResearchRequestPayload = {
+    schemaVersion: "research-run/1",
+    kind: "research_request",
+    tenantId: mapping.mapping.tenantId,
+    siteId: mapping.mapping.siteId,
+    purpose: "market",
+    question: questionFor({
+      name: profile.name,
+      market,
+      audience: profile.audience,
+      services: profile.services,
+      topics,
+    }),
+    scope: {
+      market,
+      city: null,
+      neighborhoods: [],
+      topics,
+      languages,
+      window: { from: isoInstant(nowMs - RESEARCH_WINDOW_MS), to: isoInstant(nowMs) },
+      geography: null,
+    },
+    context: {
+      profileRevision: Math.max(1, profile.revision),
+      profileHash,
+    },
+    budget: { ...MARKET_RESEARCH_BUDGET },
+    idempotencyKey: `market:${customerId}:${weekKey}`,
+    requestedBy: { appId: "headless-platform", runId: null, actionId: null },
+  };
+  return { ok: true, payload };
+}
+
+function mapProviderStatus(status: string): MarketResearchStatus {
+  switch (status) {
+    case "completed":
+      return "completed";
+    case "completed_with_gaps":
+      return "completed_with_gaps";
+    case "failed":
+    case "cancelled":
+      return "failed";
+    case "running":
+      return "running";
+    case "queued":
+    case "requested":
+    default:
+      return "requested";
+  }
+}
+
+function isTerminal(status: MarketResearchStatus): boolean {
+  return status === "completed" || status === "completed_with_gaps" || status === "failed";
+}
+
+const RETRYABLE_START_FAILURES = new Set([
+  "evidence_timeout",
+  "evidence_unreachable",
+  "evidence_provider_failed",
+]);
+
+const ACTIVE_WHERE = `WHERE customer_id = ?1 AND week_key = ?2 AND status IN ('requested', 'running')`;
+
+async function insertRow(
+  database: D1Database,
+  input: {
+    customerId: string;
+    weekKey: string;
+    status: "requested" | "skipped";
+    reason: string | null;
+    nowIso: string;
+  },
+): Promise<boolean> {
+  const finishedAt = input.status === "skipped" ? input.nowIso : null;
+  const result = await database
+    .prepare(
+      `INSERT INTO market_research
+        (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at)
+       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5, ?6)
+       ON CONFLICT (customer_id, week_key) DO NOTHING`,
+    )
+    .bind(
+      input.customerId,
+      input.weekKey,
+      input.status,
+      input.reason,
+      input.nowIso,
+      finishedAt,
+    )
+    .run();
+  return (result.meta.changes ?? 0) > 0;
+}
+
+async function markStarted(
+  database: D1Database,
+  row: { customerId: string; weekKey: string },
+  result: Extract<ResearchStartResult, { state: "ok" }>,
+  nowIso: string,
+): Promise<MarketResearchStatus> {
+  const status = mapProviderStatus(result.status);
+  const reason = result.status === "cancelled" ? "cancelled" : status === "failed" ? "research run failed" : null;
+  const finishedAt = isTerminal(status) ? nowIso : null;
+  await database
+    .prepare(
+      `UPDATE market_research
+          SET evidence_run_id = ?3, status = ?4, reason = ?5, checked_at = ?6, finished_at = ?7
+        ${ACTIVE_WHERE}`,
+    )
+    .bind(row.customerId, row.weekKey, result.runId, status, reason, nowIso, finishedAt)
+    .run();
+  return status;
+}
+
+async function markStartFailure(
+  database: D1Database,
+  row: { customerId: string; weekKey: string },
+  result: Extract<ResearchStartResult, { state: "failed" }>,
+  nowIso: string,
+): Promise<"retry" | "failed"> {
+  const reason = result.detail || result.code;
+  if (RETRYABLE_START_FAILURES.has(result.code)) {
+    await database
+      .prepare(
+        `UPDATE market_research SET reason = ?3, checked_at = ?4 ${ACTIVE_WHERE}`,
+      )
+      .bind(row.customerId, row.weekKey, reason, nowIso)
+      .run();
+    return "retry";
+  }
+  await database
+    .prepare(
+      `UPDATE market_research
+          SET status = 'failed', reason = ?3, checked_at = ?4, finished_at = ?4
+        ${ACTIVE_WHERE}`,
+    )
+    .bind(row.customerId, row.weekKey, reason, nowIso)
+    .run();
+  return "failed";
+}
+
+async function admitCustomers(
+  database: D1Database,
+  provider: MarketResearchProvider,
+  weekKey: string,
+  nowMs: number,
+  counts: MarketResearchSweepResult,
+): Promise<void> {
+  const nowIso = isoInstant(nowMs);
+  const candidates = await all<{ customerId: string }>(
+    database
+      .prepare(
+        `SELECT c.id AS customerId
+           FROM customers c
+          WHERE NOT EXISTS (
+            SELECT 1 FROM market_research m
+             WHERE m.customer_id = c.id AND m.week_key = ?1
+          )
+          ORDER BY COALESCE(
+            (SELECT MAX(m.requested_at) FROM market_research m WHERE m.customer_id = c.id),
+            ''
+          ) ASC,
+          c.id ASC
+          LIMIT ?2`,
+      )
+      .bind(weekKey, MARKET_RESEARCH_ADMIT_LIMIT),
+  );
+  for (const candidate of candidates) {
+    counts.admitted += 1;
+    const built = await buildRequest(database, candidate.customerId, weekKey, nowMs);
+    if (!built.ok) {
+      const inserted = await insertRow(database, {
+        customerId: candidate.customerId,
+        weekKey,
+        status: "skipped",
+        reason: built.reason,
+        nowIso,
+      });
+      if (inserted) counts.skipped += 1;
+      continue;
+    }
+    const inserted = await insertRow(database, {
+      customerId: candidate.customerId,
+      weekKey,
+      status: "requested",
+      reason: null,
+      nowIso,
+    });
+    if (!inserted) continue;
+    const started = await provider.startResearch(built.payload);
+    if (started.state === "ok") {
+      const status = await markStarted(database, { customerId: candidate.customerId, weekKey }, started, nowIso);
+      counts.started += 1;
+      if (status === "completed" || status === "completed_with_gaps") counts.completed += 1;
+      if (status === "failed") counts.failed += 1;
+    } else {
+      const outcome = await markStartFailure(database, { customerId: candidate.customerId, weekKey }, started, nowIso);
+      counts.startFailed += 1;
+      if (outcome === "failed") counts.failed += 1;
+    }
+  }
+}
+
+async function pollActive(
+  database: D1Database,
+  provider: MarketResearchProvider,
+  nowMs: number,
+  counts: MarketResearchSweepResult,
+): Promise<void> {
+  const nowIso = isoInstant(nowMs);
+  const staleBefore = isoInstant(nowMs - MARKET_RESEARCH_POLL_STALE_MS);
+  const rows = await all<MarketResearchRow>(
+    database
+      .prepare(
+        `SELECT ${ROW_COLUMNS} FROM market_research
+          WHERE status IN ('requested', 'running') AND checked_at <= ?1
+          ORDER BY checked_at ASC, customer_id ASC, week_key ASC
+          LIMIT ?2`,
+      )
+      .bind(staleBefore, MARKET_RESEARCH_POLL_LIMIT),
+  );
+  for (const row of rows) {
+    if (nowMs - Date.parse(row.requestedAt) >= MARKET_RESEARCH_TIMEOUT_MS) {
+      await database
+        .prepare(
+          `UPDATE market_research
+              SET status = 'failed', reason = 'timed out after 2 hours', checked_at = ?3, finished_at = ?3
+            ${ACTIVE_WHERE}`,
+        )
+        .bind(row.customerId, row.weekKey, nowIso)
+        .run();
+      counts.failed += 1;
+      continue;
+    }
+
+    if (!row.evidenceRunId) {
+      // The start response was lost or the provider was unreachable. Replay the same
+      // idempotency key; the provider returns the run it already recorded for the week.
+      counts.replayed += 1;
+      const built = await buildRequest(database, row.customerId, row.weekKey, nowMs);
+      if (!built.ok) {
+        await database
+          .prepare(`UPDATE market_research SET reason = ?3, checked_at = ?4 ${ACTIVE_WHERE}`)
+          .bind(row.customerId, row.weekKey, built.reason, nowIso)
+          .run();
+        continue;
+      }
+      const started = await provider.startResearch(built.payload);
+      if (started.state === "ok") {
+        const status = await markStarted(database, row, started, nowIso);
+        if (status === "completed" || status === "completed_with_gaps") counts.completed += 1;
+        if (status === "failed") counts.failed += 1;
+      } else {
+        const outcome = await markStartFailure(database, row, started, nowIso);
+        if (outcome === "failed") counts.failed += 1;
+      }
+      continue;
+    }
+
+    counts.polled += 1;
+    const read = await provider.readResearch(row.evidenceRunId);
+    if (read.state === "failed") {
+      await database
+        .prepare(`UPDATE market_research SET reason = ?3, checked_at = ?4 ${ACTIVE_WHERE}`)
+        .bind(row.customerId, row.weekKey, read.detail || read.code, nowIso)
+        .run();
+      continue;
+    }
+    const status = mapProviderStatus(read.status);
+    let reason: string | null = null;
+    if (status === "failed") {
+      reason = read.error?.message || read.error?.code || (read.status === "cancelled" ? "cancelled" : "research run failed");
+    } else if (status === "requested" || status === "running") {
+      reason = read.error?.code ?? null;
+    }
+    const finishedAt = isTerminal(status) ? read.finishedAt ?? nowIso : null;
+    await database
+      .prepare(
+        `UPDATE market_research
+            SET status = ?3, reason = ?4, checked_at = ?5, finished_at = ?6
+          ${ACTIVE_WHERE}`,
+      )
+      .bind(row.customerId, row.weekKey, status, reason, nowIso, finishedAt)
+      .run();
+    if (status === "completed" || status === "completed_with_gaps") counts.completed += 1;
+    if (status === "failed") counts.failed += 1;
+  }
+}
+
+/**
+ * One bounded sweep: admit up to five unserved customers for this ISO week, then poll up to ten
+ * active rows last checked at least two minutes ago. Never throws for one customer's provider
+ * failure; errors are recorded on that customer's row.
+ */
+export async function sweepMarketResearch(
+  database: D1Database,
+  provider: MarketResearchProvider,
+  nowMs: number = Date.now(),
+): Promise<MarketResearchSweepResult> {
+  if (!Number.isFinite(nowMs)) throw new RangeError("nowMs must be a finite UTC instant in milliseconds");
+  const weekKey = currentWeekKey(nowMs);
+  const counts: MarketResearchSweepResult = {
+    weekKey,
+    admitted: 0,
+    started: 0,
+    skipped: 0,
+    startFailed: 0,
+    polled: 0,
+    replayed: 0,
+    completed: 0,
+    failed: 0,
+  };
+  await admitCustomers(database, provider, weekKey, nowMs, counts);
+  await pollActive(database, provider, nowMs, counts);
+  return counts;
+}
+
+export async function readLatestMarketResearch(
+  database: D1Database,
+  customerId: string,
+): Promise<MarketResearchRow | null> {
+  const row = await first<MarketResearchRow>(
+    database
+      .prepare(
+        `SELECT ${ROW_COLUMNS} FROM market_research
+          WHERE customer_id = ?1
+          ORDER BY week_key DESC
+          LIMIT 1`,
+      )
+      .bind(customerId),
+  );
+  return row ?? null;
+}
+
+function shortInstant(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toISOString().replace("T", " ").slice(0, 16) + "Z";
+}
+
+/** The one plain line the Jobs page shows for this customer's week. */
+export function marketResearchLine(row: MarketResearchRow | null, nowMs: number = Date.now()): string {
+  if (!row || row.weekKey !== currentWeekKey(nowMs)) return "not yet run this week";
+  switch (row.status) {
+    case "completed":
+    case "completed_with_gaps":
+      return `finished ${shortInstant(row.finishedAt ?? row.requestedAt)}`;
+    case "requested":
+    case "running":
+      return `running since ${shortInstant(row.requestedAt)}`;
+    case "skipped":
+      return `skipped: ${row.reason ?? "no reason recorded"}`;
+    case "failed":
+      return `failed: ${row.reason ?? "unknown failure"}`;
+  }
+}

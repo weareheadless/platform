@@ -82,6 +82,9 @@ export async function POST(request: Request): Promise<Response> {
       delivery: body.delivery ?? "draft",
       createdBy: body.createdBy ?? "operator",
     });
+    if (job.schedule.kind !== "manual") {
+      return Response.json({ jobId: job.id, executionId: null, enqueued: false, nextDueAt: job.nextDueAt });
+    }
     const claimed = await claimManualOccurrence(database, body.customerId, job.id);
     if (!claimed) {
       return Response.json({ jobId: job.id, executionId: null, enqueued: false }, { status: 409 });

@@ -4,6 +4,7 @@
   // The queue entry beside OpenNext's fetch handler (worker.mjs): making a site and its first
   // build outlive a request, so they run as queue messages.
   "main": "worker.mjs",
+  "triggers": { "crons": ["* * * * *"] },
   "compatibility_date": "2025-08-15",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {

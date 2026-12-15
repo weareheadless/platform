@@ -19,6 +19,7 @@ vi.mock("../src/app/c/[customerId]/jobs/actions", () => ({
   reconcileContentJobDeliveryAction: vi.fn(),
   toggleContentJobScheduleAction: vi.fn(),
   rescheduleContentJobAction: vi.fn(),
+  createWeeklyArticleDraftAction: vi.fn(),
 }));
 
 import JobsPage from "../src/app/c/[customerId]/jobs/page";
@@ -157,6 +158,62 @@ describe("jobs screens", () => {
     expect(refused).toContain("That cadence cannot be used");
     expect(refused).toContain("five fields");
     expect(refused).not.toContain("Save cadence");
+  });
+
+  it("offers a weekly article draft form on Schedules and previews its next runs", async () => {
+    const list = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({ view: "schedules" }),
+    }));
+    expect(list).toContain("Schedule a weekly article draft");
+    expect(list).toContain('name="day"');
+    expect(list).toContain('name="time"');
+    expect(list).toContain('name="timezone"');
+    expect(list).toContain('name="locales"');
+    expect(list).toContain('name="instruction"');
+    expect(list).toContain("Preview next runs");
+    expect(list).not.toContain("Save weekly draft");
+
+    const preview = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({
+        view: "schedules",
+        day: "1",
+        time: "09:00",
+        timezone: "Europe/Madrid",
+        locales: "en, es",
+        instruction: "Write a weekly note for the owner",
+      }),
+    }));
+    expect(preview).toContain("Next run");
+    expect(preview).toContain("Next three runs");
+    expect(preview).toContain("Monday");
+    expect(preview).toContain("09:00 (Europe/Madrid)");
+    expect(preview).toContain("Save weekly draft");
+    expect(preview).toContain("Draft only");
+
+    const refused = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "tenant-a" }),
+      searchParams: Promise.resolve({
+        view: "schedules",
+        day: "1",
+        time: "09:00",
+        timezone: "Mars/Olympus_Mons",
+        locales: "en",
+        instruction: "Write a weekly note for the owner",
+      }),
+    }));
+    expect(refused).toContain("That weekly schedule cannot be used");
+    expect(refused).toContain("timezone");
+    expect(refused).not.toContain("Save weekly draft");
+  });
+
+  it("does not offer the weekly draft form on the fleet view", async () => {
+    const html = renderToStaticMarkup(await JobsPage({
+      params: Promise.resolve({ customerId: "all" }),
+      searchParams: Promise.resolve({ view: "schedules" }),
+    }));
+    expect(html).not.toContain("Schedule a weekly article draft");
   });
 
   it("offers to turn a paused schedule back on", async () => {

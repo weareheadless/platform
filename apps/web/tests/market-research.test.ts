@@ -1,0 +1,543 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { marketResearchLine, sweepMarketResearch, currentWeekKey } from "@/lib/market-research";
+import { HttpEvidenceProviderClient, type ResearchRequestPayload } from "@/lib/evidence-client";
+import type { ContentJobMapping } from "@/lib/content-job-mapping";
+import type { OwnerContentContext } from "@/lib/content-job-context";
+import type { ContentKind } from "@/lib/content-jobs";
+import { seedCustomer, seedTenant, testDatabase } from "./fixtures/fake-d1";
+import { startStub, type Stub, type StubRequest, type StubReply } from "./fixtures/http-stub";
+
+/** Monday 14 December 2026, 09:00 UTC: ISO week 2026-W51. */
+const T0 = Date.parse("2026-12-14T09:00:00Z");
+const TWO_MINUTES = 2 * 60_000;
+const TWO_HOURS = 2 * 60 * 60_000;
+const WEEK = "2026-W51";
+
+type Sqlite = ReturnType<typeof testDatabase>["sqlite"];
+
+const stubs: Stub[] = [];
+
+afterEach(async () => {
+  await Promise.all(stubs.splice(0).map((stub) => stub.close()));
+});
+
+async function stubFor(handler: (request: StubRequest) => StubReply | Promise<StubReply>): Promise<Stub> {
+  const stub = await startStub(handler);
+  stubs.push(stub);
+  return stub;
+}
+
+function providerFor(stub: Stub, timeoutMs = 1000): HttpEvidenceProviderClient {
+  return new HttpEvidenceProviderClient({
+    settings: async () => ({ baseUrl: stub.url, token: "provider-token" }),
+    timeoutMs,
+  });
+}
+
+function updateProfile(
+  sqlite: Sqlite,
+  customerId: string,
+  values: {
+    name?: string | null;
+    language?: string | null;
+    audience?: string | null;
+    market?: string | null;
+    services?: string[];
+    topics?: string[];
+    revision?: number;
+  },
+): void {
+  const current = sqlite
+    .prepare("SELECT name, language, audience, market, services_json, topics_json, revision FROM business_profiles WHERE customer_id = ?")
+    .get(customerId) as {
+    name: string | null;
+    language: string | null;
+    audience: string | null;
+    market: string | null;
+    services_json: string | null;
+    topics_json: string | null;
+    revision: number;
+  };
+  sqlite
+    .prepare(
+      `UPDATE business_profiles
+          SET name = ?, language = ?, audience = ?, market = ?, services_json = ?, topics_json = ?, revision = ?
+        WHERE customer_id = ?`,
+    )
+    .run(
+      values.name === undefined ? current.name : values.name,
+      values.language === undefined ? current.language : values.language,
+      values.audience === undefined ? current.audience : values.audience,
+      values.market === undefined ? current.market : values.market,
+      JSON.stringify(values.services ?? JSON.parse(current.services_json ?? "[]")),
+      JSON.stringify(values.topics ?? JSON.parse(current.topics_json ?? "[]")),
+      values.revision ?? current.revision,
+      customerId,
+    );
+}
+
+function seedResearchTenant(
+  sqlite: Sqlite,
+  customerId: string,
+  profile: {
+    market?: string | null;
+    audience?: string | null;
+    services?: string[];
+    topics?: string[];
+    language?: string | null;
+    name?: string | null;
+  } = {},
+): void {
+  seedTenant(sqlite, customerId, `${customerId}-site`);
+  updateProfile(sqlite, customerId, {
+    name: profile.name ?? "Fixture Bakery",
+    language: profile.language ?? "en",
+    audience: profile.audience ?? "People who live nearby",
+    market: profile.market === undefined ? "Bristol" : profile.market,
+    services: profile.services ?? ["baking"],
+    topics: profile.topics ?? ["bread", "seasonal produce"],
+  });
+}
+
+function researchRow(sqlite: Sqlite, customerId: string, weekKey = WEEK): Record<string, unknown> | undefined {
+  return sqlite.prepare("SELECT * FROM market_research WHERE customer_id = ? AND week_key = ?").get(customerId, weekKey) as
+    | Record<string, unknown>
+    | undefined;
+}
+
+describe("weekly market research sweep", () => {
+  it("computes the ISO week key from Monday 00:00 UTC", () => {
+    expect(currentWeekKey(T0)).toBe("2026-W51");
+    expect(currentWeekKey(Date.parse("2026-12-20T23:59:59Z"))).toBe("2026-W51");
+    expect(currentWeekKey(Date.parse("2026-12-21T00:00:00Z"))).toBe("2026-W52");
+    expect(currentWeekKey(Date.parse("2025-12-29T00:00:00Z"))).toBe("2026-W01");
+  });
+
+  it("admits one customer once per customer-week across repeated ticks", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a", { market: "Bristol", topics: ["bread", "seasonal produce"] });
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_week_51", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first).toMatchObject({ weekKey: "2026-W51", admitted: 1, started: 1, skipped: 0 });
+    const second = await sweepMarketResearch(database, provider, T0 + 60_000);
+    expect(second).toMatchObject({ admitted: 0, started: 0 });
+
+    const posts = stub.requests.filter((request) => request.method === "POST" && request.pathname === "/v1/research-runs");
+    expect(posts).toHaveLength(1);
+    const body = posts[0]!.body as ResearchRequestPayload;
+    expect(body).toMatchObject({
+      schemaVersion: "research-run/1",
+      kind: "research_request",
+      tenantId: "tenant-a",
+      siteId: "tenant-a-site-crawl",
+      purpose: "market",
+      scope: {
+        market: "Bristol",
+        city: null,
+        neighborhoods: [],
+        topics: ["bread", "seasonal produce"],
+        languages: ["en"],
+        window: { from: "2026-12-07T09:00:00Z", to: "2026-12-14T09:00:00Z" },
+        geography: null,
+      },
+      context: { profileRevision: 3, profileHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
+      budget: { maxSources: 30, maxCostUsd: 1, maxWallSeconds: 900 },
+      idempotencyKey: "market:tenant-a:2026-W51",
+      requestedBy: { appId: "headless-platform", runId: null, actionId: null },
+    });
+    expect(body.question).toContain("Bristol");
+    expect(body.question).toContain("Fixture Bakery");
+    expect(body.question).toContain("baking");
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      customer_id: "tenant-a",
+      week_key: "2026-W51",
+      evidence_run_id: "run_week_51",
+      status: "requested",
+      finished_at: null,
+    });
+  });
+
+  it("admits at most five customers per tick, oldest-served first", async () => {
+    const { database, sqlite } = testDatabase();
+    for (let index = 1; index <= 7; index += 1) seedResearchTenant(sqlite, `tenant-${index}`);
+    // One customer already served in an earlier week rotates behind the never-served ones.
+    sqlite
+      .prepare(
+        `INSERT INTO market_research
+          (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at)
+         VALUES ('tenant-1', '2026-W50', 'run_old', 'completed', NULL, '2026-12-07T09:00:00Z', '2026-12-07T09:20:00Z', '2026-12-07T09:20:00Z')`,
+      )
+      .run();
+    let calls = 0;
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        calls += 1;
+        return { status: 202, json: { runId: `run_${calls}`, status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first.started).toBe(5);
+    const current = sqlite
+      .prepare("SELECT customer_id FROM market_research WHERE week_key = ? ORDER BY customer_id")
+      .all(WEEK) as { customer_id: string }[];
+    expect(current.map((row) => row.customer_id)).toEqual([
+      "tenant-2",
+      "tenant-3",
+      "tenant-4",
+      "tenant-5",
+      "tenant-6",
+    ]);
+
+    const second = await sweepMarketResearch(database, provider, T0 + 1000);
+    expect(second.started).toBe(2);
+    const after = sqlite
+      .prepare("SELECT customer_id FROM market_research WHERE week_key = ? ORDER BY customer_id")
+      .all(WEEK) as { customer_id: string }[];
+    expect(after).toHaveLength(7);
+    expect(after.map((row) => row.customer_id)).toContain("tenant-7");
+  });
+
+  it("records skipped for a week when there is no profile or no topic/service to research", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "no-profile");
+    seedResearchTenant(sqlite, "empty-profile", { market: "Bristol", topics: [], services: [] });
+    const stub = await stubFor(() => ({ status: 500, json: {} }));
+    const provider = providerFor(stub);
+
+    const result = await sweepMarketResearch(database, provider, T0);
+    expect(result).toMatchObject({ admitted: 2, skipped: 2, started: 0 });
+    expect(researchRow(sqlite, "no-profile")).toMatchObject({ status: "skipped", reason: "no business profile" });
+    expect(researchRow(sqlite, "empty-profile")).toMatchObject({
+      status: "skipped",
+      reason: "add what you offer or the topics you cover in Settings",
+    });
+    expect(stub.requests).toHaveLength(0);
+
+    const retry = await sweepMarketResearch(database, provider, T0 + 60_000);
+    expect(retry.admitted).toBe(0);
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it("allows a null market when topics exist and falls back to services for topics", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "topics-only", {
+      name: "Fixture Studio",
+      market: null,
+      topics: ["pricing", "supply"],
+      services: ["consulting"],
+      language: null,
+    });
+    seedResearchTenant(sqlite, "services-fallback", {
+      name: "Fixture Books",
+      market: "Bristol",
+      topics: [],
+      services: ["Bookkeeping", "Tax Prep", "Bookkeeping"],
+    });
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        const body = request.body as ResearchRequestPayload;
+        return { status: 202, json: { runId: `run_${body.tenantId}`, status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result.started).toBe(2);
+    const bodies = stub.requests.map((request) => request.body as ResearchRequestPayload);
+    const topicsOnly = bodies.find((body) => body.tenantId === "topics-only")!;
+    expect(topicsOnly.scope.market).toBeNull();
+    expect(topicsOnly.scope.topics).toEqual(["pricing", "supply"]);
+    expect(topicsOnly.scope.languages).toEqual(["en"]);
+    expect(topicsOnly.question).toContain("pricing");
+    expect(topicsOnly.question).not.toContain("null");
+
+    const fallback = bodies.find((body) => body.tenantId === "services-fallback")!;
+    expect(fallback.scope.market).toBe("Bristol");
+    expect(fallback.scope.topics).toEqual(["Bookkeeping", "Tax Prep"]);
+  });
+
+  it("replays a lost start response with the same idempotency key", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    let posts = 0;
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        posts += 1;
+        if (posts === 1) {
+          return { status: 202, json: { runId: "run_first", status: "queued" }, delayMs: 300 };
+        }
+        return { status: 200, json: { runId: "run_replayed", status: "running" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub, 40);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first.startFailed).toBe(1);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "requested",
+      evidence_run_id: null,
+    });
+
+    const second = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(second.replayed).toBe(1);
+    const posted = stub.requests.filter((request) => request.method === "POST" && request.pathname === "/v1/research-runs");
+    expect(posted).toHaveLength(2);
+    const keys = posted.map((request) => (request.body as ResearchRequestPayload).idempotencyKey);
+    expect(keys).toEqual(["market:tenant-a:2026-W51", "market:tenant-a:2026-W51"]);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "running",
+      evidence_run_id: "run_replayed",
+    });
+  });
+
+  it("polls an active run to completed and stores the provider finish time", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_1", status: "queued" } };
+      }
+      if (request.method === "GET" && request.pathname === "/v1/research-runs/run_1") {
+        return {
+          status: 200,
+          json: {
+            schemaVersion: "research-run/1",
+            kind: "research_result",
+            runId: "run_1",
+            status: "completed",
+            finishedAt: "2026-12-14T09:20:00Z",
+            error: null,
+          },
+        };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    await sweepMarketResearch(database, provider, T0);
+    // A tick one minute later is too soon to poll.
+    const early = await sweepMarketResearch(database, provider, T0 + 60_000);
+    expect(early.polled).toBe(0);
+    expect(stub.requests.filter((request) => request.method === "GET")).toHaveLength(0);
+
+    const result = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(result.polled).toBe(1);
+    expect(result.completed).toBe(1);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "completed",
+      evidence_run_id: "run_1",
+      finished_at: "2026-12-14T09:20:00Z",
+      checked_at: "2026-12-14T09:02:00Z",
+    });
+  });
+
+  it("gives up as failed after two hours", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_slow", status: "running" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    await sweepMarketResearch(database, provider, T0);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({ status: "running" });
+
+    const result = await sweepMarketResearch(database, provider, T0 + TWO_HOURS);
+    expect(result.failed).toBe(1);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "failed",
+      reason: "timed out after 2 hours",
+      finished_at: "2026-12-14T11:00:00Z",
+    });
+    expect(stub.requests.filter((request) => request.method === "GET")).toHaveLength(0);
+  });
+});
+
+describe("content jobs pin the newest finished market run", () => {
+  const MANIFEST_HASH = "sha256:2f83cc8d";
+  const OWNER: OwnerContentContext = {
+    revision: 3,
+    name: "Fixture Bakery",
+    market: "Bristol",
+    audience: "People who live nearby",
+    topics: ["bread"],
+    services: ["baking"],
+    language: "en",
+    brief: "A small neighbourhood bakery.",
+    facts: ["Open Tuesday to Sunday"],
+  };
+  const MAPPING: ContentJobMapping = {
+    tenantId: "tenant-a",
+    editorialTenant: "fixture-editorial",
+    siteId: "fixture-site-crawl",
+    projectId: "fixture-site-project",
+    destinationSiteId: "fixture-site",
+    domain: null,
+  };
+
+  function composeInput() {
+    return {
+      jobId: "job-1",
+      runId: "run-job-1",
+      customerId: "tenant-a",
+      definitionRevision: 1,
+      occurrenceKey: "manual:request-1",
+      destinationRef: "fixture-site",
+      contentKind: "article" as ContentKind,
+      subject: "The winter menu",
+      instruction: "Write about the winter menu",
+      locales: ["en"],
+      contextRevision: 3,
+      mapping: MAPPING,
+    };
+  }
+
+  function manifestDocument() {
+    return {
+      schemaVersion: "manifest/1",
+      id: "m_1",
+      hash: MANIFEST_HASH,
+      tenantId: "tenant-a",
+      siteId: "fixture-site-crawl",
+      purpose: "article",
+      passages: [
+        {
+          passageId: "p_1",
+          sourceId: "src_1",
+          kind: "crawl",
+          url: "https://fixture.invalid/1",
+          title: "The winter menu",
+          publisher: "Fixture",
+          publishedAt: null,
+          fetchedAt: "2026-12-01T00:00:00Z",
+          contentHash: "sha256:p1",
+          language: "en",
+          quote: "Soup is on the winter menu.",
+          internalUseOnly: false,
+        },
+      ],
+      gaps: [],
+    };
+  }
+
+  function composeClient(stub: Stub): HttpEvidenceProviderClient {
+    return new HttpEvidenceProviderClient({
+      settings: async () => ({ baseUrl: stub.url, token: "provider-token" }),
+      ownerContext: async () => ({ state: "ok", context: OWNER }),
+      timeoutMs: 1000,
+    });
+  }
+
+  it("unions the purpose list with the newest fresh market run and names both in the manifest", async () => {
+    const recent = new Date(Date.now() - 60_000).toISOString();
+    const stub = await stubFor((request) => {
+      if (request.method === "GET" && request.pathname === "/v1/research-runs") {
+        if (request.query.get("purpose") === "market") {
+          return {
+            status: 200,
+            json: { schemaVersion: "research-runs/1", items: [{ runId: "run_market", finishedAt: recent }] },
+          };
+        }
+        return {
+          status: 200,
+          json: { schemaVersion: "research-runs/1", items: [{ runId: "run_article", finishedAt: recent }] },
+        };
+      }
+      if (request.method === "POST" && request.pathname === "/v1/manifests") {
+        return { status: 201, json: { id: "m_1", hash: MANIFEST_HASH } };
+      }
+      if (request.method === "GET" && request.pathname.startsWith("/v1/manifests/")) {
+        return { status: 200, json: manifestDocument() };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await composeClient(stub).compose(composeInput());
+    expect(result.state).toBe("ok");
+    const lists = stub.requests.filter((request) => request.pathname === "/v1/research-runs");
+    expect(lists.map((request) => request.query.get("purpose"))).toEqual(["article", "market"]);
+    const marketList = lists.find((request) => request.query.get("purpose") === "market")!;
+    expect(marketList.query.get("limit")).toBe("1");
+    expect(marketList.query.get("siteId")).toBe("fixture-site-crawl");
+    const body = stub.requests.find((request) => request.method === "POST")!.body as { researchRunIds?: string[] };
+    expect(body.researchRunIds).toEqual(["run_article", "run_market"]);
+  });
+
+  it("still composes when the newest market run is older than eight days, leaving the gap to the provider", async () => {
+    const stale = new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString();
+    const stub = await stubFor((request) => {
+      if (request.method === "GET" && request.pathname === "/v1/research-runs") {
+        if (request.query.get("purpose") === "market") {
+          return {
+            status: 200,
+            json: { schemaVersion: "research-runs/1", items: [{ runId: "run_stale_market", finishedAt: stale }] },
+          };
+        }
+        return { status: 200, json: { schemaVersion: "research-runs/1", items: [] } };
+      }
+      if (request.method === "POST" && request.pathname === "/v1/manifests") {
+        return { status: 201, json: { id: "m_1", hash: MANIFEST_HASH } };
+      }
+      if (request.method === "GET" && request.pathname.startsWith("/v1/manifests/")) {
+        return {
+          status: 200,
+          json: {
+            ...manifestDocument(),
+            gaps: [{ field: "research_unavailable", why: "no market research was supplied" }],
+          },
+        };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await composeClient(stub).compose(composeInput());
+    expect(result.state).toBe("ok");
+    if (result.state !== "ok") return;
+    expect(result.manifest.gaps).toContainEqual({ field: "research_unavailable", why: "no market research was supplied" });
+    const body = stub.requests.find((request) => request.method === "POST")!.body as { researchRunIds?: string[] };
+    expect(body.researchRunIds).toBeUndefined();
+  });
+});
+
+describe("jobs page market research line", () => {
+  it("renders finished, running, skipped, failed and not-yet-run states in one plain line", () => {
+    const base = {
+      customerId: "tenant-a",
+      weekKey: WEEK,
+      evidenceRunId: "run_1",
+      status: "completed" as const,
+      reason: null,
+      requestedAt: "2026-12-14T09:00:00Z",
+      checkedAt: "2026-12-14T09:20:00Z",
+      finishedAt: "2026-12-14T09:20:00Z",
+    };
+    expect(marketResearchLine({ ...base, status: "completed" }, T0)).toBe("finished 2026-12-14 09:20Z");
+    expect(marketResearchLine({ ...base, status: "completed_with_gaps" }, T0)).toBe("finished 2026-12-14 09:20Z");
+    expect(
+      marketResearchLine({ ...base, status: "running", finishedAt: null }, T0),
+    ).toBe("running since 2026-12-14 09:00Z");
+    expect(
+      marketResearchLine({ ...base, status: "skipped", reason: "no business profile", finishedAt: "2026-12-14T09:00:00Z" }, T0),
+    ).toBe("skipped: no business profile");
+    expect(
+      marketResearchLine({ ...base, status: "failed", reason: "timed out after 2 hours" }, T0),
+    ).toBe("failed: timed out after 2 hours");
+    expect(marketResearchLine(null, T0)).toBe("not yet run this week");
+    expect(marketResearchLine({ ...base, weekKey: "2026-W50" }, T0)).toBe("not yet run this week");
+  });
+});
