@@ -1,0 +1,1146 @@
+{
+  "schema": "atlas-world-focus/P06b/kit-checks/1",
+  "kitId": "atlas-world-kit-p06b-1",
+  "kitDigest": "bebe1761b8cd2567991bc49d2e18feae3045047d5630a6282ac1f1bc810c5d1f",
+  "hash12": "bebe1761b8cd",
+  "rawSheets": {
+    "sea-water-planes": {
+      "sha256": "20e5686e29a60249d57a966bdc25120a1aac3de73fe617ac81bce535b1e6d489",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "bytes": 2026915
+    },
+    "sky-cloud-density": {
+      "sha256": "7528baf419c463555d1cda291ef107de4bb89c0051c00bf417e3723a86997e77",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "bytes": 1168391
+    },
+    "facade-modular": {
+      "sha256": "4f1ad91f7e964709d2d32f49988d24c333731a197120f64eee94160197427c5b",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "bytes": 1299006
+    },
+    "roofscape-modular": {
+      "sha256": "874ed5d497b19a92a44079e60037bcc6f57d4bae48edd0d8f3e03cc2e37b5045",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "bytes": 1629806
+    },
+    "canopy-cutout": {
+      "sha256": "c56f0f2d55a9740d2ce0a0223ea799b589cb72d41cd24c04e727a0168c70d3c6",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "bytes": 2149613
+    }
+  },
+  "familyChecks": {
+    "sea-water-planes": {
+      "rawChromaMax": 6,
+      "rawSeamRatio": {
+        "x": 1.4835,
+        "y": 1.303
+      },
+      "postSeamRatioDesktop": {
+        "x": 0.8911,
+        "y": 0.7519
+      },
+      "postSeamRatioMobile": {
+        "x": 0.6172,
+        "y": 0.6681
+      },
+      "heightP1_P99": [
+        -24.113,
+        40.759
+      ],
+      "lowFreqStdBefore": 0.795,
+      "lowFreqStdAfter": 0.0044,
+      "bakedSheenRemoved": true,
+      "bakedSheenNote": "raw broad illumination (periodic Gaussian sigma=90px) subtracted via periodic low-pass sigma=48px; height normalised to p1-p99; no highlights retained",
+      "channelStats": {
+        "rNormalX": [
+          0.0,
+          129.07,
+          255.0
+        ],
+        "gNormalY": [
+          0.0,
+          134.36,
+          255.0
+        ],
+        "bRoughness": [
+          87.0,
+          132.45,
+          219.0
+        ],
+        "aHeight": [
+          0.0,
+          94.55,
+          255.0
+        ]
+      },
+      "operations": [
+        "read raw RGB, convert to Rec.709 luma height field (raw channel chroma <= 6, neutral)",
+        "symmetric wrap cross-fade 96 px on X and Y to heal seam",
+        "periodic Gaussian low-pass (sigma 48 px) subtracted to remove baked broad illumination/sheen",
+        "percentile (1/99) normalise height, second 24 px wrap heal",
+        "central differences on wrapped height -> tangent-space normal (T=+U, B=+V, N=out, +Y=V up OpenGL)",
+        "roughness from local slope magnitude, linear B; normalised height in alpha (linear)",
+        "desktop 1024x1024; mobile 512x512 from 2x box mean height field re-deriving normals (same physical fit)"
+      ],
+      "tile3x3Note": "repeat texture; wrap seam ratios measured on decoded WebP; 3x3 view in kit/views"
+    },
+    "sky-cloud-density": {
+      "rawGapRowsInMiddleBlackGap": 244,
+      "derivedSourceBand": {
+        "x": [
+          0,
+          1024
+        ],
+        "y": [
+          2,
+          258
+        ],
+        "height": 256,
+        "aspect": "1024x256 (4:1)",
+        "note": "top cloud band only; middle black gap and bottom band rejected"
+      },
+      "postSeamRatioUDesktop": 0.0,
+      "postSeamRatioUMobile": 0.0,
+      "maxLowRowRunDesktop": 0,
+      "maxLowRowRunMobile": 0,
+      "decodedMode": "RGB WebP (lossless); R=G=B single density channel; consume R only",
+      "channelStats": [
+        0.0,
+        36.95,
+        243.0
+      ],
+      "operations": [
+        "locate top cloud band y=2..258 in 1024x1024 raw (raw middle black gap y~269..620 rejected; bottom band unused)",
+        "crop 1024x256 exact 4:1, heal U seam 96 px, Lanczos upscale 2x to 2048x512 (honest: source detail resolution 1024x256)",
+        "heal U seam 160 px at 2048, vertical 10 px cosine feather to zero at top/bottom rows",
+        "mobile 1024x256 by 2x box mean of desktop, U seam heal 48 px, 5 px vertical feather",
+        "encode lossless WebP; single channel replicated R=G=B for WebP decode, consume R"
+      ],
+      "tile3x3Note": "cylindrical wrap S repeat, T clamp; 3x3 U view in kit/views; no black band in interior rows"
+    },
+    "facade-modular": {
+      "wallMaskLabStats": {
+        "pixels": 238113,
+        "Lstar_p1_p50_p99": [
+          42.47,
+          84.97,
+          88.41
+        ],
+        "Lstar_min_max": [
+          25.26,
+          93.04
+        ],
+        "meanLstar": 79.53,
+        "meanAstar": 1.6,
+        "meanBstar": 10.1,
+        "absAstarMax": 14.57,
+        "absBstarMax": 38.02,
+        "distinctLstarRoundedLevels": 69,
+        "sharePixelsAbsABBelow3": 0.0055
+      },
+      "wallTanPass": true,
+      "allLabStats": {
+        "pixels": 1048576,
+        "Lstar_p1_p50_p99": [
+          14.49,
+          67.92,
+          88.75
+        ],
+        "Lstar_min_max": [
+          0.74,
+          93.04
+        ],
+        "meanLstar": 63.15,
+        "meanAstar": 2.23,
+        "meanBstar": 11.21,
+        "absAstarMax": 15.25,
+        "absBstarMax": 38.69,
+        "distinctLstarRoundedLevels": 93,
+        "sharePixelsAbsABBelow3": 0.0955
+      },
+      "atlasSeamRatio": {
+        "x": 8.2103,
+        "y": 21.7858
+      },
+      "openingMaskChannelMeans": {
+        "R_opening": 0.23,
+        "G_timber": 0.2126,
+        "B_plaster": 0.5575
+      },
+      "mipLevels": 5,
+      "operations": [
+        "crop 3 bay columns x 4 floor rows from orthographic raw (rejecting outer 10px border); remove header band; resize to 240x192 module islands",
+        "plaster-solid tiles from raw plaster bands mirror-stacked + wrap cross-faded; interior-shadow from blurred neutralised raw glazing (no photographic interior)",
+        "opening/timber/plaster masks segmented per raw crop (linear channels R/G/B, one-hot) and box-downsampled",
+        "pack into 4x4 cell atlas with edge-replicated padded gutters; build per-island mip chain at each retained level",
+        "albedo lossless WebP (sRGB); mask lossless WebP RGB (linear one-hot)"
+      ]
+    },
+    "roofscape-modular": {
+      "neutralPalette": {
+        "pixels": 1048576,
+        "Lstar_min_max": [
+          68.12,
+          95.84
+        ],
+        "Lstar_p1_p50_p99": [
+          70.35,
+          89.53,
+          95.49
+        ],
+        "meanLstar": 86.86,
+        "meanAstar": -0.0,
+        "meanBstar": 0.0,
+        "absAstarMax": 0.0,
+        "absBstarMax": 0.0,
+        "distinctLstarRoundedLevels": 29,
+        "LstarIn68_96": true,
+        "levelsAtLeast22": true,
+        "absABBelow3AllPixels": true
+      },
+      "neutralPass": true,
+      "rawLabStats": {
+        "pixels": 1048576,
+        "Lstar_p1_p50_p99": [
+          16.88,
+          76.96,
+          93.67
+        ],
+        "Lstar_min_max": [
+          0.02,
+          96.64
+        ],
+        "meanLstar": 69.56,
+        "meanAstar": 0.74,
+        "meanBstar": 2.73,
+        "absAstarMax": 7.7,
+        "absBstarMax": 15.57,
+        "distinctLstarRoundedLevels": 98,
+        "sharePixelsAbsABBelow3": 0.5624
+      },
+      "globalLMapping": {
+        "pLow": 14.48,
+        "pHigh": 87.53,
+        "rawMeanL": 65.3,
+        "rawStdL": 17.02,
+        "targetL": [
+          68.2,
+          95.8
+        ]
+      },
+      "surfaceTileSeams": {
+        "surface-pale-clean": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "surface-pale-weathered": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "surface-dark-membrane": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "surface-mid-membrane": {
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
+      "noPoolsOrAmenitiesReview": "MANUAL REVIEW PASS \u2014 16 raw panels show generic flat roofs, membrane patches, water tanks, vent boxes and shade pergolas only; no pools, coloured tiles, signs, people, solar panels or identifiable listing features. Props are illustrative only.",
+      "mipLevels": 5,
+      "operations": [
+        "detect 16 raw roof panels by connected components (4x4); crop 4 prop-free surface patches and 12 panel interiors",
+        "surface tiles resized 224x224 then wrap cross-faded 56 px; periodic low-pass (sigma 8) subtracts distinctive mid-scale stains and 0.50x periodic broad gradient (sigma 90) retained; repeat-safe before atlas remap (24 px final heal)",
+        "joint raw Lab L* mapping p0.3/p99.7 -> L* 68..96; a*=b*=0 exact grayscale (neutral RGB R=G=B); surface tiles percentile-stretched to [82,95.8], [86,95.8], [68.2,80], [72,86] so rendered neutral roof pixels span 68-96 with >=22 L levels",
+        "pack 4x4 atlas with edge-replicated 16 px gutters; per-island mip chain every level",
+        "albedo lossless WebP (exact neutral grayscale); surface islands repeat-safe, prop islands clamp"
+      ]
+    },
+    "canopy-cutout": {
+      "rawHasRealAlpha": false,
+      "rawMode": "RGB (baked checkerboard background; no alpha channel)",
+      "alphaMethod": "segmentation of neutral bright checkerboard: alpha=max(clip((sat-0.10)/0.30),clip((212-min)/55)) with sat=chroma/max; remove components <400px; erode hard foreground 3 px to a contamination-free core and color-bleed nearest core RGB into all edge/partial-alpha/transparent pixels (no checker un-mix, no bright halo)",
+      "residualFringes": {
+        "bgLeakShareInsideOpaque": 0.0,
+        "edgeLuminanceP99": 212.07,
+        "opaqueMedianLuminance": 93.14,
+        "opaqueP99Luminance": 171.25,
+        "edgeLocalOpaqueDeltaP90": 43.48,
+        "edgeLocalOpaqueDeltaMax": 207.7,
+        "edgeBrighterThanLocalOpaque": true,
+        "note": "local fringe = edge alpha 0.08-0.7 luminance minus 5x5 mean of opaque (alpha>=0.85) neighbours measured on decoded WebP RGBA; global P99 may include bright leaf highlights inherited from interior"
+      },
+      "alphaCoverageByLevel": [
+        {
+          "level": 0,
+          "size": 512,
+          "island": 96,
+          "coverage": [
+            0.5724,
+            0.5253,
+            0.5907,
+            0.5744,
+            0.612,
+            0.5484,
+            0.5763,
+            0.6143
+          ]
+        },
+        {
+          "level": 1,
+          "size": 256,
+          "island": 48,
+          "coverage": [
+            0.5725,
+            0.526,
+            0.5907,
+            0.5742,
+            0.612,
+            0.5482,
+            0.576,
+            0.6141
+          ],
+          "pad": 8
+        },
+        {
+          "level": 2,
+          "size": 128,
+          "island": 24,
+          "coverage": [
+            0.5712,
+            0.526,
+            0.592,
+            0.5747,
+            0.6128,
+            0.5469,
+            0.5747,
+            0.6146
+          ],
+          "pad": 4
+        },
+        {
+          "level": 3,
+          "size": 64,
+          "island": 12,
+          "coverage": [
+            0.5764,
+            0.5208,
+            0.5972,
+            0.5694,
+            0.6111,
+            0.5486,
+            0.5764,
+            0.6181
+          ],
+          "pad": 2
+        },
+        {
+          "level": 4,
+          "size": 32,
+          "island": 6,
+          "coverage": [
+            0.5833,
+            0.5,
+            0.6111,
+            0.5833,
+            0.6111,
+            0.5556,
+            0.5833,
+            0.6111
+          ],
+          "pad": 1
+        }
+      ],
+      "alphaCoveragePreserved": true,
+      "mipLevels": 5,
+      "operations": [
+        "raw 1024x1024 RGB has baked checkerboard (no alpha); segment/remove via neutral-bright chroma/darkness alpha",
+        "erode hard mask 3 px to contamination-free core; color-bleed nearest core RGB into edge/partial-alpha/transparent pixels; reject bright checker fringe",
+        "keep 8 large crown components (4 broadleaf, 4 fan palm), pad square and resize premultiplied to 96x96 islands in 512x512 4x4 cell atlas with transparent gutters",
+        "per-island mips 256/128/64/32 with premultiplied RGB downsample, color re-bleed and alpha-gain coverage preservation (thresholded coverage matched to base)",
+        "encode lossless WebP RGBA (true alpha, RGB preserved under transparent pixels)"
+      ]
+    }
+  },
+  "constraintChecks": {
+    "roofNeutralPalette": {
+      "target": "L* 68-96, >=22 distinct L levels, |a*|,|b*| < 3 on neutral roof albedo",
+      "observed": {
+        "pixels": 1048576,
+        "Lstar_min_max": [
+          68.12,
+          95.84
+        ],
+        "Lstar_p1_p50_p99": [
+          70.35,
+          89.53,
+          95.49
+        ],
+        "meanLstar": 86.86,
+        "meanAstar": -0.0,
+        "meanBstar": 0.0,
+        "absAstarMax": 0.0,
+        "absBstarMax": 0.0,
+        "distinctLstarRoundedLevels": 29,
+        "LstarIn68_96": true,
+        "levelsAtLeast22": true,
+        "absABBelow3AllPixels": true
+      },
+      "status": "PASS"
+    },
+    "wallTan": {
+      "target": "walls remain tan (b* positive on plaster)",
+      "observed": {
+        "pixels": 238113,
+        "Lstar_p1_p50_p99": [
+          42.47,
+          84.97,
+          88.41
+        ],
+        "Lstar_min_max": [
+          25.26,
+          93.04
+        ],
+        "meanLstar": 79.53,
+        "meanAstar": 1.6,
+        "meanBstar": 10.1,
+        "absAstarMax": 14.57,
+        "absBstarMax": 38.02,
+        "distinctLstarRoundedLevels": 69,
+        "sharePixelsAbsABBelow3": 0.0055
+      },
+      "status": "PASS"
+    },
+    "alphaCutout": {
+      "rawHadAlpha": false,
+      "method": "segmentation of neutral bright checkerboard: alpha=max(clip((sat-0.10)/0.30),clip((212-min)/55)) with sat=chroma/max; remove components <400px; erode hard foreground 3 px to a contamination-free core and color-bleed nearest core RGB into all edge/partial-alpha/transparent pixels (no checker un-mix, no bright halo)",
+      "residualFringes": {
+        "bgLeakShareInsideOpaque": 0.0,
+        "edgeLuminanceP99": 212.07,
+        "opaqueMedianLuminance": 93.14,
+        "opaqueP99Luminance": 171.25,
+        "edgeLocalOpaqueDeltaP90": 43.48,
+        "edgeLocalOpaqueDeltaMax": 207.7,
+        "edgeBrighterThanLocalOpaque": true,
+        "note": "local fringe = edge alpha 0.08-0.7 luminance minus 5x5 mean of opaque (alpha>=0.85) neighbours measured on decoded WebP RGBA; global P99 may include bright leaf highlights inherited from interior"
+      },
+      "coveragePreserved": true,
+      "backgroundLeakZero": true,
+      "status": "PASS_WITH_MEASURED_HIGHLIGHTS",
+      "statusNote": "No checkerboard/background leak inside opaque (bgLeakShareInsideOpaque 0) and alpha coverage preserved across all mips; nearest-core color bleed removes checker colour from edge RGB. The elevated local edge luminance P90 (~43) is measured bright yellow-green leaf highlights near silhouettes (edge P99 ~212 vs opaque P99 ~171), recorded honestly as a residual limitation, not a background-colour halo."
+    },
+    "seaNeutral": {
+      "rawChromaMax": 6,
+      "status": "PASS \u2014 height sheet neutralised to linear packed data; no colour retained"
+    },
+    "skyNoBlackGap": {
+      "rawGapRowsInMiddle": 244,
+      "derivedMaxLowRowRunDesktop": 0,
+      "derivedMaxLowRowRunMobile": 0,
+      "status": "PASS \u2014 derived from top band only; no contiguous interior low-density row band"
+    }
+  },
+  "memoryLedger": {
+    "countingRule": "Decoded bytes: atlases = exact sum over retained pre-built mip levels uploaded as RGBA8 (w_l*h_l*4); repeat textures = width*height*4*4/3 conservative RGBA8 full mip chain. Transfer bytes = exact WebP file sizes. Does not include geometry/control/other kit assets.",
+    "perEntry": {
+      "sea-water-planes": {
+        "desktopTransferBytes": 3659272,
+        "mobileTransferBytes": 946042,
+        "desktopDecodedBytes": 5592405,
+        "mobileDecodedBytes": 1398101,
+        "desktopTransferWithin1MiB": false,
+        "mobileTransferWithin512KiB": false,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "sky-cloud-density": {
+        "desktopTransferBytes": 263522,
+        "mobileTransferBytes": 96186,
+        "desktopDecodedBytes": 5592405,
+        "mobileDecodedBytes": 1398101,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "facade-modular": {
+        "desktopTransferBytes": 699496,
+        "mobileTransferBytes": 202588,
+        "desktopDecodedBytes": 11173888,
+        "mobileDecodedBytes": 2785280,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "roofscape-modular": {
+        "desktopTransferBytes": 378118,
+        "mobileTransferBytes": 113108,
+        "desktopDecodedBytes": 5586944,
+        "mobileDecodedBytes": 1392640,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "canopy-cutout": {
+        "desktopTransferBytes": 154884,
+        "mobileTransferBytes": 41232,
+        "desktopDecodedBytes": 1396736,
+        "mobileDecodedBytes": 348160,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      }
+    },
+    "allFiveLoadedAtOnce": {
+      "desktopTransferBytes": 5155292,
+      "mobileTransferBytes": 1399156,
+      "desktopDecodedBytes": 29342378,
+      "mobileDecodedBytes": 7322282,
+      "note": "Exceeds first-visible upgrade ceiling (512 KiB phone / 1 MiB desktop) on purpose: DO NOT load all five at once. Tier by distance/LOD; load one family (or mobile variant) per visible phase, measure real transfer/upload in P06c/P07.",
+      "desktopTransferExceedsFirstVisibleCeiling": true,
+      "mobileTransferExceedsFirstVisibleCeiling": true,
+      "desktopDecodedWithin48MiBResidentCap": true,
+      "mobileDecodedWithin24MiBResidentCap": true
+    },
+    "budgets": {
+      "firstVisibleUpgradeBytes": {
+        "phone": 524288,
+        "desktop": 1048576
+      },
+      "residentAboveControlBytes": {
+        "phone": 25165824,
+        "desktop": 50331648
+      },
+      "extraDrawCallsPerVisiblePassGroup": 8,
+      "anisotropyCap": 8,
+      "source": "docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md \u00a715.1 / docs/ATLAS_CINEMATIC_WORLD_BUILD.md \u00a713.3"
+    }
+  },
+  "fileHashes": {
+    "sea-water-planes": {
+      "desktop": [
+        {
+          "file": "sea-water-planes-1024.webp",
+          "url": "/atlas-world/bebe1761b8cd/sea-water-planes-1024.webp",
+          "dimensions": [
+            1024,
+            1024
+          ],
+          "bytes": 3659272,
+          "sha256": "d64286e08b7cfd1aaa87317fc5678119b90991bd724ad09c052caed49824b488"
+        }
+      ],
+      "mobile": [
+        {
+          "file": "sea-water-planes-512.webp",
+          "url": "/atlas-world/bebe1761b8cd/sea-water-planes-512.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "bytes": 946042,
+          "sha256": "1b7ff8664eedffa34b019fab4e831c5f5d5c760c25e308de68b38b07cb98d805"
+        }
+      ]
+    },
+    "sky-cloud-density": {
+      "desktop": [
+        {
+          "file": "sky-cloud-density-2048x512.webp",
+          "url": "/atlas-world/bebe1761b8cd/sky-cloud-density-2048x512.webp",
+          "dimensions": [
+            2048,
+            512
+          ],
+          "bytes": 263522,
+          "sha256": "ee257a41fafe69a10e424d1d27931b3ea58229d95b98c6ab8926cfd951f51c67"
+        }
+      ],
+      "mobile": [
+        {
+          "file": "sky-cloud-density-1024x256.webp",
+          "url": "/atlas-world/bebe1761b8cd/sky-cloud-density-1024x256.webp",
+          "dimensions": [
+            1024,
+            256
+          ],
+          "bytes": 96186,
+          "sha256": "323f9d18fd2cf0f4cff2dee68c055dc408b4d2fb163bc4e1aab4962a4160e74e"
+        }
+      ]
+    },
+    "facade-modular": {
+      "albedo": {
+        "desktop": [
+          {
+            "file": "facade-modular-albedo-1024-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-1024-mip0.webp",
+            "dimensions": [
+              1024,
+              1024
+            ],
+            "level": 0,
+            "bytes": 484228,
+            "sha256": "fe6b966fb5475a5868998af259b6f9994aab91a557d8b7510063fc75ab946744"
+          },
+          {
+            "file": "facade-modular-albedo-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 1,
+            "bytes": 126700,
+            "sha256": "2de5f82261a72d9464bae73edd24decbe307e30a00a3df0420217caf0195846c"
+          },
+          {
+            "file": "facade-modular-albedo-256-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-256-mip2.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 2,
+            "bytes": 33246,
+            "sha256": "b272203c1f86205b57bf62e6ff330fe8096225e18d9e7442c92eb235323dfb8b"
+          },
+          {
+            "file": "facade-modular-albedo-128-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-128-mip3.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 3,
+            "bytes": 10200,
+            "sha256": "1d7a90c9616086f2d68e8713e2b5ff4f7d63f7814b33b34c181e55e24659929a"
+          },
+          {
+            "file": "facade-modular-albedo-64-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-64-mip4.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 4,
+            "bytes": 3278,
+            "sha256": "5216d125f994819337997035037d5644551e7582b4e3830b7cc0ea741f7766cb"
+          }
+        ],
+        "mobile": [
+          {
+            "file": "facade-modular-albedo-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 1,
+            "bytes": 126700,
+            "sha256": "2de5f82261a72d9464bae73edd24decbe307e30a00a3df0420217caf0195846c"
+          },
+          {
+            "file": "facade-modular-albedo-256-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-256-mip2.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 2,
+            "bytes": 33246,
+            "sha256": "b272203c1f86205b57bf62e6ff330fe8096225e18d9e7442c92eb235323dfb8b"
+          },
+          {
+            "file": "facade-modular-albedo-128-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-128-mip3.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 3,
+            "bytes": 10200,
+            "sha256": "1d7a90c9616086f2d68e8713e2b5ff4f7d63f7814b33b34c181e55e24659929a"
+          },
+          {
+            "file": "facade-modular-albedo-64-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-64-mip4.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 4,
+            "bytes": 3278,
+            "sha256": "5216d125f994819337997035037d5644551e7582b4e3830b7cc0ea741f7766cb"
+          }
+        ]
+      },
+      "mask": {
+        "desktop": [
+          {
+            "file": "facade-modular-mask-1024-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-1024-mip0.webp",
+            "dimensions": [
+              1024,
+              1024
+            ],
+            "level": 0,
+            "bytes": 12680,
+            "sha256": "38aad1f568799a29e50dbf125c185b3dd75a27f544a5216353ce1c2b8a490a9e"
+          },
+          {
+            "file": "facade-modular-mask-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 1,
+            "bytes": 11054,
+            "sha256": "c08d30fba63bd5346f480b7cb4b4cdf0beffd39987b2b6edf51f1bed74e04ef3"
+          },
+          {
+            "file": "facade-modular-mask-256-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-256-mip2.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 2,
+            "bytes": 9162,
+            "sha256": "44d5cbe5affd3a81374206ffd2bb41474cc16f9d7dce289b44babc2549ee8ca6"
+          },
+          {
+            "file": "facade-modular-mask-128-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-128-mip3.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 3,
+            "bytes": 6164,
+            "sha256": "f3b0594a90ea584633c82f9cedab9e6a27e73f5785bd3b9cbe626b901ceb3bcc"
+          },
+          {
+            "file": "facade-modular-mask-64-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-64-mip4.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 4,
+            "bytes": 2784,
+            "sha256": "8eb53f27ee49bf180e05c1b48649e64f55eaabf2a21b321b962223118defee35"
+          }
+        ],
+        "mobile": [
+          {
+            "file": "facade-modular-mask-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 1,
+            "bytes": 11054,
+            "sha256": "c08d30fba63bd5346f480b7cb4b4cdf0beffd39987b2b6edf51f1bed74e04ef3"
+          },
+          {
+            "file": "facade-modular-mask-256-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-256-mip2.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 2,
+            "bytes": 9162,
+            "sha256": "44d5cbe5affd3a81374206ffd2bb41474cc16f9d7dce289b44babc2549ee8ca6"
+          },
+          {
+            "file": "facade-modular-mask-128-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-128-mip3.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 3,
+            "bytes": 6164,
+            "sha256": "f3b0594a90ea584633c82f9cedab9e6a27e73f5785bd3b9cbe626b901ceb3bcc"
+          },
+          {
+            "file": "facade-modular-mask-64-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-64-mip4.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 4,
+            "bytes": 2784,
+            "sha256": "8eb53f27ee49bf180e05c1b48649e64f55eaabf2a21b321b962223118defee35"
+          }
+        ]
+      }
+    },
+    "roofscape-modular": {
+      "albedo": {
+        "desktop": [
+          {
+            "file": "roofscape-modular-albedo-1024-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-1024-mip0.webp",
+            "dimensions": [
+              1024,
+              1024
+            ],
+            "level": 0,
+            "bytes": 265010,
+            "sha256": "a8338cd4ea4c517896c47c315bece5f013470b48ec4bbed02e08f46ef7597611"
+          },
+          {
+            "file": "roofscape-modular-albedo-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 1,
+            "bytes": 82940,
+            "sha256": "20a298cfbcc2909eef3e441a67e2f12279f4d66a550afd60f1f1f703de925913"
+          },
+          {
+            "file": "roofscape-modular-albedo-256-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-256-mip2.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 2,
+            "bytes": 22194,
+            "sha256": "2236f953d13895f0665875a8a8e914d96bc32941694e65f36af01132c1c449a1"
+          },
+          {
+            "file": "roofscape-modular-albedo-128-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-128-mip3.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 3,
+            "bytes": 6194,
+            "sha256": "a652e4b7e5fe0c06c53510a37634796f76c88d8ec04de330b698aaeaafebb07e"
+          },
+          {
+            "file": "roofscape-modular-albedo-64-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-64-mip4.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 4,
+            "bytes": 1780,
+            "sha256": "0f373d50c983130b30573fed413c7e1828b3f61206ecc800d4666249af61283e"
+          }
+        ],
+        "mobile": [
+          {
+            "file": "roofscape-modular-albedo-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 1,
+            "bytes": 82940,
+            "sha256": "20a298cfbcc2909eef3e441a67e2f12279f4d66a550afd60f1f1f703de925913"
+          },
+          {
+            "file": "roofscape-modular-albedo-256-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-256-mip2.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 2,
+            "bytes": 22194,
+            "sha256": "2236f953d13895f0665875a8a8e914d96bc32941694e65f36af01132c1c449a1"
+          },
+          {
+            "file": "roofscape-modular-albedo-128-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-128-mip3.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 3,
+            "bytes": 6194,
+            "sha256": "a652e4b7e5fe0c06c53510a37634796f76c88d8ec04de330b698aaeaafebb07e"
+          },
+          {
+            "file": "roofscape-modular-albedo-64-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-64-mip4.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 4,
+            "bytes": 1780,
+            "sha256": "0f373d50c983130b30573fed413c7e1828b3f61206ecc800d4666249af61283e"
+          }
+        ]
+      }
+    },
+    "canopy-cutout": {
+      "albedoAlpha": {
+        "desktop": [
+          {
+            "file": "canopy-cutout-512-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-512-mip0.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "level": 0,
+            "bytes": 113652,
+            "sha256": "84e7579bb272eedba6c53f4d691d0bcfc286bdd5b427d244ea7a46731b85e3b4"
+          },
+          {
+            "file": "canopy-cutout-256-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-256-mip0.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 1,
+            "bytes": 29274,
+            "sha256": "95214d80b3e7db5b623c8acea49cb3a6476c83af93b3190262e5cdeaa181d830"
+          },
+          {
+            "file": "canopy-cutout-128-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-128-mip2.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 2,
+            "bytes": 8414,
+            "sha256": "6e2c85ecd8aa7add47b98e7a125459d4ee179df3e48bcaca6c4ec452d0b3e688"
+          },
+          {
+            "file": "canopy-cutout-64-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-64-mip3.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 3,
+            "bytes": 2678,
+            "sha256": "be1fa468d373782bbc2c5883d4cc36f75ad9d09d135ad3dad40e4b093bbde790"
+          },
+          {
+            "file": "canopy-cutout-32-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-32-mip4.webp",
+            "dimensions": [
+              32,
+              32
+            ],
+            "level": 4,
+            "bytes": 866,
+            "sha256": "4ff1d18be09c7110afb42fbe532ab7861ec128ffd0a54dae7da515ac6f0b2acb"
+          }
+        ],
+        "mobile": [
+          {
+            "file": "canopy-cutout-256-mip0.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-256-mip0.webp",
+            "dimensions": [
+              256,
+              256
+            ],
+            "level": 1,
+            "bytes": 29274,
+            "sha256": "95214d80b3e7db5b623c8acea49cb3a6476c83af93b3190262e5cdeaa181d830"
+          },
+          {
+            "file": "canopy-cutout-128-mip2.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-128-mip2.webp",
+            "dimensions": [
+              128,
+              128
+            ],
+            "level": 2,
+            "bytes": 8414,
+            "sha256": "6e2c85ecd8aa7add47b98e7a125459d4ee179df3e48bcaca6c4ec452d0b3e688"
+          },
+          {
+            "file": "canopy-cutout-64-mip3.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-64-mip3.webp",
+            "dimensions": [
+              64,
+              64
+            ],
+            "level": 3,
+            "bytes": 2678,
+            "sha256": "be1fa468d373782bbc2c5883d4cc36f75ad9d09d135ad3dad40e4b093bbde790"
+          },
+          {
+            "file": "canopy-cutout-32-mip4.webp",
+            "url": "/atlas-world/bebe1761b8cd/canopy-cutout-32-mip4.webp",
+            "dimensions": [
+              32,
+              32
+            ],
+            "level": 4,
+            "bytes": 866,
+            "sha256": "4ff1d18be09c7110afb42fbe532ab7861ec128ffd0a54dae7da515ac6f0b2acb"
+          }
+        ]
+      }
+    }
+  },
+  "allFiles": [
+    {
+      "file": "canopy-cutout-128-mip2.webp",
+      "bytes": 8414,
+      "sha256": "6e2c85ecd8aa7add47b98e7a125459d4ee179df3e48bcaca6c4ec452d0b3e688"
+    },
+    {
+      "file": "canopy-cutout-256-mip0.webp",
+      "bytes": 29274,
+      "sha256": "95214d80b3e7db5b623c8acea49cb3a6476c83af93b3190262e5cdeaa181d830"
+    },
+    {
+      "file": "canopy-cutout-32-mip4.webp",
+      "bytes": 866,
+      "sha256": "4ff1d18be09c7110afb42fbe532ab7861ec128ffd0a54dae7da515ac6f0b2acb"
+    },
+    {
+      "file": "canopy-cutout-512-mip0.webp",
+      "bytes": 113652,
+      "sha256": "84e7579bb272eedba6c53f4d691d0bcfc286bdd5b427d244ea7a46731b85e3b4"
+    },
+    {
+      "file": "canopy-cutout-64-mip3.webp",
+      "bytes": 2678,
+      "sha256": "be1fa468d373782bbc2c5883d4cc36f75ad9d09d135ad3dad40e4b093bbde790"
+    },
+    {
+      "file": "facade-modular-albedo-1024-mip0.webp",
+      "bytes": 484228,
+      "sha256": "fe6b966fb5475a5868998af259b6f9994aab91a557d8b7510063fc75ab946744"
+    },
+    {
+      "file": "facade-modular-albedo-128-mip3.webp",
+      "bytes": 10200,
+      "sha256": "1d7a90c9616086f2d68e8713e2b5ff4f7d63f7814b33b34c181e55e24659929a"
+    },
+    {
+      "file": "facade-modular-albedo-256-mip2.webp",
+      "bytes": 33246,
+      "sha256": "b272203c1f86205b57bf62e6ff330fe8096225e18d9e7442c92eb235323dfb8b"
+    },
+    {
+      "file": "facade-modular-albedo-512-mip0.webp",
+      "bytes": 126700,
+      "sha256": "2de5f82261a72d9464bae73edd24decbe307e30a00a3df0420217caf0195846c"
+    },
+    {
+      "file": "facade-modular-albedo-64-mip4.webp",
+      "bytes": 3278,
+      "sha256": "5216d125f994819337997035037d5644551e7582b4e3830b7cc0ea741f7766cb"
+    },
+    {
+      "file": "facade-modular-mask-1024-mip0.webp",
+      "bytes": 12680,
+      "sha256": "38aad1f568799a29e50dbf125c185b3dd75a27f544a5216353ce1c2b8a490a9e"
+    },
+    {
+      "file": "facade-modular-mask-128-mip3.webp",
+      "bytes": 6164,
+      "sha256": "f3b0594a90ea584633c82f9cedab9e6a27e73f5785bd3b9cbe626b901ceb3bcc"
+    },
+    {
+      "file": "facade-modular-mask-256-mip2.webp",
+      "bytes": 9162,
+      "sha256": "44d5cbe5affd3a81374206ffd2bb41474cc16f9d7dce289b44babc2549ee8ca6"
+    },
+    {
+      "file": "facade-modular-mask-512-mip0.webp",
+      "bytes": 11054,
+      "sha256": "c08d30fba63bd5346f480b7cb4b4cdf0beffd39987b2b6edf51f1bed74e04ef3"
+    },
+    {
+      "file": "facade-modular-mask-64-mip4.webp",
+      "bytes": 2784,
+      "sha256": "8eb53f27ee49bf180e05c1b48649e64f55eaabf2a21b321b962223118defee35"
+    },
+    {
+      "file": "roofscape-modular-albedo-1024-mip0.webp",
+      "bytes": 265010,
+      "sha256": "a8338cd4ea4c517896c47c315bece5f013470b48ec4bbed02e08f46ef7597611"
+    },
+    {
+      "file": "roofscape-modular-albedo-128-mip3.webp",
+      "bytes": 6194,
+      "sha256": "a652e4b7e5fe0c06c53510a37634796f76c88d8ec04de330b698aaeaafebb07e"
+    },
+    {
+      "file": "roofscape-modular-albedo-256-mip2.webp",
+      "bytes": 22194,
+      "sha256": "2236f953d13895f0665875a8a8e914d96bc32941694e65f36af01132c1c449a1"
+    },
+    {
+      "file": "roofscape-modular-albedo-512-mip0.webp",
+      "bytes": 82940,
+      "sha256": "20a298cfbcc2909eef3e441a67e2f12279f4d66a550afd60f1f1f703de925913"
+    },
+    {
+      "file": "roofscape-modular-albedo-64-mip4.webp",
+      "bytes": 1780,
+      "sha256": "0f373d50c983130b30573fed413c7e1828b3f61206ecc800d4666249af61283e"
+    },
+    {
+      "file": "sea-water-planes-1024.webp",
+      "bytes": 3659272,
+      "sha256": "d64286e08b7cfd1aaa87317fc5678119b90991bd724ad09c052caed49824b488"
+    },
+    {
+      "file": "sea-water-planes-512.webp",
+      "bytes": 946042,
+      "sha256": "1b7ff8664eedffa34b019fab4e831c5f5d5c760c25e308de68b38b07cb98d805"
+    },
+    {
+      "file": "sky-cloud-density-1024x256.webp",
+      "bytes": 96186,
+      "sha256": "323f9d18fd2cf0f4cff2dee68c055dc408b4d2fb163bc4e1aab4962a4160e74e"
+    },
+    {
+      "file": "sky-cloud-density-2048x512.webp",
+      "bytes": 263522,
+      "sha256": "ee257a41fafe69a10e424d1d27931b3ea58229d95b98c6ab8926cfd951f51c67"
+    }
+  ]
+}

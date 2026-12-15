@@ -1,0 +1,1469 @@
+{
+  "schema": "atlas-world-focus/P06b/render/1",
+  "generatedUtc": "2026-12-15T11:56:11.862Z",
+  "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06b/scripts/render-materials.mjs",
+  "browser": {
+    "version": "145.0.7632.6",
+    "headedUnderXvfb": true,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "deviceScaleFactor": 1,
+    "anisotropyCapRequested": 8,
+    "anisotropyCapEffective": 8,
+    "maxAnisotropy": 16
+  },
+  "canvas": {
+    "width": 1120,
+    "height": 700
+  },
+  "kit": {
+    "id": "atlas-world-kit-p06b-1",
+    "digest": "bebe1761b8cd2567991bc49d2e18feae3045047d5630a6282ac1f1bc810c5d1f",
+    "hash12": "bebe1761b8cd",
+    "publicDir": "front/public/atlas-world/bebe1761b8cd"
+  },
+  "inputs": {
+    "seamFixture": {
+      "file": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/seam-block-real.json",
+      "sha256": "46df8e8cc9e9eb37836a698449a24aa13db65ec0c607fc473dd0c3826dde0a58",
+      "role": "real frozen seam block"
+    },
+    "gableFixture": {
+      "file": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/gable.json",
+      "sha256": "a80cde3a5cb313129f0b7ae811dc2cffc7ecf1c0524d397884402b92d01e05e9",
+      "role": "SYNTHETIC gable/recess diagnostic"
+    },
+    "p05Kit": {
+      "id": "atlas-world-kit-p05-frozen-1",
+      "digest": "8eabfe39132f7b300c4512b3cb0097df58d73de17d0b838fd6da54649c2d3bf2"
+    }
+  },
+  "builder": {
+    "source": [
+      "front/src/designs/atlas/lib/world/mesh.ts",
+      "front/src/designs/atlas/lib/world/materials.ts",
+      "front/src/designs/atlas/lib/world/kit-manifest.ts",
+      "front/src/designs/atlas/lib/clock.mjs"
+    ],
+    "bundleSha256": "f98be3f5dc3a3194c86afa7ce9eae06afd02363a07008659161155d47df96ef9",
+    "pageSha256": "2c0753e1c738315e0e7b5b1e8ee04caa599b441b4cdcf2a84bea5e2eb6ec0974",
+    "browserEqualsNode": true,
+    "nodeDigests": {
+      "seam": {
+        "positions": "b0f87e5ad8d78e303807b1c28f82865c9e2068279639d782f246e8f9096f6b9b",
+        "normals": "94cc516aed419d3f1fcc7261191965d33199a731f5b2f757c51f5f36e37209b3",
+        "uv": "7db78f13512de83a5f0760642683ab574e1aa208cd5d8d89cee35da116b6c297",
+        "indices": "22c0a50e2d481ffe5f6b9af3c9cb8c67c8d1591adebe3f37a9ce553f25daba9d",
+        "block": "a7d7ec2d7d872800c51d493d7ace43e1eb4bf2ed4bac0eca6cbbcedc7a951799"
+      },
+      "recess": {
+        "positions": "69bdf4093936accf0bac374214d1f7f83beed93db435a018ac6c40ada0ec0baa",
+        "normals": "3b2351e449165c8320679fc193268084c64e9815aa5f7f5ce30edb5d18869224",
+        "uv": "2de0b0351358ef630f347ba3e91bb46759d0bda2fc94d81d740528c2a83a6956",
+        "indices": "abe78b2e47c9ee3de2410f66cf710104f6b3ea4f578c75d4070944103f488d6a",
+        "block": "71622350228f5d937dfd8c7c0e64a1250068dab55a5ad0b5da5755d2b2745180"
+      }
+    },
+    "planSummary": {
+      "seamWall": [
+        {
+          "seed": 378774183,
+          "openingMode": "material-only",
+          "cell": 9
+        },
+        {
+          "seed": 395201053,
+          "openingMode": "material-only",
+          "cell": 12
+        },
+        {
+          "seed": 4168023060,
+          "openingMode": "material-only",
+          "cell": 8
+        }
+      ],
+      "roofArrangements": [
+        {
+          "seed": 378774183,
+          "key": "0:4:2"
+        },
+        {
+          "seed": 395201053,
+          "key": "1:2:4"
+        },
+        {
+          "seed": 4168023060,
+          "key": "3:2:7"
+        }
+      ],
+      "recessInterior": 11,
+      "roofPropCells": [
+        7,
+        12,
+        10,
+        14,
+        5,
+        12,
+        11,
+        4,
+        4,
+        4,
+        13,
+        12,
+        10,
+        6,
+        10,
+        11
+      ]
+    },
+    "note": "P06a mesh.ts not modified; per-group plan comes from pure-CPU materials.ts; instanced roof-prop uses prop island cell 4-15 with local UV remap."
+  },
+  "scenes": {
+    "seam": {
+      "label": "real seam block (3 whole footprints from P05 mesh-sample), textured + lit",
+      "poses": {
+        "bearingA": {
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ],
+          "azimuthDeg": 225,
+          "elevationDeg": 28,
+          "distanceM": 128,
+          "fovDeg": 36
+        },
+        "bearingB": {
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ],
+          "azimuthDeg": 330,
+          "elevationDeg": 26,
+          "distanceM": 128,
+          "fovDeg": 36
+        }
+      }
+    },
+    "recess": {
+      "label": "SYNTHETIC gable/recess diagnostic (labelled synthetic, not seam block), textured + lit",
+      "poses": {
+        "bearingA": {
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ],
+          "azimuthDeg": 215,
+          "elevationDeg": 24,
+          "distanceM": 38,
+          "fovDeg": 38
+        },
+        "bearingB": {
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ],
+          "azimuthDeg": 330,
+          "elevationDeg": 22,
+          "distanceM": 38,
+          "fovDeg": 38
+        }
+      }
+    }
+  },
+  "frames": [
+    {
+      "id": "seam-noon-bearingA",
+      "type": "world",
+      "scene": "seam",
+      "pose": "bearingA",
+      "light": {
+        "azimuthDeg": 180,
+        "elevationDeg": 60
+      },
+      "label": "real seam block, lit + textured, noon",
+      "file": "renders/seam-noon-bearingA.jpg",
+      "bytes": 41964,
+      "sha256": "9b723abb39235a366b42f359db946b6325876158713065965886c187249759d2",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.781,
+      "meanRgb": [
+        134,
+        150.33,
+        171.31
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 9,
+        "tris": 114,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        },
+        "dayVisible": true,
+        "dayOpacity": 1,
+        "light": {
+          "clockName": "day",
+          "nightFactor": 0,
+          "optionalDaySurfaceOpacity": 1,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "seam-noon-bearingB",
+      "type": "world",
+      "scene": "seam",
+      "pose": "bearingB",
+      "light": {
+        "azimuthDeg": 180,
+        "elevationDeg": 60
+      },
+      "label": "real seam block, lit + textured, noon, bearing B",
+      "file": "renders/seam-noon-bearingB.jpg",
+      "bytes": 40444,
+      "sha256": "b44a7e3b9128744648ec5f5375c7f08ae86bae2a59f2e2fb8b2162a979e6fac5",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.705,
+      "meanRgb": [
+        133.29,
+        149.76,
+        170.76
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 9,
+        "tris": 114,
+        "camera": {
+          "eyeENU": [
+            219.63244503875654,
+            76.47718103685327,
+            60.61150678900191
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        },
+        "dayVisible": true,
+        "dayOpacity": 1,
+        "light": {
+          "clockName": "day",
+          "nightFactor": 0,
+          "optionalDaySurfaceOpacity": 1,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "seam-low-bearingA",
+      "type": "world",
+      "scene": "seam",
+      "pose": "bearingA",
+      "light": {
+        "azimuthDeg": 110,
+        "elevationDeg": 18
+      },
+      "label": "real seam block, lit + textured, low sun",
+      "file": "renders/seam-low-bearingA.jpg",
+      "bytes": 40702,
+      "sha256": "3ae698ff8cd0e666eeed2f4769d2a4378a86c8fc861e0c376450adcb97ef4610",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.65,
+      "meanRgb": [
+        133.41,
+        149.87,
+        171.03
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 9,
+        "tris": 114,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        },
+        "dayVisible": true,
+        "dayOpacity": 0.95703125,
+        "light": {
+          "clockName": "golden",
+          "nightFactor": 0,
+          "optionalDaySurfaceOpacity": 0.95703125,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "seam-transition-bearingA",
+      "type": "world",
+      "scene": "seam",
+      "pose": "bearingA",
+      "light": {
+        "azimuthDeg": 100,
+        "elevationDeg": 8
+      },
+      "label": "real seam block, lit + textured, day/night transition (blend)",
+      "file": "renders/seam-transition-bearingA.jpg",
+      "bytes": 21293,
+      "sha256": "0f06741881523f813de435cf4a4f38ec031e57849637c4b4466d55df6d63cfc2",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.414,
+      "meanRgb": [
+        144.04,
+        155.34,
+        167.92
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 9,
+        "tris": 114,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        },
+        "dayVisible": true,
+        "dayOpacity": 0.15625,
+        "light": {
+          "clockName": "golden",
+          "nightFactor": 0,
+          "optionalDaySurfaceOpacity": 0.15625,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0.15625,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "seam-night-bearingA",
+      "type": "world",
+      "scene": "seam",
+      "pose": "bearingA",
+      "light": {
+        "azimuthDeg": 0,
+        "elevationDeg": -15,
+        "source": "moon",
+        "intensityScale": 0.4
+      },
+      "label": "real seam block, night control: day surfaces hidden, native window colour swatches",
+      "file": "renders/seam-night-bearingA.jpg",
+      "bytes": 12936,
+      "sha256": "8ee18a8b5a50a5b275a8231d5a8421417119c5e68386928b0d567f8552bf96b4",
+      "width": 1120,
+      "height": 700,
+      "entropy": 4.637,
+      "meanRgb": [
+        84.04,
+        86.55,
+        97.66
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 0,
+        "tris": 0,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        },
+        "dayVisible": false,
+        "dayOpacity": 0,
+        "light": {
+          "clockName": "dusk",
+          "nightFactor": 1,
+          "optionalDaySurfaceOpacity": 0,
+          "optionalDaySurfacesVisible": false,
+          "nativeWindowsVisibility": 1,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "recess-synthetic-noon-bearingA",
+      "type": "world",
+      "scene": "recess",
+      "pose": "bearingA",
+      "light": {
+        "azimuthDeg": 180,
+        "elevationDeg": 60
+      },
+      "label": "SYNTHETIC gable/recess diagnostic, lit + textured, noon",
+      "file": "renders/recess-synthetic-noon-bearingA.jpg",
+      "bytes": 36188,
+      "sha256": "10014ee7dc4ae328eae24c570a05cc42918d876474b7211935ff90c865e5fd6c",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.817,
+      "meanRgb": [
+        132.55,
+        148.57,
+        168.97
+      ],
+      "synthetic": true,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 4,
+        "tris": 594,
+        "camera": {
+          "eyeENU": [
+            211.56336009120335,
+            100.08845037450553,
+            20.255992436880405
+          ],
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ]
+        },
+        "dayVisible": true,
+        "dayOpacity": 1,
+        "light": {
+          "clockName": "day",
+          "nightFactor": 0,
+          "optionalDaySurfaceOpacity": 1,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "recess-synthetic-noon-bearingB",
+      "type": "world",
+      "scene": "recess",
+      "pose": "bearingB",
+      "light": {
+        "azimuthDeg": 180,
+        "elevationDeg": 60
+      },
+      "label": "SYNTHETIC gable/recess diagnostic, lit + textured, noon, bearing B",
+      "file": "renders/recess-synthetic-noon-bearingB.jpg",
+      "bytes": 36907,
+      "sha256": "81ce4cef60d2fd4c449ecf41b333b7a2c3a3fa041d298e100d1620b0f0b18583",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.86,
+      "meanRgb": [
+        132.91,
+        148.96,
+        169.42
+      ],
+      "synthetic": true,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "draws": 4,
+        "tris": 594,
+        "camera": {
+          "eyeENU": [
+            270.51266133727734,
+            102.38350676323103,
+            19.035050549804655
+          ],
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ]
+        },
+        "dayVisible": true,
+        "dayOpacity": 1,
+        "light": {
+          "clockName": "day",
+          "nightFactor": 0,
+          "optionalDaySurfaceOpacity": 1,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "doubleShadow": false
+        }
+      }
+    },
+    {
+      "id": "slope-sun-south",
+      "type": "slope",
+      "scene": null,
+      "pose": null,
+      "light": {
+        "azimuthDeg": 180,
+        "elevationDeg": 30
+      },
+      "label": "SYNTHETIC sloped patch pair, actual roof albedo, light from south (az 180)",
+      "file": "renders/slope-sun-south.jpg",
+      "bytes": 16443,
+      "sha256": "83de2f6e2fea4340ff7893f36132c8fed916d317636ec738e8db7e8ab1998a5a",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.117,
+      "meanRgb": [
+        124.88,
+        140.5,
+        160.73
+      ],
+      "synthetic": true,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "camera": {
+          "eyeENU": [
+            4.765066663004242e-16,
+            -7.781944420745422,
+            6.648976145334937
+          ],
+          "targetENU": [
+            0,
+            0,
+            1.2
+          ]
+        },
+        "light": {
+          "clockName": "day",
+          "nightFactor": 0
+        }
+      }
+    },
+    {
+      "id": "slope-sun-west",
+      "type": "slope",
+      "scene": null,
+      "pose": null,
+      "light": {
+        "azimuthDeg": 270,
+        "elevationDeg": 30
+      },
+      "label": "SYNTHETIC sloped patch pair, actual roof albedo, light from west (az 270)",
+      "file": "renders/slope-sun-west.jpg",
+      "bytes": 16565,
+      "sha256": "95a089f468fba82d03d23c0cc566b72613df426209ea4fb3e95d6ee6c36cbe1d",
+      "width": 1120,
+      "height": 700,
+      "entropy": 5.128,
+      "meanRgb": [
+        124.68,
+        140.33,
+        160.6
+      ],
+      "synthetic": true,
+      "render": {
+        "ok": true,
+        "glError": 0,
+        "camera": {
+          "eyeENU": [
+            4.765066663004242e-16,
+            -7.781944420745422,
+            6.648976145334937
+          ],
+          "targetENU": [
+            0,
+            0,
+            1.2
+          ]
+        },
+        "light": {
+          "clockName": "day",
+          "nightFactor": 0
+        }
+      }
+    },
+    {
+      "id": "roof-3x3-tile",
+      "type": "sheet",
+      "scene": "roof3x3",
+      "pose": null,
+      "light": null,
+      "label": "roof neutral surface island repeated 3x3 from actual kit",
+      "file": "renders/roof-3x3-tile.jpg",
+      "bytes": 104809,
+      "sha256": "acebbb0ac17160f011ed19e89ff9070f1c46d285e493830e7d5b6612fe31d68a",
+      "width": 1120,
+      "height": 700,
+      "entropy": 4.53,
+      "meanRgb": [
+        231.6,
+        231.6,
+        231.6
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0
+      }
+    },
+    {
+      "id": "facade-bay-3x3",
+      "type": "sheet",
+      "scene": "facade3x3",
+      "pose": null,
+      "light": null,
+      "label": "facade bay module island repeated 3x3 from actual kit",
+      "file": "renders/facade-bay-3x3.jpg",
+      "bytes": 114153,
+      "sha256": "00f94d2963b275f7c3fb6ab9acbde04ce8132c23215df03301c36dbf41935f5e",
+      "width": 1120,
+      "height": 700,
+      "entropy": 6.445,
+      "meanRgb": [
+        163.68,
+        149.8,
+        131.48
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0
+      }
+    },
+    {
+      "id": "sky-strip-wrap",
+      "type": "sheet",
+      "scene": "skyStrip",
+      "pose": null,
+      "light": null,
+      "label": "sky cloud-density strip, S repeat 2x (seam crossing), T clamp",
+      "file": "renders/sky-strip-wrap.jpg",
+      "bytes": 126677,
+      "sha256": "e1769e841f44bdc6d3557402b2c04bbd6650329bade4a22ac2e3ae6d41848ab5",
+      "width": 1120,
+      "height": 700,
+      "entropy": 4.799,
+      "meanRgb": [
+        142.58,
+        168.89,
+        204.6
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0
+      }
+    },
+    {
+      "id": "sea-3x3-wrap",
+      "type": "sheet",
+      "scene": "sea3x3",
+      "pose": null,
+      "light": null,
+      "label": "sea normal/roughness plane repeated 3x3 from actual kit",
+      "file": "renders/sea-3x3-wrap.jpg",
+      "bytes": 150780,
+      "sha256": "fd1d001333cc91dec071ec4e01a9147c8fc518f2d8b64329ff31a491db293b14",
+      "width": 1120,
+      "height": 700,
+      "entropy": 3.747,
+      "meanRgb": [
+        143.12,
+        183.27,
+        195.27
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0
+      }
+    },
+    {
+      "id": "canopy-atlas-checker",
+      "type": "sheet",
+      "scene": "canopyAtlas",
+      "pose": null,
+      "light": null,
+      "label": "canopy RGBA atlas over checkerboard (alpha cutout edges)",
+      "file": "renders/canopy-atlas-checker.jpg",
+      "bytes": 85666,
+      "sha256": "963dc2c34e03c61804d9e43510a0c7af9ee79e3440501fb41a4176a6c2041903",
+      "width": 1120,
+      "height": 700,
+      "entropy": 3.508,
+      "meanRgb": [
+        103.26,
+        106.65,
+        96.77
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0
+      }
+    },
+    {
+      "id": "facade-grazing-gutter",
+      "type": "sheet",
+      "scene": "grazing",
+      "pose": null,
+      "light": null,
+      "label": "grazing mip/gutter view: facade bay (left) + roof surface (right), V wrapped 8x",
+      "file": "renders/facade-grazing-gutter.jpg",
+      "bytes": 127057,
+      "sha256": "338a9eede3391dd5c804060fbf3ce1923d1e7ec41b88ece711646ffc8888f2cf",
+      "width": 1120,
+      "height": 700,
+      "entropy": 6.517,
+      "meanRgb": [
+        164.54,
+        150.57,
+        131.96
+      ],
+      "synthetic": false,
+      "render": {
+        "ok": true,
+        "glError": 0
+      }
+    }
+  ],
+  "diagnostics": {
+    "seamBearingA": {
+      "glErrors": [
+        0,
+        0,
+        0
+      ],
+      "materialPixels": {
+        "wall": 53954,
+        "slab-edge": 0,
+        "interior-shadow": 0,
+        "roof-cap": 24341,
+        "parapet": 991,
+        "roof-prop": 574
+      },
+      "albedoRoof": {
+        "pixels": 25906,
+        "meanRgb": [
+          229,
+          229,
+          229
+        ],
+        "meanLab": [
+          91.03,
+          0,
+          0
+        ],
+        "minLstar": 72.21,
+        "maxLstar": 95.49,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 24
+      },
+      "albedoWall": {
+        "pixels": 53954,
+        "meanRgb": [
+          147,
+          132,
+          113
+        ],
+        "meanLab": [
+          55.48,
+          2.71,
+          12.64
+        ],
+        "minLstar": 12.97,
+        "maxLstar": 87.76,
+        "absAstarMax": 9.71,
+        "absBstarMax": 27.62,
+        "distinctRoundedLevels": 76
+      },
+      "litRoof": {
+        "pixels": 25906,
+        "meanRgb": [
+          165,
+          177,
+          195
+        ],
+        "meanLab": [
+          71.86,
+          -0.77,
+          -10.15
+        ],
+        "minLstar": 33.59,
+        "maxLstar": 76.88,
+        "absAstarMax": 1.32,
+        "absBstarMax": 11.05,
+        "distinctRoundedLevels": 39
+      },
+      "litRoofClusters": {
+        "count": 3,
+        "pixels": 25906,
+        "largest": [
+          {
+            "pixels": 14264,
+            "meanRgb": [
+              171,
+              183,
+              201
+            ],
+            "meanLab": [
+              74.02,
+              -0.46,
+              -10.5
+            ]
+          },
+          {
+            "pixels": 9850,
+            "meanRgb": [
+              162,
+              175,
+              192
+            ],
+            "meanLab": [
+              70.97,
+              -0.99,
+              -10.19
+            ]
+          },
+          {
+            "pixels": 1792,
+            "meanRgb": [
+              137,
+              147,
+              162
+            ],
+            "meanLab": [
+              60.6,
+              -0.39,
+              -9.11
+            ]
+          }
+        ]
+      }
+    },
+    "seamBearingB": {
+      "glErrors": [
+        0,
+        0,
+        0
+      ],
+      "materialPixels": {
+        "wall": 50510,
+        "slab-edge": 0,
+        "interior-shadow": 0,
+        "roof-cap": 9397,
+        "parapet": 957,
+        "roof-prop": 253
+      },
+      "albedoRoof": {
+        "pixels": 10607,
+        "meanRgb": [
+          213,
+          213,
+          213
+        ],
+        "meanLab": [
+          85.32,
+          0,
+          0
+        ],
+        "minLstar": 71.47,
+        "maxLstar": 94.45,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 24
+      },
+      "albedoWall": {
+        "pixels": 50510,
+        "meanRgb": [
+          159,
+          145,
+          127
+        ],
+        "meanLab": [
+          60.41,
+          2.44,
+          12.12
+        ],
+        "minLstar": 14.15,
+        "maxLstar": 87.46,
+        "absAstarMax": 9.28,
+        "absBstarMax": 25.15,
+        "distinctRoundedLevels": 74
+      },
+      "litRoof": {
+        "pixels": 10607,
+        "meanRgb": [
+          150,
+          162,
+          177
+        ],
+        "meanLab": [
+          65.9,
+          -0.72,
+          -9.55
+        ],
+        "minLstar": 33.63,
+        "maxLstar": 75.78,
+        "absAstarMax": 1.32,
+        "absBstarMax": 11.05,
+        "distinctRoundedLevels": 39
+      },
+      "litRoofClusters": {
+        "count": 3,
+        "pixels": 10606,
+        "largest": [
+          {
+            "pixels": 5383,
+            "meanRgb": [
+              138,
+              149,
+              163
+            ],
+            "meanLab": [
+              61.26,
+              -0.95,
+              -8.69
+            ]
+          },
+          {
+            "pixels": 2739,
+            "meanRgb": [
+              155,
+              167,
+              184
+            ],
+            "meanLab": [
+              68.07,
+              -0.65,
+              -10.16
+            ]
+          },
+          {
+            "pixels": 2484,
+            "meanRgb": [
+              170,
+              183,
+              201
+            ],
+            "meanLab": [
+              73.95,
+              -0.78,
+              -10.62
+            ]
+          }
+        ]
+      }
+    },
+    "recessBearingA": {
+      "glErrors": [
+        0,
+        0,
+        0
+      ],
+      "materialPixels": {
+        "wall": 68196,
+        "slab-edge": 1704,
+        "interior-shadow": 19878,
+        "roof-cap": 25095,
+        "parapet": 0,
+        "roof-prop": 0
+      },
+      "albedoRoof": {
+        "pixels": 25095,
+        "meanRgb": [
+          232,
+          232,
+          232
+        ],
+        "meanLab": [
+          91.85,
+          0,
+          0
+        ],
+        "minLstar": 82.05,
+        "maxLstar": 95.84,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 15
+      },
+      "albedoWall": {
+        "pixels": 68196,
+        "meanRgb": [
+          221,
+          211,
+          196
+        ],
+        "meanLab": [
+          84.81,
+          0.93,
+          8.55
+        ],
+        "minLstar": 71.43,
+        "maxLstar": 86.82,
+        "absAstarMax": 3.53,
+        "absBstarMax": 14.47,
+        "distinctRoundedLevels": 17
+      },
+      "litRoof": {
+        "pixels": 25095,
+        "meanRgb": [
+          167,
+          179,
+          196
+        ],
+        "meanLab": [
+          72.53,
+          -0.74,
+          -9.9
+        ],
+        "minLstar": 64.24,
+        "maxLstar": 76.92,
+        "absAstarMax": 1.31,
+        "absBstarMax": 11.77,
+        "distinctRoundedLevels": 14
+      },
+      "litRoofClusters": {
+        "count": 1,
+        "pixels": 25094,
+        "largest": [
+          {
+            "pixels": 25094,
+            "meanRgb": [
+              167,
+              179,
+              196
+            ],
+            "meanLab": [
+              72.52,
+              -0.67,
+              -10.04
+            ]
+          }
+        ]
+      }
+    },
+    "recessBearingB": {
+      "glErrors": [
+        0,
+        0,
+        0
+      ],
+      "materialPixels": {
+        "wall": 64484,
+        "slab-edge": 1494,
+        "interior-shadow": 19784,
+        "roof-cap": 32299,
+        "parapet": 0,
+        "roof-prop": 0
+      },
+      "albedoRoof": {
+        "pixels": 32299,
+        "meanRgb": [
+          232,
+          232,
+          232
+        ],
+        "meanLab": [
+          91.85,
+          0,
+          0
+        ],
+        "minLstar": 82.05,
+        "maxLstar": 95.84,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 15
+      },
+      "albedoWall": {
+        "pixels": 64484,
+        "meanRgb": [
+          220,
+          211,
+          196
+        ],
+        "meanLab": [
+          84.79,
+          0.93,
+          8.55
+        ],
+        "minLstar": 71.22,
+        "maxLstar": 86.82,
+        "absAstarMax": 3.53,
+        "absBstarMax": 14.85,
+        "distinctRoundedLevels": 17
+      },
+      "litRoof": {
+        "pixels": 32299,
+        "meanRgb": [
+          171,
+          182,
+          198
+        ],
+        "meanLab": [
+          73.7,
+          -0.68,
+          -9.48
+        ],
+        "minLstar": 65.53,
+        "maxLstar": 76.92,
+        "absAstarMax": 1.09,
+        "absBstarMax": 9.97,
+        "distinctRoundedLevels": 12
+      },
+      "litRoofClusters": {
+        "count": 1,
+        "pixels": 32299,
+        "largest": [
+          {
+            "pixels": 32299,
+            "meanRgb": [
+              171,
+              182,
+              198
+            ],
+            "meanLab": [
+              73.67,
+              -0.56,
+              -9.39
+            ]
+          }
+        ]
+      }
+    },
+    "gutter": {
+      "ok": true,
+      "samples": 1760,
+      "mismatches": 0,
+      "maxDelta": 0,
+      "worst": null,
+      "tolerance": 4,
+      "note": "GPU textureLod samples at every island edge midpoint across all retained mip levels; expected equals the island border texel replicated into the gutter"
+    },
+    "slope": {
+      "sunSouth": {
+        "leftPixels": 37997,
+        "rightPixels": 26147,
+        "leftMeanLstar": 61.916,
+        "rightMeanLstar": 57.643,
+        "glError": 0,
+        "lightAz": 180
+      },
+      "sunWest": {
+        "leftPixels": 37997,
+        "rightPixels": 26147,
+        "leftMeanLstar": 57.849,
+        "rightMeanLstar": 61.699,
+        "glError": 0,
+        "lightAz": 270
+      }
+    },
+    "lightStates": {
+      "noon": {
+        "clockName": "day",
+        "nightFactor": 0,
+        "sunDirENU": [
+          6.123233995736767e-17,
+          -0.5000000000000001,
+          0.8660254037844386
+        ],
+        "sunIntensity": 0.2,
+        "optionalDaySurfaceOpacity": 1,
+        "optionalDaySurfacesVisible": true,
+        "nativeWindowsVisibility": 0,
+        "nativeWindowColorLinear": [
+          0.10461648409110419,
+          0.09305896284668745,
+          0.07421356838014963
+        ],
+        "nightDayAlbedoInhibited": false,
+        "doubleShadow": false,
+        "exposure": 1,
+        "tonemap": "none",
+        "framebufferEncode": "sRGB encode once"
+      },
+      "low": {
+        "clockName": "golden",
+        "nightFactor": 0,
+        "sunDirENU": [
+          0.8937007903129088,
+          -0.3252804860140796,
+          0.3090169943749474
+        ],
+        "sunIntensity": 0.2555555555555556,
+        "optionalDaySurfaceOpacity": 0.95703125,
+        "optionalDaySurfacesVisible": true,
+        "nativeWindowsVisibility": 0,
+        "nativeWindowColorLinear": [
+          0.10461648409110419,
+          0.09305896284668745,
+          0.07421356838014963
+        ],
+        "nightDayAlbedoInhibited": false,
+        "doubleShadow": false,
+        "exposure": 1,
+        "tonemap": "none",
+        "framebufferEncode": "sRGB encode once"
+      },
+      "transition": {
+        "clockName": "golden",
+        "nightFactor": 0,
+        "sunDirENU": [
+          0.9752236716571246,
+          -0.17195824553872416,
+          0.13917310096006544
+        ],
+        "sunIntensity": 0.33168000000000003,
+        "optionalDaySurfaceOpacity": 0.15625,
+        "optionalDaySurfacesVisible": true,
+        "nativeWindowsVisibility": 0.15625,
+        "nativeWindowColorLinear": [
+          0.6938717612919899,
+          0.4620769996544071,
+          0.23074004852434915
+        ],
+        "nightDayAlbedoInhibited": false,
+        "doubleShadow": false,
+        "exposure": 1,
+        "tonemap": "none",
+        "framebufferEncode": "sRGB encode once"
+      },
+      "night": {
+        "clockName": "dusk",
+        "nightFactor": 1,
+        "sunDirENU": [
+          0,
+          0.9659258262890683,
+          -0.25881904510252074
+        ],
+        "sunIntensity": 0.09000000000000001,
+        "optionalDaySurfaceOpacity": 0,
+        "optionalDaySurfacesVisible": false,
+        "nativeWindowsVisibility": 1,
+        "nativeWindowColorLinear": [
+          1,
+          0.665387298282272,
+          0.31854677812509186
+        ],
+        "nightDayAlbedoInhibited": true,
+        "doubleShadow": false,
+        "exposure": 1,
+        "tonemap": "none",
+        "framebufferEncode": "sRGB encode once"
+      }
+    }
+  },
+  "checks": {
+    "browserBuilderEqualsNode": true,
+    "kitIdentityMatch": true,
+    "gpuGutterNoBleed": true,
+    "renderedAlbedoRoofNeutral": {
+      "status": "PASS",
+      "measured": {
+        "pixels": 25906,
+        "meanRgb": [
+          229,
+          229,
+          229
+        ],
+        "meanLab": [
+          91.03,
+          0,
+          0
+        ],
+        "minLstar": 72.21,
+        "maxLstar": 95.49,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 24
+      },
+      "rule": "rendered unlit roof material pixels: L* 68-96, >=22 rounded levels, |a*|,|b*|<3; lit clusters reported separately"
+    },
+    "renderedAlbedoWallTan": {
+      "status": "PASS tan",
+      "measured": {
+        "pixels": 53954,
+        "meanRgb": [
+          147,
+          132,
+          113
+        ],
+        "meanLab": [
+          55.48,
+          2.71,
+          12.64
+        ],
+        "minLstar": 12.97,
+        "maxLstar": 87.76,
+        "absAstarMax": 9.71,
+        "absBstarMax": 27.62,
+        "distinctRoundedLevels": 76
+      },
+      "rule": "rendered unlit wall pixels mean Lab b* > 3"
+    },
+    "litRoofClustersSeparate": true,
+    "slopedPatchRotatingLight": {
+      "status": "PASS",
+      "measured": {
+        "sunSouth": {
+          "leftPixels": 37997,
+          "rightPixels": 26147,
+          "leftMeanLstar": 61.916,
+          "rightMeanLstar": 57.643,
+          "glError": 0,
+          "lightAz": 180
+        },
+        "sunWest": {
+          "leftPixels": 37997,
+          "rightPixels": 26147,
+          "leftMeanLstar": 57.849,
+          "rightMeanLstar": 61.699,
+          "glError": 0,
+          "lightAz": 270
+        }
+      }
+    },
+    "lightContractStates": {
+      "status": "PASS",
+      "measured": {
+        "noon": {
+          "clockName": "day",
+          "nightFactor": 0,
+          "sunDirENU": [
+            6.123233995736767e-17,
+            -0.5000000000000001,
+            0.8660254037844386
+          ],
+          "sunIntensity": 0.2,
+          "optionalDaySurfaceOpacity": 1,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "nativeWindowColorLinear": [
+            0.10461648409110419,
+            0.09305896284668745,
+            0.07421356838014963
+          ],
+          "nightDayAlbedoInhibited": false,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        },
+        "low": {
+          "clockName": "golden",
+          "nightFactor": 0,
+          "sunDirENU": [
+            0.8937007903129088,
+            -0.3252804860140796,
+            0.3090169943749474
+          ],
+          "sunIntensity": 0.2555555555555556,
+          "optionalDaySurfaceOpacity": 0.95703125,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "nativeWindowColorLinear": [
+            0.10461648409110419,
+            0.09305896284668745,
+            0.07421356838014963
+          ],
+          "nightDayAlbedoInhibited": false,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        },
+        "transition": {
+          "clockName": "golden",
+          "nightFactor": 0,
+          "sunDirENU": [
+            0.9752236716571246,
+            -0.17195824553872416,
+            0.13917310096006544
+          ],
+          "sunIntensity": 0.33168000000000003,
+          "optionalDaySurfaceOpacity": 0.15625,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0.15625,
+          "nativeWindowColorLinear": [
+            0.6938717612919899,
+            0.4620769996544071,
+            0.23074004852434915
+          ],
+          "nightDayAlbedoInhibited": false,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        },
+        "night": {
+          "clockName": "dusk",
+          "nightFactor": 1,
+          "sunDirENU": [
+            0,
+            0.9659258262890683,
+            -0.25881904510252074
+          ],
+          "sunIntensity": 0.09000000000000001,
+          "optionalDaySurfaceOpacity": 0,
+          "optionalDaySurfacesVisible": false,
+          "nativeWindowsVisibility": 1,
+          "nativeWindowColorLinear": [
+            1,
+            0.665387298282272,
+            0.31854677812509186
+          ],
+          "nightDayAlbedoInhibited": true,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        }
+      }
+    },
+    "nightFrameDaySurfacesHidden": true,
+    "noPageErrors": true
+  },
+  "status": {
+    "label": "P06b material + light diagnostic render (raw WebGL2, actual derived kit textures, no Three.js)",
+    "limitations": "Software SwiftShader pixels are capture evidence only, not hardware performance or beauty sign-off. Sea desktop/mobile transfer exceeds proposed first-visible ceilings (recorded in kit manifest, not hidden). Sky is upscaled from raw top cloud band 1024x256 detail limit. Canopy residual edge highlights reported. Synthetic gable/slope fixtures labelled separately. No production route adoption, no P06c integration, no P06d/e or P07."
+  },
+  "failures": []
+}

@@ -590,6 +590,14 @@ for (const s of requiredScripts) check(`harness exists: ${s}`, existsSync(path.j
 const { validateGeometrySuite } = await import("./test-atlas-world-geometry.mjs");
 await validateGeometrySuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
+// P06b material production + light contract (derived kit, UV/channel/mip/gutter/light checks).
+const { validateMaterialsSuite } = await import("./test-atlas-world-materials.mjs");
+await validateMaterialsSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
+// P06c sky/sea preview checks (pure CPU; default-off isolation, waves, glints, clouds, contract).
+const { validateSkySeaSuite } = await import("./test-atlas-world-skysea.mjs");
+await validateSkySeaSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
 	fixture: existsSync(fixturePath) ? "checked" : "UNVERIFIED",

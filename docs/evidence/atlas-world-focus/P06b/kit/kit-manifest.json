@@ -1,0 +1,2283 @@
+{
+  "schema": "atlas-world-focus/P06b/kit-manifest/1",
+  "kitId": "atlas-world-kit-p06b-1",
+  "kitDigest": "bebe1761b8cd2567991bc49d2e18feae3045047d5630a6282ac1f1bc810c5d1f",
+  "hash12": "bebe1761b8cd",
+  "baseUrl": "/atlas-world/bebe1761b8cd/",
+  "publicDir": "front/public/atlas-world/bebe1761b8cd",
+  "generatedFrom": "P05 raw sheets (docs/evidence/atlas-world-focus/P05/sheets-raw) \u2014 offline only, never shipped",
+  "relationToP05": "New layered material kit derived from the five P05 raw sheets; P05 frozen kit atlas-world-kit-p05-frozen-1, P05 mesh fixture and front/public/atlas-materials/ddd62d6449a6 are untouched; default route imports none of this.",
+  "status": "DERIVED_RUNTIME_READY_FOR_P06B_DIAGNOSTIC; not wired to default route or live map in P06b; P06c may consume sky/sea interface",
+  "rawSheets": {
+    "sea-water-planes": {
+      "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/sea-water-planes.png",
+      "sha256": "20e5686e29a60249d57a966bdc25120a1aac3de73fe617ac81bce535b1e6d489",
+      "bytes": 2026915,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "prompt": "Seamless orthographic open-water height field, two scales of wind ripples, broken fine wavelets, grayscale, no sun path, shore, foam, text or perspective.",
+      "ledgerCostUsd": 0.226706,
+      "hashMatchesLedger": true
+    },
+    "sky-cloud-density": {
+      "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/sky-cloud-density.png",
+      "sha256": "7528baf419c463555d1cda291ef107de4bb89c0051c00bf417e3723a86997e77",
+      "bytes": 1168391,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "prompt": "Seamless horizontal cylindrical tropical sky strip, scattered trade-wind cumulus with fine fringes and long clear gaps, monochrome cloud density on black, no land, ocean, sun or lettering.",
+      "ledgerCostUsd": 0.226738,
+      "hashMatchesLedger": true
+    },
+    "facade-modular": {
+      "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/facade-modular.png",
+      "sha256": "4f1ad91f7e964709d2d32f49988d24c333731a197120f64eee94160197427c5b",
+      "bytes": 1299006,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "prompt": "Orthographic modular tropical plaster fa\u00e7ade, recessed shaded openings and simple timber screens, consistent floor rhythm, diffuse neutral light, no signs, people, plants or cast sun shadows.",
+      "ledgerCostUsd": 0.226506,
+      "hashMatchesLedger": true
+    },
+    "roofscape-modular": {
+      "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/roofscape-modular.png",
+      "sha256": "874ed5d497b19a92a44079e60037bcc6f57d4bae48edd0d8f3e03cc2e37b5045",
+      "bytes": 1629806,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "prompt": "Top-down orthographic modular flat-roof atlas on neutral background: pale concrete and membrane panels, subtle weathering and seams, low parapet edges, compact water tanks, vent stacks and simple shade pergolas cast without hard directional shadows; no text, pools, people or identifiable listing features.",
+      "ledgerCostUsd": 0.226928,
+      "hashMatchesLedger": true
+    },
+    "canopy-cutout": {
+      "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/canopy-cutout.png",
+      "sha256": "c56f0f2d55a9740d2ce0a0223ea799b589cb72d41cd24c04e727a0168c70d3c6",
+      "bytes": 2149613,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "prompt": "Isolated broadleaf and fan palm crown clusters, neutral diffuse light, clean silhouette, no trunk shadow, transparent background.",
+      "ledgerCostUsd": 0.225766,
+      "hashMatchesLedger": true
+    }
+  },
+  "costLedger": {
+    "schema": "atlas-world-focus/P06b/cost-ledger/1",
+    "currency": "USD",
+    "paidCallsInP06b": 0,
+    "spendInP06bUsd": 0,
+    "priorRawSheetsGeneration": {
+      "source": "docs/evidence/atlas-world-focus/P05/sheets-raw/ledger.json",
+      "modelId": "openai/gpt-5.4-image-2",
+      "calls": 5,
+      "sheetCostsUsd": {
+        "sea-water-planes": 0.226706,
+        "sky-cloud-density": 0.226738,
+        "facade-modular": 0.226506,
+        "roofscape-modular": 0.226928,
+        "canopy-cutout": 0.225766
+      },
+      "fiveSheetsTotalUsd": 1.132644,
+      "priorProbeCalls": 2,
+      "priorProbeCostsUsd": [
+        0.22494,
+        0.224986
+      ],
+      "priorProbeTotalUsd": 0.449926,
+      "cumulativeCostIncludingProbesUsd": 1.58257,
+      "note": "Five raw sheets were generated before P06b (recorded P05 raw ledger); P06b made zero paid calls, zero retries, zero provider switches. Overage vs $1.25 stated ceiling already reported in raw README ($0.33257)."
+    },
+    "p06bProcessing": "offline deterministic Python/NumPy/Pillow/scipy only; no network"
+  },
+  "entries": [
+    {
+      "id": "sea-water-planes",
+      "family": "sea",
+      "state": "derived-runtime-kit-p06b",
+      "sourceRaw": {
+        "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/sea-water-planes.png",
+        "sha256": "20e5686e29a60249d57a966bdc25120a1aac3de73fe617ac81bce535b1e6d489",
+        "bytes": 2026915,
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "prompt": "Seamless orthographic open-water height field, two scales of wind ripples, broken fine wavelets, grayscale, no sun path, shore, foam, text or perspective.",
+        "ledgerCostUsd": 0.226706,
+        "hashMatchesLedger": true
+      },
+      "runtimeWired": false,
+      "runtimeNote": "derived runtime-ready file in new P06b kit; not wired into default route/live map in P06b",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "channels": "RGBA8 linear data: R=normal X, G=normal Y (+V up), B=roughness, A=normalised height",
+      "channelConvention": {
+        "R": "n.x * 0.5 + 0.5 (linear)",
+        "G": "n.y * 0.5 + 0.5 (linear, OpenGL +Y = +V up)",
+        "B": "roughness (linear)",
+        "A": "height 0..1 (linear)"
+      },
+      "colorSpace": "linear data (not sRGB; do not sRGB-decode)",
+      "wrap": "repeat (seamless both axes)",
+      "textureCoordinateConvention": "file row 0 = V=0 top; U=+u, V=+v upward in shader; uploaded without UNPACK_FLIP_Y; normal green = +V up",
+      "worldPeriod": "two world-anchored scales: broad 18 m repeat (12-25 m band) + fine 2.4 m repeat (1-3 m band); offset/rotate scales; attenuate high frequencies with pixel footprint",
+      "worldScalesM": [
+        18.0,
+        2.4
+      ],
+      "metresPerRepeat": {
+        "broad": 18.0,
+        "fine": 2.4
+      },
+      "gpuFormat": "RGBA8 (lossless WebP)",
+      "mipPolicy": "repeat texture (no islands): engine auto mips on seamless wrap; verify seam at mip levels; anisotropy cap 8",
+      "anisotropyCap": 8,
+      "tangent": {
+        "handedness": 1,
+        "normalYSign": "+V up (OpenGL green up)",
+        "tangentBasis": "T=+U, B=+V, N=outward; right-handed +1"
+      },
+      "files": {
+        "desktop": [
+          {
+            "file": "sea-water-planes-1024.webp",
+            "url": "/atlas-world/bebe1761b8cd/sea-water-planes-1024.webp",
+            "dimensions": [
+              1024,
+              1024
+            ],
+            "bytes": 3659272,
+            "sha256": "d64286e08b7cfd1aaa87317fc5678119b90991bd724ad09c052caed49824b488"
+          }
+        ],
+        "mobile": [
+          {
+            "file": "sea-water-planes-512.webp",
+            "url": "/atlas-world/bebe1761b8cd/sea-water-planes-512.webp",
+            "dimensions": [
+              512,
+              512
+            ],
+            "bytes": 946042,
+            "sha256": "1b7ff8664eedffa34b019fab4e831c5f5d5c760c25e308de68b38b07cb98d805"
+          }
+        ]
+      },
+      "transferBytes": {
+        "desktop": 3659272,
+        "mobile": 946042
+      },
+      "decodedBytes": {
+        "desktop": 5592405,
+        "mobile": 1398101
+      },
+      "decodedBytesRule": "width*height*4 * 4/3 conservative RGBA8 full mip chain",
+      "checks": {
+        "rawChromaMax": 6,
+        "rawSeamRatio": {
+          "x": 1.4835,
+          "y": 1.303
+        },
+        "postSeamRatioDesktop": {
+          "x": 0.8911,
+          "y": 0.7519
+        },
+        "postSeamRatioMobile": {
+          "x": 0.6172,
+          "y": 0.6681
+        },
+        "heightP1_P99": [
+          -24.113,
+          40.759
+        ],
+        "lowFreqStdBefore": 0.795,
+        "lowFreqStdAfter": 0.0044,
+        "bakedSheenRemoved": true,
+        "bakedSheenNote": "raw broad illumination (periodic Gaussian sigma=90px) subtracted via periodic low-pass sigma=48px; height normalised to p1-p99; no highlights retained",
+        "channelStats": {
+          "rNormalX": [
+            0.0,
+            129.07,
+            255.0
+          ],
+          "gNormalY": [
+            0.0,
+            134.36,
+            255.0
+          ],
+          "bRoughness": [
+            87.0,
+            132.45,
+            219.0
+          ],
+          "aHeight": [
+            0.0,
+            94.55,
+            255.0
+          ]
+        },
+        "operations": [
+          "read raw RGB, convert to Rec.709 luma height field (raw channel chroma <= 6, neutral)",
+          "symmetric wrap cross-fade 96 px on X and Y to heal seam",
+          "periodic Gaussian low-pass (sigma 48 px) subtracted to remove baked broad illumination/sheen",
+          "percentile (1/99) normalise height, second 24 px wrap heal",
+          "central differences on wrapped height -> tangent-space normal (T=+U, B=+V, N=out, +Y=V up OpenGL)",
+          "roughness from local slope magnitude, linear B; normalised height in alpha (linear)",
+          "desktop 1024x1024; mobile 512x512 from 2x box mean height field re-deriving normals (same physical fit)"
+        ],
+        "tile3x3Note": "repeat texture; wrap seam ratios measured on decoded WebP; 3x3 view in kit/views"
+      },
+      "islands": [],
+      "fallbackId": "procedural-sea-phaseA",
+      "rights": "Project-generated AI raw (openai/gpt-5.4-image-2 via OpenRouter, 2026-12-15, P05 raw ledger); raw offline only, derived offline by build_world_kit.py",
+      "views": {
+        "file": "kit/views/sea-water-planes-views.jpg",
+        "panels": [
+          "raw-derived 3x3 repeat",
+          "height alpha",
+          "mobile"
+        ]
+      }
+    },
+    {
+      "id": "sky-cloud-density",
+      "family": "sky",
+      "state": "derived-runtime-kit-p06b",
+      "sourceRaw": {
+        "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/sky-cloud-density.png",
+        "sha256": "7528baf419c463555d1cda291ef107de4bb89c0051c00bf417e3723a86997e77",
+        "bytes": 1168391,
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "prompt": "Seamless horizontal cylindrical tropical sky strip, scattered trade-wind cumulus with fine fringes and long clear gaps, monochrome cloud density on black, no land, ocean, sun or lettering.",
+        "ledgerCostUsd": 0.226738,
+        "hashMatchesLedger": true
+      },
+      "runtimeWired": false,
+      "runtimeNote": "derived runtime-ready file in new P06b kit; P06c interface documented; not wired in P06b",
+      "dimensions": [
+        2048,
+        512
+      ],
+      "mobileDimensions": [
+        1024,
+        256
+      ],
+      "channels": "single-channel cloud density (0..1 linear) replicated R=G=B in lossless WebP; consume R only; black=clear",
+      "channelConvention": {
+        "R": "cloud density (linear); G=B same value for decode; ignore G/B in shader"
+      },
+      "colorSpace": "linear data (not sRGB; do not sRGB-decode)",
+      "wrap": "S repeat (cylindrical U 0..360 deg); T clamp",
+      "textureCoordinateConvention": "azimuth clockwise from north: U = azDeg / 360, wrap repeat; file row 0 (top) = elevation 90 deg zenith, row 511 (bottom) = 0 deg horizon: t = (90 - elevationDeg) / 90; vertical 10 px cosine feather to zero at both ends; UNPACK_FLIP_Y=false",
+      "skyInterfaceForP06c": {
+        "fileDesktop": "sky-cloud-density-2048x512.webp",
+        "fileMobile": "sky-cloud-density-1024x256.webp",
+        "urlBase": "/atlas-world/bebe1761b8cd/",
+        "sha256Desktop": "ee257a41fafe69a10e424d1d27931b3ea58229d95b98c6ab8926cfd951f51c67",
+        "sha256Mobile": "323f9d18fd2cf0f4cff2dee68c055dc408b4d2fb163bc4e1aab4962a4160e74e",
+        "channel": "R (linear density 0..1)",
+        "sampling": "vec2(azimuthDeg/360.0, (90.0-elevationDeg)/90.0); TEXTURE_WRAP_S=REPEAT, WRAP_T=CLAMP_TO_EDGE; density drives procedural sky colour/cloud mix only (cloud density 0 = clear sky, never black screen)",
+        "seam": "U seam healed; interior has no black gap rows (raw middle black gap rejected; derived from top cloud band only)",
+        "note": "2048x512 derived by 2x upscale from raw 1024x256 top band; true detail is 1024x256, reported honestly"
+      },
+      "worldPeriod": "wrapped view azimuth/elevation 360x90 deg; slower second depth band in shader; fade contrast by view distance",
+      "metresPerRepeat": null,
+      "gpuFormat": "RGB8 WebP lossless (single-channel data replicated; R8 upload possible after channel extraction; decoder bytes counted conservatively RGBA8)",
+      "mipPolicy": "repeat along S / clamp T: engine auto mips; seam verified at base/mobile; anisotropy cap 8",
+      "anisotropyCap": 8,
+      "tangent": {
+        "handedness": null,
+        "normalYSign": null,
+        "note": "not a tangent-space normal map; cylindrical sky density strip"
+      },
+      "files": {
+        "desktop": [
+          {
+            "file": "sky-cloud-density-2048x512.webp",
+            "url": "/atlas-world/bebe1761b8cd/sky-cloud-density-2048x512.webp",
+            "dimensions": [
+              2048,
+              512
+            ],
+            "bytes": 263522,
+            "sha256": "ee257a41fafe69a10e424d1d27931b3ea58229d95b98c6ab8926cfd951f51c67"
+          }
+        ],
+        "mobile": [
+          {
+            "file": "sky-cloud-density-1024x256.webp",
+            "url": "/atlas-world/bebe1761b8cd/sky-cloud-density-1024x256.webp",
+            "dimensions": [
+              1024,
+              256
+            ],
+            "bytes": 96186,
+            "sha256": "323f9d18fd2cf0f4cff2dee68c055dc408b4d2fb163bc4e1aab4962a4160e74e"
+          }
+        ]
+      },
+      "transferBytes": {
+        "desktop": 263522,
+        "mobile": 96186
+      },
+      "decodedBytes": {
+        "desktop": 5592405,
+        "mobile": 1398101
+      },
+      "decodedBytesRule": "width*height*4 * 4/3 conservative RGBA8 full mip chain",
+      "checks": {
+        "rawGapRowsInMiddleBlackGap": 244,
+        "derivedSourceBand": {
+          "x": [
+            0,
+            1024
+          ],
+          "y": [
+            2,
+            258
+          ],
+          "height": 256,
+          "aspect": "1024x256 (4:1)",
+          "note": "top cloud band only; middle black gap and bottom band rejected"
+        },
+        "postSeamRatioUDesktop": 0.0,
+        "postSeamRatioUMobile": 0.0,
+        "maxLowRowRunDesktop": 0,
+        "maxLowRowRunMobile": 0,
+        "decodedMode": "RGB WebP (lossless); R=G=B single density channel; consume R only",
+        "channelStats": [
+          0.0,
+          36.95,
+          243.0
+        ],
+        "operations": [
+          "locate top cloud band y=2..258 in 1024x1024 raw (raw middle black gap y~269..620 rejected; bottom band unused)",
+          "crop 1024x256 exact 4:1, heal U seam 96 px, Lanczos upscale 2x to 2048x512 (honest: source detail resolution 1024x256)",
+          "heal U seam 160 px at 2048, vertical 10 px cosine feather to zero at top/bottom rows",
+          "mobile 1024x256 by 2x box mean of desktop, U seam heal 48 px, 5 px vertical feather",
+          "encode lossless WebP; single channel replicated R=G=B for WebP decode, consume R"
+        ],
+        "tile3x3Note": "cylindrical wrap S repeat, T clamp; 3x3 U view in kit/views; no black band in interior rows"
+      },
+      "islands": [],
+      "fallbackId": "procedural-sky-gradient-plus-sea-band",
+      "rights": "Project-generated AI raw (P05 ledger); raw offline only; derived offline by build_world_kit.py",
+      "views": {
+        "file": "kit/views/sky-cloud-density-views.jpg",
+        "panels": [
+          "3x3 U seam",
+          "mobile strip"
+        ]
+      }
+    },
+    {
+      "id": "facade-modular",
+      "family": "facade",
+      "state": "derived-runtime-kit-p06b",
+      "sourceRaw": {
+        "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/facade-modular.png",
+        "sha256": "4f1ad91f7e964709d2d32f49988d24c333731a197120f64eee94160197427c5b",
+        "bytes": 1299006,
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "prompt": "Orthographic modular tropical plaster fa\u00e7ade, recessed shaded openings and simple timber screens, consistent floor rhythm, diffuse neutral light, no signs, people, plants or cast sun shadows.",
+        "ledgerCostUsd": 0.226506,
+        "hashMatchesLedger": true
+      },
+      "runtimeWired": false,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "channels": "two sheets: albedo RGB sRGB; openingMask RGB linear one-hot R=opening void, G=timber screen/frame, B=plaster (opaque)",
+      "channelConvention": {
+        "albedo": "sRGB RGB8, decode once",
+        "mask": "linear channels R opening / G timber / B plaster (one-hot one-hot, opaque; no alpha channel needed)"
+      },
+      "colorSpace": "albedo sRGB decoded once; opening mask linear (no sRGB decode)",
+      "wrap": "clamp atlas; repeat module wraps via fract within island rect before atlas remap; padded/dilated gutters at every retained mip level",
+      "metresPerRepeat": {
+        "u": 3.6,
+        "v": 3.0
+      },
+      "worldPeriod": "wall U cumulative edge metres, V metres above base (P06a mesh.ts); repeat module period 3.6 m x 3.0 m; floor courses aligned across corners by shared V base",
+      "uvContract": {
+        "wallU": "cumulative edge metres (mesh.ts uv.x)",
+        "wallV": "metres above base (mesh.ts uv.y)",
+        "moduleRepeat": "u = fract(worldU / 3.6), v = fract(worldV / 3.0); wrap before island remap; then sample island rect with clamp-to-edge gutter",
+        "islandSelection": "deterministic by feature seed + openings mode: material-only walls without authored openings -> plaster-solid island (0-1); recessed/opening walls -> bay module row/col from seed; interior-shadow -> interior-shadow island; slab-edge -> plaster-solid neutral? see materials.ts contract",
+        "depthContract": "depth is NOT baked in the sheet; P06a authored geometry recess (wall strips + inset back plane + jambs/sill/lintel 0.15-0.45 m) owns depth; opening mask drives shader contact shade/rim AO and opening interpolation only"
+      },
+      "gpuFormat": "albedo RGB8 WebP lossless; mask RGB8 WebP lossless (linear one-hot)",
+      "mipPolicy": "per-island mip chain with edge-dilated gutters at every retained level (1024,512,256,128,64 desktop; 512,256,128,64 mobile); upload pre-built levels manually (do not auto-generate whole-atlas mips); anisotropy cap 8",
+      "anisotropyCap": 8,
+      "tangent": {
+        "handedness": 1,
+        "normalYSign": null,
+        "note": "no normal map; tangent basis convention recorded for future detail overlays; albedo-only sRGB + linear mask"
+      },
+      "layout": {
+        "grid": [
+          4,
+          4
+        ],
+        "cellPxBase": 256,
+        "islandPxBase": [
+          224,
+          192
+        ],
+        "padPxBase": [
+          16,
+          32
+        ],
+        "normalizedUvRect": {
+          "x": [
+            0.0625,
+            0.9375
+          ],
+          "y": [
+            0.125,
+            0.875
+          ]
+        },
+        "note": "cell grid 4x4; each level halves cell/island/pad exactly (256/224x192/16x32, 128/112x96/8x16, 64/56x48/4x8, 32/28x24/2x4, 16/14x12/1x2); identical normalized UV rect every level"
+      },
+      "islands": [
+        {
+          "name": "bay-c1-floor1",
+          "cell": 0,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              10,
+              327
+            ],
+            "y": [
+              70,
+              297
+            ]
+          },
+          "rawAspect": 1.396,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c2-floor1",
+          "cell": 1,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              327,
+              696
+            ],
+            "y": [
+              70,
+              297
+            ]
+          },
+          "rawAspect": 1.626,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c3-floor1",
+          "cell": 2,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              696,
+              1014
+            ],
+            "y": [
+              70,
+              297
+            ]
+          },
+          "rawAspect": 1.401,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c1-floor2",
+          "cell": 4,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              10,
+              327
+            ],
+            "y": [
+              330,
+              549
+            ]
+          },
+          "rawAspect": 1.447,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c2-floor2",
+          "cell": 5,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              327,
+              696
+            ],
+            "y": [
+              330,
+              549
+            ]
+          },
+          "rawAspect": 1.685,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c3-floor2",
+          "cell": 6,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              696,
+              1014
+            ],
+            "y": [
+              330,
+              549
+            ]
+          },
+          "rawAspect": 1.452,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c1-floor3",
+          "cell": 8,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              10,
+              327
+            ],
+            "y": [
+              573,
+              800
+            ]
+          },
+          "rawAspect": 1.396,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c2-floor3",
+          "cell": 9,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              327,
+              696
+            ],
+            "y": [
+              573,
+              800
+            ]
+          },
+          "rawAspect": 1.626,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c3-floor3",
+          "cell": 10,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              696,
+              1014
+            ],
+            "y": [
+              573,
+              800
+            ]
+          },
+          "rawAspect": 1.401,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c1-floor4",
+          "cell": 12,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              10,
+              327
+            ],
+            "y": [
+              822,
+              1014
+            ]
+          },
+          "rawAspect": 1.651,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c2-floor4",
+          "cell": 13,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              327,
+              696
+            ],
+            "y": [
+              822,
+              1014
+            ]
+          },
+          "rawAspect": 1.922,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "bay-c3-floor4",
+          "cell": 14,
+          "kind": "bay-module",
+          "sourceCrop": {
+            "x": [
+              696,
+              1014
+            ],
+            "y": [
+              822,
+              1014
+            ]
+          },
+          "rawAspect": 1.656,
+          "note": "orthographic raw bay crop resized to modular 224x192 island; no projecting balconies"
+        },
+        {
+          "name": "plaster-solid-1",
+          "cell": 3,
+          "kind": "plaster-solid",
+          "sourceCrop": "raw plaster band, mirror-stacked and wrap-healed",
+          "note": "solid tan plaster module; used for walls without authored openings"
+        },
+        {
+          "name": "plaster-solid-2",
+          "cell": 7,
+          "kind": "plaster-solid",
+          "sourceCrop": "raw plaster band, mirror-stacked and wrap-healed",
+          "note": "solid tan plaster module; used for walls without authored openings"
+        },
+        {
+          "name": "interior-shadow",
+          "cell": 11,
+          "kind": "interior-shadow",
+          "sourceCrop": "raw glazing region neutralised, blurred and remapped to L* 20-32",
+          "note": "shared flat shaded interior surface; no photographic room/interior detail"
+        },
+        {
+          "name": "plaster-solid-unused-pad",
+          "cell": 15,
+          "kind": "padding",
+          "note": "unused atlas cell padded with plaster copy; never referenced by UV contract"
+        }
+      ],
+      "files": {
+        "albedo": {
+          "desktop": [
+            {
+              "file": "facade-modular-albedo-1024-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-1024-mip0.webp",
+              "dimensions": [
+                1024,
+                1024
+              ],
+              "level": 0,
+              "bytes": 484228,
+              "sha256": "fe6b966fb5475a5868998af259b6f9994aab91a557d8b7510063fc75ab946744"
+            },
+            {
+              "file": "facade-modular-albedo-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 1,
+              "bytes": 126700,
+              "sha256": "2de5f82261a72d9464bae73edd24decbe307e30a00a3df0420217caf0195846c"
+            },
+            {
+              "file": "facade-modular-albedo-256-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-256-mip2.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 2,
+              "bytes": 33246,
+              "sha256": "b272203c1f86205b57bf62e6ff330fe8096225e18d9e7442c92eb235323dfb8b"
+            },
+            {
+              "file": "facade-modular-albedo-128-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-128-mip3.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 3,
+              "bytes": 10200,
+              "sha256": "1d7a90c9616086f2d68e8713e2b5ff4f7d63f7814b33b34c181e55e24659929a"
+            },
+            {
+              "file": "facade-modular-albedo-64-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-64-mip4.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 4,
+              "bytes": 3278,
+              "sha256": "5216d125f994819337997035037d5644551e7582b4e3830b7cc0ea741f7766cb"
+            }
+          ],
+          "mobile": [
+            {
+              "file": "facade-modular-albedo-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 1,
+              "bytes": 126700,
+              "sha256": "2de5f82261a72d9464bae73edd24decbe307e30a00a3df0420217caf0195846c"
+            },
+            {
+              "file": "facade-modular-albedo-256-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-256-mip2.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 2,
+              "bytes": 33246,
+              "sha256": "b272203c1f86205b57bf62e6ff330fe8096225e18d9e7442c92eb235323dfb8b"
+            },
+            {
+              "file": "facade-modular-albedo-128-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-128-mip3.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 3,
+              "bytes": 10200,
+              "sha256": "1d7a90c9616086f2d68e8713e2b5ff4f7d63f7814b33b34c181e55e24659929a"
+            },
+            {
+              "file": "facade-modular-albedo-64-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-albedo-64-mip4.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 4,
+              "bytes": 3278,
+              "sha256": "5216d125f994819337997035037d5644551e7582b4e3830b7cc0ea741f7766cb"
+            }
+          ]
+        },
+        "mask": {
+          "desktop": [
+            {
+              "file": "facade-modular-mask-1024-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-1024-mip0.webp",
+              "dimensions": [
+                1024,
+                1024
+              ],
+              "level": 0,
+              "bytes": 12680,
+              "sha256": "38aad1f568799a29e50dbf125c185b3dd75a27f544a5216353ce1c2b8a490a9e"
+            },
+            {
+              "file": "facade-modular-mask-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 1,
+              "bytes": 11054,
+              "sha256": "c08d30fba63bd5346f480b7cb4b4cdf0beffd39987b2b6edf51f1bed74e04ef3"
+            },
+            {
+              "file": "facade-modular-mask-256-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-256-mip2.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 2,
+              "bytes": 9162,
+              "sha256": "44d5cbe5affd3a81374206ffd2bb41474cc16f9d7dce289b44babc2549ee8ca6"
+            },
+            {
+              "file": "facade-modular-mask-128-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-128-mip3.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 3,
+              "bytes": 6164,
+              "sha256": "f3b0594a90ea584633c82f9cedab9e6a27e73f5785bd3b9cbe626b901ceb3bcc"
+            },
+            {
+              "file": "facade-modular-mask-64-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-64-mip4.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 4,
+              "bytes": 2784,
+              "sha256": "8eb53f27ee49bf180e05c1b48649e64f55eaabf2a21b321b962223118defee35"
+            }
+          ],
+          "mobile": [
+            {
+              "file": "facade-modular-mask-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 1,
+              "bytes": 11054,
+              "sha256": "c08d30fba63bd5346f480b7cb4b4cdf0beffd39987b2b6edf51f1bed74e04ef3"
+            },
+            {
+              "file": "facade-modular-mask-256-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-256-mip2.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 2,
+              "bytes": 9162,
+              "sha256": "44d5cbe5affd3a81374206ffd2bb41474cc16f9d7dce289b44babc2549ee8ca6"
+            },
+            {
+              "file": "facade-modular-mask-128-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-128-mip3.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 3,
+              "bytes": 6164,
+              "sha256": "f3b0594a90ea584633c82f9cedab9e6a27e73f5785bd3b9cbe626b901ceb3bcc"
+            },
+            {
+              "file": "facade-modular-mask-64-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/facade-modular-mask-64-mip4.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 4,
+              "bytes": 2784,
+              "sha256": "8eb53f27ee49bf180e05c1b48649e64f55eaabf2a21b321b962223118defee35"
+            }
+          ]
+        }
+      },
+      "sharedFilesNote": "desktop mip1 (512-mip0) is byte-identical to mobile mip0 and reused; desktop mip2/3/4 shared with mobile mip1/2/3",
+      "transferBytes": {
+        "desktop": {
+          "albedo": 657652,
+          "mask": 41844,
+          "total": 699496
+        },
+        "mobile": {
+          "albedo": 173424,
+          "mask": 29164,
+          "total": 202588
+        }
+      },
+      "decodedBytes": {
+        "desktop": {
+          "albedo": 5586944,
+          "mask": 5586944,
+          "total": 11173888
+        },
+        "mobile": {
+          "albedo": 1392640,
+          "mask": 1392640,
+          "total": 2785280
+        }
+      },
+      "decodedBytesRule": "exact sum over retained pre-built mip levels uploaded as one RGBA8 texture per sheet (width_l*height_l*4 per level)",
+      "checks": {
+        "wallMaskLabStats": {
+          "pixels": 238113,
+          "Lstar_p1_p50_p99": [
+            42.47,
+            84.97,
+            88.41
+          ],
+          "Lstar_min_max": [
+            25.26,
+            93.04
+          ],
+          "meanLstar": 79.53,
+          "meanAstar": 1.6,
+          "meanBstar": 10.1,
+          "absAstarMax": 14.57,
+          "absBstarMax": 38.02,
+          "distinctLstarRoundedLevels": 69,
+          "sharePixelsAbsABBelow3": 0.0055
+        },
+        "wallTanPass": true,
+        "allLabStats": {
+          "pixels": 1048576,
+          "Lstar_p1_p50_p99": [
+            14.49,
+            67.92,
+            88.75
+          ],
+          "Lstar_min_max": [
+            0.74,
+            93.04
+          ],
+          "meanLstar": 63.15,
+          "meanAstar": 2.23,
+          "meanBstar": 11.21,
+          "absAstarMax": 15.25,
+          "absBstarMax": 38.69,
+          "distinctLstarRoundedLevels": 93,
+          "sharePixelsAbsABBelow3": 0.0955
+        },
+        "atlasSeamRatio": {
+          "x": 8.2103,
+          "y": 21.7858
+        },
+        "openingMaskChannelMeans": {
+          "R_opening": 0.23,
+          "G_timber": 0.2126,
+          "B_plaster": 0.5575
+        },
+        "mipLevels": 5,
+        "operations": [
+          "crop 3 bay columns x 4 floor rows from orthographic raw (rejecting outer 10px border); remove header band; resize to 240x192 module islands",
+          "plaster-solid tiles from raw plaster bands mirror-stacked + wrap cross-faded; interior-shadow from blurred neutralised raw glazing (no photographic interior)",
+          "opening/timber/plaster masks segmented per raw crop (linear channels R/G/B, one-hot) and box-downsampled",
+          "pack into 4x4 cell atlas with edge-replicated padded gutters; build per-island mip chain at each retained level",
+          "albedo lossless WebP (sRGB); mask lossless WebP RGB (linear one-hot)"
+        ]
+      },
+      "fallbackId": "existing-flat-tan-wall-plus-wall-detail-plus-opening-slabs",
+      "rights": "Project-generated AI raw (P05 ledger); raw offline only; derived offline by build_world_kit.py",
+      "views": {
+        "file": "kit/views/facade-modular-views.jpg",
+        "panels": [
+          "albedo atlas",
+          "mask atlas",
+          "3x3 module repeat",
+          "bay albedo+mask"
+        ]
+      }
+    },
+    {
+      "id": "roofscape-modular",
+      "family": "roofscape",
+      "state": "derived-runtime-kit-p06b",
+      "sourceRaw": {
+        "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/roofscape-modular.png",
+        "sha256": "874ed5d497b19a92a44079e60037bcc6f57d4bae48edd0d8f3e03cc2e37b5045",
+        "bytes": 1629806,
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "prompt": "Top-down orthographic modular flat-roof atlas on neutral background: pale concrete and membrane panels, subtle weathering and seams, low parapet edges, compact water tanks, vent stacks and simple shade pergolas cast without hard directional shadows; no text, pools, people or identifiable listing features.",
+        "ledgerCostUsd": 0.226928,
+        "hashMatchesLedger": true
+      },
+      "runtimeWired": false,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "channels": "albedo RGB sRGB neutral grayscale (R=G=B); 4 surface tile islands + 12 illustrative prop islands",
+      "channelConvention": {
+        "albedo": "sRGB neutral grayscale, decode once; strict a*=b*=0, L* 68-96"
+      },
+      "colorSpace": "albedo sRGB decoded once",
+      "wrap": "clamp atlas; surface tile islands repeat via fract inside island rect before atlas remap; prop islands clamp; edge-dilated gutters at every retained mip level",
+      "metresPerRepeat": {
+        "surface": 4.0
+      },
+      "worldPeriod": "roof UVs world metres on stable dominant building axis with deterministic tie break (mesh.ts uvUp); surface island repeat 4.0 m; per-feature deterministic island/offset selection avoids neighbouring identical arrangements",
+      "uvContract": {
+        "roofCap": "mesh.ts uv is world metres along dominant axis (u,v); surface module u=fract(uv.x/4.0), v=fract(uv.y/4.0) before island remap; island pick from feature seed",
+        "parapet": "same roof surface islands, neutral; deterministic offset",
+        "roofProp": "instanced unit boxes use neutral roof prop material from surface island (illustrative only); prop islands are optional illustrative decals, never listing features",
+        "tieBreak": "dominant axis deterministic minimum-area hull rectangle, lexicographic (area, angle, ax, ay) tie break from mesh.ts"
+      },
+      "gpuFormat": "RGB8 WebP lossless (neutral grayscale; exact L* 68-96 preserved)",
+      "mipPolicy": "per-island mip chain with edge-dilated gutters at every retained level (1024,512,256,128,64 desktop; 512,256,128,64 mobile); pre-built levels uploaded manually; anisotropy cap 8",
+      "anisotropyCap": 8,
+      "tangent": {
+        "handedness": 1,
+        "normalYSign": null,
+        "note": "no normal map; tangent basis convention recorded"
+      },
+      "layout": {
+        "grid": [
+          4,
+          4
+        ],
+        "cellPxBase": 256,
+        "islandPxBase": [
+          224,
+          224
+        ],
+        "padPxBase": [
+          16,
+          16
+        ],
+        "normalizedUvRect": {
+          "x": [
+            0.0625,
+            0.9375
+          ],
+          "y": [
+            0.0625,
+            0.9375
+          ]
+        },
+        "note": "cell grid 4x4; each level halves cell/island/pad exactly (256/224/16 -> 16/14/1 at level 4); identical normalized UV rect every level"
+      },
+      "islands": [
+        {
+          "name": "surface-pale-clean",
+          "cell": 0,
+          "kind": "surface",
+          "label": "pale concrete",
+          "panel": [
+            0,
+            1
+          ],
+          "sourceCrop": {
+            "x": [
+              310,
+              450
+            ],
+            "y": [
+              85,
+              225
+            ]
+          },
+          "wrap": "repeat surface tile healed on both axes before atlas remap"
+        },
+        {
+          "name": "surface-pale-weathered",
+          "cell": 1,
+          "kind": "surface",
+          "label": "weathered pale concrete",
+          "panel": [
+            2,
+            2
+          ],
+          "sourceCrop": {
+            "x": [
+              590,
+              680
+            ],
+            "y": [
+              590,
+              680
+            ]
+          },
+          "wrap": "repeat surface tile healed on both axes before atlas remap"
+        },
+        {
+          "name": "surface-dark-membrane",
+          "cell": 2,
+          "kind": "surface",
+          "label": "dark membrane",
+          "panel": [
+            2,
+            3
+          ],
+          "sourceCrop": {
+            "x": [
+              880,
+              965
+            ],
+            "y": [
+              570,
+              665
+            ]
+          },
+          "wrap": "repeat surface tile healed on both axes before atlas remap"
+        },
+        {
+          "name": "surface-mid-membrane",
+          "cell": 3,
+          "kind": "surface",
+          "label": "mid membrane",
+          "panel": [
+            1,
+            2
+          ],
+          "sourceCrop": {
+            "x": [
+              625,
+              705
+            ],
+            "y": [
+              330,
+              440
+            ]
+          },
+          "wrap": "repeat surface tile healed on both axes before atlas remap"
+        },
+        {
+          "name": "prop-island-01",
+          "cell": 4,
+          "kind": "prop-island",
+          "label": "tank pair + shade pergola",
+          "panel": [
+            0,
+            0
+          ],
+          "sourceCrop": {
+            "x": [
+              35,
+              221
+            ],
+            "y": [
+              47,
+              231
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-02",
+          "cell": 5,
+          "kind": "prop-island",
+          "label": "stepped membrane + vent",
+          "panel": [
+            0,
+            2
+          ],
+          "sourceCrop": {
+            "x": [
+              538,
+              717
+            ],
+            "y": [
+              46,
+              229
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-03",
+          "cell": 6,
+          "kind": "prop-island",
+          "label": "shade pergola + water tank",
+          "panel": [
+            0,
+            3
+          ],
+          "sourceCrop": {
+            "x": [
+              779,
+              979
+            ],
+            "y": [
+              48,
+              228
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-04",
+          "cell": 7,
+          "kind": "prop-island",
+          "label": "compact shade canopy + vent",
+          "panel": [
+            1,
+            0
+          ],
+          "sourceCrop": {
+            "x": [
+              36,
+              222
+            ],
+            "y": [
+              288,
+              458
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-05",
+          "cell": 8,
+          "kind": "prop-island",
+          "label": "shade pergola + tank + vent",
+          "panel": [
+            1,
+            1
+          ],
+          "sourceCrop": {
+            "x": [
+              286,
+              473
+            ],
+            "y": [
+              289,
+              456
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-06",
+          "cell": 9,
+          "kind": "prop-island",
+          "label": "shade canopy + membrane",
+          "panel": [
+            1,
+            2
+          ],
+          "sourceCrop": {
+            "x": [
+              541,
+              713
+            ],
+            "y": [
+              289,
+              459
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-07",
+          "cell": 10,
+          "kind": "prop-island",
+          "label": "water tank + screened batten screen",
+          "panel": [
+            1,
+            3
+          ],
+          "sourceCrop": {
+            "x": [
+              782,
+              987
+            ],
+            "y": [
+              290,
+              464
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-08",
+          "cell": 11,
+          "kind": "prop-island",
+          "label": "twin tank + vent box",
+          "panel": [
+            2,
+            0
+          ],
+          "sourceCrop": {
+            "x": [
+              38,
+              222
+            ],
+            "y": [
+              521,
+              686
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-09",
+          "cell": 12,
+          "kind": "prop-island",
+          "label": "water tank + vent box",
+          "panel": [
+            2,
+            1
+          ],
+          "sourceCrop": {
+            "x": [
+              289,
+              471
+            ],
+            "y": [
+              520,
+              685
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-10",
+          "cell": 13,
+          "kind": "prop-island",
+          "label": "water tank + shade pergola",
+          "panel": [
+            3,
+            0
+          ],
+          "sourceCrop": {
+            "x": [
+              40,
+              220
+            ],
+            "y": [
+              746,
+              934
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-11",
+          "cell": 14,
+          "kind": "prop-island",
+          "label": "vent box + roof step",
+          "panel": [
+            3,
+            2
+          ],
+          "sourceCrop": {
+            "x": [
+              537,
+              716
+            ],
+            "y": [
+              749,
+              933
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        },
+        {
+          "name": "prop-island-12",
+          "cell": 15,
+          "kind": "prop-island",
+          "label": "twin tank + shade pergola",
+          "panel": [
+            3,
+            3
+          ],
+          "sourceCrop": {
+            "x": [
+              784,
+              976
+            ],
+            "y": [
+              747,
+              933
+            ]
+          },
+          "illustrativeOnly": true,
+          "note": "illustrative generic tank/vent/pergola on a roof patch; not an amenity or listing claim"
+        }
+      ],
+      "files": {
+        "albedo": {
+          "desktop": [
+            {
+              "file": "roofscape-modular-albedo-1024-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-1024-mip0.webp",
+              "dimensions": [
+                1024,
+                1024
+              ],
+              "level": 0,
+              "bytes": 265010,
+              "sha256": "a8338cd4ea4c517896c47c315bece5f013470b48ec4bbed02e08f46ef7597611"
+            },
+            {
+              "file": "roofscape-modular-albedo-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 1,
+              "bytes": 82940,
+              "sha256": "20a298cfbcc2909eef3e441a67e2f12279f4d66a550afd60f1f1f703de925913"
+            },
+            {
+              "file": "roofscape-modular-albedo-256-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-256-mip2.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 2,
+              "bytes": 22194,
+              "sha256": "2236f953d13895f0665875a8a8e914d96bc32941694e65f36af01132c1c449a1"
+            },
+            {
+              "file": "roofscape-modular-albedo-128-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-128-mip3.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 3,
+              "bytes": 6194,
+              "sha256": "a652e4b7e5fe0c06c53510a37634796f76c88d8ec04de330b698aaeaafebb07e"
+            },
+            {
+              "file": "roofscape-modular-albedo-64-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-64-mip4.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 4,
+              "bytes": 1780,
+              "sha256": "0f373d50c983130b30573fed413c7e1828b3f61206ecc800d4666249af61283e"
+            }
+          ],
+          "mobile": [
+            {
+              "file": "roofscape-modular-albedo-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 1,
+              "bytes": 82940,
+              "sha256": "20a298cfbcc2909eef3e441a67e2f12279f4d66a550afd60f1f1f703de925913"
+            },
+            {
+              "file": "roofscape-modular-albedo-256-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-256-mip2.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 2,
+              "bytes": 22194,
+              "sha256": "2236f953d13895f0665875a8a8e914d96bc32941694e65f36af01132c1c449a1"
+            },
+            {
+              "file": "roofscape-modular-albedo-128-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-128-mip3.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 3,
+              "bytes": 6194,
+              "sha256": "a652e4b7e5fe0c06c53510a37634796f76c88d8ec04de330b698aaeaafebb07e"
+            },
+            {
+              "file": "roofscape-modular-albedo-64-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/roofscape-modular-albedo-64-mip4.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 4,
+              "bytes": 1780,
+              "sha256": "0f373d50c983130b30573fed413c7e1828b3f61206ecc800d4666249af61283e"
+            }
+          ]
+        }
+      },
+      "sharedFilesNote": "desktop mip1 (512-mip0) is byte-identical to mobile mip0 and reused; desktop mip2/3/4 shared with mobile mip1/2/3",
+      "transferBytes": {
+        "desktop": 378118,
+        "mobile": 113108
+      },
+      "decodedBytes": {
+        "desktop": 5586944,
+        "mobile": 1392640
+      },
+      "decodedBytesRule": "exact sum over retained pre-built mip levels uploaded as one RGBA8 texture per sheet",
+      "checks": {
+        "neutralPalette": {
+          "pixels": 1048576,
+          "Lstar_min_max": [
+            68.12,
+            95.84
+          ],
+          "Lstar_p1_p50_p99": [
+            70.35,
+            89.53,
+            95.49
+          ],
+          "meanLstar": 86.86,
+          "meanAstar": -0.0,
+          "meanBstar": 0.0,
+          "absAstarMax": 0.0,
+          "absBstarMax": 0.0,
+          "distinctLstarRoundedLevels": 29,
+          "LstarIn68_96": true,
+          "levelsAtLeast22": true,
+          "absABBelow3AllPixels": true
+        },
+        "neutralPass": true,
+        "rawLabStats": {
+          "pixels": 1048576,
+          "Lstar_p1_p50_p99": [
+            16.88,
+            76.96,
+            93.67
+          ],
+          "Lstar_min_max": [
+            0.02,
+            96.64
+          ],
+          "meanLstar": 69.56,
+          "meanAstar": 0.74,
+          "meanBstar": 2.73,
+          "absAstarMax": 7.7,
+          "absBstarMax": 15.57,
+          "distinctLstarRoundedLevels": 98,
+          "sharePixelsAbsABBelow3": 0.5624
+        },
+        "globalLMapping": {
+          "pLow": 14.48,
+          "pHigh": 87.53,
+          "rawMeanL": 65.3,
+          "rawStdL": 17.02,
+          "targetL": [
+            68.2,
+            95.8
+          ]
+        },
+        "surfaceTileSeams": {
+          "surface-pale-clean": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "surface-pale-weathered": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "surface-dark-membrane": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "surface-mid-membrane": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        "noPoolsOrAmenitiesReview": "MANUAL REVIEW PASS \u2014 16 raw panels show generic flat roofs, membrane patches, water tanks, vent boxes and shade pergolas only; no pools, coloured tiles, signs, people, solar panels or identifiable listing features. Props are illustrative only.",
+        "mipLevels": 5,
+        "operations": [
+          "detect 16 raw roof panels by connected components (4x4); crop 4 prop-free surface patches and 12 panel interiors",
+          "surface tiles resized 224x224 then wrap cross-faded 56 px; periodic low-pass (sigma 8) subtracts distinctive mid-scale stains and 0.50x periodic broad gradient (sigma 90) retained; repeat-safe before atlas remap (24 px final heal)",
+          "joint raw Lab L* mapping p0.3/p99.7 -> L* 68..96; a*=b*=0 exact grayscale (neutral RGB R=G=B); surface tiles percentile-stretched to [82,95.8], [86,95.8], [68.2,80], [72,86] so rendered neutral roof pixels span 68-96 with >=22 L levels",
+          "pack 4x4 atlas with edge-replicated 16 px gutters; per-island mip chain every level",
+          "albedo lossless WebP (exact neutral grayscale); surface islands repeat-safe, prop islands clamp"
+        ]
+      },
+      "fallbackId": "existing-neutral-roof-ramp-plus-roof-detail-plus-roofs.pmtiles-plus-roofmesh",
+      "rights": "Project-generated AI raw (P05 ledger); raw offline only; derived offline by build_world_kit.py",
+      "views": {
+        "file": "kit/views/roofscape-modular-views.jpg",
+        "panels": [
+          "atlas",
+          "4 surface tile 3x3 repeats",
+          "prop islands"
+        ]
+      }
+    },
+    {
+      "id": "canopy-cutout",
+      "family": "canopy",
+      "state": "derived-runtime-kit-p06b",
+      "sourceRaw": {
+        "file": "docs/evidence/atlas-world-focus/P05/sheets-raw/canopy-cutout.png",
+        "sha256": "c56f0f2d55a9740d2ce0a0223ea799b589cb72d41cd24c04e727a0168c70d3c6",
+        "bytes": 2149613,
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "prompt": "Isolated broadleaf and fan palm crown clusters, neutral diffuse light, clean silhouette, no trunk shadow, transparent background.",
+        "ledgerCostUsd": 0.225766,
+        "hashMatchesLedger": true
+      },
+      "runtimeWired": false,
+      "dimensions": [
+        512,
+        512
+      ],
+      "mobileDimensions": [
+        256,
+        256
+      ],
+      "channels": "RGBA8 sRGB albedo + alpha cutout; 8 crown islands (4 broadleaf, 4 fan palm), 8 unused transparent cells",
+      "channelConvention": {
+        "rgb": "sRGB albedo, colour-bled into transparent pixels; decode once",
+        "alpha": "linear coverage, alpha-tested coverage preserved in mips"
+      },
+      "colorSpace": "albedo sRGB decoded once; alpha linear",
+      "wrap": "clamp atlas; per-island UV rect; crown local variation in instance shader; world-metre grain offsets stable across tiles per materials.ts",
+      "metresPerRepeat": null,
+      "worldPeriod": "world-metre crown-local repeat (materials.ts canopyWorldUV, local-origin offsets stable across tiles); seed variation from canonical identity + kit version",
+      "uvContract": {
+        "atlas": "8 islands in cells 0..7 (4x4 grid); normalized rect x,y = [0.125,0.875] inside each cell at every level",
+        "alphaTest": "alpha-tested silhouette with depth writes; preserve alpha coverage in mips; no bright fringes; do not rotate screen-facing billboards"
+      },
+      "gpuFormat": "RGBA8 WebP lossless (true alpha, RGB preserved under transparent pixels)",
+      "mipPolicy": "per-island mips with transparent alpha gutters + colour-bled RGB padding at every retained level (512,256,128,64,32 desktop; 256,128,64,32 mobile); alpha coverage preserved per level; pre-built levels uploaded manually; anisotropy cap 8",
+      "anisotropyCap": 8,
+      "tangent": {
+        "handedness": 1,
+        "normalYSign": null,
+        "note": "no normal map; two-sided leaf cards/depth writes in future 06d; handedness N/A"
+      },
+      "layout": {
+        "grid": [
+          4,
+          4
+        ],
+        "usedCells": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "cellPxBase": 128,
+        "islandPxBase": [
+          96,
+          96
+        ],
+        "padPxBase": [
+          16,
+          16
+        ],
+        "normalizedUvRect": {
+          "x": [
+            0.125,
+            0.875
+          ],
+          "y": [
+            0.125,
+            0.875
+          ]
+        },
+        "note": "8 crown islands in cells 0..7; cells 8..15 transparent padding; each level halves cell/island/pad (128/96/16 -> 8/6/1), identical normalized UV rect every level"
+      },
+      "islands": [
+        {
+          "name": "broadleaf-large-a",
+          "cell": 0,
+          "kind": "broadleaf",
+          "rawBbox": [
+            76,
+            21,
+            457,
+            346
+          ],
+          "rawPixels": 90024,
+          "alphaCoverageBase": 0.5723
+        },
+        {
+          "name": "broadleaf-large-b",
+          "cell": 1,
+          "kind": "broadleaf",
+          "rawBbox": [
+            554,
+            24,
+            938,
+            357
+          ],
+          "rawPixels": 83849,
+          "alphaCoverageBase": 0.5253
+        },
+        {
+          "name": "broadleaf-mid",
+          "cell": 2,
+          "kind": "broadleaf",
+          "rawBbox": [
+            31,
+            382,
+            276,
+            618
+          ],
+          "rawPixels": 40162,
+          "alphaCoverageBase": 0.5907
+        },
+        {
+          "name": "broadleaf-tall",
+          "cell": 3,
+          "kind": "broadleaf",
+          "rawBbox": [
+            319,
+            297,
+            682,
+            650
+          ],
+          "rawPixels": 82421,
+          "alphaCoverageBase": 0.5743
+        },
+        {
+          "name": "fan-palm-small",
+          "cell": 4,
+          "kind": "fan-palm",
+          "rawBbox": [
+            708,
+            373,
+            959,
+            628
+          ],
+          "rawPixels": 44449,
+          "alphaCoverageBase": 0.6118
+        },
+        {
+          "name": "broadleaf-round",
+          "cell": 5,
+          "kind": "broadleaf",
+          "rawBbox": [
+            29,
+            671,
+            299,
+            953
+          ],
+          "rawPixels": 48058,
+          "alphaCoverageBase": 0.5481
+        },
+        {
+          "name": "fan-palm-mid",
+          "cell": 6,
+          "kind": "fan-palm",
+          "rawBbox": [
+            321,
+            681,
+            608,
+            975
+          ],
+          "rawPixels": 55305,
+          "alphaCoverageBase": 0.5763
+        },
+        {
+          "name": "fan-palm-large",
+          "cell": 7,
+          "kind": "fan-palm",
+          "rawBbox": [
+            641,
+            648,
+            994,
+            989
+          ],
+          "rawPixels": 82842,
+          "alphaCoverageBase": 0.614
+        }
+      ],
+      "files": {
+        "albedoAlpha": {
+          "desktop": [
+            {
+              "file": "canopy-cutout-512-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-512-mip0.webp",
+              "dimensions": [
+                512,
+                512
+              ],
+              "level": 0,
+              "bytes": 113652,
+              "sha256": "84e7579bb272eedba6c53f4d691d0bcfc286bdd5b427d244ea7a46731b85e3b4"
+            },
+            {
+              "file": "canopy-cutout-256-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-256-mip0.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 1,
+              "bytes": 29274,
+              "sha256": "95214d80b3e7db5b623c8acea49cb3a6476c83af93b3190262e5cdeaa181d830"
+            },
+            {
+              "file": "canopy-cutout-128-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-128-mip2.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 2,
+              "bytes": 8414,
+              "sha256": "6e2c85ecd8aa7add47b98e7a125459d4ee179df3e48bcaca6c4ec452d0b3e688"
+            },
+            {
+              "file": "canopy-cutout-64-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-64-mip3.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 3,
+              "bytes": 2678,
+              "sha256": "be1fa468d373782bbc2c5883d4cc36f75ad9d09d135ad3dad40e4b093bbde790"
+            },
+            {
+              "file": "canopy-cutout-32-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-32-mip4.webp",
+              "dimensions": [
+                32,
+                32
+              ],
+              "level": 4,
+              "bytes": 866,
+              "sha256": "4ff1d18be09c7110afb42fbe532ab7861ec128ffd0a54dae7da515ac6f0b2acb"
+            }
+          ],
+          "mobile": [
+            {
+              "file": "canopy-cutout-256-mip0.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-256-mip0.webp",
+              "dimensions": [
+                256,
+                256
+              ],
+              "level": 1,
+              "bytes": 29274,
+              "sha256": "95214d80b3e7db5b623c8acea49cb3a6476c83af93b3190262e5cdeaa181d830"
+            },
+            {
+              "file": "canopy-cutout-128-mip2.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-128-mip2.webp",
+              "dimensions": [
+                128,
+                128
+              ],
+              "level": 2,
+              "bytes": 8414,
+              "sha256": "6e2c85ecd8aa7add47b98e7a125459d4ee179df3e48bcaca6c4ec452d0b3e688"
+            },
+            {
+              "file": "canopy-cutout-64-mip3.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-64-mip3.webp",
+              "dimensions": [
+                64,
+                64
+              ],
+              "level": 3,
+              "bytes": 2678,
+              "sha256": "be1fa468d373782bbc2c5883d4cc36f75ad9d09d135ad3dad40e4b093bbde790"
+            },
+            {
+              "file": "canopy-cutout-32-mip4.webp",
+              "url": "/atlas-world/bebe1761b8cd/canopy-cutout-32-mip4.webp",
+              "dimensions": [
+                32,
+                32
+              ],
+              "level": 4,
+              "bytes": 866,
+              "sha256": "4ff1d18be09c7110afb42fbe532ab7861ec128ffd0a54dae7da515ac6f0b2acb"
+            }
+          ]
+        }
+      },
+      "sharedFilesNote": "desktop mip1 (256-mip0) is byte-identical to mobile mip0 and reused; desktop mip2/3/4 shared with mobile mip1/2/3",
+      "transferBytes": {
+        "desktop": 154884,
+        "mobile": 41232
+      },
+      "decodedBytes": {
+        "desktop": 1396736,
+        "mobile": 348160
+      },
+      "decodedBytesRule": "exact sum over retained pre-built mip levels uploaded as one RGBA8 texture",
+      "checks": {
+        "rawHasRealAlpha": false,
+        "rawMode": "RGB (baked checkerboard background; no alpha channel)",
+        "alphaMethod": "segmentation of neutral bright checkerboard: alpha=max(clip((sat-0.10)/0.30),clip((212-min)/55)) with sat=chroma/max; remove components <400px; erode hard foreground 3 px to a contamination-free core and color-bleed nearest core RGB into all edge/partial-alpha/transparent pixels (no checker un-mix, no bright halo)",
+        "residualFringes": {
+          "bgLeakShareInsideOpaque": 0.0,
+          "edgeLuminanceP99": 212.07,
+          "opaqueMedianLuminance": 93.14,
+          "opaqueP99Luminance": 171.25,
+          "edgeLocalOpaqueDeltaP90": 43.48,
+          "edgeLocalOpaqueDeltaMax": 207.7,
+          "edgeBrighterThanLocalOpaque": true,
+          "note": "local fringe = edge alpha 0.08-0.7 luminance minus 5x5 mean of opaque (alpha>=0.85) neighbours measured on decoded WebP RGBA; global P99 may include bright leaf highlights inherited from interior"
+        },
+        "alphaCoverageByLevel": [
+          {
+            "level": 0,
+            "size": 512,
+            "island": 96,
+            "coverage": [
+              0.5724,
+              0.5253,
+              0.5907,
+              0.5744,
+              0.612,
+              0.5484,
+              0.5763,
+              0.6143
+            ]
+          },
+          {
+            "level": 1,
+            "size": 256,
+            "island": 48,
+            "coverage": [
+              0.5725,
+              0.526,
+              0.5907,
+              0.5742,
+              0.612,
+              0.5482,
+              0.576,
+              0.6141
+            ],
+            "pad": 8
+          },
+          {
+            "level": 2,
+            "size": 128,
+            "island": 24,
+            "coverage": [
+              0.5712,
+              0.526,
+              0.592,
+              0.5747,
+              0.6128,
+              0.5469,
+              0.5747,
+              0.6146
+            ],
+            "pad": 4
+          },
+          {
+            "level": 3,
+            "size": 64,
+            "island": 12,
+            "coverage": [
+              0.5764,
+              0.5208,
+              0.5972,
+              0.5694,
+              0.6111,
+              0.5486,
+              0.5764,
+              0.6181
+            ],
+            "pad": 2
+          },
+          {
+            "level": 4,
+            "size": 32,
+            "island": 6,
+            "coverage": [
+              0.5833,
+              0.5,
+              0.6111,
+              0.5833,
+              0.6111,
+              0.5556,
+              0.5833,
+              0.6111
+            ],
+            "pad": 1
+          }
+        ],
+        "alphaCoveragePreserved": true,
+        "mipLevels": 5,
+        "operations": [
+          "raw 1024x1024 RGB has baked checkerboard (no alpha); segment/remove via neutral-bright chroma/darkness alpha",
+          "erode hard mask 3 px to contamination-free core; color-bleed nearest core RGB into edge/partial-alpha/transparent pixels; reject bright checker fringe",
+          "keep 8 large crown components (4 broadleaf, 4 fan palm), pad square and resize premultiplied to 96x96 islands in 512x512 4x4 cell atlas with transparent gutters",
+          "per-island mips 256/128/64/32 with premultiplied RGB downsample, color re-bleed and alpha-gain coverage preservation (thresholded coverage matched to base)",
+          "encode lossless WebP RGBA (true alpha, RGB preserved under transparent pixels)"
+        ]
+      },
+      "fallbackId": "existing-procedural-crown-template-plus-canopy-foliage-detail",
+      "rights": "Project-generated AI raw (P05 ledger); raw offline only; derived offline by build_world_kit.py; background segmentation converts baked checkerboard to true alpha",
+      "views": {
+        "file": "kit/views/canopy-cutout-views.jpg",
+        "panels": [
+          "composite light",
+          "composite dark"
+        ]
+      }
+    }
+  ],
+  "memoryLedger": {
+    "countingRule": "Decoded bytes: atlases = exact sum over retained pre-built mip levels uploaded as RGBA8 (w_l*h_l*4); repeat textures = width*height*4*4/3 conservative RGBA8 full mip chain. Transfer bytes = exact WebP file sizes. Does not include geometry/control/other kit assets.",
+    "perEntry": {
+      "sea-water-planes": {
+        "desktopTransferBytes": 3659272,
+        "mobileTransferBytes": 946042,
+        "desktopDecodedBytes": 5592405,
+        "mobileDecodedBytes": 1398101,
+        "desktopTransferWithin1MiB": false,
+        "mobileTransferWithin512KiB": false,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "sky-cloud-density": {
+        "desktopTransferBytes": 263522,
+        "mobileTransferBytes": 96186,
+        "desktopDecodedBytes": 5592405,
+        "mobileDecodedBytes": 1398101,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "facade-modular": {
+        "desktopTransferBytes": 699496,
+        "mobileTransferBytes": 202588,
+        "desktopDecodedBytes": 11173888,
+        "mobileDecodedBytes": 2785280,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "roofscape-modular": {
+        "desktopTransferBytes": 378118,
+        "mobileTransferBytes": 113108,
+        "desktopDecodedBytes": 5586944,
+        "mobileDecodedBytes": 1392640,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      },
+      "canopy-cutout": {
+        "desktopTransferBytes": 154884,
+        "mobileTransferBytes": 41232,
+        "desktopDecodedBytes": 1396736,
+        "mobileDecodedBytes": 348160,
+        "desktopTransferWithin1MiB": true,
+        "mobileTransferWithin512KiB": true,
+        "desktopResidentWithin48MiB": true,
+        "mobileResidentWithin24MiB": true
+      }
+    },
+    "allFiveLoadedAtOnce": {
+      "desktopTransferBytes": 5155292,
+      "mobileTransferBytes": 1399156,
+      "desktopDecodedBytes": 29342378,
+      "mobileDecodedBytes": 7322282,
+      "note": "Exceeds first-visible upgrade ceiling (512 KiB phone / 1 MiB desktop) on purpose: DO NOT load all five at once. Tier by distance/LOD; load one family (or mobile variant) per visible phase, measure real transfer/upload in P06c/P07.",
+      "desktopTransferExceedsFirstVisibleCeiling": true,
+      "mobileTransferExceedsFirstVisibleCeiling": true,
+      "desktopDecodedWithin48MiBResidentCap": true,
+      "mobileDecodedWithin24MiBResidentCap": true
+    },
+    "budgets": {
+      "firstVisibleUpgradeBytes": {
+        "phone": 524288,
+        "desktop": 1048576
+      },
+      "residentAboveControlBytes": {
+        "phone": 25165824,
+        "desktop": 50331648
+      },
+      "extraDrawCallsPerVisiblePassGroup": 8,
+      "anisotropyCap": 8,
+      "source": "docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md \u00a715.1 / docs/ATLAS_CINEMATIC_WORLD_BUILD.md \u00a713.3"
+    }
+  },
+  "constraintChecks": {
+    "roofNeutralPalette": {
+      "target": "L* 68-96, >=22 distinct L levels, |a*|,|b*| < 3 on neutral roof albedo",
+      "observed": {
+        "pixels": 1048576,
+        "Lstar_min_max": [
+          68.12,
+          95.84
+        ],
+        "Lstar_p1_p50_p99": [
+          70.35,
+          89.53,
+          95.49
+        ],
+        "meanLstar": 86.86,
+        "meanAstar": -0.0,
+        "meanBstar": 0.0,
+        "absAstarMax": 0.0,
+        "absBstarMax": 0.0,
+        "distinctLstarRoundedLevels": 29,
+        "LstarIn68_96": true,
+        "levelsAtLeast22": true,
+        "absABBelow3AllPixels": true
+      },
+      "status": "PASS"
+    },
+    "wallTan": {
+      "target": "walls remain tan (b* positive on plaster)",
+      "observed": {
+        "pixels": 238113,
+        "Lstar_p1_p50_p99": [
+          42.47,
+          84.97,
+          88.41
+        ],
+        "Lstar_min_max": [
+          25.26,
+          93.04
+        ],
+        "meanLstar": 79.53,
+        "meanAstar": 1.6,
+        "meanBstar": 10.1,
+        "absAstarMax": 14.57,
+        "absBstarMax": 38.02,
+        "distinctLstarRoundedLevels": 69,
+        "sharePixelsAbsABBelow3": 0.0055
+      },
+      "status": "PASS"
+    },
+    "alphaCutout": {
+      "rawHadAlpha": false,
+      "method": "segmentation of neutral bright checkerboard: alpha=max(clip((sat-0.10)/0.30),clip((212-min)/55)) with sat=chroma/max; remove components <400px; erode hard foreground 3 px to a contamination-free core and color-bleed nearest core RGB into all edge/partial-alpha/transparent pixels (no checker un-mix, no bright halo)",
+      "residualFringes": {
+        "bgLeakShareInsideOpaque": 0.0,
+        "edgeLuminanceP99": 212.07,
+        "opaqueMedianLuminance": 93.14,
+        "opaqueP99Luminance": 171.25,
+        "edgeLocalOpaqueDeltaP90": 43.48,
+        "edgeLocalOpaqueDeltaMax": 207.7,
+        "edgeBrighterThanLocalOpaque": true,
+        "note": "local fringe = edge alpha 0.08-0.7 luminance minus 5x5 mean of opaque (alpha>=0.85) neighbours measured on decoded WebP RGBA; global P99 may include bright leaf highlights inherited from interior"
+      },
+      "coveragePreserved": true,
+      "backgroundLeakZero": true,
+      "status": "PASS_WITH_MEASURED_HIGHLIGHTS",
+      "statusNote": "No checkerboard/background leak inside opaque (bgLeakShareInsideOpaque 0) and alpha coverage preserved across all mips; nearest-core color bleed removes checker colour from edge RGB. The elevated local edge luminance P90 (~43) is measured bright yellow-green leaf highlights near silhouettes (edge P99 ~212 vs opaque P99 ~171), recorded honestly as a residual limitation, not a background-colour halo."
+    },
+    "seaNeutral": {
+      "rawChromaMax": 6,
+      "status": "PASS \u2014 height sheet neutralised to linear packed data; no colour retained"
+    },
+    "skyNoBlackGap": {
+      "rawGapRowsInMiddle": 244,
+      "derivedMaxLowRowRunDesktop": 0,
+      "derivedMaxLowRowRunMobile": 0,
+      "status": "PASS \u2014 derived from top band only; no contiguous interior low-density row band"
+    }
+  },
+  "views": {
+    "sea-water-planes": {
+      "file": "kit/views/sea-water-planes-views.jpg",
+      "panels": [
+        "raw-derived 3x3 repeat",
+        "height alpha",
+        "mobile"
+      ]
+    },
+    "sky-cloud-density": {
+      "file": "kit/views/sky-cloud-density-views.jpg",
+      "panels": [
+        "3x3 U seam",
+        "mobile strip"
+      ]
+    },
+    "facade-modular": {
+      "file": "kit/views/facade-modular-views.jpg",
+      "panels": [
+        "albedo atlas",
+        "mask atlas",
+        "3x3 module repeat",
+        "bay albedo+mask"
+      ]
+    },
+    "roofscape-modular": {
+      "file": "kit/views/roofscape-modular-views.jpg",
+      "panels": [
+        "atlas",
+        "4 surface tile 3x3 repeats",
+        "prop islands"
+      ]
+    },
+    "canopy-cutout": {
+      "file": "kit/views/canopy-cutout-views.jpg",
+      "panels": [
+        "composite light",
+        "composite dark"
+      ]
+    }
+  },
+  "contactSheet": "kit/contact-sheet.jpg",
+  "reproduction": {
+    "command": "python3 front/scripts/atlas-materials/build_world_kit.py",
+    "deterministic": true,
+    "toolVersions": {
+      "python": "3.12",
+      "numpy": "2.2.6",
+      "pillow": "12.1.1",
+      "scipy": "1.15.3"
+    }
+  }
+}

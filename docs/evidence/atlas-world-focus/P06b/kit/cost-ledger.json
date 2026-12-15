@@ -1,0 +1,28 @@
+{
+  "schema": "atlas-world-focus/P06b/cost-ledger/1",
+  "currency": "USD",
+  "paidCallsInP06b": 0,
+  "spendInP06bUsd": 0,
+  "priorRawSheetsGeneration": {
+    "source": "docs/evidence/atlas-world-focus/P05/sheets-raw/ledger.json",
+    "modelId": "openai/gpt-5.4-image-2",
+    "calls": 5,
+    "sheetCostsUsd": {
+      "sea-water-planes": 0.226706,
+      "sky-cloud-density": 0.226738,
+      "facade-modular": 0.226506,
+      "roofscape-modular": 0.226928,
+      "canopy-cutout": 0.225766
+    },
+    "fiveSheetsTotalUsd": 1.132644,
+    "priorProbeCalls": 2,
+    "priorProbeCostsUsd": [
+      0.22494,
+      0.224986
+    ],
+    "priorProbeTotalUsd": 0.449926,
+    "cumulativeCostIncludingProbesUsd": 1.58257,
+    "note": "Five raw sheets were generated before P06b (recorded P05 raw ledger); P06b made zero paid calls, zero retries, zero provider switches. Overage vs $1.25 stated ceiling already reported in raw README ($0.33257)."
+  },
+  "p06bProcessing": "offline deterministic Python/NumPy/Pillow/scipy only; no network"
+}

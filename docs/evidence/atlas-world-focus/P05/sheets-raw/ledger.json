@@ -1,0 +1,109 @@
+{
+  "note": "Two earlier probes: model openai/gpt-5.4-image-2, 2 calls, $0.22494 + $0.224986 = $0.449926 (approximately $0.45). These are prior spend, not generated sheets.",
+  "model_id": "openai/gpt-5.4-image-2",
+  "prior_probe_calls": 2,
+  "prior_probe_costs": [
+    0.22494,
+    0.224986
+  ],
+  "prior_probe_total_cost": 0.449926,
+  "sheets": [
+    {
+      "sheet_id": "sea-water-planes",
+      "file": "sea-water-planes.png",
+      "prompt": "Seamless orthographic open-water height field, two scales of wind ripples, broken fine wavelets, grayscale, no sun path, shore, foam, text or perspective.",
+      "target_wording": "Target: square 1:1, 1024\u00d71024 pixels.",
+      "model_id": "openai/gpt-5.4-image-2",
+      "timestamp": "2026-12-15T05:05:50.685401+00:00",
+      "elapsed_s": 127.743,
+      "actual_cost_usd": 0.226706,
+      "prompt_tokens": 1762,
+      "completion_tokens": 7150,
+      "image_tokens": null,
+      "sha256": "20e5686e29a60249d57a966bdc25120a1aac3de73fe617ac81bce535b1e6d489",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "format": "PNG"
+    },
+    {
+      "sheet_id": "sky-cloud-density",
+      "file": "sky-cloud-density.png",
+      "prompt": "Seamless horizontal cylindrical tropical sky strip, scattered trade-wind cumulus with fine fringes and long clear gaps, monochrome cloud density on black, no land, ocean, sun or lettering.",
+      "target_wording": "Target: horizontal 4:1 strip, 2048\u00d7512 pixels.",
+      "model_id": "openai/gpt-5.4-image-2",
+      "timestamp": "2026-12-15T05:07:58.453470+00:00",
+      "elapsed_s": 115.104,
+      "actual_cost_usd": 0.226738,
+      "prompt_tokens": 1766,
+      "completion_tokens": 7150,
+      "image_tokens": null,
+      "sha256": "7528baf419c463555d1cda291ef107de4bb89c0051c00bf417e3723a86997e77",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "format": "PNG"
+    },
+    {
+      "sheet_id": "facade-modular",
+      "file": "facade-modular.png",
+      "prompt": "Orthographic modular tropical plaster fa\u00e7ade, recessed shaded openings and simple timber screens, consistent floor rhythm, diffuse neutral light, no signs, people, plants or cast sun shadows.",
+      "target_wording": "Target: square 1:1, 1024\u00d71024 pixels.",
+      "model_id": "openai/gpt-5.4-image-2",
+      "timestamp": "2026-12-15T05:09:53.562467+00:00",
+      "elapsed_s": 104.778,
+      "actual_cost_usd": 0.226506,
+      "prompt_tokens": 1752,
+      "completion_tokens": 7142,
+      "image_tokens": null,
+      "sha256": "4f1ad91f7e964709d2d32f49988d24c333731a197120f64eee94160197427c5b",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "format": "PNG"
+    },
+    {
+      "sheet_id": "roofscape-modular",
+      "file": "roofscape-modular.png",
+      "prompt": "Top-down orthographic modular flat-roof atlas on neutral background: pale concrete and membrane panels, subtle weathering and seams, low parapet edges, compact water tanks, vent stacks and simple shade pergolas cast without hard directional shadows; no text, pools, people or identifiable listing features.",
+      "target_wording": "Target: square 1:1, 1024\u00d71024 pixels.",
+      "model_id": "openai/gpt-5.4-image-2",
+      "timestamp": "2026-12-15T05:11:38.345985+00:00",
+      "elapsed_s": 119.03,
+      "actual_cost_usd": 0.226928,
+      "prompt_tokens": 1786,
+      "completion_tokens": 7152,
+      "image_tokens": null,
+      "sha256": "874ed5d497b19a92a44079e60037bcc6f57d4bae48edd0d8f3e03cc2e37b5045",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "format": "PNG"
+    },
+    {
+      "sheet_id": "canopy-cutout",
+      "file": "canopy-cutout.png",
+      "prompt": "Isolated broadleaf and fan palm crown clusters, neutral diffuse light, clean silhouette, no trunk shadow, transparent background.",
+      "target_wording": "Target: square 1:1, 512\u00d7512 pixels.",
+      "model_id": "openai/gpt-5.4-image-2",
+      "timestamp": "2026-12-15T05:13:37.382151+00:00",
+      "elapsed_s": 124.151,
+      "actual_cost_usd": 0.225766,
+      "prompt_tokens": 1712,
+      "completion_tokens": 7114,
+      "image_tokens": null,
+      "sha256": "c56f0f2d55a9740d2ce0a0223ea799b589cb72d41cd24c04e727a0168c70d3c6",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "format": "PNG"
+    }
+  ],
+  "successful_sheet_cost_total": 1.132644,
+  "cumulative_cost_including_probes": 1.58257
+}

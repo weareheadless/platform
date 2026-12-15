@@ -1,0 +1,1360 @@
+{
+  "schema": "atlas-world-focus/P06b/run/1",
+  "task": "P06b \u2014 material production and light contract (step 06b only)",
+  "generatedUtc": "2026-12-15T12:05:01.714951Z",
+  "branch": "feat/first-light",
+  "head": "6aeda05a0224765c1f0e49a4ce17e136679e73b6",
+  "status": "PASS (diagnostic kit + contract + renders + checks; uncommitted for lead review)",
+  "scope": {
+    "p06bOnly": true,
+    "p06aMeshModified": false,
+    "p06cIntegrationOrEdits": false,
+    "p06dOrP06eStarted": false,
+    "p07Started": false,
+    "threeJsInstalledOrDecided": false,
+    "deployUploadR2WhDispatchMapRebuild": false,
+    "paidImageCalls": 0,
+    "providerSwitched": false,
+    "rawSheetsRegeneratedOrDeleted": false,
+    "p05FrozenKitTouched": false,
+    "p06aEvidenceTouched": false,
+    "defaultRouteBehaviorChanged": false,
+    "commitMade": false,
+    "notes": "Work left uncommitted on feat/first-light; pre-existing dirty docs and parallel P06c files left untouched. P06b browser checks were short-lived under Xvfb; a parallel P06c capture process was present on the shared machine during part of the session."
+  },
+  "kit": {
+    "id": "atlas-world-kit-p06b-1",
+    "digest": "bebe1761b8cd2567991bc49d2e18feae3045047d5630a6282ac1f1bc810c5d1f",
+    "hash12": "bebe1761b8cd",
+    "publicDir": "front/public/atlas-world/bebe1761b8cd",
+    "baseUrl": "/atlas-world/bebe1761b8cd/",
+    "runtimeFiles": 24,
+    "totalRuntimeBytes": 6197520,
+    "manifest": "kit/kit-manifest.json",
+    "checks": "kit/checks.json",
+    "costLedger": "kit/cost-ledger.json",
+    "rawSheets": {
+      "sea-water-planes": {
+        "sha256": "20e5686e29a60249d57a966bdc25120a1aac3de73fe617ac81bce535b1e6d489",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "hashMatchesLedger": true
+      },
+      "sky-cloud-density": {
+        "sha256": "7528baf419c463555d1cda291ef107de4bb89c0051c00bf417e3723a86997e77",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "hashMatchesLedger": true
+      },
+      "facade-modular": {
+        "sha256": "4f1ad91f7e964709d2d32f49988d24c333731a197120f64eee94160197427c5b",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "hashMatchesLedger": true
+      },
+      "roofscape-modular": {
+        "sha256": "874ed5d497b19a92a44079e60037bcc6f57d4bae48edd0d8f3e03cc2e37b5045",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "hashMatchesLedger": true
+      },
+      "canopy-cutout": {
+        "sha256": "c56f0f2d55a9740d2ce0a0223ea799b589cb72d41cd24c04e727a0168c70d3c6",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "mode": "RGB",
+        "hashMatchesLedger": true
+      }
+    },
+    "cost": {
+      "paidCallsInP06b": 0,
+      "spendInP06bUsd": 0,
+      "priorFiveSheetsUsd": 1.132644,
+      "priorProbesUsd": 0.449926,
+      "priorCumulativeUsd": 1.58257
+    },
+    "memoryLedger": {
+      "countingRule": "Decoded bytes: atlases = exact sum over retained pre-built mip levels uploaded as RGBA8 (w_l*h_l*4); repeat textures = width*height*4*4/3 conservative RGBA8 full mip chain. Transfer bytes = exact WebP file sizes. Does not include geometry/control/other kit assets.",
+      "perEntry": {
+        "sea-water-planes": {
+          "desktopTransferBytes": 3659272,
+          "mobileTransferBytes": 946042,
+          "desktopDecodedBytes": 5592405,
+          "mobileDecodedBytes": 1398101,
+          "desktopTransferWithin1MiB": false,
+          "mobileTransferWithin512KiB": false,
+          "desktopResidentWithin48MiB": true,
+          "mobileResidentWithin24MiB": true
+        },
+        "sky-cloud-density": {
+          "desktopTransferBytes": 263522,
+          "mobileTransferBytes": 96186,
+          "desktopDecodedBytes": 5592405,
+          "mobileDecodedBytes": 1398101,
+          "desktopTransferWithin1MiB": true,
+          "mobileTransferWithin512KiB": true,
+          "desktopResidentWithin48MiB": true,
+          "mobileResidentWithin24MiB": true
+        },
+        "facade-modular": {
+          "desktopTransferBytes": 699496,
+          "mobileTransferBytes": 202588,
+          "desktopDecodedBytes": 11173888,
+          "mobileDecodedBytes": 2785280,
+          "desktopTransferWithin1MiB": true,
+          "mobileTransferWithin512KiB": true,
+          "desktopResidentWithin48MiB": true,
+          "mobileResidentWithin24MiB": true
+        },
+        "roofscape-modular": {
+          "desktopTransferBytes": 378118,
+          "mobileTransferBytes": 113108,
+          "desktopDecodedBytes": 5586944,
+          "mobileDecodedBytes": 1392640,
+          "desktopTransferWithin1MiB": true,
+          "mobileTransferWithin512KiB": true,
+          "desktopResidentWithin48MiB": true,
+          "mobileResidentWithin24MiB": true
+        },
+        "canopy-cutout": {
+          "desktopTransferBytes": 154884,
+          "mobileTransferBytes": 41232,
+          "desktopDecodedBytes": 1396736,
+          "mobileDecodedBytes": 348160,
+          "desktopTransferWithin1MiB": true,
+          "mobileTransferWithin512KiB": true,
+          "desktopResidentWithin48MiB": true,
+          "mobileResidentWithin24MiB": true
+        }
+      },
+      "allFiveLoadedAtOnce": {
+        "desktopTransferBytes": 5155292,
+        "mobileTransferBytes": 1399156,
+        "desktopDecodedBytes": 29342378,
+        "mobileDecodedBytes": 7322282,
+        "note": "Exceeds first-visible upgrade ceiling (512 KiB phone / 1 MiB desktop) on purpose: DO NOT load all five at once. Tier by distance/LOD; load one family (or mobile variant) per visible phase, measure real transfer/upload in P06c/P07.",
+        "desktopTransferExceedsFirstVisibleCeiling": true,
+        "mobileTransferExceedsFirstVisibleCeiling": true,
+        "desktopDecodedWithin48MiBResidentCap": true,
+        "mobileDecodedWithin24MiBResidentCap": true
+      },
+      "budgets": {
+        "firstVisibleUpgradeBytes": {
+          "phone": 524288,
+          "desktop": 1048576
+        },
+        "residentAboveControlBytes": {
+          "phone": 25165824,
+          "desktop": 50331648
+        },
+        "extraDrawCallsPerVisiblePassGroup": 8,
+        "anisotropyCap": 8,
+        "source": "docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md \u00a715.1 / docs/ATLAS_CINEMATIC_WORLD_BUILD.md \u00a713.3"
+      }
+    },
+    "constraintChecks": {
+      "roofNeutralPalette": {
+        "status": "PASS"
+      },
+      "wallTan": {
+        "status": "PASS"
+      },
+      "alphaCutout": {
+        "status": "PASS_WITH_MEASURED_HIGHLIGHTS"
+      },
+      "seaNeutral": {
+        "status": "PASS \u2014 height sheet neutralised to linear packed data; no colour retained"
+      },
+      "skyNoBlackGap": {
+        "status": "PASS \u2014 derived from top band only; no contiguous interior low-density row band"
+      }
+    },
+    "views": {
+      "sea-water-planes": {
+        "file": "kit/views/sea-water-planes-views.jpg",
+        "panels": [
+          "raw-derived 3x3 repeat",
+          "height alpha",
+          "mobile"
+        ]
+      },
+      "sky-cloud-density": {
+        "file": "kit/views/sky-cloud-density-views.jpg",
+        "panels": [
+          "3x3 U seam",
+          "mobile strip"
+        ]
+      },
+      "facade-modular": {
+        "file": "kit/views/facade-modular-views.jpg",
+        "panels": [
+          "albedo atlas",
+          "mask atlas",
+          "3x3 module repeat",
+          "bay albedo+mask"
+        ]
+      },
+      "roofscape-modular": {
+        "file": "kit/views/roofscape-modular-views.jpg",
+        "panels": [
+          "atlas",
+          "4 surface tile 3x3 repeats",
+          "prop islands"
+        ]
+      },
+      "canopy-cutout": {
+        "file": "kit/views/canopy-cutout-views.jpg",
+        "panels": [
+          "composite light",
+          "composite dark"
+        ]
+      }
+    },
+    "contactSheet": "kit/contact-sheet.jpg",
+    "reproduction": {
+      "command": "python3 front/scripts/atlas-materials/build_world_kit.py",
+      "deterministic": true,
+      "toolVersions": {
+        "python": "3.12",
+        "numpy": "2.2.6",
+        "pillow": "12.1.1",
+        "scipy": "1.15.3"
+      }
+    },
+    "measuredFamilyNotes": {
+      "sea-water-planes": {
+        "rawChromaMax": 6,
+        "rawSeamRatio": {
+          "x": 1.4835,
+          "y": 1.303
+        },
+        "postSeamRatioDesktop": {
+          "x": 0.8911,
+          "y": 0.7519
+        },
+        "postSeamRatioMobile": {
+          "x": 0.6172,
+          "y": 0.6681
+        },
+        "heightP1_P99": [
+          -24.113,
+          40.759
+        ],
+        "lowFreqStdBefore": 0.795,
+        "lowFreqStdAfter": 0.0044,
+        "bakedSheenRemoved": true,
+        "bakedSheenNote": "raw broad illumination (periodic Gaussian sigma=90px) subtracted via periodic low-pass sigma=48px; height normalised to p1-p99; no highlights retained",
+        "channelStats": {
+          "rNormalX": [
+            0.0,
+            129.07,
+            255.0
+          ],
+          "gNormalY": [
+            0.0,
+            134.36,
+            255.0
+          ],
+          "bRoughness": [
+            87.0,
+            132.45,
+            219.0
+          ],
+          "aHeight": [
+            0.0,
+            94.55,
+            255.0
+          ]
+        },
+        "operations": [
+          "read raw RGB, convert to Rec.709 luma height field (raw channel chroma <= 6, neutral)",
+          "symmetric wrap cross-fade 96 px on X and Y to heal seam",
+          "periodic Gaussian low-pass (sigma 48 px) subtracted to remove baked broad illumination/sheen",
+          "percentile (1/99) normalise height, second 24 px wrap heal",
+          "central differences on wrapped height -> tangent-space normal (T=+U, B=+V, N=out, +Y=V up OpenGL)",
+          "roughness from local slope magnitude, linear B; normalised height in alpha (linear)",
+          "desktop 1024x1024; mobile 512x512 from 2x box mean height field re-deriving normals (same physical fit)"
+        ],
+        "tile3x3Note": "repeat texture; wrap seam ratios measured on decoded WebP; 3x3 view in kit/views"
+      },
+      "sky-cloud-density": {
+        "rawGapRowsInMiddleBlackGap": 244,
+        "derivedSourceBand": {
+          "x": [
+            0,
+            1024
+          ],
+          "y": [
+            2,
+            258
+          ],
+          "height": 256,
+          "aspect": "1024x256 (4:1)",
+          "note": "top cloud band only; middle black gap and bottom band rejected"
+        },
+        "postSeamRatioUDesktop": 0.0,
+        "postSeamRatioUMobile": 0.0,
+        "maxLowRowRunDesktop": 0,
+        "maxLowRowRunMobile": 0,
+        "decodedMode": "RGB WebP (lossless); R=G=B single density channel; consume R only",
+        "channelStats": [
+          0.0,
+          36.95,
+          243.0
+        ],
+        "operations": [
+          "locate top cloud band y=2..258 in 1024x1024 raw (raw middle black gap y~269..620 rejected; bottom band unused)",
+          "crop 1024x256 exact 4:1, heal U seam 96 px, Lanczos upscale 2x to 2048x512 (honest: source detail resolution 1024x256)",
+          "heal U seam 160 px at 2048, vertical 10 px cosine feather to zero at top/bottom rows",
+          "mobile 1024x256 by 2x box mean of desktop, U seam heal 48 px, 5 px vertical feather",
+          "encode lossless WebP; single channel replicated R=G=B for WebP decode, consume R"
+        ],
+        "tile3x3Note": "cylindrical wrap S repeat, T clamp; 3x3 U view in kit/views; no black band in interior rows"
+      },
+      "facade-modular": {
+        "wallMaskLabStats": {
+          "pixels": 238113,
+          "Lstar_p1_p50_p99": [
+            42.47,
+            84.97,
+            88.41
+          ],
+          "Lstar_min_max": [
+            25.26,
+            93.04
+          ],
+          "meanLstar": 79.53,
+          "meanAstar": 1.6,
+          "meanBstar": 10.1,
+          "absAstarMax": 14.57,
+          "absBstarMax": 38.02,
+          "distinctLstarRoundedLevels": 69,
+          "sharePixelsAbsABBelow3": 0.0055
+        },
+        "wallTanPass": true,
+        "openingMaskChannelMeans": {
+          "R_opening": 0.23,
+          "G_timber": 0.2126,
+          "B_plaster": 0.5575
+        }
+      },
+      "roofscape-modular": {
+        "neutralPalette": {
+          "pixels": 1048576,
+          "Lstar_min_max": [
+            68.12,
+            95.84
+          ],
+          "Lstar_p1_p50_p99": [
+            70.35,
+            89.53,
+            95.49
+          ],
+          "meanLstar": 86.86,
+          "meanAstar": -0.0,
+          "meanBstar": 0.0,
+          "absAstarMax": 0.0,
+          "absBstarMax": 0.0,
+          "distinctLstarRoundedLevels": 29,
+          "LstarIn68_96": true,
+          "levelsAtLeast22": true,
+          "absABBelow3AllPixels": true
+        },
+        "neutralPass": true,
+        "surfaceTileSeams": {
+          "surface-pale-clean": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "surface-pale-weathered": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "surface-dark-membrane": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "surface-mid-membrane": {
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        "noPoolsOrAmenitiesReview": "MANUAL REVIEW PASS \u2014 16 raw panels show generic flat roofs, membrane patches, water tanks, vent boxes and shade pergolas only; no pools, coloured tiles, signs, people, solar panels or identifiable listing features. Props are illustrative only."
+      },
+      "canopy-cutout": {
+        "residualFringes": {
+          "bgLeakShareInsideOpaque": 0.0,
+          "edgeLuminanceP99": 212.07,
+          "opaqueMedianLuminance": 93.14,
+          "opaqueP99Luminance": 171.25,
+          "edgeLocalOpaqueDeltaP90": 43.48,
+          "edgeLocalOpaqueDeltaMax": 207.7,
+          "edgeBrighterThanLocalOpaque": true,
+          "note": "local fringe = edge alpha 0.08-0.7 luminance minus 5x5 mean of opaque (alpha>=0.85) neighbours measured on decoded WebP RGBA; global P99 may include bright leaf highlights inherited from interior"
+        },
+        "alphaCoveragePreserved": true,
+        "alphaCoverageByLevel": [
+          {
+            "level": 0,
+            "size": 512,
+            "island": 96,
+            "coverage": [
+              0.5724,
+              0.5253,
+              0.5907,
+              0.5744,
+              0.612,
+              0.5484,
+              0.5763,
+              0.6143
+            ]
+          },
+          {
+            "level": 1,
+            "size": 256,
+            "island": 48,
+            "coverage": [
+              0.5725,
+              0.526,
+              0.5907,
+              0.5742,
+              0.612,
+              0.5482,
+              0.576,
+              0.6141
+            ],
+            "pad": 8
+          },
+          {
+            "level": 2,
+            "size": 128,
+            "island": 24,
+            "coverage": [
+              0.5712,
+              0.526,
+              0.592,
+              0.5747,
+              0.6128,
+              0.5469,
+              0.5747,
+              0.6146
+            ],
+            "pad": 4
+          },
+          {
+            "level": 3,
+            "size": 64,
+            "island": 12,
+            "coverage": [
+              0.5764,
+              0.5208,
+              0.5972,
+              0.5694,
+              0.6111,
+              0.5486,
+              0.5764,
+              0.6181
+            ],
+            "pad": 2
+          },
+          {
+            "level": 4,
+            "size": 32,
+            "island": 6,
+            "coverage": [
+              0.5833,
+              0.5,
+              0.6111,
+              0.5833,
+              0.6111,
+              0.5556,
+              0.5833,
+              0.6111
+            ],
+            "pad": 1
+          }
+        ],
+        "status": "PASS_WITH_MEASURED_HIGHLIGHTS",
+        "statusNote": "No checkerboard/background leak inside opaque (bgLeakShareInsideOpaque 0) and alpha coverage preserved across all mips; nearest-core color bleed removes checker colour from edge RGB. The elevated local edge luminance P90 (~43) is measured bright yellow-green leaf highlights near silhouettes (edge P99 ~212 vs opaque P99 ~171), recorded honestly as a residual limitation, not a background-colour halo."
+      }
+    }
+  },
+  "contract": {
+    "modules": [
+      "front/src/designs/atlas/lib/world/materials.ts",
+      "front/src/designs/atlas/lib/world/kit-manifest.ts"
+    ],
+    "pureCpu": true,
+    "exports": [
+      "KIT",
+      "ANISOTROPY_CAP",
+      "REPEAT_PERIODS",
+      "islandRectFor",
+      "wrapRepeat",
+      "remapRepeatToIsland",
+      "remapLocalToIsland",
+      "FACADE_ISLANDS",
+      "ROOF_ISLANDS",
+      "CANOPY_ISLANDS",
+      "facadeIslandFor",
+      "roofArrangementFor",
+      "roofIslandFor",
+      "materialBindingFor",
+      "planMaterial",
+      "sampleUV",
+      "tileOriginMetres",
+      "worldGrainUV",
+      "groundWorldUV",
+      "canopyWorldUV",
+      "srgbToLinear",
+      "linearToSrgb",
+      "COLOR_SPACE_CONTRACT",
+      "NORMAL_MAP_CONTRACT",
+      "decodeNormalXY",
+      "skyUV",
+      "SKY_STRIP_INTERFACE",
+      "SEA_SHEET_INTERFACE",
+      "sunDirectionENU",
+      "optionalDayBlend",
+      "lightContractFor",
+      "shadeWorldSample"
+    ],
+    "meshGroupMapping": {
+      "wall": "facade-modular albedo+mask, bay island for material-only / solid plaster for recessed, cumulative edge metres U + base V flip, opening-mask contact shade",
+      "slab-edge": "roofscape surface tile, wall UV contract",
+      "interior-shadow": "facade-modular interior cell 11, 2 m repeat, authored recess geometry contact shade 0.38 sun / 0.26 sky",
+      "roof-cap": "roofscape surface tile 0..3, stable world dominant-axis metres, deterministic per-seed arrangement + offset, neutral",
+      "parapet": "roofscape surface tile, roof UV contract",
+      "roof-prop": "roofscape prop islands 4..15, local UV remap on instanced props"
+    },
+    "lightContract": "clockPalette/clock.windows/clock.openings; unit ENU sun; sky fill; hemisphere ground tint 0.34; ambient floor 0.02; recess contact shade 0.26/0.38; restrained highlight 0.035 shininess 48 roughness floor 0.22; no double shadows; exposure 1; no tonemap; sRGB encode once; optionalDayBlend smoothstep(4,20,elev); night inhibits day albedo and restores native windows; anisotropy cap 8",
+    "p06aMeshUnmodified": true,
+    "deterministicTests": {
+      "file": "scripts/test-atlas-world-materials.mjs",
+      "suiteHook": "scripts/test-atlas-world.mjs",
+      "checks": 764,
+      "passed": 764,
+      "failed": 0,
+      "log": "logs/test-atlas-world.log"
+    },
+    "browserVsNodeBuilderDigestEqual": true,
+    "nodeDigests": {
+      "seam": {
+        "positions": "b0f87e5ad8d78e303807b1c28f82865c9e2068279639d782f246e8f9096f6b9b",
+        "normals": "94cc516aed419d3f1fcc7261191965d33199a731f5b2f757c51f5f36e37209b3",
+        "uv": "7db78f13512de83a5f0760642683ab574e1aa208cd5d8d89cee35da116b6c297",
+        "indices": "22c0a50e2d481ffe5f6b9af3c9cb8c67c8d1591adebe3f37a9ce553f25daba9d",
+        "block": "a7d7ec2d7d872800c51d493d7ace43e1eb4bf2ed4bac0eca6cbbcedc7a951799"
+      },
+      "recess": {
+        "positions": "69bdf4093936accf0bac374214d1f7f83beed93db435a018ac6c40ada0ec0baa",
+        "normals": "3b2351e449165c8320679fc193268084c64e9815aa5f7f5ce30edb5d18869224",
+        "uv": "2de0b0351358ef630f347ba3e91bb46759d0bda2fc94d81d740528c2a83a6956",
+        "indices": "abe78b2e47c9ee3de2410f66cf710104f6b3ea4f578c75d4070944103f488d6a",
+        "block": "71622350228f5d937dfd8c7c0e64a1250068dab55a5ad0b5da5755d2b2745180"
+      }
+    },
+    "planSummary": {
+      "seamWall": [
+        {
+          "seed": 378774183,
+          "openingMode": "material-only",
+          "cell": 9
+        },
+        {
+          "seed": 395201053,
+          "openingMode": "material-only",
+          "cell": 12
+        },
+        {
+          "seed": 4168023060,
+          "openingMode": "material-only",
+          "cell": 8
+        }
+      ],
+      "roofArrangements": [
+        {
+          "seed": 378774183,
+          "key": "0:4:2"
+        },
+        {
+          "seed": 395201053,
+          "key": "1:2:4"
+        },
+        {
+          "seed": 4168023060,
+          "key": "3:2:7"
+        }
+      ],
+      "recessInterior": 11,
+      "roofPropCells": [
+        7,
+        12,
+        10,
+        14,
+        5,
+        12,
+        11,
+        4,
+        4,
+        4,
+        13,
+        12,
+        10,
+        6,
+        10,
+        11
+      ]
+    }
+  },
+  "render": {
+    "schema": "atlas-world-focus/P06b/render/1",
+    "manifest": "renders/render.json",
+    "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06b/scripts/render-materials.mjs",
+    "frames": 15,
+    "failures": [],
+    "browser": {
+      "version": "145.0.7632.6",
+      "headedUnderXvfb": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "deviceScaleFactor": 1,
+      "anisotropyCapRequested": 8,
+      "anisotropyCapEffective": 8,
+      "maxAnisotropy": 16
+    },
+    "canvas": {
+      "width": 1120,
+      "height": 700
+    },
+    "status": {
+      "label": "P06b material + light diagnostic render (raw WebGL2, actual derived kit textures, no Three.js)",
+      "limitations": "Software SwiftShader pixels are capture evidence only, not hardware performance or beauty sign-off. Sea desktop/mobile transfer exceeds proposed first-visible ceilings (recorded in kit manifest, not hidden). Sky is upscaled from raw top cloud band 1024x256 detail limit. Canopy residual edge highlights reported. Synthetic gable/slope fixtures labelled separately. No production route adoption, no P06c integration, no P06d/e or P07."
+    },
+    "contactSheet": {
+      "file": "renders/contact-sheet.jpg",
+      "sha256": "89d1455624e0a4617d3a7b7ac272acb368fd97444b4d7d44b713699fc402164f",
+      "bytes": 321138
+    },
+    "frameFiles": [
+      {
+        "id": "seam-noon-bearingA",
+        "file": "renders/seam-noon-bearingA.jpg",
+        "bytes": 41964,
+        "sha256": "9b723abb39235a366b42f359db946b6325876158713065965886c187249759d2",
+        "synthetic": false
+      },
+      {
+        "id": "seam-noon-bearingB",
+        "file": "renders/seam-noon-bearingB.jpg",
+        "bytes": 40444,
+        "sha256": "b44a7e3b9128744648ec5f5375c7f08ae86bae2a59f2e2fb8b2162a979e6fac5",
+        "synthetic": false
+      },
+      {
+        "id": "seam-low-bearingA",
+        "file": "renders/seam-low-bearingA.jpg",
+        "bytes": 40702,
+        "sha256": "3ae698ff8cd0e666eeed2f4769d2a4378a86c8fc861e0c376450adcb97ef4610",
+        "synthetic": false
+      },
+      {
+        "id": "seam-transition-bearingA",
+        "file": "renders/seam-transition-bearingA.jpg",
+        "bytes": 21293,
+        "sha256": "0f06741881523f813de435cf4a4f38ec031e57849637c4b4466d55df6d63cfc2",
+        "synthetic": false
+      },
+      {
+        "id": "seam-night-bearingA",
+        "file": "renders/seam-night-bearingA.jpg",
+        "bytes": 12936,
+        "sha256": "8ee18a8b5a50a5b275a8231d5a8421417119c5e68386928b0d567f8552bf96b4",
+        "synthetic": false
+      },
+      {
+        "id": "recess-synthetic-noon-bearingA",
+        "file": "renders/recess-synthetic-noon-bearingA.jpg",
+        "bytes": 36188,
+        "sha256": "10014ee7dc4ae328eae24c570a05cc42918d876474b7211935ff90c865e5fd6c",
+        "synthetic": true
+      },
+      {
+        "id": "recess-synthetic-noon-bearingB",
+        "file": "renders/recess-synthetic-noon-bearingB.jpg",
+        "bytes": 36907,
+        "sha256": "81ce4cef60d2fd4c449ecf41b333b7a2c3a3fa041d298e100d1620b0f0b18583",
+        "synthetic": true
+      },
+      {
+        "id": "slope-sun-south",
+        "file": "renders/slope-sun-south.jpg",
+        "bytes": 16443,
+        "sha256": "83de2f6e2fea4340ff7893f36132c8fed916d317636ec738e8db7e8ab1998a5a",
+        "synthetic": true
+      },
+      {
+        "id": "slope-sun-west",
+        "file": "renders/slope-sun-west.jpg",
+        "bytes": 16565,
+        "sha256": "95a089f468fba82d03d23c0cc566b72613df426209ea4fb3e95d6ee6c36cbe1d",
+        "synthetic": true
+      },
+      {
+        "id": "roof-3x3-tile",
+        "file": "renders/roof-3x3-tile.jpg",
+        "bytes": 104809,
+        "sha256": "acebbb0ac17160f011ed19e89ff9070f1c46d285e493830e7d5b6612fe31d68a",
+        "synthetic": false
+      },
+      {
+        "id": "facade-bay-3x3",
+        "file": "renders/facade-bay-3x3.jpg",
+        "bytes": 114153,
+        "sha256": "00f94d2963b275f7c3fb6ab9acbde04ce8132c23215df03301c36dbf41935f5e",
+        "synthetic": false
+      },
+      {
+        "id": "sky-strip-wrap",
+        "file": "renders/sky-strip-wrap.jpg",
+        "bytes": 126677,
+        "sha256": "e1769e841f44bdc6d3557402b2c04bbd6650329bade4a22ac2e3ae6d41848ab5",
+        "synthetic": false
+      },
+      {
+        "id": "sea-3x3-wrap",
+        "file": "renders/sea-3x3-wrap.jpg",
+        "bytes": 150780,
+        "sha256": "fd1d001333cc91dec071ec4e01a9147c8fc518f2d8b64329ff31a491db293b14",
+        "synthetic": false
+      },
+      {
+        "id": "canopy-atlas-checker",
+        "file": "renders/canopy-atlas-checker.jpg",
+        "bytes": 85666,
+        "sha256": "963dc2c34e03c61804d9e43510a0c7af9ee79e3440501fb41a4176a6c2041903",
+        "synthetic": false
+      },
+      {
+        "id": "facade-grazing-gutter",
+        "file": "renders/facade-grazing-gutter.jpg",
+        "bytes": 127057,
+        "sha256": "338a9eede3391dd5c804060fbf3ce1923d1e7ec41b88ece711646ffc8888f2cf",
+        "synthetic": false
+      }
+    ],
+    "checks": {
+      "browserBuilderEqualsNode": true,
+      "kitIdentityMatch": true,
+      "gpuGutterNoBleed": true,
+      "renderedAlbedoRoofNeutral": {
+        "status": "PASS",
+        "rule": "rendered unlit roof material pixels: L* 68-96, >=22 rounded levels, |a*|,|b*|<3; lit clusters reported separately",
+        "measured": {
+          "pixels": 25906,
+          "meanRgb": [
+            229,
+            229,
+            229
+          ],
+          "meanLab": [
+            91.03,
+            0,
+            0
+          ],
+          "minLstar": 72.21,
+          "maxLstar": 95.49,
+          "absAstarMax": 0,
+          "absBstarMax": 0,
+          "distinctRoundedLevels": 24
+        }
+      },
+      "renderedAlbedoWallTan": {
+        "status": "PASS tan",
+        "rule": "rendered unlit wall pixels mean Lab b* > 3",
+        "measured": {
+          "pixels": 53954,
+          "meanRgb": [
+            147,
+            132,
+            113
+          ],
+          "meanLab": [
+            55.48,
+            2.71,
+            12.64
+          ],
+          "minLstar": 12.97,
+          "maxLstar": 87.76,
+          "absAstarMax": 9.71,
+          "absBstarMax": 27.62,
+          "distinctRoundedLevels": 76
+        }
+      },
+      "litRoofClustersSeparate": true,
+      "slopedPatchRotatingLight": {
+        "status": "PASS",
+        "rule": null,
+        "measured": {
+          "sunSouth": {
+            "leftPixels": 37997,
+            "rightPixels": 26147,
+            "leftMeanLstar": 61.916,
+            "rightMeanLstar": 57.643,
+            "glError": 0,
+            "lightAz": 180
+          },
+          "sunWest": {
+            "leftPixels": 37997,
+            "rightPixels": 26147,
+            "leftMeanLstar": 57.849,
+            "rightMeanLstar": 61.699,
+            "glError": 0,
+            "lightAz": 270
+          }
+        }
+      },
+      "lightContractStates": {
+        "status": "PASS",
+        "rule": null,
+        "measured": {
+          "noon": {
+            "clockName": "day",
+            "nightFactor": 0,
+            "sunDirENU": [
+              6.123233995736767e-17,
+              -0.5000000000000001,
+              0.8660254037844386
+            ],
+            "sunIntensity": 0.2,
+            "optionalDaySurfaceOpacity": 1,
+            "optionalDaySurfacesVisible": true,
+            "nativeWindowsVisibility": 0,
+            "nativeWindowColorLinear": [
+              0.10461648409110419,
+              0.09305896284668745,
+              0.07421356838014963
+            ],
+            "nightDayAlbedoInhibited": false,
+            "doubleShadow": false,
+            "exposure": 1,
+            "tonemap": "none",
+            "framebufferEncode": "sRGB encode once"
+          },
+          "low": {
+            "clockName": "golden",
+            "nightFactor": 0,
+            "sunDirENU": [
+              0.8937007903129088,
+              -0.3252804860140796,
+              0.3090169943749474
+            ],
+            "sunIntensity": 0.2555555555555556,
+            "optionalDaySurfaceOpacity": 0.95703125,
+            "optionalDaySurfacesVisible": true,
+            "nativeWindowsVisibility": 0,
+            "nativeWindowColorLinear": [
+              0.10461648409110419,
+              0.09305896284668745,
+              0.07421356838014963
+            ],
+            "nightDayAlbedoInhibited": false,
+            "doubleShadow": false,
+            "exposure": 1,
+            "tonemap": "none",
+            "framebufferEncode": "sRGB encode once"
+          },
+          "transition": {
+            "clockName": "golden",
+            "nightFactor": 0,
+            "sunDirENU": [
+              0.9752236716571246,
+              -0.17195824553872416,
+              0.13917310096006544
+            ],
+            "sunIntensity": 0.33168000000000003,
+            "optionalDaySurfaceOpacity": 0.15625,
+            "optionalDaySurfacesVisible": true,
+            "nativeWindowsVisibility": 0.15625,
+            "nativeWindowColorLinear": [
+              0.6938717612919899,
+              0.4620769996544071,
+              0.23074004852434915
+            ],
+            "nightDayAlbedoInhibited": false,
+            "doubleShadow": false,
+            "exposure": 1,
+            "tonemap": "none",
+            "framebufferEncode": "sRGB encode once"
+          },
+          "night": {
+            "clockName": "dusk",
+            "nightFactor": 1,
+            "sunDirENU": [
+              0,
+              0.9659258262890683,
+              -0.25881904510252074
+            ],
+            "sunIntensity": 0.09000000000000001,
+            "optionalDaySurfaceOpacity": 0,
+            "optionalDaySurfacesVisible": false,
+            "nativeWindowsVisibility": 1,
+            "nativeWindowColorLinear": [
+              1,
+              0.665387298282272,
+              0.31854677812509186
+            ],
+            "nightDayAlbedoInhibited": true,
+            "doubleShadow": false,
+            "exposure": 1,
+            "tonemap": "none",
+            "framebufferEncode": "sRGB encode once"
+          }
+        }
+      },
+      "nightFrameDaySurfacesHidden": true,
+      "noPageErrors": true
+    },
+    "keyDiagnostics": {
+      "gutter": {
+        "ok": true,
+        "samples": 1760,
+        "mismatches": 0,
+        "maxDelta": 0,
+        "tolerance": 4,
+        "note": "GPU textureLod samples at every island edge midpoint across all retained mip levels; expected equals the island border texel replicated into the gutter"
+      },
+      "slope": {
+        "sunSouth": {
+          "leftPixels": 37997,
+          "rightPixels": 26147,
+          "leftMeanLstar": 61.916,
+          "rightMeanLstar": 57.643,
+          "glError": 0,
+          "lightAz": 180
+        },
+        "sunWest": {
+          "leftPixels": 37997,
+          "rightPixels": 26147,
+          "leftMeanLstar": 57.849,
+          "rightMeanLstar": 61.699,
+          "glError": 0,
+          "lightAz": 270
+        }
+      },
+      "renderedAlbedoRoofNeutral": {
+        "pixels": 25906,
+        "meanRgb": [
+          229,
+          229,
+          229
+        ],
+        "meanLab": [
+          91.03,
+          0,
+          0
+        ],
+        "minLstar": 72.21,
+        "maxLstar": 95.49,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 24
+      },
+      "renderedAlbedoWallTan": {
+        "pixels": 53954,
+        "meanRgb": [
+          147,
+          132,
+          113
+        ],
+        "meanLab": [
+          55.48,
+          2.71,
+          12.64
+        ],
+        "minLstar": 12.97,
+        "maxLstar": 87.76,
+        "absAstarMax": 9.71,
+        "absBstarMax": 27.62,
+        "distinctRoundedLevels": 76
+      },
+      "litRoofClusters": {
+        "count": 3,
+        "pixels": 25906,
+        "largest": [
+          {
+            "pixels": 14264,
+            "meanRgb": [
+              171,
+              183,
+              201
+            ],
+            "meanLab": [
+              74.02,
+              -0.46,
+              -10.5
+            ]
+          },
+          {
+            "pixels": 9850,
+            "meanRgb": [
+              162,
+              175,
+              192
+            ],
+            "meanLab": [
+              70.97,
+              -0.99,
+              -10.19
+            ]
+          },
+          {
+            "pixels": 1792,
+            "meanRgb": [
+              137,
+              147,
+              162
+            ],
+            "meanLab": [
+              60.6,
+              -0.39,
+              -9.11
+            ]
+          }
+        ]
+      },
+      "materialPixelsSeamBearingA": {
+        "wall": 53954,
+        "slab-edge": 0,
+        "interior-shadow": 0,
+        "roof-cap": 24341,
+        "parapet": 991,
+        "roof-prop": 574
+      },
+      "materialPixelsRecessBearingA": {
+        "wall": 68196,
+        "slab-edge": 1704,
+        "interior-shadow": 19878,
+        "roof-cap": 25095,
+        "parapet": 0,
+        "roof-prop": 0
+      },
+      "lightStates": {
+        "noon": {
+          "clockName": "day",
+          "nightFactor": 0,
+          "sunDirENU": [
+            6.123233995736767e-17,
+            -0.5000000000000001,
+            0.8660254037844386
+          ],
+          "sunIntensity": 0.2,
+          "optionalDaySurfaceOpacity": 1,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "nativeWindowColorLinear": [
+            0.10461648409110419,
+            0.09305896284668745,
+            0.07421356838014963
+          ],
+          "nightDayAlbedoInhibited": false,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        },
+        "low": {
+          "clockName": "golden",
+          "nightFactor": 0,
+          "sunDirENU": [
+            0.8937007903129088,
+            -0.3252804860140796,
+            0.3090169943749474
+          ],
+          "sunIntensity": 0.2555555555555556,
+          "optionalDaySurfaceOpacity": 0.95703125,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0,
+          "nativeWindowColorLinear": [
+            0.10461648409110419,
+            0.09305896284668745,
+            0.07421356838014963
+          ],
+          "nightDayAlbedoInhibited": false,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        },
+        "transition": {
+          "clockName": "golden",
+          "nightFactor": 0,
+          "sunDirENU": [
+            0.9752236716571246,
+            -0.17195824553872416,
+            0.13917310096006544
+          ],
+          "sunIntensity": 0.33168000000000003,
+          "optionalDaySurfaceOpacity": 0.15625,
+          "optionalDaySurfacesVisible": true,
+          "nativeWindowsVisibility": 0.15625,
+          "nativeWindowColorLinear": [
+            0.6938717612919899,
+            0.4620769996544071,
+            0.23074004852434915
+          ],
+          "nightDayAlbedoInhibited": false,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        },
+        "night": {
+          "clockName": "dusk",
+          "nightFactor": 1,
+          "sunDirENU": [
+            0,
+            0.9659258262890683,
+            -0.25881904510252074
+          ],
+          "sunIntensity": 0.09000000000000001,
+          "optionalDaySurfaceOpacity": 0,
+          "optionalDaySurfacesVisible": false,
+          "nativeWindowsVisibility": 1,
+          "nativeWindowColorLinear": [
+            1,
+            0.665387298282272,
+            0.31854677812509186
+          ],
+          "nightDayAlbedoInhibited": true,
+          "doubleShadow": false,
+          "exposure": 1,
+          "tonemap": "none",
+          "framebufferEncode": "sRGB encode once"
+        }
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "world test suite (P05+P06a+P06b deterministic checks)",
+      "command": "node scripts/test-atlas-world.mjs",
+      "exit": 0,
+      "result": "764 checks, 764 passed, 0 failed",
+      "log": "logs/test-atlas-world.log",
+      "artifact": "front/src/designs/atlas/lib/world/materials.ts + scripts/test-atlas-world-materials.mjs"
+    },
+    {
+      "name": "P04 natural suites",
+      "command": "for t in test-atlas-focus-motion test-atlas-focus-view test-atlas-arrival test-atlas-discovery-state test-atlas-discovery-view test-atlas-focus test-atlas-journey test-atlas-workspace-state; do node scripts/$t.mjs; done",
+      "exit": 0,
+      "result": "8/8 suites pass",
+      "log": "logs/suites-p04.log"
+    },
+    {
+      "name": "front build",
+      "command": "npm --prefix front run build",
+      "exit": 0,
+      "result": "Astro/Cloudflare build Complete",
+      "log": "logs/front-build.log"
+    },
+    {
+      "name": "P06b material + light diagnostic renders",
+      "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06b/scripts/render-materials.mjs",
+      "exit": 0,
+      "result": "15 frames, GL errors 0, failures []",
+      "log": "logs/render.log",
+      "artifact": "renders/render.json"
+    },
+    {
+      "name": "default route isolation (SSR + browser)",
+      "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06b/scripts/check-default-route.mjs",
+      "exit": 0,
+      "result": "SSR 4/4 byte-identical; browser 205 requests, 0 forbidden world/P06b, 0 error responses, 0 page errors, pass true",
+      "log": "logs/default-route-check.log",
+      "artifact": "checks/default-route-check.json"
+    },
+    {
+      "name": "default SSR byte-identical standalone",
+      "command": "curl 4 default routes against P03 baseline hashes",
+      "exit": 0,
+      "result": "4/4 IDENTICAL",
+      "log": "logs/default-ssr-check.log"
+    },
+    {
+      "name": "whitespace",
+      "command": "git diff --check",
+      "exit": 0,
+      "result": "clean",
+      "log": "logs/git-diff-check.log"
+    }
+  ],
+  "defaultRoute": {
+    "pass": true,
+    "ssrAllIdentical": true,
+    "ssr": [
+      {
+        "route": "/explore",
+        "status": 200,
+        "sha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+        "bytes": 128792,
+        "p03BaselineSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum",
+        "status": 200,
+        "sha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+        "bytes": 681357,
+        "p03BaselineSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum&hood=aldea%20zama",
+        "status": 200,
+        "sha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+        "bytes": 291544,
+        "p03BaselineSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+        "status": 200,
+        "sha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+        "bytes": 295197,
+        "p03BaselineSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+        "identical": true
+      }
+    ],
+    "browser": {
+      "version": "145.0.7632.6",
+      "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+      "requestCount": 205,
+      "forbiddenWorldRequests": [],
+      "errorResponses": [],
+      "consoleErrors": [],
+      "observed": {
+        "hasWorkspace": true,
+        "railVisible": true,
+        "contextVisible": true,
+        "h1": "Tulum",
+        "hasWorldPreview": false
+      },
+      "ok": true
+    },
+    "artifact": "checks/default-route-check.json"
+  },
+  "limits": {
+    "seaTransferOverage": {
+      "desktopTransferBytes": 3659272,
+      "desktopCeilingBytes": 1048576,
+      "mobileTransferBytes": 946042,
+      "mobileCeilingBytes": 524288,
+      "desktopDecodedBytes": 5592405,
+      "mobileDecodedBytes": 1398101,
+      "status": "MEASURED_OVERAGE_REPORTED",
+      "note": "Lossless RGBA8 sea exceeds proposed first-visible transfer ceilings; decoded fits resident caps. All-five-at-once also exceeds first-visible ceilings; ledger says DO NOT load all five at once."
+    },
+    "skyDetail": "Derived from raw top cloud band 1024x256; desktop 2048x512 is 2x upscale (honest detail limit); raw middle black gap rejected; no interior low-row run; U seam 0.",
+    "canopyResidualHighlights": "PASS_WITH_MEASURED_HIGHLIGHTS; bgLeakShareInsideOpaque 0; alpha coverage preserved; edgeLocalOpaqueDeltaP90 43.48 from bright yellow-green leaf highlights near silhouettes (edge P99 212 vs opaque P99 171), reported honestly as residual limitation not checkerboard halo.",
+    "unverified": [
+      "Phone budgets (<=512 KiB first visible / <=24 MiB resident) not measured on real phone/desktop hardware; only conservative decoded/transfer estimates in kit manifest \u2014 UNVERIFIED",
+      "GPU resident texture bytes measured as decoded RGBA8 image estimate, not driver VRAM \u2014 conservative estimate / UNVERIFIED driver VRAM",
+      "SwiftShader software WebGL2 pixels are diagnostic capture evidence only, not hardware performance or beauty sign-off",
+      "P06c sea/sky integration, P06d vegetation, P06e LOD/failure and P07 Three.js decision remain out of scope / not started"
+    ]
+  },
+  "artifactHashes": {
+    "docs/evidence/atlas-world-focus/P06b/kit/kit-manifest.json": {
+      "sha256": "af5a1e010a3bd29b1d0ee8be4aaa651e8421d0f09de588e753840422e857a8f6",
+      "bytes": 77478
+    },
+    "docs/evidence/atlas-world-focus/P06b/kit/checks.json": {
+      "sha256": "79c3745b1d00a8615ae571850451c19490528bfa8e45136090c2033df1b62708",
+      "bytes": 38560
+    },
+    "docs/evidence/atlas-world-focus/P06b/kit/cost-ledger.json": {
+      "sha256": "ec5785c30a411c37b882c35d4493847cba9d38b880c66044af1bab9913ea7517",
+      "bytes": 1023
+    },
+    "docs/evidence/atlas-world-focus/P06b/kit/contact-sheet.jpg": {
+      "sha256": "92e067163f7b0ce3834ee7950cbcf61f59b04d0a794390f7b85d847cbdab37b0",
+      "bytes": 290317
+    },
+    "docs/evidence/atlas-world-focus/P06b/renders/render.json": {
+      "sha256": "f6b68b8b13eed92eec6b56d37d7862a01d0cb9a3dbd06edaa2eec59c9440ca2a",
+      "bytes": 36327
+    },
+    "docs/evidence/atlas-world-focus/P06b/renders/contact-sheet.jpg": {
+      "sha256": "89d1455624e0a4617d3a7b7ac272acb368fd97444b4d7d44b713699fc402164f",
+      "bytes": 321138
+    },
+    "docs/evidence/atlas-world-focus/P06b/checks/default-route-check.json": {
+      "sha256": "6a76cd4a0a27ce6ccbf0306b208b726e6fcc57b500c839f6bf756f991a26959d",
+      "bytes": 13991
+    },
+    "docs/evidence/atlas-world-focus/P06b/README.md": {
+      "sha256": "6d37d0b08b86468aed9b226d02585b0dbdd2b042e5d1413c87907c8791641649",
+      "bytes": 3288
+    },
+    "docs/evidence/atlas-world-focus/P06b/report.md": {
+      "sha256": "3d05b28da567e669b0c1be789fcfe630011a7daf0a3fd547e1baed9a75f7e46c",
+      "bytes": 23559
+    },
+    "docs/evidence/atlas-world-focus/P06b/scripts/render-materials.mjs": {
+      "sha256": "ffded0332eeba96fcd2de857365298bf8b30666a10f4522095c11153aad98f23",
+      "bytes": 20820
+    },
+    "docs/evidence/atlas-world-focus/P06b/scripts/render-page.js": {
+      "sha256": "2c0753e1c738315e0e7b5b1e8ee04caa599b441b4cdcf2a84bea5e2eb6ec0974",
+      "bytes": 43131
+    },
+    "docs/evidence/atlas-world-focus/P06b/scripts/check-default-route.mjs": {
+      "sha256": "9dcc390d9a41e5ced312e0fd5a142469b57af0588925e57ffa1b47dbe4609de3",
+      "bytes": 5599
+    },
+    "front/scripts/atlas-materials/build_world_kit.py": {
+      "sha256": "9d466425c6550de5070af7ffe5935803d8c6e9c076bc6da7e991f742a605d272",
+      "bytes": 100614
+    },
+    "front/src/designs/atlas/lib/world/materials.ts": {
+      "sha256": "2d7acf9f1fc1695f3e85c32cea024daf825d34d4373945d2cf376109c5fbffcd",
+      "bytes": 22646
+    },
+    "front/src/designs/atlas/lib/world/kit-manifest.ts": {
+      "sha256": "e846dfb4b3d3b9ec8932b0d4a3e46ce1a32c6a180393b7f22366066d172a4eea",
+      "bytes": 31368
+    },
+    "scripts/test-atlas-world-materials.mjs": {
+      "sha256": "bb0d34ed2cce7232aacbecdbce2a11512d50fe4614025f8eb70e67d7ee74f804",
+      "bytes": 34263
+    }
+  },
+  "evidenceFiles": {
+    "readme": "README.md",
+    "report": "report.md",
+    "run": "run.json",
+    "kit": "kit/",
+    "renders": "renders/",
+    "checks": "checks/",
+    "logs": "logs/",
+    "scripts": [
+      "scripts/render-materials.mjs",
+      "scripts/render-page.js",
+      "scripts/check-default-route.mjs"
+    ]
+  }
+}
