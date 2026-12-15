@@ -602,6 +602,10 @@ await validateSkySeaSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 
 const { validateNativeSuite } = await import("./test-atlas-world-native.mjs");
 await validateNativeSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
+// P06e LOD, residency, caps and failure handling (pure CPU; projection/hysteresis/ledger/failure).
+const { validateResidencySuite } = await import("./test-atlas-world-residency.mjs");
+await validateResidencySuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
 	fixture: existsSync(fixturePath) ? "checked" : "UNVERIFIED",

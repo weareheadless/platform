@@ -1,0 +1,150 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "phone-day-reverse",
+  "cell": "phone-day",
+  "kind": "reverse",
+  "clock": "day",
+  "note": "Reverse dashboard-visible camera easeTo from zoom 17 back to zoom 15 at the seam block.",
+  "dashboardVisible": true,
+  "frameCount": 13,
+  "frames": [
+    {
+      "file": "clips/phone-day-reverse/frame-000.jpg",
+      "timestamp": 1797362992.373025,
+      "sha256": "69660ae89279bd505ce1b98abcc97fbfbfcf90713a118057186423d070cdcb5a",
+      "bytes": 32652
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-001.jpg",
+      "timestamp": 1797362992.552374,
+      "sha256": "4a30424ba3290222a22df36dcb71b62dc159074dcce8af95499f11b782f381b5",
+      "bytes": 32618
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-002.jpg",
+      "timestamp": 1797362992.784762,
+      "sha256": "4dd91a76723f4011cd41a396fad60d3f0aa4b7dbbce5fbb4b7149cb40add8297",
+      "bytes": 32607
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-003.jpg",
+      "timestamp": 1797362992.991493,
+      "sha256": "cf35e40ec032f2f9c5a65406fb644bedfe7d015fc8931c32b7fb326016ed0f78",
+      "bytes": 34159
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-004.jpg",
+      "timestamp": 1797362993.227586,
+      "sha256": "ceda0c07c32034f34280bb9bc2aa84c5016d6398fc95b2053abaf61c36072663",
+      "bytes": 35688
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-005.jpg",
+      "timestamp": 1797362993.53838,
+      "sha256": "8f32d9f483a8df56ce239d69f752706d6340ddc7f4e4956ea9b1a00a28c695a2",
+      "bytes": 38376
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-006.jpg",
+      "timestamp": 1797362993.912015,
+      "sha256": "ae0751e0f788f86ecaedf08da0dc05d4ffdc6b27e0bf06bb21e45cae4fb89140",
+      "bytes": 40855
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-007.jpg",
+      "timestamp": 1797362994.313348,
+      "sha256": "5664537d08b4af7b6671679068d9e19cd1db65d3d2b7e19bbda23c2300927891",
+      "bytes": 44143
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-008.jpg",
+      "timestamp": 1797362994.76766,
+      "sha256": "f292ba5c0a0ff6ee3660bfb67c9a5f35e3afc11bd5642dcfdf32785d866f22f4",
+      "bytes": 44291
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-009.jpg",
+      "timestamp": 1797362995.204909,
+      "sha256": "2de2bf4d7fb50adf17ecf8a30643f59c144512f3ab9ab0cb5baa02479eb33536",
+      "bytes": 44213
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-010.jpg",
+      "timestamp": 1797362995.611482,
+      "sha256": "af0203aa12136abd100a53ee43462a60bb656d93cc4bd3e1c2fe1515bd06e96d",
+      "bytes": 44242
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-011.jpg",
+      "timestamp": 1797362995.999091,
+      "sha256": "087acc44ebea7a0bde2b0a4635af4b63718b98141540530f0dfbff98919dfa3d",
+      "bytes": 44229
+    },
+    {
+      "file": "clips/phone-day-reverse/frame-012.jpg",
+      "timestamp": 1797362996.430556,
+      "sha256": "e04f1db8324bb222ccd6b7b891dfb31dd161c6512fd1dd344e0bd5214af1dbb7",
+      "bytes": 44211
+    }
+  ],
+  "stationaryCamera": false,
+  "trace": {
+    "start": {
+      "center": [
+        -87.461987,
+        20.19377
+      ],
+      "bearing": 20,
+      "zoom": 17,
+      "pitch": 42,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 82,
+        "requests": 74,
+        "time": 6.25,
+        "fps": 30
+      },
+      "seaFrames": 89,
+      "foliageTime": 6.15,
+      "archTier": "relief",
+      "archExtent": 52.93
+    },
+    "end": {
+      "center": [
+        -87.46198700000002,
+        20.193770000000015
+      ],
+      "bearing": 20,
+      "zoom": 15,
+      "pitch": 30,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 92,
+        "requests": 77,
+        "time": 7.25,
+        "fps": 30
+      },
+      "seaFrames": 100,
+      "foliageTime": 7.25,
+      "archTier": "material",
+      "archExtent": 12.406
+    },
+    "cameraMoved": true,
+    "moved": 8,
+    "renders": 12,
+    "driverAdvance": 1,
+    "seaFramesAdvance": 11,
+    "foliageTimeAdvance": 1.1
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": true,
+    "cameraStayed": false,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

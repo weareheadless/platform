@@ -1,0 +1,174 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "phone-day-approach",
+  "cell": "phone-day",
+  "kind": "approach",
+  "clock": "day",
+  "note": "Live dashboard-visible camera easeTo from zoom 15 to committed maxZoom 17 at the seam block; foliage wind + sea/sky ambient motion continue.",
+  "dashboardVisible": true,
+  "frameCount": 17,
+  "frames": [
+    {
+      "file": "clips/phone-day-approach/frame-000.jpg",
+      "timestamp": 1797362987.093081,
+      "sha256": "ec5a63d0e3f5e10e8153ed2721982ef28c005c1c710e4ed523a102ab75eab15f",
+      "bytes": 44242
+    },
+    {
+      "file": "clips/phone-day-approach/frame-001.jpg",
+      "timestamp": 1797362987.15874,
+      "sha256": "8fac5d6a27d926becb636f50f36bf5546a4ef4c4f26e12172f5518c8713af0ba",
+      "bytes": 44432
+    },
+    {
+      "file": "clips/phone-day-approach/frame-002.jpg",
+      "timestamp": 1797362987.507057,
+      "sha256": "4680ec30156f8d4bbc080c66aaecad9edce7ccdb3e196b36591b0025200593b3",
+      "bytes": 44496
+    },
+    {
+      "file": "clips/phone-day-approach/frame-003.jpg",
+      "timestamp": 1797362987.890562,
+      "sha256": "11af4efc129e95760ba8c36d86c8206366973ecad06b73129d453420f68431a6",
+      "bytes": 44513
+    },
+    {
+      "file": "clips/phone-day-approach/frame-004.jpg",
+      "timestamp": 1797362988.331176,
+      "sha256": "b913d6d55ca2439f05e2edc9f24545a4e7b1aa4dc20a2cb05b2a5a9dd7923dec",
+      "bytes": 43975
+    },
+    {
+      "file": "clips/phone-day-approach/frame-005.jpg",
+      "timestamp": 1797362988.642219,
+      "sha256": "93a4b7c94fd172ab28caf1aae90709f962cadb50268129e9ae2b81ab11833fd9",
+      "bytes": 40915
+    },
+    {
+      "file": "clips/phone-day-approach/frame-006.jpg",
+      "timestamp": 1797362988.917786,
+      "sha256": "3cf323bf5232c9e6be874cbd4659c8d9e927f3de60962db85fbd951a7e6841e8",
+      "bytes": 34190
+    },
+    {
+      "file": "clips/phone-day-approach/frame-007.jpg",
+      "timestamp": 1797362989.178017,
+      "sha256": "4e6397649ebf7f07d0fba13a39d19367bd53c794f9c1f397000460e67c3cd3cb",
+      "bytes": 32987
+    },
+    {
+      "file": "clips/phone-day-approach/frame-008.jpg",
+      "timestamp": 1797362989.421333,
+      "sha256": "8f5878a26564e9aca65cda755191202c72046ff4a54f972916b2984d35525d55",
+      "bytes": 32133
+    },
+    {
+      "file": "clips/phone-day-approach/frame-009.jpg",
+      "timestamp": 1797362989.639412,
+      "sha256": "a5ea6e97e5dd845d42072fea444118dc2c9121996bda0e8facc957c0cb1b4d3d",
+      "bytes": 31854
+    },
+    {
+      "file": "clips/phone-day-approach/frame-010.jpg",
+      "timestamp": 1797362989.85838,
+      "sha256": "3348132ff872d1712d5f038928ffdb1c805669962db6dce21fb1387a2a79d32b",
+      "bytes": 31853
+    },
+    {
+      "file": "clips/phone-day-approach/frame-011.jpg",
+      "timestamp": 1797362990.159845,
+      "sha256": "312e2d01f073880aa8f1cde3c7eff245ba00bb714a80a86daf691688dea63193",
+      "bytes": 32595
+    },
+    {
+      "file": "clips/phone-day-approach/frame-012.jpg",
+      "timestamp": 1797362990.393171,
+      "sha256": "0df5140a1abb8dfcdb2c6fa27d3fef25ed687d067d674960ae80b9905059a2bb",
+      "bytes": 32608
+    },
+    {
+      "file": "clips/phone-day-approach/frame-013.jpg",
+      "timestamp": 1797362990.749576,
+      "sha256": "2cb9f636b6bc6d1fe9dd190f024c64bc4307faa63ef567a4372cd6962ba1cb44",
+      "bytes": 32611
+    },
+    {
+      "file": "clips/phone-day-approach/frame-014.jpg",
+      "timestamp": 1797362990.993843,
+      "sha256": "8cd2ceb84c1bf0ca52ce8f445c65c2373980cb49ab721d3f0f6491a22a776d5c",
+      "bytes": 32625
+    },
+    {
+      "file": "clips/phone-day-approach/frame-015.jpg",
+      "timestamp": 1797362991.220519,
+      "sha256": "546e3c79ab5414be6715fafecb84c6f57a170206c969d8442c0fab634e1e84ea",
+      "bytes": 32628
+    },
+    {
+      "file": "clips/phone-day-approach/frame-016.jpg",
+      "timestamp": 1797362991.420704,
+      "sha256": "82a00fa024e44e364cecdb68984ccd61a3ea6b91e0895064c20e8ea48715d5f3",
+      "bytes": 32661
+    }
+  ],
+  "stationaryCamera": false,
+  "trace": {
+    "start": {
+      "center": [
+        -87.461987,
+        20.19377
+      ],
+      "bearing": 20,
+      "zoom": 15,
+      "pitch": 30,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 62,
+        "requests": 62,
+        "time": 4.25,
+        "fps": 30
+      },
+      "seaFrames": 70,
+      "foliageTime": 4.25,
+      "archTier": "material",
+      "archExtent": 12.406
+    },
+    "end": {
+      "center": [
+        -87.46198700000002,
+        20.193770000000015
+      ],
+      "bearing": 20,
+      "zoom": 17,
+      "pitch": 42,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 76,
+        "requests": 68,
+        "time": 5.65,
+        "fps": 30
+      },
+      "seaFrames": 84,
+      "foliageTime": 5.65,
+      "archTier": "relief",
+      "archExtent": 52.93
+    },
+    "cameraMoved": true,
+    "moved": 8,
+    "renders": 15,
+    "driverAdvance": 1.4,
+    "seaFramesAdvance": 14,
+    "foliageTimeAdvance": 1.4
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": true,
+    "cameraStayed": false,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

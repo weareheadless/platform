@@ -1,0 +1,168 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "phone-night-sea",
+  "cell": "phone-night",
+  "kind": "sea",
+  "clock": "night",
+  "note": "Stationary clean-map CDP screencast at the sea/sky diagnostic pose; sea wave frames advance.",
+  "dashboardVisible": false,
+  "frameCount": 16,
+  "frames": [
+    {
+      "file": "clips/phone-night-sea/frame-000.jpg",
+      "timestamp": 1797363161.296271,
+      "sha256": "74d29cf2a84d4ae6bfbcca1158636640a467286be92b8923d1cc460d97d90b09",
+      "bytes": 3790
+    },
+    {
+      "file": "clips/phone-night-sea/frame-001.jpg",
+      "timestamp": 1797363161.321136,
+      "sha256": "0364bc1c6df29c38e0d8f907208dd05b9971e7bc4bb40a195bb01e683094b3c6",
+      "bytes": 3790
+    },
+    {
+      "file": "clips/phone-night-sea/frame-002.jpg",
+      "timestamp": 1797363161.527407,
+      "sha256": "7bfdfbc9ce8471d948d2afea773fdb73d626dff20ab539553ee89ca7056d4907",
+      "bytes": 3789
+    },
+    {
+      "file": "clips/phone-night-sea/frame-003.jpg",
+      "timestamp": 1797363161.697065,
+      "sha256": "2cff5897155e8393515e41573ef6befb9aea0594525055dd4bfcb4e65e062a5f",
+      "bytes": 3789
+    },
+    {
+      "file": "clips/phone-night-sea/frame-004.jpg",
+      "timestamp": 1797363161.845382,
+      "sha256": "a88046d82826ac63b0fb8984bc4483c1cdf143e4ab14950a2d3e0c3586ff1e9f",
+      "bytes": 3790
+    },
+    {
+      "file": "clips/phone-night-sea/frame-005.jpg",
+      "timestamp": 1797363162.001325,
+      "sha256": "2d387e6081857950e3a1652b30bdfdd6c4eeab0682db7b3cd7b714215ab1fbf9",
+      "bytes": 3791
+    },
+    {
+      "file": "clips/phone-night-sea/frame-006.jpg",
+      "timestamp": 1797363162.156205,
+      "sha256": "9c22b016e4380e22f7374acb749ef91313fe4ffef39987537fad2dda65f8ba86",
+      "bytes": 3791
+    },
+    {
+      "file": "clips/phone-night-sea/frame-007.jpg",
+      "timestamp": 1797363162.320195,
+      "sha256": "1f9941c5c6651c7eb6aaa550b6cb081ca9d7bec0379d6a0b77fd565333ccabb7",
+      "bytes": 3791
+    },
+    {
+      "file": "clips/phone-night-sea/frame-008.jpg",
+      "timestamp": 1797363162.509534,
+      "sha256": "02e1ce46b31afc386de419367fb40820c1c1e399594f0ff2feb6be28f6f66c0f",
+      "bytes": 3791
+    },
+    {
+      "file": "clips/phone-night-sea/frame-009.jpg",
+      "timestamp": 1797363162.665376,
+      "sha256": "aa0c5cae0ab551427b68ad238c641f4e2aa8f69a7814956344607b6dc8c2b06a",
+      "bytes": 3790
+    },
+    {
+      "file": "clips/phone-night-sea/frame-010.jpg",
+      "timestamp": 1797363162.832761,
+      "sha256": "d51fa544774a930e4856ca195a21e839591b772242e48282d2b300439158bf27",
+      "bytes": 3789
+    },
+    {
+      "file": "clips/phone-night-sea/frame-011.jpg",
+      "timestamp": 1797363163.025789,
+      "sha256": "1fa230dee6abd5d796452e2443c3718652202d1e7ede99dbdf73e9441a7d38b4",
+      "bytes": 3790
+    },
+    {
+      "file": "clips/phone-night-sea/frame-012.jpg",
+      "timestamp": 1797363163.183448,
+      "sha256": "6cb9fdcbcb1eccf9212fa989502dad7de1194a4986bd57f057137b8e8ffa2faa",
+      "bytes": 3789
+    },
+    {
+      "file": "clips/phone-night-sea/frame-013.jpg",
+      "timestamp": 1797363163.384456,
+      "sha256": "b7c6112b19388161928f4ce2cb5c0f39d7ef8c326c51b2249e1b5720577774dd",
+      "bytes": 3790
+    },
+    {
+      "file": "clips/phone-night-sea/frame-014.jpg",
+      "timestamp": 1797363163.541791,
+      "sha256": "8198dc37d6fad5b9220c48eb7d990431a1078987e612208f7d0a2331cd4a951a",
+      "bytes": 3789
+    },
+    {
+      "file": "clips/phone-night-sea/frame-015.jpg",
+      "timestamp": 1797363163.7111,
+      "sha256": "d521cd49ced7c0e3465440f076e4cb65f33176e7fce40b57df4436b76fbd03e4",
+      "bytes": 3789
+    }
+  ],
+  "stationaryCamera": true,
+  "trace": {
+    "start": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "bearing": 174.99999999999997,
+      "zoom": 16.2,
+      "pitch": 82,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 114,
+        "requests": 99,
+        "time": 9.58,
+        "fps": 30
+      },
+      "seaFrames": 109,
+      "foliageTime": 9.583,
+      "archTier": "relief",
+      "archExtent": 701.345
+    },
+    "end": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "bearing": 174.99999999999997,
+      "zoom": 16.2,
+      "pitch": 82,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 127,
+        "requests": 112,
+        "time": 10.88,
+        "fps": 30
+      },
+      "seaFrames": 122,
+      "foliageTime": 10.883,
+      "archTier": "relief",
+      "archExtent": 701.345
+    },
+    "cameraMoved": false,
+    "moved": 0,
+    "renders": 14,
+    "driverAdvance": 1.3,
+    "seaFramesAdvance": 13,
+    "foliageTimeAdvance": 1.3
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": false,
+    "cameraStayed": true,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

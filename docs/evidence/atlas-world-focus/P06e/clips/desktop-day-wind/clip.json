@@ -1,0 +1,102 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "desktop-day-wind",
+  "cell": "desktop-day",
+  "kind": "wind",
+  "clock": "day",
+  "note": "Stationary clean-map CDP screencast at home; canopy cutout wind and sea/sky ambient clock advance.",
+  "dashboardVisible": false,
+  "frameCount": 5,
+  "frames": [
+    {
+      "file": "clips/desktop-day-wind/frame-000.jpg",
+      "timestamp": 1797362936.365244,
+      "sha256": "1726c06b0877dc4fc985221032168bd1590336f0e228905aceb016e414146577",
+      "bytes": 131744
+    },
+    {
+      "file": "clips/desktop-day-wind/frame-001.jpg",
+      "timestamp": 1797362937.278998,
+      "sha256": "916d8c93b3f15263f1d9477688b366c063d8371f6e73dbe76c12d940b444dde0",
+      "bytes": 131761
+    },
+    {
+      "file": "clips/desktop-day-wind/frame-002.jpg",
+      "timestamp": 1797362938.136667,
+      "sha256": "d3da645a8f9b30dbe3ab1b423cb97cd43f9f028094775a3dd0b4d9b9d5a567cb",
+      "bytes": 131830
+    },
+    {
+      "file": "clips/desktop-day-wind/frame-003.jpg",
+      "timestamp": 1797362939.151009,
+      "sha256": "c14c01e59bb6a35f4fd7df236d0ff5fa5292c16b298b9cdd7890897ce1426af8",
+      "bytes": 131782
+    },
+    {
+      "file": "clips/desktop-day-wind/frame-004.jpg",
+      "timestamp": 1797362940.101125,
+      "sha256": "eded667f7014f4b367ba8634f9057c2c8dd111b99c774ec600da987edae4fcc2",
+      "bytes": 131832
+    }
+  ],
+  "stationaryCamera": true,
+  "trace": {
+    "start": {
+      "center": [
+        -87.4601411,
+        20.1937468
+      ],
+      "bearing": 160.80020807083665,
+      "zoom": 16.4,
+      "pitch": 70,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 84,
+        "requests": 77,
+        "time": 7.07,
+        "fps": 30
+      },
+      "seaFrames": 78,
+      "foliageTime": 6.967,
+      "archTier": "material",
+      "archExtent": 33.225
+    },
+    "end": {
+      "center": [
+        -87.4601411,
+        20.1937468
+      ],
+      "bearing": 160.80020807083665,
+      "zoom": 16.4,
+      "pitch": 70,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 90,
+        "requests": 83,
+        "time": 7.53,
+        "fps": 30
+      },
+      "seaFrames": 83,
+      "foliageTime": 7.533,
+      "archTier": "material",
+      "archExtent": 33.225
+    },
+    "cameraMoved": false,
+    "moved": 0,
+    "renders": 4,
+    "driverAdvance": 0.46,
+    "seaFramesAdvance": 5,
+    "foliageTimeAdvance": 0.566
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": false,
+    "cameraStayed": true,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

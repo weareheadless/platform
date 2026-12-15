@@ -2274,6 +2274,26 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const worldOwnershipPrev = new Map<string, any>();
 	let worldMaskedLayers: string[] = [];
 	const WORLD_MASK_LAYERS = ["buildings-wall", "buildings-bevel", "buildings", "buildings-flat", "atlas-mat-walls", "atlas-mat-roofs"];
+	const worldFallbackEvents: { layer: string; reason: string; atMs: number }[] = [];
+	let worldOriginalOrder: string[] | null = null;
+	let worldContextLossCount = 0;
+	let worldContextRestoreCount = 0;
+	let worldContextCanvas: any = null;
+	const worldOrderNow = (): string[] => {
+		try {
+			const st: any = (map as any).style;
+			const order = st?._order ?? st?.order;
+			if (Array.isArray(order)) return [...order];
+		} catch {}
+		try { return (map.getStyle?.().layers ?? []).map((l: any) => l.id); } catch { return []; }
+	};
+	const worldSelectionNow = (): string | null => {
+		try {
+			const root: any = document.querySelector("[data-workspace]");
+			const snap = root?.__atlasWorkspaceApi?.state?.();
+			return snap?.home ?? snap?.selected ?? payload?.explorer?.devSlug ?? null;
+		} catch { return null; }
+	};
 	const worldLightPayload = (celestial: any) => ({
 		azimuthDeg: celestial?.source === "ambient" ? 0 : celestial?.azimuth,
 		elevationDeg: celestial?.source === "ambient" ? 72 : celestial?.elevation,
@@ -2777,23 +2797,45 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			const filter = own?.reliable && own.keys?.length && worldModule?.nativeOwnershipFilter ? worldModule.nativeOwnershipFilter(own.keys) : null;
 			if (!filter) return; // unreliable/empty key list: leave the native features and record the gap
 			for (const id of WORLD_MASK_LAYERS) {
-				if (!map.getLayer(id)) continue;
-				if (!worldOwnershipPrev.has(id)) worldOwnershipPrev.set(id, map.getFilter(id) ?? null);
+				let has = false;
+				try { has = Boolean(map.getLayer(id)); } catch { has = false; }
+				if (!has) continue;
+				if (!worldOwnershipPrev.has(id)) { try { worldOwnershipPrev.set(id, map.getFilter(id) ?? null); } catch { worldOwnershipPrev.set(id, null); } }
 				try { map.setFilter(id, filter); } catch { worldOwnershipPrev.delete(id); }
 			}
 			worldMaskedLayers = [...worldOwnershipPrev.keys()];
 			worldOwnershipMasked = true;
 		} else {
 			for (const [id, prev] of worldOwnershipPrev) {
-				if (map.getLayer(id)) {
-					try { map.setFilter(id, prev ?? null); } catch {}
-				}
+				try {
+					if (map.getLayer(id)) map.setFilter(id, prev ?? null);
+				} catch {}
 			}
 			worldOwnershipPrev.clear();
 			worldMaskedLayers = [];
 			worldOwnershipMasked = false;
 		}
 		worldDiag?.setOwnership?.(worldOwnershipMasked, worldArchLayer?.getOwnership?.().keys?.length ?? 0, worldMaskedLayers);
+		try { if ((map as any).style) map.triggerRepaint?.(); } catch {}
+	};
+	const worldRecordFallback = (layer: string, reason: string) => {
+		const entry = { layer, reason: String(reason).slice(0, 220), atMs: Math.round(performance.now()) };
+		worldFallbackEvents.push(entry);
+		if (worldFallbackEvents.length > 32) worldFallbackEvents.shift();
+		worldDiag?.recordFallback?.(layer, entry.reason);
+	};
+	const worldDetachLayer = (kind: "architecture" | "foliage", reason: string) => {
+		if (!WORLD) return;
+		const id = kind === "architecture" ? "atlas-world-architecture" : "atlas-world-foliage";
+		if (kind === "architecture") {
+			applyWorldOwnership(false);
+			worldArchLayer = null;
+		} else {
+			if (TREES_ENABLED) treesVisible = true;
+			worldFoliageLayer = null;
+		}
+		try { if (map.getLayer(id)) map.removeLayer(id); } catch {}
+		worldRecordFallback(kind, reason);
 		map.triggerRepaint?.();
 	};
 	// The map is *ready to command* when its style is parsed. That is not the same as useful
@@ -2995,6 +3037,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						const lightOpts = { day: dayKey, cinematic: MATERIALS };
 						const wantFoliage = WORLD === "foliage" || WORLD === "both";
 						const wantArchitecture = WORLD === "architecture" || WORLD === "both";
+						if (!worldOriginalOrder) worldOriginalOrder = worldOrderNow();
 						if (wantFoliage && !worldFoliageLayer && !map.getLayer("atlas-world-foliage")) {
 							try {
 								worldFoliageLayer = mod.createNativeFoliageLayer({
@@ -3005,9 +3048,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 									maxInstances: 12000,
 									time: ambient ? () => ambient.time() : undefined,
 									onReady: () => {
-										// Swap canopy ownership only after the first cutout tile is resident.
-										if (TREES_ENABLED) treesVisible = false;
-										worldDiag?.mark?.("foliage-ready", { coarseTreesDisabled: true });
+										const fadeNow = worldFoliageLayer?.getStats?.().fade ?? 1;
+										if (TREES_ENABLED && fadeNow >= 0.5) treesVisible = false;
+										worldDiag?.mark?.("foliage-ready", { coarseTreesDisabled: fadeNow >= 0.5, fade: fadeNow });
 										map.triggerRepaint();
 									},
 									onFallback: () => {
@@ -3015,7 +3058,15 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 										worldDiag?.mark?.("foliage-fallback", { coarseTreesRestored: true });
 										map.triggerRepaint();
 									},
-									onError: (message: string) => worldDiag?.mark?.("foliage-error", { message }),
+									onOwnerChange: (owner: "coarse" | "native" | "none", fade: number) => {
+										treesVisible = owner === "coarse" && TREES_ENABLED;
+										worldDiag?.mark?.("foliage-owner", { owner, fade: +Number(fade).toFixed(3), coarseTreesDisabled: !treesVisible });
+										map.triggerRepaint();
+									},
+									onError: (message: string) => {
+										worldDiag?.mark?.("foliage-error", { message });
+										worldDetachLayer("foliage", message);
+									},
 								});
 								worldFoliageLayer.setLight(worldLightPayload(worldCelestialState), lightOpts);
 								worldFoliageLayer.setPalette({ trunk: worldClockState.trees.trunk, contact: worldClockState.trees.contact });
@@ -3025,6 +3076,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 								console.warn("native foliage layer failed", error);
 								worldFoliageLayer = null;
 								treesVisible = TREES_ENABLED;
+								worldRecordFallback("foliage", String((error as any)?.message ?? error));
 							}
 						}
 						if (wantArchitecture && !worldArchLayer && !map.getLayer("atlas-world-architecture")) {
@@ -3037,7 +3089,15 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 										worldDiag?.mark?.("architecture-ready", { ownership: worldArchLayer?.getOwnership?.() });
 										map.triggerRepaint();
 									},
-									onError: (message: string) => worldDiag?.mark?.("architecture-error", { message }),
+									onError: (message: string) => {
+										worldDiag?.mark?.("architecture-error", { message });
+										worldDetachLayer("architecture", message);
+									},
+									onFallback: (message: string = "fallback") => {
+										applyWorldOwnership(false);
+										worldDiag?.mark?.("architecture-fallback", { message });
+										if (!/context lost/i.test(message) && worldArchLayer) worldRecordFallback("architecture", message);
+									},
 								});
 								worldArchLayer.setLight(worldLightPayload(worldCelestialState), lightOpts);
 								map.addLayer(worldArchLayer, "buildings-flat");
@@ -3046,6 +3106,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 								console.warn("native architecture layer failed", error);
 								worldArchLayer = null;
 								applyWorldOwnership(false);
+								worldRecordFallback("architecture", String((error as any)?.message ?? error));
 							}
 						}
 						map.triggerRepaint();
@@ -3053,6 +3114,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						console.warn("native world preview failed", error);
 						treesVisible = TREES_ENABLED;
 						applyWorldOwnership(false);
+						worldRecordFallback("world", String((error as any)?.message ?? error));
 					}
 				})();
 			}
@@ -3357,6 +3419,12 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 								keys: worldArchLayer?.getOwnership?.() ?? null,
 							},
 							coarseTreesDisabled: !treesVisible,
+							originalOrder: worldOriginalOrder ? [...worldOriginalOrder] : null,
+							layerOrder: worldOrderNow(),
+							orderRestored: worldOriginalOrder ? worldOrderNow().join("|") === worldOriginalOrder.join("|") : null,
+							selection: worldSelectionNow(),
+							fallbackEvents: worldFallbackEvents.map((e) => ({ ...e })),
+							context: { lossCount: worldContextLossCount, restoreCount: worldContextRestoreCount },
 							diagnostics: worldDiag?.snapshot?.() ?? null,
 							gaps: worldModule?.WORLD_OWNERSHIP_GAPS ?? null,
 						}),
@@ -3505,6 +3573,52 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	};
 	applyGrain();
 
+	if (WORLD && map.getCanvas) {
+		const canvas: any = map.getCanvas();
+		worldContextCanvas = canvas;
+		canvas.addEventListener("webglcontextlost", (ev: any) => {
+			try { ev.preventDefault?.(); } catch {}
+			worldContextLossCount += 1;
+			try { worldModule?.invalidateSharedWorldResidency?.(); } catch {}
+			try { worldArchLayer?.noteContextLost?.(); } catch {}
+			try { worldFoliageLayer?.noteContextLost?.(); } catch {}
+			applyWorldOwnership(false);
+			if (TREES_ENABLED) treesVisible = true;
+			worldRecordFallback("context", "webgl context lost");
+		}, false);
+		canvas.addEventListener("webglcontextrestored", () => {
+			worldContextRestoreCount += 1;
+			const reattach = (attempt = 0) => {
+				let styleReady = false;
+				try { styleReady = Boolean((map as any).style && (map as any).style._loaded === true); } catch { styleReady = false; }
+				if (!styleReady) {
+					if (attempt < 120) setTimeout(() => reattach(attempt + 1), 100);
+					return;
+				}
+				for (const [kind, layer, id] of [
+					["foliage", worldFoliageLayer, "atlas-world-foliage"],
+					["architecture", worldArchLayer, "atlas-world-architecture"],
+				] as const) {
+					if (!layer) continue;
+					let has = false;
+					try { has = Boolean(map.getLayer(id)); } catch { has = false; }
+					if (has) {
+						try { (layer as any).handleContextRestored?.(); } catch (error) { worldRecordFallback(kind, `restore failed: ${String((error as any)?.message ?? error)}`); }
+						continue;
+					}
+					try {
+						map.addLayer(layer as any, "buildings-flat");
+						(layer as any).noteContextRestore?.();
+						worldDiag?.mark?.(`${kind}-context-restored`, { attempt });
+					} catch (error) {
+						worldRecordFallback(kind, `reattach failed: ${String((error as any)?.message ?? error)}`);
+					}
+				}
+				try { map.triggerRepaint?.(); } catch {}
+			};
+			reattach(0);
+		}, false);
+	}
 	if (map.isStyleLoaded()) ready();
 	else map.once("style.load", ready);
 

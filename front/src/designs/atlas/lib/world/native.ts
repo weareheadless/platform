@@ -16,12 +16,66 @@
  */
 import { buildWorldMesh } from "./mesh.ts";
 import { planMaterial, lightContractFor, ANISOTROPY_CAP, type LightContract } from "./materials.ts";
-import { WORLD_KIT_ENTRIES } from "./kit-manifest.ts";
+import { WORLD_KIT, WORLD_KIT_ENTRIES } from "./kit-manifest.ts";
 import { lngLatToMercator } from "../skysea.mjs";
 import { treeVariationFor, type TreeVariation } from "./foliage.ts";
 import { treesPerTile, treeFade, frustumPlanes, boxInFrustum, MAX_INSTANCES } from "../trees-layer.mjs";
 import { nativeOwnershipKeys, type KitTier, type OwnershipKey } from "./diagnostics.ts";
+import {
+	createLodController,
+	createResidencyManager,
+	createRevisionFence,
+	projectPointsExtent,
+	boundsCornersENU,
+	textureResourceSpec,
+	geometryResourceSpec,
+	foliageOwnerFor,
+	capsForTier,
+	LOD_THRESHOLDS,
+	DRAW_BUDGET,
+	type LodTier,
+	type ResourceSpec,
+	type ResidencyManager,
+	type ViewToken,
+} from "./residency.ts";
 export { nativeOwnershipFilter, createWorldDiagnostics, planWorldAssets, selectKitTier } from "./diagnostics.ts";
+export { createResidencyManager, LOD_THRESHOLDS, CAPS, DRAW_BUDGET } from "./residency.ts";
+
+// Shared immutable resource ledger per kit tier. Keys are immutable content/tier keys, so two
+// layers (or a recreated view) requesting the same key share one resource and one loader;
+// per-view revision tokens ensure an aborted/removed view never destroys a resource another
+// view still references. Context loss invalidates handles without disposing through a dead GL.
+const SHARED_RESIDENCY = new Map<string, ResidencyManager>();
+let sharedViewSeq = 0;
+export function getSharedResidency(tier: string | null | undefined): ResidencyManager {
+	const key = tier === "mobile" ? "mobile" : "desktop";
+	let mgr = SHARED_RESIDENCY.get(key);
+	if (!mgr) {
+		mgr = createResidencyManager({ caps: capsForTier(key) });
+		SHARED_RESIDENCY.set(key, mgr);
+	}
+	return mgr;
+}
+export function invalidateSharedWorldResidency(nextTier?: string | null): void {
+	if (nextTier) {
+		const key = nextTier === "mobile" ? "mobile" : "desktop";
+		SHARED_RESIDENCY.get(key)?.invalidateContext(false);
+		return;
+	}
+	// Keep each manager object alive so existing layer closures still fence/share against it;
+	// invalidateContext clears every entry (dead GL handles are never disposed through).
+	for (const mgr of SHARED_RESIDENCY.values()) mgr.invalidateContext(false);
+}
+export function resetSharedWorldResidency(): void {
+	for (const mgr of SHARED_RESIDENCY.values()) {
+		try { mgr.disposeAll(); } catch {}
+	}
+	SHARED_RESIDENCY.clear();
+}
+function nextViewId(prefix: string): string {
+	sharedViewSeq += 1;
+	return `${prefix}:${sharedViewSeq}`;
+}
 
 const DEG = Math.PI / 180;
 const Z14 = 14;
@@ -98,24 +152,36 @@ type LoadedTexture = {
 async function loadKitTexture(
 	gl: WebGL2RenderingContext,
 	files: any[],
-	opts: { wrapS?: number; wrapT?: number; fetchImpl?: (u: string, o?: any) => Promise<any> } = {},
+	opts: { wrapS?: number; wrapT?: number; fetchImpl?: (u: string, o?: any) => Promise<any>; signal?: AbortSignal; onAbort?: () => void } = {},
 ): Promise<LoadedTexture> {
 	if (!files?.length) throw new Error("kit sheet has no files");
 	const fetchImpl = opts.fetchImpl ?? ((u: string, o?: any) => fetch(u, o));
+	const signal = opts.signal;
 	const bitmaps: any[] = [];
 	const names: string[] = [];
 	let bytes = 0;
 	let decodedBytes = 0;
 	let width = 0;
 	let height = 0;
+	const checkAbort = () => {
+		if (signal?.aborted) {
+			try { opts.onAbort?.(); } catch {}
+			const err: any = new Error("aborted");
+			err.name = "AbortError";
+			throw err;
+		}
+	};
 	try {
 		// Fetch/decode every level before touching GL: MapLibre keeps rendering while these await,
 		// so any bind/upload spanning an await would write into whichever texture it bound.
 		for (let level = 0; level < files.length; level += 1) {
+			checkAbort();
 			const f = files[level];
-			const res = await fetchImpl(f.url, {});
+			const res = await fetchImpl(f.url, { signal });
+			checkAbort();
 			if (!res.ok) throw new Error(`${f.file}: HTTP ${res.status}`);
 			const blob = await res.blob();
+			checkAbort();
 			bytes += blob.size;
 			let bitmap: any;
 			if (typeof createImageBitmap === "function") {
@@ -127,6 +193,7 @@ async function loadKitTexture(
 			} else {
 				throw new Error("createImageBitmap unavailable");
 			}
+			checkAbort();
 			const w = bitmap.width || 0;
 			const h = bitmap.height || 0;
 			if (level === 0) {
@@ -137,7 +204,9 @@ async function loadKitTexture(
 			names.push(f.file);
 			bitmaps.push(bitmap);
 		}
+		checkAbort();
 	} catch (error) {
+		if (signal?.aborted) { try { opts.onAbort?.(); } catch {} }
 		for (const bitmap of bitmaps) try { bitmap?.close?.(); } catch {}
 		throw error;
 	}
@@ -153,6 +222,7 @@ async function loadKitTexture(
 	try {
 		try { gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); } catch {}
 		for (let level = 0; level < bitmaps.length; level += 1) {
+			checkAbort();
 			gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmaps[level]);
 		}
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
@@ -235,7 +305,7 @@ function enuDerived(fixture: any) {
 	};
 }
 
-function buildArchitectureGeometry(mesh: any, fixture: any): { batches: ArchBatch[]; ownership: ReturnType<typeof nativeOwnershipKeys>; triangles: number; vertices: number; bytes: number } {
+function buildArchitectureGeometry(mesh: any, fixture: any, opts: { includeProps?: boolean } = {}): { batches: ArchBatch[]; ownership: ReturnType<typeof nativeOwnershipKeys>; triangles: number; vertices: number; bytes: number } {
 	const featMeta = new Map<string, any>(mesh.features.map((f: any) => [f.canonicalId, f]));
 	const geo = enuDerived(fixture);
 	const lists: Record<"facade" | "roof", number[]> = { facade: [], roof: [] };
@@ -273,7 +343,7 @@ function buildArchitectureGeometry(mesh: any, fixture: any): { batches: ArchBatc
 	// Roof props: transform the P06a unit-cube instance(s) into the roof sheet batch with their
 	// own prop-island plan, so props cost no extra draw call.
 	let propCount = 0;
-	if (mesh.instances?.length) {
+	if (opts.includeProps !== false && mesh.instances?.length) {
 		const cube = buildUnitCube();
 		const meta = mesh.instanceMeta ?? [];
 		for (const group of mesh.instances) {
@@ -324,6 +394,75 @@ function buildArchitectureGeometry(mesh: any, fixture: any): { batches: ArchBatc
 	const ownership = nativeOwnershipKeys(fixture.features);
 	return { batches, ownership, triangles: totalTriangles, vertices, bytes };
 }
+
+// Massing tier: one simple opaque box per feature envelope, no textures, one draw call. Used
+// below 8 projected CSS px; the owner stays single (only the active tier draws).
+type MassBatch = { vertices: Float32Array; vertexCount: number; triangles: number; bytes: number };
+const MASS_STRIDE = 8; // pos3 nrm3 merc2
+
+function buildMassingGeometry(mesh: any, fixture: any): { batch: MassBatch; triangles: number; vertices: number; bytes: number } {
+	const geo = enuDerived(fixture);
+	const out: number[] = [];
+	const face = (a: number[], b: number[], c: number[], d: number[], nx: number, ny: number, nz: number) => {
+		for (const p of [a, b, c, a, c, d]) {
+			const merc = geo.mercOffset(p[0], p[1]);
+			out.push(p[0], p[1], p[2], nx, ny, nz, merc[0], merc[1]);
+		}
+	};
+	for (const f of mesh.features ?? []) {
+		const b = f.bounds;
+		if (!b) continue;
+		const e0 = b.minE, e1 = b.maxE, n0 = b.minN, n1 = b.maxN, u0 = b.minU, u1 = b.maxU;
+		face([e0, n0, u0], [e1, n0, u0], [e1, n0, u1], [e0, n0, u1], 0, -1, 0);
+		face([e0, n1, u0], [e0, n1, u1], [e1, n1, u1], [e1, n1, u0], 0, 1, 0);
+		face([e0, n0, u0], [e0, n0, u1], [e0, n1, u1], [e0, n1, u0], -1, 0, 0);
+		face([e1, n0, u0], [e1, n1, u0], [e1, n1, u1], [e1, n0, u1], 1, 0, 0);
+		face([e0, n0, u1], [e1, n0, u1], [e1, n1, u1], [e0, n1, u1], 0, 0, 1);
+		// No bottom face: never seen from above and it would be an unnecessary shell.
+	}
+	const vertices = new Float32Array(out);
+	const vertexCount = vertices.length / MASS_STRIDE;
+	const batch = { vertices, vertexCount, triangles: Math.floor(vertexCount / 3), bytes: vertices.byteLength };
+	return { batch, triangles: batch.triangles, vertices: vertexCount, bytes: batch.bytes };
+}
+
+const MASS_VERT = `#version 300 es
+precision highp float;
+in vec3 a_pos; in vec3 a_nrm; in vec2 a_merc;
+uniform mat4 u_matrix;
+uniform float u_worldSize;
+out vec3 v_nrm;
+void main() {
+  gl_Position = u_matrix * vec4(a_merc * u_worldSize, a_pos.z, 1.0);
+  v_nrm = a_nrm;
+}`;
+
+const MASS_FRAG = `#version 300 es
+precision highp float;
+in vec3 v_nrm;
+uniform vec3 u_lightDir;
+uniform vec3 u_sunColor;
+uniform vec3 u_skyColor;
+uniform float u_sunIntensity;
+uniform float u_skyFill;
+uniform vec3 u_wallColor;
+uniform vec3 u_roofColor;
+uniform float u_opacity;
+out vec4 outColor;
+float linearToSrgb1(float x) {
+  x = clamp(x, 0.0, 1.0);
+  return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055;
+}
+vec3 linearToSrgb(vec3 c) { return vec3(linearToSrgb1(c.r), linearToSrgb1(c.g), linearToSrgb1(c.b)); }
+void main() {
+  vec3 n = normalize(v_nrm);
+  float nl = max(dot(n, u_lightDir), 0.0);
+  float hemi = 0.5 + 0.5 * n.z;
+  float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
+  vec3 albedo = n.z > 0.5 ? u_roofColor : u_wallColor;
+  vec3 col = albedo * (u_sunColor * (u_sunIntensity * nl) + u_skyColor * skyTerm);
+  outColor = vec4(linearToSrgb(col), u_opacity);
+}`;
 
 const ARCH_VERT = `#version 300 es
 precision highp float;
@@ -416,23 +555,49 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 		fetchImpl: (u: string, o?: any) => fetch(u, o),
 		onReady: null as null | (() => void),
 		onError: null as null | ((message: string) => void),
+		onFallback: null as null | ((message?: string) => void),
 		onOwnershipChange: null as null | ((masked: boolean, keys: OwnershipKey[]) => void),
 	}, options || {});
+	const kitTier: KitTier = opts.tier === "mobile" ? "mobile" : "desktop";
+	const manager: ResidencyManager = opts.residency ?? getSharedResidency(kitTier);
+	const viewId: string = opts.viewId ?? nextViewId("arch");
 	const state: any = {
-		map: null, gl: null, disposed: false, ready: false, failed: false, error: null,
-		program: null, loc: {} as any, batches: [] as any[], fixture: null, mesh: null,
+		map: null, gl: null, disposed: false, contextLost: false, ready: false, readyNotified: false, failed: false, error: null,
+		program: null, massProgram: null, loc: {} as any, massLoc: {} as any,
+		fixture: null, mesh: null, cpu: null, fixtureReady: false,
 		ownership: { reliable: false, keys: [] as OwnershipKey[], missing: [] as string[] },
-		textures: null as any, bytes: 0, decodedBytes: 0, textureFiles: [] as string[],
+		bytes: 0, decodedBytes: 0, textureFiles: [] as string[], geometryBytes: 0,
 		celestial: { azimuthDeg: 180, elevationDeg: 60, source: "sun" as const, sunElevationDeg: 60 },
 		lightOpts: {} as any,
 		ownershipMasked: false,
-		stats: { draws: 0, triangles: 0, vertices: 0, frames: 0, glError: null, dayVisible: false, opacity: 0, masked: false },
+		viewToken: null as ViewToken | null, controller: null as AbortController | null, generation: 0,
+		contextRestoreCount: 0, onAddCount: 0, onRemoveCount: 0,
+		lod: createLodController(),
+		residentTiers: new Set<LodTier>(),
+		failedTiers: new Map<LodTier, string>(),
+		requestedTiers: new Set<LodTier>(),
+		resourceValues: new Map<string, any>(),
+		requestInFlight: new Set<string>(),
+		tierLogs: [] as any[],
+		transitions: [] as any[],
+		activeKeys: [] as string[],
+		owners: [] as any[],
+		lastProjection: null as any,
+		stats: {
+			draws: 0, triangles: 0, vertices: 0, frames: 0, glError: null as any, dayVisible: false, opacity: 0, masked: false,
+			activeTier: null as LodTier | null, projectedExtentPx: 0, resourceRequests: 0, cancelledUploads: 0,
+			contextRestoreCount: 0, drawBudget: DRAW_BUDGET, fallback: false, contextLost: false,
+			onAddCount: 0, onRemoveCount: 0,
+		},
 	};
 
 	function lightNow(): LightContract {
 		return lightContractFor(state.celestial ?? {}, state.lightOpts || {});
 	}
-
+	function logTier(type: string, detail?: any) {
+		state.tierLogs.push({ type, detail, at: Date.now() });
+		if (state.tierLogs.length > 96) state.tierLogs.shift();
+	}
 	function notifyOwnership(masked: boolean) {
 		if (state.ownershipMasked === masked) return;
 		state.ownershipMasked = masked;
@@ -440,34 +605,103 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 		try { opts.onOwnershipChange?.(masked, state.ownership.keys); } catch {}
 	}
 
-	async function init() {
-		const gl = state.gl;
-		const map = state.map;
-		try {
-			const res = await opts.fetchImpl(opts.fixtureUrl, {});
-			if (!res.ok) throw new Error(`fixture HTTP ${res.status}`);
-			const fixture = await res.json();
-			if (state.disposed) return;
-			const mesh = buildWorldMesh(fixture, { expectedKitVersion: fixture.kitVersion, expectedHashes: fixture.contentHashes });
-			const geo = buildArchitectureGeometry(mesh, fixture);
-			const FY = WORLD_KIT_ENTRIES["facade-modular"].files;
-			const RY = WORLD_KIT_ENTRIES["roofscape-modular"].files;
-			const tier = opts.tier === "mobile" ? "mobile" : "desktop";
-			const [facadeAlbedo, facadeMask, roofAlbedo] = await Promise.all([
-				loadKitTexture(gl, FY.albedo[tier], { fetchImpl: opts.fetchImpl }),
-				loadKitTexture(gl, FY.mask[tier], { fetchImpl: opts.fetchImpl }),
-				loadKitTexture(gl, RY.albedo[tier], { fetchImpl: opts.fetchImpl }),
-			]);
-			if (state.disposed) {
-				for (const t of [facadeAlbedo, facadeMask, roofAlbedo]) gl.deleteTexture(t.texture);
-				return;
-			}
+	function blockKey() {
+		return String(state.fixture?.blockKey ?? state.fixture?.fixtureId ?? "block");
+	}
+	function kitVersion() {
+		return String(state.fixture?.kitVersion ?? "kit");
+	}
+	function textureKey(family: string, group: string) {
+		return `texture:${family}:${group}:${WORLD_KIT.hash12}:${kitTier}`;
+	}
+	function geometryKey(tier: LodTier) {
+		return `geometry:architecture:${tier}:${blockKey()}:${kitVersion()}:${kitTier}`;
+	}
+	function kitFiles(family: string, group: string) {
+		const files = WORLD_KIT_ENTRIES[family]?.files?.[group];
+		return Array.isArray(files) ? files : Array.isArray(files?.[kitTier]) ? files[kitTier] : [];
+	}
+	function kitTextureSpec(family: string, group: string): ResourceSpec {
+		const files = kitFiles(family, group);
+		const dims = Array.isArray(files[0]?.dimensions) ? files[0].dimensions : [1024, 1024];
+		const transferBytes = files.reduce((s: number, f: any) => s + (Number(f.bytes) || 0), 0);
+		const spec = textureResourceSpec({
+			key: textureKey(family, group),
+			width: Number(dims[0]) || 1024,
+			height: Number(dims[1]) || 1024,
+			levels: files.length,
+			slices: 1,
+			transferBytes,
+			detail: undefined,
+			description: `${family}:${group}:${kitTier}`,
+			dispose: (value: any) => {
+				try { if (value?.texture) state.gl?.deleteTexture(value.texture); } catch {}
+			},
+		});
+		return spec;
+	}
+	function tierSpecs(tier: LodTier): ResourceSpec[] {
+		if (!state.cpu) return [];
+		if (tier === "massing") {
+			return [geometryResourceSpec({
+				key: geometryKey("massing"),
+				bytes: state.cpu.massing.batch.bytes,
+				stagingBytes: state.cpu.massing.batch.bytes,
+				detail: "massing",
+				description: "massing boxes",
+				dispose: (value: any) => {
+					try { state.gl?.deleteBuffer(value?.vbo); state.gl?.deleteVertexArray(value?.vao); } catch {}
+				},
+			})];
+		}
+		const geo = tier === "relief" ? state.cpu.relief : state.cpu.material;
+		return [
+			kitTextureSpec("facade-modular", "albedo"),
+			kitTextureSpec("facade-modular", "mask"),
+			{ ...kitTextureSpec("roofscape-modular", "albedo"), key: textureKey("roofscape-modular", "albedo") },
+			geometryResourceSpec({
+				key: geometryKey(tier),
+				bytes: geo.bytes,
+				stagingBytes: geo.bytes,
+				detail: tier,
+				description: `architecture textured batches (${tier})`,
+				dispose: (value: any) => {
+					try {
+						for (const b of value?.batches ?? []) { state.gl?.deleteBuffer(b.vbo); state.gl?.deleteVertexArray(b.vao); }
+					} catch {}
+				},
+			}),
+		];
+	}
+	function resourceKeysForTier(tier: LodTier | null): string[] {
+		if (!tier) return [];
+		if (tier === "massing") return [geometryKey("massing")];
+		const keys = [textureKey("facade-modular", "albedo"), textureKey("facade-modular", "mask"), textureKey("roofscape-modular", "albedo"), geometryKey(tier)];
+		return keys;
+	}
+
+	function linkPrograms(gl: WebGL2RenderingContext) {
+		if (state.program && state.massProgram) return;
+		if (!state.program) {
 			state.program = linkProgram(gl, ARCH_VERT, ARCH_FRAG);
 			const loc: any = {};
 			for (const name of ["a_pos", "a_nrm", "a_uv", "a_merc", "a_rect", "a_period", "a_offset", "a_flags"]) loc[name] = gl.getAttribLocation(state.program, name);
 			for (const name of ["u_matrix", "u_worldSize", "u_albedo", "u_mask", "u_camPosENU", "u_lightDir", "u_sunColor", "u_skyColor", "u_sunIntensity", "u_skyFill", "u_contactSun", "u_contactSky", "u_opacity", "u_hiStrength", "u_hiShininess", "u_roughFloor"]) loc[name] = gl.getUniformLocation(state.program, name);
 			state.loc = loc;
-			let vaoBytes = 0;
+		}
+		if (!state.massProgram) {
+			state.massProgram = linkProgram(gl, MASS_VERT, MASS_FRAG);
+			const mloc: any = {};
+			for (const name of ["a_pos", "a_nrm", "a_merc"]) mloc[name] = gl.getAttribLocation(state.massProgram, name);
+			for (const name of ["u_matrix", "u_worldSize", "u_lightDir", "u_sunColor", "u_skyColor", "u_sunIntensity", "u_skyFill", "u_wallColor", "u_roofColor", "u_opacity"]) mloc[name] = gl.getUniformLocation(state.massProgram, name);
+			state.massLoc = mloc;
+		}
+	}
+
+	function makeArchBatches(gl: WebGL2RenderingContext, geo: any) {
+		const loc = state.loc;
+		const created: any[] = [];
+		try {
 			for (const b of geo.batches) {
 				const vbo = gl.createBuffer();
 				gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -481,41 +715,183 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 					gl.enableVertexAttribArray(l);
 					gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, offset);
 				};
-				bind("a_pos", 3, 0);
-				bind("a_nrm", 3, 12);
-				bind("a_uv", 2, 24);
-				bind("a_merc", 2, 32);
-				bind("a_rect", 4, 40);
-				bind("a_period", 2, 56);
-				bind("a_offset", 2, 64);
-				bind("a_flags", 4, 72);
+				bind("a_pos", 3, 0); bind("a_nrm", 3, 12); bind("a_uv", 2, 24); bind("a_merc", 2, 32);
+				bind("a_rect", 4, 40); bind("a_period", 2, 56); bind("a_offset", 2, 64); bind("a_flags", 4, 72);
 				gl.bindVertexArray(null);
-				vaoBytes += b.vertices.byteLength;
-				state.batches.push({ sheet: b.sheet, vbo, vao, vertexCount: b.vertexCount, triangles: b.triangles });
+				created.push({ sheet: b.sheet, vbo, vao, vertexCount: b.vertexCount, triangles: b.triangles });
 			}
-			state.textures = { facadeAlbedo, facadeMask, roofAlbedo };
-			state.bytes = facadeAlbedo.bytes + facadeMask.bytes + roofAlbedo.bytes;
-			state.decodedBytes = facadeAlbedo.decodedBytes + facadeMask.decodedBytes + roofAlbedo.decodedBytes;
-			state.textureFiles = [...facadeAlbedo.files, ...facadeMask.files, ...roofAlbedo.files];
+			return { batches: created, bytes: geo.bytes, triangles: geo.triangles, vertices: geo.vertices };
+		} catch (error) {
+			for (const b of created) { try { gl.deleteBuffer(b.vbo); gl.deleteVertexArray(b.vao); } catch {} }
+			throw error;
+		}
+	}
+
+	function makeMassBatch(gl: WebGL2RenderingContext, mass: any) {
+		const vbo = gl.createBuffer();
+		gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+		gl.bufferData(gl.ARRAY_BUFFER, mass.batch.vertices, gl.STATIC_DRAW);
+		const vao = gl.createVertexArray();
+		gl.bindVertexArray(vao);
+		const loc = state.massLoc;
+		const stride = MASS_STRIDE * 4;
+		const bind = (name: string, size: number, offset: number) => {
+			const l = loc[name];
+			if (l === undefined || l < 0) return;
+			gl.enableVertexAttribArray(l);
+			gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, offset);
+		};
+		bind("a_pos", 3, 0); bind("a_nrm", 3, 12); bind("a_merc", 2, 24);
+		gl.bindVertexArray(null);
+		return { vbo, vao, vertexCount: mass.batch.vertexCount, triangles: mass.batch.triangles, bytes: mass.batch.bytes };
+	}
+
+	function loaderFor(spec: ResourceSpec, tier: LodTier) {
+		const gl = state.gl;
+		const signal = state.controller?.signal;
+		return async () => {
+			if (state.disposed || state.contextLost || signal?.aborted) {
+				const e: any = new Error("aborted"); e.name = "AbortError"; throw e;
+			}
+			if (spec.kind === "texture") {
+				const family = spec.key.includes("facade-modular") ? "facade-modular" : "roofscape-modular";
+				const group = spec.key.includes(":mask:") ? "mask" : "albedo";
+				const tex = await loadKitTexture(gl, kitFiles(family, group), {
+					fetchImpl: opts.fetchImpl,
+					signal,
+					onAbort: () => { state.stats.cancelledUploads += 1; },
+				});
+				if (state.disposed || state.contextLost || signal?.aborted || state.generation !== currentGen) {
+					try { state.gl?.deleteTexture(tex.texture); } catch {}
+					state.stats.cancelledUploads += 1;
+					const e: any = new Error("aborted after decode"); e.name = "AbortError"; throw e;
+				}
+				return tex;
+			}
+			if (spec.key === geometryKey("massing")) {
+				return makeMassBatch(gl, state.cpu.massing);
+			}
+			const geo = tier === "relief" ? state.cpu.relief : state.cpu.material;
+			return makeArchBatches(gl, geo);
+		};
+	}
+	let currentGen = 0;
+
+	async function ensureTierResources(tier: LodTier) {
+		const token = state.viewToken;
+		if (!token || state.disposed || state.failed || state.contextLost) return;
+		if (state.requestedTiers.has(tier)) return;
+		state.requestedTiers.add(tier);
+		const tiers = { massing: tierSpecs("massing"), material: tierSpecs("material"), relief: tierSpecs("relief") };
+		const admission = manager.admitTierResources(token, {
+			requestedTier: tier,
+			tiers,
+			visibleKeys: resourceKeysForTier(state.lod.snapshot().activeTier),
+			// Measured P06b/P06d trade-off: desktop facade+roof forward transfer is 1,077,614 B vs the
+			// 1 MiB proposed ceiling (recorded, not hidden); mobile 512 KiB is enforced strictly.
+			allowFirstVisibleOverflow: kitTier === "desktop",
+		});
+		if (!admission.ok) {
+			logTier("admission-rejected", { requested: tier, reason: admission.reason, logs: admission.logs.slice(-4) });
+			state.stats.resourceRequests += 1;
+			state.requestedTiers.delete(tier);
+			state.failedTiers.set(tier, String(admission.reason ?? "admission rejected"));
+			state.lod.markFailed(tier, String(admission.reason ?? "admission rejected"));
+			if (tier === "massing") fail(`resource caps: ${admission.reason}`);
+			state.map?.triggerRepaint?.();
+			return;
+		}
+		const chosen = admission.tier as LodTier;
+		if (chosen !== tier) {
+			logTier("lowered-detail", { requested: tier, chosen, reason: admission.reason, rejected: admission.rejected });
+			state.failedTiers.set(tier, String(admission.reason ?? "lowered detail"));
+			state.lod.markFailed(tier, String(admission.reason ?? "lowered detail"));
+		}
+		const specs = tiers[chosen];
+		if (!specs?.length) { state.requestedTiers.delete(tier); return; }
+		const genAtStart = state.generation;
+		state.stats.resourceRequests += specs.length;
+		const results = await Promise.all(specs.map((spec) => {
+			state.requestInFlight.add(spec.key);
+			return manager.request(token, spec, loaderFor(spec, chosen), { visible: true, allowFirstVisibleOverflow: kitTier === "desktop" }).finally(() => state.requestInFlight.delete(spec.key));
+		}));
+		state.requestedTiers.delete(tier);
+		if (state.disposed || state.contextLost || !manager.isCurrent(token) || state.generation !== genAtStart) {
+			if (state.stats.cancelledUploads === 0 && results.some((r) => !r.ok && r.status === "stale")) state.stats.cancelledUploads += 1;
+			return;
+		}
+		const failed = results.find((r) => !r.ok);
+		if (failed) {
+			if (failed.status === "stale") return;
+			fail(`${failed.status}: ${failed.reason ?? failed.error ?? "resource request failed"}`);
+			return;
+		}
+		for (let i = 0; i < specs.length; i += 1) {
+			state.resourceValues.set(specs[i].key, results[i].value);
+			if (specs[i].kind === "texture" && results[i].value) {
+				const v = results[i].value;
+				state.bytes += Number(v.bytes) || 0;
+				state.decodedBytes += Number(v.decodedBytes) || 0;
+				state.textureFiles = [...new Set([...state.textureFiles, ...(v.files ?? [])])];
+			}
+			if (specs[i].kind !== "texture" && results[i].value) state.geometryBytes += Number(results[i].value.bytes) || 0;
+		}
+		state.residentTiers.add(chosen);
+		logTier("resident", { tier: chosen, requested: tier, keys: specs.map((s) => s.key), ledger: manager.ledger().residentBytes });
+		state.map?.triggerRepaint?.();
+	}
+
+	function fail(message: string) {
+		if (state.disposed || state.contextLost) return;
+		state.failed = true;
+		state.stats.fallback = true;
+		state.error = String(message).slice(0, 220);
+		console.warn("[atlas] native architecture preview unavailable", state.error);
+		notifyOwnership(false);
+		try { opts.onError?.(state.error!); } catch {}
+		try { opts.onFallback?.(state.error!); } catch {}
+		state.map?.triggerRepaint?.();
+	}
+
+	async function init() {
+		const gl = state.gl;
+		const map = state.map;
+		const gen = ++state.generation;
+		currentGen = gen;
+		state.failed = false;
+		state.failedTiers.clear();
+		state.residentTiers.clear();
+		state.requestedTiers.clear();
+		state.resourceValues.clear();
+		state.bytes = 0; state.decodedBytes = 0; state.textureFiles = []; state.geometryBytes = 0;
+		state.ready = false;
+		state.readyNotified = false;
+		try {
+			if (state.controller) try { state.controller.abort(); } catch {}
+			state.controller = new AbortController();
+			state.viewToken = manager.beginView(viewId);
+			const signal = state.controller.signal;
+			const res = await opts.fetchImpl(opts.fixtureUrl, { signal });
+			if (state.disposed || state.contextLost || state.generation !== gen) return;
+			if (!res.ok) throw new Error(`fixture HTTP ${res.status}`);
+			const fixture = await res.json();
+			if (state.disposed || state.contextLost || state.generation !== gen) return;
+			const mesh = buildWorldMesh(fixture, { expectedKitVersion: fixture.kitVersion, expectedHashes: fixture.contentHashes });
+			const massing = buildMassingGeometry(mesh, fixture);
+			const material = buildArchitectureGeometry(mesh, fixture, { includeProps: false });
+			const relief = buildArchitectureGeometry(mesh, fixture, { includeProps: true });
+			linkPrograms(gl);
 			state.fixture = fixture;
 			state.mesh = mesh;
-			state.ownership = geo.ownership;
-			state.stats.triangles = geo.triangles;
-			state.stats.vertices = geo.vertices;
-			state.geometryBytes = vaoBytes;
-			state.ready = true;
-			state.stats.dayVisible = lightNow().optionalDaySurfacesVisible;
-			notifyOwnership(Boolean(state.stats.dayVisible && state.ownership.reliable));
-			try { opts.onReady?.(); } catch {}
+			state.cpu = { massing, material, relief };
+			state.ownership = relief.ownership;
+			state.stats.triangles = 0;
+			state.stats.vertices = 0;
+			state.fixtureReady = true;
 			map.triggerRepaint?.();
-		} catch (error) {
-			if (state.disposed) return;
-			state.failed = true;
-			state.error = String((error as any)?.message ?? error).slice(0, 200);
-			console.warn("[atlas] native architecture preview unavailable", state.error);
-			try { opts.onError?.(state.error!); } catch {}
-			notifyOwnership(false);
-			map.triggerRepaint?.();
+		} catch (error: any) {
+			if (error?.name === "AbortError" || state.disposed || state.contextLost || state.generation !== gen) return;
+			fail(String(error?.message ?? error));
 		}
 	}
 
@@ -526,30 +902,106 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 		onAdd(map: any, gl: WebGL2RenderingContext) {
 			state.map = map;
 			state.gl = gl;
+			state.disposed = false;
+			state.contextLost = false;
+			state.onAddCount += 1;
+			state.stats.onAddCount = state.onAddCount;
 			init();
 		},
 		render(gl: WebGL2RenderingContext, args: any) {
 			const map = state.map;
-			if (!state.ready || state.failed || state.disposed) return;
+			if (state.disposed || state.failed || state.contextLost || !state.fixtureReady || !state.cpu) return;
 			const light = lightNow();
 			const dayVisible = Boolean(light.optionalDaySurfacesVisible && light.optionalDaySurfaceOpacity > 0.001);
 			state.stats.dayVisible = dayVisible;
 			state.stats.opacity = light.optionalDaySurfaceOpacity;
+			const base = args?.modelViewProjectionMatrix;
+			const tr: any = map?.transform;
+			if (!base || !tr) return;
+			const worldSize = Number(tr.worldSize) || 1;
+			const origin = state.fixture?.originLngLat ?? [0, 0];
+			const originMerc = lngLatToMercator(origin[0], origin[1]);
+			const geo = enuDerived(state.fixture);
+			// Projected CSS extent from transformed bounds (CSS viewport size, never DPR/zoom alone),
+			// clipping near-plane bounds before dividing by W.
+			const toWorldPx = (bounds: any) => boundsCornersENU(bounds).map(([e, n, u]) => {
+				const dm = geo.mercOffset(e, n);
+				return [(originMerc[0] + dm[0]) * worldSize, (originMerc[1] + dm[1]) * worldSize, u] as [number, number, number];
+			});
+			const viewportCss = { width: Number(tr.width) || 1, height: Number(tr.height) || 1 };
+			const blockExtent = projectPointsExtent(toWorldPx(state.mesh.bounds), base, viewportCss);
+			const perFeature = (state.mesh.features ?? []).map((f: any) => {
+				if (!f.bounds) return { id: f.canonicalId ?? f.featureId, projectedExtentPx: 0, inView: false, clippedNear: false };
+				const e = projectPointsExtent(toWorldPx(f.bounds), base, viewportCss);
+				return { id: f.canonicalId ?? f.featureId, projectedExtentPx: +e.cssExtent.toFixed(3), inView: e.inView, clippedNear: e.clippedNear };
+			});
+			// Tier thresholds are per building: use the largest visible feature's projected CSS
+			// extent (fall back to the block bounds if the fixture has no per-feature bounds).
+			const featureExtents = perFeature.map((f: any) => f.projectedExtentPx).filter((n: number) => Number.isFinite(n));
+			const extentPx = featureExtents.length ? Math.max(...featureExtents) : blockExtent.cssExtent;
+			state.lastProjection = {
+				visible: blockExtent.visible, inView: blockExtent.inView, clippedNear: blockExtent.clippedNear,
+				cssWidth: +blockExtent.cssWidth.toFixed(3), cssHeight: +blockExtent.cssHeight.toFixed(3), cssExtent: +blockExtent.cssExtent.toFixed(3),
+				blockCssExtent: +blockExtent.cssExtent.toFixed(3),
+				perBuildingCssExtent: +extentPx.toFixed(3),
+				viewportCss,
+			};
+			state.stats.projectedExtentPx = +extentPx.toFixed(3);
+			const before = state.lod.snapshot();
+			const snap = state.lod.update({
+				extentPx,
+				resident: (t) => state.residentTiers.has(t),
+				failed: (t) => state.failedTiers.has(t),
+				reason: "render-projection",
+			});
+			if (snap.activeTier !== before.activeTier) {
+				state.transitions.push({ from: before.activeTier, to: snap.activeTier, extentPx: +extentPx.toFixed(3), atFrame: state.stats.frames });
+				if (state.transitions.length > 48) state.transitions.shift();
+				logTier("switch", { from: before.activeTier, to: snap.activeTier, extentPx: +extentPx.toFixed(3) });
+			}
+			if (snap.requestedTier && !state.requestedTiers.has(snap.requestedTier) && !state.failedTiers.has(snap.requestedTier)) {
+				ensureTierResources(snap.requestedTier);
+			}
+			const token = state.viewToken;
+			if (token) {
+				const visibleKeys = [...new Set([...resourceKeysForTier(snap.activeTier), ...resourceKeysForTier(snap.requestedTier)])];
+				manager.markVisible(token, visibleKeys);
+			}
+			const activeTier = snap.activeTier;
+			state.stats.activeTier = activeTier;
 			state.stats.frames += 1;
-			notifyOwnership(Boolean(dayVisible && state.ownership.reliable));
-			if (!dayVisible) {
+			const activeKeys = resourceKeysForTier(activeTier);
+			state.activeKeys = activeKeys;
+			const valuesReady = activeTier === "massing"
+				? state.resourceValues.has(geometryKey("massing"))
+				: activeTier ? [textureKey("facade-modular", "albedo"), textureKey("facade-modular", "mask"), textureKey("roofscape-modular", "albedo"), geometryKey(activeTier)].every((k) => state.resourceValues.has(k)) : false;
+			const activeValid = Boolean(activeTier && state.residentTiers.has(activeTier) && valuesReady);
+			if (activeValid && !state.ready) {
+				state.ready = true;
+				if (!state.readyNotified) {
+					state.readyNotified = true;
+					try { opts.onReady?.(); } catch {}
+				}
+			}
+			if (activeValid) notifyOwnership(Boolean(state.stats.dayVisible && state.ownership.reliable));
+			else notifyOwnership(false);
+			state.owners = perFeature.map((f: any) => ({
+				id: f.id,
+				tier: activeTier,
+				projectedExtentPx: f.projectedExtentPx,
+				inView: f.inView,
+				resourceKey: activeTier ? geometryKey(activeTier) : null,
+				viewRevision: token?.revision ?? null,
+			}));
+			if (!dayVisible || !activeValid) {
 				state.stats.draws = 0;
 				state.stats.triangles = 0;
+				state.stats.vertices = 0;
 				state.stats.glError = null;
 				return;
 			}
-			const worldSize = Number(map.transform?.worldSize) || 1;
-			const origin = state.fixture?.originLngLat ?? [0, 0];
-			const originMerc = lngLatToMercator(origin[0], origin[1]);
-			const base = args.modelViewProjectionMatrix;
 			const s = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, originMerc[0] * worldSize, originMerc[1] * worldSize, 0, 1]);
 			const m = mul4(base, s);
-			const tr: any = map.transform;
 			const cp = tr?.cameraPosition ?? [0, 0, 0, 0];
 			const metresPerMerc = 2 * Math.PI * 6371008.8 * Math.cos((origin[1] * Math.PI) / 180);
 			const eyeLocal = [
@@ -557,48 +1009,73 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 				-(cp[1] / worldSize - originMerc[1]) * metresPerMerc,
 				Number(cp[2]) || 0,
 			];
-			gl.useProgram(state.program);
-			gl.enable(gl.DEPTH_TEST);
-			gl.depthFunc(gl.LEQUAL);
-			gl.depthMask(true);
-			// The seam block is a small closed shell; render both sides so a reflection of ENU
-			// handedness can never hide a wall or roof cap.
-			gl.disable(gl.CULL_FACE);
-			if (light.optionalDaySurfaceOpacity < 0.999) {
-				gl.enable(gl.BLEND);
-				gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-			} else {
-				gl.disable(gl.BLEND);
-			}
-			const L = state.loc;
-			gl.uniformMatrix4fv(L.u_matrix, false, new Float32Array(m));
-			gl.uniform1f(L.u_worldSize, worldSize);
-			gl.uniform3f(L.u_camPosENU, eyeLocal[0], eyeLocal[1], eyeLocal[2]);
-			gl.uniform3f(L.u_lightDir, light.sunDirENU[0], light.sunDirENU[1], light.sunDirENU[2]);
-			gl.uniform3f(L.u_sunColor, light.sunColorLinear[0], light.sunColorLinear[1], light.sunColorLinear[2]);
-			gl.uniform3f(L.u_skyColor, light.skyColorLinear[0], light.skyColorLinear[1], light.skyColorLinear[2]);
-			gl.uniform1f(L.u_sunIntensity, light.sunIntensity);
-			gl.uniform1f(L.u_skyFill, light.skyFill);
-			gl.uniform1f(L.u_contactSun, light.contactShade.openingRimOcclusion);
-			gl.uniform1f(L.u_contactSky, light.contactShade.recessInteriorAmbient);
-			gl.uniform1f(L.u_opacity, light.optionalDaySurfaceOpacity);
-			gl.uniform1f(L.u_hiStrength, light.highlight.strength);
-			gl.uniform1f(L.u_hiShininess, light.highlight.shininess);
-			gl.uniform1f(L.u_roughFloor, light.highlight.roughnessFloor);
 			let draws = 0;
 			let tris = 0;
-			for (const b of state.batches) {
-				const facade = b.sheet === "facade";
-				gl.activeTexture(gl.TEXTURE0);
-				gl.bindTexture(gl.TEXTURE_2D, facade ? state.textures.facadeAlbedo.texture : state.textures.roofAlbedo.texture);
-				gl.uniform1i(L.u_albedo, 0);
-				gl.activeTexture(gl.TEXTURE1);
-				gl.bindTexture(gl.TEXTURE_2D, state.textures.facadeMask.texture);
-				gl.uniform1i(L.u_mask, 1);
-				gl.bindVertexArray(b.vao);
-				gl.drawArrays(gl.TRIANGLES, 0, b.vertexCount);
-				draws += 1;
-				tris += b.triangles;
+			let verts = 0;
+			if (activeTier === "massing") {
+				const mass: any = state.resourceValues.get(geometryKey("massing"));
+				gl.useProgram(state.massProgram);
+				gl.enable(gl.DEPTH_TEST);
+				gl.depthFunc(gl.LEQUAL);
+				gl.depthMask(true);
+				gl.disable(gl.CULL_FACE);
+				if (light.optionalDaySurfaceOpacity < 0.999) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+				else gl.disable(gl.BLEND);
+				const L = state.massLoc;
+				gl.uniformMatrix4fv(L.u_matrix, false, new Float32Array(m));
+				gl.uniform1f(L.u_worldSize, worldSize);
+				gl.uniform3f(L.u_lightDir, light.sunDirENU[0], light.sunDirENU[1], light.sunDirENU[2]);
+				gl.uniform3f(L.u_sunColor, light.sunColorLinear[0], light.sunColorLinear[1], light.sunColorLinear[2]);
+				gl.uniform3f(L.u_skyColor, light.skyColorLinear[0], light.skyColorLinear[1], light.skyColorLinear[2]);
+				gl.uniform1f(L.u_sunIntensity, light.sunIntensity);
+				gl.uniform1f(L.u_skyFill, light.skyFill);
+				const wall = hexLinear("#c8b08c", [0.55, 0.42, 0.28]);
+				const roof = hexLinear("#d9d9d6", [0.68, 0.68, 0.66]);
+				gl.uniform3f(L.u_wallColor, wall[0], wall[1], wall[2]);
+				gl.uniform3f(L.u_roofColor, roof[0], roof[1], roof[2]);
+				gl.uniform1f(L.u_opacity, light.optionalDaySurfaceOpacity);
+				gl.bindVertexArray(mass.vao);
+				gl.drawArrays(gl.TRIANGLES, 0, mass.vertexCount);
+				draws += 1; tris += mass.triangles; verts += mass.vertexCount;
+			} else {
+				const facadeAlbedo = state.resourceValues.get(textureKey("facade-modular", "albedo"));
+				const facadeMask = state.resourceValues.get(textureKey("facade-modular", "mask"));
+				const roofAlbedo = state.resourceValues.get(textureKey("roofscape-modular", "albedo"));
+				const geoRes: any = state.resourceValues.get(geometryKey(activeTier!));
+				gl.useProgram(state.program);
+				gl.enable(gl.DEPTH_TEST);
+				gl.depthFunc(gl.LEQUAL);
+				gl.depthMask(true);
+				gl.disable(gl.CULL_FACE);
+				if (light.optionalDaySurfaceOpacity < 0.999) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+				else gl.disable(gl.BLEND);
+				const L = state.loc;
+				gl.uniformMatrix4fv(L.u_matrix, false, new Float32Array(m));
+				gl.uniform1f(L.u_worldSize, worldSize);
+				gl.uniform3f(L.u_camPosENU, eyeLocal[0], eyeLocal[1], eyeLocal[2]);
+				gl.uniform3f(L.u_lightDir, light.sunDirENU[0], light.sunDirENU[1], light.sunDirENU[2]);
+				gl.uniform3f(L.u_sunColor, light.sunColorLinear[0], light.sunColorLinear[1], light.sunColorLinear[2]);
+				gl.uniform3f(L.u_skyColor, light.skyColorLinear[0], light.skyColorLinear[1], light.skyColorLinear[2]);
+				gl.uniform1f(L.u_sunIntensity, light.sunIntensity);
+				gl.uniform1f(L.u_skyFill, light.skyFill);
+				gl.uniform1f(L.u_contactSun, light.contactShade.openingRimOcclusion);
+				gl.uniform1f(L.u_contactSky, light.contactShade.recessInteriorAmbient);
+				gl.uniform1f(L.u_opacity, light.optionalDaySurfaceOpacity);
+				gl.uniform1f(L.u_hiStrength, light.highlight.strength);
+				gl.uniform1f(L.u_hiShininess, light.highlight.shininess);
+				gl.uniform1f(L.u_roughFloor, light.highlight.roughnessFloor);
+				for (const b of geoRes.batches) {
+					const facade = b.sheet === "facade";
+					gl.activeTexture(gl.TEXTURE0);
+					gl.bindTexture(gl.TEXTURE_2D, facade ? facadeAlbedo.texture : roofAlbedo.texture);
+					gl.uniform1i(L.u_albedo, 0);
+					gl.activeTexture(gl.TEXTURE1);
+					gl.bindTexture(gl.TEXTURE_2D, facadeMask.texture);
+					gl.uniform1i(L.u_mask, 1);
+					gl.bindVertexArray(b.vao);
+					gl.drawArrays(gl.TRIANGLES, 0, b.vertexCount);
+					draws += 1; tris += b.triangles; verts += b.vertexCount;
+				}
 			}
 			gl.bindVertexArray(null);
 			gl.disable(gl.BLEND);
@@ -607,11 +1084,66 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 			gl.depthMask(true);
 			state.stats.draws = draws;
 			state.stats.triangles = tris;
+			state.stats.vertices = verts;
 			state.stats.glError = gl.getError();
 		},
 		setLight(celestial: any, lightOpts: any = {}) {
 			state.celestial = celestial || state.celestial;
 			state.lightOpts = lightOpts || {};
+			state.map?.triggerRepaint?.();
+		},
+		noteContextLost() {
+			state.contextLost = true;
+			state.stats.contextLost = true;
+			state.ready = false;
+			try { state.controller?.abort(); } catch {}
+			notifyOwnership(false);
+		},
+		noteContextRestore() {
+			state.contextRestoreCount += 1;
+			state.stats.contextRestoreCount = state.contextRestoreCount;
+		},
+		handleContextLost() {
+			if (state.disposed) return;
+			state.contextLost = true;
+			state.stats.contextLost = true;
+			state.ready = false;
+			try { state.controller?.abort(); } catch {}
+			notifyOwnership(false);
+			try { opts.onFallback?.("webgl context lost"); } catch {}
+		},
+		handleContextRestored() {
+			if (state.disposed) return;
+			state.contextRestoreCount += 1;
+			state.stats.contextRestoreCount = state.contextRestoreCount;
+			state.contextLost = false;
+			state.stats.contextLost = false;
+			state.failed = false;
+			state.error = null;
+			state.stats.fallback = false;
+			state.stats.error = null;
+			state.program = null;
+			state.massProgram = null;
+			state.loc = {};
+			state.massLoc = {};
+			state.cpu = state.cpu;
+			state.residentTiers.clear();
+			state.failedTiers.clear();
+			state.requestedTiers.clear();
+			state.resourceValues.clear();
+			state.bytes = 0; state.decodedBytes = 0; state.textureFiles = []; state.geometryBytes = 0;
+			state.ready = false;
+			state.readyNotified = false;
+			state.lod = createLodController();
+			state.owners = [];
+			try { state.controller?.abort(); } catch {}
+			state.controller = new AbortController();
+			state.viewToken = manager.beginView(viewId);
+			state.generation += 1;
+			currentGen = state.generation;
+			if (state.gl && state.map) {
+				try { linkPrograms(state.gl); state.fixtureReady = Boolean(state.cpu); } catch (error: any) { fail(String(error?.message ?? error)); return; }
+			}
 			state.map?.triggerRepaint?.();
 		},
 		getOwnership() {
@@ -621,23 +1153,66 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 		hasFailed() { return state.failed; },
 		getStats() {
 			const light = state.ready ? lightNow() : null;
+			const snap = state.lod.snapshot();
+			const tex = (key: string) => {
+				const v = state.resourceValues.get(key);
+				return v ? { width: v.width, height: v.height, levels: v.levels, bytes: v.bytes } : null;
+			};
+			const keys = {
+				facadeAlbedo: textureKey("facade-modular", "albedo"),
+				facadeMask: textureKey("facade-modular", "mask"),
+				roofAlbedo: textureKey("roofscape-modular", "albedo"),
+			};
 			return {
 				...state.stats,
 				ready: state.ready,
 				failed: state.failed,
 				error: state.error,
-				tier: opts.tier,
-				batches: state.batches.length,
-				textures: state.textures ? {
-					facadeAlbedo: { width: state.textures.facadeAlbedo.width, height: state.textures.facadeAlbedo.height, levels: state.textures.facadeAlbedo.levels, bytes: state.textures.facadeAlbedo.bytes },
-					facadeMask: { width: state.textures.facadeMask.width, height: state.textures.facadeMask.height, levels: state.textures.facadeMask.levels, bytes: state.textures.facadeMask.bytes },
-					roofAlbedo: { width: state.textures.roofAlbedo.width, height: state.textures.roofAlbedo.height, levels: state.textures.roofAlbedo.levels, bytes: state.textures.roofAlbedo.bytes },
-				} : null,
+				tier: kitTier,
+				batches: state.activeKeys.length,
+				textures: {
+					facadeAlbedo: tex(keys.facadeAlbedo),
+					facadeMask: tex(keys.facadeMask),
+					roofAlbedo: tex(keys.roofAlbedo),
+				},
 				textureFiles: state.textureFiles,
 				bytes: state.bytes,
 				decodedBytes: state.decodedBytes,
-				geometryBytes: state.geometryBytes || 0,
+				geometryBytes: state.geometryBytes,
 				ownership: { reliable: state.ownership.reliable, keys: state.ownership.keys.length, missing: state.ownership.missing, masked: state.ownershipMasked },
+				lod: {
+					thresholds: LOD_THRESHOLDS,
+					activeTier: snap.activeTier,
+					desiredTier: snap.desiredTier,
+					requestedTier: snap.requestedTier,
+					residentTiers: [...state.residentTiers],
+					failedTiers: [...state.failedTiers.entries()],
+					extentPx: snap.extentPx,
+					projection: state.lastProjection,
+					owners: state.owners,
+					transitions: state.transitions,
+					events: snap.events,
+					singleOpaqueOwner: true,
+					resourceKeys: state.activeKeys,
+					requestsInFlight: [...state.requestInFlight],
+					logs: state.tierLogs,
+				},
+				memory: {
+					ledger: manager.ledger(),
+					caps: manager.caps,
+					drawBudget: DRAW_BUDGET,
+					draws: state.stats.draws,
+					stagingBytes: manager.ledger().pendingStagingBytes,
+				},
+				context: {
+					contextLost: state.contextLost,
+					restoreCount: state.contextRestoreCount,
+					generation: state.generation,
+					cancelledUploads: state.stats.cancelledUploads,
+					viewRevision: state.viewToken?.revision ?? null,
+					onAddCount: state.onAddCount,
+					onRemoveCount: state.onRemoveCount,
+				},
 				light: light ? {
 					dayElevationDeg: light.dayElevationDeg,
 					optionalDaySurfacesVisible: light.optionalDaySurfacesVisible,
@@ -647,21 +1222,25 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 					nightDayAlbedoInhibited: light.nightDayAlbedoInhibited,
 					doubleShadow: light.doubleShadow,
 				} : null,
+				gaps: { reliefGeometry: "seam fixture features have openingMode material-only (no reliable floorCount); relief tier adds the validated roof-prop mesh only, no invented recess storeys." },
 			};
 		},
 		onRemove(_map: any, gl: WebGL2RenderingContext) {
 			state.disposed = true;
-			if (state.program) gl.deleteProgram(state.program);
-			for (const b of state.batches) {
-				if (b.vbo) gl.deleteBuffer(b.vbo);
-				if (b.vao) gl.deleteVertexArray(b.vao);
-			}
-			state.batches = [];
-			if (state.textures) {
-				for (const k of ["facadeAlbedo", "facadeMask", "roofAlbedo"]) {
-					if (state.textures[k]?.texture) gl.deleteTexture(state.textures[k].texture);
-				}
-			}
+			state.onRemoveCount += 1;
+			state.stats.onRemoveCount = state.onRemoveCount;
+			state.ready = false;
+			try { state.controller?.abort(); } catch {}
+			if (state.viewToken) manager.releaseView(state.viewToken);
+			state.viewToken = null;
+			try { manager.evictInvisibleUnreferenced(manager.ledger().residentBytes); } catch {}
+			try { if (state.program) gl.deleteProgram(state.program); } catch {}
+			try { if (state.massProgram) gl.deleteProgram(state.massProgram); } catch {}
+			state.program = null;
+			state.massProgram = null;
+			state.resourceValues.clear();
+			state.residentTiers.clear();
+			notifyOwnership(false);
 			try { opts.onOwnershipChange?.(false, state.ownership.keys); } catch {}
 		},
 	};
@@ -970,12 +1549,18 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		maxInstances: Math.min(MAX_INSTANCES, 12000),
 		time: undefined as undefined | (() => number),
 		fetchImpl: (u: string, o?: any) => fetch(u, o),
+		residency: null as ResidencyManager | null,
+		viewId: null as string | null,
 		onReady: null as null | (() => void),
 		onError: null as null | ((message: string) => void),
 		onFallback: null as null | (() => void),
+		onOwnerChange: null as null | ((owner: "coarse" | "native" | "none", fade: number) => void),
 	}, options || {});
+	const kitTier: KitTier = opts.tier === "mobile" ? "mobile" : "desktop";
+	const manager: ResidencyManager = opts.residency ?? getSharedResidency(kitTier);
+	const viewId: string = opts.viewId ?? nextViewId("foliage");
 	const state: any = {
-		map: null, gl: null, disposed: false, failed: false, error: null,
+		map: null, gl: null, disposed: false, contextLost: false, failed: false, error: null,
 		program: null, contactProgram: null, loc: {} as any, contactLoc: {} as any,
 		template: null, contactTemplate: null,
 		buffers: { broad: null, palm: null },
@@ -992,13 +1577,24 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		haveTile: false,
 		ready: false,
 		readyNotified: false,
+		viewToken: null as ViewToken | null,
+		controller: null as AbortController | null,
+		generation: 0,
+		contextRestoreCount: 0, onAddCount: 0, onRemoveCount: 0,
+		fence: createRevisionFence(),
+		owner: "coarse" as "coarse" | "native" | "none",
+		resource: null as any,
 		celestial: { azimuthDeg: 180, elevationDeg: 60, source: "sun" as const, sunElevationDeg: 60 },
 		lightOpts: {} as any,
 		palette: { trunk: "#5a4834", contact: "#192818" },
+		logs: [] as any[],
 		stats: {
 			visible: 0, tiles: 0, instances: 0, triangles: 0, draws: 0, fetched: 0, pending: 0, frames: 0,
 			bytes: 0, indexBytes: 0, requestedBytes: 0, failures: 0, zoom: 0, perTile: 0,
 			candidates: 0, culled: 0, familyBroadleaf: 0, familyPalm: 0, time: 0, glError: null,
+			staleResponsesDiscarded: 0, cancelledUploads: 0, cancelledTileRequests: 0, owner: "coarse" as string, loweredDetail: 0,
+			contextRestoreCount: 0, maxInflight: 2, drawBudget: DRAW_BUDGET,
+			onAddCount: 0, onRemoveCount: 0,
 		},
 	};
 
@@ -1011,7 +1607,7 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 	}
 
 	function maybeReady() {
-		if (state.readyNotified || state.disposed) return;
+		if (state.readyNotified || state.disposed || state.failed || state.contextLost) return;
 		if (!state.texture || !state.haveTile || !state.program || !state.index) return;
 		state.ready = true;
 		state.readyNotified = true;
@@ -1020,21 +1616,26 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 	}
 
 	function fail(message: string) {
-		if (state.disposed) return;
+		if (state.disposed || state.contextLost) return;
 		state.failed = true;
 		state.error = String(message).slice(0, 200);
 		state.stats.failures += 1;
 		console.warn("[atlas] native foliage preview unavailable", state.error);
 		try { opts.onError?.(state.error!); } catch {}
 		try { opts.onFallback?.(); } catch {}
+		state.owner = "coarse";
+		state.stats.owner = "coarse";
+		try { opts.onOwnerChange?.("coarse", Number(state.fade) || 0); } catch {}
 		state.map?.triggerRepaint?.();
 	}
 
 	function abortPending(key: string) {
 		const pending = state.pending.get(key);
 		if (!pending) return;
-		pending.controller.abort();
+		try { pending.controller.abort(); } catch {}
+		state.fence.abort(key);
 		state.pending.delete(key);
+		state.stats.cancelledTileRequests += 1;
 	}
 
 	function tileState(key: string) {
@@ -1053,7 +1654,9 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		const tile = tileState(key);
 		if (tile.have >= target) return;
 		const controller = new AbortController();
-		state.pending.set(key, { controller, target });
+		const req = state.fence.beginRequest(key);
+		const gen = state.generation;
+		state.pending.set(key, { controller, target, req, gen });
 		const start = entry.o + tile.have * RECORD_BYTES;
 		const end = entry.o + Math.min(target, entry.n) * RECORD_BYTES;
 		(async () => {
@@ -1061,7 +1664,12 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 				const res = await opts.fetchImpl(opts.binUrl, { headers: { Range: `bytes=${start}-${end - 1}` }, signal: controller.signal });
 				if (!res.ok && res.status !== 206) throw new Error(`range ${res.status}`);
 				const chunk = new Uint8Array(await res.arrayBuffer());
-				if (state.disposed) return;
+				// Stale tile response fence: discard late/aborted/replaced/old-context responses.
+				const currentPending = state.pending.get(key);
+				if (state.disposed || state.contextLost || controller.signal.aborted || gen !== state.generation || currentPending?.req?.requestId !== req.requestId || !state.fence.isCurrent(req)) {
+					state.stats.staleResponsesDiscarded += 1;
+					return;
+				}
 				const need = end - start;
 				if (chunk.byteLength < need) throw new Error(`short range ${chunk.byteLength}/${need}`);
 				const capacity = Math.min(entry.n, Math.max(target, tile.have)) * RECORD_BYTES;
@@ -1077,22 +1685,30 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 				if (!state.haveTile) state.haveTile = true;
 				maybeReady();
 			} catch (error: any) {
-				if (controller.signal.aborted || state.disposed) return;
+				if (controller.signal.aborted || state.disposed || state.contextLost || gen !== state.generation) return;
+				const currentPending = state.pending.get(key);
+				if (currentPending?.req?.requestId !== req.requestId) { state.stats.staleResponsesDiscarded += 1; return; }
 				state.lost.add(key);
 				state.stats.failures += 1;
 				if (state.stats.failures === 1) console.warn("[atlas] native foliage tile failed", key, String(error).slice(0, 100));
 			} finally {
-				state.pending.delete(key);
-				if (!state.disposed) map.triggerRepaint?.();
+				state.fence.finish(req);
+				const currentPending = state.pending.get(key);
+				if (currentPending?.req?.requestId === req.requestId) state.pending.delete(key);
+				if (!state.disposed && !state.contextLost) map.triggerRepaint?.();
 			}
 		})();
 	}
 
 	async function loadIndex() {
+		const gen = state.generation;
 		try {
-			const res = await opts.fetchImpl(opts.indexUrl, {});
+			const signal = state.controller?.signal;
+			const res = await opts.fetchImpl(opts.indexUrl, { signal });
+			if (state.disposed || state.contextLost || gen !== state.generation) return;
 			if (!res.ok) throw new Error(`index ${res.status}`);
 			const text = await res.text();
+			if (state.disposed || state.contextLost || gen !== state.generation) return;
 			state.stats.indexBytes = text.length;
 			const json = JSON.parse(text);
 			if (!json || json.format?.struct !== "<HHBBBB" || !json.tiles) throw new Error("bad index format");
@@ -1105,7 +1721,8 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 			}
 			state.index = mapIdx;
 			state.map?.triggerRepaint?.();
-		} catch (error) {
+		} catch (error: any) {
+			if (error?.name === "AbortError" || state.disposed || state.contextLost || gen !== state.generation) return;
 			fail(`foliage index: ${String((error as any)?.message ?? error)}`);
 		}
 	}
@@ -1204,7 +1821,22 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 				else broadCandidates += 1;
 			}
 		}
-		const draw = Math.min(candidates, cap);
+		let draw = Math.min(candidates, cap);
+		// Pre-allocation cap check for instance buffers (vertex/index/instance + template and
+		// resident textures). If the visible set cannot fit, lower detail and log why.
+		const templateBytes = Number(state.templateBytes) || 0;
+		let lowered = 0;
+		while (draw > 1) {
+			const instanceBytes = draw * 12 * 2; // broad + palm instance buffers, worst case
+			const projected = manager.ledger().residentBytes + templateBytes + instanceBytes;
+			if (projected <= manager.caps.residentBytes) break;
+			lowered += 1;
+			draw = Math.max(1, Math.floor(draw / 2));
+		}
+		if (lowered > 0) {
+			state.stats.loweredDetail += 1;
+			state.logs.push({ type: "lowered-instance-detail", reason: `resident cap ${manager.caps.residentBytes}: halved instance draw ${lowered} time(s) to ${draw}`, at: Date.now() });
+		}
 		state.stats.candidates = candidates;
 		state.stats.culled = Math.max(0, candidates - draw);
 		if (!draw) {
@@ -1315,49 +1947,117 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		return { vbo, vao, vertexCount: template.vertexCount };
 	}
 
-	async function init() {
-		const gl = state.gl;
-		const map = state.map;
-		try {
+	function canopyTextureSpec(): ResourceSpec {
+		const files = (WORLD_KIT_ENTRIES["canopy-cutout"].files as any).albedoAlpha[kitTier];
+		const dims = Array.isArray(files?.[0]?.dimensions) ? files[0].dimensions : [512, 512];
+		const transferBytes = (files ?? []).reduce((s: number, f: any) => s + (Number(f.bytes) || 0), 0);
+		return textureResourceSpec({
+			key: `texture:canopy-cutout:albedoAlpha:${WORLD_KIT.hash12}:${kitTier}`,
+			width: Number(dims[0]) || 512,
+			height: Number(dims[1]) || 512,
+			levels: files?.length ?? 5,
+			slices: 1,
+			transferBytes,
+			detail: undefined,
+			description: `canopy-cutout:${kitTier}`,
+			dispose: (value: any) => { try { if (value?.texture) state.gl?.deleteTexture(value.texture); } catch {} },
+		});
+	}
+
+	function linkFoliagePrograms(gl: WebGL2RenderingContext) {
+		if (!state.program) {
 			state.program = linkProgram(gl, FOLIAGE_VERT, FOLIAGE_FRAG);
-			state.contactProgram = linkProgram(gl, CONTACT_VERT, CONTACT_FRAG);
 			const loc: any = {};
 			for (const name of ["a_pos", "a_nrm", "a_uv", "a_part", "a_bend", "a_delta", "a_hrs"]) loc[name] = gl.getAttribLocation(state.program, name);
 			for (const name of ["u_matrix", "u_pxPerUnit", "u_pxPerMetre", "u_fade", "u_time", "u_canopy", "u_lightDir", "u_sunColor", "u_skyColor", "u_sunIntensity", "u_skyFill", "u_trunkColor"]) loc[name] = gl.getUniformLocation(state.program, name);
 			state.loc = loc;
+		}
+		if (!state.contactProgram) {
+			state.contactProgram = linkProgram(gl, CONTACT_VERT, CONTACT_FRAG);
 			const cloc: any = {};
 			for (const name of ["a_pos", "a_nrm", "a_uv", "a_part", "a_bend", "a_delta", "a_hrs"]) cloc[name] = gl.getAttribLocation(state.contactProgram, name);
 			for (const name of ["u_matrix", "u_pxPerUnit", "u_pxPerMetre", "u_fade", "u_contactColor", "u_contactAlpha"]) cloc[name] = gl.getUniformLocation(state.contactProgram, name);
 			state.contactLoc = cloc;
-			state.buffers.broad = gl.createBuffer();
-			state.buffers.palm = gl.createBuffer();
-			const templates = buildFamilyTemplates();
-			state.templateBytes = templates.broad.vertices.byteLength + templates.palm.vertices.byteLength + templates.contact.vertices.byteLength;
-			state.template = {
-				broad: makeTemplateVao(gl, state.program, loc, templates.broad, state.buffers.broad),
-				palm: makeTemplateVao(gl, state.program, loc, templates.palm, state.buffers.palm),
-			};
-			state.contactTemplate = {
-				broad: makeTemplateVao(gl, state.contactProgram, cloc, templates.contact, state.buffers.broad),
-				palm: makeTemplateVao(gl, state.contactProgram, cloc, templates.contact, state.buffers.palm),
-			};
-			state.triangles = {
-				broad: templates.broad.triangles,
-				palm: templates.palm.triangles,
-				contact: templates.contact.triangles,
-			};
-			const canopyEntry = WORLD_KIT_ENTRIES["canopy-cutout"].files as any;
-			const tier = opts.tier === "mobile" ? "mobile" : "desktop";
-			loadKitTexture(gl, canopyEntry.albedoAlpha[tier], { fetchImpl: opts.fetchImpl })
-				.then((tex) => {
-					if (state.disposed) { gl.deleteTexture(tex.texture); return; }
-					state.texture = tex;
-					maybeReady();
-					map.triggerRepaint?.();
-				})
-				.catch((error) => fail(`canopy texture: ${String(error?.message ?? error)}`));
+		}
+	}
+
+	function buildFoliageBuffers(gl: WebGL2RenderingContext) {
+		state.buffers.broad = gl.createBuffer();
+		state.buffers.palm = gl.createBuffer();
+		const templates = buildFamilyTemplates();
+		state.templateBytes = templates.broad.vertices.byteLength + templates.palm.vertices.byteLength + templates.contact.vertices.byteLength;
+		state.template = {
+			broad: makeTemplateVao(gl, state.program, state.loc, templates.broad, state.buffers.broad),
+			palm: makeTemplateVao(gl, state.program, state.loc, templates.palm, state.buffers.palm),
+		};
+		state.contactTemplate = {
+			broad: makeTemplateVao(gl, state.contactProgram, state.contactLoc, templates.contact, state.buffers.broad),
+			palm: makeTemplateVao(gl, state.contactProgram, state.contactLoc, templates.contact, state.buffers.palm),
+		};
+		state.triangles = {
+			broad: templates.broad.triangles,
+			palm: templates.palm.triangles,
+			contact: templates.contact.triangles,
+		};
+	}
+
+	async function loadCanopyTexture(gen: number, signal: AbortSignal) {
+		const gl = state.gl;
+		const map = state.map;
+		const spec = canopyTextureSpec();
+		state.resourceSpec = spec;
+		const files = (WORLD_KIT_ENTRIES["canopy-cutout"].files as any).albedoAlpha[kitTier];
+		const res = await manager.request(state.viewToken, spec, async () => {
+			const tex = await loadKitTexture(gl, files, {
+				fetchImpl: opts.fetchImpl,
+				signal,
+				onAbort: () => { state.stats.cancelledUploads += 1; },
+			});
+			if (state.disposed || state.contextLost || gen !== state.generation || signal.aborted) {
+				try { state.gl?.deleteTexture(tex.texture); } catch {}
+				state.stats.cancelledUploads += 1;
+				const e: any = new Error("aborted after decode"); e.name = "AbortError"; throw e;
+			}
+			return tex;
+		}, { visible: true });
+		if (state.disposed || state.contextLost || gen !== state.generation) return;
+		if (!res.ok) {
+			if (res.status === "stale") return;
+			fail(`canopy texture: ${res.reason ?? res.error ?? "request failed"}`);
+			return;
+		}
+		state.texture = res.value;
+		state.resource = res.entry ?? null;
+		state.resourceValue = res.value;
+		maybeReady();
+		map.triggerRepaint?.();
+	}
+
+	async function init() {
+		const gl = state.gl;
+		const map = state.map;
+		const gen = ++state.generation;
+		state.failed = false;
+		state.ready = false;
+		state.readyNotified = false;
+		state.haveTile = false;
+		state.signature = "";
+		state.tiles.clear();
+		state.lost.clear();
+		state.index = null;
+		state.stats.staleResponsesDiscarded = 0;
+		for (const key of [...state.pending.keys()]) abortPending(key);
+		try {
+			try { state.controller?.abort(); } catch {}
+			state.controller = new AbortController();
+			state.viewToken = manager.beginView(viewId);
+			state.fence = createRevisionFence();
+			linkFoliagePrograms(gl);
+			buildFoliageBuffers(gl);
+			loadCanopyTexture(gen, state.controller.signal);
 			loadIndex();
 		} catch (error) {
+			if (state.disposed || state.contextLost || gen !== state.generation) return;
 			fail(String((error as any)?.message ?? error));
 		}
 	}
@@ -1369,14 +2069,30 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		onAdd(map: any, gl: WebGL2RenderingContext) {
 			state.map = map;
 			state.gl = gl;
+			state.disposed = false;
+			state.contextLost = false;
+			state.onAddCount += 1;
+			state.stats.onAddCount = state.onAddCount;
 			init();
 		},
 		render(gl: WebGL2RenderingContext, args: any) {
 			const map = state.map;
-			if (!state.index || state.failed || state.disposed || !state.program) return;
+			if (!state.index || state.failed || state.disposed || state.contextLost || !state.program) return;
 			const zoom = map.getZoom();
 			const fade = treeFade(zoom);
 			state.stats.zoom = +zoom.toFixed(3);
+			const transition = foliageOwnerFor({
+				fade,
+				nativeReady: Boolean(state.ready && state.texture && state.program && !state.failed && !state.contextLost),
+				nativeFailed: state.failed,
+				coarseEnabled: true,
+			});
+			if (state.owner !== transition.owner) {
+				state.owner = transition.owner;
+				try { opts.onOwnerChange?.(transition.owner, fade); } catch {}
+			}
+			state.stats.owner = transition.owner;
+			state.stats.fade = fade;
 			if (fade <= 0.002) {
 				for (const key of [...state.pending.keys()]) abortPending(key);
 				state.stats.visible = 0;
@@ -1407,7 +2123,7 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 			for (const key of [...state.pending.keys()]) if (!inView.has(key)) abortPending(key);
 			let inflight = state.pending.size;
 			for (const key of keys) {
-				if (inflight >= 6) break;
+				if (inflight >= 2) break;
 				const want = counts.get(key) || 0;
 				if (!want) continue;
 				const tile = state.tiles.get(key);
@@ -1437,7 +2153,7 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 			let drawn = 0;
 			let tris = 0;
 			const time = typeof opts.time === "function" ? Number(opts.time()) || 0 : 0;
-			if (total > 0 && state.ready && baseKey && state.texture && state.buffers.broad && state.buffers.palm) {
+			if (total > 0 && state.ready && state.owner === "native" && baseKey && state.texture && state.buffers.broad && state.buffers.palm) {
 				const baseEntry = state.index!.get(baseKey);
 				const pxPerUnit = worldSize / (EXTENT * TILE_N);
 				const pxPerMetre = worldSize / (EARTH_C * Math.cos(tileLat(baseEntry.y) * DEG));
@@ -1531,6 +2247,71 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		},
 		isReady() { return state.ready; },
 		hasFailed() { return state.failed; },
+		noteContextLost() {
+			state.contextLost = true;
+			state.ready = false;
+			for (const key of [...state.pending.keys()]) abortPending(key);
+			try { state.controller?.abort(); } catch {}
+			state.owner = "coarse";
+			state.stats.owner = "coarse";
+		},
+		noteContextRestore() {
+			state.contextRestoreCount += 1;
+			state.stats.contextRestoreCount = state.contextRestoreCount;
+		},
+		handleContextLost() {
+			if (state.disposed) return;
+			state.contextLost = true;
+			state.ready = false;
+			for (const key of [...state.pending.keys()]) abortPending(key);
+			try { state.controller?.abort(); } catch {}
+			state.owner = "coarse";
+			state.stats.owner = "coarse";
+			try { opts.onFallback?.(); } catch {}
+			try { opts.onOwnerChange?.("coarse", Number(state.fade) || 0); } catch {}
+		},
+		handleContextRestored() {
+			if (state.disposed) return;
+			const gl = state.gl;
+			state.contextRestoreCount += 1;
+			state.stats.contextRestoreCount = state.contextRestoreCount;
+			state.contextLost = false;
+			state.failed = false;
+			state.error = null;
+			state.ready = false;
+			state.readyNotified = false;
+			state.signature = "";
+			state.program = null;
+			state.contactProgram = null;
+			state.template = null;
+			state.contactTemplate = null;
+			state.buffers = { broad: null, palm: null };
+			state.texture = null;
+			state.resource = null;
+			state.resourceValue = null;
+			state.lost.clear();
+			for (const key of [...state.pending.keys()]) abortPending(key);
+			try { state.controller?.abort(); } catch {}
+			state.controller = new AbortController();
+			state.viewToken = manager.beginView(viewId);
+			state.generation += 1;
+			const gen = state.generation;
+			state.fence = createRevisionFence();
+			try {
+				linkFoliagePrograms(gl);
+				buildFoliageBuffers(gl);
+				if (state.index) {
+					state.haveTile = [...state.tiles.values()].some((t: any) => t.have > 0);
+					if (state.haveTile) maybeReady();
+				}
+				loadCanopyTexture(gen, state.controller.signal);
+				if (!state.index) loadIndex();
+			} catch (error: any) {
+				fail(String(error?.message ?? error));
+				return;
+			}
+			state.map?.triggerRepaint?.();
+		},
 		getStats() {
 			const light = state.ready ? lightNow() : null;
 			return {
@@ -1538,9 +2319,10 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 				ready: state.ready,
 				failed: state.failed,
 				error: state.error,
-				tier: opts.tier,
+				tier: kitTier,
 				maxInstances: opts.maxInstances,
 				fade: state.fade ?? null,
+				owner: state.owner,
 				motion: typeof opts.time === "function",
 				texture: state.texture ? {
 					width: state.texture.width,
@@ -1558,6 +2340,26 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 					nightFactor: light.nightFactor,
 					doubleShadow: light.doubleShadow,
 				} : null,
+				memory: {
+					ledger: manager.ledger(),
+					caps: manager.caps,
+					drawBudget: DRAW_BUDGET,
+					templateBytes: state.templateBytes || 0,
+					instanceBufferBytes: (state.capacity.broad || 0) + (state.capacity.palm || 0),
+					textureBytes: state.texture?.decodedBytes || 0,
+				},
+				context: {
+					contextLost: state.contextLost,
+					restoreCount: state.contextRestoreCount,
+					generation: state.generation,
+					cancelledUploads: state.stats.cancelledUploads,
+					staleResponsesDiscarded: state.stats.staleResponsesDiscarded,
+					viewRevision: state.viewToken?.revision ?? null,
+					onAddCount: state.onAddCount,
+					onRemoveCount: state.onRemoveCount,
+				},
+				transition: { owner: state.owner, fade: state.fade ?? 0, overlapForbidden: true, switchAtFade: 0.5 },
+				logs: state.logs.slice(-32),
 				familyCells: { broadleaf: [0, 1, 2, 3, 5], palm: [4, 6, 7] },
 				foregroundReducedMotionStable: typeof opts.time === "function",
 				notes: "cutout alpha-test with depth writes; contact pass blended without depth write; wind frozen when ambient clock is frozen",
@@ -1565,7 +2367,14 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 		},
 		onRemove(_map: any, gl: WebGL2RenderingContext) {
 			state.disposed = true;
+			state.onRemoveCount += 1;
+			state.stats.onRemoveCount = state.onRemoveCount;
+			state.ready = false;
 			for (const key of [...state.pending.keys()]) abortPending(key);
+			try { state.controller?.abort(); } catch {}
+			if (state.viewToken) manager.releaseView(state.viewToken);
+			state.viewToken = null;
+			try { manager.evictInvisibleUnreferenced(manager.ledger().residentBytes); } catch {}
 			state.tiles.clear();
 			for (const group of [state.template, state.contactTemplate]) {
 				if (!group) continue;
@@ -1575,9 +2384,16 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 				}
 			}
 			for (const k of ["broad", "palm"]) if (state.buffers[k]) gl.deleteBuffer(state.buffers[k]);
-			if (state.texture?.texture) gl.deleteTexture(state.texture.texture);
+			state.template = null;
+			state.contactTemplate = null;
+			state.buffers = { broad: null, palm: null };
+			state.texture = null;
+			state.resource = null;
+			state.resourceValue = null;
 			if (state.program) gl.deleteProgram(state.program);
 			if (state.contactProgram) gl.deleteProgram(state.contactProgram);
+			state.program = null;
+			state.contactProgram = null;
 		},
 	};
 	return layer;

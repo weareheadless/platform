@@ -1,0 +1,120 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "desktop-day-approach",
+  "cell": "desktop-day",
+  "kind": "approach",
+  "clock": "day",
+  "note": "Live dashboard-visible camera easeTo from zoom 15 to committed maxZoom 17 at the seam block; foliage wind + sea/sky ambient motion continue.",
+  "dashboardVisible": true,
+  "frameCount": 8,
+  "frames": [
+    {
+      "file": "clips/desktop-day-approach/frame-000.jpg",
+      "timestamp": 1797362908.484588,
+      "sha256": "003b9b21912f50de47e1367b02e5a627b7974420cfe5feb155fcda2adc62dd88",
+      "bytes": 138621
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-001.jpg",
+      "timestamp": 1797362908.745904,
+      "sha256": "be77611517c5399f9f78fc450c95416f916e3b6db07eb2f90367cfbef7bf5e41",
+      "bytes": 171412
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-002.jpg",
+      "timestamp": 1797362909.646289,
+      "sha256": "ad77494d5f284e3086960534d0d7d3f9cf52d2f9944df3afdbd007d82996d623",
+      "bytes": 172479
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-003.jpg",
+      "timestamp": 1797362910.702585,
+      "sha256": "8ecd71f68812ca474937a13fa06eba76bcaec29bbda05d803a7ce192ddef4506",
+      "bytes": 174968
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-004.jpg",
+      "timestamp": 1797362911.93761,
+      "sha256": "0ca845b57b8546d623e3e765c2ca2a8c99d548666ac88c3515af78c9a76a06b0",
+      "bytes": 174798
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-005.jpg",
+      "timestamp": 1797362912.772892,
+      "sha256": "68f60cdf14bc51e66ed64a9c05efcad2c2d14f1f5f6f64b30c185d59ec82a84b",
+      "bytes": 156320
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-006.jpg",
+      "timestamp": 1797362913.705706,
+      "sha256": "0714af9ef2f42cdd14ce60c23065ee489bd61b52398d0e797d5119ecc9125861",
+      "bytes": 140343
+    },
+    {
+      "file": "clips/desktop-day-approach/frame-007.jpg",
+      "timestamp": 1797362914.385188,
+      "sha256": "e2d97edf772a58d3e8caecaac04bf97c5cebf50c7bd8fd4ec602ace0c51ade43",
+      "bytes": 140304
+    }
+  ],
+  "stationaryCamera": false,
+  "trace": {
+    "start": {
+      "center": [
+        -87.461987,
+        20.19377
+      ],
+      "bearing": 20,
+      "zoom": 15,
+      "pitch": 30,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 50,
+        "requests": 50,
+        "time": 3.93,
+        "fps": 30
+      },
+      "seaFrames": 49,
+      "foliageTime": 3.933,
+      "archTier": "material",
+      "archExtent": 12.318
+    },
+    "end": {
+      "center": [
+        -87.46198700000002,
+        20.193770000000015
+      ],
+      "bearing": 20,
+      "zoom": 17,
+      "pitch": 42,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 56,
+        "requests": 53,
+        "time": 4.47,
+        "fps": 30
+      },
+      "seaFrames": 54,
+      "foliageTime": 4.467,
+      "archTier": "relief",
+      "archExtent": 50.621
+    },
+    "cameraMoved": true,
+    "moved": 3,
+    "renders": 6,
+    "driverAdvance": 0.54,
+    "seaFramesAdvance": 5,
+    "foliageTimeAdvance": 0.534
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": true,
+    "cameraStayed": false,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

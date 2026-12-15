@@ -1,0 +1,120 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "desktop-day-reverse",
+  "cell": "desktop-day",
+  "kind": "reverse",
+  "clock": "day",
+  "note": "Reverse dashboard-visible camera easeTo from zoom 17 back to zoom 15 at the seam block.",
+  "dashboardVisible": true,
+  "frameCount": 8,
+  "frames": [
+    {
+      "file": "clips/desktop-day-reverse/frame-000.jpg",
+      "timestamp": 1797362917.219524,
+      "sha256": "ea5e6a660b525d580e42df788149e5b02f349281901a2d5dbf962dac3df1b5c9",
+      "bytes": 140878
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-001.jpg",
+      "timestamp": 1797362917.75904,
+      "sha256": "27bea2eceacdb657b7d9c7fbd1b97bd0e22a92a6d1dd8dbd7d137c7a6e9d2fff",
+      "bytes": 140908
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-002.jpg",
+      "timestamp": 1797362918.364895,
+      "sha256": "5808eb435ed2481673048fe3315a7e548c22b1dcb416ec340c2a28cac0be0962",
+      "bytes": 140918
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-003.jpg",
+      "timestamp": 1797362919.000409,
+      "sha256": "c43fdbc305d9e41b9bde11c69ef6ae0643ebdc4608d7eb78eee1873a50b6e017",
+      "bytes": 140405
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-004.jpg",
+      "timestamp": 1797362919.942432,
+      "sha256": "735f6380aeef9d24d18286f39d92e2edaa6c2b41e477d0ef9a22bbd56b81c45c",
+      "bytes": 176672
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-005.jpg",
+      "timestamp": 1797362921.259875,
+      "sha256": "dc550e5c8417eead2048c09404a2f799eaa04b5579711828238abe3e78e9a266",
+      "bytes": 203136
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-006.jpg",
+      "timestamp": 1797362922.328981,
+      "sha256": "2a431c9ec290033b1b6644c630b276810175865640660454a5629d9ae46a706b",
+      "bytes": 203344
+    },
+    {
+      "file": "clips/desktop-day-reverse/frame-007.jpg",
+      "timestamp": 1797362923.3119,
+      "sha256": "478dd23dbd3aa19a020939a6fddbc650da774128b76cd0186c6c85282a72fd51",
+      "bytes": 205695
+    }
+  ],
+  "stationaryCamera": false,
+  "trace": {
+    "start": {
+      "center": [
+        -87.461987,
+        20.19377
+      ],
+      "bearing": 20,
+      "zoom": 17,
+      "pitch": 42,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 62,
+        "requests": 59,
+        "time": 5.07,
+        "fps": 30
+      },
+      "seaFrames": 60,
+      "foliageTime": 5.067,
+      "archTier": "relief",
+      "archExtent": 50.621
+    },
+    "end": {
+      "center": [
+        -87.46198700000002,
+        20.193770000000015
+      ],
+      "bearing": 20,
+      "zoom": 15,
+      "pitch": 30,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 68,
+        "requests": 61,
+        "time": 5.6,
+        "fps": 30
+      },
+      "seaFrames": 65,
+      "foliageTime": 5.6,
+      "archTier": "material",
+      "archExtent": 12.318
+    },
+    "cameraMoved": true,
+    "moved": 4,
+    "renders": 6,
+    "driverAdvance": 0.53,
+    "seaFramesAdvance": 5,
+    "foliageTimeAdvance": 0.533
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": true,
+    "cameraStayed": false,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

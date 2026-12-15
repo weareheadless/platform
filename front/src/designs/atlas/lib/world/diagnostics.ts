@@ -162,6 +162,9 @@ export function createWorldDiagnostics(options: { mode: WorldMode; tier: KitTier
 		mode: options.mode,
 		tier: options.tier,
 		ownership: { masked: false, keys: 0, layerIds: [] as string[] },
+		lod: null as any,
+		memory: null as any,
+		fallbacks: [] as { layer: string; reason: string; atMs: number }[],
 		frames: 0,
 		draws: 0,
 		lastDraws: 0,
@@ -172,6 +175,16 @@ export function createWorldDiagnostics(options: { mode: WorldMode; tier: KitTier
 	return {
 		setOwnership(masked: boolean, keys: number, layerIds: string[]) {
 			state.ownership = { masked: Boolean(masked), keys, layerIds: [...layerIds] };
+		},
+		setLod(lod: any) {
+			state.lod = lod;
+		},
+		setMemory(memory: any) {
+			state.memory = memory;
+		},
+		recordFallback(layer: string, reason: string) {
+			state.fallbacks.push({ layer, reason: String(reason).slice(0, 240), atMs: Math.round(performance.now()) });
+			if (state.fallbacks.length > 32) state.fallbacks.shift();
 		},
 		recordFrame(draws: number, triangles = 0, instances = 0) {
 			state.frames += 1;

@@ -1,0 +1,114 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "desktop-day-sea",
+  "cell": "desktop-day",
+  "kind": "sea",
+  "clock": "day",
+  "note": "Stationary clean-map CDP screencast at the sea/sky diagnostic pose; sea wave frames advance.",
+  "dashboardVisible": false,
+  "frameCount": 7,
+  "frames": [
+    {
+      "file": "clips/desktop-day-sea/frame-000.jpg",
+      "timestamp": 1797362942.12171,
+      "sha256": "778c4f77ef747cd840f73754f3ce3247663361671b45266cce757df3874835ba",
+      "bytes": 23411
+    },
+    {
+      "file": "clips/desktop-day-sea/frame-001.jpg",
+      "timestamp": 1797362942.179263,
+      "sha256": "3cd724533db43bbaf1948f09a8b0b404711e649b0d103c8bb3c45e83f073d7f9",
+      "bytes": 23508
+    },
+    {
+      "file": "clips/desktop-day-sea/frame-002.jpg",
+      "timestamp": 1797362942.600519,
+      "sha256": "8e7063ca9cda688a849366ef36ec65d3372c511e2578dd19e7afac242f9162e1",
+      "bytes": 23510
+    },
+    {
+      "file": "clips/desktop-day-sea/frame-003.jpg",
+      "timestamp": 1797362943.084478,
+      "sha256": "4f8df0c1a2a686896ab5ec55ae998a1f486d00242d98d9e72bd3ce2c4895d471",
+      "bytes": 43502
+    },
+    {
+      "file": "clips/desktop-day-sea/frame-004.jpg",
+      "timestamp": 1797362943.486523,
+      "sha256": "b4b62c97da26355e237b12b5ddb8b04395e6c6b3002a981462edfb2c1cac5746",
+      "bytes": 43698
+    },
+    {
+      "file": "clips/desktop-day-sea/frame-005.jpg",
+      "timestamp": 1797362943.898729,
+      "sha256": "955f0a672cf823207c7117cd5ac9a8e2802fa313c6637b640e6079d5ca19c3be",
+      "bytes": 43737
+    },
+    {
+      "file": "clips/desktop-day-sea/frame-006.jpg",
+      "timestamp": 1797362944.317707,
+      "sha256": "79820018dac18841d01e8c99a3c19e78ab41d84a51601434ac03cb294861bcc7",
+      "bytes": 43727
+    }
+  ],
+  "stationaryCamera": true,
+  "trace": {
+    "start": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "bearing": 174.99999999999997,
+      "zoom": 16.2,
+      "pitch": 82,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 93,
+        "requests": 86,
+        "time": 7.83,
+        "fps": 30
+      },
+      "seaFrames": 86,
+      "foliageTime": 7.833,
+      "archTier": "relief",
+      "archExtent": 249.108
+    },
+    "end": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "bearing": 174.99999999999997,
+      "zoom": 16.2,
+      "pitch": 82,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 99,
+        "requests": 92,
+        "time": 8.37,
+        "fps": 30
+      },
+      "seaFrames": 91,
+      "foliageTime": 8.367,
+      "archTier": "relief",
+      "archExtent": 249.108
+    },
+    "cameraMoved": false,
+    "moved": 0,
+    "renders": 5,
+    "driverAdvance": 0.54,
+    "seaFramesAdvance": 5,
+    "foliageTimeAdvance": 0.534
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": false,
+    "cameraStayed": true,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}

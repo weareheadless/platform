@@ -1,0 +1,108 @@
+{
+  "schema": "atlas-world-focus/P06e/clip/1",
+  "name": "phone-day-wind",
+  "cell": "phone-day",
+  "kind": "wind",
+  "clock": "day",
+  "note": "Stationary clean-map CDP screencast at home; canopy cutout wind and sea/sky ambient clock advance.",
+  "dashboardVisible": false,
+  "frameCount": 6,
+  "frames": [
+    {
+      "file": "clips/phone-day-wind/frame-000.jpg",
+      "timestamp": 1797363007.567124,
+      "sha256": "55851c3daebe6df9448699844b9e868173674a120d774a9357777c81f694bfb0",
+      "bytes": 28045
+    },
+    {
+      "file": "clips/phone-day-wind/frame-001.jpg",
+      "timestamp": 1797363008.461589,
+      "sha256": "e1fda00062ae24beba53a4eaa94c0a95faf1fd51d7ba15cd4bed691e3eb4338c",
+      "bytes": 28052
+    },
+    {
+      "file": "clips/phone-day-wind/frame-002.jpg",
+      "timestamp": 1797363008.475097,
+      "sha256": "e1fda00062ae24beba53a4eaa94c0a95faf1fd51d7ba15cd4bed691e3eb4338c",
+      "bytes": 28052
+    },
+    {
+      "file": "clips/phone-day-wind/frame-003.jpg",
+      "timestamp": 1797363009.454903,
+      "sha256": "acbf91dfe47d8cee385cbd27b7503bce5d9ffbf7c33ea365366ad8d1411da4b0",
+      "bytes": 28055
+    },
+    {
+      "file": "clips/phone-day-wind/frame-004.jpg",
+      "timestamp": 1797363010.274431,
+      "sha256": "4835a25f04690ebb7003ef0be72a3fa0f36731661aefd58eadfe1367340452bf",
+      "bytes": 28038
+    },
+    {
+      "file": "clips/phone-day-wind/frame-005.jpg",
+      "timestamp": 1797363011.003879,
+      "sha256": "ca48f1b6b5fe5f45b155d5207dddc8caab64d1c28a181a87c35491c6a5971104",
+      "bytes": 28045
+    }
+  ],
+  "stationaryCamera": true,
+  "trace": {
+    "start": {
+      "center": [
+        -87.4601411,
+        20.1937468
+      ],
+      "bearing": 160.80020807083665,
+      "zoom": 15.9,
+      "pitch": 66,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 108,
+        "requests": 93,
+        "time": 8.78,
+        "fps": 30
+      },
+      "seaFrames": 115,
+      "foliageTime": 8.783,
+      "archTier": "material",
+      "archExtent": 23.915
+    },
+    "end": {
+      "center": [
+        -87.4601411,
+        20.1937468
+      ],
+      "bearing": 160.80020807083665,
+      "zoom": 15.9,
+      "pitch": 66,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 113,
+        "requests": 98,
+        "time": 9.15,
+        "fps": 30
+      },
+      "seaFrames": 118,
+      "foliageTime": 9.15,
+      "archTier": "material",
+      "archExtent": 23.915
+    },
+    "cameraMoved": false,
+    "moved": 0,
+    "renders": 3,
+    "driverAdvance": 0.37,
+    "seaFramesAdvance": 3,
+    "foliageTimeAdvance": 0.367
+  },
+  "pass": {
+    "hasFrames": true,
+    "cameraMoved": false,
+    "cameraStayed": true,
+    "directionOk": true,
+    "motionObserved": true,
+    "seaFramesAdvanced": true,
+    "windTimeAdvanced": true
+  }
+}
