@@ -4,10 +4,14 @@
  * Nothing here is a new identity. Each value is an externally issued mapping the platform
  * already stores:
  *
- * - `editorial_tenant`: the Editorial tenant. A site connection may carry its own mapping
- *   (`site_connections.editorial_tenant`, added in `0031_content_job_mappings.sql`); when it
- *   does not, the customer-level binding issued by the other app is used. Neither is a
- *   default: a job with neither holds.
+ * - `editorial_tenant`: the Editorial tenant. A site connection may carry its own explicit
+ *   mapping (`site_connections.editorial_tenant`, added in `0031_content_job_mappings.sql`),
+ *   which wins unchanged. Otherwise the customer-level `editorial_tenant` binding is used.
+ *   The canonical customer-level binding is the customer id, established once by the platform
+ *   at customer creation (`apps/web/src/lib/accounts.ts`, and for existing customers in
+ *   `0050_editorial_tenant_identity.sql`) identically for every tenant; it is a stored binding,
+ *   never computed or substituted at read time, and a customer id is never used as a stand-in
+ *   when no binding is present. A job with no binding at either level holds.
  * - `crawlseo_site` / `crawlseo_project`: the platform's own site and project identity in
  *   CrawlSEO. The evidence provider reads the owner context through exactly these two, and
  *   its `siteId` must agree with the platform's statement or it answers `409 site_mismatch`.

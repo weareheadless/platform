@@ -26,10 +26,16 @@ export async function customerForOrganization(orgId: string): Promise<string> {
   const organization = await (await clerkClient()).organizations.getOrganization({ organizationId: orgId });
   const id = slug(organization.name);
   try {
-    // One transaction: a customer never exists without its binding.
+    // One transaction: a customer never exists without its bindings. Its canonical Editorial
+    // tenant is its customer id, established here once and never computed at read time.
     await database.batch([
       database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, organization.name, nowIso()),
       database.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?1, 'clerk_org', ?2, 'Clerk organisation')").bind(id, orgId),
+      database
+        .prepare(
+          "INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'editorial_tenant', ?1, 'Canonical Editorial tenant')",
+        )
+        .bind(id),
     ]);
   } catch (error) {
     // Two first requests raced and the other one won (unique binding); use its customer.
