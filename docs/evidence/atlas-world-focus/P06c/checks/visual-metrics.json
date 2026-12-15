@@ -1,0 +1,2784 @@
+{
+  "schema": "atlas-world-focus/P06c/visual-metrics/1",
+  "generatedUtc": "2026-12-15T13:39:10.436Z",
+  "source": "deterministic image analysis (sharp raw RGB) of saved P06c evidence frames; no browser, no network",
+  "frames": [
+    {
+      "file": "controls/day-away-sun-clean.jpg",
+      "bytes": 115311,
+      "sha256": "6b0c06b3aee8acedb54fc830876898bcf37db181b187f14b3f0a585935ef6e3f",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        98.75582,
+        171.797986,
+        168.943866
+      ],
+      "meanLuma": 156.0632,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-coast-clean.jpg",
+      "bytes": 83075,
+      "sha256": "2068e9cfc25642f4b100dbd314cddea2cdd60afd96af681e422c85a9510ed397",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        123.546862,
+        184.518736,
+        183.312587
+      ],
+      "meanLuma": 171.469,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-defect-preview.jpg",
+      "bytes": 235219,
+      "sha256": "a5ec03a786460df92b065650752c1cabe5fb5bb1d493af47f87c032a2e1da81e",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        167.857911,
+        171.343572,
+        154.457259
+      ],
+      "meanLuma": 169.3833,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-home-clean.jpg",
+      "bytes": 313677,
+      "sha256": "888746df2231e00fa475e015a277b7b79f4159c28e04b80ca73916c9e10a0b57",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        101.710857,
+        110.663932,
+        87.682029
+      ],
+      "meanLuma": 107.1012,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-home-map.jpg",
+      "bytes": 446149,
+      "sha256": "4472f53329c77a558477db71da253c1237087670b305ea4c16c175441dd9af5e",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        73.916218,
+        80.540127,
+        67.616017
+      ],
+      "meanLuma": 78.1988,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-home.jpg",
+      "bytes": 341088,
+      "sha256": "b2773e6e5669b67c4a8393db33362dd152d3ae5c7ac8301bf5375c4dc7b3047f",
+      "width": 1440,
+      "height": 900,
+      "format": "jpeg",
+      "meanRGB": [
+        86.367224,
+        92.192727,
+        79.475907
+      ],
+      "meanLuma": 90.0361,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-north-clean.jpg",
+      "bytes": 127995,
+      "sha256": "25b7194b8fbde34a70b34d0d50f08fd6d6003bbd27cae51410048e21f3ec92fb",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        99.093367,
+        172.352374,
+        169.678857
+      ],
+      "meanLuma": 156.5845,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/day-pitch85-clean.jpg",
+      "bytes": 92369,
+      "sha256": "54648bf4224d3e4ef98199eece63572511907915a8c50edf48c427f63c25cc05",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        131.616162,
+        186.771222,
+        184.091689
+      ],
+      "meanLuma": 174.8518,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/night-away-sun-clean.jpg",
+      "bytes": 41839,
+      "sha256": "8061c4d0ca3eb4ad35b234f74bc3fe402026a7d1762b2fa65988ecc695b18905",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        4.510596,
+        6.074221,
+        26.16658
+      ],
+      "meanLuma": 7.1925,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/night-coast-clean.jpg",
+      "bytes": 38888,
+      "sha256": "e8f8a8bfe747da16431fe914a75b19be1f3838bca4af9e648df52327a38599d3",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        11.671657,
+        11.269206,
+        34.639711
+      ],
+      "meanLuma": 13.0421,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/night-home-clean.jpg",
+      "bytes": 157323,
+      "sha256": "ffe8d52da334e77a5b864b3c214e39a46688a3289e67f0ee0f3f7f06f7a40f6e",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        30.810503,
+        31.780528,
+        30.160059
+      ],
+      "meanLuma": 31.4573,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/night-home-map.jpg",
+      "bytes": 288118,
+      "sha256": "e2ed239ca9c6f09d5ae2db37800a43127298bf7799db76babef7cb854e49ca1d",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        34.169081,
+        35.40461,
+        34.841519
+      ],
+      "meanLuma": 35.1013,
+      "skyPureBlackShare": 0.0006
+    },
+    {
+      "file": "controls/night-home.jpg",
+      "bytes": 217700,
+      "sha256": "a6473f6da4101ee1fffd5b3810cca4d1ae0c54e552c8fdd37bea52ae1b22dfdd",
+      "width": 1440,
+      "height": 900,
+      "format": "jpeg",
+      "meanRGB": [
+        49.607806,
+        50.423442,
+        49.149864
+      ],
+      "meanLuma": 50.1581,
+      "skyPureBlackShare": 0.0019
+    },
+    {
+      "file": "controls/night-north-clean.jpg",
+      "bytes": 47398,
+      "sha256": "85de8b185e2689d7ac8c690f3176cea6144216ddbb2fc38cd961b482eec97adc",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        5.417859,
+        7.017645,
+        25.133903
+      ],
+      "meanLuma": 7.9855,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "controls/night-pitch85-clean.jpg",
+      "bytes": 36052,
+      "sha256": "14cb26d006f623cbd9657fcf88e21c623fa34d3acbc2b4e343a82aeb8a54c337",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        13.865537,
+        12.96787,
+        37.336197
+      ],
+      "meanLuma": 14.9181,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-day/both-coast.jpg",
+      "bytes": 99848,
+      "sha256": "b32ad4a6869aab597deffd63bb21eccab69bdc4754d0716088c963bc1bc3dd77",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        130.815827,
+        186.000782,
+        183.173618
+      ],
+      "meanLuma": 174.0643,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-day/both-home.jpg",
+      "bytes": 321965,
+      "sha256": "34fcce3e289a16a76b8d51cb6ae58d7433f4a643a6e5b9e10cdebf1cfc74d81a",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        103.151919,
+        111.535198,
+        87.76959
+      ],
+      "meanLuma": 108.037,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-day/sky-coast.jpg",
+      "bytes": 72987,
+      "sha256": "1d9bf1c27250a7dace8b00caca4eeedbda0672b3c5756acdd43a874c0c889ad2",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        124.046415,
+        185.900033,
+        186.828435
+      ],
+      "meanLuma": 172.817,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-day/sky-home.jpg",
+      "bytes": 312446,
+      "sha256": "25588896fdfe1571744c825ce9d9e13af1ce4e32da937b44a8bf89ecc315d9b7",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        101.581593,
+        110.475509,
+        87.499255
+      ],
+      "meanLuma": 106.9258,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-day/water-coast.jpg",
+      "bytes": 99307,
+      "sha256": "6bac0f8eb3a533f5ca0a99fa13a672f3c24b6db866f01752208149d1cbb2ed13",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        131.012589,
+        185.60231,
+        182.499342
+      ],
+      "meanLuma": 173.7725,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-day/water-home.jpg",
+      "bytes": 321315,
+      "sha256": "cdfed9361bafd8ab99b36c285320f70414eb0b09b1f2292e10f5157782693d9b",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        103.147311,
+        111.535811,
+        87.766843
+      ],
+      "meanLuma": 108.0363,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-night/both-coast.jpg",
+      "bytes": 16364,
+      "sha256": "3869e7375433824e34ac38b5cb3c87f47002d91ba5c950113a30f05ce5cbde61",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        9.08598,
+        8.850508,
+        30.518254
+      ],
+      "meanLuma": 10.465,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-night/both-home.jpg",
+      "bytes": 151690,
+      "sha256": "abe3752be5c89a914c13b1519fccd1533e08af8b98c2c8807f70c9c70302f20e",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        30.726672,
+        31.585571,
+        29.133721
+      ],
+      "meanLuma": 31.2259,
+      "skyPureBlackShare": 0.0004
+    },
+    {
+      "file": "frames/desktop-night/sky-coast.jpg",
+      "bytes": 38650,
+      "sha256": "20a61bd8706c5aa2f487f5cbdba4563c6e5f68deaba30017dd290a1fe736fb0d",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        9.213385,
+        9.455866,
+        32.752559
+      ],
+      "meanLuma": 11.0863,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-night/sky-home.jpg",
+      "bytes": 156455,
+      "sha256": "20e1e68432d1236d0c95d851b796ebfcf55e65d5fbef722eadd7c6fcbe3783c8",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        30.757117,
+        31.768196,
+        30.115239
+      ],
+      "meanLuma": 31.4339,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-night/water-coast.jpg",
+      "bytes": 17950,
+      "sha256": "ed418b91d7fe86e864b09d54ddaeb786ae29b6f7ac46409be3645f5d7c78b59e",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        11.590229,
+        10.687147,
+        32.427024
+      ],
+      "meanLuma": 12.4488,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/desktop-night/water-home.jpg",
+      "bytes": 151743,
+      "sha256": "888beddc646098bc4362f626d077ad33fce91cd4519f8ed7a7a5d79763cdc14d",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        30.720651,
+        31.583995,
+        29.133095
+      ],
+      "meanLuma": 31.2235,
+      "skyPureBlackShare": 0.0004
+    },
+    {
+      "file": "frames/phone-day/both-coast.jpg",
+      "bytes": 45790,
+      "sha256": "ae68778fb6dcd4e492883489254434ed4afee8106d77d609ae0b7b4e6aa87ea2",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        137.714104,
+        188.638114,
+        183.572433
+      ],
+      "meanLuma": 177.4459,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/phone-day/both-home.jpg",
+      "bytes": 195939,
+      "sha256": "91d0f23b32599c6ed48291bc9bcbd63b4e5a5183ca4808b58a9769d3519b0513",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        97.475264,
+        98.147273,
+        70.760896
+      ],
+      "meanLuma": 96.0271,
+      "skyPureBlackShare": 0.0013
+    },
+    {
+      "file": "frames/phone-day/sky-coast.jpg",
+      "bytes": 29693,
+      "sha256": "1af7ab328b3cef3f98233b3e9a9ff14b86289b68526ab3553d1090a77523e173",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        125.114342,
+        187.040364,
+        186.927742
+      ],
+      "meanLuma": 173.8668,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/phone-day/sky-home.jpg",
+      "bytes": 195791,
+      "sha256": "03a9c58897962803917112c1f34ad0a621b490ebe415321cf377c37ed0fcebcc",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        97.504327,
+        98.178797,
+        70.786566
+      ],
+      "meanLuma": 96.0577,
+      "skyPureBlackShare": 0.0014
+    },
+    {
+      "file": "frames/phone-day/water-coast.jpg",
+      "bytes": 45801,
+      "sha256": "ac181ee2f54f7f2c017b7d5f8dac25b85fdd9a80a11e0189addf6f4c90567c58",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        137.979676,
+        188.541527,
+        183.235222
+      ],
+      "meanLuma": 177.409,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/phone-day/water-home.jpg",
+      "bytes": 195956,
+      "sha256": "d244d2f7efd0d02727ad34ffeb7d9a50fca3a0af894d203aa5740d15c560d789",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        97.474156,
+        98.150132,
+        70.744047
+      ],
+      "meanLuma": 96.0277,
+      "skyPureBlackShare": 0.0013
+    },
+    {
+      "file": "frames/phone-night/both-coast.jpg",
+      "bytes": 7944,
+      "sha256": "db6578e1d0faace12d45c619080bb40aa5ee66842dcb15ce639dc49dbca4721a",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        6.781493,
+        7.149826,
+        27.133701
+      ],
+      "meanLuma": 8.5144,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/phone-night/both-home.jpg",
+      "bytes": 87128,
+      "sha256": "5b3dab341fa001ed2b325e65f0e4ec61ccbf001772858c2188affce3dae1d004",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        37.721871,
+        37.954638,
+        31.261048
+      ],
+      "meanLuma": 37.4219,
+      "skyPureBlackShare": 0.0042
+    },
+    {
+      "file": "frames/phone-night/sky-coast.jpg",
+      "bytes": 16172,
+      "sha256": "91d698951b2a2c01a92dcda505e9e725a2c8e1c0c43099d346543ef7db57aab9",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        6.85944,
+        7.780689,
+        30.121223
+      ],
+      "meanLuma": 9.1978,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/phone-night/sky-home.jpg",
+      "bytes": 87070,
+      "sha256": "e446c576899ae3452d68be9669abb6c45f25cb1ebcb633e1d019638d78ce7c4d",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        37.715266,
+        37.945667,
+        31.259003
+      ],
+      "meanLuma": 37.4139,
+      "skyPureBlackShare": 0.0041
+    },
+    {
+      "file": "frames/phone-night/water-coast.jpg",
+      "bytes": 8304,
+      "sha256": "a77e1edbcb0d033656ec565e36f04434e3cadad57a400293324d31a61b465659",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        7.231638,
+        7.447601,
+        27.46239
+      ],
+      "meanLuma": 8.8468,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "frames/phone-night/water-home.jpg",
+      "bytes": 87022,
+      "sha256": "e42a8957452fca52161056784872eabe7c6a2a4208cc41c2ffbe19408966c9ea",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        37.70902,
+        37.9527,
+        31.257489
+      ],
+      "meanLuma": 37.4175,
+      "skyPureBlackShare": 0.0046
+    },
+    {
+      "file": "sweep/desktop-day-away-sun-both.jpg",
+      "bytes": 215689,
+      "sha256": "d5505d60a95abe124d13c035808c22516816c5efb83cbeadcbb80183cdb57098",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        99.669411,
+        173.390609,
+        169.915204
+      ],
+      "meanLuma": 157.4666,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-away-sun-sky.jpg",
+      "bytes": 114606,
+      "sha256": "47aa2132e240ef84daadbdd5b6676b067fb781902e42a84f7814c726f5963dc7",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        97.038223,
+        171.363502,
+        169.566031
+      ],
+      "meanLuma": 155.4322,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-away-sun-water.jpg",
+      "bytes": 215247,
+      "sha256": "6defd6316b50e360d5ca6ae215cc49d78d6a88b1fb88d29556c481563d1c6a87",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        101.314343,
+        173.655252,
+        169.094743
+      ],
+      "meanLuma": 157.9463,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-north-both.jpg",
+      "bytes": 213975,
+      "sha256": "fb28fe808f5357e20da86405e11d20962b9d44e94077c538be122b3c97e7e1b8",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        99.542921,
+        173.732942,
+        170.45668
+      ],
+      "meanLuma": 157.7236,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-north-sky.jpg",
+      "bytes": 119033,
+      "sha256": "d5f7da69889d7cede2a4c5188723b15fa84bd69588911895a4e01a7320122b1d",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        97.137508,
+        171.842309,
+        170.278603
+      ],
+      "meanLuma": 155.8472,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-north-water.jpg",
+      "bytes": 213279,
+      "sha256": "1eae5e3f2060826ebfddea31f3f749261c655f04a6094cad31010e6af2853bf3",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        101.19511,
+        174.003257,
+        169.650175
+      ],
+      "meanLuma": 158.21,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-pitch85-both.jpg",
+      "bytes": 135534,
+      "sha256": "9935483e8089b1843e0ebd2ddd7f8ef18402db106d4e9218def361de35bf0973",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        136.587146,
+        190.351234,
+        187.942938
+      ],
+      "meanLuma": 178.7471,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-pitch85-sky.jpg",
+      "bytes": 81588,
+      "sha256": "9482b0d2c55c7adb34711b0bc57a6c2db3a46b1d257416ad7619f1afd6401fa1",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        134.217568,
+        189.556328,
+        188.794331
+      ],
+      "meanLuma": 177.7363,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-day-pitch85-water.jpg",
+      "bytes": 131934,
+      "sha256": "aad72b0d3dad4ce1c4a8fd4126537b4bf4d1cf37dde5b324d0dfdbe61a673e88",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        135.239392,
+        189.16638,
+        187.228492
+      ],
+      "meanLuma": 177.5616,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-away-sun-both.jpg",
+      "bytes": 19410,
+      "sha256": "402e58c3cf1d0640fe8d9957a7e62b5b9e9193bf00d76812441f01f8929d9124",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        2.489774,
+        3.863786,
+        21.931505
+      ],
+      "meanLuma": 4.8762,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-away-sun-sky.jpg",
+      "bytes": 41911,
+      "sha256": "48b8774f991900e04fa7a15623425367b3578af71ae8a814ba54ed220163932a",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        3.011523,
+        4.986336,
+        25.040921
+      ],
+      "meanLuma": 6.0144,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-away-sun-water.jpg",
+      "bytes": 20894,
+      "sha256": "a2f5791518f51b14201d2a6f2453bca0ad2a9cdac0eaebf61d6e5936ff1b42d7",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        4.132024,
+        5.032749,
+        23.199428
+      ],
+      "meanLuma": 6.1529,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-north-both.jpg",
+      "bytes": 27035,
+      "sha256": "85db60a9415b5b8e973614c6167e3987917168d060a05ce07e566429b6abc497",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        3.638059,
+        5.188155,
+        21.575832
+      ],
+      "meanLuma": 6.0418,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-north-sky.jpg",
+      "bytes": 43731,
+      "sha256": "8837b6dec1764487aa97d3c8a44ddcae1f8173876a4726f68b3634191eaa26ac",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        3.775951,
+        5.833797,
+        23.863467
+      ],
+      "meanLuma": 6.698,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-north-water.jpg",
+      "bytes": 28588,
+      "sha256": "7b6ddb3ad2023c6a2d67ddf9be172fac84664f68b27ae777ef191b204cf09900",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        5.280281,
+        6.357299,
+        22.845029
+      ],
+      "meanLuma": 7.3187,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-pitch85-both.jpg",
+      "bytes": 17589,
+      "sha256": "9cc729584c5c50cc6188504b71d5eb761ad5695f1822fe676b51440df18feac2",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        10.862455,
+        10.212946,
+        33.02059
+      ],
+      "meanLuma": 11.9977,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-pitch85-sky.jpg",
+      "bytes": 35287,
+      "sha256": "689360cb704a5126977d5f75ad7268600e6444bff6f2bfe0d419b4b59ca9c779",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        11.204724,
+        11.052699,
+        35.363476
+      ],
+      "meanLuma": 12.8403,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/desktop-night-pitch85-water.jpg",
+      "bytes": 19235,
+      "sha256": "9d37df049438a44966b503f15676a2519d59990d90728f08ec7fc886d90d260c",
+      "width": 1440,
+      "height": 833,
+      "format": "jpeg",
+      "meanRGB": [
+        13.635246,
+        12.181583,
+        35.108842
+      ],
+      "meanLuma": 14.146,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-day-away-sun-both.jpg",
+      "bytes": 102994,
+      "sha256": "e0e59dac0836d92211361134e1333dc58ce654c8bae1c8aeb90611accc78cd77",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        101.21082,
+        178.551769,
+        176.329906
+      ],
+      "meanLuma": 161.9487,
+      "skyPureBlackShare": 0.0002
+    },
+    {
+      "file": "sweep/phone-day-away-sun-sky.jpg",
+      "bytes": 38512,
+      "sha256": "d72c4d7d930c9556be95597afeb0d3467361f4a101d215fee56efeac36422634",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        97.464112,
+        175.026854,
+        175.055258
+      ],
+      "meanLuma": 158.5391,
+      "skyPureBlackShare": 0.0002
+    },
+    {
+      "file": "sweep/phone-day-away-sun-water.jpg",
+      "bytes": 103003,
+      "sha256": "c2ed15addb6587dfff69fe1c7665baf4cc896b17e8595065ea24e79118090940",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        101.185133,
+        178.515143,
+        176.28896
+      ],
+      "meanLuma": 161.9141,
+      "skyPureBlackShare": 0.0002
+    },
+    {
+      "file": "sweep/phone-day-north-both.jpg",
+      "bytes": 102787,
+      "sha256": "1193e5c0b857ff88bbafc9ae55cb3f74aecc7bff1c8e5a212677dd92024fd02b",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        101.43974,
+        179.013417,
+        176.777585
+      ],
+      "meanLuma": 162.3598,
+      "skyPureBlackShare": 0.0002
+    },
+    {
+      "file": "sweep/phone-day-north-sky.jpg",
+      "bytes": 36854,
+      "sha256": "ed313bcb4e317a85302a4835249776eb4633a882689cf1976a88d35f517104e8",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        97.275051,
+        174.947378,
+        174.977642
+      ],
+      "meanLuma": 158.4364,
+      "skyPureBlackShare": 0.0001
+    },
+    {
+      "file": "sweep/phone-day-north-water.jpg",
+      "bytes": 102659,
+      "sha256": "7ef217e2b939259da7737e04499c2cc6c658eb7ca039e7b9c925a06168f24898",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        101.425581,
+        179.009573,
+        176.756662
+      ],
+      "meanLuma": 162.3526,
+      "skyPureBlackShare": 0.0003
+    },
+    {
+      "file": "sweep/phone-day-pitch85-both.jpg",
+      "bytes": 65829,
+      "sha256": "e5652a647b0db08f8ef60efe227bc8168956645c3f94cc4d0ee7c692b3785350",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        137.63193,
+        194.453051,
+        190.888966
+      ],
+      "meanLuma": 182.1156,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-day-pitch85-sky.jpg",
+      "bytes": 33223,
+      "sha256": "e2ad149b0c17379987d03eb1208fc5e02644669859a2309db406e51101e472c5",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        132.63547,
+        189.634051,
+        187.997298
+      ],
+      "meanLuma": 177.398,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-day-pitch85-water.jpg",
+      "bytes": 64885,
+      "sha256": "46f51f49b545dd599541cf5a7362a917b9a7dfeff2e85c335188d7abcac40b92",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        132.390514,
+        192.363821,
+        191.415881
+      ],
+      "meanLuma": 179.5451,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-away-sun-both.jpg",
+      "bytes": 10854,
+      "sha256": "64818f5beb50a9b0cafbb8a352bb2bb62799419a7630714f77363ba0fb3f3e7b",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        1.026796,
+        2.641541,
+        18.699408
+      ],
+      "meanLuma": 3.4576,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-away-sun-sky.jpg",
+      "bytes": 19811,
+      "sha256": "8ecbc21943859e4452930630d334222366eb1787dfa779e11d2db63be52086c9",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        1.585721,
+        3.956109,
+        23.207791
+      ],
+      "meanLuma": 4.8421,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-away-sun-water.jpg",
+      "bytes": 10847,
+      "sha256": "f731aff7ace65c496fea3616f9e4e2c696edd69c25eaa557d761997e4eb029c5",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        1.026344,
+        2.63559,
+        18.705243
+      ],
+      "meanLuma": 3.4537,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-north-both.jpg",
+      "bytes": 10192,
+      "sha256": "34ced2476ff87db2daca1b0ba9e15f221f37204245757253ed47c2a18be666fc",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        0.987888,
+        2.662776,
+        18.598924
+      ],
+      "meanLuma": 3.4573,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-north-sky.jpg",
+      "bytes": 18157,
+      "sha256": "8043d45754f6c80c8d4bb0775e309a731dce5384c587b9ec8151faa0c770b7c9",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        1.156643,
+        3.515868,
+        22.641747
+      ],
+      "meanLuma": 4.3952,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-north-water.jpg",
+      "bytes": 10207,
+      "sha256": "45544217bdd1a39769fe90ac7f74aa99599e2da751e2eaa88e4dcf8ade9b8f6e",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        0.991257,
+        2.662295,
+        18.602458
+      ],
+      "meanLuma": 3.4579,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-pitch85-both.jpg",
+      "bytes": 9904,
+      "sha256": "2135a9588011d14402d8c47374d236a983e6a4ea149194ca4d8660b6c614130d",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        9.002345,
+        8.781154,
+        30.210455
+      ],
+      "meanLuma": 10.3754,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-pitch85-sky.jpg",
+      "bytes": 17130,
+      "sha256": "0db5ab3bbf5913ea69b9bf98b93e5151cbc9054ca22243a7a2b8057be228f968",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        9.286313,
+        9.710699,
+        33.100668
+      ],
+      "meanLuma": 11.3092,
+      "skyPureBlackShare": 0
+    },
+    {
+      "file": "sweep/phone-night-pitch85-water.jpg",
+      "bytes": 9943,
+      "sha256": "53595071f0499230c5345b4c70b1d2136fcf7433ff7bf37b33d49bf8889c55e5",
+      "width": 780,
+      "height": 1040,
+      "format": "jpeg",
+      "meanRGB": [
+        9.296117,
+        8.944446,
+        30.360968
+      ],
+      "meanLuma": 10.5655,
+      "skyPureBlackShare": 0
+    }
+  ],
+  "p05Reference": {
+    "controlFiles": [
+      {
+        "label": "day full page",
+        "our": "controls/day-home.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/day-home.jpg",
+        "exists": true,
+        "ourSha256": "b2773e6e5669b67c4a8393db33362dd152d3ae5c7ac8301bf5375c4dc7b3047f",
+        "p05Sha256": "dc92b3de87cfb3d23efadca490838ef553c7ec8d7c8740fd166d3ffbd4fb37ed",
+        "ourBytes": 341088,
+        "p05Bytes": 340947,
+        "dims": {
+          "our": [
+            1440,
+            900
+          ],
+          "p05": [
+            1440,
+            900
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 1.2191,
+          "maxAbsDiff": 137,
+          "sharePixelsChanged": 0.2665
+        }
+      },
+      {
+        "label": "day map with UI",
+        "our": "controls/day-home-map.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/day-home-map.jpg",
+        "exists": true,
+        "ourSha256": "4472f53329c77a558477db71da253c1237087670b305ea4c16c175441dd9af5e",
+        "p05Sha256": "1ce8fe3b971852c27bd74ec74a6b7ad4ce6a188cacc0fa3e1439bb00fe4932b1",
+        "ourBytes": 446149,
+        "p05Bytes": 446317,
+        "dims": {
+          "our": [
+            1440,
+            833
+          ],
+          "p05": [
+            1440,
+            833
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 1.1579,
+          "maxAbsDiff": 152,
+          "sharePixelsChanged": 0.3033
+        }
+      },
+      {
+        "label": "night full page",
+        "our": "controls/night-home.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/night-home.jpg",
+        "exists": true,
+        "ourSha256": "a6473f6da4101ee1fffd5b3810cca4d1ae0c54e552c8fdd37bea52ae1b22dfdd",
+        "p05Sha256": "60cd0908672a4656054d25aebe331f26596277764ff1582efb0bd0268480f699",
+        "ourBytes": 217700,
+        "p05Bytes": 217630,
+        "dims": {
+          "our": [
+            1440,
+            900
+          ],
+          "p05": [
+            1440,
+            900
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 0.4172,
+          "maxAbsDiff": 96,
+          "sharePixelsChanged": 0.1079
+        }
+      },
+      {
+        "label": "night map with UI",
+        "our": "controls/night-home-map.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/night-home-map.jpg",
+        "exists": true,
+        "ourSha256": "e2ed239ca9c6f09d5ae2db37800a43127298bf7799db76babef7cb854e49ca1d",
+        "p05Sha256": "2295a6f5683fe61484f9b068ec8f620d566058018f52ee872f70abb5384e3ee7",
+        "ourBytes": 288118,
+        "p05Bytes": 289707,
+        "dims": {
+          "our": [
+            1440,
+            833
+          ],
+          "p05": [
+            1440,
+            833
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 0.5051,
+          "maxAbsDiff": 90,
+          "sharePixelsChanged": 0.1396
+        }
+      }
+    ],
+    "dayDefectRef": {
+      "file": "docs/evidence/atlas-world-focus/P05/controls/control/frames/day-defect.jpg",
+      "sha256": "d011cc12d02349e1522dc9af9b13434c2be77125a5b51e880670520edcadc9f6",
+      "bytes": 372494
+    },
+    "note": "P05 control frames were captured at an earlier instant with the ambient clock running (waves/glints animate); hashes differ by animation/compression while same-pose pixel differences stay small. Default-route SSR byte identity is checked separately."
+  },
+  "modeIsolation": [
+    {
+      "capture": "desktop-day",
+      "pose": "home",
+      "mode": "water",
+      "file": "frames/desktop-day/water-home.jpg",
+      "cleanFile": "controls/day-home-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 4.5839,
+        "maxAbsDiff": 152,
+        "sharePixelsChanged": 0.5732
+      },
+      "top35Diff": 8.1537,
+      "bottom40Diff": 1.5253,
+      "sharpnessBottom40": {
+        "preview": 16.0281,
+        "defaultClean": 16.0292,
+        "ratio": 0.9999
+      },
+      "sharpnessBottom40Absolute": 16.0281,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 16.0281,
+        "skyModeLegacySea": 16.0442,
+        "ratio": 0.999
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "home",
+      "mode": "sky",
+      "file": "frames/desktop-day/sky-home.jpg",
+      "cleanFile": "controls/day-home-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 4.2969,
+        "maxAbsDiff": 187,
+        "sharePixelsChanged": 0.5993
+      },
+      "top35Diff": 5.8953,
+      "bottom40Diff": 2.1244,
+      "sharpnessBottom40": {
+        "preview": 16.0442,
+        "defaultClean": 16.0292,
+        "ratio": 1.0009
+      },
+      "sharpnessBottom40Absolute": 16.0442
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "home",
+      "mode": "both",
+      "file": "frames/desktop-day/both-home.jpg",
+      "cleanFile": "controls/day-home-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 4.6587,
+        "maxAbsDiff": 152,
+        "sharePixelsChanged": 0.5869
+      },
+      "top35Diff": 8.2875,
+      "bottom40Diff": 1.5555,
+      "sharpnessBottom40": {
+        "preview": 16.032,
+        "defaultClean": 16.0292,
+        "ratio": 1.0002
+      },
+      "sharpnessBottom40Absolute": 16.032,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 16.032,
+        "skyModeLegacySea": 16.0442,
+        "ratio": 0.9992
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "home",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 4.4984,
+        "maxAbsDiff": 83,
+        "sharePixelsChanged": 0.6176
+      },
+      "bottom40": {
+        "meanAbsDiff": 1.9154,
+        "maxAbsDiff": 137,
+        "sharePixelsChanged": 0.3581
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "home",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 2.2135,
+        "maxAbsDiff": 135,
+        "sharePixelsChanged": 0.3864
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "coast",
+      "mode": "water",
+      "file": "frames/desktop-day/water-coast.jpg",
+      "cleanFile": "controls/day-coast-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 12.5686,
+        "maxAbsDiff": 158,
+        "sharePixelsChanged": 0.9261
+      },
+      "top35Diff": 8.1147,
+      "bottom40Diff": 14.4567,
+      "sharpnessBottom40": {
+        "preview": 3.0981,
+        "defaultClean": 1.084,
+        "ratio": 2.858
+      },
+      "sharpnessBottom40Absolute": 3.0981,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 3.0981,
+        "skyModeLegacySea": 1.3024,
+        "ratio": 2.3788
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "coast",
+      "mode": "sky",
+      "file": "frames/desktop-day/sky-coast.jpg",
+      "cleanFile": "controls/day-coast-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 8.9406,
+        "maxAbsDiff": 174,
+        "sharePixelsChanged": 0.9546
+      },
+      "top35Diff": 13.0214,
+      "bottom40Diff": 5.206,
+      "sharpnessBottom40": {
+        "preview": 1.3024,
+        "defaultClean": 1.084,
+        "ratio": 1.2015
+      },
+      "sharpnessBottom40Absolute": 1.3024
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "coast",
+      "mode": "both",
+      "file": "frames/desktop-day/both-coast.jpg",
+      "cleanFile": "controls/day-coast-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 14.6226,
+        "maxAbsDiff": 156,
+        "sharePixelsChanged": 0.9968
+      },
+      "top35Diff": 13.975,
+      "bottom40Diff": 14.4565,
+      "sharpnessBottom40": {
+        "preview": 3.0952,
+        "defaultClean": 1.084,
+        "ratio": 2.8554
+      },
+      "sharpnessBottom40Absolute": 3.0952,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 3.0952,
+        "skyModeLegacySea": 1.3024,
+        "ratio": 2.3765
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "coast",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 9.4269,
+        "maxAbsDiff": 56,
+        "sharePixelsChanged": 0.8729
+      },
+      "bottom40": {
+        "meanAbsDiff": 1.0982,
+        "maxAbsDiff": 31,
+        "sharePixelsChanged": 0.4308
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "coast",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 14.4011,
+        "maxAbsDiff": 162,
+        "sharePixelsChanged": 0.9973
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "away-sun",
+      "mode": "water",
+      "file": "sweep/desktop-day-away-sun-water.jpg",
+      "cleanFile": "controls/day-away-sun-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 14.2173,
+        "maxAbsDiff": 170,
+        "sharePixelsChanged": 0.9208
+      },
+      "top35Diff": 12.2957,
+      "bottom40Diff": 14.962,
+      "sharpnessBottom40": {
+        "preview": 8.6259,
+        "defaultClean": 0.5014,
+        "ratio": 17.2036
+      },
+      "sharpnessBottom40Absolute": 8.6259,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 8.6259,
+        "skyModeLegacySea": 0.5306,
+        "ratio": 16.2569
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "away-sun",
+      "mode": "sky",
+      "file": "sweep/desktop-day-away-sun-sky.jpg",
+      "cleanFile": "controls/day-away-sun-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 7.2753,
+        "maxAbsDiff": 177,
+        "sharePixelsChanged": 0.9167
+      },
+      "top35Diff": 10.0788,
+      "bottom40Diff": 4.762,
+      "sharpnessBottom40": {
+        "preview": 0.5306,
+        "defaultClean": 0.5014,
+        "ratio": 1.0582
+      },
+      "sharpnessBottom40Absolute": 0.5306
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "away-sun",
+      "mode": "both",
+      "file": "sweep/desktop-day-away-sun-both.jpg",
+      "cleanFile": "controls/day-away-sun-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 15.1235,
+        "maxAbsDiff": 171,
+        "sharePixelsChanged": 0.981
+      },
+      "top35Diff": 14.8766,
+      "bottom40Diff": 14.9599,
+      "sharpnessBottom40": {
+        "preview": 8.6216,
+        "defaultClean": 0.5014,
+        "ratio": 17.1951
+      },
+      "sharpnessBottom40Absolute": 8.6216,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 8.6216,
+        "skyModeLegacySea": 0.5306,
+        "ratio": 16.2488
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "away-sun",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 4.7294,
+        "maxAbsDiff": 96,
+        "sharePixelsChanged": 0.6408
+      },
+      "bottom40": {
+        "meanAbsDiff": 2.2084,
+        "maxAbsDiff": 28,
+        "sharePixelsChanged": 0.6709
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "away-sun",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 14.8625,
+        "maxAbsDiff": 85,
+        "sharePixelsChanged": 0.9824
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "pitch85",
+      "mode": "water",
+      "file": "sweep/desktop-day-pitch85-water.jpg",
+      "cleanFile": "controls/day-pitch85-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 12.2414,
+        "maxAbsDiff": 173,
+        "sharePixelsChanged": 0.9119
+      },
+      "top35Diff": 9.7041,
+      "bottom40Diff": 13.6852,
+      "sharpnessBottom40": {
+        "preview": 8.0446,
+        "defaultClean": 1.5661,
+        "ratio": 5.1367
+      },
+      "sharpnessBottom40Absolute": 8.0446,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 8.0446,
+        "skyModeLegacySea": 1.4582,
+        "ratio": 5.5168
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "pitch85",
+      "mode": "sky",
+      "file": "sweep/desktop-day-pitch85-sky.jpg",
+      "cleanFile": "controls/day-pitch85-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 9.9106,
+        "maxAbsDiff": 175,
+        "sharePixelsChanged": 0.9338
+      },
+      "top35Diff": 15.1111,
+      "bottom40Diff": 5.3013,
+      "sharpnessBottom40": {
+        "preview": 1.4582,
+        "defaultClean": 1.5661,
+        "ratio": 0.9311
+      },
+      "sharpnessBottom40Absolute": 1.4582
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "pitch85",
+      "mode": "both",
+      "file": "sweep/desktop-day-pitch85-both.jpg",
+      "cleanFile": "controls/day-pitch85-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 14.6239,
+        "maxAbsDiff": 173,
+        "sharePixelsChanged": 0.9912
+      },
+      "top35Diff": 14.8854,
+      "bottom40Diff": 13.6605,
+      "sharpnessBottom40": {
+        "preview": 8.0493,
+        "defaultClean": 1.5661,
+        "ratio": 5.1397
+      },
+      "sharpnessBottom40Absolute": 8.0493,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 8.0493,
+        "skyModeLegacySea": 1.4582,
+        "ratio": 5.52
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "pitch85",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 9.7128,
+        "maxAbsDiff": 55,
+        "sharePixelsChanged": 0.9616
+      },
+      "bottom40": {
+        "meanAbsDiff": 2.2403,
+        "maxAbsDiff": 23,
+        "sharePixelsChanged": 0.6813
+      }
+    },
+    {
+      "capture": "desktop-day",
+      "pose": "pitch85",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 13.4405,
+        "maxAbsDiff": 157,
+        "sharePixelsChanged": 0.9792
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "home",
+      "mode": "water",
+      "file": "frames/phone-day/water-home.jpg",
+      "cleanFile": "controls/day-home-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 11.3223,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 11.3223,
+        "skyModeLegacySea": 11.3336,
+        "ratio": 0.999
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "home",
+      "mode": "sky",
+      "file": "frames/phone-day/sky-home.jpg",
+      "cleanFile": "controls/day-home-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 11.3336
+    },
+    {
+      "capture": "phone-day",
+      "pose": "home",
+      "mode": "both",
+      "file": "frames/phone-day/both-home.jpg",
+      "cleanFile": "controls/day-home-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 11.3173,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 11.3173,
+        "skyModeLegacySea": 11.3336,
+        "ratio": 0.9986
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "home",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 8.4429,
+        "maxAbsDiff": 137,
+        "sharePixelsChanged": 0.7753
+      },
+      "bottom40": {
+        "meanAbsDiff": 1.4213,
+        "maxAbsDiff": 146,
+        "sharePixelsChanged": 0.2898
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "home",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 1.6348,
+        "maxAbsDiff": 165,
+        "sharePixelsChanged": 0.3172
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "coast",
+      "mode": "water",
+      "file": "frames/phone-day/water-coast.jpg",
+      "cleanFile": "controls/day-coast-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 2.6354,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 2.6354,
+        "skyModeLegacySea": 0.6003,
+        "ratio": 4.3901
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "coast",
+      "mode": "sky",
+      "file": "frames/phone-day/sky-coast.jpg",
+      "cleanFile": "controls/day-coast-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.6003
+    },
+    {
+      "capture": "phone-day",
+      "pose": "coast",
+      "mode": "both",
+      "file": "frames/phone-day/both-coast.jpg",
+      "cleanFile": "controls/day-coast-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 2.629,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 2.629,
+        "skyModeLegacySea": 0.6003,
+        "ratio": 4.3795
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "coast",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 3.5067,
+        "maxAbsDiff": 38,
+        "sharePixelsChanged": 0.6708
+      },
+      "bottom40": {
+        "meanAbsDiff": 1.9974,
+        "maxAbsDiff": 51,
+        "sharePixelsChanged": 0.7223
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "coast",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 16.1312,
+        "maxAbsDiff": 139,
+        "sharePixelsChanged": 1
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "away-sun",
+      "mode": "water",
+      "file": "sweep/phone-day-away-sun-water.jpg",
+      "cleanFile": "controls/day-away-sun-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 7.8171,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 7.8171,
+        "skyModeLegacySea": 0.5264,
+        "ratio": 14.8501
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "away-sun",
+      "mode": "sky",
+      "file": "sweep/phone-day-away-sun-sky.jpg",
+      "cleanFile": "controls/day-away-sun-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.5264
+    },
+    {
+      "capture": "phone-day",
+      "pose": "away-sun",
+      "mode": "both",
+      "file": "sweep/phone-day-away-sun-both.jpg",
+      "cleanFile": "controls/day-away-sun-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 7.8181,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 7.8181,
+        "skyModeLegacySea": 0.5264,
+        "ratio": 14.852
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "away-sun",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 1.4382,
+        "maxAbsDiff": 14,
+        "sharePixelsChanged": 0.492
+      },
+      "bottom40": {
+        "meanAbsDiff": 3.9741,
+        "maxAbsDiff": 34,
+        "sharePixelsChanged": 0.8085
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "away-sun",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 13.6354,
+        "maxAbsDiff": 88,
+        "sharePixelsChanged": 0.9753
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "pitch85",
+      "mode": "water",
+      "file": "sweep/phone-day-pitch85-water.jpg",
+      "cleanFile": "controls/day-pitch85-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 6.4849,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 6.4849,
+        "skyModeLegacySea": 0.8319,
+        "ratio": 7.7953
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "pitch85",
+      "mode": "sky",
+      "file": "sweep/phone-day-pitch85-sky.jpg",
+      "cleanFile": "controls/day-pitch85-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.8319
+    },
+    {
+      "capture": "phone-day",
+      "pose": "pitch85",
+      "mode": "both",
+      "file": "sweep/phone-day-pitch85-both.jpg",
+      "cleanFile": "controls/day-pitch85-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 6.4985,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 6.4985,
+        "skyModeLegacySea": 0.8319,
+        "ratio": 7.8116
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "pitch85",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 11.163,
+        "maxAbsDiff": 54,
+        "sharePixelsChanged": 0.8713
+      },
+      "bottom40": {
+        "meanAbsDiff": 3.6716,
+        "maxAbsDiff": 30,
+        "sharePixelsChanged": 0.8015
+      }
+    },
+    {
+      "capture": "phone-day",
+      "pose": "pitch85",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 15.5236,
+        "maxAbsDiff": 172,
+        "sharePixelsChanged": 0.981
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "home",
+      "mode": "water",
+      "file": "frames/desktop-night/water-home.jpg",
+      "cleanFile": "controls/night-home-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 1.0429,
+        "maxAbsDiff": 95,
+        "sharePixelsChanged": 0.2992
+      },
+      "top35Diff": 1.9797,
+      "bottom40Diff": 0.4313,
+      "sharpnessBottom40": {
+        "preview": 8.5357,
+        "defaultClean": 8.5372,
+        "ratio": 0.9998
+      },
+      "sharpnessBottom40Absolute": 8.5357,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 8.5357,
+        "skyModeLegacySea": 8.5307,
+        "ratio": 1.0006
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "home",
+      "mode": "sky",
+      "file": "frames/desktop-night/sky-home.jpg",
+      "cleanFile": "controls/night-home-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 0.8417,
+        "maxAbsDiff": 119,
+        "sharePixelsChanged": 0.257
+      },
+      "top35Diff": 1.1566,
+      "bottom40Diff": 0.5618,
+      "sharpnessBottom40": {
+        "preview": 8.5307,
+        "defaultClean": 8.5372,
+        "ratio": 0.9992
+      },
+      "sharpnessBottom40Absolute": 8.5307
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "home",
+      "mode": "both",
+      "file": "frames/desktop-night/both-home.jpg",
+      "cleanFile": "controls/night-home-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 0.8786,
+        "maxAbsDiff": 95,
+        "sharePixelsChanged": 0.2418
+      },
+      "top35Diff": 1.8718,
+      "bottom40Diff": 0.2625,
+      "sharpnessBottom40": {
+        "preview": 8.535,
+        "defaultClean": 8.5372,
+        "ratio": 0.9997
+      },
+      "sharpnessBottom40Absolute": 8.535,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 8.535,
+        "skyModeLegacySea": 8.5307,
+        "ratio": 1.0005
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "home",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 0.4329,
+        "maxAbsDiff": 52,
+        "sharePixelsChanged": 0.1334
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.4685,
+        "maxAbsDiff": 68,
+        "sharePixelsChanged": 0.1543
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "home",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 0.5686,
+        "maxAbsDiff": 119,
+        "sharePixelsChanged": 0.1819
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "coast",
+      "mode": "water",
+      "file": "frames/desktop-night/water-coast.jpg",
+      "cleanFile": "controls/night-coast-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 1.5967,
+        "maxAbsDiff": 109,
+        "sharePixelsChanged": 0.4763
+      },
+      "top35Diff": 0.5369,
+      "bottom40Diff": 0.7988,
+      "sharpnessBottom40": {
+        "preview": 0.2354,
+        "defaultClean": 0.2795,
+        "ratio": 0.8422
+      },
+      "sharpnessBottom40Absolute": 0.2354,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.2354,
+        "skyModeLegacySea": 0.3478,
+        "ratio": 0.6768
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "coast",
+      "mode": "sky",
+      "file": "frames/desktop-night/sky-coast.jpg",
+      "cleanFile": "controls/night-coast-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 3.7882,
+        "maxAbsDiff": 101,
+        "sharePixelsChanged": 0.4847
+      },
+      "top35Diff": 8.537,
+      "bottom40Diff": 0.6163,
+      "sharpnessBottom40": {
+        "preview": 0.3478,
+        "defaultClean": 0.2795,
+        "ratio": 1.2444
+      },
+      "sharpnessBottom40Absolute": 0.3478
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "coast",
+      "mode": "both",
+      "file": "frames/desktop-night/both-coast.jpg",
+      "cleanFile": "controls/night-coast-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 4.4367,
+        "maxAbsDiff": 109,
+        "sharePixelsChanged": 0.7266
+      },
+      "top35Diff": 8.6395,
+      "bottom40Diff": 0.7996,
+      "sharpnessBottom40": {
+        "preview": 0.2362,
+        "defaultClean": 0.2795,
+        "ratio": 0.8451
+      },
+      "sharpnessBottom40Absolute": 0.2362,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.2362,
+        "skyModeLegacySea": 0.3478,
+        "ratio": 0.6791
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "coast",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 8.1292,
+        "maxAbsDiff": 50,
+        "sharePixelsChanged": 0.7297
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.1315,
+        "maxAbsDiff": 6,
+        "sharePixelsChanged": 0.0868
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "coast",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 0.8432,
+        "maxAbsDiff": 70,
+        "sharePixelsChanged": 0.4794
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "coast",
+      "comparison": "night-cloud-whites",
+      "brightShareTop35": 0
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "away-sun",
+      "mode": "water",
+      "file": "sweep/desktop-night-away-sun-water.jpg",
+      "cleanFile": "controls/night-away-sun-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 2.2818,
+        "maxAbsDiff": 117,
+        "sharePixelsChanged": 0.6412
+      },
+      "top35Diff": 4.3349,
+      "bottom40Diff": 0.8089,
+      "sharpnessBottom40": {
+        "preview": 0.4249,
+        "defaultClean": 0.0534,
+        "ratio": 7.9569
+      },
+      "sharpnessBottom40Absolute": 0.4249,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.4249,
+        "skyModeLegacySea": 0.0622,
+        "ratio": 6.8312
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "away-sun",
+      "mode": "sky",
+      "file": "sweep/desktop-night-away-sun-sky.jpg",
+      "cleanFile": "controls/night-away-sun-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 2.6282,
+        "maxAbsDiff": 100,
+        "sharePixelsChanged": 0.4228
+      },
+      "top35Diff": 5.8613,
+      "bottom40Diff": 0.503,
+      "sharpnessBottom40": {
+        "preview": 0.0622,
+        "defaultClean": 0.0534,
+        "ratio": 1.1648
+      },
+      "sharpnessBottom40Absolute": 0.0622
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "away-sun",
+      "mode": "both",
+      "file": "sweep/desktop-night-away-sun-both.jpg",
+      "cleanFile": "controls/night-away-sun-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 3.6309,
+        "maxAbsDiff": 117,
+        "sharePixelsChanged": 0.6907
+      },
+      "top35Diff": 8.1897,
+      "bottom40Diff": 0.8037,
+      "sharpnessBottom40": {
+        "preview": 0.4262,
+        "defaultClean": 0.0534,
+        "ratio": 7.9813
+      },
+      "sharpnessBottom40Absolute": 0.4262,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.4262,
+        "skyModeLegacySea": 0.0622,
+        "ratio": 6.8521
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "away-sun",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 3.8945,
+        "maxAbsDiff": 42,
+        "sharePixelsChanged": 0.1733
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.1816,
+        "maxAbsDiff": 7,
+        "sharePixelsChanged": 0.1225
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "away-sun",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 0.7866,
+        "maxAbsDiff": 17,
+        "sharePixelsChanged": 0.4867
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "pitch85",
+      "mode": "water",
+      "file": "sweep/desktop-night-pitch85-water.jpg",
+      "cleanFile": "controls/night-pitch85-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 1.7533,
+        "maxAbsDiff": 117,
+        "sharePixelsChanged": 0.473
+      },
+      "top35Diff": 0,
+      "bottom40Diff": 1.1729,
+      "sharpnessBottom40": {
+        "preview": 0.3807,
+        "defaultClean": 0.4911,
+        "ratio": 0.7752
+      },
+      "sharpnessBottom40Absolute": 0.3807,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.3807,
+        "skyModeLegacySea": 0.5204,
+        "ratio": 0.7316
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "pitch85",
+      "mode": "sky",
+      "file": "sweep/desktop-night-pitch85-sky.jpg",
+      "cleanFile": "controls/night-pitch85-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 3.8083,
+        "maxAbsDiff": 97,
+        "sharePixelsChanged": 0.4728
+      },
+      "top35Diff": 5.8252,
+      "bottom40Diff": 0.6524,
+      "sharpnessBottom40": {
+        "preview": 0.5204,
+        "defaultClean": 0.4911,
+        "ratio": 1.0597
+      },
+      "sharpnessBottom40Absolute": 0.5204
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "pitch85",
+      "mode": "both",
+      "file": "sweep/desktop-night-pitch85-both.jpg",
+      "cleanFile": "controls/night-pitch85-clean.jpg",
+      "comparableWithDefaultClean": true,
+      "vsDefaultClean": {
+        "meanAbsDiff": 4.7866,
+        "maxAbsDiff": 117,
+        "sharePixelsChanged": 0.7109
+      },
+      "top35Diff": 5.78,
+      "bottom40Diff": 1.1755,
+      "sharpnessBottom40": {
+        "preview": 0.3824,
+        "defaultClean": 0.4911,
+        "ratio": 0.7787
+      },
+      "sharpnessBottom40Absolute": 0.3824,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.3824,
+        "skyModeLegacySea": 0.5204,
+        "ratio": 0.7348
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "pitch85",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 5.78,
+        "maxAbsDiff": 38,
+        "sharePixelsChanged": 0.6108
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.1588,
+        "maxAbsDiff": 5,
+        "sharePixelsChanged": 0.0892
+      }
+    },
+    {
+      "capture": "desktop-night",
+      "pose": "pitch85",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 1.1474,
+        "maxAbsDiff": 88,
+        "sharePixelsChanged": 0.6028
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "home",
+      "mode": "water",
+      "file": "frames/phone-night/water-home.jpg",
+      "cleanFile": "controls/night-home-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 6.4204,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 6.4204,
+        "skyModeLegacySea": 6.4174,
+        "ratio": 1.0005
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "home",
+      "mode": "sky",
+      "file": "frames/phone-night/sky-home.jpg",
+      "cleanFile": "controls/night-home-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 6.4174
+    },
+    {
+      "capture": "phone-night",
+      "pose": "home",
+      "mode": "both",
+      "file": "frames/phone-night/both-home.jpg",
+      "cleanFile": "controls/night-home-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 6.4155,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 6.4155,
+        "skyModeLegacySea": 6.4174,
+        "ratio": 0.9997
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "home",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 0.8414,
+        "maxAbsDiff": 82,
+        "sharePixelsChanged": 0.243
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.501,
+        "maxAbsDiff": 172,
+        "sharePixelsChanged": 0.1401
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "home",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 0.607,
+        "maxAbsDiff": 189,
+        "sharePixelsChanged": 0.1636
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "coast",
+      "mode": "water",
+      "file": "frames/phone-night/water-coast.jpg",
+      "cleanFile": "controls/night-coast-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.1106,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.1106,
+        "skyModeLegacySea": 0.1237,
+        "ratio": 0.8941
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "coast",
+      "mode": "sky",
+      "file": "frames/phone-night/sky-coast.jpg",
+      "cleanFile": "controls/night-coast-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.1237
+    },
+    {
+      "capture": "phone-night",
+      "pose": "coast",
+      "mode": "both",
+      "file": "frames/phone-night/both-coast.jpg",
+      "cleanFile": "controls/night-coast-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.1099,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.1099,
+        "skyModeLegacySea": 0.1237,
+        "ratio": 0.8884
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "coast",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 2.2568,
+        "maxAbsDiff": 19,
+        "sharePixelsChanged": 0.4012
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.138,
+        "maxAbsDiff": 4,
+        "sharePixelsChanged": 0.0699
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "coast",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 0.7592,
+        "maxAbsDiff": 46,
+        "sharePixelsChanged": 0.4289
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "coast",
+      "comparison": "night-cloud-whites",
+      "brightShareTop35": 0
+    },
+    {
+      "capture": "phone-night",
+      "pose": "away-sun",
+      "mode": "water",
+      "file": "sweep/phone-night-away-sun-water.jpg",
+      "cleanFile": "controls/night-away-sun-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.2382,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.2382,
+        "skyModeLegacySea": 0.0245,
+        "ratio": 9.7224
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "away-sun",
+      "mode": "sky",
+      "file": "sweep/phone-night-away-sun-sky.jpg",
+      "cleanFile": "controls/night-away-sun-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.0245
+    },
+    {
+      "capture": "phone-night",
+      "pose": "away-sun",
+      "mode": "both",
+      "file": "sweep/phone-night-away-sun-both.jpg",
+      "cleanFile": "controls/night-away-sun-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.2401,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.2401,
+        "skyModeLegacySea": 0.0245,
+        "ratio": 9.8
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "away-sun",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 0.0657,
+        "maxAbsDiff": 4,
+        "sharePixelsChanged": 0.0326
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.2207,
+        "maxAbsDiff": 6,
+        "sharePixelsChanged": 0.1415
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "away-sun",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 0.9112,
+        "maxAbsDiff": 12,
+        "sharePixelsChanged": 0.5456
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "pitch85",
+      "mode": "water",
+      "file": "sweep/phone-night-pitch85-water.jpg",
+      "cleanFile": "controls/night-pitch85-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.2183,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.2183,
+        "skyModeLegacySea": 0.2047,
+        "ratio": 1.0664
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "pitch85",
+      "mode": "sky",
+      "file": "sweep/phone-night-pitch85-sky.jpg",
+      "cleanFile": "controls/night-pitch85-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.2047
+    },
+    {
+      "capture": "phone-night",
+      "pose": "pitch85",
+      "mode": "both",
+      "file": "sweep/phone-night-pitch85-both.jpg",
+      "cleanFile": "controls/night-pitch85-clean.jpg",
+      "comparableWithDefaultClean": false,
+      "vsDefaultClean": null,
+      "top35Diff": null,
+      "bottom40Diff": null,
+      "sharpnessBottom40": null,
+      "sharpnessBottom40Absolute": 0.2161,
+      "sharpnessBottom40VsSkyMode": {
+        "preview": 0.2161,
+        "skyModeLegacySea": 0.2047,
+        "ratio": 1.0557
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "pitch85",
+      "comparison": "water-vs-both (sky-only delta; must be confined above horizon)",
+      "top35": {
+        "meanAbsDiff": 3.3817,
+        "maxAbsDiff": 25,
+        "sharePixelsChanged": 0.6577
+      },
+      "bottom40": {
+        "meanAbsDiff": 0.2696,
+        "maxAbsDiff": 6,
+        "sharePixelsChanged": 0.1552
+      }
+    },
+    {
+      "capture": "phone-night",
+      "pose": "pitch85",
+      "comparison": "sky-vs-both (world-water delta in bottom ROI)",
+      "bottom40": {
+        "meanAbsDiff": 1.057,
+        "maxAbsDiff": 71,
+        "sharePixelsChanged": 0.6317
+      }
+    }
+  ],
+  "palette": {
+    "desktop": {
+      "dayMeanLuma": 174.0643,
+      "nightMeanLuma": 10.465,
+      "delta": 163.5993
+    },
+    "phone": {
+      "dayMeanLuma": 177.4459,
+      "nightMeanLuma": 8.5144,
+      "delta": 168.9315
+    }
+  },
+  "defectPreview": {
+    "width": 1440,
+    "height": 833,
+    "horizonZone": {
+      "start": 100,
+      "end": 650
+    },
+    "nearBlackRows": 0,
+    "darkRuns": [],
+    "horizonDarkRuns": [],
+    "longestDarkRun": null,
+    "nearBlackShare": 0,
+    "detectedBlackHorizon": false
+  },
+  "sharpness": {
+    "rows": 32,
+    "medianSharpRatio": 2.8554,
+    "minSharpRatio": 0.7752,
+    "threshold": "median > 0.85, min > 0.5",
+    "byCell": {
+      "desktop-day-home-water": 0.9999,
+      "desktop-day-home-both": 1.0002,
+      "desktop-day-coast-water": 2.858,
+      "desktop-day-coast-both": 2.8554,
+      "desktop-day-away-sun-water": 17.2036,
+      "desktop-day-away-sun-both": 17.1951,
+      "desktop-day-pitch85-water": 5.1367,
+      "desktop-day-pitch85-both": 5.1397,
+      "phone-day-home-water": 0.999,
+      "phone-day-home-both": 0.9986,
+      "phone-day-coast-water": 4.3901,
+      "phone-day-coast-both": 4.3795,
+      "phone-day-away-sun-water": 14.8501,
+      "phone-day-away-sun-both": 14.852,
+      "phone-day-pitch85-water": 7.7953,
+      "phone-day-pitch85-both": 7.8116,
+      "desktop-night-home-water": 0.9998,
+      "desktop-night-home-both": 0.9997,
+      "desktop-night-coast-water": 0.8422,
+      "desktop-night-coast-both": 0.8451,
+      "desktop-night-away-sun-water": 7.9569,
+      "desktop-night-away-sun-both": 7.9813,
+      "desktop-night-pitch85-water": 0.7752,
+      "desktop-night-pitch85-both": 0.7787,
+      "phone-night-home-water": 1.0005,
+      "phone-night-home-both": 0.9997,
+      "phone-night-coast-water": 0.8941,
+      "phone-night-coast-both": 0.8884,
+      "phone-night-away-sun-water": 9.7224,
+      "phone-night-away-sun-both": 9.8,
+      "phone-night-pitch85-water": 1.0664,
+      "phone-night-pitch85-both": 1.0557
+    }
+  },
+  "skyPureBlack": {
+    "maxShare": 0.0046,
+    "file": "frames/phone-night/water-home.jpg",
+    "threshold": "<= 0.02 of top 35% rows"
+  },
+  "clips": [
+    {
+      "name": "sweep-water",
+      "mode": "water",
+      "file": "clips/sweep-water/clip.json",
+      "frameCount": 10,
+      "framesBytes": 805713,
+      "awayBearing": -4.577362542022229,
+      "sunAzimuthAtStart": 175.42263745797777,
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      }
+    },
+    {
+      "name": "sweep-sky",
+      "mode": "sky",
+      "file": "clips/sweep-sky/clip.json",
+      "frameCount": 9,
+      "framesBytes": 457584,
+      "awayBearing": -4.577362542022229,
+      "sunAzimuthAtStart": 175.42263745797777,
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      }
+    },
+    {
+      "name": "sweep-both",
+      "mode": "both",
+      "file": "clips/sweep-both/clip.json",
+      "frameCount": 9,
+      "framesBytes": 804189,
+      "awayBearing": -4.577362542022229,
+      "sunAzimuthAtStart": 175.42263745797777,
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      }
+    }
+  ]
+}

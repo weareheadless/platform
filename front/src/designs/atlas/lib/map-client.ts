@@ -26,6 +26,8 @@ import { createMiniatureLayer, createAmbientDriver } from "./miniature-layer.mjs
 import { parseEnhance, choosePixelRatio, BLOOM, GRAIN, type Enhance, type RatioPick } from "./enhance";
 import { MATERIAL_KIT } from "./materials-manifest";
 import { parseMaterialsFlag, MATERIAL_PATTERN_PIXEL_RATIO } from "./material-kit.mjs";
+import { parseAtmosphereFlag } from "./skysea.mjs";
+import { SKYSEA_ASSETS } from "./skysea-assets.mjs";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -531,7 +533,8 @@ function applyClockLight(map: any, clock: ClockPalette, celestial: any, mesh: an
 	if (sea) {
 		const moonPath = isMoon ? 0.06 + 0.34 * celestial.moon.fraction : 0;
 		sea.setPalette({ ...clock.sea, pathGain: isAmbient ? 0 : isMoon ? moonPath : clock.sea.pathGain });
-		sea.setSunAzimuth(az);
+		if (typeof sea.setSun === "function") sea.setSun(az, el);
+		else sea.setSunAzimuth(az);
 	}
 	(window as any).__atlasClock = {
 		label: celestial.label,
@@ -2224,6 +2227,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// The AI material prototype's A/B door: `?materials=on` or `=1`, model look and coast only.
 	// Absent/empty/off/anything else is OFF, which runs the pre-material code path unchanged.
 	const MATERIALS = MODEL_LOOK && initial.variant === "coast" && parseMaterialsFlag(search);
+	// P06c sky/sea preview door: `?atmosphere=on|water|sky|both`. Unknown values are off,
+	// the default route runs the shipped sea shader and never loads a sky/sea sheet.
+	const ATMOSPHERE = MODEL_LOOK && initial.variant === "coast" ? parseAtmosphereFlag(search) : null;
 	// R10: `?materials=on` carries both the material sheets and the approved C cinematic daylight
 	// calibration (clockPalette `cinematic`); `?materials=off`/absent is the shipped map.
 	// Diagnostics for the capture harness. With MATERIALS off nothing writes to it beyond the
@@ -2796,6 +2802,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						// while the camera is in a flight or a walk. The sea is the one part of the
 						// frame that can wait for rest; the town and its shadows never do.
 						enabled: () => map.getZoom() >= 12.6 && !travelling && (window as any).__atlasMap?.descending !== true,
+						// P06c preview: only the opt-in query flag compiles the preview program. With
+						// the flag absent this is null and the shipped program/GL calls are unchanged.
+						preview: ATMOSPHERE,
+						assets: ATMOSPHERE ? SKYSEA_ASSETS : null,
 					});
 					map.addLayer(seaLayer, "buildings-flat");
 					// The pass is skipped while the camera moves (it copies the whole framebuffer, so
@@ -3048,6 +3058,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						const moonPath = celestial.source === "moon" ? 0.06 + 0.34 * celestial.moon.fraction : 0;
 						const pathGain = celestial.source === "sun" ? clock.sea.pathGain : Math.max(afterglow * 0.35, moonPath);
 						const seaAz = afterglow > 0.05 ? celestial.sun.azimuth : celestial.source === "ambient" ? 0 : celestial.azimuth;
+						const seaEl = celestial.source === "sun" || afterglow > 0.05 ? celestial.sun.elevation : celestial.source === "moon" ? celestial.moon.elevation : 72;
 						seaLayer.setPalette({
 							...clock.sea,
 							pathGain,
@@ -3065,8 +3076,15 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							foamGain: 0.85 * (1 - clock.night),
 							// One low-frequency shadow field on the water, day only.
 							cloud: 0.18 * (1 - clock.night),
+							// P06c preview sky mask/cloud inputs; absent/ignored on the default path.
+							...(ATMOSPHERE ? {
+								bg: color01(clock.bg),
+								cloudColor: color01(clock.sky.horizonColor),
+								cloudGain: 0.85 * (1 - clock.night) + 0.10 * clock.night,
+								night: clock.night,
+							} : {}),
 						});
-						seaLayer.setSunAzimuth(seaAz);
+						seaLayer.setSun(seaAz, seaEl);
 					}
 					if (MATERIALS) roofMeshLayer?.setRoofScale?.(1.0 - 0.03 * (1.0 - clock.night));
 					if (MINIATURE) {
@@ -3162,10 +3180,21 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						stats: () => seaLayer.getStats(),
 						setLook: (name: "landscape" | "model") => seaLayer.setLook(name),
 						setSunAzimuth: (deg: number) => seaLayer.setSunAzimuth(deg),
+						setSun: (az: number, el: number) => seaLayer.setSun(az, el),
+						setPreviewMode: (mode: "both" | "water" | "sky") => seaLayer.setPreviewMode(mode),
 						// Harness only: a paired frame-time at one camera, pass on vs pass off.
 						setEnabled: (on: boolean | null) => seaLayer.setEnabled(on),
 					}
 				: { layer: false },
+			// P06c sky/sea preview state: off by default, opt-in via ?atmosphere=on|water|sky.
+			atmosphere: ATMOSPHERE
+				? {
+						on: true,
+						mode: ATMOSPHERE,
+						stats: () => (seaLayer ? seaLayer.getStats() : null),
+						setMode: (mode: "both" | "water" | "sky") => seaLayer?.setPreviewMode?.(mode),
+					}
+				: { on: false },
 			// The detail archive's own layers, for the capture harness: hidden in one call, so a
 			// pose can be shot with the same camera and the same tiles, with and without.
 			roofDetail: {

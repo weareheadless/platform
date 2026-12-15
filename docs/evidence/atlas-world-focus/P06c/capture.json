@@ -1,0 +1,6425 @@
+{
+  "schema": "atlas-world-focus/P06c/capture/1",
+  "generatedUtc": "2026-12-15T13:35:43.089Z",
+  "base": "http://127.0.0.1:4348",
+  "build": {
+    "branch": "feat/first-light",
+    "head": "811e2470490aaa4166c40caafd4fcbe9da4cce46",
+    "commit": "811e2470490aaa4166c40caafd4fcbe9da4cce46",
+    "dirty": true,
+    "dirtyPaths": [
+      " M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      " M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      " M docs/art-direction/PLAN.md",
+      " M front/src/designs/atlas/lib/map-client.ts",
+      " M front/src/designs/atlas/lib/sea-layer.d.mts",
+      " M front/src/designs/atlas/lib/sea-layer.mjs",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/",
+      "?? docs/evidence/atlas-world-focus/P06c/",
+      "?? front/src/designs/atlas/lib/skysea-assets.d.mts",
+      "?? front/src/designs/atlas/lib/skysea-assets.mjs",
+      "?? front/src/designs/atlas/lib/skysea.d.mts",
+      "?? front/src/designs/atlas/lib/skysea.mjs",
+      "?? scripts/analyze-atlas-world-skysea.mjs",
+      "?? scripts/capture-atlas-world-skysea.mjs",
+      "?? scripts/test-atlas-world-skysea.mjs"
+    ],
+    "browser": "145.0.7632.6"
+  },
+  "mapAssetManifest": {
+    "mapAssetSet": "857163f0c0d1",
+    "manifestSha256": "4fcdc9eb90c0151b3ca1bc917bd99ab8b597aa552d940bf7f17cbfd186398a6b"
+  },
+  "modes": [
+    "water",
+    "sky",
+    "both"
+  ],
+  "poses": {
+    "homeLiveRoute": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan",
+    "seaPose": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "zoom": 16.2,
+      "pitch": 82,
+      "bearing": 175
+    },
+    "northPose": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "zoom": 16.2,
+      "pitch": 72,
+      "bearing": 0
+    },
+    "pitch85Pose": {
+      "center": [
+        -87.405,
+        20.195
+      ],
+      "zoom": 16.2,
+      "pitch": 85,
+      "bearing": 175
+    },
+    "p00Defect": {
+      "center": [
+        -87.4619,
+        20.1986
+      ],
+      "zoom": 17,
+      "pitch": 85,
+      "bearing": 100.68
+    },
+    "p00Route": "/explore?city=tulum&hood=aldea%20zama"
+  },
+  "awayBearing": {
+    "day": -4.577,
+    "night": 65.831
+  },
+  "captures": [
+    {
+      "id": "desktop-day",
+      "viewportName": "desktop-1440x900-dpr1",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&atmosphere=on",
+      "frames": [
+        {
+          "file": "frames/desktop-day/both-home.jpg",
+          "bytes": 321965,
+          "sha256": "34fcce3e289a16a76b8d51cb6ae58d7433f4a643a6e5b9e10cdebf1cfc74d81a",
+          "capturedUtc": "2026-12-15T13:07:35.956Z",
+          "pose": "home",
+          "mode": "both",
+          "clock": "day",
+          "capture": "desktop-day"
+        },
+        {
+          "file": "frames/desktop-day/water-home.jpg",
+          "bytes": 321315,
+          "sha256": "cdfed9361bafd8ab99b36c285320f70414eb0b09b1f2292e10f5157782693d9b",
+          "capturedUtc": "2026-12-15T13:07:59.018Z",
+          "pose": "home",
+          "mode": "water",
+          "clock": "day",
+          "capture": "desktop-day"
+        },
+        {
+          "file": "frames/desktop-day/sky-home.jpg",
+          "bytes": 312446,
+          "sha256": "25588896fdfe1571744c825ce9d9e13af1ce4e32da937b44a8bf89ecc315d9b7",
+          "capturedUtc": "2026-12-15T13:08:18.947Z",
+          "pose": "home",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "desktop-day"
+        },
+        {
+          "file": "frames/desktop-day/both-coast.jpg",
+          "bytes": 99848,
+          "sha256": "b32ad4a6869aab597deffd63bb21eccab69bdc4754d0716088c963bc1bc3dd77",
+          "capturedUtc": "2026-12-15T13:08:42.580Z",
+          "pose": "coast",
+          "mode": "both",
+          "clock": "day",
+          "capture": "desktop-day"
+        },
+        {
+          "file": "frames/desktop-day/water-coast.jpg",
+          "bytes": 99307,
+          "sha256": "6bac0f8eb3a533f5ca0a99fa13a672f3c24b6db866f01752208149d1cbb2ed13",
+          "capturedUtc": "2026-12-15T13:08:53.272Z",
+          "pose": "coast",
+          "mode": "water",
+          "clock": "day",
+          "capture": "desktop-day"
+        },
+        {
+          "file": "frames/desktop-day/sky-coast.jpg",
+          "bytes": 72987,
+          "sha256": "1d9bf1c27250a7dace8b00caca4eeedbda0672b3c5756acdd43a874c0c889ad2",
+          "capturedUtc": "2026-12-15T13:09:05.446Z",
+          "pose": "coast",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "desktop-day"
+        }
+      ],
+      "sweep": [
+        {
+          "file": "sweep/desktop-day-north-both.jpg",
+          "bytes": 213975,
+          "sha256": "fb28fe808f5357e20da86405e11d20962b9d44e94077c538be122b3c97e7e1b8",
+          "capturedUtc": "2026-12-15T13:09:51.786Z",
+          "pose": "north",
+          "mode": "both",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/desktop-day-north-water.jpg",
+          "bytes": 213279,
+          "sha256": "1eae5e3f2060826ebfddea31f3f749261c655f04a6094cad31010e6af2853bf3",
+          "capturedUtc": "2026-12-15T13:10:13.367Z",
+          "pose": "north",
+          "mode": "water",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/desktop-day-north-sky.jpg",
+          "bytes": 119033,
+          "sha256": "d5f7da69889d7cede2a4c5188723b15fa84bd69588911895a4e01a7320122b1d",
+          "capturedUtc": "2026-12-15T13:10:34.561Z",
+          "pose": "north",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/desktop-day-away-sun-both.jpg",
+          "bytes": 215689,
+          "sha256": "d5505d60a95abe124d13c035808c22516816c5efb83cbeadcbb80183cdb57098",
+          "capturedUtc": "2026-12-15T13:11:07.545Z",
+          "pose": "away-sun",
+          "mode": "both",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/desktop-day-away-sun-water.jpg",
+          "bytes": 215247,
+          "sha256": "6defd6316b50e360d5ca6ae215cc49d78d6a88b1fb88d29556c481563d1c6a87",
+          "capturedUtc": "2026-12-15T13:11:26.928Z",
+          "pose": "away-sun",
+          "mode": "water",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/desktop-day-away-sun-sky.jpg",
+          "bytes": 114606,
+          "sha256": "47aa2132e240ef84daadbdd5b6676b067fb781902e42a84f7814c726f5963dc7",
+          "capturedUtc": "2026-12-15T13:11:48.934Z",
+          "pose": "away-sun",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/desktop-day-pitch85-both.jpg",
+          "bytes": 135534,
+          "sha256": "9935483e8089b1843e0ebd2ddd7f8ef18402db106d4e9218def361de35bf0973",
+          "capturedUtc": "2026-12-15T13:12:22.143Z",
+          "pose": "pitch85",
+          "mode": "both",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/desktop-day-pitch85-water.jpg",
+          "bytes": 131934,
+          "sha256": "aad72b0d3dad4ce1c4a8fd4126537b4bf4d1cf37dde5b324d0dfdbe61a673e88",
+          "capturedUtc": "2026-12-15T13:12:39.874Z",
+          "pose": "pitch85",
+          "mode": "water",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/desktop-day-pitch85-sky.jpg",
+          "bytes": 81588,
+          "sha256": "9482b0d2c55c7adb34711b0bc57a6c2db3a46b1d257416ad7619f1afd6401fa1",
+          "capturedUtc": "2026-12-15T13:12:57.329Z",
+          "pose": "pitch85",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "desktop-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": -4.577362542022229
+          }
+        }
+      ],
+      "modes": {
+        "home-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 45,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "home-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 54,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "home-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 62,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "coast-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 78,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "coast-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 86,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "coast-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 95,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "sweep-north-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-north-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-north-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-away-sun-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-away-sun-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-away-sun-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-pitch85-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-pitch85-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-pitch85-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        }
+      },
+      "responses": [],
+      "assetResponses": [],
+      "errors": [],
+      "poses": {
+        "home": {
+          "label": "desktop-day-home",
+          "utc": "2026-12-15T13:07:12.576Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 36,
+            "copies": 36,
+            "draws": 36,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.964,
+            "horizon": 0.999,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-both": {
+          "label": "desktop-day-home-both",
+          "utc": "2026-12-15T13:07:35.975Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 45,
+            "copies": 45,
+            "draws": 45,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.964,
+            "horizon": 0.999,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-water": {
+          "label": "desktop-day-home-water",
+          "utc": "2026-12-15T13:07:59.035Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 54,
+            "copies": 54,
+            "draws": 54,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.964,
+            "horizon": 0.999,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-sky": {
+          "label": "desktop-day-home-sky",
+          "utc": "2026-12-15T13:08:18.967Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 62,
+            "copies": 62,
+            "draws": 62,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.964,
+            "horizon": 0.999,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast": {
+          "label": "desktop-day-coast",
+          "utc": "2026-12-15T13:08:29.588Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 68,
+            "copies": 68,
+            "draws": 68,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.795,
+            "horizon": 0.691,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-both": {
+          "label": "desktop-day-coast-both",
+          "utc": "2026-12-15T13:08:42.598Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 78,
+            "copies": 78,
+            "draws": 78,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.795,
+            "horizon": 0.691,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-water": {
+          "label": "desktop-day-coast-water",
+          "utc": "2026-12-15T13:08:53.287Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 86,
+            "copies": 86,
+            "draws": 86,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.795,
+            "horizon": 0.691,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-sky": {
+          "label": "desktop-day-coast-sky",
+          "utc": "2026-12-15T13:09:05.465Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 95,
+            "copies": 95,
+            "draws": 95,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.795,
+            "horizon": 0.691,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-north": {
+          "label": "desktop-day-sweep-north",
+          "utc": "2026-12-15T13:09:14.600Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 100,
+            "copies": 100,
+            "draws": 100,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.664,
+            "horizon": 0.941,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-away-sun": {
+          "label": "desktop-day-sweep-away-sun",
+          "utc": "2026-12-15T13:10:46.272Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": -4.577362542022229,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 137,
+            "copies": 137,
+            "draws": 137,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.791,
+            "horizon": 0.941,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-pitch85": {
+          "label": "desktop-day-sweep-pitch85",
+          "utc": "2026-12-15T13:11:59.910Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 85,
+          "bearing": -4.577362542022229,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 167,
+            "copies": 167,
+            "draws": 167,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.791,
+            "horizon": 0.619,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        }
+      },
+      "homeMap": "frames/desktop-day/both-home.jpg"
+    },
+    {
+      "id": "phone-day",
+      "viewportName": "phone-390x844-dpr2",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 2,
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&atmosphere=on",
+      "frames": [
+        {
+          "file": "frames/phone-day/both-home.jpg",
+          "bytes": 195939,
+          "sha256": "91d0f23b32599c6ed48291bc9bcbd63b4e5a5183ca4808b58a9769d3519b0513",
+          "capturedUtc": "2026-12-15T13:13:31.909Z",
+          "pose": "home",
+          "mode": "both",
+          "clock": "day",
+          "capture": "phone-day"
+        },
+        {
+          "file": "frames/phone-day/water-home.jpg",
+          "bytes": 195956,
+          "sha256": "d244d2f7efd0d02727ad34ffeb7d9a50fca3a0af894d203aa5740d15c560d789",
+          "capturedUtc": "2026-12-15T13:13:37.288Z",
+          "pose": "home",
+          "mode": "water",
+          "clock": "day",
+          "capture": "phone-day"
+        },
+        {
+          "file": "frames/phone-day/sky-home.jpg",
+          "bytes": 195791,
+          "sha256": "03a9c58897962803917112c1f34ad0a621b490ebe415321cf377c37ed0fcebcc",
+          "capturedUtc": "2026-12-15T13:13:42.758Z",
+          "pose": "home",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "phone-day"
+        },
+        {
+          "file": "frames/phone-day/both-coast.jpg",
+          "bytes": 45790,
+          "sha256": "ae68778fb6dcd4e492883489254434ed4afee8106d77d609ae0b7b4e6aa87ea2",
+          "capturedUtc": "2026-12-15T13:13:52.100Z",
+          "pose": "coast",
+          "mode": "both",
+          "clock": "day",
+          "capture": "phone-day"
+        },
+        {
+          "file": "frames/phone-day/water-coast.jpg",
+          "bytes": 45801,
+          "sha256": "ac181ee2f54f7f2c017b7d5f8dac25b85fdd9a80a11e0189addf6f4c90567c58",
+          "capturedUtc": "2026-12-15T13:13:54.946Z",
+          "pose": "coast",
+          "mode": "water",
+          "clock": "day",
+          "capture": "phone-day"
+        },
+        {
+          "file": "frames/phone-day/sky-coast.jpg",
+          "bytes": 29693,
+          "sha256": "1af7ab328b3cef3f98233b3e9a9ff14b86289b68526ab3553d1090a77523e173",
+          "capturedUtc": "2026-12-15T13:13:58.593Z",
+          "pose": "coast",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "phone-day"
+        }
+      ],
+      "sweep": [
+        {
+          "file": "sweep/phone-day-north-both.jpg",
+          "bytes": 102787,
+          "sha256": "1193e5c0b857ff88bbafc9ae55cb3f74aecc7bff1c8e5a212677dd92024fd02b",
+          "capturedUtc": "2026-12-15T13:14:05.830Z",
+          "pose": "north",
+          "mode": "both",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/phone-day-north-water.jpg",
+          "bytes": 102659,
+          "sha256": "7ef217e2b939259da7737e04499c2cc6c658eb7ca039e7b9c925a06168f24898",
+          "capturedUtc": "2026-12-15T13:14:09.663Z",
+          "pose": "north",
+          "mode": "water",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/phone-day-north-sky.jpg",
+          "bytes": 36854,
+          "sha256": "ed313bcb4e317a85302a4835249776eb4633a882689cf1976a88d35f517104e8",
+          "capturedUtc": "2026-12-15T13:14:14.012Z",
+          "pose": "north",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/phone-day-away-sun-both.jpg",
+          "bytes": 102994,
+          "sha256": "e0e59dac0836d92211361134e1333dc58ce654c8bae1c8aeb90611accc78cd77",
+          "capturedUtc": "2026-12-15T13:14:21.760Z",
+          "pose": "away-sun",
+          "mode": "both",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/phone-day-away-sun-water.jpg",
+          "bytes": 103003,
+          "sha256": "c2ed15addb6587dfff69fe1c7665baf4cc896b17e8595065ea24e79118090940",
+          "capturedUtc": "2026-12-15T13:14:25.091Z",
+          "pose": "away-sun",
+          "mode": "water",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/phone-day-away-sun-sky.jpg",
+          "bytes": 38512,
+          "sha256": "d72c4d7d930c9556be95597afeb0d3467361f4a101d215fee56efeac36422634",
+          "capturedUtc": "2026-12-15T13:14:28.095Z",
+          "pose": "away-sun",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/phone-day-pitch85-both.jpg",
+          "bytes": 65829,
+          "sha256": "e5652a647b0db08f8ef60efe227bc8168956645c3f94cc4d0ee7c692b3785350",
+          "capturedUtc": "2026-12-15T13:14:36.012Z",
+          "pose": "pitch85",
+          "mode": "both",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/phone-day-pitch85-water.jpg",
+          "bytes": 64885,
+          "sha256": "46f51f49b545dd599541cf5a7362a917b9a7dfeff2e85c335188d7abcac40b92",
+          "capturedUtc": "2026-12-15T13:14:39.076Z",
+          "pose": "pitch85",
+          "mode": "water",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": -4.577362542022229
+          }
+        },
+        {
+          "file": "sweep/phone-day-pitch85-sky.jpg",
+          "bytes": 33223,
+          "sha256": "e2ad149b0c17379987d03eb1208fc5e02644669859a2309db406e51101e472c5",
+          "capturedUtc": "2026-12-15T13:14:42.076Z",
+          "pose": "pitch85",
+          "mode": "sky",
+          "clock": "day",
+          "capture": "phone-day",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": -4.577362542022229
+          }
+        }
+      ],
+      "modes": {
+        "home-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 59,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "home-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 68,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "home-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 77,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "coast-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 108,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "coast-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 120,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "coast-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 136,
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "glError": 0
+        },
+        "sweep-north-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-north-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-north-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-away-sun-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-away-sun-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-away-sun-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-pitch85-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-pitch85-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-pitch85-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        }
+      },
+      "responses": [],
+      "assetResponses": [],
+      "errors": [],
+      "poses": {
+        "home": {
+          "label": "phone-day-home",
+          "utc": "2026-12-15T13:13:24.204Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 46,
+            "copies": 46,
+            "draws": 46,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.924,
+            "horizon": 1,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-both": {
+          "label": "phone-day-home-both",
+          "utc": "2026-12-15T13:13:31.928Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 59,
+            "copies": 59,
+            "draws": 59,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.924,
+            "horizon": 1,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-water": {
+          "label": "phone-day-home-water",
+          "utc": "2026-12-15T13:13:37.307Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 68,
+            "copies": 68,
+            "draws": 68,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.924,
+            "horizon": 1,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-sky": {
+          "label": "phone-day-home-sky",
+          "utc": "2026-12-15T13:13:42.777Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 77,
+            "copies": 77,
+            "draws": 77,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.924,
+            "horizon": 1,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast": {
+          "label": "phone-day-coast",
+          "utc": "2026-12-15T13:13:48.592Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 93,
+            "copies": 93,
+            "draws": 93,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.513,
+            "horizon": 0.767,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-both": {
+          "label": "phone-day-coast-both",
+          "utc": "2026-12-15T13:13:52.391Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 108,
+            "copies": 108,
+            "draws": 108,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.513,
+            "horizon": 0.767,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-water": {
+          "label": "phone-day-coast-water",
+          "utc": "2026-12-15T13:13:55.186Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 120,
+            "copies": 120,
+            "draws": 120,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.513,
+            "horizon": 0.767,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-sky": {
+          "label": "phone-day-coast-sky",
+          "utc": "2026-12-15T13:13:58.827Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 136,
+            "copies": 136,
+            "draws": 136,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.513,
+            "horizon": 0.767,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-north": {
+          "label": "phone-day-sweep-north",
+          "utc": "2026-12-15T13:14:03.687Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 0,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 149,
+            "copies": 149,
+            "draws": 149,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.272,
+            "horizon": 1,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-away-sun": {
+          "label": "phone-day-sweep-away-sun",
+          "utc": "2026-12-15T13:14:19.613Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": -4.577362542022229,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 209,
+            "copies": 209,
+            "draws": 209,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.502,
+            "horizon": 1,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-pitch85": {
+          "label": "phone-day-sweep-pitch85",
+          "utc": "2026-12-15T13:14:33.500Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 85,
+          "bearing": -4.577362542022229,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 261,
+            "copies": 261,
+            "draws": 261,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.501,
+            "horizon": 0.693,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        }
+      },
+      "homeMap": "frames/phone-day/both-home.jpg"
+    },
+    {
+      "id": "desktop-night",
+      "viewportName": "desktop-1440x900-dpr1",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "clock": {
+        "name": "night",
+        "t": "21:00",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12&atmosphere=on",
+      "frames": [
+        {
+          "file": "frames/desktop-night/both-home.jpg",
+          "bytes": 151690,
+          "sha256": "abe3752be5c89a914c13b1519fccd1533e08af8b98c2c8807f70c9c70302f20e",
+          "capturedUtc": "2026-12-15T13:17:00.571Z",
+          "pose": "home",
+          "mode": "both",
+          "clock": "night",
+          "capture": "desktop-night"
+        },
+        {
+          "file": "frames/desktop-night/water-home.jpg",
+          "bytes": 151743,
+          "sha256": "888beddc646098bc4362f626d077ad33fce91cd4519f8ed7a7a5d79763cdc14d",
+          "capturedUtc": "2026-12-15T13:17:22.293Z",
+          "pose": "home",
+          "mode": "water",
+          "clock": "night",
+          "capture": "desktop-night"
+        },
+        {
+          "file": "frames/desktop-night/sky-home.jpg",
+          "bytes": 156455,
+          "sha256": "20e1e68432d1236d0c95d851b796ebfcf55e65d5fbef722eadd7c6fcbe3783c8",
+          "capturedUtc": "2026-12-15T13:17:43.989Z",
+          "pose": "home",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "desktop-night"
+        },
+        {
+          "file": "frames/desktop-night/both-coast.jpg",
+          "bytes": 16364,
+          "sha256": "3869e7375433824e34ac38b5cb3c87f47002d91ba5c950113a30f05ce5cbde61",
+          "capturedUtc": "2026-12-15T13:18:09.079Z",
+          "pose": "coast",
+          "mode": "both",
+          "clock": "night",
+          "capture": "desktop-night"
+        },
+        {
+          "file": "frames/desktop-night/water-coast.jpg",
+          "bytes": 17950,
+          "sha256": "ed418b91d7fe86e864b09d54ddaeb786ae29b6f7ac46409be3645f5d7c78b59e",
+          "capturedUtc": "2026-12-15T13:18:20.268Z",
+          "pose": "coast",
+          "mode": "water",
+          "clock": "night",
+          "capture": "desktop-night"
+        },
+        {
+          "file": "frames/desktop-night/sky-coast.jpg",
+          "bytes": 38650,
+          "sha256": "20a61bd8706c5aa2f487f5cbdba4563c6e5f68deaba30017dd290a1fe736fb0d",
+          "capturedUtc": "2026-12-15T13:18:31.600Z",
+          "pose": "coast",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "desktop-night"
+        }
+      ],
+      "sweep": [
+        {
+          "file": "sweep/desktop-night-north-both.jpg",
+          "bytes": 27035,
+          "sha256": "85db60a9415b5b8e973614c6167e3987917168d060a05ce07e566429b6abc497",
+          "capturedUtc": "2026-12-15T13:19:10.501Z",
+          "pose": "north",
+          "mode": "both",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/desktop-night-north-water.jpg",
+          "bytes": 28588,
+          "sha256": "7b6ddb3ad2023c6a2d67ddf9be172fac84664f68b27ae777ef191b204cf09900",
+          "capturedUtc": "2026-12-15T13:19:34.775Z",
+          "pose": "north",
+          "mode": "water",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/desktop-night-north-sky.jpg",
+          "bytes": 43731,
+          "sha256": "8837b6dec1764487aa97d3c8a44ddcae1f8173876a4726f68b3634191eaa26ac",
+          "capturedUtc": "2026-12-15T13:19:58.215Z",
+          "pose": "north",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/desktop-night-away-sun-both.jpg",
+          "bytes": 19410,
+          "sha256": "402e58c3cf1d0640fe8d9957a7e62b5b9e9193bf00d76812441f01f8929d9124",
+          "capturedUtc": "2026-12-15T13:20:24.388Z",
+          "pose": "away-sun",
+          "mode": "both",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/desktop-night-away-sun-water.jpg",
+          "bytes": 20894,
+          "sha256": "a2f5791518f51b14201d2a6f2453bca0ad2a9cdac0eaebf61d6e5936ff1b42d7",
+          "capturedUtc": "2026-12-15T13:20:37.556Z",
+          "pose": "away-sun",
+          "mode": "water",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/desktop-night-away-sun-sky.jpg",
+          "bytes": 41911,
+          "sha256": "48b8774f991900e04fa7a15623425367b3578af71ae8a814ba54ed220163932a",
+          "capturedUtc": "2026-12-15T13:20:52.448Z",
+          "pose": "away-sun",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/desktop-night-pitch85-both.jpg",
+          "bytes": 17589,
+          "sha256": "9cc729584c5c50cc6188504b71d5eb761ad5695f1822fe676b51440df18feac2",
+          "capturedUtc": "2026-12-15T13:21:14.708Z",
+          "pose": "pitch85",
+          "mode": "both",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/desktop-night-pitch85-water.jpg",
+          "bytes": 19235,
+          "sha256": "9d37df049438a44966b503f15676a2519d59990d90728f08ec7fc886d90d260c",
+          "capturedUtc": "2026-12-15T13:21:26.877Z",
+          "pose": "pitch85",
+          "mode": "water",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/desktop-night-pitch85-sky.jpg",
+          "bytes": 35287,
+          "sha256": "689360cb704a5126977d5f75ad7268600e6444bff6f2bfe0d419b4b59ca9c779",
+          "capturedUtc": "2026-12-15T13:21:37.703Z",
+          "pose": "pitch85",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "desktop-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": 65.83096545629064
+          }
+        }
+      ],
+      "modes": {
+        "home-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 56,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "home-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 64,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "home-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 72,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "coast-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 87,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "coast-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 95,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "coast-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 103,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "sweep-north-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-north-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-north-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-away-sun-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-away-sun-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-away-sun-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-pitch85-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-pitch85-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-pitch85-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        }
+      },
+      "responses": [],
+      "assetResponses": [],
+      "errors": [],
+      "poses": {
+        "home": {
+          "label": "desktop-night-home",
+          "utc": "2026-12-15T13:16:37.160Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 47,
+            "copies": 47,
+            "draws": 47,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.999,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-both": {
+          "label": "desktop-night-home-both",
+          "utc": "2026-12-15T13:17:00.592Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 56,
+            "copies": 56,
+            "draws": 56,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.999,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-water": {
+          "label": "desktop-night-home-water",
+          "utc": "2026-12-15T13:17:22.315Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 64,
+            "copies": 64,
+            "draws": 64,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.999,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-sky": {
+          "label": "desktop-night-home-sky",
+          "utc": "2026-12-15T13:17:44.014Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 72,
+            "copies": 72,
+            "draws": 72,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.999,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast": {
+          "label": "desktop-night-coast",
+          "utc": "2026-12-15T13:17:54.674Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 77,
+            "copies": 77,
+            "draws": 77,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.691,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-both": {
+          "label": "desktop-night-coast-both",
+          "utc": "2026-12-15T13:18:09.101Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 87,
+            "copies": 87,
+            "draws": 87,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.691,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-water": {
+          "label": "desktop-night-coast-water",
+          "utc": "2026-12-15T13:18:20.292Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 95,
+            "copies": 95,
+            "draws": 95,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.691,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-sky": {
+          "label": "desktop-night-coast-sky",
+          "utc": "2026-12-15T13:18:31.620Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 103,
+            "copies": 103,
+            "draws": 103,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.691,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-north": {
+          "label": "desktop-night-sweep-north",
+          "utc": "2026-12-15T13:18:41.971Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 108,
+            "copies": 108,
+            "draws": 108,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": -0.4,
+            "horizon": 0.941,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-away-sun": {
+          "label": "desktop-night-sweep-away-sun",
+          "utc": "2026-12-15T13:20:09.658Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 65.83096545629064,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 141,
+            "copies": 141,
+            "draws": 141,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.786,
+            "horizon": 0.94,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-pitch85": {
+          "label": "desktop-night-sweep-pitch85",
+          "utc": "2026-12-15T13:21:03.692Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 85,
+          "bearing": 65.83096545629064,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 176,
+            "copies": 176,
+            "draws": 176,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.787,
+            "horizon": 0.619,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        }
+      },
+      "homeMap": "frames/desktop-night/both-home.jpg"
+    },
+    {
+      "id": "phone-night",
+      "viewportName": "phone-390x844-dpr2",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 2,
+      "clock": {
+        "name": "night",
+        "t": "21:00",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12&atmosphere=on",
+      "frames": [
+        {
+          "file": "frames/phone-night/both-home.jpg",
+          "bytes": 87128,
+          "sha256": "5b3dab341fa001ed2b325e65f0e4ec61ccbf001772858c2188affce3dae1d004",
+          "capturedUtc": "2026-12-15T13:22:10.755Z",
+          "pose": "home",
+          "mode": "both",
+          "clock": "night",
+          "capture": "phone-night"
+        },
+        {
+          "file": "frames/phone-night/water-home.jpg",
+          "bytes": 87022,
+          "sha256": "e42a8957452fca52161056784872eabe7c6a2a4208cc41c2ffbe19408966c9ea",
+          "capturedUtc": "2026-12-15T13:22:16.788Z",
+          "pose": "home",
+          "mode": "water",
+          "clock": "night",
+          "capture": "phone-night"
+        },
+        {
+          "file": "frames/phone-night/sky-home.jpg",
+          "bytes": 87070,
+          "sha256": "e446c576899ae3452d68be9669abb6c45f25cb1ebcb633e1d019638d78ce7c4d",
+          "capturedUtc": "2026-12-15T13:22:21.699Z",
+          "pose": "home",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "phone-night"
+        },
+        {
+          "file": "frames/phone-night/both-coast.jpg",
+          "bytes": 7944,
+          "sha256": "db6578e1d0faace12d45c619080bb40aa5ee66842dcb15ce639dc49dbca4721a",
+          "capturedUtc": "2026-12-15T13:22:30.432Z",
+          "pose": "coast",
+          "mode": "both",
+          "clock": "night",
+          "capture": "phone-night"
+        },
+        {
+          "file": "frames/phone-night/water-coast.jpg",
+          "bytes": 8304,
+          "sha256": "a77e1edbcb0d033656ec565e36f04434e3cadad57a400293324d31a61b465659",
+          "capturedUtc": "2026-12-15T13:22:33.730Z",
+          "pose": "coast",
+          "mode": "water",
+          "clock": "night",
+          "capture": "phone-night"
+        },
+        {
+          "file": "frames/phone-night/sky-coast.jpg",
+          "bytes": 16172,
+          "sha256": "91d698951b2a2c01a92dcda505e9e725a2c8e1c0c43099d346543ef7db57aab9",
+          "capturedUtc": "2026-12-15T13:22:37.604Z",
+          "pose": "coast",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "phone-night"
+        }
+      ],
+      "sweep": [
+        {
+          "file": "sweep/phone-night-north-both.jpg",
+          "bytes": 10192,
+          "sha256": "34ced2476ff87db2daca1b0ba9e15f221f37204245757253ed47c2a18be666fc",
+          "capturedUtc": "2026-12-15T13:22:46.441Z",
+          "pose": "north",
+          "mode": "both",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/phone-night-north-water.jpg",
+          "bytes": 10207,
+          "sha256": "45544217bdd1a39769fe90ac7f74aa99599e2da751e2eaa88e4dcf8ade9b8f6e",
+          "capturedUtc": "2026-12-15T13:22:50.577Z",
+          "pose": "north",
+          "mode": "water",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/phone-night-north-sky.jpg",
+          "bytes": 18157,
+          "sha256": "8043d45754f6c80c8d4bb0775e309a731dce5384c587b9ec8151faa0c770b7c9",
+          "capturedUtc": "2026-12-15T13:22:53.534Z",
+          "pose": "north",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 0
+          }
+        },
+        {
+          "file": "sweep/phone-night-away-sun-both.jpg",
+          "bytes": 10854,
+          "sha256": "64818f5beb50a9b0cafbb8a352bb2bb62799419a7630714f77363ba0fb3f3e7b",
+          "capturedUtc": "2026-12-15T13:23:02.053Z",
+          "pose": "away-sun",
+          "mode": "both",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/phone-night-away-sun-water.jpg",
+          "bytes": 10847,
+          "sha256": "f731aff7ace65c496fea3616f9e4e2c696edd69c25eaa557d761997e4eb029c5",
+          "capturedUtc": "2026-12-15T13:23:05.338Z",
+          "pose": "away-sun",
+          "mode": "water",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/phone-night-away-sun-sky.jpg",
+          "bytes": 19811,
+          "sha256": "8ecbc21943859e4452930630d334222366eb1787dfa779e11d2db63be52086c9",
+          "capturedUtc": "2026-12-15T13:23:08.689Z",
+          "pose": "away-sun",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 72,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/phone-night-pitch85-both.jpg",
+          "bytes": 9904,
+          "sha256": "2135a9588011d14402d8c47374d236a983e6a4ea149194ca4d8660b6c614130d",
+          "capturedUtc": "2026-12-15T13:23:17.618Z",
+          "pose": "pitch85",
+          "mode": "both",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/phone-night-pitch85-water.jpg",
+          "bytes": 9943,
+          "sha256": "53595071f0499230c5345b4c70b1d2136fcf7433ff7bf37b33d49bf8889c55e5",
+          "capturedUtc": "2026-12-15T13:23:21.365Z",
+          "pose": "pitch85",
+          "mode": "water",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": 65.83096545629064
+          }
+        },
+        {
+          "file": "sweep/phone-night-pitch85-sky.jpg",
+          "bytes": 17130,
+          "sha256": "0db5ab3bbf5913ea69b9bf98b93e5151cbc9054ca22243a7a2b8057be228f968",
+          "capturedUtc": "2026-12-15T13:23:24.599Z",
+          "pose": "pitch85",
+          "mode": "sky",
+          "clock": "night",
+          "capture": "phone-night",
+          "requestedPose": {
+            "center": [
+              -87.405,
+              20.195
+            ],
+            "zoom": 16.2,
+            "pitch": 85,
+            "bearing": 65.83096545629064
+          }
+        }
+      ],
+      "modes": {
+        "home-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 54,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "home-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 64,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "home-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 72,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "coast-both": {
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "frames": 104,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "coast-water": {
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "frames": 118,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "coast-sky": {
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "frames": 134,
+          "sunAzimuth": 245.83096545629064,
+          "sunElevation": 4.662814226205839,
+          "glError": 0
+        },
+        "sweep-north-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-north-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-north-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-away-sun-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-away-sun-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-away-sun-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        },
+        "sweep-pitch85-both": {
+          "mode": "both",
+          "waterBit": 1
+        },
+        "sweep-pitch85-water": {
+          "mode": "water",
+          "waterBit": 1
+        },
+        "sweep-pitch85-sky": {
+          "mode": "sky",
+          "waterBit": 0
+        }
+      },
+      "responses": [],
+      "assetResponses": [],
+      "errors": [],
+      "poses": {
+        "home": {
+          "label": "phone-night-home",
+          "utc": "2026-12-15T13:22:05.308Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 45,
+            "copies": 45,
+            "draws": 45,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 1,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-both": {
+          "label": "phone-night-home-both",
+          "utc": "2026-12-15T13:22:10.775Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 54,
+            "copies": 54,
+            "draws": 54,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 1,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-water": {
+          "label": "phone-night-home-water",
+          "utc": "2026-12-15T13:22:16.805Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 64,
+            "copies": 64,
+            "draws": 64,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 1,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "home-sky": {
+          "label": "phone-night-home-sky",
+          "utc": "2026-12-15T13:22:21.716Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 72,
+            "copies": 72,
+            "draws": 72,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 1,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast": {
+          "label": "phone-night-coast",
+          "utc": "2026-12-15T13:22:27.259Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 89,
+            "copies": 89,
+            "draws": 89,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.767,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-both": {
+          "label": "phone-night-coast-both",
+          "utc": "2026-12-15T13:22:30.681Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 104,
+            "copies": 104,
+            "draws": 104,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.767,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-water": {
+          "label": "phone-night-coast-water",
+          "utc": "2026-12-15T13:22:33.972Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 118,
+            "copies": 118,
+            "draws": 118,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.767,
+            "mode": "water",
+            "waterBit": 1,
+            "skyBit": 0,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "water",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "coast-sky": {
+          "label": "phone-night-coast-sky",
+          "utc": "2026-12-15T13:22:37.866Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 134,
+            "copies": 134,
+            "draws": 134,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.767,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-north": {
+          "label": "phone-night-sweep-north",
+          "utc": "2026-12-15T13:22:43.124Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 0,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 149,
+            "copies": 149,
+            "draws": 149,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 1,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-away-sun": {
+          "label": "phone-night-sweep-away-sun",
+          "utc": "2026-12-15T13:22:59.291Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 65.83096545629064,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 207,
+            "copies": 207,
+            "draws": 207,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.493,
+            "horizon": 1,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "sweep-pitch85": {
+          "label": "phone-night-sweep-pitch85",
+          "utc": "2026-12-15T13:23:13.938Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 85,
+          "bearing": 65.83096545629064,
+          "viewport": {
+            "width": 390,
+            "height": 844,
+            "dpr": 2
+          },
+          "canvas": {
+            "cssW": 390,
+            "cssH": 520,
+            "bufferW": 780,
+            "bufferH": 1040,
+            "left": 0,
+            "top": 59,
+            "width": 390,
+            "height": 520
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 261,
+            "copies": 261,
+            "draws": 261,
+            "width": 780,
+            "height": 1040,
+            "enabled": true,
+            "sunX": 0.493,
+            "horizon": 0.693,
+            "mode": "sky",
+            "waterBit": 0,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": true,
+            "previewMode": "sky",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        }
+      },
+      "homeMap": "frames/phone-night/both-home.jpg"
+    }
+  ],
+  "controls": [
+    {
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "defaultUrl": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12",
+      "previewDefectUrl": "http://127.0.0.1:4348/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12&atmosphere=on",
+      "assetResponses": [],
+      "responses": [],
+      "errors": [],
+      "files": {
+        "full": "controls/day-home.jpg",
+        "mapWithUi": "controls/day-home-map.jpg",
+        "cleanHome": {
+          "file": "controls/day-home-clean.jpg",
+          "bytes": 313677,
+          "sha256": "888746df2231e00fa475e015a277b7b79f4159c28e04b80ca73916c9e10a0b57",
+          "capturedUtc": "2026-12-15T13:25:08.386Z"
+        },
+        "clean-coast": {
+          "file": "controls/day-coast-clean.jpg",
+          "bytes": 83075,
+          "sha256": "2068e9cfc25642f4b100dbd314cddea2cdd60afd96af681e422c85a9510ed397",
+          "capturedUtc": "2026-12-15T13:25:19.195Z"
+        },
+        "clean-north": {
+          "file": "controls/day-north-clean.jpg",
+          "bytes": 127995,
+          "sha256": "25b7194b8fbde34a70b34d0d50f08fd6d6003bbd27cae51410048e21f3ec92fb",
+          "capturedUtc": "2026-12-15T13:25:58.317Z"
+        },
+        "clean-away-sun": {
+          "file": "controls/day-away-sun-clean.jpg",
+          "bytes": 115311,
+          "sha256": "6b0c06b3aee8acedb54fc830876898bcf37db181b187f14b3f0a585935ef6e3f",
+          "capturedUtc": "2026-12-15T13:26:20.388Z"
+        },
+        "clean-pitch85": {
+          "file": "controls/day-pitch85-clean.jpg",
+          "bytes": 92369,
+          "sha256": "54648bf4224d3e4ef98199eece63572511907915a8c50edf48c427f63c25cc05",
+          "capturedUtc": "2026-12-15T13:26:46.076Z"
+        },
+        "defectPreview": {
+          "file": "controls/day-defect-preview.jpg",
+          "bytes": 235219,
+          "sha256": "a5ec03a786460df92b065650752c1cabe5fb5bb1d493af47f87c032a2e1da81e",
+          "capturedUtc": "2026-12-15T13:29:09.208Z"
+        }
+      },
+      "poses": {
+        "defaultHome": {
+          "label": "day-default-home",
+          "utc": "2026-12-15T13:24:37.604Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 37,
+            "copies": 37,
+            "draws": 37,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.964,
+            "horizon": 0.999,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-coast": {
+          "label": "day-clean-coast",
+          "utc": "2026-12-15T13:25:19.227Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 61,
+            "copies": 61,
+            "draws": 61,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.795,
+            "horizon": 0.691,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-north": {
+          "label": "day-clean-north",
+          "utc": "2026-12-15T13:25:58.338Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 82,
+            "copies": 82,
+            "draws": 82,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.664,
+            "horizon": 0.941,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-away-sun": {
+          "label": "day-clean-away-sun",
+          "utc": "2026-12-15T13:26:20.408Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": -4.577362542022229,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 92,
+            "copies": 92,
+            "draws": 92,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.791,
+            "horizon": 0.941,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-pitch85": {
+          "label": "day-clean-pitch85",
+          "utc": "2026-12-15T13:26:46.106Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 85,
+          "bearing": -4.577362542022229,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 104,
+            "copies": 104,
+            "draws": 104,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.791,
+            "horizon": 0.619,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "defectPreview": {
+          "label": "day-p00-defect-preview",
+          "utc": "2026-12-15T13:27:59.127Z",
+          "url": "/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12&atmosphere=on",
+          "center": [
+            -87.4619,
+            20.1986
+          ],
+          "zoom": 17,
+          "pitch": 85,
+          "bearing": 100.68000000000006,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": true,
+            "mode": "both"
+          },
+          "sea": {
+            "frames": 16,
+            "copies": 16,
+            "draws": 16,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.594,
+            "mode": "both",
+            "waterBit": 1,
+            "skyBit": 1,
+            "look": "model",
+            "sunAzimuth": 175.42263745797777,
+            "sunElevation": 46.548873135887646,
+            "preview": true,
+            "previewMode": "both",
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": {
+              "sea": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "sky": {
+                "requested": false,
+                "loaded": false,
+                "error": null,
+                "bytes": 0,
+                "width": 0,
+                "height": 0,
+                "decodedBytes": 0
+              },
+              "errors": []
+            },
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        }
+      },
+      "defectAssets": [],
+      "defectErrors": []
+    },
+    {
+      "clock": {
+        "name": "night",
+        "t": "21:00",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "defaultUrl": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12",
+      "previewDefectUrl": null,
+      "assetResponses": [],
+      "responses": [],
+      "errors": [],
+      "files": {
+        "full": "controls/night-home.jpg",
+        "mapWithUi": "controls/night-home-map.jpg",
+        "cleanHome": {
+          "file": "controls/night-home-clean.jpg",
+          "bytes": 157323,
+          "sha256": "ffe8d52da334e77a5b864b3c214e39a46688a3289e67f0ee0f3f7f06f7a40f6e",
+          "capturedUtc": "2026-12-15T13:30:51.523Z"
+        },
+        "clean-coast": {
+          "file": "controls/night-coast-clean.jpg",
+          "bytes": 38888,
+          "sha256": "e8f8a8bfe747da16431fe914a75b19be1f3838bca4af9e648df52327a38599d3",
+          "capturedUtc": "2026-12-15T13:31:04.886Z"
+        },
+        "clean-north": {
+          "file": "controls/night-north-clean.jpg",
+          "bytes": 47398,
+          "sha256": "85de8b185e2689d7ac8c690f3176cea6144216ddbb2fc38cd961b482eec97adc",
+          "capturedUtc": "2026-12-15T13:31:30.380Z"
+        },
+        "clean-away-sun": {
+          "file": "controls/night-away-sun-clean.jpg",
+          "bytes": 41839,
+          "sha256": "8061c4d0ca3eb4ad35b234f74bc3fe402026a7d1762b2fa65988ecc695b18905",
+          "capturedUtc": "2026-12-15T13:31:46.072Z"
+        },
+        "clean-pitch85": {
+          "file": "controls/night-pitch85-clean.jpg",
+          "bytes": 36052,
+          "sha256": "14cb26d006f623cbd9657fcf88e21c623fa34d3acbc2b4e343a82aeb8a54c337",
+          "capturedUtc": "2026-12-15T13:31:59.259Z"
+        }
+      },
+      "poses": {
+        "defaultHome": {
+          "label": "night-default-home",
+          "utc": "2026-12-15T13:30:23.186Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12",
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.80020807083665,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 37,
+            "copies": 37,
+            "draws": 37,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.999,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-coast": {
+          "label": "night-clean-coast",
+          "utc": "2026-12-15T13:31:04.911Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 82,
+          "bearing": 174.99999999999997,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 63,
+            "copies": 63,
+            "draws": 63,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 1.4,
+            "horizon": 0.691,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-north": {
+          "label": "night-clean-north",
+          "utc": "2026-12-15T13:31:30.402Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 78,
+            "copies": 78,
+            "draws": 78,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": -0.4,
+            "horizon": 0.941,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-away-sun": {
+          "label": "night-clean-away-sun",
+          "utc": "2026-12-15T13:31:46.093Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 72,
+          "bearing": 65.83096545629064,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 91,
+            "copies": 91,
+            "draws": 91,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.786,
+            "horizon": 0.94,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        },
+        "clean-pitch85": {
+          "label": "night-clean-pitch85",
+          "utc": "2026-12-15T13:31:59.288Z",
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12",
+          "center": [
+            -87.405,
+            20.195
+          ],
+          "zoom": 16.2,
+          "pitch": 85,
+          "bearing": 65.83096545629064,
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "dpr": 1
+          },
+          "canvas": {
+            "cssW": 1440,
+            "cssH": 833,
+            "bufferW": 2880,
+            "bufferH": 1666,
+            "left": 0,
+            "top": 67,
+            "width": 1440,
+            "height": 833
+          },
+          "atmosphere": {
+            "on": false
+          },
+          "sea": {
+            "frames": 102,
+            "copies": 102,
+            "draws": 102,
+            "width": 2880,
+            "height": 1666,
+            "enabled": true,
+            "sunX": 0.787,
+            "horizon": 0.619,
+            "look": "model",
+            "sunAzimuth": 245.83096545629064,
+            "sunElevation": 4.662814226205839,
+            "preview": false,
+            "previewMode": null,
+            "hasWaterTex": false,
+            "hasSkyTex": false,
+            "assets": null,
+            "originMerc": [
+              0.2570378773269581,
+              0.4426956765615209
+            ]
+          },
+          "moving": false,
+          "travelling": false,
+          "glError": 0
+        }
+      }
+    }
+  ],
+  "clips": [
+    {
+      "schema": "atlas-world-focus/P06c/clip/1",
+      "name": "sweep-water",
+      "mode": "water",
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&atmosphere=on",
+      "sunAzimuthAtStart": 175.42263745797777,
+      "cameraPose": {
+        "center": [
+          -87.405,
+          20.195
+        ],
+        "zoom": 16.2,
+        "startBearing": 140,
+        "pitchStart": 72,
+        "pitchEnd": 85
+      },
+      "note": "Real CDP screencast of live map easeTo moves; DOM overlays hidden before recording so the film is clean.",
+      "awayBearing": -4.577362542022229,
+      "frameCount": 10,
+      "frames": [
+        {
+          "file": "clips/sweep-water/frame-000.jpg",
+          "timestamp": 1797341643.113625,
+          "sha256": "2ddd82957bc6db9f78f1b0e601bca6b6af0bc6a86dd8e43d59b6a8ec5238dfa0",
+          "bytes": 82296
+        },
+        {
+          "file": "clips/sweep-water/frame-001.jpg",
+          "timestamp": 1797341644.357868,
+          "sha256": "0ac69ff8ca3668d2a6e537c6aa37025a8be2cf2ca350f406fd363dd140d7b8bb",
+          "bytes": 82307
+        },
+        {
+          "file": "clips/sweep-water/frame-002.jpg",
+          "timestamp": 1797341647.680196,
+          "sha256": "2917923cb551830b20aec1205e0e944c8427030cd0eae807688f635d651d5f36",
+          "bytes": 84623
+        },
+        {
+          "file": "clips/sweep-water/frame-003.jpg",
+          "timestamp": 1797341649.161196,
+          "sha256": "b9b479cafe9e578878a3a268a2fcda55f9a0d75cca9e7879ad560551770f4d28",
+          "bytes": 84557
+        },
+        {
+          "file": "clips/sweep-water/frame-004.jpg",
+          "timestamp": 1797341650.570856,
+          "sha256": "d4f502c4375ab5dc73ccbd0b2d2b99acd53d43cd6ad00e9f5b9d9804cf763ddd",
+          "bytes": 84522
+        },
+        {
+          "file": "clips/sweep-water/frame-005.jpg",
+          "timestamp": 1797341654.383572,
+          "sha256": "08907c2b462b53ce74f1e400e583445804d53b1db7be24b3745a9531d3213bdf",
+          "bytes": 96054
+        },
+        {
+          "file": "clips/sweep-water/frame-006.jpg",
+          "timestamp": 1797341656.280929,
+          "sha256": "04ef34374bdea3908f3f8ca5d279c4fe7b9c138a3b9ba55503efa0a40abb934d",
+          "bytes": 96011
+        },
+        {
+          "file": "clips/sweep-water/frame-007.jpg",
+          "timestamp": 1797341660.04057,
+          "sha256": "7f8f4efb3e5d31778aadcce40934929373fecb032e797b2d15a27a6eb8e67b27",
+          "bytes": 63446
+        },
+        {
+          "file": "clips/sweep-water/frame-008.jpg",
+          "timestamp": 1797341661.984262,
+          "sha256": "38ca22c5e67cf019f316686905766647e948fadd24a61698fb33c078757c6fa7",
+          "bytes": 64627
+        },
+        {
+          "file": "clips/sweep-water/frame-009.jpg",
+          "timestamp": 1797341663.851832,
+          "sha256": "dea5afb2d1c9aad2cef42a49c85f28d56a66e3d62752bfdb8a45e83d8ef506ad",
+          "bytes": 67270
+        }
+      ],
+      "trace": [
+        {
+          "t": 124359,
+          "bearing": 140,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 126058,
+          "bearing": 0,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 132279,
+          "bearing": -4.577,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 137995,
+          "bearing": -4.577,
+          "pitch": 85,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        }
+      ],
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      },
+      "result": {
+        "label": "sweep-water-final",
+        "utc": "2026-12-15T13:34:23.837Z",
+        "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+        "center": [
+          -87.40499999999918,
+          20.194999999997478
+        ],
+        "zoom": 16.2,
+        "pitch": 85,
+        "bearing": -4.577362542022229,
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1
+        },
+        "canvas": {
+          "cssW": 1440,
+          "cssH": 833,
+          "bufferW": 2880,
+          "bufferH": 1666,
+          "left": 0,
+          "top": 67,
+          "width": 1440,
+          "height": 833
+        },
+        "atmosphere": {
+          "on": true,
+          "mode": "both"
+        },
+        "sea": {
+          "frames": 62,
+          "copies": 62,
+          "draws": 62,
+          "width": 2880,
+          "height": 1666,
+          "enabled": true,
+          "sunX": 0.791,
+          "horizon": 0.619,
+          "mode": "water",
+          "waterBit": 1,
+          "skyBit": 0,
+          "look": "model",
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "preview": true,
+          "previewMode": "water",
+          "hasWaterTex": false,
+          "hasSkyTex": false,
+          "assets": {
+            "sea": {
+              "requested": false,
+              "loaded": false,
+              "error": null,
+              "bytes": 0,
+              "width": 0,
+              "height": 0,
+              "decodedBytes": 0
+            },
+            "sky": {
+              "requested": false,
+              "loaded": false,
+              "error": null,
+              "bytes": 0,
+              "width": 0,
+              "height": 0,
+              "decodedBytes": 0
+            },
+            "errors": []
+          },
+          "originMerc": [
+            0.2570378773269581,
+            0.4426956765615209
+          ]
+        },
+        "moving": false,
+        "travelling": false,
+        "glError": 0
+      },
+      "clipFile": "clips/sweep-water/clip.json"
+    },
+    {
+      "schema": "atlas-world-focus/P06c/clip/1",
+      "name": "sweep-sky",
+      "mode": "sky",
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&atmosphere=on",
+      "sunAzimuthAtStart": 175.42263745797777,
+      "cameraPose": {
+        "center": [
+          -87.405,
+          20.195
+        ],
+        "zoom": 16.2,
+        "startBearing": 140,
+        "pitchStart": 72,
+        "pitchEnd": 85
+      },
+      "note": "Real CDP screencast of live map easeTo moves; DOM overlays hidden before recording so the film is clean.",
+      "awayBearing": -4.577362542022229,
+      "frameCount": 9,
+      "frames": [
+        {
+          "file": "clips/sweep-sky/frame-000.jpg",
+          "timestamp": 1797341678.244217,
+          "sha256": "1e4948ce2357f9852d700eea1461453233ae42190a4346f940c29ffeb0c438ae",
+          "bytes": 41462
+        },
+        {
+          "file": "clips/sweep-sky/frame-001.jpg",
+          "timestamp": 1797341679.343804,
+          "sha256": "755798e837dda7ee73ec135a41c8b1448af0c1aab9465bc2ff25ae0563e7e43c",
+          "bytes": 42005
+        },
+        {
+          "file": "clips/sweep-sky/frame-002.jpg",
+          "timestamp": 1797341684.191428,
+          "sha256": "30fcc8a375dce8d1fb1954bf7540656a1ae51649c4223701ba7c605b853a4382",
+          "bytes": 60741
+        },
+        {
+          "file": "clips/sweep-sky/frame-003.jpg",
+          "timestamp": 1797341686.714744,
+          "sha256": "f9442b8cefc3323f6c00ec16970b925ef0a5b93a0b6efa6de8d9e028d15b9edf",
+          "bytes": 62787
+        },
+        {
+          "file": "clips/sweep-sky/frame-004.jpg",
+          "timestamp": 1797341691.551415,
+          "sha256": "c7f39dc3fe2fec465ce798c3521cfc2ecef935ca761494965bb6d2c86869a975",
+          "bytes": 62180
+        },
+        {
+          "file": "clips/sweep-sky/frame-005.jpg",
+          "timestamp": 1797341693.91403,
+          "sha256": "10ca90216ccc284a21885a851d42568036314692acbe0f83f115bc47281be72d",
+          "bytes": 61870
+        },
+        {
+          "file": "clips/sweep-sky/frame-006.jpg",
+          "timestamp": 1797341698.212038,
+          "sha256": "dfcf89ac9dfbfdd963763d6a709516efc55342b80cc06af49ffef7d5919493ba",
+          "bytes": 42328
+        },
+        {
+          "file": "clips/sweep-sky/frame-007.jpg",
+          "timestamp": 1797341700.452388,
+          "sha256": "6089a0a3952a9dd9f97a812112c4f9bd43b14a36dc2b43c5994814b87ca86a66",
+          "bytes": 42108
+        },
+        {
+          "file": "clips/sweep-sky/frame-008.jpg",
+          "timestamp": 1797341702.8168,
+          "sha256": "fc7a229b2974fabd7a5baf4590c1bad4ce486a242f6e6a12631bfabdd1f9aa40",
+          "bytes": 42103
+        }
+      ],
+      "trace": [
+        {
+          "t": 159347,
+          "bearing": 140,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 161231,
+          "bearing": 0,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 168665,
+          "bearing": -4.577,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 175766,
+          "bearing": -4.577,
+          "pitch": 85,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        }
+      ],
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      },
+      "result": {
+        "label": "sweep-sky-final",
+        "utc": "2026-12-15T13:35:02.794Z",
+        "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+        "center": [
+          -87.40499999999918,
+          20.194999999997478
+        ],
+        "zoom": 16.2,
+        "pitch": 85,
+        "bearing": -4.577362542022229,
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1
+        },
+        "canvas": {
+          "cssW": 1440,
+          "cssH": 833,
+          "bufferW": 2880,
+          "bufferH": 1666,
+          "left": 0,
+          "top": 67,
+          "width": 1440,
+          "height": 833
+        },
+        "atmosphere": {
+          "on": true,
+          "mode": "both"
+        },
+        "sea": {
+          "frames": 77,
+          "copies": 77,
+          "draws": 77,
+          "width": 2880,
+          "height": 1666,
+          "enabled": true,
+          "sunX": 0.791,
+          "horizon": 0.619,
+          "mode": "sky",
+          "waterBit": 0,
+          "skyBit": 1,
+          "look": "model",
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "preview": true,
+          "previewMode": "sky",
+          "hasWaterTex": false,
+          "hasSkyTex": false,
+          "assets": {
+            "sea": {
+              "requested": false,
+              "loaded": false,
+              "error": null,
+              "bytes": 0,
+              "width": 0,
+              "height": 0,
+              "decodedBytes": 0
+            },
+            "sky": {
+              "requested": false,
+              "loaded": false,
+              "error": null,
+              "bytes": 0,
+              "width": 0,
+              "height": 0,
+              "decodedBytes": 0
+            },
+            "errors": []
+          },
+          "originMerc": [
+            0.2570378773269581,
+            0.4426956765615209
+          ]
+        },
+        "moving": false,
+        "travelling": false,
+        "glError": 0
+      },
+      "clipFile": "clips/sweep-sky/clip.json"
+    },
+    {
+      "schema": "atlas-world-focus/P06c/clip/1",
+      "name": "sweep-both",
+      "mode": "both",
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&atmosphere=on",
+      "sunAzimuthAtStart": 175.42263745797777,
+      "cameraPose": {
+        "center": [
+          -87.405,
+          20.195
+        ],
+        "zoom": 16.2,
+        "startBearing": 140,
+        "pitchStart": 72,
+        "pitchEnd": 85
+      },
+      "note": "Real CDP screencast of live map easeTo moves; DOM overlays hidden before recording so the film is clean.",
+      "awayBearing": -4.577362542022229,
+      "frameCount": 9,
+      "frames": [
+        {
+          "file": "clips/sweep-both/frame-000.jpg",
+          "timestamp": 1797341716.237261,
+          "sha256": "84490e7becd4b7f816ee762ac58a850dbd9fdd651458ec121c537e03b45342eb",
+          "bytes": 83062
+        },
+        {
+          "file": "clips/sweep-both/frame-001.jpg",
+          "timestamp": 1797341717.353425,
+          "sha256": "af769bd74b4375146b266bd41bd9f9f1c737c58c32aad8d9c7e6629b17a99cd1",
+          "bytes": 83036
+        },
+        {
+          "file": "clips/sweep-both/frame-002.jpg",
+          "timestamp": 1797341722.033067,
+          "sha256": "8f5b95fcb75bf50ece19cf72530a6b3ef269695b9030b5433e01d21242fe71eb",
+          "bytes": 107839
+        },
+        {
+          "file": "clips/sweep-both/frame-003.jpg",
+          "timestamp": 1797341724.417563,
+          "sha256": "bfa77e52da30e352937b9e6fa7974ab49b9defa1ad03db9cc5057d873327aa6c",
+          "bytes": 107904
+        },
+        {
+          "file": "clips/sweep-both/frame-004.jpg",
+          "timestamp": 1797341729.230771,
+          "sha256": "cc4c47b54a68a7f367e03d68e40bef86158a18131a611fff3761a5ec29e30be0",
+          "bytes": 108352
+        },
+        {
+          "file": "clips/sweep-both/frame-005.jpg",
+          "timestamp": 1797341731.621287,
+          "sha256": "b584afb17ee0738ec7baab0c6d713559f61c0712b1af3489eb5f16b64e395165",
+          "bytes": 108365
+        },
+        {
+          "file": "clips/sweep-both/frame-006.jpg",
+          "timestamp": 1797341736.355555,
+          "sha256": "7093ebfa7ddebeda11c7197d0ae7f07ef494826a4308d849326d9c08baca5b3c",
+          "bytes": 68572
+        },
+        {
+          "file": "clips/sweep-both/frame-007.jpg",
+          "timestamp": 1797341738.518058,
+          "sha256": "7c1566a8b1e79f685d9eab9b721dc1e2cb09710c5dff2e2000f4143b25eee6c0",
+          "bytes": 68514
+        },
+        {
+          "file": "clips/sweep-both/frame-008.jpg",
+          "timestamp": 1797341740.725151,
+          "sha256": "5effaefd1c51eff5f8258d14c661b0343691dd19bbb4edf9c6c97ac4975acdd0",
+          "bytes": 68545
+        }
+      ],
+      "trace": [
+        {
+          "t": 197351,
+          "bearing": 140,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 199328,
+          "bearing": 0,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 206333,
+          "bearing": -4.577,
+          "pitch": 72,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        },
+        {
+          "t": 213674,
+          "bearing": -4.577,
+          "pitch": 85,
+          "zoom": 16.2,
+          "center": [
+            -87.405,
+            20.195
+          ]
+        }
+      ],
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      },
+      "result": {
+        "label": "sweep-both-final",
+        "utc": "2026-12-15T13:35:40.701Z",
+        "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&atmosphere=on",
+        "center": [
+          -87.40499999999918,
+          20.194999999997478
+        ],
+        "zoom": 16.2,
+        "pitch": 85,
+        "bearing": -4.577362542022229,
+        "viewport": {
+          "width": 1440,
+          "height": 900,
+          "dpr": 1
+        },
+        "canvas": {
+          "cssW": 1440,
+          "cssH": 833,
+          "bufferW": 2880,
+          "bufferH": 1666,
+          "left": 0,
+          "top": 67,
+          "width": 1440,
+          "height": 833
+        },
+        "atmosphere": {
+          "on": true,
+          "mode": "both"
+        },
+        "sea": {
+          "frames": 91,
+          "copies": 91,
+          "draws": 91,
+          "width": 2880,
+          "height": 1666,
+          "enabled": true,
+          "sunX": 0.791,
+          "horizon": 0.619,
+          "mode": "both",
+          "waterBit": 1,
+          "skyBit": 1,
+          "look": "model",
+          "sunAzimuth": 175.42263745797777,
+          "sunElevation": 46.548873135887646,
+          "preview": true,
+          "previewMode": "both",
+          "hasWaterTex": false,
+          "hasSkyTex": false,
+          "assets": {
+            "sea": {
+              "requested": false,
+              "loaded": false,
+              "error": null,
+              "bytes": 0,
+              "width": 0,
+              "height": 0,
+              "decodedBytes": 0
+            },
+            "sky": {
+              "requested": false,
+              "loaded": false,
+              "error": null,
+              "bytes": 0,
+              "width": 0,
+              "height": 0,
+              "decodedBytes": 0
+            },
+            "errors": []
+          },
+          "originMerc": [
+            0.2570378773269581,
+            0.4426956765615209
+          ]
+        },
+        "moving": false,
+        "travelling": false,
+        "glError": 0
+      },
+      "clipFile": "clips/sweep-both/clip.json"
+    }
+  ],
+  "clipErrors": [],
+  "clipAssetResponses": [],
+  "ssr": {
+    "source": "docs/evidence/atlas-world-focus/P05/controls/default-ssr-check.json",
+    "rows": [
+      {
+        "route": "/explore",
+        "status": 200,
+        "sha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+        "bytes": 128792,
+        "p03BaselineSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum",
+        "status": 200,
+        "sha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+        "bytes": 681357,
+        "p03BaselineSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum&hood=aldea%20zama",
+        "status": 200,
+        "sha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+        "bytes": 291544,
+        "p03BaselineSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+        "status": 200,
+        "sha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+        "bytes": 295197,
+        "p03BaselineSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+        "identical": true
+      }
+    ],
+    "allIdentical": true
+  },
+  "failures": [],
+  "unverified": [
+    "P06b runtime sea/sky sheets are not wired by P06c; preview evidence uses the procedural fallback behind the documented 06b texture interface.",
+    "Visual review is on SwiftShader software WebGL2 stills/clips, not hardware GPU performance or device mobile FPS; visual quality is not art sign-off."
+  ]
+}

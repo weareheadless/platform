@@ -1,0 +1,1637 @@
+{
+  "schema": "atlas-world-focus/P06c/run/1",
+  "step": "P06c",
+  "status": "PASS (evidence complete; artefacts uncommitted)",
+  "generatedUtc": "2026-12-15T13:39:10.484Z",
+  "base": "http://127.0.0.1:4348",
+  "build": {
+    "branch": "feat/first-light",
+    "head": "811e2470490aaa4166c40caafd4fcbe9da4cce46",
+    "commit": "811e2470490aaa4166c40caafd4fcbe9da4cce46",
+    "dirty": true,
+    "dirtyPaths": [
+      " M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      " M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      " M docs/art-direction/PLAN.md",
+      " M front/src/designs/atlas/lib/map-client.ts",
+      " M front/src/designs/atlas/lib/sea-layer.d.mts",
+      " M front/src/designs/atlas/lib/sea-layer.mjs",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/",
+      "?? docs/evidence/atlas-world-focus/P06c/",
+      "?? front/src/designs/atlas/lib/skysea-assets.d.mts",
+      "?? front/src/designs/atlas/lib/skysea-assets.mjs",
+      "?? front/src/designs/atlas/lib/skysea.d.mts",
+      "?? front/src/designs/atlas/lib/skysea.mjs",
+      "?? scripts/analyze-atlas-world-skysea.mjs",
+      "?? scripts/capture-atlas-world-skysea.mjs",
+      "?? scripts/test-atlas-world-skysea.mjs"
+    ],
+    "browser": "145.0.7632.6"
+  },
+  "mapAssetManifest": {
+    "mapAssetSet": "857163f0c0d1",
+    "manifestSha256": "4fcdc9eb90c0151b3ca1bc917bd99ab8b597aa552d940bf7f17cbfd186398a6b"
+  },
+  "scopeGate": {
+    "onlyP06cImplemented": true,
+    "no06bAssetAuthoring": true,
+    "no06aOr06dOr06eWork": true,
+    "noP07": true,
+    "noThreeJsInstallOrRendererDecision": true,
+    "noDeployR2UploadWhDispatchMapSetRebuild": true,
+    "noPaidGenerationOrProviderSwitch": true,
+    "noRuntimeSeaSkySheetsWired": true,
+    "note": "P06b generated sheets present in the shared worktree were not authored or wired by P06c; runtime placeholders stayed null and preview used procedural fallback."
+  },
+  "commands": {
+    "capture": "xvfb-run -a node scripts/capture-atlas-world-skysea.mjs --base http://127.0.0.1:4348",
+    "analyze": "node scripts/analyze-atlas-world-skysea.mjs",
+    "tests": "node scripts/test-atlas-world.mjs",
+    "build": "npm --prefix front run build",
+    "whitespace": "git diff --check"
+  },
+  "checks": [
+    {
+      "name": "capture cell exists: desktop-day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-day/water-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-day/water-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-north-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-away-sun-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-pitch85-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-day/sky-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-day/sky-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-north-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-away-sun-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-pitch85-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-day/both-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-day/both-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-north-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-away-sun-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-day-pitch85-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview stats: desktop-day fallback only + GL0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview cell no runtime sheet request/errors: desktop-day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview live home route focused Muwan: desktop-day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "capture cell exists: phone-day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-day/water-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-day/water-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-north-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-away-sun-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-pitch85-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-day/sky-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-day/sky-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-north-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-away-sun-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-pitch85-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-day/both-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-day/both-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-north-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-away-sun-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-day-pitch85-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview stats: phone-day fallback only + GL0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview cell no runtime sheet request/errors: phone-day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview live home route focused Muwan: phone-day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "capture cell exists: desktop-night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-night/water-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-night/water-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-north-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-away-sun-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-pitch85-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-night/sky-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-night/sky-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-north-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-away-sun-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-pitch85-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-night/both-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/desktop-night/both-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-north-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-away-sun-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/desktop-night-pitch85-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview stats: desktop-night fallback only + GL0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview cell no runtime sheet request/errors: desktop-night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview live home route focused Muwan: desktop-night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "capture cell exists: phone-night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-night/water-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-night/water-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-north-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-away-sun-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-pitch85-water.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-night/sky-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-night/sky-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-north-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-away-sun-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-pitch85-sky.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-night/both-home.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frame exists: frames/phone-night/both-coast.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-north-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-away-sun-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sweep frame exists: sweep/phone-night-pitch85-both.jpg",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview stats: phone-night fallback only + GL0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview cell no runtime sheet request/errors: phone-night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview live home route focused Muwan: phone-night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "control exists: day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default-off atmosphere absent: day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default route zero preview sheet requests: day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "control clean default frames present: day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "control exists: night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default-off atmosphere absent: night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default route zero preview sheet requests: night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "control clean default frames present: night",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P00 defect preview frame exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P00 defect preview preserves P05 void fill (no dark horizon run)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip index exists: sweep-water",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip frames hashes: sweep-water",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip motion passes north/away-sun/pitch85: sweep-water",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip index exists: sweep-sky",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip frames hashes: sweep-sky",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip motion passes north/away-sun/pitch85: sweep-sky",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip index exists: sweep-both",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip frames hashes: sweep-both",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clip motion passes north/away-sun/pitch85: sweep-both",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P05 shipped control files compared (4/4 same dimensions)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no near-pure-black sky strip in preview frames",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "night remains darker than day on desktop and phone",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "night preview does not inherit daytime cloud whites",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sky/cloud delta stays above horizon (water-vs-both bottom ROI)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no softened/blurred preview (sharpness ratio retained on land/water ROI)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default-off SSR 4/4 byte-identical",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default-off browser controls isolated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preview runtime asset requests zero (null 06b placeholders)",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "requiredPassed": 104,
+  "requiredFailed": 0,
+  "artifacts": [
+    {
+      "file": "README.md",
+      "bytes": 4339,
+      "sha256": "29f7098836b6145b921d4eee49c9b1883174b404a3d3802616f443097207f997",
+      "kind": "other"
+    },
+    {
+      "file": "asset-contract.md",
+      "bytes": 6284,
+      "sha256": "182c5e763c9bf0776343dc3215b22d38f30e6562c88f60789e45d9f4b0e72eeb",
+      "kind": "other"
+    },
+    {
+      "file": "capture.json",
+      "bytes": 183142,
+      "sha256": "e250d1ef447b4ad1f24c2be93957b6ef987529fb97ad57db994631578373aad2",
+      "kind": "json"
+    },
+    {
+      "file": "checks/visual-metrics.json",
+      "bytes": 75046,
+      "sha256": "ee00861d75ffffb97811fb565d3005b5be7bcea71c44015868a500693ff9a28d",
+      "kind": "json"
+    },
+    {
+      "file": "clips/sweep-both/clip.json",
+      "bytes": 5377,
+      "sha256": "df3375b929eca5c3323286b4a3f49ca7bb2c7fd71d785f24bab5ca28149cf055",
+      "kind": "json"
+    },
+    {
+      "file": "clips/sweep-both/frame-000.jpg",
+      "bytes": 83062,
+      "sha256": "84490e7becd4b7f816ee762ac58a850dbd9fdd651458ec121c537e03b45342eb",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-001.jpg",
+      "bytes": 83036,
+      "sha256": "af769bd74b4375146b266bd41bd9f9f1c737c58c32aad8d9c7e6629b17a99cd1",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-002.jpg",
+      "bytes": 107839,
+      "sha256": "8f5b95fcb75bf50ece19cf72530a6b3ef269695b9030b5433e01d21242fe71eb",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-003.jpg",
+      "bytes": 107904,
+      "sha256": "bfa77e52da30e352937b9e6fa7974ab49b9defa1ad03db9cc5057d873327aa6c",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-004.jpg",
+      "bytes": 108352,
+      "sha256": "cc4c47b54a68a7f367e03d68e40bef86158a18131a611fff3761a5ec29e30be0",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-005.jpg",
+      "bytes": 108365,
+      "sha256": "b584afb17ee0738ec7baab0c6d713559f61c0712b1af3489eb5f16b64e395165",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-006.jpg",
+      "bytes": 68572,
+      "sha256": "7093ebfa7ddebeda11c7197d0ae7f07ef494826a4308d849326d9c08baca5b3c",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-007.jpg",
+      "bytes": 68514,
+      "sha256": "7c1566a8b1e79f685d9eab9b721dc1e2cb09710c5dff2e2000f4143b25eee6c0",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-both/frame-008.jpg",
+      "bytes": 68545,
+      "sha256": "5effaefd1c51eff5f8258d14c661b0343691dd19bbb4edf9c6c97ac4975acdd0",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/clip.json",
+      "bytes": 5356,
+      "sha256": "ac1bab398ae36a6429fe79a6008a2decdd848269643053c9c1168d26edd8f43b",
+      "kind": "json"
+    },
+    {
+      "file": "clips/sweep-sky/frame-000.jpg",
+      "bytes": 41462,
+      "sha256": "1e4948ce2357f9852d700eea1461453233ae42190a4346f940c29ffeb0c438ae",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-001.jpg",
+      "bytes": 42005,
+      "sha256": "755798e837dda7ee73ec135a41c8b1448af0c1aab9465bc2ff25ae0563e7e43c",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-002.jpg",
+      "bytes": 60741,
+      "sha256": "30fcc8a375dce8d1fb1954bf7540656a1ae51649c4223701ba7c605b853a4382",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-003.jpg",
+      "bytes": 62787,
+      "sha256": "f9442b8cefc3323f6c00ec16970b925ef0a5b93a0b6efa6de8d9e028d15b9edf",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-004.jpg",
+      "bytes": 62180,
+      "sha256": "c7f39dc3fe2fec465ce798c3521cfc2ecef935ca761494965bb6d2c86869a975",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-005.jpg",
+      "bytes": 61870,
+      "sha256": "10ca90216ccc284a21885a851d42568036314692acbe0f83f115bc47281be72d",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-006.jpg",
+      "bytes": 42328,
+      "sha256": "dfcf89ac9dfbfdd963763d6a709516efc55342b80cc06af49ffef7d5919493ba",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-007.jpg",
+      "bytes": 42108,
+      "sha256": "6089a0a3952a9dd9f97a812112c4f9bd43b14a36dc2b43c5994814b87ca86a66",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-sky/frame-008.jpg",
+      "bytes": 42103,
+      "sha256": "fc7a229b2974fabd7a5baf4590c1bad4ce486a242f6e6a12631bfabdd1f9aa40",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/clip.json",
+      "bytes": 5592,
+      "sha256": "d5061eca2fd065ba95efe0b39b328bfae5561e1f8a4e75cb920f844720212ad0",
+      "kind": "json"
+    },
+    {
+      "file": "clips/sweep-water/frame-000.jpg",
+      "bytes": 82296,
+      "sha256": "2ddd82957bc6db9f78f1b0e601bca6b6af0bc6a86dd8e43d59b6a8ec5238dfa0",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-001.jpg",
+      "bytes": 82307,
+      "sha256": "0ac69ff8ca3668d2a6e537c6aa37025a8be2cf2ca350f406fd363dd140d7b8bb",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-002.jpg",
+      "bytes": 84623,
+      "sha256": "2917923cb551830b20aec1205e0e944c8427030cd0eae807688f635d651d5f36",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-003.jpg",
+      "bytes": 84557,
+      "sha256": "b9b479cafe9e578878a3a268a2fcda55f9a0d75cca9e7879ad560551770f4d28",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-004.jpg",
+      "bytes": 84522,
+      "sha256": "d4f502c4375ab5dc73ccbd0b2d2b99acd53d43cd6ad00e9f5b9d9804cf763ddd",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-005.jpg",
+      "bytes": 96054,
+      "sha256": "08907c2b462b53ce74f1e400e583445804d53b1db7be24b3745a9531d3213bdf",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-006.jpg",
+      "bytes": 96011,
+      "sha256": "04ef34374bdea3908f3f8ca5d279c4fe7b9c138a3b9ba55503efa0a40abb934d",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-007.jpg",
+      "bytes": 63446,
+      "sha256": "7f8f4efb3e5d31778aadcce40934929373fecb032e797b2d15a27a6eb8e67b27",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-008.jpg",
+      "bytes": 64627,
+      "sha256": "38ca22c5e67cf019f316686905766647e948fadd24a61698fb33c078757c6fa7",
+      "kind": "image"
+    },
+    {
+      "file": "clips/sweep-water/frame-009.jpg",
+      "bytes": 67270,
+      "sha256": "dea5afb2d1c9aad2cef42a49c85f28d56a66e3d62752bfdb8a45e83d8ef506ad",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-away-sun-clean.jpg",
+      "bytes": 115311,
+      "sha256": "6b0c06b3aee8acedb54fc830876898bcf37db181b187f14b3f0a585935ef6e3f",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-coast-clean.jpg",
+      "bytes": 83075,
+      "sha256": "2068e9cfc25642f4b100dbd314cddea2cdd60afd96af681e422c85a9510ed397",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-defect-preview.jpg",
+      "bytes": 235219,
+      "sha256": "a5ec03a786460df92b065650752c1cabe5fb5bb1d493af47f87c032a2e1da81e",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-home-clean.jpg",
+      "bytes": 313677,
+      "sha256": "888746df2231e00fa475e015a277b7b79f4159c28e04b80ca73916c9e10a0b57",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-home-map.jpg",
+      "bytes": 446149,
+      "sha256": "4472f53329c77a558477db71da253c1237087670b305ea4c16c175441dd9af5e",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-home.jpg",
+      "bytes": 341088,
+      "sha256": "b2773e6e5669b67c4a8393db33362dd152d3ae5c7ac8301bf5375c4dc7b3047f",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-north-clean.jpg",
+      "bytes": 127995,
+      "sha256": "25b7194b8fbde34a70b34d0d50f08fd6d6003bbd27cae51410048e21f3ec92fb",
+      "kind": "image"
+    },
+    {
+      "file": "controls/day-pitch85-clean.jpg",
+      "bytes": 92369,
+      "sha256": "54648bf4224d3e4ef98199eece63572511907915a8c50edf48c427f63c25cc05",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-away-sun-clean.jpg",
+      "bytes": 41839,
+      "sha256": "8061c4d0ca3eb4ad35b234f74bc3fe402026a7d1762b2fa65988ecc695b18905",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-coast-clean.jpg",
+      "bytes": 38888,
+      "sha256": "e8f8a8bfe747da16431fe914a75b19be1f3838bca4af9e648df52327a38599d3",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-home-clean.jpg",
+      "bytes": 157323,
+      "sha256": "ffe8d52da334e77a5b864b3c214e39a46688a3289e67f0ee0f3f7f06f7a40f6e",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-home-map.jpg",
+      "bytes": 288118,
+      "sha256": "e2ed239ca9c6f09d5ae2db37800a43127298bf7799db76babef7cb854e49ca1d",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-home.jpg",
+      "bytes": 217700,
+      "sha256": "a6473f6da4101ee1fffd5b3810cca4d1ae0c54e552c8fdd37bea52ae1b22dfdd",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-north-clean.jpg",
+      "bytes": 47398,
+      "sha256": "85de8b185e2689d7ac8c690f3176cea6144216ddbb2fc38cd961b482eec97adc",
+      "kind": "image"
+    },
+    {
+      "file": "controls/night-pitch85-clean.jpg",
+      "bytes": 36052,
+      "sha256": "14cb26d006f623cbd9657fcf88e21c623fa34d3acbc2b4e343a82aeb8a54c337",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-day/both-coast.jpg",
+      "bytes": 99848,
+      "sha256": "b32ad4a6869aab597deffd63bb21eccab69bdc4754d0716088c963bc1bc3dd77",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-day/both-home.jpg",
+      "bytes": 321965,
+      "sha256": "34fcce3e289a16a76b8d51cb6ae58d7433f4a643a6e5b9e10cdebf1cfc74d81a",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-day/sky-coast.jpg",
+      "bytes": 72987,
+      "sha256": "1d9bf1c27250a7dace8b00caca4eeedbda0672b3c5756acdd43a874c0c889ad2",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-day/sky-home.jpg",
+      "bytes": 312446,
+      "sha256": "25588896fdfe1571744c825ce9d9e13af1ce4e32da937b44a8bf89ecc315d9b7",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-day/water-coast.jpg",
+      "bytes": 99307,
+      "sha256": "6bac0f8eb3a533f5ca0a99fa13a672f3c24b6db866f01752208149d1cbb2ed13",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-day/water-home.jpg",
+      "bytes": 321315,
+      "sha256": "cdfed9361bafd8ab99b36c285320f70414eb0b09b1f2292e10f5157782693d9b",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-night/both-coast.jpg",
+      "bytes": 16364,
+      "sha256": "3869e7375433824e34ac38b5cb3c87f47002d91ba5c950113a30f05ce5cbde61",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-night/both-home.jpg",
+      "bytes": 151690,
+      "sha256": "abe3752be5c89a914c13b1519fccd1533e08af8b98c2c8807f70c9c70302f20e",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-night/sky-coast.jpg",
+      "bytes": 38650,
+      "sha256": "20a61bd8706c5aa2f487f5cbdba4563c6e5f68deaba30017dd290a1fe736fb0d",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-night/sky-home.jpg",
+      "bytes": 156455,
+      "sha256": "20e1e68432d1236d0c95d851b796ebfcf55e65d5fbef722eadd7c6fcbe3783c8",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-night/water-coast.jpg",
+      "bytes": 17950,
+      "sha256": "ed418b91d7fe86e864b09d54ddaeb786ae29b6f7ac46409be3645f5d7c78b59e",
+      "kind": "image"
+    },
+    {
+      "file": "frames/desktop-night/water-home.jpg",
+      "bytes": 151743,
+      "sha256": "888beddc646098bc4362f626d077ad33fce91cd4519f8ed7a7a5d79763cdc14d",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-day/both-coast.jpg",
+      "bytes": 45790,
+      "sha256": "ae68778fb6dcd4e492883489254434ed4afee8106d77d609ae0b7b4e6aa87ea2",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-day/both-home.jpg",
+      "bytes": 195939,
+      "sha256": "91d0f23b32599c6ed48291bc9bcbd63b4e5a5183ca4808b58a9769d3519b0513",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-day/sky-coast.jpg",
+      "bytes": 29693,
+      "sha256": "1af7ab328b3cef3f98233b3e9a9ff14b86289b68526ab3553d1090a77523e173",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-day/sky-home.jpg",
+      "bytes": 195791,
+      "sha256": "03a9c58897962803917112c1f34ad0a621b490ebe415321cf377c37ed0fcebcc",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-day/water-coast.jpg",
+      "bytes": 45801,
+      "sha256": "ac181ee2f54f7f2c017b7d5f8dac25b85fdd9a80a11e0189addf6f4c90567c58",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-day/water-home.jpg",
+      "bytes": 195956,
+      "sha256": "d244d2f7efd0d02727ad34ffeb7d9a50fca3a0af894d203aa5740d15c560d789",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-night/both-coast.jpg",
+      "bytes": 7944,
+      "sha256": "db6578e1d0faace12d45c619080bb40aa5ee66842dcb15ce639dc49dbca4721a",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-night/both-home.jpg",
+      "bytes": 87128,
+      "sha256": "5b3dab341fa001ed2b325e65f0e4ec61ccbf001772858c2188affce3dae1d004",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-night/sky-coast.jpg",
+      "bytes": 16172,
+      "sha256": "91d698951b2a2c01a92dcda505e9e725a2c8e1c0c43099d346543ef7db57aab9",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-night/sky-home.jpg",
+      "bytes": 87070,
+      "sha256": "e446c576899ae3452d68be9669abb6c45f25cb1ebcb633e1d019638d78ce7c4d",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-night/water-coast.jpg",
+      "bytes": 8304,
+      "sha256": "a77e1edbcb0d033656ec565e36f04434e3cadad57a400293324d31a61b465659",
+      "kind": "image"
+    },
+    {
+      "file": "frames/phone-night/water-home.jpg",
+      "bytes": 87022,
+      "sha256": "e42a8957452fca52161056784872eabe7c6a2a4208cc41c2ffbe19408966c9ea",
+      "kind": "image"
+    },
+    {
+      "file": "logs/analyze-skysea.log",
+      "bytes": 185,
+      "sha256": "c1d3b90f34ac17a7198f16a4205ed1994bc853d929838524dab9ce16ad29d925",
+      "kind": "log"
+    },
+    {
+      "file": "logs/capture-skysea.log",
+      "bytes": 2898,
+      "sha256": "658175d8ed18395412a0b0424c01c2c1b05d7188719527ef5b7e9310fb6b2112",
+      "kind": "log"
+    },
+    {
+      "file": "logs/front-build.log",
+      "bytes": 1229,
+      "sha256": "a5f294333c6eb485d851dcad5d31cb1f28bbaba6ec3fd86b6da71f5bbb263f33",
+      "kind": "log"
+    },
+    {
+      "file": "logs/git-diff-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "log"
+    },
+    {
+      "file": "logs/suites-p04.log",
+      "bytes": 2051,
+      "sha256": "9920d3edd1e16e8299f371a4f63cef75994da1726e2c3b6a43719d0c05617f72",
+      "kind": "log"
+    },
+    {
+      "file": "logs/test-atlas-world.log",
+      "bytes": 836,
+      "sha256": "f5d25ab059cce337068b5a6a685b8da8a141f9133404a2aeeead241cfe625726",
+      "kind": "log"
+    },
+    {
+      "file": "report.md",
+      "bytes": 27271,
+      "sha256": "431db7f18fb5e133a67c249235670d34f914b1b79115fed95f8d7f97726d7c30",
+      "kind": "other"
+    },
+    {
+      "file": "sweep/desktop-day-away-sun-both.jpg",
+      "bytes": 215689,
+      "sha256": "d5505d60a95abe124d13c035808c22516816c5efb83cbeadcbb80183cdb57098",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-away-sun-sky.jpg",
+      "bytes": 114606,
+      "sha256": "47aa2132e240ef84daadbdd5b6676b067fb781902e42a84f7814c726f5963dc7",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-away-sun-water.jpg",
+      "bytes": 215247,
+      "sha256": "6defd6316b50e360d5ca6ae215cc49d78d6a88b1fb88d29556c481563d1c6a87",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-north-both.jpg",
+      "bytes": 213975,
+      "sha256": "fb28fe808f5357e20da86405e11d20962b9d44e94077c538be122b3c97e7e1b8",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-north-sky.jpg",
+      "bytes": 119033,
+      "sha256": "d5f7da69889d7cede2a4c5188723b15fa84bd69588911895a4e01a7320122b1d",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-north-water.jpg",
+      "bytes": 213279,
+      "sha256": "1eae5e3f2060826ebfddea31f3f749261c655f04a6094cad31010e6af2853bf3",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-pitch85-both.jpg",
+      "bytes": 135534,
+      "sha256": "9935483e8089b1843e0ebd2ddd7f8ef18402db106d4e9218def361de35bf0973",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-pitch85-sky.jpg",
+      "bytes": 81588,
+      "sha256": "9482b0d2c55c7adb34711b0bc57a6c2db3a46b1d257416ad7619f1afd6401fa1",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-day-pitch85-water.jpg",
+      "bytes": 131934,
+      "sha256": "aad72b0d3dad4ce1c4a8fd4126537b4bf4d1cf37dde5b324d0dfdbe61a673e88",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-away-sun-both.jpg",
+      "bytes": 19410,
+      "sha256": "402e58c3cf1d0640fe8d9957a7e62b5b9e9193bf00d76812441f01f8929d9124",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-away-sun-sky.jpg",
+      "bytes": 41911,
+      "sha256": "48b8774f991900e04fa7a15623425367b3578af71ae8a814ba54ed220163932a",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-away-sun-water.jpg",
+      "bytes": 20894,
+      "sha256": "a2f5791518f51b14201d2a6f2453bca0ad2a9cdac0eaebf61d6e5936ff1b42d7",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-north-both.jpg",
+      "bytes": 27035,
+      "sha256": "85db60a9415b5b8e973614c6167e3987917168d060a05ce07e566429b6abc497",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-north-sky.jpg",
+      "bytes": 43731,
+      "sha256": "8837b6dec1764487aa97d3c8a44ddcae1f8173876a4726f68b3634191eaa26ac",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-north-water.jpg",
+      "bytes": 28588,
+      "sha256": "7b6ddb3ad2023c6a2d67ddf9be172fac84664f68b27ae777ef191b204cf09900",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-pitch85-both.jpg",
+      "bytes": 17589,
+      "sha256": "9cc729584c5c50cc6188504b71d5eb761ad5695f1822fe676b51440df18feac2",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-pitch85-sky.jpg",
+      "bytes": 35287,
+      "sha256": "689360cb704a5126977d5f75ad7268600e6444bff6f2bfe0d419b4b59ca9c779",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/desktop-night-pitch85-water.jpg",
+      "bytes": 19235,
+      "sha256": "9d37df049438a44966b503f15676a2519d59990d90728f08ec7fc886d90d260c",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-away-sun-both.jpg",
+      "bytes": 102994,
+      "sha256": "e0e59dac0836d92211361134e1333dc58ce654c8bae1c8aeb90611accc78cd77",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-away-sun-sky.jpg",
+      "bytes": 38512,
+      "sha256": "d72c4d7d930c9556be95597afeb0d3467361f4a101d215fee56efeac36422634",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-away-sun-water.jpg",
+      "bytes": 103003,
+      "sha256": "c2ed15addb6587dfff69fe1c7665baf4cc896b17e8595065ea24e79118090940",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-north-both.jpg",
+      "bytes": 102787,
+      "sha256": "1193e5c0b857ff88bbafc9ae55cb3f74aecc7bff1c8e5a212677dd92024fd02b",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-north-sky.jpg",
+      "bytes": 36854,
+      "sha256": "ed313bcb4e317a85302a4835249776eb4633a882689cf1976a88d35f517104e8",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-north-water.jpg",
+      "bytes": 102659,
+      "sha256": "7ef217e2b939259da7737e04499c2cc6c658eb7ca039e7b9c925a06168f24898",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-pitch85-both.jpg",
+      "bytes": 65829,
+      "sha256": "e5652a647b0db08f8ef60efe227bc8168956645c3f94cc4d0ee7c692b3785350",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-pitch85-sky.jpg",
+      "bytes": 33223,
+      "sha256": "e2ad149b0c17379987d03eb1208fc5e02644669859a2309db406e51101e472c5",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-day-pitch85-water.jpg",
+      "bytes": 64885,
+      "sha256": "46f51f49b545dd599541cf5a7362a917b9a7dfeff2e85c335188d7abcac40b92",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-away-sun-both.jpg",
+      "bytes": 10854,
+      "sha256": "64818f5beb50a9b0cafbb8a352bb2bb62799419a7630714f77363ba0fb3f3e7b",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-away-sun-sky.jpg",
+      "bytes": 19811,
+      "sha256": "8ecbc21943859e4452930630d334222366eb1787dfa779e11d2db63be52086c9",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-away-sun-water.jpg",
+      "bytes": 10847,
+      "sha256": "f731aff7ace65c496fea3616f9e4e2c696edd69c25eaa557d761997e4eb029c5",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-north-both.jpg",
+      "bytes": 10192,
+      "sha256": "34ced2476ff87db2daca1b0ba9e15f221f37204245757253ed47c2a18be666fc",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-north-sky.jpg",
+      "bytes": 18157,
+      "sha256": "8043d45754f6c80c8d4bb0775e309a731dce5384c587b9ec8151faa0c770b7c9",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-north-water.jpg",
+      "bytes": 10207,
+      "sha256": "45544217bdd1a39769fe90ac7f74aa99599e2da751e2eaa88e4dcf8ade9b8f6e",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-pitch85-both.jpg",
+      "bytes": 9904,
+      "sha256": "2135a9588011d14402d8c47374d236a983e6a4ea149194ca4d8660b6c614130d",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-pitch85-sky.jpg",
+      "bytes": 17130,
+      "sha256": "0db5ab3bbf5913ea69b9bf98b93e5151cbc9054ca22243a7a2b8057be228f968",
+      "kind": "image"
+    },
+    {
+      "file": "sweep/phone-night-pitch85-water.jpg",
+      "bytes": 9943,
+      "sha256": "53595071f0499230c5345b4c70b1d2136fcf7433ff7bf37b33d49bf8889c55e5",
+      "kind": "image"
+    }
+  ],
+  "defaultOffInvariance": {
+    "ssrIdentical": true,
+    "ssrRoutes": [
+      {
+        "route": "/explore",
+        "status": 200,
+        "sha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+        "bytes": 128792,
+        "p03BaselineSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum",
+        "status": 200,
+        "sha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+        "bytes": 681357,
+        "p03BaselineSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum&hood=aldea%20zama",
+        "status": 200,
+        "sha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+        "bytes": 291544,
+        "p03BaselineSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+        "identical": true
+      },
+      {
+        "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+        "status": 200,
+        "sha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+        "bytes": 295197,
+        "p03BaselineSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+        "identical": true
+      }
+    ],
+    "browserDefaultRouteAtmosphereOff": true,
+    "browserDefaultRouteNoPreviewRequests": true,
+    "browserDefaultRouteClean": true,
+    "p05ControlCompared": true,
+    "p05ControlFiles": [
+      {
+        "label": "day full page",
+        "ourSha256": "b2773e6e5669b67c4a8393db33362dd152d3ae5c7ac8301bf5375c4dc7b3047f",
+        "p05Sha256": "dc92b3de87cfb3d23efadca490838ef553c7ec8d7c8740fd166d3ffbd4fb37ed",
+        "meanAbsDiff": 1.2191,
+        "maxAbsDiff": 137,
+        "sharePixelsChanged": 0.2665
+      },
+      {
+        "label": "day map with UI",
+        "ourSha256": "4472f53329c77a558477db71da253c1237087670b305ea4c16c175441dd9af5e",
+        "p05Sha256": "1ce8fe3b971852c27bd74ec74a6b7ad4ce6a188cacc0fa3e1439bb00fe4932b1",
+        "meanAbsDiff": 1.1579,
+        "maxAbsDiff": 152,
+        "sharePixelsChanged": 0.3033
+      },
+      {
+        "label": "night full page",
+        "ourSha256": "a6473f6da4101ee1fffd5b3810cca4d1ae0c54e552c8fdd37bea52ae1b22dfdd",
+        "p05Sha256": "60cd0908672a4656054d25aebe331f26596277764ff1582efb0bd0268480f699",
+        "meanAbsDiff": 0.4172,
+        "maxAbsDiff": 96,
+        "sharePixelsChanged": 0.1079
+      },
+      {
+        "label": "night map with UI",
+        "ourSha256": "e2ed239ca9c6f09d5ae2db37800a43127298bf7799db76babef7cb854e49ca1d",
+        "p05Sha256": "2295a6f5683fe61484f9b068ec8f620d566058018f52ee872f70abb5384e3ee7",
+        "meanAbsDiff": 0.5051,
+        "maxAbsDiff": 90,
+        "sharePixelsChanged": 0.1396
+      }
+    ],
+    "previewRuntimeAssetRequests": 0,
+    "note": "SSR route hashes are byte-identical to the P03 baseline (P05 default-ssr-check routes); default-route browser controls stay atmosphere off with zero preview/runtime-sheet requests and zero errors. P05 shipped control frames are compared as saved JPEGs; same-pose diffs are small but non-zero because the ambient clock/waves advance between captures."
+  },
+  "p05Reference": {
+    "controlFiles": [
+      {
+        "label": "day full page",
+        "our": "controls/day-home.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/day-home.jpg",
+        "exists": true,
+        "ourSha256": "b2773e6e5669b67c4a8393db33362dd152d3ae5c7ac8301bf5375c4dc7b3047f",
+        "p05Sha256": "dc92b3de87cfb3d23efadca490838ef553c7ec8d7c8740fd166d3ffbd4fb37ed",
+        "ourBytes": 341088,
+        "p05Bytes": 340947,
+        "dims": {
+          "our": [
+            1440,
+            900
+          ],
+          "p05": [
+            1440,
+            900
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 1.2191,
+          "maxAbsDiff": 137,
+          "sharePixelsChanged": 0.2665
+        }
+      },
+      {
+        "label": "day map with UI",
+        "our": "controls/day-home-map.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/day-home-map.jpg",
+        "exists": true,
+        "ourSha256": "4472f53329c77a558477db71da253c1237087670b305ea4c16c175441dd9af5e",
+        "p05Sha256": "1ce8fe3b971852c27bd74ec74a6b7ad4ce6a188cacc0fa3e1439bb00fe4932b1",
+        "ourBytes": 446149,
+        "p05Bytes": 446317,
+        "dims": {
+          "our": [
+            1440,
+            833
+          ],
+          "p05": [
+            1440,
+            833
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 1.1579,
+          "maxAbsDiff": 152,
+          "sharePixelsChanged": 0.3033
+        }
+      },
+      {
+        "label": "night full page",
+        "our": "controls/night-home.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/night-home.jpg",
+        "exists": true,
+        "ourSha256": "a6473f6da4101ee1fffd5b3810cca4d1ae0c54e552c8fdd37bea52ae1b22dfdd",
+        "p05Sha256": "60cd0908672a4656054d25aebe331f26596277764ff1582efb0bd0268480f699",
+        "ourBytes": 217700,
+        "p05Bytes": 217630,
+        "dims": {
+          "our": [
+            1440,
+            900
+          ],
+          "p05": [
+            1440,
+            900
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 0.4172,
+          "maxAbsDiff": 96,
+          "sharePixelsChanged": 0.1079
+        }
+      },
+      {
+        "label": "night map with UI",
+        "our": "controls/night-home-map.jpg",
+        "p05": "docs/evidence/atlas-world-focus/P05/controls/control/frames/night-home-map.jpg",
+        "exists": true,
+        "ourSha256": "e2ed239ca9c6f09d5ae2db37800a43127298bf7799db76babef7cb854e49ca1d",
+        "p05Sha256": "2295a6f5683fe61484f9b068ec8f620d566058018f52ee872f70abb5384e3ee7",
+        "ourBytes": 288118,
+        "p05Bytes": 289707,
+        "dims": {
+          "our": [
+            1440,
+            833
+          ],
+          "p05": [
+            1440,
+            833
+          ]
+        },
+        "diff": {
+          "sameDimensions": true,
+          "meanAbsDiff": 0.5051,
+          "maxAbsDiff": 90,
+          "sharePixelsChanged": 0.1396
+        }
+      }
+    ],
+    "dayDefectRef": {
+      "file": "docs/evidence/atlas-world-focus/P05/controls/control/frames/day-defect.jpg",
+      "sha256": "d011cc12d02349e1522dc9af9b13434c2be77125a5b51e880670520edcadc9f6",
+      "bytes": 372494
+    },
+    "note": "P05 control frames were captured at an earlier instant with the ambient clock running (waves/glints animate); hashes differ by animation/compression while same-pose pixel differences stay small. Default-route SSR byte identity is checked separately."
+  },
+  "defectPreview": {
+    "width": 1440,
+    "height": 833,
+    "horizonZone": {
+      "start": 100,
+      "end": 650
+    },
+    "nearBlackRows": 0,
+    "darkRuns": [],
+    "horizonDarkRuns": [],
+    "longestDarkRun": null,
+    "nearBlackShare": 0,
+    "detectedBlackHorizon": false
+  },
+  "palette": {
+    "desktop": {
+      "dayMeanLuma": 174.0643,
+      "nightMeanLuma": 10.465,
+      "delta": 163.5993
+    },
+    "phone": {
+      "dayMeanLuma": 177.4459,
+      "nightMeanLuma": 8.5144,
+      "delta": 168.9315
+    }
+  },
+  "skyPureBlack": {
+    "maxShare": 0.0046,
+    "file": "frames/phone-night/water-home.jpg",
+    "threshold": "<= 0.02 of top 35% rows"
+  },
+  "sharpness": {
+    "rows": 32,
+    "medianSharpRatio": 2.8554,
+    "minSharpRatio": 0.7752,
+    "threshold": "median > 0.85, min > 0.5",
+    "byCell": {
+      "desktop-day-home-water": 0.9999,
+      "desktop-day-home-both": 1.0002,
+      "desktop-day-coast-water": 2.858,
+      "desktop-day-coast-both": 2.8554,
+      "desktop-day-away-sun-water": 17.2036,
+      "desktop-day-away-sun-both": 17.1951,
+      "desktop-day-pitch85-water": 5.1367,
+      "desktop-day-pitch85-both": 5.1397,
+      "phone-day-home-water": 0.999,
+      "phone-day-home-both": 0.9986,
+      "phone-day-coast-water": 4.3901,
+      "phone-day-coast-both": 4.3795,
+      "phone-day-away-sun-water": 14.8501,
+      "phone-day-away-sun-both": 14.852,
+      "phone-day-pitch85-water": 7.7953,
+      "phone-day-pitch85-both": 7.8116,
+      "desktop-night-home-water": 0.9998,
+      "desktop-night-home-both": 0.9997,
+      "desktop-night-coast-water": 0.8422,
+      "desktop-night-coast-both": 0.8451,
+      "desktop-night-away-sun-water": 7.9569,
+      "desktop-night-away-sun-both": 7.9813,
+      "desktop-night-pitch85-water": 0.7752,
+      "desktop-night-pitch85-both": 0.7787,
+      "phone-night-home-water": 1.0005,
+      "phone-night-home-both": 0.9997,
+      "phone-night-coast-water": 0.8941,
+      "phone-night-coast-both": 0.8884,
+      "phone-night-away-sun-water": 9.7224,
+      "phone-night-away-sun-both": 9.8,
+      "phone-night-pitch85-water": 1.0664,
+      "phone-night-pitch85-both": 1.0557
+    }
+  },
+  "modeIsolationHighlights": {
+    "waterVsBothBottomMaxMeanAbsDiff": 3.9741,
+    "rows": 82,
+    "note": "Full per-frame diffs in checks/visual-metrics.json"
+  },
+  "clips": [
+    {
+      "name": "sweep-water",
+      "mode": "water",
+      "file": "clips/sweep-water/clip.json",
+      "frameCount": 10,
+      "framesBytes": 805713,
+      "awayBearing": -4.577362542022229,
+      "sunAzimuthAtStart": 175.42263745797777,
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      }
+    },
+    {
+      "name": "sweep-sky",
+      "mode": "sky",
+      "file": "clips/sweep-sky/clip.json",
+      "frameCount": 9,
+      "framesBytes": 457584,
+      "awayBearing": -4.577362542022229,
+      "sunAzimuthAtStart": 175.42263745797777,
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      }
+    },
+    {
+      "name": "sweep-both",
+      "mode": "both",
+      "file": "clips/sweep-both/clip.json",
+      "frameCount": 9,
+      "framesBytes": 804189,
+      "awayBearing": -4.577362542022229,
+      "sunAzimuthAtStart": 175.42263745797777,
+      "traceSummary": {
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true,
+        "minAbsBearing": 0,
+        "minAwayDeltaDeg": 0.0003625420222306275,
+        "maxPitch": 85,
+        "finalBearing": -4.577,
+        "finalPitch": 85
+      },
+      "pass": {
+        "hasFrames": true,
+        "passesNorth": true,
+        "passesAwaySun": true,
+        "raisesPitch85": true
+      }
+    }
+  ],
+  "visualMetricsFile": "checks/visual-metrics.json",
+  "unverified": [
+    "P06b runtime sea/sky sheets are not wired by P06c; preview evidence uses the procedural fallback behind the documented 06b texture interface.",
+    "Visual review is on SwiftShader software WebGL2 stills/clips, not hardware GPU performance or device mobile FPS; visual quality is not art sign-off.",
+    "Hardware/GPU frame-time and device phone budgets were not measured by P06c; SwiftShader software captures prove raster behaviour only.",
+    "P06b content-sheet sampling path is covered by shader/source + contract tests but not exercised with real 06b textures in the live evidence (placeholders null by scope)."
+  ],
+  "failures": []
+}
