@@ -775,7 +775,7 @@ describe("waiting on Editorial", () => {
     const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
     let result = await runContentJob(database, message(run), deps, FIXED_NOW);
     editorial.observeResult = { state: "running", postId: "post-queued", code: "editorial_unavailable" };
-    for (let poll = 1; poll <= 80 && result.state === "running"; poll += 1) {
+    for (let poll = 1; poll <= generationPollBudget(frozenDefinition(job)) && result.state === "running"; poll += 1) {
       const current = (await readContentJobRun(database, run.id))!;
       result = await runContentJob(database, message(current), deps, FIXED_NOW + poll * 20_000);
     }
@@ -803,9 +803,9 @@ describe("waiting on Editorial", () => {
       result = await runContentJob(database, message(current), deps, FIXED_NOW + polls * 20_000);
     }
 
-    // Twenty minutes of twenty-second polls for a single locale: the default deadline plus margin.
+    // Four 30-minute writer calls for one locale plus a ten-minute margin: 7800 s / 20 s = 390 polls.
     expect(polls).toBe(generationPollBudget(frozenDefinition(job)) - 1);
-    expect(polls).toBe(59);
+    expect(polls).toBe(389);
     expect(result.state).toBe("failed");
     expect(result.run!.reasonCode).toBe("generation_incomplete");
     expect(result.run!.editorialPostId).toBe("post-slow");
@@ -815,32 +815,34 @@ describe("waiting on Editorial", () => {
 });
 
 describe("generation observation budget", () => {
-  it("defaults to a 900-second deadline per locale", async () => {
+  it("allows four 30-minute writer calls plus a ten-minute margin for one locale", async () => {
     const { database } = setup();
     const job = await makeJob(database, { locales: ["en"] });
     const definition = frozenDefinition(job);
-    // (900 + 300) / 20 = 60 polls.
-    expect(generationPollBudget(definition)).toBe(60);
-    expect(generationPollBudget({ ...definition, policy: {} })).toBe(60);
-    expect(generationPollBudget({ ...definition, policy: { deadline_seconds: 900 } })).toBe(60);
+    // (4 * 1800 + 600) / 20 = 390 polls.
+    expect(generationPollBudget(definition)).toBe(390);
+    expect(generationPollBudget({ ...definition, policy: {} })).toBe(390);
+    // A stored deadline is not a cap on the structural writer window.
+    expect(generationPollBudget({ ...definition, policy: { deadline_seconds: 900 } })).toBe(390);
   });
 
   it("gives a bilingual brief room for both locales", async () => {
     const { database } = setup();
     const job = await makeJob(database, { locales: ["en", "es"] });
-    // (900 * 2 + 300) / 20 = 105 polls.
-    expect(generationPollBudget(frozenDefinition(job))).toBe(105);
+    // (4 * 1800 * 2 + 600) / 20 = 750 polls.
+    expect(generationPollBudget(frozenDefinition(job))).toBe(750);
   });
 
-  it("reads a stored brief policy deadline and caps the window at 60 minutes", async () => {
+  it("reads locale count from a stored brief and caps the window at six hours", async () => {
     const { database } = setup();
     const single = await makeJob(database, { locales: ["en"] });
     const base = frozenDefinition(single);
-    expect(generationPollBudget({ ...base, policy: { deadline_seconds: 600 } })).toBe(45);
-    expect(generationPollBudget({ ...base, locales: [], brief: { policy: { deadline_seconds: 600 }, locales: ["en", "es"] } })).toBe(75);
-    // 900 * 4 + 300 = 3900 seconds, capped at 3600 seconds = 180 polls.
-    expect(generationPollBudget({ ...base, locales: ["en", "es", "fr", "de"] })).toBe(180);
-    expect(generationPollBudget({ ...base, locales: ["en", "es", "fr", "de"], policy: { deadline_seconds: 3600 } })).toBe(180);
+    expect(generationPollBudget({ ...base, locales: [], brief: { locales: ["en", "es"] } })).toBe(750);
+    // 4 * 1800 * 4 + 600 = 29400 seconds, capped at 21600 seconds = 1080 polls.
+    expect(generationPollBudget({ ...base, locales: ["en", "es", "fr", "de"] })).toBe(1080);
+    expect(generationPollBudget({ ...base, locales: ["en", "es", "fr", "de"], policy: { deadline_seconds: 3600 } })).toBe(1080);
+    // A short stored deadline cannot shorten the structural window either.
+    expect(generationPollBudget({ ...base, policy: { deadline_seconds: 600 } })).toBe(390);
   });
 
   it("fails with generation_incomplete after the bilingual budget, never resubmitting", async () => {
@@ -860,7 +862,7 @@ describe("generation observation budget", () => {
     }
 
     expect(polls).toBe(generationPollBudget(frozenDefinition(job)) - 1);
-    expect(polls).toBe(104);
+    expect(polls).toBe(749);
     expect(result.state).toBe("failed");
     expect(result.run!.reasonCode).toBe("generation_incomplete");
     expect(result.run!.editorialPostId).toBe("post-bilingual");
@@ -873,16 +875,18 @@ describe("recovering an execution whose lease expired", () => {
     const { database, sqlite } = setup();
     const job = await makeJob(database);
     const run = await claim(database, job.id, "request-polls");
-    // Many polls are a wait, not a crash loop: the post exists and reading it costs nothing.
+    // Many polls are a wait, not a crash loop: even past the six-hour budget and MAX_ATTEMPTS,
+    // the post exists and reading it costs nothing.
     sqlite
       .prepare(
-        "UPDATE content_job_runs SET stage = 'generation_submitted', editorial_post_id = 'post_9', attempt = 9, lease_expires_at = ? WHERE id = ?",
+        "UPDATE content_job_runs SET stage = 'generation_submitted', editorial_post_id = 'post_9', attempt = ?, lease_expires_at = ? WHERE id = ?",
       )
-      .run(new Date(FIXED_NOW - 1_000).toISOString(), run.id);
+      .run(generationPollBudget(frozenDefinition(job)) + 1, new Date(FIXED_NOW - 1_000).toISOString(), run.id);
 
     const recovered = await recoverExpiredExecutions(database, FIXED_NOW);
     expect(recovered.map((item) => item.run.id)).toContain(run.id);
     expect(recovered[0]!.leaseOwner).toMatch(/^recover:/);
+    expect((await readContentJobRun(database, run.id))!.reasonCode).toBeNull();
   });
 
   it("still ends an execution that keeps stopping before it finishes", async () => {

@@ -134,7 +134,7 @@ export type ContentJobRun = {
   finishedAt: string | null;
 };
 
-/** Optional stored generation policy; absent means the default observation deadline. */
+/** Optional stored generation policy; kept on frozen definitions, not used to bound observation. */
 export type GenerationPolicy = { deadline_seconds?: number | string | null };
 
 /** The frozen definition an execution works from. A later edit cannot rewrite it. */
@@ -692,25 +692,22 @@ const MAX_ATTEMPTS = 5;
  * How many spaced polls one execution makes while Editorial writes. Each poll is re-queued with
  * GENERATION_POLL_DELAY_SECONDS between it, so the observation window is real waiting.
  *
- * The window scales with the request: `(policy.deadline_seconds ?? 900)` seconds per requested
- * locale plus a fixed five-minute margin, capped at sixty minutes. This is shell policy, the same
- * for every tenant; a bilingual generation gets room for both languages' writing and corrections.
+ * The window is structural rather than a stored brief deadline: Editorial may make several slow
+ * model calls per locale (draft, up to two corrections, translation and judge), each allowed up
+ * to 30 minutes. Per locale that is 4 × 1800 seconds, plus a fixed ten-minute margin, capped at
+ * six hours (1080 polls at 20 seconds). This is shell policy, identical for every tenant; a
+ * stored `deadline_seconds` neither shortens nor extends it.
  */
 export const GENERATION_POLL_DELAY_SECONDS = 20;
-const DEFAULT_GENERATION_DEADLINE_SECONDS = 900;
-const GENERATION_WINDOW_MARGIN_SECONDS = 5 * 60;
-const MAX_GENERATION_WINDOW_SECONDS = 60 * 60;
-
-function storedDeadlineSeconds(definition: FrozenDefinition): number {
-  const raw = definition.policy?.deadline_seconds ?? definition.brief?.policy?.deadline_seconds;
-  const value = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
-  return Number.isFinite(value) && value > 0 ? value : DEFAULT_GENERATION_DEADLINE_SECONDS;
-}
+const GENERATION_WRITER_SECONDS_PER_CALL = 30 * 60;
+const GENERATION_CALLS_PER_LOCALE = 4;
+const GENERATION_WINDOW_MARGIN_SECONDS = 10 * 60;
+const MAX_GENERATION_WINDOW_SECONDS = 6 * 60 * 60;
 
 export function generationPollBudget(definition: FrozenDefinition): number {
   const localeCount = definition.locales?.length || definition.brief?.locales?.length || 1;
   const windowSeconds = Math.min(
-    storedDeadlineSeconds(definition) * localeCount + GENERATION_WINDOW_MARGIN_SECONDS,
+    localeCount * GENERATION_CALLS_PER_LOCALE * GENERATION_WRITER_SECONDS_PER_CALL + GENERATION_WINDOW_MARGIN_SECONDS,
     MAX_GENERATION_WINDOW_SECONDS,
   );
   return Math.max(1, Math.ceil(windowSeconds / GENERATION_POLL_DELAY_SECONDS));
