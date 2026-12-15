@@ -188,7 +188,7 @@ async function rescheduleSiteJob(job: SiteJob, delaySeconds: number): Promise<vo
 }
 
 /** Send one job, or — with no queue configured — do it now. */
-export async function enqueueSiteJob(job: SiteJob): Promise<"queued" | "done"> {
+export async function enqueueSiteJob(job: SiteJob, options: { database?: D1Database } = {}): Promise<"queued" | "done"> {
   let queue: QueueBinding | undefined;
   try {
     const { env } = await getCloudflareContext({ async: true });
@@ -201,7 +201,7 @@ export async function enqueueSiteJob(job: SiteJob): Promise<"queued" | "done"> {
     await queue.send(job);
     return "queued";
   }
-  await runSiteJob(job, { inline: true });
+  await runSiteJob(job, { inline: true, database: options.database });
   return "done";
 }
 
@@ -210,20 +210,28 @@ export async function enqueueSiteJob(job: SiteJob): Promise<"queued" | "done"> {
  * creation, the message and its answer for a turn), so a retried message — or a second one —
  * finds the work already taken and does nothing.
  */
-export async function runSiteJob(job: SiteJob, options: { inline?: boolean } = {}): Promise<void> {
-  const database = await db();
+export async function runSiteJob(job: SiteJob, options: { inline?: boolean; database?: D1Database } = {}): Promise<void> {
+  const database = options.database ?? (await db());
   if (job.kind === "site-create") {
     await runSiteCreation(job.siteId);
     return;
   }
   if (job.kind === "publish-review") {
     await runPublishOperation(database, job.operationId, {
-      enqueue: (next) => enqueueSiteJob(next as SiteJob),
+      enqueue: (next) => enqueueSiteJob(next as SiteJob, { database }),
       onBusy: options.inline
         ? undefined
         : async (retryAfterMs) => {
             /* Another delivery owns an unexpired lease. Do not ack the work away: put a delayed
                copy back on the queue so a crashed runner is picked up once its lease expires. */
+            const delaySeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+            await rescheduleSiteJob(job, delaySeconds);
+          },
+      reschedule: options.inline
+        ? undefined
+        : async (retryAfterMs) => {
+            /* The rollback dispatch is unresolved and the operation stays active: keep checking
+               until the exact run can be reconciled, without freeing the site for another press. */
             const delaySeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
             await rescheduleSiteJob(job, delaySeconds);
           },

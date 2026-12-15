@@ -4,6 +4,7 @@ import type { SiteRow } from "@/lib/sites";
 import { readProposal, releaseBranch } from "@/lib/code-proposals";
 import { previousRelease, refreshRelease, startRelease } from "@/lib/site-release";
 import { rollbackRelease, stageRevision } from "@/lib/site-stage";
+import { readPublishOperation, runPublishOperation } from "@/lib/publish-operations";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
@@ -348,5 +349,88 @@ describe("putting the site back", () => {
     expect(calls.find((call) => call.url.endsWith("/dispatches"))?.body).toMatchObject({ inputs: { branch: "rollback-sha" } });
     const stored = sqlite.prepare("SELECT kind, restores FROM site_releases WHERE id = ?").get(release?.id) as { kind: string; restores: string };
     expect(stored).toEqual({ kind: "rollback", restores: "rel-live" });
+  });
+
+  it("recovers an interrupted connected rollback from its journal without a second restore commit or dispatch", async () => {
+    let loseDispatch = true;
+    let dispatchPosts = 0;
+    const run = {
+      id: 9,
+      status: "queued",
+      conclusion: null,
+      html_url: "https://github.com/run/9",
+      head_sha: "rollback-sha",
+      path: ".github/workflows/build.yml",
+      event: "workflow_dispatch",
+    };
+    const { database, sqlite } = world([
+      (call) => (call.url.endsWith("/git/commits/live-sha") ? respond(200, { sha: "live-sha", tree: { sha: "tree-live" } }) : undefined),
+      (call) => (call.url.endsWith("/git/ref/heads/main") ? respond(200, { object: { sha: "live-head" } }) : undefined),
+      (call) => (call.method === "POST" && call.url.endsWith("/git/commits") ? respond(201, { sha: "rollback-sha" }) : undefined),
+      (call) => (call.method === "PATCH" && call.url.endsWith("/git/refs/heads/main") ? respond(200, { object: { sha: "rollback-sha" } }) : undefined),
+      (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => {
+        if (call.method === "POST" && call.url.endsWith("/dispatches")) {
+          dispatchPosts += 1;
+          if (loseDispatch) throw new Error("network reset after dispatch");
+          return respond(204);
+        }
+        if (call.url.includes("/actions/runs?head_sha=rollback-sha")) {
+          return respond(200, { workflow_runs: [run] });
+        }
+        return undefined;
+      },
+    ]);
+    sqlite
+      .prepare("INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind) VALUES ('rel-live', 'site-a', 'proposal-1', 'weareheadless/fixture-site', 'main', 'live-sha', 'succeeded', '2026-12-10T15:00:00Z', '2026-12-10T15:04:00Z', 'release')")
+      .run();
+    sqlite
+      .prepare("INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind) VALUES ('rel-old', 'site-a', NULL, 'weareheadless/fixture-site', 'main', 'old-sha', 'succeeded', '2026-12-09T10:00:00Z', '2026-12-09T10:03:00Z', 'release')")
+      .run();
+    const { readRelease } = await import("@/lib/site-release");
+    const live = (await readRelease(database, "rel-live"))!;
+    const target = { ...live, sha: "live-sha" };
+
+    const first = await rollbackRelease(database, site, target, "operator");
+    expect(first.release).toBeNull();
+    expect(first.error).toContain("restored");
+    expect(first.error).toContain("could not be confirmed");
+    expect(first.operationId).toBeTruthy();
+    expect(dispatchPosts).toBe(1);
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "POST" && call.url.endsWith("/git/commits"))).toHaveLength(1);
+    const waiting = await readPublishOperation(database, first.operationId!);
+    expect(waiting).toMatchObject({ status: "running", releaseId: null });
+
+    calls = [];
+    loseDispatch = false;
+    const watchers: unknown[] = [];
+    await runPublishOperation(database, first.operationId!, {
+      enqueue: async (job) => {
+        watchers.push(job);
+      },
+    });
+
+    expect(dispatchPosts).toBe(1);
+    expect(calls.filter((call) => call.method === "POST" && call.url.endsWith("/git/commits"))).toHaveLength(0);
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+    expect(calls.filter((call) => call.method === "POST" && call.url.endsWith("/dispatches"))).toHaveLength(0);
+    expect(calls.some((call) => call.url.includes("/actions/runs?head_sha=rollback-sha"))).toBe(true);
+    const recovered = await readPublishOperation(database, first.operationId!);
+    expect(recovered?.status).toBe("running");
+    expect(recovered?.releaseId).toBeTruthy();
+    expect(watchers).toEqual([
+      { kind: "release-watch", siteId: "site-a", releaseId: recovered!.releaseId!, proposalId: "" },
+    ]);
+    const release = (await readRelease(database, recovered!.releaseId!))!;
+    expect(release).toMatchObject({
+      kind: "rollback",
+      restores: "rel-live",
+      sha: "rollback-sha",
+      runId: "9",
+      state: "dispatched",
+      reviewId: null,
+    });
+    expect((sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE kind = 'rollback'").get() as { n: number }).n).toBe(1);
   });
 });

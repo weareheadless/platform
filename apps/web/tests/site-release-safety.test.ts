@@ -585,4 +585,59 @@ describe("mixed review without an exact release_id link", () => {
     }>();
     expect(op).toEqual({ status: "running", finished_at: null });
   });
+
+describe("rollback operation settlement", () => {
+  it("settles a rollback operation by exact release_id when its build is verified live", async () => {
+    const { database, sqlite } = world();
+    releaseRow(sqlite, { id: "rollback-ok", sha: "rollback-sha", reviewId: null, state: "dispatched" });
+    sqlite.prepare("UPDATE site_releases SET kind = 'rollback', restores = 'rel-old', proposal_id = NULL WHERE id = 'rollback-ok'").run();
+    insertOperation(sqlite, {
+      id: "operation-rollback-ok",
+      releaseId: "rollback-ok",
+      status: "running",
+      steps: [{ name: "rollback:dispatch", status: "succeeded" }],
+    });
+    sqlite.prepare("UPDATE publish_operations SET kind = 'rollback', rollback_target_id = 'rel-old' WHERE id = 'operation-rollback-ok'").run();
+    answers = [
+      { status: 200, body: { workflow_runs: [{ id: 31, status: "completed", conclusion: "success", html_url: "https://github.com/run/31", head_sha: "rollback-sha" }] } },
+    ];
+
+    await refreshRelease(database, (await readRelease(database, "rollback-ok"))!);
+
+    const op = await database
+      .prepare("SELECT status, error, finished_at FROM publish_operations WHERE id = 'operation-rollback-ok'")
+      .first<{ status: string; error: string | null; finished_at: string | null }>();
+    expect(op?.status).toBe("succeeded");
+    expect(op?.error).toBeNull();
+    expect(op?.finished_at).not.toBeNull();
+    expect((await readRelease(database, "rollback-ok"))?.state).toBe("succeeded");
+  });
+
+  it("fails a rollback operation when its build fails", async () => {
+    const { database, sqlite } = world();
+    releaseRow(sqlite, { id: "rollback-fail", sha: "rollback-sha", reviewId: null, state: "dispatched" });
+    sqlite.prepare("UPDATE site_releases SET kind = 'rollback', restores = 'rel-old', proposal_id = NULL WHERE id = 'rollback-fail'").run();
+    insertOperation(sqlite, {
+      id: "operation-rollback-fail",
+      releaseId: "rollback-fail",
+      status: "running",
+      steps: [{ name: "rollback:dispatch", status: "succeeded" }],
+    });
+    sqlite.prepare("UPDATE publish_operations SET kind = 'rollback', rollback_target_id = 'rel-old' WHERE id = 'operation-rollback-fail'").run();
+    answers = [
+      { status: 200, body: { workflow_runs: [{ id: 32, status: "completed", conclusion: "failure", html_url: "https://github.com/run/32", head_sha: "rollback-sha" }] } },
+      { status: 200, body: { jobs: [{ steps: [{ name: "Build front", conclusion: "failure" }] }] } },
+    ];
+
+    await refreshRelease(database, (await readRelease(database, "rollback-fail"))!);
+
+    const op = await database
+      .prepare("SELECT status, error, finished_at FROM publish_operations WHERE id = 'operation-rollback-fail'")
+      .first<{ status: string; error: string | null; finished_at: string | null }>();
+    expect(op?.status).toBe("failed");
+    expect(op?.error).toContain('The build failed at "Build front".');
+    expect(op?.finished_at).not.toBeNull();
+    expect((await readRelease(database, "rollback-fail"))?.state).toBe("failed");
+  });
+});
 });

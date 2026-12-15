@@ -121,7 +121,7 @@ function pullNumber(url: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-type Run = {
+export type Run = {
   id: number;
   status: string;
   conclusion: string | null;
@@ -250,7 +250,6 @@ async function mixedContentStillWriting(
   release: SiteRelease,
   operation: OperationRow | null,
 ): Promise<boolean> {
-  if (release.kind === "rollback") return false;
   let mixed = Boolean(operation && operation.change_id && (operation.proposal_id || release.proposalId));
   let changeId = operation?.change_id ?? null;
   if (release.reviewId) {
@@ -340,11 +339,11 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
      finished writing content is left publishing for the operation to settle. Legacy releases
      with no mixed review keep their original settlement. */
   if (release.state === "succeeded" || release.state === "failed") {
-    const operation = release.kind === "rollback" ? null : await operationForRelease(database, release.id);
-    if (release.kind !== "rollback" && (await mixedContentStillWriting(database, release, operation))) {
+    const operation = await operationForRelease(database, release.id);
+    if (await mixedContentStillWriting(database, release, operation)) {
       return release;
     }
-    const operationError = release.kind === "rollback" ? null : await settleOperationForRelease(database, release, operation);
+    const operationError = await settleOperationForRelease(database, release, operation);
     if (release.reviewId) {
       const failed = release.state === "failed" || Boolean(operationError);
       await settleClaimedReview(
@@ -511,8 +510,9 @@ export type ReleaseJournal = {
     outcome?: Record<string, unknown> | null;
     detail?: string | null;
     retryable?: boolean;
+    updatedAt?: string | null;
   } | null>;
-  begin(name: string): Promise<void>;
+  begin(name: string, outcome?: Record<string, unknown> | null): Promise<void>;
   finish(name: string, result: ReleaseStepResult): Promise<void>;
 };
 
@@ -523,7 +523,7 @@ const failureMessage = (error: unknown): string => (error instanceof Error ? err
  * or a failed HTTP call whose 5xx answer leaves the outcome unknown. A 4xx refusal definitely did
  * not create a run and can be sent again.
  */
-function dispatchMayHaveRun(step: {
+export function dispatchMayHaveRun(step: {
   status: string;
   outcome?: Record<string, unknown> | null;
   detail?: string | null;
@@ -545,7 +545,7 @@ function dispatchMayHaveRun(step: {
  * the exact commit, this workflow when GitHub supplies the path, and a workflow_dispatch when
  * GitHub supplies the event.
  */
-function provesSameRun(run: Run, sha: string): boolean {
+export function provesSameRun(run: Run, sha: string): boolean {
   if (!sha || typeof run.head_sha !== "string" || run.head_sha !== sha) return false;
   if (typeof run.path === "string" && run.path.length > 0) {
     const path = run.path.replace(/^\/+/, "");

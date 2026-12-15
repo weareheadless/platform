@@ -26,6 +26,7 @@ import {
 import { reopenReviewForRetry, readReview, settleClaimedReview, type SiteReview } from "./site-reviews";
 import { readSiteById, type SiteRow } from "./sites";
 import { takeSnapshot as realTakeSnapshot } from "./snapshots";
+import { runRollbackOperation } from "./site-stage";
 
 export type PublishOperationStatus = "queued" | "running" | "succeeded" | "partial" | "failed";
 export type PublishStepStatus = "pending" | "running" | "succeeded" | "failed" | "uncertain";
@@ -44,6 +45,8 @@ export type PublishOperation = {
   id: string;
   siteId: string;
   customerId: string;
+  kind: "publish" | "rollback";
+  rollbackTargetId: string | null;
   reviewId: string | null;
   changeId: string | null;
   proposalId: string | null;
@@ -65,6 +68,8 @@ type Row = {
   id: string;
   site_id: string;
   customer_id: string;
+  kind?: string | null;
+  rollback_target_id?: string | null;
   review_id: string | null;
   change_id: string | null;
   proposal_id: string | null;
@@ -120,6 +125,8 @@ function show(row: Row): PublishOperation {
     id: row.id,
     siteId: row.site_id,
     customerId: row.customer_id,
+    kind: row.kind === "rollback" ? "rollback" : "publish",
+    rollbackTargetId: row.rollback_target_id ?? null,
     reviewId: row.review_id,
     changeId: row.change_id,
     proposalId: row.proposal_id,
@@ -186,6 +193,19 @@ async function releaseRunnerLease(database: D1Database, operationId: string, run
           AND lease_expires_at IS NOT NULL AND lease_expires_at >= ?3`,
     )
     .bind(operationId, runToken, nowIso())
+    .run();
+  if ((result.meta?.changes ?? 0) !== 1) throw new PublishLeaseLostError();
+}
+
+/** Record why an active operation is still unfinished, without settling or freeing the site. */
+async function setRunningError(database: D1Database, operationId: string, runToken: string, error: string): Promise<void> {
+  const result = await database
+    .prepare(
+      `UPDATE publish_operations SET error = ?3
+        WHERE id = ?1 AND run_token = ?2 AND status = 'running'
+          AND lease_expires_at IS NOT NULL AND lease_expires_at >= ?4`,
+    )
+    .bind(operationId, runToken, error.slice(0, 400), nowIso())
     .run();
   if ((result.meta?.changes ?? 0) !== 1) throw new PublishLeaseLostError();
 }
@@ -261,6 +281,8 @@ export async function createPublishOperation(
   database: D1Database,
   site: Pick<SiteRow, "id" | "customer_id">,
   input: {
+    kind?: "publish" | "rollback";
+    rollbackTargetId?: string | null;
     reviewId?: string | null;
     changeId?: string | null;
     proposalId?: string | null;
@@ -268,19 +290,30 @@ export async function createPublishOperation(
   },
 ): Promise<{ operation: PublishOperation | null; error: string | null }> {
   const active = await activePublishOperationForSite(database, site.id);
-  if (active) return { operation: null, error: ACTIVE_REFUSAL };
+  if (active) {
+    return {
+      operation: null,
+      error:
+        active.kind === "rollback"
+          ? "A rollback is already running for this site. Wait for it to finish before starting another."
+          : ACTIVE_REFUSAL,
+    };
+  }
+  const kind = input.kind === "rollback" ? "rollback" : "publish";
   const id = crypto.randomUUID();
   try {
     await database
       .prepare(
         `INSERT INTO publish_operations
-          (id, site_id, customer_id, review_id, change_id, proposal_id, status, steps_json, error, requested_by, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'queued', '[]', NULL, ?7, ?8)`,
+          (id, site_id, customer_id, kind, rollback_target_id, review_id, change_id, proposal_id, status, steps_json, error, requested_by, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'queued', '[]', NULL, ?9, ?10)`,
       )
       .bind(
         id,
         site.id,
         site.customer_id,
+        kind,
+        kind === "rollback" ? (input.rollbackTargetId ?? null) : null,
         input.reviewId ?? null,
         input.changeId ?? null,
         input.proposalId ?? null,
@@ -468,16 +501,22 @@ function makeJournal(database: D1Database, operationId: string, runToken: string
       await renewLease(database, operationId, runToken);
       const step = await readStep(database, operationId, name);
       if (!step) return null;
-      return { status: step.status, outcome: step.outcome };
+      return {
+        status: step.status,
+        outcome: step.outcome,
+        detail: step.detail,
+        retryable: step.retryable,
+        updatedAt: step.updatedAt,
+      };
     },
-    async begin(name) {
+    async begin(name, outcome) {
       await renewLease(database, operationId, runToken);
       const previous = await readStep(database, operationId, name);
       await upsertStep(database, operationId, runToken, name, {
         status: "running",
         attempt: (previous?.attempt ?? 0) + 1,
         detail: null,
-        outcome: null,
+        outcome: outcome ?? null,
         retryable: true,
         updatedAt: nowIso(),
       });
@@ -804,6 +843,8 @@ export type RunPublishOptions = {
   enqueue?: (job: { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string }) => Promise<unknown>;
   /** A duplicate delivery while another runner's lease is still live: reschedule later instead of acking. */
   onBusy?: (retryAfterMs: number) => Promise<void> | void;
+  /** A rollback dispatch is unresolved: keep the site busy and schedule another delivery to reconcile it. */
+  reschedule?: (retryAfterMs: number) => Promise<void> | void;
 };
 
 /**
@@ -935,6 +976,83 @@ export async function runPublishOperation(
       );
       return (await readPublishOperation(database, operation.id)) ?? operation;
     }
+  }
+
+  if (operation.kind === "rollback") {
+    const targetId = operation.rollbackTargetId;
+    if (!targetId) {
+      return finishOperation(database, operation, runToken, {
+        status: "failed",
+        error: "The rollback target release was not recorded, so nothing was restored.",
+        noteBody: "Rollback failed: the release to restore was not recorded, so nothing was changed.",
+      });
+    }
+    const target = await readRelease(database, targetId);
+    if (!target || target.siteId !== site.id) {
+      return finishOperation(database, operation, runToken, {
+        status: "failed",
+        error: "The release this rollback restores could not be read, so nothing was restored.",
+        noteBody: "Rollback failed: the release to restore could not be read, so nothing was changed.",
+      });
+    }
+    const journal = makeJournal(database, operation.id, runToken);
+    await renewLease(database, operation.id, runToken);
+    let outcome: Awaited<ReturnType<typeof runRollbackOperation>>;
+    try {
+      outcome = await runRollbackOperation(database, site, target, operation.requestedBy ?? null, journal);
+    } catch (error) {
+      if (error instanceof PublishLeaseLostError) throw error;
+      const detail = errorMessage(error);
+      return finishOperation(database, operation, runToken, {
+        status: "failed",
+        error: `The rollback could not be completed (${detail}).`,
+        noteBody: `Rollback failed: the rollback could not be completed (${detail}).`,
+      });
+    }
+    if (outcome.status === "dispatched") {
+      const release = outcome.release;
+      if (release.state === "failed") {
+        return finishOperation(database, operation, runToken, {
+          status: "failed",
+          error: release.detail ?? "The build failed.",
+          releaseId: release.id,
+          reviewOutcome: null,
+          noteBody: `Rollback failed: ${release.detail ?? "the build failed"}.`,
+        });
+      }
+      if (release.state === "succeeded") {
+        return finishOperation(database, operation, runToken, {
+          status: "succeeded",
+          error: null,
+          releaseId: release.id,
+          reviewOutcome: null,
+          release,
+          proposalId: null,
+        });
+      }
+      await linkReleaseToOperation(database, operation.id, runToken, release.id);
+      return finishOperation(database, operation, runToken, {
+        status: "succeeded",
+        error: null,
+        releaseId: release.id,
+        reviewOutcome: null,
+        enqueueReleaseWatcher: options.enqueue,
+        release,
+        proposalId: null,
+      });
+    }
+    if (outcome.status === "uncertain") {
+      await setRunningError(database, operation.id, runToken, outcome.error);
+      await releaseRunnerLease(database, operation.id, runToken);
+      if (options.reschedule) await options.reschedule(30_000);
+      return (await readPublishOperation(database, operation.id)) ?? operation;
+    }
+    return finishOperation(database, operation, runToken, {
+      status: "failed",
+      error: outcome.error,
+      reviewOutcome: null,
+      noteBody: `Rollback failed: ${outcome.error}`,
+    });
   }
 
   const changeId = operation.changeId ?? review?.change_id ?? null;

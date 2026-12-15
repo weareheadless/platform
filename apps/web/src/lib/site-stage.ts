@@ -24,12 +24,23 @@ import type { CodeProposal } from "./code-proposals";
 import { markStaged } from "./code-proposals";
 import type { SiteRow } from "./sites";
 import { readSiteAgent, readRevisionFiles, type RevisionFile } from "./site-agent-api";
-import { codeGithub, isHostedSite, rollbackTargetProblem, type SiteRelease } from "./site-release";
+import {
+  codeGithub,
+  dispatchMayHaveRun,
+  isHostedSite,
+  provesSameRun,
+  readRelease,
+  rollbackTargetProblem,
+  type ReleaseJournal,
+  type Run,
+  type SiteRelease,
+} from "./site-release";
 import { first, nowIso } from "./db";
 import { requireSetting, setting } from "./env";
 import { FrontApprovalRefusal, frontApproval, frontChange, repositoryName, type FrontChange } from "./front-approval";
-import { dispatchFrontRelease } from "./front-dispatch";
-import { createPublishOperation } from "./publish-operations";
+import { dispatchFrontRelease, reconcileFrontRelease } from "./front-dispatch";
+import { createPublishOperation, readPublishOperation } from "./publish-operations";
+import { enqueueSiteJob } from "./site-jobs";
 
 export type StageResult = { staged: CodeProposal["staged"]; error: string | null };
 
@@ -213,10 +224,21 @@ export async function stageRevision(
   return { staged: { branch: name, revision: revision.identity, sha: committed.value.sha, tree: rooted.value.sha, at: nowIso() }, error: null };
 }
 
-export type RollbackResult = { release: SiteRelease | null; error: string | null };
+export type RollbackResult = { release: SiteRelease | null; error: string | null; operationId?: string | null };
+
+export type RollbackRunResult =
+  | { status: "dispatched"; release: SiteRelease; error: null }
+  | { status: "failed"; release: null; error: string }
+  | { status: "uncertain"; release: null; error: string };
 
 const rollbackFailureMessage = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error";
+
+const ROLLBACK_COMMIT = "rollback:commit";
+const ROLLBACK_WORKFLOW = "rollback:workflow";
+const ROLLBACK_MOVE = "rollback:move";
+const ROLLBACK_DISPATCH = "rollback:dispatch";
+const ROLLBACK_RELEASE = "rollback:release";
 
 async function activeReleaseForSite(database: D1Database, siteId: string): Promise<{ id: string; kind: string | null } | null> {
   return first<{ id: string; kind: string | null }>(
@@ -261,22 +283,736 @@ async function insertRollbackRelease(database: D1Database, release: SiteRelease)
     .run();
 }
 
+function outcomeString(outcome: Record<string, unknown> | null | undefined, key: string): string | null {
+  const value = outcome?.[key];
+  return typeof value === "string" && value ? value : null;
+}
+
+function outcomeNumber(outcome: Record<string, unknown> | null | undefined, key: string): number | null {
+  const value = outcome?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 /**
- * Put the site back to a previously verified release, as its own act and its own row.
+ * Run (or resume) the restore, move, dispatch and release-row steps of a rollback operation.
  *
- * The tree of the release being restored is written as one commit on top of the site's current
- * code — the same tree, so the deployment that follows is the earlier state and not a re-resolution
- * — then the release is dispatched. Nothing here is automatic: a rollback happens when the owner
- * presses it, and it names the release it restores so the ledger says what moved back.
+ * Every external call is journaled before and after it, so a restarted worker reuses the restore
+ * commit it already created, reconciles whether `main` already moved, and never sends a second
+ * dispatch for an uncertain one. Hosted sites dispatch through the protected platform workflow and
+ * reconcile an exact run with `front-dispatch`; connected sites keep their own workflow.
+ */
+export async function runRollbackOperation(
+  database: D1Database,
+  site: SiteRow,
+  target: SiteRelease,
+  author: string | null,
+  journal: ReleaseJournal,
+): Promise<RollbackRunResult> {
+  const problem = rollbackTargetProblem(site, target);
+  if (problem) return { status: "failed", release: null, error: problem };
+  const repo = site.code_repo!;
+  const hosted = isHostedSite(site);
+
+  const moveBefore = await journal.read(ROLLBACK_MOVE);
+  let moved = moveBefore?.status === "succeeded";
+  const failRestored = (detail: string): RollbackRunResult =>
+    moved || moveBefore?.status === "succeeded"
+      ? { status: "failed", release: null, error: `The site's code was restored, but the rollback was not deployed: ${detail}` }
+      : { status: "failed", release: null, error: detail };
+  const uncertainRestored = (detail: string): RollbackRunResult =>
+    moved
+      ? {
+          status: "uncertain",
+          release: null,
+          error: `The site's code was restored, but the rollback build could not be confirmed: ${detail}`,
+        }
+      : { status: "uncertain", release: null, error: detail };
+
+  let platform = "";
+  let platformRef = "main";
+  if (hosted) {
+    platform = (await setting("GITHUB_PLATFORM_REPO")) ?? "";
+    if (!repositoryName(platform)) {
+      return failRestored(
+        "The platform repository that runs the front build (GITHUB_PLATFORM_REPO) is not configured, so no rollback can be started.",
+      );
+    }
+    try {
+      await requireSetting("GITHUB_CODE_TOKEN");
+    } catch {
+      return failRestored("The GitHub credential (GITHUB_CODE_TOKEN) is not configured, so no rollback can be started.");
+    }
+    try {
+      await frontApproval(frontChange({ site: site.id, repo, sha: "0".repeat(40), tree: "0".repeat(40) }));
+    } catch (error) {
+      return failRestored(
+        error instanceof FrontApprovalRefusal ? error.message : "The approval for this rollback could not be minted.",
+      );
+    }
+    platformRef = (await setting("GITHUB_PLATFORM_REF")) ?? "main";
+  } else {
+    try {
+      await requireSetting("GITHUB_CODE_TOKEN");
+    } catch {
+      return failRestored("The GitHub credential (GITHUB_CODE_TOKEN) is not configured, so no rollback can be started.");
+    }
+  }
+
+  /* 1. The history-preserving restore commit. Reuse it when a prior attempt recorded it. */
+  let rollbackSha: string;
+  let targetTree: string;
+  let previousHead: string | null = null;
+  const commitStep = await journal.read(ROLLBACK_COMMIT);
+  const storedSha = outcomeString(commitStep?.outcome, "sha");
+  const storedTree = outcomeString(commitStep?.outcome, "tree");
+  const storedParent = outcomeString(commitStep?.outcome, "parent");
+  if (commitStep?.status === "succeeded" && storedSha && storedTree) {
+    rollbackSha = storedSha;
+    targetTree = storedTree;
+    previousHead = storedParent;
+  } else if (
+    commitStep &&
+    (commitStep.status === "running" || commitStep.status === "uncertain") &&
+    storedSha &&
+    storedTree
+  ) {
+    rollbackSha = storedSha;
+    targetTree = storedTree;
+    previousHead = storedParent;
+    let verified: Awaited<ReturnType<typeof jsonAt<{ tree?: { sha?: string } }>>>;
+    try {
+      verified = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${rollbackSha}`);
+    } catch (error) {
+      await journal.finish(ROLLBACK_COMMIT, {
+        status: "uncertain",
+        detail: rollbackFailureMessage(error),
+        retryable: true,
+        outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+      });
+      return {
+        status: "uncertain",
+        release: null,
+        error: `The rollback commit could not be confirmed (${rollbackFailureMessage(error)}).`,
+      };
+    }
+    if (!verified.ok || !verified.value.tree?.sha) {
+      if (verified.ok || verified.status >= 500) {
+        await journal.finish(ROLLBACK_COMMIT, {
+          status: "uncertain",
+          detail: `The rollback commit could not be verified (${verified.ok ? "no tree" : verified.status}).`,
+          retryable: true,
+          outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+        });
+        return {
+          status: "uncertain",
+          release: null,
+          error: `The rollback commit could not be verified (${verified.ok ? "no tree" : verified.status}).`,
+        };
+      }
+      return failRestored(`The rollback commit could not be verified (${verified.status}).`);
+    }
+    if (verified.value.tree.sha !== targetTree) {
+      const mismatch =
+        "The rollback commit does not have the exact tree of the release being restored, so the site's code was not moved and nothing was dispatched.";
+      await journal.finish(ROLLBACK_COMMIT, {
+        status: "failed",
+        detail: mismatch,
+        retryable: false,
+        outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+      });
+      return failRestored(mismatch);
+    }
+    await journal.finish(ROLLBACK_COMMIT, {
+      status: "succeeded",
+      outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead, reconciled: true },
+    });
+  } else if (
+    commitStep &&
+    (commitStep.status === "running" || commitStep.status === "uncertain") &&
+    !storedSha
+  ) {
+    const detail =
+      "The earlier rollback commit could not be confirmed, so no second restore commit was written and nothing was moved.";
+    await journal.finish(ROLLBACK_COMMIT, { status: "failed", detail, retryable: false, outcome: commitStep.outcome ?? null });
+    return failRestored(detail);
+  } else {
+    let targetCommit: Awaited<ReturnType<typeof jsonAt<{ tree?: { sha?: string } }>>>;
+    let head: Awaited<ReturnType<typeof jsonAt<{ object?: { sha?: string } }>>>;
+    try {
+      targetCommit = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${target.sha}`);
+    } catch (error) {
+      return failRestored(`The commit that release built could not be read (${rollbackFailureMessage(error)}).`);
+    }
+    if (!targetCommit.ok || !targetCommit.value.tree?.sha) {
+      return failRestored(
+        `The commit that release built is no longer in the repository (${targetCommit.ok ? "no tree" : targetCommit.status}).`,
+      );
+    }
+    targetTree = targetCommit.value.tree.sha;
+    try {
+      head = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
+    } catch (error) {
+      return failRestored(`The site's current code could not be read (${rollbackFailureMessage(error)}).`);
+    }
+    if (!head.ok || !head.value.object?.sha) {
+      return failRestored(`The site's current code could not be read (${head.ok ? "no head" : head.status}).`);
+    }
+    previousHead = head.value.object.sha;
+    await journal.begin(ROLLBACK_COMMIT, { targetId: target.id, tree: targetTree, parent: previousHead });
+    let committed: Awaited<ReturnType<typeof jsonAt<{ sha: string; tree?: { sha?: string } }>>>;
+    try {
+      committed = await jsonAt<{ sha: string; tree?: { sha?: string } }>(`/repos/${repo}/git/commits`, {
+        method: "POST",
+        body: {
+          message: `Roll back to the release from ${target.createdAt}\n\nRestores the tree that release deployed. Pressed by the owner; nothing is live until the build publishes it.`,
+          tree: targetTree,
+          parents: [previousHead],
+        },
+      });
+    } catch (error) {
+      const detail = `The rollback commit could not be confirmed (${rollbackFailureMessage(error)}), so the site's code was not moved and nothing was dispatched.`;
+      await journal.finish(ROLLBACK_COMMIT, {
+        status: "failed",
+        detail,
+        retryable: false,
+        outcome: { targetId: target.id, tree: targetTree, parent: previousHead },
+      });
+      return failRestored(detail);
+    }
+    if (!committed.ok || !committed.value.sha) {
+      const detail = `The rollback commit could not be written (${committed.ok ? "no commit" : committed.status}).`;
+      await journal.finish(ROLLBACK_COMMIT, {
+        status: "failed",
+        detail,
+        retryable: committed.ok ? false : committed.status >= 500,
+        outcome: { targetId: target.id, tree: targetTree, parent: previousHead, httpStatus: committed.ok ? null : committed.status },
+      });
+      return failRestored(detail);
+    }
+    rollbackSha = committed.value.sha;
+    const mismatch =
+      "The rollback commit does not have the exact tree of the release being restored, so the site's code was not moved and nothing was dispatched.";
+    if (committed.value.tree?.sha && committed.value.tree.sha !== targetTree) {
+      await journal.finish(ROLLBACK_COMMIT, {
+        status: "failed",
+        detail: mismatch,
+        retryable: false,
+        outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+      });
+      return failRestored(mismatch);
+    }
+    if (hosted) {
+      let verified: Awaited<ReturnType<typeof jsonAt<{ tree?: { sha?: string } }>>>;
+      try {
+        verified = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${rollbackSha}`);
+      } catch (error) {
+        const detail = `The rollback commit could not be verified (${rollbackFailureMessage(error)}).`;
+        await journal.finish(ROLLBACK_COMMIT, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+        });
+        return { status: "uncertain", release: null, error: detail };
+      }
+      if (!verified.ok || !verified.value.tree?.sha) {
+        const detail = `The rollback commit could not be verified (${verified.ok ? "no tree" : verified.status}).`;
+        await journal.finish(ROLLBACK_COMMIT, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+        });
+        return { status: "uncertain", release: null, error: detail };
+      }
+      if (verified.value.tree.sha !== targetTree) {
+        await journal.finish(ROLLBACK_COMMIT, {
+          status: "failed",
+          detail: mismatch,
+          retryable: false,
+          outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+        });
+        return failRestored(mismatch);
+      }
+    }
+    await journal.finish(ROLLBACK_COMMIT, {
+      status: "succeeded",
+      outcome: { sha: rollbackSha, tree: targetTree, parent: previousHead },
+    });
+  }
+
+  /* 2. The approval names the exact commit and exact restored tree before main moves. */
+  let change: FrontChange | null = null;
+  if (hosted) {
+    try {
+      change = frontChange({ site: site.id, repo, sha: rollbackSha, tree: targetTree });
+      await frontApproval(change);
+    } catch (error) {
+      return failRestored(
+        error instanceof FrontApprovalRefusal ? error.message : "The approval for this rollback could not be minted.",
+      );
+    }
+  } else {
+    const workflowBefore = await journal.read(ROLLBACK_WORKFLOW);
+    if (workflowBefore?.status !== "succeeded") {
+      await journal.begin(ROLLBACK_WORKFLOW);
+      try {
+        const workflow = await codeGithub(`/repos/${repo}/actions/workflows/build.yml`);
+        if (!workflow.ok) {
+          const error = "This site's repository has no release workflow (.github/workflows/build.yml), so the rollback cannot be published.";
+          await journal.finish(ROLLBACK_WORKFLOW, {
+            status: "failed",
+            detail: error,
+            retryable: true,
+            outcome: { httpStatus: workflow.status },
+          });
+          return failRestored(error);
+        }
+        await journal.finish(ROLLBACK_WORKFLOW, { status: "succeeded" });
+      } catch (error) {
+        const detail = `The site's repository could not be read (${rollbackFailureMessage(error)}).`;
+        await journal.finish(ROLLBACK_WORKFLOW, { status: "uncertain", detail, retryable: true });
+        return {
+          status: "uncertain",
+          release: null,
+          error: `The rollback commit was prepared, but the repository could not be read (${rollbackFailureMessage(error)}).`,
+        };
+      }
+    }
+  }
+
+  /* 3. Move main to the restore commit without rewriting history. Reconcile an interrupted move. */
+  const moveStep = await journal.read(ROLLBACK_MOVE);
+  if (moveStep?.status === "succeeded") {
+    moved = true;
+  } else {
+    const intendedPrevious =
+      outcomeString(moveStep?.outcome, "previousHead") ??
+      outcomeString(commitStep?.outcome, "parent") ??
+      previousHead;
+    const moveMayHaveHappened = Boolean(
+      moveStep &&
+        (moveStep.status === "running" ||
+          moveStep.status === "uncertain" ||
+          (moveStep.status === "failed" && moveStep.retryable !== false)),
+    );
+    if (moveMayHaveHappened) {
+      let readHead: Awaited<ReturnType<typeof jsonAt<{ object?: { sha?: string } }>>>;
+      try {
+        readHead = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
+      } catch (error) {
+        const detail = `The site's current code could not be read (${rollbackFailureMessage(error)}).`;
+        return {
+          status: "uncertain",
+          release: null,
+          error: `The rollback commit was prepared, but moving the site's code could not be confirmed: ${detail}`,
+        };
+      }
+      if (!readHead.ok || !readHead.value.object?.sha) {
+        const detail = `The site's current code could not be read (${readHead.ok ? "no head" : readHead.status}).`;
+        await journal.finish(ROLLBACK_MOVE, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { ...(moveStep?.outcome ?? {}), sha: rollbackSha, previousHead: intendedPrevious },
+        });
+        return {
+          status: "uncertain",
+          release: null,
+          error: `The rollback commit was prepared, but moving the site's code could not be confirmed: ${detail}`,
+        };
+      }
+      const currentHead = readHead.value.object.sha;
+      if (currentHead === rollbackSha) {
+        await journal.finish(ROLLBACK_MOVE, {
+          status: "succeeded",
+          outcome: { sha: rollbackSha, previousHead: intendedPrevious, reconciled: true },
+        });
+        moved = true;
+      } else if (!intendedPrevious || currentHead !== intendedPrevious) {
+        const detail =
+          "The site's code moved while the rollback was in progress, so the restore commit could not be applied to main and nothing was deployed.";
+        await journal.finish(ROLLBACK_MOVE, {
+          status: "failed",
+          detail,
+          retryable: false,
+          outcome: { sha: rollbackSha, previousHead: intendedPrevious, currentHead },
+        });
+        return failRestored(detail);
+      }
+    }
+    if (!moved) {
+      const prev = intendedPrevious ?? previousHead;
+      if (!prev) {
+        const detail = "The site's current code could not be read before moving main, so nothing was deployed.";
+        return failRestored(detail);
+      }
+      await journal.begin(ROLLBACK_MOVE, { sha: rollbackSha, previousHead: prev });
+      try {
+        const movedResponse = await codeGithub(`/repos/${repo}/git/refs/heads/${encodeURIComponent("main")}`, {
+          method: "PATCH",
+          body: { sha: rollbackSha, force: false },
+        });
+        if (movedResponse.ok) {
+          await journal.finish(ROLLBACK_MOVE, {
+            status: "succeeded",
+            outcome: { sha: rollbackSha, previousHead: prev, moved: true },
+          });
+          moved = true;
+        } else if (movedResponse.status >= 500) {
+          const detail = `The site's code could not be moved back (${movedResponse.status}).`;
+          await journal.finish(ROLLBACK_MOVE, {
+            status: "uncertain",
+            detail,
+            retryable: true,
+            outcome: { sha: rollbackSha, previousHead: prev, httpStatus: movedResponse.status },
+          });
+          return {
+            status: "uncertain",
+            release: null,
+            error: `The rollback commit was prepared, but moving the site's code could not be confirmed: ${detail}`,
+          };
+        } else {
+          let headAfter: string | null = null;
+          try {
+            const read = await jsonAt<{ object?: { sha?: string } }>(
+              `/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`,
+            );
+            if (read.ok) headAfter = read.value.object?.sha ?? null;
+          } catch {
+            // The move was refused; report the refusal below.
+          }
+          if (headAfter === rollbackSha) {
+            await journal.finish(ROLLBACK_MOVE, {
+              status: "succeeded",
+              outcome: { sha: rollbackSha, previousHead: prev, reconciled: true },
+            });
+            moved = true;
+          } else {
+            const detail = `The site's code could not be moved back (${movedResponse.status}).`;
+            await journal.finish(ROLLBACK_MOVE, {
+              status: "failed",
+              detail,
+              retryable: false,
+              outcome: { sha: rollbackSha, previousHead: prev, httpStatus: movedResponse.status },
+            });
+            return failRestored(detail);
+          }
+        }
+      } catch (error) {
+        const detail = `The site's code could not be moved back (${rollbackFailureMessage(error)}).`;
+        await journal.finish(ROLLBACK_MOVE, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { sha: rollbackSha, previousHead: prev },
+        });
+        return {
+          status: "uncertain",
+          release: null,
+          error: `The rollback commit was prepared, but moving the site's code could not be confirmed: ${detail}`,
+        };
+      }
+    }
+  }
+
+  /* 4. Dispatch the build for the restored source, reconciling an uncertain dispatch without resending. */
+  let releaseRepo = repo;
+  let releaseBranch = "main";
+  let runId: string | null = null;
+  let runUrl: string | null = null;
+  const dispatchStep = await journal.read(ROLLBACK_DISPATCH);
+  const priorDispatch = dispatchStep?.outcome ?? {};
+  if (hosted) {
+    const checked = change ?? frontChange({ site: site.id, repo, sha: rollbackSha, tree: targetTree });
+    if (dispatchStep?.status === "succeeded") {
+      const rememberedRepo = outcomeString(priorDispatch, "repo");
+      const rememberedRef = outcomeString(priorDispatch, "ref");
+      const rememberedRunId = outcomeString(priorDispatch, "runId");
+      const rememberedRunUrl = outcomeString(priorDispatch, "runUrl");
+      if (!rememberedRepo || !rememberedRef || !rememberedRunId || !rememberedRunUrl) {
+        const detail =
+          "The earlier rollback build did not record its platform run, so it was not resumed or sent again.";
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { ...priorDispatch, platformRepo: rememberedRepo ?? platform, ref: rememberedRef ?? platformRef },
+        });
+        return uncertainRestored(detail);
+      }
+      releaseRepo = rememberedRepo;
+      releaseBranch = rememberedRef;
+      runId = rememberedRunId;
+      runUrl = rememberedRunUrl;
+    } else if (dispatchStep && dispatchMayHaveRun(dispatchStep)) {
+      const attemptedAt = outcomeNumber(priorDispatch, "attemptedAt");
+      const attemptedPlatform = outcomeString(priorDispatch, "platformRepo") ?? platform;
+      const attemptedRef = outcomeString(priorDispatch, "ref") ?? platformRef;
+      const failClosed = async (detail: string): Promise<RollbackRunResult> => {
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: {
+            ...priorDispatch,
+            platformRepo: attemptedPlatform,
+            ref: attemptedRef,
+            attemptedAt,
+          },
+        });
+        return uncertainRestored(detail);
+      };
+      if (!attemptedAt || !repositoryName(attemptedPlatform) || !attemptedRef) {
+        return failClosed("The earlier rollback build lacks its dispatch details, so it was not sent again.");
+      }
+      let reconciled: Awaited<ReturnType<typeof reconcileFrontRelease>>;
+      try {
+        reconciled = await reconcileFrontRelease(checked, {
+          platformRepo: attemptedPlatform,
+          ref: attemptedRef,
+          since: attemptedAt,
+        });
+      } catch (error) {
+        return failClosed(`the earlier release dispatch could not be reconciled (${rollbackFailureMessage(error)})`);
+      }
+      if (!reconciled.dispatched) {
+        return failClosed(
+          reconciled.status === "uncertain"
+            ? reconciled.error
+            : `The earlier rollback build could not be confirmed (${reconciled.error}), so it was not sent again.`,
+        );
+      }
+      releaseRepo = reconciled.platformRepo;
+      releaseBranch = reconciled.ref;
+      runId = reconciled.runId;
+      runUrl = reconciled.runUrl;
+      await journal.finish(ROLLBACK_DISPATCH, {
+        status: "succeeded",
+        outcome: {
+          runId: reconciled.runId,
+          runUrl: reconciled.runUrl,
+          repo: reconciled.platformRepo,
+          ref: reconciled.ref,
+          reconciled: true,
+        },
+      });
+    } else {
+      const attemptedAt = Date.now();
+      await journal.begin(ROLLBACK_DISPATCH, { platformRepo: platform, ref: platformRef, attemptedAt });
+      let dispatched: Awaited<ReturnType<typeof dispatchFrontRelease>>;
+      try {
+        dispatched = await dispatchFrontRelease(checked);
+      } catch (error) {
+        const detail = rollbackFailureMessage(error);
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { platformRepo: platform, ref: platformRef, attemptedAt },
+        });
+        return uncertainRestored(detail);
+      }
+      if (dispatched.dispatched) {
+        releaseRepo = dispatched.platformRepo;
+        releaseBranch = dispatched.ref;
+        runId = dispatched.runId;
+        runUrl = dispatched.runUrl;
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "succeeded",
+          outcome: {
+            runId: dispatched.runId,
+            runUrl: dispatched.runUrl,
+            repo: dispatched.platformRepo,
+            ref: dispatched.ref,
+            attemptedAt,
+          },
+        });
+      } else if (dispatched.status === "uncertain") {
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "uncertain",
+          detail: dispatched.error,
+          retryable: true,
+          outcome: {
+            platformRepo: dispatched.platformRepo,
+            ref: dispatched.ref,
+            attemptedAt: dispatched.attemptedAt,
+            httpStatus: dispatched.httpStatus,
+            mayHaveRun: true,
+          },
+        });
+        return uncertainRestored(dispatched.error);
+      } else {
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "failed",
+          detail: dispatched.error,
+          retryable: false,
+          outcome: {
+            platformRepo: dispatched.platformRepo,
+            ref: dispatched.ref,
+            httpStatus: dispatched.httpStatus,
+            mayHaveRun: false,
+          },
+        });
+        return failRestored(`the build was refused: ${dispatched.error}`);
+      }
+    }
+  } else {
+    if (dispatchStep?.status === "succeeded") {
+      const rememberedRunId = outcomeString(priorDispatch, "runId");
+      const rememberedRunUrl = outcomeString(priorDispatch, "runUrl");
+      runId = rememberedRunId;
+      runUrl = rememberedRunUrl;
+    } else if (dispatchStep && dispatchMayHaveRun(dispatchStep)) {
+      const failClosed = async (detail: string): Promise<RollbackRunResult> => {
+        await journal.finish(ROLLBACK_DISPATCH, { status: "uncertain", detail, retryable: true, outcome: priorDispatch });
+        return uncertainRestored(detail);
+      };
+      let listed: Response;
+      try {
+        listed = await codeGithub(
+          `/repos/${repo}/actions/runs?head_sha=${encodeURIComponent(rollbackSha)}&per_page=5`,
+        );
+      } catch (error) {
+        return failClosed(
+          `the site's build could not be confirmed (${rollbackFailureMessage(error)}), so it was not started again`,
+        );
+      }
+      if (!listed.ok) {
+        return failClosed(`the site's build could not be confirmed (${listed.status}), so it was not started again`);
+      }
+      let runs: Run[] = [];
+      try {
+        runs = ((await listed.json()) as { workflow_runs?: Run[] }).workflow_runs ?? [];
+      } catch (error) {
+        return failClosed(
+          `the site's build could not be confirmed (${rollbackFailureMessage(error)}), so it was not started again`,
+        );
+      }
+      const matches = runs.filter((candidate) => provesSameRun(candidate, rollbackSha));
+      if (matches.length !== 1) {
+        return failClosed(
+          matches.length === 0
+            ? "the site's build could not be confirmed: GitHub listed no run for this commit, so it was not started again"
+            : "the site's build could not be confirmed: more than one run matches this commit, so it was not started again",
+        );
+      }
+      const found = matches[0]!;
+      runId = String(found.id);
+      runUrl = found.html_url;
+      await journal.finish(ROLLBACK_DISPATCH, {
+        status: "succeeded",
+        outcome: { runId, runUrl, reconciled: true },
+      });
+    } else {
+      const attemptedAt = Date.now();
+      await journal.begin(ROLLBACK_DISPATCH, { attemptedAt });
+      try {
+        const dispatched = await codeGithub(`/repos/${repo}/actions/workflows/build.yml/dispatches`, {
+          method: "POST",
+          body: { ref: "main", inputs: { reason: `rollback to ${target.createdAt}`, branch: rollbackSha } },
+        });
+        if (dispatched.ok) {
+          await journal.finish(ROLLBACK_DISPATCH, {
+            status: "succeeded",
+            outcome: { runId: null, runUrl: null, attemptedAt },
+          });
+        } else if (dispatched.status >= 500) {
+          const error = `The site's build could not be started (${dispatched.status}).`;
+          await journal.finish(ROLLBACK_DISPATCH, {
+            status: "failed",
+            detail: error,
+            retryable: true,
+            outcome: { httpStatus: dispatched.status, attemptedAt, mayHaveRun: true },
+          });
+          return uncertainRestored(error);
+        } else {
+          const error = `The site's build could not be started (${dispatched.status}).`;
+          await journal.finish(ROLLBACK_DISPATCH, {
+            status: "failed",
+            detail: error,
+            retryable: false,
+            outcome: { httpStatus: dispatched.status, mayHaveRun: false },
+          });
+          return failRestored(`the build was refused: ${error}`);
+        }
+      } catch (error) {
+        const detail = rollbackFailureMessage(error);
+        await journal.finish(ROLLBACK_DISPATCH, {
+          status: "uncertain",
+          detail,
+          retryable: true,
+          outcome: { attemptedAt, mayHaveRun: true },
+        });
+        return uncertainRestored(`the site's build could not be started (${detail})`);
+      }
+    }
+  }
+
+  /* 5. Record the rollback release row once, linked later by the operation and watched to live. */
+  const releaseStep = await journal.read(ROLLBACK_RELEASE);
+  const releaseOutcome = releaseStep?.outcome ?? {};
+  const storedReleaseId = outcomeString(releaseOutcome, "releaseId");
+  const storedCreatedAt = outcomeString(releaseOutcome, "createdAt");
+  if (storedReleaseId) {
+    const existing = await readRelease(database, storedReleaseId);
+    if (existing) {
+      if (releaseStep?.status !== "succeeded") {
+        await journal.finish(ROLLBACK_RELEASE, {
+          status: "succeeded",
+          outcome: { releaseId: existing.id, runId: existing.runId, runUrl: existing.runUrl },
+        });
+      }
+      return { status: "dispatched", release: existing, error: null };
+    }
+  }
+  const releaseId = storedReleaseId ?? crypto.randomUUID();
+  const createdAt = storedCreatedAt ?? nowIso();
+  if (!storedReleaseId) {
+    await journal.begin(ROLLBACK_RELEASE, { releaseId, createdAt });
+  }
+  const release: SiteRelease = {
+    id: releaseId,
+    siteId: site.id,
+    proposalId: null,
+    repo: releaseRepo,
+    branch: releaseBranch,
+    sha: rollbackSha,
+    runId,
+    runUrl,
+    state: "dispatched",
+    detail: null,
+    requestedBy: author,
+    createdAt,
+    finishedAt: null,
+    kind: "rollback",
+    restores: target.id,
+    reviewId: null,
+  };
+  try {
+    await insertRollbackRelease(database, release);
+  } catch (error) {
+    const existing = await readRelease(database, releaseId);
+    if (!existing) throw error;
+    await journal.finish(ROLLBACK_RELEASE, {
+      status: "succeeded",
+      outcome: { releaseId: existing.id, runId: existing.runId, runUrl: existing.runUrl },
+    });
+    return { status: "dispatched", release: existing, error: null };
+  }
+  await journal.finish(ROLLBACK_RELEASE, {
+    status: "succeeded",
+    outcome: { releaseId: release.id, runId: release.runId, runUrl: release.runUrl },
+  });
+  return { status: "dispatched", release, error: null };
+}
+
+/**
+ * Put the site back to a previously verified release, as its own publish operation.
  *
- * A hosted EmDash site is built by the platform's protected workflow, never by a workflow in the
- * site repository. Its rollback verifies the platform preconditions and the restored commit's exact
- * tree before moving the site's `main`, then dispatches `{site, repo, sha, tree, approval}` with the
- * same signed approval primitive a hosted release uses; the row records the platform repository and
- * the platform run. A connected Wix site keeps using its own repository workflow.
- *
- * A rollback claims the site's single active publish operation while it prepares and dispatches, so
- * two presses cannot both write or dispatch; an active release or rollback row is refused too.
+ * Target selection and the history-preserving restore commit stay here; the operation row and the
+ * existing `SITE_JOBS` queue run it, and the release watcher settles success only after the build is
+ * verified live. A duplicate press while that operation is active is refused.
  */
 export async function rollbackRelease(
   database: D1Database,
@@ -286,14 +1022,17 @@ export async function rollbackRelease(
 ): Promise<RollbackResult> {
   const problem = rollbackTargetProblem(site, target);
   if (problem) return { release: null, error: problem };
-  const repo = site.code_repo!;
 
   const activeBefore = await activeReleaseForSite(database, site.id);
   if (activeBefore) return { release: null, error: activeReleaseRefusal(activeBefore) };
 
   let claimed: Awaited<ReturnType<typeof createPublishOperation>>;
   try {
-    claimed = await createPublishOperation(database, site, { requestedBy: author });
+    claimed = await createPublishOperation(database, site, {
+      kind: "rollback",
+      rollbackTargetId: target.id,
+      requestedBy: author,
+    });
   } catch (error) {
     return { release: null, error: `The rollback could not be recorded (${rollbackFailureMessage(error)}).` };
   }
@@ -301,190 +1040,32 @@ export async function rollbackRelease(
     return { release: null, error: claimed.error ?? "A publish is already running for this site. Wait for it to finish before rolling back." };
   }
   const operationId = claimed.operation.id;
-  await database
-    .prepare("UPDATE publish_operations SET status = 'running', started_at = COALESCE(started_at, ?2) WHERE id = ?1 AND status = 'queued'")
-    .bind(operationId, nowIso())
-    .run();
-
-  const fail = async (error: string): Promise<RollbackResult> => {
+  let queued: "queued" | "done";
+  try {
+    queued = await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId }, { database });
+  } catch (error) {
+    const said = rollbackFailureMessage(error);
     await database
-      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1 AND status IN ('queued', 'running')")
-      .bind(operationId, error.slice(0, 400), nowIso())
+      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1 AND status = 'queued'")
+      .bind(operationId, `The rollback could not be queued (${said.slice(0, 200)}).`, nowIso())
       .run();
-    return { release: null, error };
-  };
-  const complete = async (releaseId: string): Promise<void> => {
-    await database
-      .prepare(
-        "UPDATE publish_operations SET status = 'succeeded', error = NULL, finished_at = ?3, release_id = ?2 WHERE id = ?1 AND status IN ('queued', 'running')",
-      )
-      .bind(operationId, releaseId, nowIso())
-      .run();
-  };
-
-  /* A concurrent press may have inserted its release row after the first check; the claim above is
-     serialized by the one-active-operation index, and this re-read closes the dispatch window. */
-  const activeAfter = await activeReleaseForSite(database, site.id);
-  if (activeAfter) return fail(activeReleaseRefusal(activeAfter));
-
-  if (isHostedSite(site)) {
-    const platform = (await setting("GITHUB_PLATFORM_REPO")) ?? "";
-    if (!repositoryName(platform)) {
-      return fail("The platform repository that runs the front build (GITHUB_PLATFORM_REPO) is not configured, so no rollback can be started.");
-    }
-    try {
-      await requireSetting("GITHUB_CODE_TOKEN");
-    } catch {
-      return fail("The GitHub credential (GITHUB_CODE_TOKEN) is not configured, so no rollback can be started.");
-    }
-    /* Prove the approval key can sign before anything is written to the repository. */
-    try {
-      await frontApproval(frontChange({ site: site.id, repo, sha: "0".repeat(40), tree: "0".repeat(40) }));
-    } catch (error) {
-      return fail(error instanceof FrontApprovalRefusal ? error.message : "The approval for this rollback could not be minted.");
-    }
-
-    try {
-      const targetCommit = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${target.sha}`);
-      if (!targetCommit.ok || !targetCommit.value.tree?.sha) {
-        return fail(
-          `The commit that release built is no longer in the repository (${targetCommit.ok ? "no tree" : targetCommit.status}).`,
-        );
-      }
-      const targetTree = targetCommit.value.tree.sha;
-      const head = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
-      if (!head.ok || !head.value.object?.sha) {
-        return fail(`The site's current code could not be read (${head.ok ? "no head" : head.status}).`);
-      }
-
-      const committed = await jsonAt<{ sha: string; tree?: { sha?: string } }>(`/repos/${repo}/git/commits`, {
-        method: "POST",
-        body: {
-          message: `Roll back to the release from ${target.createdAt}\n\nRestores the tree that release deployed. Pressed by the owner; nothing is live until the build publishes it.`,
-          tree: targetTree,
-          parents: [head.value.object.sha],
-        },
-      });
-      if (!committed.ok || !committed.value.sha) {
-        return fail(`The rollback commit could not be written (${committed.ok ? "no commit" : committed.status}).`);
-      }
-      const rollbackSha = committed.value.sha;
-      const mismatch =
-        "The rollback commit does not have the exact tree of the release being restored, so the site's code was not moved and nothing was dispatched.";
-      if (committed.value.tree?.sha && committed.value.tree.sha !== targetTree) return fail(mismatch);
-      const verified = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${rollbackSha}`);
-      if (!verified.ok || !verified.value.tree?.sha) {
-        return fail(`The rollback commit could not be verified (${verified.ok ? "no tree" : verified.status}).`);
-      }
-      if (verified.value.tree.sha !== targetTree) return fail(mismatch);
-
-      /* The approval names the exact commit now on `main` and the exact restored tree; refuse to
-         move `main` when that approval cannot be minted for this change. */
-      let change: FrontChange;
-      try {
-        change = frontChange({ site: site.id, repo, sha: rollbackSha, tree: targetTree });
-        await frontApproval(change);
-      } catch (error) {
-        return fail(error instanceof FrontApprovalRefusal ? error.message : "The approval for this rollback could not be minted.");
-      }
-
-      /* Fast-forward is the correct merge here: the commit's parent is the current head, so nothing
-         is rewritten and no history is lost. */
-      const moved = await codeGithub(`/repos/${repo}/git/refs/heads/${encodeURIComponent("main")}`, {
-        method: "PATCH",
-        body: { sha: rollbackSha, force: false },
-      });
-      if (!moved.ok) return fail(`The site's code could not be moved back (${moved.status}).`);
-
-      const dispatched = await dispatchFrontRelease(change);
-      if (!dispatched.dispatched) {
-        return fail(
-          dispatched.status === "uncertain"
-            ? `The site's code was restored, but the rollback build could not be confirmed: ${dispatched.error}`
-            : `The site's code was restored, but the rollback build was refused: ${dispatched.error}`,
-        );
-      }
-
-      const release: SiteRelease = {
-        id: crypto.randomUUID(),
-        siteId: site.id,
-        proposalId: null,
-        repo: dispatched.platformRepo,
-        branch: dispatched.ref,
-        sha: rollbackSha,
-        runId: dispatched.runId,
-        runUrl: dispatched.runUrl,
-        state: "dispatched",
-        detail: null,
-        requestedBy: author,
-        createdAt: nowIso(),
-        finishedAt: null,
-        kind: "rollback",
-        restores: target.id,
-        reviewId: null,
-      };
-      await insertRollbackRelease(database, release);
-      await complete(release.id);
-      return { release, error: null };
-    } catch (error) {
-      return fail(`The rollback could not be completed (${rollbackFailureMessage(error)}).`);
-    }
+    return { release: null, error: `The rollback could not be queued (${said}).` };
   }
-
-  const targetCommit = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${target.sha}`);
-  if (!targetCommit.ok || !targetCommit.value.tree?.sha) {
-    return fail(`The commit that release built is no longer in the repository (${targetCommit.ok ? "no tree" : targetCommit.status}).`);
+  if (queued === "queued") {
+    return { release: null, error: null, operationId };
   }
-  const head = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
-  if (!head.ok || !head.value.object?.sha) return fail(`The site's current code could not be read (${head.ok ? "no head" : head.status}).`);
-
-  const committed = await jsonAt<{ sha: string }>(`/repos/${repo}/git/commits`, {
-    method: "POST",
-    body: {
-      message: `Roll back to the release from ${target.createdAt}\n\nRestores the tree that release deployed. Pressed by the owner; nothing is live until the build publishes it.`,
-      tree: targetCommit.value.tree.sha,
-      parents: [head.value.object.sha],
-    },
-  });
-  if (!committed.ok) return fail(`The rollback commit could not be written (${committed.status}).`);
-
-  /* Fast-forward is the correct merge here: the commit's parent is the current head, so nothing is
-     rewritten and no history is lost. */
-  const moved = await codeGithub(`/repos/${repo}/git/refs/heads/${encodeURIComponent("main")}`, {
-    method: "PATCH",
-    body: { sha: committed.value.sha, force: false },
-  });
-  if (!moved.ok) return fail(`The site's code could not be moved back (${moved.status}).`);
-
-  const workflow = await codeGithub(`/repos/${repo}/actions/workflows/build.yml`);
-  if (!workflow.ok) {
-    return fail("This site's repository has no release workflow (.github/workflows/build.yml), so the rollback cannot be published.");
+  const operation = await readPublishOperation(database, operationId);
+  if (!operation) return { release: null, error: "The rollback could not be read after it ran.", operationId };
+  if (operation.status === "failed") {
+    return { release: null, error: operation.error ?? "The rollback failed.", operationId };
   }
-  const dispatched = await codeGithub(`/repos/${repo}/actions/workflows/build.yml/dispatches`, {
-    method: "POST",
-    body: { ref: "main", inputs: { reason: `rollback to ${target.createdAt}`, branch: committed.value.sha } },
-  });
-  if (!dispatched.ok) return fail(`The site's build could not be started (${dispatched.status}).`);
-
-  const release: SiteRelease = {
-    id: crypto.randomUUID(),
-    siteId: site.id,
-    proposalId: null,
-    repo,
-    branch: "main",
-    sha: committed.value.sha,
-    runId: null,
-    runUrl: null,
-    state: "dispatched",
-    detail: null,
-    requestedBy: author,
-    createdAt: nowIso(),
-    finishedAt: null,
-    kind: "rollback",
-    restores: target.id,
-    reviewId: null,
+  if (operation.releaseId) {
+    const release = await readRelease(database, operation.releaseId);
+    return { release, error: release ? null : "The rollback release could not be read.", operationId };
+  }
+  return {
+    release: null,
+    error: operation.error ?? "The rollback is still being confirmed and the site stays busy until it is.",
+    operationId,
   };
-  await insertRollbackRelease(database, release);
-  await complete(release.id);
-  return { release, error: null };
 }

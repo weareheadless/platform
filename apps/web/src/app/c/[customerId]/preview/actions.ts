@@ -518,17 +518,14 @@ export async function rollbackReleaseAction(customerId: string, siteId: string, 
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
   }
 
-  const { release, error } = await rollbackRelease(database, site, target, session.sub);
+  const { release, error, operationId } = await rollbackRelease(database, site, target, session.sub);
   if (error) {
     await note(site.id, `Rollback refused: ${error}`);
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(error)}`);
   }
-  if (release) {
+  if (release || operationId) {
     const build = hostedRepo(site) ? "the platform's protected build is putting" : "your site's own build is putting";
     await note(site.id, `Rolling back: ${build} the release from ${target.createdAt.slice(11, 16)} UTC back. I will say when it is live.`);
-    await enqueueSiteJob({ kind: "release-watch", siteId: site.id, releaseId: release.id, proposalId: "" }).catch((error) => {
-      console.error("[preview] rollback watch", error);
-    });
   }
   revalidatePath(editorPath(customerId, siteId));
 }
