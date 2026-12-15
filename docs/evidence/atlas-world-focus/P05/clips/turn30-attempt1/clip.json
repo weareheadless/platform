@@ -1,0 +1,160 @@
+{
+  "name": "turn30",
+  "capture": "desktop-day",
+  "diagnosticOnly": true,
+  "description": "slow close-range turn >= 30 deg (Ctrl+left mouse drag rotate on map; MapLibre rotate requires Ctrl+button0 or button2)",
+  "frameCount": 36,
+  "frames": [
+    {
+      "file": "clips/turn30/frame-000.jpg",
+      "timestamp": 1797306916.542858
+    },
+    {
+      "file": "clips/turn30/frame-001.jpg",
+      "timestamp": 1797306916.646941
+    },
+    {
+      "file": "clips/turn30/frame-002.jpg",
+      "timestamp": 1797306918.192331
+    },
+    {
+      "file": "clips/turn30/frame-003.jpg",
+      "timestamp": 1797306918.250171
+    },
+    {
+      "file": "clips/turn30/frame-004.jpg",
+      "timestamp": 1797306920.066791
+    },
+    {
+      "file": "clips/turn30/frame-005.jpg",
+      "timestamp": 1797306921.955262
+    },
+    {
+      "file": "clips/turn30/frame-006.jpg",
+      "timestamp": 1797306923.774527
+    },
+    {
+      "file": "clips/turn30/frame-007.jpg",
+      "timestamp": 1797306925.640617
+    },
+    {
+      "file": "clips/turn30/frame-008.jpg",
+      "timestamp": 1797306927.658316
+    },
+    {
+      "file": "clips/turn30/frame-009.jpg",
+      "timestamp": 1797306929.509251
+    },
+    {
+      "file": "clips/turn30/frame-010.jpg",
+      "timestamp": 1797306931.378709
+    },
+    {
+      "file": "clips/turn30/frame-011.jpg",
+      "timestamp": 1797306933.384149
+    },
+    {
+      "file": "clips/turn30/frame-012.jpg",
+      "timestamp": 1797306935.013848
+    },
+    {
+      "file": "clips/turn30/frame-013.jpg",
+      "timestamp": 1797306936.874696
+    },
+    {
+      "file": "clips/turn30/frame-014.jpg",
+      "timestamp": 1797306938.641976
+    },
+    {
+      "file": "clips/turn30/frame-015.jpg",
+      "timestamp": 1797306940.358983
+    },
+    {
+      "file": "clips/turn30/frame-016.jpg",
+      "timestamp": 1797306942.045288
+    },
+    {
+      "file": "clips/turn30/frame-017.jpg",
+      "timestamp": 1797306943.857352
+    },
+    {
+      "file": "clips/turn30/frame-018.jpg",
+      "timestamp": 1797306945.618232
+    },
+    {
+      "file": "clips/turn30/frame-019.jpg",
+      "timestamp": 1797306947.294129
+    },
+    {
+      "file": "clips/turn30/frame-020.jpg",
+      "timestamp": 1797306948.942829
+    },
+    {
+      "file": "clips/turn30/frame-021.jpg",
+      "timestamp": 1797306950.679424
+    },
+    {
+      "file": "clips/turn30/frame-022.jpg",
+      "timestamp": 1797306952.336209
+    },
+    {
+      "file": "clips/turn30/frame-023.jpg",
+      "timestamp": 1797306954.021292
+    },
+    {
+      "file": "clips/turn30/frame-024.jpg",
+      "timestamp": 1797306955.67107
+    },
+    {
+      "file": "clips/turn30/frame-025.jpg",
+      "timestamp": 1797306957.28616
+    },
+    {
+      "file": "clips/turn30/frame-026.jpg",
+      "timestamp": 1797306958.995144
+    },
+    {
+      "file": "clips/turn30/frame-027.jpg",
+      "timestamp": 1797306960.709255
+    },
+    {
+      "file": "clips/turn30/frame-028.jpg",
+      "timestamp": 1797306962.429828
+    },
+    {
+      "file": "clips/turn30/frame-029.jpg",
+      "timestamp": 1797306964.086277
+    },
+    {
+      "file": "clips/turn30/frame-030.jpg",
+      "timestamp": 1797306965.687101
+    },
+    {
+      "file": "clips/turn30/frame-031.jpg",
+      "timestamp": 1797306967.319052
+    },
+    {
+      "file": "clips/turn30/frame-032.jpg",
+      "timestamp": 1797306969.075277
+    },
+    {
+      "file": "clips/turn30/frame-033.jpg",
+      "timestamp": 1797306970.811154
+    },
+    {
+      "file": "clips/turn30/frame-034.jpg",
+      "timestamp": 1797306972.590666
+    },
+    {
+      "file": "clips/turn30/frame-035.jpg",
+      "timestamp": 1797306974.307152
+    }
+  ],
+  "result": {
+    "method": "ctrl-left-drag+right-drag-fallback",
+    "startBearing": 100.68000000000006,
+    "endBearing": 109.83398028179943,
+    "deltaDeg": 9.153980281799363,
+    "absDeltaDeg": 9.153980281799363
+  }
+}

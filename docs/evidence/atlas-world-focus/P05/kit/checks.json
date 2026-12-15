@@ -1,0 +1,464 @@
+{
+  "schema": "atlas-world-focus/P05/kit-checks/1",
+  "kitId": "atlas-world-kit-p05-frozen-1",
+  "kitDigest": "8eabfe39132f7b300c4512b3cb0097df58d73de17d0b838fd6da54649c2d3bf2",
+  "generatedUtc": "2026-12-15T03:30:16.482680+00:00",
+  "sheetChecks": {
+    "wall-detail": {
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "WEBP",
+      "mode": "RGBA",
+      "seamRatios": {
+        "x": 2.0585,
+        "y": 0.2942
+      },
+      "alphaCoverage": 0.8975,
+      "alphaMax": 140,
+      "rgbPureBlackOrWhiteShare": 1.0,
+      "achromatic": true,
+      "cutoutSilhouette": false,
+      "note": "Signed-surface detail overlay (black/white sign + alpha perturbation), not an albedo image and not a cutout; no alpha-cutout halo test applicable.",
+      "rawSource": {
+        "Lstar_p1_p50_p99": [
+          79.42,
+          87.17,
+          92.03
+        ],
+        "aStar_p1_p50_p99": [
+          -1.56,
+          -0.02,
+          1.43
+        ],
+        "bStar_p1_p50_p99": [
+          4.4,
+          6.75,
+          9.22
+        ],
+        "meanAstar": -0.04,
+        "meanBstar": 6.75,
+        "distinctLstarRoundedLevels": 47,
+        "sharePixelsAbsABBelow3": 0.0001,
+        "tanWallCheck": {
+          "target": "walls remain tan (warm stucco: |a*| small, b* positive)",
+          "meanAstar": -0.04,
+          "meanBstar": 6.75,
+          "status": "PASS warm tan stucco raw sheet (b* positive ~+6.8, a* ~0); runtime wall-detail overlay is achromatic signed perturbation"
+        }
+      }
+    },
+    "roof-detail": {
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "WEBP",
+      "mode": "RGBA",
+      "seamRatios": {
+        "x": 0.0569,
+        "y": 0.6243
+      },
+      "alphaCoverage": 0.9314,
+      "alphaMax": 144,
+      "rgbPureBlackOrWhiteShare": 1.0,
+      "achromatic": true,
+      "cutoutSilhouette": false,
+      "note": "Signed-surface detail overlay (black/white sign + alpha perturbation), not an albedo image and not a cutout; no alpha-cutout halo test applicable.",
+      "rawSource": {
+        "Lstar_p1_p50_p99": [
+          52.53,
+          67.03,
+          79.01
+        ],
+        "aStar_p1_p50_p99": [
+          -2.53,
+          -0.03,
+          2.19
+        ],
+        "bStar_p1_p50_p99": [
+          1.15,
+          4.04,
+          7.21
+        ],
+        "meanAstar": -0.1,
+        "meanBstar": 4.07,
+        "distinctLstarRoundedLevels": 61,
+        "sharePixelsAbsABBelow3": 0.2059,
+        "neutralRampCheck": {
+          "target": "roughly L* 68-96, >=22 levels, |a*|,|b*|<3 on neutral material samples",
+          "LstarIn68_96": false,
+          "levelsAtLeast22": true,
+          "absABBelow3AllPixels": false,
+          "status": "FAIL_INHERITED_EXISTING \u2014 raw roof-concrete carries a warm cast (mean b* ~+4, p1 L* ~52 below 68) and is offline-only; not relaxed, not modified in P05, not shipped. Recommend P06 recalibration or a newly approved neutral roof sheet; procedural placeholder in this kit passes the neutral check."
+        }
+      }
+    },
+    "canopy-detail": {
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "WEBP",
+      "mode": "RGB",
+      "seamRatios": {
+        "x": 0.2381,
+        "y": 0.2343
+      },
+      "alphaCoverage": null,
+      "cutoutSilhouette": false,
+      "note": "Opaque RGB sheet; no alpha cutout; seam ratios measure the repeat seam (1.0 = statistically indistinguishable).",
+      "meanRGB": [
+        105.18,
+        162.06,
+        29.77
+      ],
+      "licenceNote": "Separate canopy-mat archive uses ESA WorldCover 2021 v200 tree mask (CC BY 4.0)."
+    },
+    "ground-sand": {
+      "dimensions": [
+        512,
+        512
+      ],
+      "format": "WEBP",
+      "mode": "RGB",
+      "seamRatios": {
+        "x": 0.5174,
+        "y": 0.608
+      },
+      "alphaCoverage": null,
+      "cutoutSilhouette": false,
+      "note": "Opaque RGB sheet; no alpha cutout; seam ratios measure the repeat seam (1.0 = statistically indistinguishable)."
+    }
+  },
+  "constraintChecks": {
+    "neutralRoofPlaceholder": {
+      "target": "roughly L* 68-96, >=22 levels, |a*|,|b*|<3 on neutral material samples",
+      "label": "PROCEDURAL PLACEHOLDER SWATCH (not an AI sheet, not a runtime asset)",
+      "Lstar_min_p50_max": [
+        68.12,
+        82.76,
+        95.84
+      ],
+      "distinctLstarRoundedLevels": 29,
+      "maxAbsAstar": 0.0,
+      "maxAbsBstar": 0.0,
+      "LstarIn68_96": true,
+      "levelsAtLeast22": true,
+      "absABBelow3": true,
+      "status": "PASS procedural neutral placeholder swatch (explicit placeholder; existing raw roof-concrete strict neutral check still FAIL_INHERITED_EXISTING above)"
+    },
+    "runtimeRampSamples": {
+      "ROOF_HEX": {
+        "source": "front/src/designs/atlas/lib/map-client.ts",
+        "samples": [
+          {
+            "hex": "#fbfaf4",
+            "Lstar": 98.2,
+            "aStar": -0.71,
+            "bStar": 2.99
+          },
+          {
+            "hex": "#f2ece0",
+            "Lstar": 93.56,
+            "aStar": -0.02,
+            "bStar": 6.53
+          },
+          {
+            "hex": "#e2dbc9",
+            "Lstar": 87.51,
+            "aStar": -0.65,
+            "bStar": 9.7
+          },
+          {
+            "hex": "#cfc8b6",
+            "Lstar": 80.71,
+            "aStar": -0.64,
+            "bStar": 9.87
+          },
+          {
+            "hex": "#bcb5a3",
+            "Lstar": 73.79,
+            "aStar": -0.63,
+            "bStar": 10.06
+          },
+          {
+            "hex": "#a9a291",
+            "Lstar": 66.76,
+            "aStar": -0.44,
+            "bStar": 9.75
+          }
+        ],
+        "LstarRange": [
+          66.76,
+          98.2
+        ],
+        "LstarIn68_96": false,
+        "maxAbsAstar": 0.71,
+        "maxAbsBstar": 10.06,
+        "strictAbsABBelow3": false,
+        "role": "roof",
+        "status": "FAIL_INHERITED_EXISTING \u2014 existing runtime roof ramp is warm-neutral (L* 68-96 but |b*| > 3 on several stops); recorded honestly, not modified in P05"
+      },
+      "ROOF_FLAT_HEX": {
+        "source": "front/src/designs/atlas/lib/map-client.ts",
+        "samples": [
+          {
+            "hex": "#f3f1ea",
+            "Lstar": 95.12,
+            "aStar": -0.55,
+            "bStar": 3.61
+          },
+          {
+            "hex": "#e4ded2",
+            "Lstar": 88.63,
+            "aStar": -0.02,
+            "bStar": 6.6
+          },
+          {
+            "hex": "#d2ccbc",
+            "Lstar": 82.12,
+            "aStar": -0.67,
+            "bStar": 8.71
+          },
+          {
+            "hex": "#bfb9a8",
+            "Lstar": 75.2,
+            "aStar": -0.83,
+            "bStar": 9.38
+          },
+          {
+            "hex": "#aca596",
+            "Lstar": 67.93,
+            "aStar": -0.11,
+            "bStar": 8.68
+          },
+          {
+            "hex": "#999383",
+            "Lstar": 61.03,
+            "aStar": -0.64,
+            "bStar": 9.26
+          }
+        ],
+        "LstarRange": [
+          61.03,
+          95.12
+        ],
+        "LstarIn68_96": false,
+        "maxAbsAstar": 0.83,
+        "maxAbsBstar": 9.38,
+        "strictAbsABBelow3": false,
+        "role": "roof",
+        "status": "FAIL_INHERITED_EXISTING \u2014 existing runtime roof ramp is warm-neutral (L* 68-96 but |b*| > 3 on several stops); recorded honestly, not modified in P05"
+      },
+      "RIM_HEX": {
+        "source": "front/src/designs/atlas/lib/map-client.ts",
+        "samples": [
+          {
+            "hex": "#ffffff",
+            "Lstar": 100.0,
+            "aStar": -0.0,
+            "bStar": 0.0
+          },
+          {
+            "hex": "#fbf6ea",
+            "Lstar": 96.97,
+            "aStar": -0.37,
+            "bStar": 6.36
+          },
+          {
+            "hex": "#ece5d3",
+            "Lstar": 91.04,
+            "aStar": -0.65,
+            "bStar": 9.62
+          },
+          {
+            "hex": "#d9d2c0",
+            "Lstar": 84.3,
+            "aStar": -0.64,
+            "bStar": 9.78
+          },
+          {
+            "hex": "#c6bfad",
+            "Lstar": 77.45,
+            "aStar": -0.63,
+            "bStar": 9.96
+          },
+          {
+            "hex": "#b3ac9a",
+            "Lstar": 70.47,
+            "aStar": -0.62,
+            "bStar": 10.16
+          }
+        ],
+        "LstarRange": [
+          70.47,
+          100.0
+        ],
+        "LstarIn68_96": false,
+        "maxAbsAstar": 0.65,
+        "maxAbsBstar": 10.16,
+        "strictAbsABBelow3": false,
+        "role": "roof",
+        "status": "FAIL_INHERITED_EXISTING \u2014 existing runtime roof ramp is warm-neutral (L* 68-96 but |b*| > 3 on several stops); recorded honestly, not modified in P05"
+      },
+      "WALL_HEX": {
+        "source": "front/src/designs/atlas/lib/map-client.ts",
+        "samples": [
+          {
+            "hex": "#f5eedd",
+            "Lstar": 94.22,
+            "aStar": -0.49,
+            "bStar": 9.06
+          },
+          {
+            "hex": "#ecd9b5",
+            "Lstar": 87.39,
+            "aStar": 1.0,
+            "bStar": 20.13
+          },
+          {
+            "hex": "#dcc094",
+            "Lstar": 79.07,
+            "aStar": 3.58,
+            "bStar": 25.87
+          },
+          {
+            "hex": "#bf7c4c",
+            "Lstar": 58.05,
+            "aStar": 21.24,
+            "bStar": 36.61
+          },
+          {
+            "hex": "#99552f",
+            "Lstar": 43.47,
+            "aStar": 24.81,
+            "bStar": 33.91
+          }
+        ],
+        "LstarRange": [
+          43.47,
+          94.22
+        ],
+        "LstarIn68_96": false,
+        "maxAbsAstar": 24.81,
+        "maxAbsBstar": 36.61,
+        "strictAbsABBelow3": false,
+        "role": "wall",
+        "status": "PASS warm tan wall ramp (b* positive, walls remain tan)"
+      }
+    },
+    "cutoutAlphaFringeCheck": {
+      "status": "BLOCKED \u2014 no alpha-cutout sheet exists yet (canopy-cutout missing, no working image model/quote)",
+      "existingOverlays": "wall-detail and roof-detail are signed black/white RGBA perturbation detail textures (not cutouts); RGB pure black/white share 1.0; alpha coverage recorded under sheetChecks; no fringe test applicable.",
+      "opaqueSheet": "canopy-foliage is opaque RGB (no alpha cutout); alpha-coverage/fringe check must run when an approved canopy-cutout atlas exists.",
+      "adjacentModuleBleed": "No atlas sub-island sheets exist yet; all four existing runtime sheets are full-bleed tiles with no UV island remap, so adjacent-module bleed is not applicable; proposed cuts/gutters are labelled in each entry.proposedCrops for future generated atlases."
+    },
+    "neutralRoofExistingRaw": {
+      "target": "roughly L* 68-96, >=22 levels, |a*|,|b*|<3 on neutral material samples",
+      "LstarIn68_96": false,
+      "levelsAtLeast22": true,
+      "absABBelow3AllPixels": false,
+      "status": "FAIL_INHERITED_EXISTING \u2014 raw roof-concrete carries a warm cast (mean b* ~+4, p1 L* ~52 below 68) and is offline-only; not relaxed, not modified in P05, not shipped. Recommend P06 recalibration or a newly approved neutral roof sheet; procedural placeholder in this kit passes the neutral check."
+    },
+    "neutralRoofExistingRuntimeOverlay": {
+      "achromatic": true,
+      "rgbPureBlackOrWhiteShare": 1.0,
+      "note": "Runtime roof-detail is a signed black/white alpha perturbation overlay, not an albedo atlas."
+    },
+    "tanWalls": {
+      "target": "walls remain tan (warm stucco: |a*| small, b* positive)",
+      "meanAstar": -0.04,
+      "meanBstar": 6.75,
+      "status": "PASS warm tan stucco raw sheet (b* positive ~+6.8, a* ~0); runtime wall-detail overlay is achromatic signed perturbation"
+    },
+    "colouredRoofs": {
+      "status": "NO NEW COLOURED/TERRACOTTA ROOFS ADDED",
+      "note": "The existing shipped roof archive has a measured 0.4% terracotta tail (`roof==255`, docs/ROOF_PALETTE.md), existing before P05 and not introduced or expanded here; any new coloured/terracotta roofs need separate owner approval. Procedural placeholder roof is neutral only."
+    },
+    "noPoolsAmenitiesListingClaims": {
+      "status": "MANUAL REVIEW PASS for existing four raw sheets and procedural placeholders",
+      "note": "Existing raw sheets are plaster, concrete, foliage and sand surfaces (prompts/build records in docs/evidence/ai-map/materials/generation.json) with no pools, amenities, signage, people or listing features; placeholders are code/design swatches, not assets. Automated semantic detection is not claimed; contact sheet is the review artifact."
+    },
+    "noRawShip": "Raw 1024 PNGs remain offline/evidence only; only existing runtime WebPs are referenced by the app; missing sheets are not wired.",
+    "noRuntimeInference": true,
+    "normalHandednessFixture": {
+      "fixture": "block/fixtures.sloped-patch.json",
+      "digest": "500bec6f3cc176233b7344c134905df3a42f7b8fb931fa18528e5f1972399ea5",
+      "check": "validated by scripts/test-atlas-world.mjs: geometric normal equals stored normal, +U up, cross(tangentU,tangentV) along normal, rotating-light dot sign flips across the slope"
+    },
+    "worldMetreUvContinuity": {
+      "fixture": "block/mesh-sample.json",
+      "digest": "903f50ae11b3bd78709337996721500e45b81348b5de71c405ff2cdc6c71bd75",
+      "check": "validated by scripts/test-atlas-world.mjs: wall U cumulative edge metres, V metres above base, cap UV along dominant building axis in world metres"
+    },
+    "litRoofClusters": {
+      "source": "docs/evidence/atlas-world-focus/P00/control/app-01-close-day.jpg with P00 building mask control/masks/01-close-day-buildings.png",
+      "description": "LIT-RENDERED pixel clusters measured under the building mask (roofs + walls, includes lighting/grade); reported SEPARATELY from albedo/material-sheet checks and not used to relax them.",
+      "pixelCount": 346331,
+      "clusters": [
+        {
+          "cluster": 1,
+          "pixelShare": 0.25,
+          "LstarMean": 30.87,
+          "aStarMean": 2.32,
+          "bStarMean": 15.1
+        },
+        {
+          "cluster": 2,
+          "pixelShare": 0.25,
+          "LstarMean": 47.83,
+          "aStarMean": 6.57,
+          "bStarMean": 21.41
+        },
+        {
+          "cluster": 3,
+          "pixelShare": 0.25,
+          "LstarMean": 64.22,
+          "aStarMean": 2.9,
+          "bStarMean": 19.25
+        },
+        {
+          "cluster": 4,
+          "pixelShare": 0.25,
+          "LstarMean": 74.37,
+          "aStarMean": 2.26,
+          "bStarMean": 16.11
+        }
+      ]
+    }
+  },
+  "memoryLedger": {
+    "countingRule": "decodedBytes = width*height*4 * 4/3 (conservative RGBA8 full mip estimate); actual upload format must be counted at implementation; missing transfer bytes unknown (not generated).",
+    "existingRuntime": {
+      "transferBytes": 251936,
+      "decodedBytes": 5592404,
+      "sheetCount": 4
+    },
+    "missingProposed": {
+      "transferBytes": null,
+      "transferStatus": "UNVERIFIED \u2014 not generated",
+      "decodedEstimateDesktopBytes": 23767721,
+      "decodedEstimatePhoneBytes": 6990505,
+      "sheetCount": 5
+    },
+    "combinedWithExisting": {
+      "decodedEstimateDesktopBytes": 29360125,
+      "decodedEstimatePhoneBytes": 12582909,
+      "note": "All five missing sheets loaded at once with the existing kit would exceed the proposed first-visible-upgrade ceiling (<=512 KiB phone / <=1 MiB desktop) and approach/exceed the resident ceilings (<=24 MiB phone / <=48 MiB desktop above control) before geometry/canopy-mat/control. P06/P07 must tier by distance/LOD, use mobile-sized textures, pack channels and measure actual upload. Not measured in P05; placeholders add 0 runtime bytes because they are code/evidence only."
+    },
+    "budgets": {
+      "firstVisibleUpgradeBytes": {
+        "phone": 524288,
+        "desktop": 1048576
+      },
+      "residentAboveControlBytes": {
+        "phone": 25165824,
+        "desktop": 50331648
+      },
+      "extraDrawCallsPerVisiblePassGroup": 8,
+      "source": "docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md \u00a715.1 / docs/ATLAS_CINEMATIC_WORLD_BUILD.md \u00a713.3"
+    }
+  }
+}

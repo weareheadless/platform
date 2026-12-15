@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-12-15T03:26:00Z",
+  "routes": [
+    {
+      "route": "/explore",
+      "currentSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+      "p03BaselineSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+      "identical": true,
+      "bytes": 128792
+    },
+    {
+      "route": "/explore?city=tulum",
+      "currentSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+      "p03BaselineSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+      "identical": true,
+      "bytes": 681357
+    },
+    {
+      "route": "/explore?city=tulum&hood=aldea%20zama",
+      "currentSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+      "p03BaselineSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+      "identical": true,
+      "bytes": 291544
+    },
+    {
+      "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+      "currentSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+      "p03BaselineSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+      "identical": true,
+      "bytes": 295197
+    }
+  ],
+  "note": "P05 sea-layer client shader change does not alter default SSR HTML; compare against P03 before-*.html baseline."
+}

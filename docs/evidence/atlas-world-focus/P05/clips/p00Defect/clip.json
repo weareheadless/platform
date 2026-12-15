@@ -1,0 +1,61 @@
+{
+  "name": "p00Defect",
+  "capture": "desktop-day",
+  "diagnosticOnly": true,
+  "description": "P00 z17 pitch 85 bearing 100.68 black-horizon defect pose (screencast hold + still)",
+  "frameCount": 8,
+  "frames": [
+    {
+      "file": "clips/p00Defect/frame-000.jpg",
+      "timestamp": 1797307036.72732
+    },
+    {
+      "file": "clips/p00Defect/frame-001.jpg",
+      "timestamp": 1797307038.537882
+    },
+    {
+      "file": "clips/p00Defect/frame-002.jpg",
+      "timestamp": 1797307040.401417
+    },
+    {
+      "file": "clips/p00Defect/frame-003.jpg",
+      "timestamp": 1797307049.963011
+    },
+    {
+      "file": "clips/p00Defect/frame-004.jpg",
+      "timestamp": 1797307052.136813
+    },
+    {
+      "file": "clips/p00Defect/frame-005.jpg",
+      "timestamp": 1797307054.162889
+    },
+    {
+      "file": "clips/p00Defect/frame-006.jpg",
+      "timestamp": 1797307056.148437
+    },
+    {
+      "file": "clips/p00Defect/frame-007.jpg",
+      "timestamp": 1797307057.902313
+    }
+  ],
+  "result": {
+    "poseRequested": {
+      "center": [
+        -87.4619,
+        20.1986
+      ],
+      "zoom": 17,
+      "pitch": 85,
+      "bearing": 100.68
+    },
+    "actual": {
+      "center": [
+        -87.4619,
+        20.1986
+      ],
+      "zoom": 17,
+      "pitch": 85,
+      "bearing": 100.68000000000006
+    }
+  }
+}

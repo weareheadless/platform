@@ -1,0 +1,704 @@
+{
+  "name": "lowZoomShake",
+  "capture": "desktop-day",
+  "diagnosticOnly": true,
+  "description": "low-zoom z12.4->z15.8 shake interval: fixed world point projection vs camera vs tile swaps",
+  "frameCount": 10,
+  "frames": [
+    {
+      "file": "clips/lowZoomShake/frame-000.jpg",
+      "timestamp": 1797307059.625319
+    },
+    {
+      "file": "clips/lowZoomShake/frame-001.jpg",
+      "timestamp": 1797307067.905503
+    },
+    {
+      "file": "clips/lowZoomShake/frame-002.jpg",
+      "timestamp": 1797307068.680048
+    },
+    {
+      "file": "clips/lowZoomShake/frame-003.jpg",
+      "timestamp": 1797307069.336417
+    },
+    {
+      "file": "clips/lowZoomShake/frame-004.jpg",
+      "timestamp": 1797307075.8808
+    },
+    {
+      "file": "clips/lowZoomShake/frame-005.jpg",
+      "timestamp": 1797307076.805603
+    },
+    {
+      "file": "clips/lowZoomShake/frame-006.jpg",
+      "timestamp": 1797307077.741165
+    },
+    {
+      "file": "clips/lowZoomShake/frame-007.jpg",
+      "timestamp": 1797307079.078054
+    },
+    {
+      "file": "clips/lowZoomShake/frame-008.jpg",
+      "timestamp": 1797307080.949585
+    },
+    {
+      "file": "clips/lowZoomShake/frame-009.jpg",
+      "timestamp": 1797307082.898806
+    }
+  ],
+  "result": {
+    "sampleCount": 12,
+    "tileEventCount": 71,
+    "tileSwaps": [
+      {
+        "t": 547579,
+        "kind": "listings",
+        "tile": "hopixdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547580,
+        "kind": "listings",
+        "tile": "hoj7ddd",
+        "state": "loaded"
+      },
+      {
+        "t": 547582,
+        "kind": "listings",
+        "tile": "hoj7edd",
+        "state": "loaded"
+      },
+      {
+        "t": 547582,
+        "kind": "listings",
+        "tile": "hoj7cdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547582,
+        "kind": "listings",
+        "tile": "hocvtdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547583,
+        "kind": "listings",
+        "tile": "hocvudd",
+        "state": "loaded"
+      },
+      {
+        "t": 547583,
+        "kind": "listings",
+        "tile": "hocvsdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547585,
+        "kind": "listings",
+        "tile": "hoj7bdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547585,
+        "kind": "listings",
+        "tile": "hocvrdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547586,
+        "kind": "pois",
+        "tile": "hopixdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547586,
+        "kind": "pois",
+        "tile": "hoj7ddd",
+        "state": "loaded"
+      },
+      {
+        "t": 547586,
+        "kind": "pois",
+        "tile": "hopiydd",
+        "state": "loaded"
+      },
+      {
+        "t": 547586,
+        "kind": "pois",
+        "tile": "hoj7edd",
+        "state": "loaded"
+      },
+      {
+        "t": 547587,
+        "kind": "pois",
+        "tile": "hopiwdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547588,
+        "kind": "pois",
+        "tile": "hoj7cdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547588,
+        "kind": "pois",
+        "tile": "hocvtdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547589,
+        "kind": "pois",
+        "tile": "hocvudd",
+        "state": "loaded"
+      },
+      {
+        "t": 547590,
+        "kind": "pois",
+        "tile": "hocvsdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547590,
+        "kind": "pois",
+        "tile": "hoj7bdd",
+        "state": "loaded"
+      },
+      {
+        "t": 547590,
+        "kind": "pois",
+        "tile": "hocvrdd",
+        "state": "loaded"
+      },
+      {
+        "t": 548902,
+        "kind": "listings",
+        "tile": "1yqe7nee",
+        "state": "loaded"
+      },
+      {
+        "t": 548903,
+        "kind": "listings",
+        "tile": "1yr3hvee",
+        "state": "loaded"
+      },
+      {
+        "t": 548905,
+        "kind": "listings",
+        "tile": "1yqe7mee",
+        "state": "loaded"
+      },
+      {
+        "t": 548906,
+        "kind": "listings",
+        "tile": "1yr3huee",
+        "state": "loaded"
+      },
+      {
+        "t": 548907,
+        "kind": "listings",
+        "tile": "1yqe7oee",
+        "state": "loaded"
+      },
+      {
+        "t": 548907,
+        "kind": "listings",
+        "tile": "1yqqupee",
+        "state": "loaded"
+      },
+      {
+        "t": 548907,
+        "kind": "listings",
+        "tile": "1yq1kjee",
+        "state": "loaded"
+      },
+      {
+        "t": 548907,
+        "kind": "listings",
+        "tile": "1yqe7lee",
+        "state": "loaded"
+      },
+      {
+        "t": 548907,
+        "kind": "listings",
+        "tile": "1yq1kiee",
+        "state": "loaded"
+      },
+      {
+        "t": 548908,
+        "kind": "listings",
+        "tile": "1yq1kkee",
+        "state": "loaded"
+      },
+      {
+        "t": 548908,
+        "kind": "listings",
+        "tile": "1yq1khee",
+        "state": "loaded"
+      },
+      {
+        "t": 548908,
+        "kind": "listings",
+        "tile": "1yqe7kee",
+        "state": "loaded"
+      },
+      {
+        "t": 548909,
+        "kind": "listings",
+        "tile": "1yq1kgee",
+        "state": "loaded"
+      },
+      {
+        "t": 548909,
+        "kind": "pois",
+        "tile": "1yqquree",
+        "state": "loaded"
+      },
+      {
+        "t": 548910,
+        "kind": "pois",
+        "tile": "1yqquqee",
+        "state": "loaded"
+      },
+      {
+        "t": 548910,
+        "kind": "pois",
+        "tile": "1yqe7nee",
+        "state": "loaded"
+      },
+      {
+        "t": 548910,
+        "kind": "pois",
+        "tile": "1yr3hvee",
+        "state": "loaded"
+      },
+      {
+        "t": 548910,
+        "kind": "pois",
+        "tile": "1yqe7mee",
+        "state": "loaded"
+      },
+      {
+        "t": 548910,
+        "kind": "pois",
+        "tile": "1yr3huee",
+        "state": "loaded"
+      },
+      {
+        "t": 548911,
+        "kind": "pois",
+        "tile": "1yqe7oee",
+        "state": "loaded"
+      },
+      {
+        "t": 548911,
+        "kind": "pois",
+        "tile": "1yqqupee",
+        "state": "loaded"
+      },
+      {
+        "t": 548911,
+        "kind": "pois",
+        "tile": "1yq1kjee",
+        "state": "loaded"
+      },
+      {
+        "t": 548911,
+        "kind": "pois",
+        "tile": "1yqe7lee",
+        "state": "loaded"
+      },
+      {
+        "t": 548913,
+        "kind": "pois",
+        "tile": "1yq1kiee",
+        "state": "loaded"
+      },
+      {
+        "t": 548913,
+        "kind": "pois",
+        "tile": "1yq1kkee",
+        "state": "loaded"
+      },
+      {
+        "t": 548913,
+        "kind": "pois",
+        "tile": "1yq1khee",
+        "state": "loaded"
+      },
+      {
+        "t": 548913,
+        "kind": "pois",
+        "tile": "1yqe7kee",
+        "state": "loaded"
+      },
+      {
+        "t": 548914,
+        "kind": "pois",
+        "tile": "1yq1kgee",
+        "state": "loaded"
+      },
+      {
+        "t": 550795,
+        "kind": "listings",
+        "tile": "7uysx2ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550797,
+        "kind": "listings",
+        "tile": "7uzi7aff",
+        "state": "loaded"
+      },
+      {
+        "t": 550798,
+        "kind": "listings",
+        "tile": "7uysx3ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550799,
+        "kind": "listings",
+        "tile": "7uysx1ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550801,
+        "kind": "listings",
+        "tile": "7uzi79ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550802,
+        "kind": "listings",
+        "tile": "7uy3muff",
+        "state": "loaded"
+      },
+      {
+        "t": 550802,
+        "kind": "listings",
+        "tile": "7uy3mvff",
+        "state": "loaded"
+      },
+      {
+        "t": 550803,
+        "kind": "listings",
+        "tile": "7uy3mtff",
+        "state": "loaded"
+      },
+      {
+        "t": 550804,
+        "kind": "listings",
+        "tile": "7uysx0ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550805,
+        "kind": "listings",
+        "tile": "7uy3msff",
+        "state": "loaded"
+      },
+      {
+        "t": 550805,
+        "kind": "listings",
+        "tile": "7uy3mrff",
+        "state": "loaded"
+      },
+      {
+        "t": 550806,
+        "kind": "pois",
+        "tile": "7uysx2ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550806,
+        "kind": "pois",
+        "tile": "7uzi7aff",
+        "state": "loaded"
+      },
+      {
+        "t": 550806,
+        "kind": "pois",
+        "tile": "7uysx3ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550806,
+        "kind": "pois",
+        "tile": "7uzi7bff",
+        "state": "loaded"
+      },
+      {
+        "t": 550806,
+        "kind": "pois",
+        "tile": "7uysx1ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550807,
+        "kind": "pois",
+        "tile": "7uzi79ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550807,
+        "kind": "pois",
+        "tile": "7uy3muff",
+        "state": "loaded"
+      },
+      {
+        "t": 550807,
+        "kind": "pois",
+        "tile": "7uy3mvff",
+        "state": "loaded"
+      },
+      {
+        "t": 550807,
+        "kind": "pois",
+        "tile": "7uy3mtff",
+        "state": "loaded"
+      },
+      {
+        "t": 550808,
+        "kind": "pois",
+        "tile": "7uysx0ff",
+        "state": "loaded"
+      },
+      {
+        "t": 550808,
+        "kind": "pois",
+        "tile": "7uy3msff",
+        "state": "loaded"
+      },
+      {
+        "t": 550808,
+        "kind": "pois",
+        "tile": "7uy3mrff",
+        "state": "loaded"
+      }
+    ],
+    "tileSwapsTruncated": false,
+    "fixedPointWorld": [
+      -87.4635,
+      20.211
+    ],
+    "startedAt": 545029,
+    "endedAt": 550811,
+    "samples": [
+      {
+        "kind": "raf",
+        "t": 545030,
+        "zoom": 12.4,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "move",
+        "t": 545031,
+        "zoom": 12.4004,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "raf",
+        "t": 545705,
+        "zoom": 12.4004,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "move",
+        "t": 545706,
+        "zoom": 12.9106,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "raf",
+        "t": 546599,
+        "zoom": 12.9106,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "move",
+        "t": 546600,
+        "zoom": 13.5859,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "raf",
+        "t": 547602,
+        "zoom": 13.5859,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "move",
+        "t": 547604,
+        "zoom": 14.3439,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "raf",
+        "t": 548927,
+        "zoom": 14.3439,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "move",
+        "t": 548928,
+        "zoom": 15.3447,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "raf",
+        "t": 550810,
+        "zoom": 15.3447,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      },
+      {
+        "kind": "move",
+        "t": 550813,
+        "zoom": 15.8,
+        "pitch": 50,
+        "bearing": 0,
+        "center": [
+          -87.4635,
+          20.211
+        ],
+        "fixedScreen": [
+          1138,
+          416.5
+        ]
+      }
+    ],
+    "maxFixedPointStepPx": 0,
+    "meanFixedPointStepPx": 0,
+    "maxZoomStep": 1.0008,
+    "start": {
+      "kind": "raf",
+      "t": 545030,
+      "zoom": 12.4,
+      "pitch": 50,
+      "bearing": 0,
+      "center": [
+        -87.4635,
+        20.211
+      ],
+      "fixedScreen": [
+        1138,
+        416.5
+      ]
+    },
+    "end": {
+      "kind": "move",
+      "t": 550813,
+      "zoom": 15.8,
+      "pitch": 50,
+      "bearing": 0,
+      "center": [
+        -87.4635,
+        20.211
+      ],
+      "fixedScreen": [
+        1138,
+        416.5
+      ]
+    },
+    "visualShakeStatus": "UNVERIFIED on SwiftShader stills; trace recorded for drift-vs-tile-swap analysis in P05b"
+  }
+}

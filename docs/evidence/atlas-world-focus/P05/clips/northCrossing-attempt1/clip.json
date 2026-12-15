@@ -1,0 +1,66 @@
+{
+  "name": "northCrossing",
+  "capture": "desktop-day",
+  "diagnosticOnly": true,
+  "description": "bearing crosses 000 (north) during slow enough ease; unwrapped continuity recorded",
+  "frameCount": 9,
+  "frames": [
+    {
+      "file": "clips/northCrossing/frame-000.jpg",
+      "timestamp": 1797307010.428824
+    },
+    {
+      "file": "clips/northCrossing/frame-001.jpg",
+      "timestamp": 1797307012.181928
+    },
+    {
+      "file": "clips/northCrossing/frame-002.jpg",
+      "timestamp": 1797307012.253444
+    },
+    {
+      "file": "clips/northCrossing/frame-003.jpg",
+      "timestamp": 1797307021.987751
+    },
+    {
+      "file": "clips/northCrossing/frame-004.jpg",
+      "timestamp": 1797307024.509817
+    },
+    {
+      "file": "clips/northCrossing/frame-005.jpg",
+      "timestamp": 1797307026.726784
+    },
+    {
+      "file": "clips/northCrossing/frame-006.jpg",
+      "timestamp": 1797307028.845527
+    },
+    {
+      "file": "clips/northCrossing/frame-007.jpg",
+      "timestamp": 1797307031.045367
+    },
+    {
+      "file": "clips/northCrossing/frame-008.jpg",
+      "timestamp": 1797307032.931896
+    }
+  ],
+  "result": {
+    "samples": [
+      {
+        "t": 498648,
+        "bearing": -11.998396820441373,
+        "center": [
+          -87.46189999999797,
+          20.198599999999516
+        ]
+      },
+      {
+        "t": 500869,
+        "bearing": 12,
+        "center": [
+          -87.46189999999797,
+          20.198599999999516
+        ]
+      }
+    ],
+    "end": 12
+  }
+}

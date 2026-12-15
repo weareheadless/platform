@@ -1,0 +1,187 @@
+{
+  "schema": "atlas-world-focus/P05/cost-ledger/1",
+  "generatedUtc": "2026-12-15T03:30:16.479713+00:00",
+  "currency": "USD",
+  "priorLedger": {
+    "source": "docs/evidence/ai-map/generation.json + docs/evidence/ai-map/materials/generation.json + docs/evidence/ai-map/COST_ESTIMATION.md",
+    "candidateStudies": {
+      "calls": 3,
+      "retries": 0,
+      "estimatedSpendLow": 0.12,
+      "estimatedSpendHigh": 0.45,
+      "approvedCap": 1.0
+    },
+    "materialRound": {
+      "calls": 4,
+      "retries": 0,
+      "estimatedSpendLow": 0.16,
+      "estimatedSpendHigh": 0.6,
+      "incrementalApprovedCap": 1.5
+    },
+    "cumulativeCallsUsed": 7,
+    "cumulativeCapCalls": 10,
+    "callsRemainingUnderOldAllowance": 3,
+    "actualSpendStatus": "UNVERIFIED \u2014 image tool did not return per-call usage.cost; estimates from published rates only"
+  },
+  "ownerApproval": {
+    "status": "RECORDED \u2014 fresh spend for the five missing sheets approved by owner (P04 decision.md and P05 dispatch, 2026-12-14)",
+    "conditions": "No paid call until a working image model and an exact quote are available; no retries/provider switch/install without approval; exact quote still missing."
+  },
+  "providerAvailability": {
+    "status": "BLOCKED",
+    "reason": "No working image model is available in this environment; no generation retried, installed or switched to another provider/model in P05.",
+    "verifiedWorkingModel": null
+  },
+  "p05Spend": {
+    "calls": 0,
+    "retries": 0,
+    "spendUsd": 0,
+    "note": "Zero paid calls in P05."
+  },
+  "missingSheetLines": [
+    {
+      "id": "sea-water-planes",
+      "family": "sea",
+      "plannedCalls": 1,
+      "retriesAllowed": 0,
+      "historicalUnitPriceLowUsd": 0.04,
+      "historicalUnitPriceHighUsd": 0.15,
+      "exactUnitPriceUsd": null,
+      "exactQuoteStatus": "UNVERIFIED",
+      "inputReferenceFeesUsd": null,
+      "inputReferenceFeesStatus": "UNVERIFIED",
+      "worstCaseLineUsd": null,
+      "estimateLineLowUsd": 0.04,
+      "estimateLineHighUsd": 0.15,
+      "status": "BLOCKED \u2014 not called/generated",
+      "prompt": "Seamless orthographic open-water height field, two scales of wind ripples, broken fine wavelets, grayscale, no sun path, shore, foam, text or perspective.",
+      "outputDimensions": [
+        1024,
+        1024
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "fallbackId": "procedural-sea-phaseA (sea-layer.mjs screen-space shader; P06 to replace with view-ray water plane)",
+      "placeholder": "procedural-sea-placeholder-code"
+    },
+    {
+      "id": "sky-cloud-density",
+      "family": "sky",
+      "plannedCalls": 1,
+      "retriesAllowed": 0,
+      "historicalUnitPriceLowUsd": 0.04,
+      "historicalUnitPriceHighUsd": 0.15,
+      "exactUnitPriceUsd": null,
+      "exactQuoteStatus": "UNVERIFIED",
+      "inputReferenceFeesUsd": null,
+      "inputReferenceFeesStatus": "UNVERIFIED",
+      "worstCaseLineUsd": null,
+      "estimateLineLowUsd": 0.04,
+      "estimateLineHighUsd": 0.15,
+      "status": "BLOCKED \u2014 not called/generated",
+      "prompt": "Seamless horizontal cylindrical tropical sky strip, scattered trade-wind cumulus with fine fringes and long clear gaps, monochrome cloud density on black, no land, ocean, sun or lettering.",
+      "outputDimensions": [
+        2048,
+        512
+      ],
+      "mobileDimensions": [
+        1024,
+        256
+      ],
+      "fallbackId": "procedural-sky-gradient-plus-sea-band",
+      "placeholder": "procedural-sky-gradient-plus-sea-band"
+    },
+    {
+      "id": "facade-modular",
+      "family": "facade",
+      "plannedCalls": 1,
+      "retriesAllowed": 0,
+      "historicalUnitPriceLowUsd": 0.04,
+      "historicalUnitPriceHighUsd": 0.15,
+      "exactUnitPriceUsd": null,
+      "exactQuoteStatus": "UNVERIFIED",
+      "inputReferenceFeesUsd": null,
+      "inputReferenceFeesStatus": "UNVERIFIED",
+      "worstCaseLineUsd": null,
+      "estimateLineLowUsd": 0.04,
+      "estimateLineHighUsd": 0.15,
+      "status": "BLOCKED \u2014 not called/generated",
+      "prompt": "Orthographic modular tropical plaster facade, recessed shaded openings and simple timber screens, consistent floor rhythm, diffuse neutral light, no signs, people, plants or cast sun shadows.",
+      "outputDimensions": [
+        1024,
+        1024
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "fallbackId": "existing-flat-tan-wall-plus-wall-detail-plus-opening-slabs",
+      "placeholder": "procedural-flat-tan-wall-plus-detail"
+    },
+    {
+      "id": "roofscape-modular",
+      "family": "roofscape",
+      "plannedCalls": 1,
+      "retriesAllowed": 0,
+      "historicalUnitPriceLowUsd": 0.04,
+      "historicalUnitPriceHighUsd": 0.15,
+      "exactUnitPriceUsd": null,
+      "exactQuoteStatus": "UNVERIFIED",
+      "inputReferenceFeesUsd": null,
+      "inputReferenceFeesStatus": "UNVERIFIED",
+      "worstCaseLineUsd": null,
+      "estimateLineLowUsd": 0.04,
+      "estimateLineHighUsd": 0.15,
+      "status": "BLOCKED \u2014 not called/generated",
+      "prompt": "Top-down orthographic modular flat-roof atlas on neutral background: pale concrete and membrane panels, subtle weathering and seams, low parapet edges, compact water tanks, vent stacks and simple shade pergolas cast without hard directional shadows; no text, pools, people or identifiable listing features.",
+      "outputDimensions": [
+        1024,
+        1024
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "fallbackId": "existing-neutral-roof-ramp-plus-roof-detail-plus-roofs.pmtiles-plus-roofmesh",
+      "placeholder": "procedural-neutral-roof-ramp-plus-placeholder-swatch"
+    },
+    {
+      "id": "canopy-cutout",
+      "family": "canopy",
+      "plannedCalls": 1,
+      "retriesAllowed": 0,
+      "historicalUnitPriceLowUsd": 0.04,
+      "historicalUnitPriceHighUsd": 0.15,
+      "exactUnitPriceUsd": null,
+      "exactQuoteStatus": "UNVERIFIED",
+      "inputReferenceFeesUsd": null,
+      "inputReferenceFeesStatus": "UNVERIFIED",
+      "worstCaseLineUsd": null,
+      "estimateLineLowUsd": 0.04,
+      "estimateLineHighUsd": 0.15,
+      "status": "BLOCKED \u2014 not called/generated",
+      "prompt": "Isolated broadleaf and fan palm crown clusters, neutral diffuse light, clean silhouette, no trunk shadow, transparent background.",
+      "outputDimensions": [
+        512,
+        512
+      ],
+      "mobileDimensions": [
+        512,
+        512
+      ],
+      "fallbackId": "existing-procedural-crown-template-plus-canopy-foliage-detail",
+      "placeholder": "procedural-crown-template-plus-opaque-detail"
+    }
+  ],
+  "totals": {
+    "proposedSheets": 5,
+    "plannedCalls": 5,
+    "worstCaseBoundUsd": null,
+    "worstCaseStatus": "STOP \u2014 unknown bound (no exact unit price; input/reference fees and retry policy pricing unknown)",
+    "historicalEstimateLowUsd": 0.2,
+    "historicalEstimateHighUsd": 0.75,
+    "historicalEstimateNote": "Only a historical range from old published rates; NOT a current quote; calls exceed the 3 remaining under the old 10-call allowance, hence fresh owner approval was required and is recorded; generation remains blocked by provider availability."
+  }
+}

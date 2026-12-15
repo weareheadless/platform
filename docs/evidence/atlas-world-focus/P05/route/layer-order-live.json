@@ -1,0 +1,528 @@
+{
+  "source": "live map.style._order (internal order; serialized getStyle().layers omits custom layers)",
+  "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12",
+  "recordedUtc": "2026-12-15T04:12:12.393Z",
+  "orderLength": 84,
+  "layerOrder": [
+    "bg",
+    "earth",
+    "landcover-coarse",
+    "landcover",
+    "vegetation-dark",
+    "vegetation-mid",
+    "vegetation-park",
+    "landuse-pitch",
+    "landuse-playground",
+    "landuse-cemetery",
+    "landuse-rock",
+    "landuse-pier",
+    "canopy-grain",
+    "beach",
+    "urban",
+    "baked-light",
+    "water",
+    "shallow",
+    "sand-band",
+    "surf",
+    "coast",
+    "road-casing-service",
+    "road-casing-minor",
+    "road-casing-major",
+    "roads-service",
+    "roads-minor",
+    "roads-major",
+    "road-lamps",
+    "road-glow",
+    "road-walk-edge",
+    "road-walk",
+    "road-casing-path",
+    "roads-path",
+    "roads-cycleway",
+    "roads-track",
+    "road-casing-service--merged",
+    "road-casing-minor--merged",
+    "road-casing-major--merged",
+    "roads-service--merged",
+    "roads-minor--merged",
+    "roads-major--merged",
+    "road-lamps--merged",
+    "road-glow--merged",
+    "road-walk-edge--merged",
+    "road-walk--merged",
+    "road-casing-path--merged",
+    "roads-path--merged",
+    "roads-cycleway--merged",
+    "roads-track--merged",
+    "road-names--merged",
+    "street-trees-shadow",
+    "street-trees",
+    "atlas-sea",
+    "atlas-trees",
+    "buildings-flat",
+    "buildings-edge",
+    "atlas-shadows",
+    "buildings-ao",
+    "buildings-wall",
+    "buildings-bevel",
+    "buildings",
+    "roof-rim",
+    "roof-step",
+    "roof-ridge",
+    "roof-gear",
+    "roof-openings",
+    "roofmesh",
+    "atlas-beacon",
+    "atlas-miniature",
+    "road-names",
+    "places",
+    "hood-name",
+    "listing-cluster",
+    "listing-cluster-count",
+    "listing-ripple",
+    "listing-halo",
+    "listing-dot",
+    "listing-grow",
+    "pois",
+    "poi-label",
+    "poi-selected-label",
+    "poi-selected",
+    "listing-price",
+    "listing-name"
+  ],
+  "customLayers": [
+    "atlas-sea",
+    "atlas-trees",
+    "atlas-shadows",
+    "roofmesh",
+    "atlas-beacon",
+    "atlas-miniature"
+  ],
+  "layers": [
+    {
+      "index": 0,
+      "id": "bg",
+      "type": "background"
+    },
+    {
+      "index": 1,
+      "id": "earth",
+      "type": "fill"
+    },
+    {
+      "index": 2,
+      "id": "landcover-coarse",
+      "type": "raster"
+    },
+    {
+      "index": 3,
+      "id": "landcover",
+      "type": "raster"
+    },
+    {
+      "index": 4,
+      "id": "vegetation-dark",
+      "type": "fill"
+    },
+    {
+      "index": 5,
+      "id": "vegetation-mid",
+      "type": "fill"
+    },
+    {
+      "index": 6,
+      "id": "vegetation-park",
+      "type": "fill"
+    },
+    {
+      "index": 7,
+      "id": "landuse-pitch",
+      "type": "fill"
+    },
+    {
+      "index": 8,
+      "id": "landuse-playground",
+      "type": "fill"
+    },
+    {
+      "index": 9,
+      "id": "landuse-cemetery",
+      "type": "fill"
+    },
+    {
+      "index": 10,
+      "id": "landuse-rock",
+      "type": "fill"
+    },
+    {
+      "index": 11,
+      "id": "landuse-pier",
+      "type": "fill"
+    },
+    {
+      "index": 12,
+      "id": "canopy-grain",
+      "type": "raster"
+    },
+    {
+      "index": 13,
+      "id": "beach",
+      "type": "fill"
+    },
+    {
+      "index": 14,
+      "id": "urban",
+      "type": "fill"
+    },
+    {
+      "index": 15,
+      "id": "baked-light",
+      "type": "raster"
+    },
+    {
+      "index": 16,
+      "id": "water",
+      "type": "fill"
+    },
+    {
+      "index": 17,
+      "id": "shallow",
+      "type": "line"
+    },
+    {
+      "index": 18,
+      "id": "sand-band",
+      "type": "line"
+    },
+    {
+      "index": 19,
+      "id": "surf",
+      "type": "line"
+    },
+    {
+      "index": 20,
+      "id": "coast",
+      "type": "line"
+    },
+    {
+      "index": 21,
+      "id": "road-casing-service",
+      "type": "line"
+    },
+    {
+      "index": 22,
+      "id": "road-casing-minor",
+      "type": "line"
+    },
+    {
+      "index": 23,
+      "id": "road-casing-major",
+      "type": "line"
+    },
+    {
+      "index": 24,
+      "id": "roads-service",
+      "type": "line"
+    },
+    {
+      "index": 25,
+      "id": "roads-minor",
+      "type": "line"
+    },
+    {
+      "index": 26,
+      "id": "roads-major",
+      "type": "line"
+    },
+    {
+      "index": 27,
+      "id": "road-lamps",
+      "type": "line"
+    },
+    {
+      "index": 28,
+      "id": "road-glow",
+      "type": "line"
+    },
+    {
+      "index": 29,
+      "id": "road-walk-edge",
+      "type": "line"
+    },
+    {
+      "index": 30,
+      "id": "road-walk",
+      "type": "line"
+    },
+    {
+      "index": 31,
+      "id": "road-casing-path",
+      "type": "line"
+    },
+    {
+      "index": 32,
+      "id": "roads-path",
+      "type": "line"
+    },
+    {
+      "index": 33,
+      "id": "roads-cycleway",
+      "type": "line"
+    },
+    {
+      "index": 34,
+      "id": "roads-track",
+      "type": "line"
+    },
+    {
+      "index": 35,
+      "id": "road-casing-service--merged",
+      "type": "line"
+    },
+    {
+      "index": 36,
+      "id": "road-casing-minor--merged",
+      "type": "line"
+    },
+    {
+      "index": 37,
+      "id": "road-casing-major--merged",
+      "type": "line"
+    },
+    {
+      "index": 38,
+      "id": "roads-service--merged",
+      "type": "line"
+    },
+    {
+      "index": 39,
+      "id": "roads-minor--merged",
+      "type": "line"
+    },
+    {
+      "index": 40,
+      "id": "roads-major--merged",
+      "type": "line"
+    },
+    {
+      "index": 41,
+      "id": "road-lamps--merged",
+      "type": "line"
+    },
+    {
+      "index": 42,
+      "id": "road-glow--merged",
+      "type": "line"
+    },
+    {
+      "index": 43,
+      "id": "road-walk-edge--merged",
+      "type": "line"
+    },
+    {
+      "index": 44,
+      "id": "road-walk--merged",
+      "type": "line"
+    },
+    {
+      "index": 45,
+      "id": "road-casing-path--merged",
+      "type": "line"
+    },
+    {
+      "index": 46,
+      "id": "roads-path--merged",
+      "type": "line"
+    },
+    {
+      "index": 47,
+      "id": "roads-cycleway--merged",
+      "type": "line"
+    },
+    {
+      "index": 48,
+      "id": "roads-track--merged",
+      "type": "line"
+    },
+    {
+      "index": 49,
+      "id": "road-names--merged",
+      "type": "symbol"
+    },
+    {
+      "index": 50,
+      "id": "street-trees-shadow",
+      "type": "circle"
+    },
+    {
+      "index": 51,
+      "id": "street-trees",
+      "type": "circle"
+    },
+    {
+      "index": 52,
+      "id": "atlas-sea",
+      "type": "custom",
+      "custom": true
+    },
+    {
+      "index": 53,
+      "id": "atlas-trees",
+      "type": "custom",
+      "custom": true
+    },
+    {
+      "index": 54,
+      "id": "buildings-flat",
+      "type": "fill"
+    },
+    {
+      "index": 55,
+      "id": "buildings-edge",
+      "type": "line"
+    },
+    {
+      "index": 56,
+      "id": "atlas-shadows",
+      "type": "custom",
+      "custom": true
+    },
+    {
+      "index": 57,
+      "id": "buildings-ao",
+      "type": "line"
+    },
+    {
+      "index": 58,
+      "id": "buildings-wall",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 59,
+      "id": "buildings-bevel",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 60,
+      "id": "buildings",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 61,
+      "id": "roof-rim",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 62,
+      "id": "roof-step",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 63,
+      "id": "roof-ridge",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 64,
+      "id": "roof-gear",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 65,
+      "id": "roof-openings",
+      "type": "fill-extrusion"
+    },
+    {
+      "index": 66,
+      "id": "roofmesh",
+      "type": "custom",
+      "custom": true
+    },
+    {
+      "index": 67,
+      "id": "atlas-beacon",
+      "type": "custom",
+      "custom": true
+    },
+    {
+      "index": 68,
+      "id": "atlas-miniature",
+      "type": "custom",
+      "custom": true
+    },
+    {
+      "index": 69,
+      "id": "road-names",
+      "type": "symbol"
+    },
+    {
+      "index": 70,
+      "id": "places",
+      "type": "symbol"
+    },
+    {
+      "index": 71,
+      "id": "hood-name",
+      "type": "symbol"
+    },
+    {
+      "index": 72,
+      "id": "listing-cluster",
+      "type": "circle"
+    },
+    {
+      "index": 73,
+      "id": "listing-cluster-count",
+      "type": "symbol"
+    },
+    {
+      "index": 74,
+      "id": "listing-ripple",
+      "type": "circle"
+    },
+    {
+      "index": 75,
+      "id": "listing-halo",
+      "type": "circle"
+    },
+    {
+      "index": 76,
+      "id": "listing-dot",
+      "type": "circle"
+    },
+    {
+      "index": 77,
+      "id": "listing-grow",
+      "type": "circle"
+    },
+    {
+      "index": 78,
+      "id": "pois",
+      "type": "circle"
+    },
+    {
+      "index": 79,
+      "id": "poi-label",
+      "type": "symbol"
+    },
+    {
+      "index": 80,
+      "id": "poi-selected-label",
+      "type": "symbol"
+    },
+    {
+      "index": 81,
+      "id": "poi-selected",
+      "type": "circle"
+    },
+    {
+      "index": 82,
+      "id": "listing-price",
+      "type": "symbol"
+    },
+    {
+      "index": 83,
+      "id": "listing-name",
+      "type": "symbol"
+    }
+  ]
+}

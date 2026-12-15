@@ -1,0 +1,3718 @@
+{
+  "schema": "atlas-world-focus/P05/control-capture/1",
+  "generatedUtc": "2026-12-15T03:23:00.440Z",
+  "mode": "control",
+  "variant": "materials",
+  "label": "pre-fix",
+  "base": "http://127.0.0.1:4348",
+  "build": {
+    "branch": "feat/first-light",
+    "head": "42891dc359972f30558a113ec6697cf920e4bdcb",
+    "commit": "42891dc359972f30558a113ec6697cf920e4bdcb",
+    "dirty": true,
+    "dirtyPaths": [
+      " M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      " M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      " M docs/art-direction/PLAN.md",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/",
+      "?? docs/evidence/atlas-world-focus/P05/",
+      "?? scripts/capture-atlas-world.mjs",
+      "?? scripts/measure-atlas-world.mjs",
+      "?? scripts/test-atlas-world.mjs"
+    ],
+    "browser": "145.0.7632.6"
+  },
+  "dataHashes": {
+    "mapAssetSet": "857163f0c0d1",
+    "manifestSha256": "4fcdc9eb90c0151b3ca1bc917bd99ab8b597aa552d940bf7f17cbfd186398a6b",
+    "files": {
+      "maplibre-atlas.js": {
+        "bytes": 1067111,
+        "sha256": "81f16e8e2217bbfcb547a075502933e4825f37e8ae344cf54504c8937f9d2768"
+      },
+      "maplibre-atlas.css": {
+        "bytes": 70024,
+        "sha256": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732"
+      },
+      "basemap.pmtiles": {
+        "bytes": 24899240,
+        "sha256": "ee015a9d2cf592710baabee271328fedc575bd74e06f5d4f6e0595e3318ee594"
+      },
+      "heights.pmtiles": {
+        "bytes": 15467150,
+        "sha256": "7f686497dd8f1fafa1e7324c86c6a8efebdf895de53112dff2dc39558acf595c"
+      },
+      "landcover.pmtiles": {
+        "bytes": 10086822,
+        "sha256": "4e3e1e8edf9d3d2d1ee32965f92a215987ed56937f76b2b1785dc088b2467e23"
+      },
+      "roads.pmtiles": {
+        "bytes": 6665324,
+        "sha256": "94895683f56cfc1a3738bac9e89426b61cc8be3410cec4d4596c9360bcb7625f"
+      },
+      "roofmesh.bin": {
+        "bytes": 13069166,
+        "sha256": "f2498d2307fae4bf65c924cf7ec773b8e458af4b63c31e8a4ebd6306bd002f83"
+      },
+      "roofs.pmtiles": {
+        "bytes": 12088244,
+        "sha256": "e15afcf3ed44424eaff1aa880f66245e152dd0059c7530c11b968d792f910324"
+      },
+      "shadows.bin": {
+        "bytes": 7869338,
+        "sha256": "c725a20706df70b5779c6af1493c3f84e0482589cb504a61b5f9720ca7dfb764"
+      },
+      "shadows.index.json": {
+        "bytes": 123938,
+        "sha256": "0ed7033939f1ce29c4b96bae22c815b48fe4187fbbd352a543294f9fb8db3daf"
+      },
+      "glyphs/costa-mono/0-255.pbf": {
+        "bytes": 73580,
+        "sha256": "cc8097106e13e378b1270ecf100dd511a3bee062c5b05dd78b5ef3ff7ff67bf5"
+      },
+      "glyphs/costa-mono/256-511.pbf": {
+        "bytes": 124513,
+        "sha256": "139e541de7304a2a571db5587616c7be9d07ba3bb8264b5587e3628545d12526"
+      },
+      "glyphs/costa-mono/512-767.pbf": {
+        "bytes": 94212,
+        "sha256": "defb28c41e9adb6439874b06cee52b48d0a23489c496b186986ef8885e086dae"
+      },
+      "glyphs/costa-mono/768-1023.pbf": {
+        "bytes": 67535,
+        "sha256": "0551679ac8a870fac99bc53a92ea9207eb0f15f5f459f7a7770c3499eeb6a5e9"
+      },
+      "sprites/light.json": {
+        "bytes": 3549,
+        "sha256": "bfac76cf7ed5c2aa2992695904056a1c6b07785b7fd20e6c640cb44fd6244a2e"
+      },
+      "sprites/light.png": {
+        "bytes": 16174,
+        "sha256": "b6a34640917bdc57d0bd080836db33376371a3312ebe7b849045268015de3481"
+      },
+      "sprites/light@2x.json": {
+        "bytes": 3579,
+        "sha256": "1fb5b123fbe35d2e1f6ac171513ce01df89e671273a417ee89c44886a4c132f0"
+      },
+      "sprites/light@2x.png": {
+        "bytes": 28852,
+        "sha256": "23f6e9df27c2e9a14385763980a24e3608966bfc8192a106058bc2ca959ab563"
+      }
+    }
+  },
+  "runs": [
+    {
+      "clock": {
+        "name": "day",
+        "t": "12:30",
+        "date": "2026-12-12",
+        "timezone": "America/Cancun"
+      },
+      "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&materials=on",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 1,
+      "variant": "materials",
+      "label": "pre-fix",
+      "focus": {
+        "query": "focus=unfolded",
+        "depth": "home",
+        "scope": "home"
+      },
+      "home": "muwan",
+      "title": "Muwan",
+      "price": "$145,485",
+      "pose": {
+        "label": "control-materials-day",
+        "at": 107989,
+        "utc": "2026-12-15T03:20:26.295Z",
+        "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&materials=on",
+        "viewport": {
+          "w": 1440,
+          "h": 900,
+          "dpr": 1
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833,
+          "bw": 2880,
+          "bh": 1666
+        },
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "center": [
+          -87.4601411,
+          20.1937468
+        ],
+        "zoom": 16.4,
+        "pitch": 70,
+        "bearing": 160.80020807083665,
+        "bearingUnwrapped": 160.80020807083665,
+        "padding": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "cameraLift": null,
+        "scope": "home",
+        "home": "muwan",
+        "hood": "aldea zama",
+        "revision": 0,
+        "selectedScope": "home",
+        "dashboardRects": [
+          {
+            "selector": ".cf__sheet",
+            "x": 0,
+            "y": 67,
+            "w": 1440,
+            "h": 833
+          },
+          {
+            "selector": ".cf__subject",
+            "x": 0,
+            "y": 67,
+            "w": 374,
+            "h": 623
+          },
+          {
+            "selector": ".cf__compare",
+            "x": 374,
+            "y": 202,
+            "w": 500,
+            "h": 353
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "x": 1325,
+            "y": 81,
+            "w": 99,
+            "h": 32
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "x": 999,
+            "y": 856,
+            "w": 425,
+            "h": 34
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "x": 1363,
+            "y": 121,
+            "w": 59,
+            "h": 24
+          },
+          {
+            "selector": ".ca-head",
+            "x": 0,
+            "y": 0,
+            "w": 1440,
+            "h": 67
+          },
+          {
+            "selector": ".cf__homes",
+            "x": 24,
+            "y": 802,
+            "w": 316,
+            "h": 32
+          }
+        ],
+        "projected": {
+          "x": 1138.000000003053,
+          "y": 416.50000000095406
+        },
+        "beaconBounds": {
+          "selected": {
+            "slug": "muwan",
+            "x": 1138,
+            "y": 417,
+            "selected": true
+          },
+          "left": 1122,
+          "top": 389,
+          "right": 1154,
+          "bottom": 429
+        },
+        "layerOrder": [
+          "bg",
+          "earth",
+          "landcover-coarse",
+          "landcover",
+          "vegetation-dark",
+          "vegetation-mid",
+          "vegetation-park",
+          "landuse-pitch",
+          "landuse-playground",
+          "landuse-cemetery",
+          "landuse-rock",
+          "landuse-pier",
+          "canopy-grain",
+          "atlas-canopy-mat",
+          "beach",
+          "urban",
+          "baked-light",
+          "water",
+          "shallow",
+          "sand-band",
+          "surf",
+          "coast",
+          "road-casing-service",
+          "road-casing-minor",
+          "road-casing-major",
+          "roads-service",
+          "roads-minor",
+          "roads-major",
+          "road-lamps",
+          "road-glow",
+          "road-walk-edge",
+          "road-walk",
+          "road-casing-path",
+          "roads-path",
+          "roads-cycleway",
+          "roads-track",
+          "road-casing-service--merged",
+          "road-casing-minor--merged",
+          "road-casing-major--merged",
+          "roads-service--merged",
+          "roads-minor--merged",
+          "roads-major--merged",
+          "road-lamps--merged",
+          "road-glow--merged",
+          "road-walk-edge--merged",
+          "road-walk--merged",
+          "road-casing-path--merged",
+          "roads-path--merged",
+          "roads-cycleway--merged",
+          "roads-track--merged",
+          "road-names--merged",
+          "street-trees-shadow",
+          "street-trees",
+          "buildings-flat",
+          "buildings-edge",
+          "buildings-ao",
+          "buildings-wall",
+          "atlas-mat-walls",
+          "buildings-bevel",
+          "buildings",
+          "atlas-mat-roofs",
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings",
+          "road-names",
+          "places",
+          "hood-name",
+          "listing-cluster",
+          "listing-cluster-count",
+          "listing-ripple",
+          "listing-halo",
+          "listing-dot",
+          "listing-grow",
+          "pois",
+          "poi-label",
+          "poi-selected-label",
+          "poi-selected",
+          "listing-price",
+          "listing-name"
+        ],
+        "sky": {
+          "skyColor": "#70afc6",
+          "horizonColor": "#4d97ae",
+          "fogColor": "#cadfe4",
+          "skyHorizonBlend": 0.62,
+          "horizonFogBlend": 0.6,
+          "atmosphereBlend": 0.16
+        },
+        "panelDepth": "home",
+        "title": "Muwan",
+        "price": "$145,485",
+        "state": {
+          "city": "tulum",
+          "cityName": "Tulum",
+          "hood": "aldea zama",
+          "hoodLabel": "Aldea Zama",
+          "home": "muwan",
+          "scope": "home",
+          "camera": "following",
+          "revision": 0,
+          "poi": null,
+          "locale": "en",
+          "cards": [
+            {
+              "slug": "urbano",
+              "name": "Urbano",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/urbano"
+            },
+            {
+              "slug": "the-curve",
+              "name": "The Curve",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4607556,
+              "lat": 20.1987242,
+              "href": "/listings/the-curve"
+            },
+            {
+              "slug": "talulah",
+              "name": "Talulah",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/talulah"
+            },
+            {
+              "slug": "santos",
+              "name": "Santos",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.45637529999999,
+              "lat": 20.2043831,
+              "href": "/listings/santos"
+            },
+            {
+              "slug": "muwan",
+              "name": "Muwan",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4601411,
+              "lat": 20.1937468,
+              "href": "/listings/muwan"
+            },
+            {
+              "slug": "mona-vie",
+              "name": "Mona Vie",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/mona-vie"
+            },
+            {
+              "slug": "mareah",
+              "name": "Mareah",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.464409,
+              "lat": 20.195415,
+              "href": "/listings/mareah"
+            },
+            {
+              "slug": "mar-y-miel",
+              "name": "Mar y Miel",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4526963,
+              "lat": 20.2002629,
+              "href": "/listings/mar-y-miel"
+            },
+            {
+              "slug": "magnolia",
+              "name": "Magnolia",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4779226,
+              "lat": 20.1929216,
+              "href": "/listings/magnolia"
+            },
+            {
+              "slug": "itza-selva-2",
+              "name": "Itza Selva 2",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4643129,
+              "lat": 20.1989981,
+              "href": "/listings/itza-selva-2"
+            },
+            {
+              "slug": "hermitage-keej-tulum",
+              "name": "Hermitage Keej Tulum",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4582046,
+              "lat": 20.1990748,
+              "href": "/listings/hermitage-keej-tulum"
+            },
+            {
+              "slug": "distrito-arte",
+              "name": "Distrito Arte",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4603495,
+              "lat": 20.203984,
+              "href": "/listings/distrito-arte"
+            },
+            {
+              "slug": "dejavu",
+              "name": "DejaVu",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4539724,
+              "lat": 20.1999609,
+              "href": "/listings/dejavu"
+            },
+            {
+              "slug": "cheen-luum",
+              "name": "Cheen Luum",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4536225,
+              "lat": 20.2030476,
+              "href": "/listings/cheen-luum"
+            },
+            {
+              "slug": "chaanha-2",
+              "name": "ChaanHa 2",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/chaanha-2"
+            },
+            {
+              "slug": "casa-libre-airena",
+              "name": "Casa Libre Airena",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4575334,
+              "lat": 20.2036124,
+              "href": "/listings/casa-libre-airena"
+            },
+            {
+              "slug": "casa-chichil",
+              "name": "Casa Chichil",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4585252,
+              "lat": 20.1983293,
+              "href": "/listings/casa-chichil"
+            },
+            {
+              "slug": "calakmul",
+              "name": "Calakmul",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/calakmul"
+            },
+            {
+              "slug": "bodhi",
+              "name": "Bodhi",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4736212,
+              "lat": 20.1882961,
+              "href": "/listings/bodhi"
+            },
+            {
+              "slug": "baktun",
+              "name": "Baktun",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4598217,
+              "lat": 20.2024504,
+              "href": "/listings/baktun"
+            },
+            {
+              "slug": "ardeh",
+              "name": "Ardeh",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4634688,
+              "lat": 20.2010537,
+              "href": "/listings/ardeh"
+            },
+            {
+              "slug": "adhonai",
+              "name": "Adhonai",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.477369,
+              "lat": 20.1921802,
+              "href": "/listings/adhonai"
+            }
+          ],
+          "hoods": [
+            {
+              "key": "aldea zama",
+              "label": "Aldea Zama",
+              "centroid": [
+                -87.46194712352943,
+                20.19861418235294
+              ]
+            },
+            {
+              "key": "region 15",
+              "label": "Region 15",
+              "centroid": [
+                -87.46973903529411,
+                20.190430088235292
+              ]
+            },
+            {
+              "key": "la veleta",
+              "label": "La Veleta",
+              "centroid": [
+                -87.4767296,
+                20.201777100000005
+              ]
+            },
+            {
+              "key": "holistika",
+              "label": "Holistika",
+              "centroid": [
+                -87.47212934999999,
+                20.16653145
+              ]
+            },
+            {
+              "key": "region 8",
+              "label": "Region 8",
+              "centroid": [
+                -87.4622551,
+                20.17641215
+              ]
+            },
+            {
+              "key": "selva zama",
+              "label": "Selva Zama",
+              "centroid": [
+                -87.45169545,
+                20.19135
+              ]
+            },
+            {
+              "key": "downtown",
+              "label": "Downtown",
+              "centroid": [
+                -87.4638793,
+                20.1855573
+              ]
+            },
+            {
+              "key": "el mirador",
+              "label": "El Mirador",
+              "centroid": [
+                -87.440956,
+                20.2124289
+              ]
+            },
+            {
+              "key": "mirador",
+              "label": "Mirador",
+              "centroid": [
+                -87.4401686,
+                20.2142236
+              ]
+            },
+            {
+              "key": "region 10",
+              "label": "Region 10",
+              "centroid": [
+                -87.4815851,
+                20.2140279
+              ]
+            },
+            {
+              "key": "region 7",
+              "label": "Region 7",
+              "centroid": null
+            },
+            {
+              "key": "riviera tulum residential",
+              "label": "Riviera Tulum Residential",
+              "centroid": [
+                -87.4724147,
+                20.2211049
+              ]
+            },
+            {
+              "key": "tankah bay",
+              "label": "Tankah Bay",
+              "centroid": [
+                -87.3922119,
+                20.2648277
+              ]
+            },
+            {
+              "key": "tulum district",
+              "label": "Tulum District",
+              "centroid": [
+                -87.4523663,
+                20.204687
+              ]
+            }
+          ],
+          "center": [
+            -87.4663641622951,
+            20.197748447540995
+          ]
+        },
+        "mapMoving": false,
+        "travelling": false,
+        "materials": {
+          "on": true,
+          "images": [
+            "atlas-mat-roof",
+            "atlas-mat-wall"
+          ],
+          "layers": [
+            "atlas-mat-roofs",
+            "atlas-mat-walls"
+          ],
+          "urls": {
+            "wall": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+            "roof": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+            "canopy": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp"
+          },
+          "bytes": {
+            "wall": 61916,
+            "roof": 71502,
+            "canopy": 94066
+          },
+          "pixelRatio": 4,
+          "patternAlphaScale": {
+            "wall": 1,
+            "roof": 1
+          },
+          "requested": {
+            "wall": true,
+            "roof": true,
+            "canopy": true
+          },
+          "errors": [],
+          "roofmesh": {
+            "requested": true,
+            "active": true,
+            "strength": 1.1,
+            "bytes": 71502,
+            "error": null
+          },
+          "trees": {
+            "requested": true,
+            "active": true,
+            "strength": 0.9,
+            "bytes": 94066,
+            "error": null
+          }
+        },
+        "miniature": {
+          "layer": {
+            "frames": 50,
+            "lensFrames": 49,
+            "gradeFrames": 1,
+            "skipped": 0,
+            "copies": 49,
+            "draws": 148,
+            "strength": 1,
+            "blurPx": 7.7,
+            "focus": 0.5,
+            "intro": 1,
+            "veil": 0.15,
+            "failures": 0,
+            "grade": {
+              "tint": [
+                1.045,
+                0.965,
+                0.845
+              ],
+              "lift": [
+                0.012,
+                0.006,
+                0
+              ],
+              "vignette": 0.36,
+              "exposure": 1.12,
+              "contrast": 1.36,
+              "saturation": 0.5,
+              "lens": 1,
+              "band": 0.28,
+              "rampUp": 0.3,
+              "rampDown": 0.2,
+              "spread": 1.15,
+              "disc": 4,
+              "ao": "#1f150d",
+              "aoOpacity": 0.66,
+              "aoWidth": 1,
+              "sparkle": 1.35,
+              "swell": 0.6
+            },
+            "rack": 1
+          },
+          "driver": {
+            "running": true,
+            "paused": null,
+            "ticks": 51,
+            "requests": 51,
+            "time": 2.65,
+            "fps": 30
+          },
+          "ao": true
+        },
+        "roofmesh": {
+          "visible": 24,
+          "drawn": 24,
+          "triangles": 37340,
+          "draws": 24,
+          "fetched": 24,
+          "bytes": 347919,
+          "failures": 0
+        },
+        "trees": {
+          "visible": 7,
+          "tiles": 7,
+          "instances": 43235,
+          "triangles": 2334690,
+          "draws": 1,
+          "fetched": 7,
+          "pending": 0,
+          "bytes": 753688,
+          "indexBytes": 49316,
+          "requestedBytes": 753688,
+          "failures": 0,
+          "zoom": 16.4,
+          "perTile": 40000,
+          "candidates": 43235,
+          "culled": 0,
+          "ready": true,
+          "failed": false
+        },
+        "shadows": {
+          "visible": 34,
+          "tiles": 32,
+          "records": 3224,
+          "triangles": 14419,
+          "draws": 1,
+          "fetched": 32,
+          "pending": 0,
+          "bytes": 64124,
+          "indexBytes": 123938,
+          "requestedBytes": 64124,
+          "failures": 0,
+          "zoom": 16.4,
+          "elevation": 46.55,
+          "azimuth": 175.42,
+          "ready": true,
+          "failed": false
+        },
+        "sea": {
+          "frames": 50,
+          "copies": 50,
+          "draws": 50,
+          "width": 2880,
+          "height": 1666,
+          "enabled": true,
+          "sunX": 0.964,
+          "horizon": 0.999,
+          "look": "model",
+          "sunAzimuth": 175.42263745797777
+        }
+      },
+      "defectPose": {
+        "label": "defect-day",
+        "at": 235684,
+        "utc": "2026-12-15T03:22:33.990Z",
+        "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&materials=on",
+        "viewport": {
+          "w": 1440,
+          "h": 900,
+          "dpr": 1
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833,
+          "bw": 2880,
+          "bh": 1666
+        },
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "zoom": 17,
+        "pitch": 85,
+        "bearing": 100.68000000000006,
+        "bearingUnwrapped": 100.68000000000006,
+        "padding": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "cameraLift": null,
+        "scope": "home",
+        "home": "muwan",
+        "hood": "aldea zama",
+        "revision": 0,
+        "selectedScope": "home",
+        "dashboardRects": [
+          {
+            "selector": ".cf__sheet",
+            "x": 0,
+            "y": 67,
+            "w": 1440,
+            "h": 833
+          },
+          {
+            "selector": ".cf__subject",
+            "x": 0,
+            "y": 67,
+            "w": 374,
+            "h": 623
+          },
+          {
+            "selector": ".cf__compare",
+            "x": 374,
+            "y": 202,
+            "w": 500,
+            "h": 353
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "x": 1181,
+            "y": 81,
+            "w": 243,
+            "h": 32
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "x": 999,
+            "y": 856,
+            "w": 425,
+            "h": 34
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "x": 1333,
+            "y": 121,
+            "w": 89,
+            "h": 24
+          },
+          {
+            "selector": ".ca-head",
+            "x": 0,
+            "y": 0,
+            "w": 1440,
+            "h": 67
+          },
+          {
+            "selector": ".cf__homes",
+            "x": 24,
+            "y": 802,
+            "w": 316,
+            "h": 32
+          }
+        ],
+        "projected": {
+          "x": 1771.530141644987,
+          "y": 385.3047910283346
+        },
+        "beaconBounds": {
+          "selected": {
+            "slug": "muwan",
+            "x": 1772,
+            "y": 385,
+            "selected": true
+          },
+          "left": 1756,
+          "top": 357,
+          "right": 1788,
+          "bottom": 397
+        },
+        "layerOrder": [
+          "bg",
+          "earth",
+          "landcover-coarse",
+          "landcover",
+          "vegetation-dark",
+          "vegetation-mid",
+          "vegetation-park",
+          "landuse-pitch",
+          "landuse-playground",
+          "landuse-cemetery",
+          "landuse-rock",
+          "landuse-pier",
+          "canopy-grain",
+          "atlas-canopy-mat",
+          "beach",
+          "urban",
+          "baked-light",
+          "water",
+          "shallow",
+          "sand-band",
+          "surf",
+          "coast",
+          "road-casing-service",
+          "road-casing-minor",
+          "road-casing-major",
+          "roads-service",
+          "roads-minor",
+          "roads-major",
+          "road-lamps",
+          "road-glow",
+          "road-walk-edge",
+          "road-walk",
+          "road-casing-path",
+          "roads-path",
+          "roads-cycleway",
+          "roads-track",
+          "road-casing-service--merged",
+          "road-casing-minor--merged",
+          "road-casing-major--merged",
+          "roads-service--merged",
+          "roads-minor--merged",
+          "roads-major--merged",
+          "road-lamps--merged",
+          "road-glow--merged",
+          "road-walk-edge--merged",
+          "road-walk--merged",
+          "road-casing-path--merged",
+          "roads-path--merged",
+          "roads-cycleway--merged",
+          "roads-track--merged",
+          "road-names--merged",
+          "street-trees-shadow",
+          "street-trees",
+          "buildings-flat",
+          "buildings-edge",
+          "buildings-ao",
+          "buildings-wall",
+          "atlas-mat-walls",
+          "buildings-bevel",
+          "buildings",
+          "atlas-mat-roofs",
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings",
+          "road-names",
+          "places",
+          "hood-name",
+          "listing-cluster",
+          "listing-cluster-count",
+          "listing-ripple",
+          "listing-halo",
+          "listing-dot",
+          "listing-grow",
+          "pois",
+          "poi-label",
+          "poi-selected-label",
+          "poi-selected",
+          "listing-price",
+          "listing-name"
+        ],
+        "sky": {
+          "skyColor": "#70afc6",
+          "horizonColor": "#4d97ae",
+          "fogColor": "#cadfe4",
+          "skyHorizonBlend": 0.62,
+          "horizonFogBlend": 0.6,
+          "atmosphereBlend": 0.16
+        },
+        "panelDepth": "home",
+        "title": "Muwan",
+        "price": "$145,485",
+        "state": {
+          "city": "tulum",
+          "cityName": "Tulum",
+          "hood": "aldea zama",
+          "hoodLabel": "Aldea Zama",
+          "home": "muwan",
+          "scope": "home",
+          "camera": "following",
+          "revision": 0,
+          "poi": null,
+          "locale": "en",
+          "cards": [
+            {
+              "slug": "urbano",
+              "name": "Urbano",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/urbano"
+            },
+            {
+              "slug": "the-curve",
+              "name": "The Curve",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4607556,
+              "lat": 20.1987242,
+              "href": "/listings/the-curve"
+            },
+            {
+              "slug": "talulah",
+              "name": "Talulah",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/talulah"
+            },
+            {
+              "slug": "santos",
+              "name": "Santos",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.45637529999999,
+              "lat": 20.2043831,
+              "href": "/listings/santos"
+            },
+            {
+              "slug": "muwan",
+              "name": "Muwan",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4601411,
+              "lat": 20.1937468,
+              "href": "/listings/muwan"
+            },
+            {
+              "slug": "mona-vie",
+              "name": "Mona Vie",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/mona-vie"
+            },
+            {
+              "slug": "mareah",
+              "name": "Mareah",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.464409,
+              "lat": 20.195415,
+              "href": "/listings/mareah"
+            },
+            {
+              "slug": "mar-y-miel",
+              "name": "Mar y Miel",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4526963,
+              "lat": 20.2002629,
+              "href": "/listings/mar-y-miel"
+            },
+            {
+              "slug": "magnolia",
+              "name": "Magnolia",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4779226,
+              "lat": 20.1929216,
+              "href": "/listings/magnolia"
+            },
+            {
+              "slug": "itza-selva-2",
+              "name": "Itza Selva 2",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4643129,
+              "lat": 20.1989981,
+              "href": "/listings/itza-selva-2"
+            },
+            {
+              "slug": "hermitage-keej-tulum",
+              "name": "Hermitage Keej Tulum",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4582046,
+              "lat": 20.1990748,
+              "href": "/listings/hermitage-keej-tulum"
+            },
+            {
+              "slug": "distrito-arte",
+              "name": "Distrito Arte",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4603495,
+              "lat": 20.203984,
+              "href": "/listings/distrito-arte"
+            },
+            {
+              "slug": "dejavu",
+              "name": "DejaVu",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4539724,
+              "lat": 20.1999609,
+              "href": "/listings/dejavu"
+            },
+            {
+              "slug": "cheen-luum",
+              "name": "Cheen Luum",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4536225,
+              "lat": 20.2030476,
+              "href": "/listings/cheen-luum"
+            },
+            {
+              "slug": "chaanha-2",
+              "name": "ChaanHa 2",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/chaanha-2"
+            },
+            {
+              "slug": "casa-libre-airena",
+              "name": "Casa Libre Airena",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4575334,
+              "lat": 20.2036124,
+              "href": "/listings/casa-libre-airena"
+            },
+            {
+              "slug": "casa-chichil",
+              "name": "Casa Chichil",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4585252,
+              "lat": 20.1983293,
+              "href": "/listings/casa-chichil"
+            },
+            {
+              "slug": "calakmul",
+              "name": "Calakmul",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": null,
+              "lat": null,
+              "href": "/listings/calakmul"
+            },
+            {
+              "slug": "bodhi",
+              "name": "Bodhi",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4736212,
+              "lat": 20.1882961,
+              "href": "/listings/bodhi"
+            },
+            {
+              "slug": "baktun",
+              "name": "Baktun",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4598217,
+              "lat": 20.2024504,
+              "href": "/listings/baktun"
+            },
+            {
+              "slug": "ardeh",
+              "name": "Ardeh",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.4634688,
+              "lat": 20.2010537,
+              "href": "/listings/ardeh"
+            },
+            {
+              "slug": "adhonai",
+              "name": "Adhonai",
+              "hoodKey": "aldea zama",
+              "hoodLabel": "Aldea Zama",
+              "lng": -87.477369,
+              "lat": 20.1921802,
+              "href": "/listings/adhonai"
+            }
+          ],
+          "hoods": [
+            {
+              "key": "aldea zama",
+              "label": "Aldea Zama",
+              "centroid": [
+                -87.46194712352943,
+                20.19861418235294
+              ]
+            },
+            {
+              "key": "region 15",
+              "label": "Region 15",
+              "centroid": [
+                -87.46973903529411,
+                20.190430088235292
+              ]
+            },
+            {
+              "key": "la veleta",
+              "label": "La Veleta",
+              "centroid": [
+                -87.4767296,
+                20.201777100000005
+              ]
+            },
+            {
+              "key": "holistika",
+              "label": "Holistika",
+              "centroid": [
+                -87.47212934999999,
+                20.16653145
+              ]
+            },
+            {
+              "key": "region 8",
+              "label": "Region 8",
+              "centroid": [
+                -87.4622551,
+                20.17641215
+              ]
+            },
+            {
+              "key": "selva zama",
+              "label": "Selva Zama",
+              "centroid": [
+                -87.45169545,
+                20.19135
+              ]
+            },
+            {
+              "key": "downtown",
+              "label": "Downtown",
+              "centroid": [
+                -87.4638793,
+                20.1855573
+              ]
+            },
+            {
+              "key": "el mirador",
+              "label": "El Mirador",
+              "centroid": [
+                -87.440956,
+                20.2124289
+              ]
+            },
+            {
+              "key": "mirador",
+              "label": "Mirador",
+              "centroid": [
+                -87.4401686,
+                20.2142236
+              ]
+            },
+            {
+              "key": "region 10",
+              "label": "Region 10",
+              "centroid": [
+                -87.4815851,
+                20.2140279
+              ]
+            },
+            {
+              "key": "region 7",
+              "label": "Region 7",
+              "centroid": null
+            },
+            {
+              "key": "riviera tulum residential",
+              "label": "Riviera Tulum Residential",
+              "centroid": [
+                -87.4724147,
+                20.2211049
+              ]
+            },
+            {
+              "key": "tankah bay",
+              "label": "Tankah Bay",
+              "centroid": [
+                -87.3922119,
+                20.2648277
+              ]
+            },
+            {
+              "key": "tulum district",
+              "label": "Tulum District",
+              "centroid": [
+                -87.4523663,
+                20.204687
+              ]
+            }
+          ],
+          "center": [
+            -87.4663641622951,
+            20.197748447540995
+          ]
+        },
+        "mapMoving": false,
+        "travelling": false,
+        "materials": {
+          "on": true,
+          "images": [
+            "atlas-mat-roof",
+            "atlas-mat-wall"
+          ],
+          "layers": [
+            "atlas-mat-roofs",
+            "atlas-mat-walls"
+          ],
+          "urls": {
+            "wall": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+            "roof": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+            "canopy": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp"
+          },
+          "bytes": {
+            "wall": 61916,
+            "roof": 71502,
+            "canopy": 94066
+          },
+          "pixelRatio": 4,
+          "patternAlphaScale": {
+            "wall": 1,
+            "roof": 1
+          },
+          "requested": {
+            "wall": true,
+            "roof": true,
+            "canopy": true
+          },
+          "errors": [],
+          "roofmesh": {
+            "requested": true,
+            "active": true,
+            "strength": 1.1,
+            "bytes": 71502,
+            "error": null
+          },
+          "trees": {
+            "requested": true,
+            "active": true,
+            "strength": 0.9,
+            "bytes": 94066,
+            "error": null
+          }
+        },
+        "miniature": {
+          "layer": {
+            "frames": 100,
+            "lensFrames": 99,
+            "gradeFrames": 1,
+            "skipped": 0,
+            "copies": 99,
+            "draws": 298,
+            "strength": 1,
+            "blurPx": 7.7,
+            "focus": 0.5,
+            "intro": 1,
+            "veil": 0,
+            "failures": 0,
+            "grade": {
+              "tint": [
+                1.045,
+                0.965,
+                0.845
+              ],
+              "lift": [
+                0.012,
+                0.006,
+                0
+              ],
+              "vignette": 0.36,
+              "exposure": 1.12,
+              "contrast": 1.36,
+              "saturation": 0.5,
+              "lens": 1,
+              "band": 0.28,
+              "rampUp": 0.3,
+              "rampDown": 0.2,
+              "spread": 1.15,
+              "disc": 4,
+              "ao": "#1f150d",
+              "aoOpacity": 0.66,
+              "aoWidth": 1,
+              "sparkle": 1.35,
+              "swell": 0.6
+            },
+            "rack": 1
+          },
+          "driver": {
+            "running": true,
+            "paused": null,
+            "ticks": 141,
+            "requests": 141,
+            "time": 9.13,
+            "fps": 30
+          },
+          "ao": true
+        },
+        "roofmesh": {
+          "visible": 37,
+          "drawn": 14,
+          "triangles": 31390,
+          "draws": 14,
+          "fetched": 24,
+          "bytes": 421334,
+          "failures": 0
+        },
+        "trees": {
+          "visible": 8,
+          "tiles": 3,
+          "instances": 9982,
+          "triangles": 539028,
+          "draws": 1,
+          "fetched": 12,
+          "pending": 5,
+          "bytes": 827728,
+          "indexBytes": 49316,
+          "requestedBytes": 559216,
+          "failures": 0,
+          "zoom": 17,
+          "perTile": 40000,
+          "candidates": 9982,
+          "culled": 0,
+          "ready": true,
+          "failed": false
+        },
+        "shadows": {
+          "visible": 36,
+          "tiles": 10,
+          "records": 1513,
+          "triangles": 6714,
+          "draws": 1,
+          "fetched": 38,
+          "pending": 6,
+          "bytes": 97752,
+          "indexBytes": 123938,
+          "requestedBytes": 119532,
+          "failures": 0,
+          "zoom": 17,
+          "elevation": 46.55,
+          "azimuth": 175.42,
+          "ready": true,
+          "failed": false
+        },
+        "sea": {
+          "frames": 100,
+          "copies": 100,
+          "draws": 100,
+          "width": 2880,
+          "height": 1666,
+          "enabled": true,
+          "sunX": 1.4,
+          "horizon": 0.624,
+          "look": "model",
+          "sunAzimuth": 175.42263745797777
+        }
+      },
+      "defectAnalysis": {
+        "width": 1440,
+        "height": 833,
+        "rows": 833,
+        "horizonZone": {
+          "start": 100,
+          "end": 650
+        },
+        "nearBlackRows": 44,
+        "darkRuns": [
+          {
+            "start": 780,
+            "end": 788,
+            "rows": 9
+          },
+          {
+            "start": 790,
+            "end": 797,
+            "rows": 8
+          },
+          {
+            "start": 805,
+            "end": 814,
+            "rows": 10
+          },
+          {
+            "start": 816,
+            "end": 832,
+            "rows": 17
+          }
+        ],
+        "horizonDarkRuns": [],
+        "bottomUiDarkRuns": [
+          {
+            "start": 780,
+            "end": 788,
+            "rows": 9
+          },
+          {
+            "start": 790,
+            "end": 797,
+            "rows": 8
+          },
+          {
+            "start": 805,
+            "end": 814,
+            "rows": 10
+          },
+          {
+            "start": 816,
+            "end": 832,
+            "rows": 17
+          }
+        ],
+        "longestDarkRun": null,
+        "nearBlackShare": 0.05282112845138055,
+        "detectedBlackHorizon": false
+      },
+      "frames": {
+        "home": "controls/pre-fix/materials/frames/day-home.jpg",
+        "homeMap": "controls/pre-fix/materials/frames/day-home-map.jpg",
+        "defect": "controls/pre-fix/materials/frames/day-defect.jpg"
+      },
+      "metadata": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "dpr": 1,
+        "locale": "en",
+        "navigatorLocale": "en-US",
+        "units": "usd",
+        "timezone": "America/Cancun",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12",
+          "source": null
+        },
+        "switches": {
+          "focus": "unfolded",
+          "materials": "on",
+          "miniature": "on",
+          "reveal": "on",
+          "trees": "1",
+          "shadows": "on",
+          "look": "model",
+          "day": "sunny",
+          "enhance": {
+            "levers": {
+              "ss": true,
+              "bloom": false,
+              "grain": true
+            },
+            "pixelRatio": 2,
+            "pick": {
+              "ratio": 2,
+              "baseline": 1,
+              "source": "cap",
+              "reason": "1.20 Mpx CSS, budget 6.0 Mpx -> 2.00x (4.80 Mpx device)",
+              "budget": 6000000,
+              "devicePixels": 4798080
+            },
+            "grain": 0.7,
+            "bloom": {
+              "layer": false
+            }
+          },
+          "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&materials=on"
+        },
+        "cache": {
+          "serviceWorker": false,
+          "cacheStorageKeys": [],
+          "storageEstimate": {
+            "quota": 1045966105,
+            "usage": 0,
+            "usageDetails": {}
+          }
+        },
+        "device": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 0,
+          "isMobile": false,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "layerOrder": [
+          "bg",
+          "earth",
+          "landcover-coarse",
+          "landcover",
+          "vegetation-dark",
+          "vegetation-mid",
+          "vegetation-park",
+          "landuse-pitch",
+          "landuse-playground",
+          "landuse-cemetery",
+          "landuse-rock",
+          "landuse-pier",
+          "canopy-grain",
+          "atlas-canopy-mat",
+          "beach",
+          "urban",
+          "baked-light",
+          "water",
+          "shallow",
+          "sand-band",
+          "surf",
+          "coast",
+          "road-casing-service",
+          "road-casing-minor",
+          "road-casing-major",
+          "roads-service",
+          "roads-minor",
+          "roads-major",
+          "road-lamps",
+          "road-glow",
+          "road-walk-edge",
+          "road-walk",
+          "road-casing-path",
+          "roads-path",
+          "roads-cycleway",
+          "roads-track",
+          "road-casing-service--merged",
+          "road-casing-minor--merged",
+          "road-casing-major--merged",
+          "roads-service--merged",
+          "roads-minor--merged",
+          "roads-major--merged",
+          "road-lamps--merged",
+          "road-glow--merged",
+          "road-walk-edge--merged",
+          "road-walk--merged",
+          "road-casing-path--merged",
+          "roads-path--merged",
+          "roads-cycleway--merged",
+          "roads-track--merged",
+          "road-names--merged",
+          "street-trees-shadow",
+          "street-trees",
+          "buildings-flat",
+          "buildings-edge",
+          "buildings-ao",
+          "buildings-wall",
+          "atlas-mat-walls",
+          "buildings-bevel",
+          "buildings",
+          "atlas-mat-roofs",
+          "roof-rim",
+          "roof-step",
+          "roof-ridge",
+          "roof-gear",
+          "roof-openings",
+          "road-names",
+          "places",
+          "hood-name",
+          "listing-cluster",
+          "listing-cluster-count",
+          "listing-ripple",
+          "listing-halo",
+          "listing-dot",
+          "listing-grow",
+          "pois",
+          "poi-label",
+          "poi-selected-label",
+          "poi-selected",
+          "listing-price",
+          "listing-name"
+        ],
+        "customLayers": [
+          "atlas-canopy-mat",
+          "atlas-mat-walls",
+          "atlas-mat-roofs"
+        ],
+        "sky": {
+          "skyColor": "#70afc6",
+          "horizonColor": "#4d97ae",
+          "fogColor": "#cadfe4",
+          "skyHorizonBlend": 0.62,
+          "horizonFogBlend": 0.6,
+          "atmosphereBlend": 0.16
+        },
+        "map": {
+          "zoom": 17,
+          "pitch": 85,
+          "bearing": 100.68000000000006,
+          "maxZoom": 18,
+          "maxPitch": 85,
+          "minZoom": 6
+        },
+        "materials": {
+          "on": true,
+          "images": [
+            "atlas-mat-roof",
+            "atlas-mat-wall"
+          ],
+          "layers": [
+            "atlas-mat-roofs",
+            "atlas-mat-walls"
+          ],
+          "urls": {
+            "wall": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+            "roof": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+            "canopy": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp"
+          },
+          "bytes": {
+            "wall": 61916,
+            "roof": 71502,
+            "canopy": 94066
+          },
+          "pixelRatio": 4,
+          "patternAlphaScale": {
+            "wall": 1,
+            "roof": 1
+          },
+          "requested": {
+            "wall": true,
+            "roof": true,
+            "canopy": true
+          },
+          "errors": [],
+          "roofmesh": {
+            "requested": true,
+            "active": true,
+            "strength": 1.1,
+            "bytes": 71502,
+            "error": null
+          },
+          "trees": {
+            "requested": true,
+            "active": true,
+            "strength": 0.9,
+            "bytes": 94066,
+            "error": null
+          }
+        },
+        "seed": {
+          "luminance": null,
+          "animationSeed": null,
+          "deterministic": "no random runtime seed; hashes/canonical seeds recorded per source"
+        }
+      },
+      "materials": {
+        "on": true,
+        "images": [
+          "atlas-mat-roof",
+          "atlas-mat-wall"
+        ],
+        "layers": [
+          "atlas-mat-roofs",
+          "atlas-mat-walls"
+        ],
+        "urls": {
+          "wall": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+          "roof": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+          "canopy": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp"
+        },
+        "bytes": {
+          "wall": 61916,
+          "roof": 71502,
+          "canopy": 94066
+        },
+        "pixelRatio": 4,
+        "patternAlphaScale": {
+          "wall": 1,
+          "roof": 1
+        },
+        "requested": {
+          "wall": true,
+          "roof": true,
+          "canopy": true
+        },
+        "errors": [],
+        "roofmesh": {
+          "requested": true,
+          "active": true,
+          "strength": 1.1,
+          "bytes": 71502,
+          "error": null
+        },
+        "trees": {
+          "requested": true,
+          "active": true,
+          "strength": 0.9,
+          "bytes": 94066,
+          "error": null
+        }
+      },
+      "materialResponses": [
+        {
+          "url": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+          "status": 200,
+          "contentType": "image/webp",
+          "contentLengthHeader": 94066,
+          "resourceType": "fetch"
+        },
+        {
+          "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+          "status": 200,
+          "contentType": "image/webp",
+          "contentLengthHeader": 71502,
+          "resourceType": "fetch"
+        },
+        {
+          "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+          "status": 200,
+          "contentType": "image/webp",
+          "contentLengthHeader": 71502,
+          "resourceType": "fetch"
+        },
+        {
+          "url": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+          "status": 200,
+          "contentType": "image/webp",
+          "contentLengthHeader": 61916,
+          "resourceType": "fetch"
+        }
+      ],
+      "materialImagesLoaded": [
+        "atlas-mat-roof",
+        "atlas-mat-wall"
+      ],
+      "assetsLoaded": true,
+      "errors": [],
+      "distinctMaterialUrls": [
+        "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+        "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+        "/atlas-materials/ddd62d6449a6/wall-detail.webp"
+      ],
+      "defect": {
+        "route": "focus=unfolded home (focus-framed diagnostic; not P00 default)",
+        "focusFramed": true,
+        "analysis": {
+          "width": 1440,
+          "height": 833,
+          "rows": 833,
+          "horizonZone": {
+            "start": 100,
+            "end": 650
+          },
+          "nearBlackRows": 44,
+          "darkRuns": [
+            {
+              "start": 780,
+              "end": 788,
+              "rows": 9
+            },
+            {
+              "start": 790,
+              "end": 797,
+              "rows": 8
+            },
+            {
+              "start": 805,
+              "end": 814,
+              "rows": 10
+            },
+            {
+              "start": 816,
+              "end": 832,
+              "rows": 17
+            }
+          ],
+          "horizonDarkRuns": [],
+          "bottomUiDarkRuns": [
+            {
+              "start": 780,
+              "end": 788,
+              "rows": 9
+            },
+            {
+              "start": 790,
+              "end": 797,
+              "rows": 8
+            },
+            {
+              "start": 805,
+              "end": 814,
+              "rows": 10
+            },
+            {
+              "start": 816,
+              "end": 832,
+              "rows": 17
+            }
+          ],
+          "longestDarkRun": null,
+          "nearBlackShare": 0.05282112845138055,
+          "detectedBlackHorizon": false
+        },
+        "note": "Focus=unfolded dashboard padding changes the clear frame; P00 band not reproduced in this focus-framed pose. Default-route P00 before/after is controls/pre-fix/defect-p00-before.jpg + post-fix controls/<variant>/frames/day-defect.jpg. Bottom dark rows in bottomUiDarkRuns are UI/vignette, not the P00 horizon band."
+      }
+    }
+  ],
+  "assetResponses": [
+    {
+      "url": "/src/designs/atlas/lib/roofmesh-layer.mjs?t=1797275463198",
+      "status": 200,
+      "contentType": "text/javascript",
+      "contentLengthHeader": 209554,
+      "resourceType": "script"
+    },
+    {
+      "url": "/src/designs/atlas/lib/trees-layer.mjs",
+      "status": 200,
+      "contentType": "text/javascript",
+      "contentLengthHeader": 242248,
+      "resourceType": "script"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/maplibre-atlas.css",
+      "status": 200,
+      "contentType": "text/css; charset=utf-8",
+      "contentLengthHeader": null,
+      "resourceType": "stylesheet"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/maplibre-atlas.js",
+      "status": 200,
+      "contentType": "text/javascript; charset=utf-8",
+      "contentLengthHeader": null,
+      "resourceType": "script"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "contentLengthHeader": 94066,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.index.json",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "contentLengthHeader": null,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.index.json",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "contentLengthHeader": null,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "contentLengthHeader": 71502,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 32,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a8a6f97f1fe5/baked-light.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16384,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "contentLengthHeader": 71502,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-materials/ddd62d6449a6/wall-detail.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "contentLengthHeader": 61916,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 110208,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 142896,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 320000,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 32088,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4822,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4792,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 73198,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2334,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3200,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 15723,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16440,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9576,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 236200,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 10348,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9244,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6466,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1562,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5506,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 28176,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1434,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 145,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4482,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 460,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 148,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 8110,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 25906,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 356,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2194,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1040,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3394,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4390,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 514,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3796,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 44,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 44,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 8166,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 14512,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1070,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 72,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 18,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2262,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 344,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 220,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9924,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9176,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9308,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 11725,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16926,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 7469,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 22166,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2242,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 7544,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 56704,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 27441,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4154,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3965,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2073,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 914,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4758,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3691,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 60234,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5737,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5597,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2834,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 13190,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 22162,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1668,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 586,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 7476,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 7576,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4144,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 841,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 60205,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 276,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 90,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3016,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 294,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 346,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1240,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 8241,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 8869,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1549,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 38719,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1700,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3346,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3429,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2084,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2410,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1209,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 155,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1582,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4119,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2661,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 163,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3682,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 155,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1010,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1199,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 374,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 304,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1140,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1212,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2204,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3270,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2950,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 10443,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1861,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3207,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 7044,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2616,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2128,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 626,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1170,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1622,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 428,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5430,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4684,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 11759,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9558,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 361,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4573,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3048,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3296,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3394,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1027,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6088,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1788,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/glyphs/costa-mono/0-255.pbf",
+      "status": 200,
+      "contentType": "application/x-protobuf",
+      "contentLengthHeader": null,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5856,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 48880,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6248,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9856,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/a462a1a40b5c/trees.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3200,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5774,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 17162,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 126,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 73,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 76,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6134,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 350,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3122,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3216,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 36,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 20278,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 174,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 44,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 460,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 21967,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 10454,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1318,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 892,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 9046,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 748,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 28660,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 14338,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1706,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5161,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/9a6eb0770083/canopy-mat.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16446,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 8241,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 8869,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 38719,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 53442,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 11725,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 155,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 56704,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 22166,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3346,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 4885,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 16926,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2084,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 27441,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 65847,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6404,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3682,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 60234,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6161,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roads.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3864,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofs.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 66115,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/heights.pmtiles",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2689,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1558,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2400,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1544,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 338,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 238,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 62,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 282,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 362,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 364,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 181,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 246,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3159,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 142,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 59141,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 176,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 5466,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 24724,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 11682,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 14566,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 578,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2652,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1060,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2252,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 2676,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/shadows.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 166,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 67740,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 647,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 1825,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 6245,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 121,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 486,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 3259,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 659,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 494,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 596,
+      "resourceType": "fetch"
+    },
+    {
+      "url": "/atlas-map/857163f0c0d1/roofmesh.bin",
+      "status": 206,
+      "contentType": "application/octet-stream",
+      "contentLengthHeader": 313,
+      "resourceType": "fetch"
+    }
+  ],
+  "failures": [],
+  "unverified": [
+    "Focus-framed P00 defect pose did not reproduce the P00 horizon band (dashboard padding changes clear frame); P00 repro before/after captured on default P00 route in controls/pre-fix/defect-p00-before.* and post-fix controls/*/frames/day-defect.jpg \u2014 focus-framed pose UNVERIFIED for repro, default P00 route reproduced+fixed"
+  ],
+  "shared": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "dpr": 1,
+    "timezone": "America/Cancun",
+    "focus": "focus=unfolded",
+    "build": {
+      "branch": "feat/first-light",
+      "head": "42891dc359972f30558a113ec6697cf920e4bdcb",
+      "commit": "42891dc359972f30558a113ec6697cf920e4bdcb",
+      "dirty": true,
+      "dirtyPaths": [
+        " M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+        " M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+        " M docs/art-direction/PLAN.md",
+        "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+        "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+        "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+        "?? docs/evidence/atlas-world-focus/P00/",
+        "?? docs/evidence/atlas-world-focus/P02/",
+        "?? docs/evidence/atlas-world-focus/P05/",
+        "?? scripts/capture-atlas-world.mjs",
+        "?? scripts/measure-atlas-world.mjs",
+        "?? scripts/test-atlas-world.mjs"
+      ]
+    },
+    "layerOrder": [
+      "bg",
+      "earth",
+      "landcover-coarse",
+      "landcover",
+      "vegetation-dark",
+      "vegetation-mid",
+      "vegetation-park",
+      "landuse-pitch",
+      "landuse-playground",
+      "landuse-cemetery",
+      "landuse-rock",
+      "landuse-pier",
+      "canopy-grain",
+      "atlas-canopy-mat",
+      "beach",
+      "urban",
+      "baked-light",
+      "water",
+      "shallow",
+      "sand-band",
+      "surf",
+      "coast",
+      "road-casing-service",
+      "road-casing-minor",
+      "road-casing-major",
+      "roads-service",
+      "roads-minor",
+      "roads-major",
+      "road-lamps",
+      "road-glow",
+      "road-walk-edge",
+      "road-walk",
+      "road-casing-path",
+      "roads-path",
+      "roads-cycleway",
+      "roads-track",
+      "road-casing-service--merged",
+      "road-casing-minor--merged",
+      "road-casing-major--merged",
+      "roads-service--merged",
+      "roads-minor--merged",
+      "roads-major--merged",
+      "road-lamps--merged",
+      "road-glow--merged",
+      "road-walk-edge--merged",
+      "road-walk--merged",
+      "road-casing-path--merged",
+      "roads-path--merged",
+      "roads-cycleway--merged",
+      "roads-track--merged",
+      "road-names--merged",
+      "street-trees-shadow",
+      "street-trees",
+      "buildings-flat",
+      "buildings-edge",
+      "buildings-ao",
+      "buildings-wall",
+      "atlas-mat-walls",
+      "buildings-bevel",
+      "buildings",
+      "atlas-mat-roofs",
+      "roof-rim",
+      "roof-step",
+      "roof-ridge",
+      "roof-gear",
+      "roof-openings",
+      "road-names",
+      "places",
+      "hood-name",
+      "listing-cluster",
+      "listing-cluster-count",
+      "listing-ripple",
+      "listing-halo",
+      "listing-dot",
+      "listing-grow",
+      "pois",
+      "poi-label",
+      "poi-selected-label",
+      "poi-selected",
+      "listing-price",
+      "listing-name"
+    ]
+  }
+}

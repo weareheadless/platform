@@ -1,0 +1,178 @@
+{
+  "name": "turn30",
+  "capture": "desktop-day",
+  "diagnosticOnly": true,
+  "frameCount": 36,
+  "frames": [
+    {
+      "file": "clips/turn30/frame-000.jpg",
+      "timestamp": 1797307932.491167
+    },
+    {
+      "file": "clips/turn30/frame-001.jpg",
+      "timestamp": 1797307934.264207
+    },
+    {
+      "file": "clips/turn30/frame-002.jpg",
+      "timestamp": 1797307935.830164
+    },
+    {
+      "file": "clips/turn30/frame-003.jpg",
+      "timestamp": 1797307937.461836
+    },
+    {
+      "file": "clips/turn30/frame-004.jpg",
+      "timestamp": 1797307939.029184
+    },
+    {
+      "file": "clips/turn30/frame-005.jpg",
+      "timestamp": 1797307940.645993
+    },
+    {
+      "file": "clips/turn30/frame-006.jpg",
+      "timestamp": 1797307942.229462
+    },
+    {
+      "file": "clips/turn30/frame-007.jpg",
+      "timestamp": 1797307943.804807
+    },
+    {
+      "file": "clips/turn30/frame-008.jpg",
+      "timestamp": 1797307945.381507
+    },
+    {
+      "file": "clips/turn30/frame-009.jpg",
+      "timestamp": 1797307946.946785
+    },
+    {
+      "file": "clips/turn30/frame-010.jpg",
+      "timestamp": 1797307948.668823
+    },
+    {
+      "file": "clips/turn30/frame-011.jpg",
+      "timestamp": 1797307950.254508
+    },
+    {
+      "file": "clips/turn30/frame-012.jpg",
+      "timestamp": 1797307951.86209
+    },
+    {
+      "file": "clips/turn30/frame-013.jpg",
+      "timestamp": 1797307953.493979
+    },
+    {
+      "file": "clips/turn30/frame-014.jpg",
+      "timestamp": 1797307955.122445
+    },
+    {
+      "file": "clips/turn30/frame-015.jpg",
+      "timestamp": 1797307956.943894
+    },
+    {
+      "file": "clips/turn30/frame-016.jpg",
+      "timestamp": 1797307958.550692
+    },
+    {
+      "file": "clips/turn30/frame-017.jpg",
+      "timestamp": 1797307960.339358
+    },
+    {
+      "file": "clips/turn30/frame-018.jpg",
+      "timestamp": 1797307962.122722
+    },
+    {
+      "file": "clips/turn30/frame-019.jpg",
+      "timestamp": 1797307963.78949
+    },
+    {
+      "file": "clips/turn30/frame-020.jpg",
+      "timestamp": 1797307965.5088
+    },
+    {
+      "file": "clips/turn30/frame-021.jpg",
+      "timestamp": 1797307967.219411
+    },
+    {
+      "file": "clips/turn30/frame-022.jpg",
+      "timestamp": 1797307968.925361
+    },
+    {
+      "file": "clips/turn30/frame-023.jpg",
+      "timestamp": 1797307970.756208
+    },
+    {
+      "file": "clips/turn30/frame-024.jpg",
+      "timestamp": 1797307972.915725
+    },
+    {
+      "file": "clips/turn30/frame-025.jpg",
+      "timestamp": 1797307974.825315
+    },
+    {
+      "file": "clips/turn30/frame-026.jpg",
+      "timestamp": 1797307976.639969
+    },
+    {
+      "file": "clips/turn30/frame-027.jpg",
+      "timestamp": 1797307978.580027
+    },
+    {
+      "file": "clips/turn30/frame-028.jpg",
+      "timestamp": 1797307980.439509
+    },
+    {
+      "file": "clips/turn30/frame-029.jpg",
+      "timestamp": 1797307982.464022
+    },
+    {
+      "file": "clips/turn30/frame-030.jpg",
+      "timestamp": 1797307984.360924
+    },
+    {
+      "file": "clips/turn30/frame-031.jpg",
+      "timestamp": 1797307986.360264
+    },
+    {
+      "file": "clips/turn30/frame-032.jpg",
+      "timestamp": 1797307988.272235
+    },
+    {
+      "file": "clips/turn30/frame-033.jpg",
+      "timestamp": 1797307990.357631
+    },
+    {
+      "file": "clips/turn30/frame-034.jpg",
+      "timestamp": 1797307992.255644
+    },
+    {
+      "file": "clips/turn30/frame-035.jpg",
+      "timestamp": 1797307994.179905
+    }
+  ],
+  "result": {
+    "method": "ctrl-left-drag-around-map-centre",
+    "mapCentre": {
+      "x": 1137.999999993894,
+      "y": 416.50000000076324,
+      "w": 1440,
+      "h": 833
+    },
+    "startBearing": 100.68000000000006,
+    "endBearing": 152.14141120587237,
+    "deltaDeg": 51.46141120587231,
+    "absDeltaDeg": 51.46141120587231
+  },
+  "file": "clips/turn30/clip.json",
+  "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12",
+  "pose": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 17,
+    "pitch": 85,
+    "bearing": 100.68000000000006
+  },
+  "description": "slow close-range turn >= 30 deg (Ctrl+left mouse drag rotate around the live projected map centre)",
+  "recapturedUtc": "2026-12-15T04:13:20.024Z"
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "atlas-world-focus/P05/sloped-patch/1",
+  "synthetic": true,
+  "label": "SYNTHETIC sloped normal/UV handedness patch",
+  "originLngLat": [
+    -87.4632,
+    20.1925
+  ],
+  "positionsENU": [
+    80.0,
+    40.0,
+    0.0,
+    86.5653229,
+    46.5653229,
+    3.7139068,
+    79.4942551,
+    53.6363907,
+    3.7139068,
+    72.9289322,
+    47.0710678,
+    0.0
+  ],
+  "normalsENU": [
+    -0.2626129,
+    -0.2626129,
+    0.9284767,
+    -0.2626129,
+    -0.2626129,
+    0.9284767,
+    -0.2626129,
+    -0.2626129,
+    0.9284767,
+    -0.2626129,
+    -0.2626129,
+    0.9284767
+  ],
+  "uv": [
+    0.0,
+    0.0,
+    10.0,
+    0.0,
+    10.0,
+    10.0,
+    0.0,
+    10.0
+  ],
+  "indices": [
+    0,
+    1,
+    2,
+    0,
+    2,
+    3
+  ],
+  "expectedNormal": [
+    -0.26261287927627563,
+    -0.26261287927627563,
+    0.9284766912460327
+  ],
+  "convention": "ENU right-handed; geometric normal = normalize(cross(v1-v0, v2-v0)); +U up; tangent handedness: cross(tangentAlongU, tangentAlongV) points along normal"
+}

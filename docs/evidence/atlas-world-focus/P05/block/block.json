@@ -1,0 +1,829 @@
+{
+  "schema": "atlas-world-focus/P05/block/1",
+  "generatedUtc": "2026-12-15T04:03:45.502595+00:00",
+  "blockId": "aldea-zama-seam-block",
+  "description": "One contiguous Aldea Zama block around the Muwan listing area, deliberately straddling the z15 seam between tiles 15/8422/14506 and 15/8423/14506. Selected from existing authorised geometry only; no map-set rebuild, no generated/scraped scenery, no listing rooftop inference.",
+  "originLngLat": [
+    -87.4632,
+    20.1925
+  ],
+  "bboxLonLat": [
+    -87.4632,
+    20.1925,
+    -87.4598,
+    20.1952
+  ],
+  "approxExtentM": {
+    "width": 355.2,
+    "height": 298.5
+  },
+  "tileEdge": {
+    "z": 15,
+    "xTiles": [
+      8422,
+      8423
+    ],
+    "y": 14506,
+    "seamLon": -87.462158203125,
+    "seamInsideBlock": true,
+    "note": "The shared z15 tile edge runs N-S through the block; buildings crossing it are clipped fragments in each tile (see edge-fragments.json)."
+  },
+  "tiles": [
+    {
+      "tile": "15/8422/14506",
+      "bounds": [
+        -87.47314453125,
+        20.190035095822587,
+        -87.462158203125,
+        20.200346006493735
+      ],
+      "extent": 4096,
+      "featureCount": 800,
+      "featureIdPropertyPresent": false
+    },
+    {
+      "tile": "15/8423/14506",
+      "bounds": [
+        -87.462158203125,
+        20.190035095822587,
+        -87.451171875,
+        20.200346006493735
+      ],
+      "extent": 4096,
+      "featureCount": 512,
+      "featureIdPropertyPresent": false
+    }
+  ],
+  "selection": {
+    "wholeFootprintsInBlock": 62,
+    "clippedOrTouchingFootprints": 12,
+    "distinctWholeFootprintsInBlock": 62,
+    "meshSampleFeatureIds": [
+      "15/8422/14506#350",
+      "15/8422/14506#349",
+      "15/8423/14506#356"
+    ],
+    "meshSampleFeatures": [
+      {
+        "fixtureId": "15/8422/14506#350",
+        "tile": "15/8422/14506",
+        "featureIndex": 350,
+        "properties": {
+          "height": 12.6,
+          "source": "ob25d",
+          "tone": 2,
+          "roof": 0,
+          "wall": 173
+        },
+        "centroidLonLat": [
+          -87.4623209,
+          20.1934621
+        ],
+        "boundsLonLat": [
+          -87.4623781,
+          20.193368,
+          -87.4622628,
+          20.1935568
+        ],
+        "areaM2": 116.101,
+        "exteriorVertices": 4,
+        "parts": 1,
+        "holes": 0
+      },
+      {
+        "fixtureId": "15/8422/14506#349",
+        "tile": "15/8422/14506",
+        "featureIndex": 349,
+        "properties": {
+          "height": 12.6,
+          "source": "ob25d",
+          "tone": 2,
+          "roof": 243,
+          "wall": 13
+        },
+        "centroidLonLat": [
+          -87.4624233,
+          20.1934349
+        ],
+        "boundsLonLat": [
+          -87.4624828,
+          20.1933353,
+          -87.4623647,
+          20.1935266
+        ],
+        "areaM2": 124.096,
+        "exteriorVertices": 6,
+        "parts": 1,
+        "holes": 0
+      },
+      {
+        "fixtureId": "15/8423/14506#356",
+        "tile": "15/8423/14506",
+        "featureIndex": 356,
+        "properties": {
+          "height": 16.8,
+          "source": "ob25d",
+          "tone": 2,
+          "roof": 22,
+          "wall": 67
+        },
+        "centroidLonLat": [
+          -87.4617232,
+          20.194026
+        ],
+        "boundsLonLat": [
+          -87.4618363,
+          20.1939697,
+          -87.4616191,
+          20.194093
+        ],
+        "areaM2": 145.584,
+        "exteriorVertices": 8,
+        "parts": 1,
+        "holes": 0
+      }
+    ],
+    "courtyardFixture": "fixtures.courtyard.json (SYNTHETIC, labelled)",
+    "multipartFixture": "fixtures.multipart.json (real MultiPolygon feature from 15/8423/14506)",
+    "slopedPatchFixture": "fixtures.sloped-patch.json (SYNTHETIC normal/UV test)",
+    "tileEdgeFixture": "edge-fragments.json"
+  },
+  "canopy": {
+    "sourcePair": "a462a1a40b5c",
+    "tiles": [
+      {
+        "tile": "14/4211/7253",
+        "byteOffset": 20934576,
+        "recordCount": 43811,
+        "maxH": 17.0,
+        "bytes": 350488
+      }
+    ],
+    "tileRecordTotal": 43811,
+    "inBlockCount": 534,
+    "matureRule": "height >= 8.0 m (80 dm)",
+    "matureCount": 301,
+    "maxHeightM": 14.8,
+    "maxCrownRadiusM": 4.5,
+    "topMatureTrees": [
+      {
+        "lon": -87.4602592,
+        "lat": 20.1944402,
+        "heightM": 14.8,
+        "crownRadiusM": 4.5,
+        "seed": 197,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 18,
+        "byteOffset": 20934720
+      },
+      {
+        "lon": -87.4624157,
+        "lat": 20.1942313,
+        "heightM": 14.0,
+        "crownRadiusM": 4.3,
+        "seed": 36,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 25,
+        "byteOffset": 20934776
+      },
+      {
+        "lon": -87.4615252,
+        "lat": 20.1948883,
+        "heightM": 14.0,
+        "crownRadiusM": 4.3,
+        "seed": 52,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 27,
+        "byteOffset": 20934792
+      },
+      {
+        "lon": -87.4615708,
+        "lat": 20.1947775,
+        "heightM": 14.0,
+        "crownRadiusM": 4.3,
+        "seed": 83,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 33,
+        "byteOffset": 20934840
+      },
+      {
+        "lon": -87.4624506,
+        "lat": 20.1942212,
+        "heightM": 14.0,
+        "crownRadiusM": 4.3,
+        "seed": 138,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 41,
+        "byteOffset": 20934904
+      },
+      {
+        "lon": -87.4620482,
+        "lat": 20.1950393,
+        "heightM": 13.9,
+        "crownRadiusM": 4.3,
+        "seed": 90,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 55,
+        "byteOffset": 20935016
+      },
+      {
+        "lon": -87.4603128,
+        "lat": 20.1943496,
+        "heightM": 13.9,
+        "crownRadiusM": 4.3,
+        "seed": 146,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 57,
+        "byteOffset": 20935032
+      },
+      {
+        "lon": -87.4620214,
+        "lat": 20.1949386,
+        "heightM": 13.8,
+        "crownRadiusM": 4.3,
+        "seed": 139,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 60,
+        "byteOffset": 20935056
+      },
+      {
+        "lon": -87.462244,
+        "lat": 20.1942816,
+        "heightM": 13.0,
+        "crownRadiusM": 4.0,
+        "seed": 2,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 73,
+        "byteOffset": 20935160
+      },
+      {
+        "lon": -87.4614903,
+        "lat": 20.1949991,
+        "heightM": 13.0,
+        "crownRadiusM": 4.0,
+        "seed": 3,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 75,
+        "byteOffset": 20935176
+      },
+      {
+        "lon": -87.4622628,
+        "lat": 20.1941381,
+        "heightM": 13.0,
+        "crownRadiusM": 4.0,
+        "seed": 27,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 85,
+        "byteOffset": 20935256
+      },
+      {
+        "lon": -87.4630004,
+        "lat": 20.1925194,
+        "heightM": 13.0,
+        "crownRadiusM": 4.0,
+        "seed": 146,
+        "tile": "14/4211/7253",
+        "tileRecordIndex": 131,
+        "byteOffset": 20935624
+      }
+    ],
+    "format": {
+      "struct": "<HHBBBB",
+      "bytes_per_tree": 8,
+      "extent": 8192,
+      "zoom": 14,
+      "order": "per tile: height desc, seed asc (LOD thinning by prefix)",
+      "units": "x/y tile units (extent 8192, 0.2986 m), h/r decimetres, seed 0-255"
+    },
+    "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+    "attribution": "High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM (c) 2016 Maxar"
+  },
+  "roofDetailArchive": [
+    {
+      "tile": "15/8422/14506",
+      "present": true,
+      "layers": {
+        "openings": {
+          "count": 1439,
+          "sampleProperties": {
+            "kind": "window",
+            "b": 90,
+            "t": 205
+          },
+          "kinds": [
+            "door",
+            "window"
+          ]
+        },
+        "roof-rim": {
+          "count": 268,
+          "sampleProperties": {
+            "kind": "rim",
+            "roof": 239,
+            "b": 25,
+            "t": 70,
+            "h": 2200
+          },
+          "kinds": [
+            "rim"
+          ]
+        },
+        "roof-step": {
+          "count": 35,
+          "sampleProperties": {
+            "kind": "step",
+            "roof": 46,
+            "b": 0,
+            "t": 199,
+            "h": 1190
+          },
+          "kinds": [
+            "step"
+          ]
+        },
+        "roof-gear": {
+          "count": 170,
+          "sampleProperties": {
+            "kind": "tinaco",
+            "b": 199,
+            "t": 309,
+            "h": 2200
+          },
+          "kinds": [
+            "ac",
+            "bulkhead",
+            "tinaco"
+          ]
+        },
+        "roof-ridge": {
+          "count": 25,
+          "sampleProperties": {
+            "kind": "ridge",
+            "roof": 168,
+            "b": 27,
+            "t": 29,
+            "h": 1820
+          },
+          "kinds": [
+            "ridge"
+          ]
+        }
+      }
+    },
+    {
+      "tile": "15/8423/14506",
+      "present": true,
+      "layers": {
+        "roof-rim": {
+          "count": 192,
+          "sampleProperties": {
+            "kind": "rim",
+            "roof": 161,
+            "b": 25,
+            "t": 70,
+            "h": 2030
+          },
+          "kinds": [
+            "rim"
+          ]
+        },
+        "roof-gear": {
+          "count": 139,
+          "sampleProperties": {
+            "kind": "tinaco",
+            "b": 25,
+            "t": 135,
+            "h": 2030
+          },
+          "kinds": [
+            "ac",
+            "bulkhead",
+            "tinaco"
+          ]
+        },
+        "openings": {
+          "count": 1156,
+          "sampleProperties": {
+            "kind": "window",
+            "b": 90,
+            "t": 205
+          },
+          "kinds": [
+            "door",
+            "window"
+          ]
+        },
+        "roof-ridge": {
+          "count": 21,
+          "sampleProperties": {
+            "kind": "ridge",
+            "roof": 65,
+            "b": 27,
+            "t": 29,
+            "h": 1890
+          },
+          "kinds": [
+            "ridge"
+          ]
+        },
+        "roof-step": {
+          "count": 31,
+          "sampleProperties": {
+            "kind": "step",
+            "roof": 58,
+            "b": 0,
+            "t": 174,
+            "h": 630
+          },
+          "kinds": [
+            "step"
+          ]
+        }
+      }
+    }
+  ],
+  "roofmesh": {
+    "container": "RMSH",
+    "version": 2,
+    "headerBytes": 32,
+    "tileCount": 2296,
+    "indexOffset": 12958958,
+    "indexEntryBytes": 48,
+    "lodLevels": 3,
+    "totalBytes": 13069166,
+    "tiles": [
+      {
+        "tile": "15/8422/14506",
+        "lod": "full",
+        "blockOffset": 6545468,
+        "blockLength": 15723,
+        "vertexCount": 2789,
+        "triangleCount": 2384,
+        "buildingRecords": 337,
+        "parsedRecords": 337,
+        "parsedVertices": 2789,
+        "parsedWallTriangles": 36,
+        "indexCount": 7152,
+        "parsedOk": true,
+        "bboxLonLat": [
+          -87.47314453125,
+          20.190034866333008,
+          -87.462158203125,
+          20.200345993041992
+        ],
+        "inflatedBytes": 31290
+      },
+      {
+        "tile": "15/8423/14506",
+        "lod": "full",
+        "blockOffset": 6729993,
+        "blockLength": 10443,
+        "vertexCount": 1849,
+        "triangleCount": 1600,
+        "buildingRecords": 219,
+        "parsedRecords": 219,
+        "parsedVertices": 1849,
+        "parsedWallTriangles": 20,
+        "indexCount": 4800,
+        "parsedOk": true,
+        "bboxLonLat": [
+          -87.462158203125,
+          20.190034866333008,
+          -87.451171875,
+          20.200345993041992
+        ],
+        "inflatedBytes": 20824
+      }
+    ]
+  },
+  "sources": {
+    "heights": {
+      "path": "/home/admin/costa-atlas-spikes/heights/out6/heights.pmtiles",
+      "bytes": 15467150,
+      "sha256": "7f686497dd8f1fafa1e7324c86c6a8efebdf895de53112dff2dc39558acf595c"
+    },
+    "roofs": {
+      "path": "/home/admin/.cache/opencode-tmp/opencode/street-assets/roofs.pmtiles",
+      "bytes": 12088244,
+      "sha256": "e15afcf3ed44424eaff1aa880f66245e152dd0059c7530c11b968d792f910324"
+    },
+    "roofmesh": {
+      "path": "/home/admin/.cache/opencode-tmp/opencode/street-assets/roofmesh.bin",
+      "bytes": 13069166,
+      "sha256": "f2498d2307fae4bf65c924cf7ec773b8e458af4b63c31e8a4ebd6306bd002f83"
+    },
+    "trees_bin": {
+      "path": "/home/admin/.cache/opencode-tmp/opencode/street-assets/a462a1a40b5c/trees.bin",
+      "bytes": 67298232,
+      "sha256": "9e1c84b17c9009375561af8b6d61eeb106e1ec707b72afcbc3740494a3f31e5c"
+    },
+    "trees_index": {
+      "path": "/home/admin/.cache/opencode-tmp/opencode/street-assets/a462a1a40b5c/trees.index.json",
+      "bytes": 49316,
+      "sha256": "3ae481027e0a87fc38d800ab691e56feda552566c3cde17283c68dc031e09d17"
+    },
+    "landcover": {
+      "path": "/home/admin/.cache/opencode-tmp/opencode/street-assets/landcover.pmtiles",
+      "bytes": 10086822,
+      "sha256": "4e3e1e8edf9d3d2d1ee32965f92a215987ed56937f76b2b1785dc088b2467e23"
+    }
+  },
+  "licencesAndAttribution": {
+    "heights_footprints": "OpenStreetMap ODbL; Overture Maps 2026-11-18.0 buildings CDLA-Permissive-2.0 (content per-source OSM/Microsoft/Google; see docs/BUILDING_FOOTPRINTS.md); Google Open Buildings 2.5D Temporal 2023 (CC BY 4.0) heights; GHSL ANBH 2018 (CC BY 4.0); catalogue floors where published. Excludes CC BY-NC GlobalBuildingAtlas.",
+    "roofs": "Derived detail geometry from heights.pmtiles; same OSM/Overture/Google/GHSL sources and licences.",
+    "roofmesh": "Derived pitched-roof mesh from heights.pmtiles; same footprint/height sources.",
+    "trees": "High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM (c) 2016 Maxar. Contains seeded procedural fill crowns (same record format; see docs/CANOPY_TREES.md).",
+    "landcover": "ESA WorldCover 2021 v200 (CC BY 4.0).",
+    "buildings_ground_shadow_source": "Baked light from OSM/Overture/Google Open Buildings/Microsoft ML Buildings (not rebuilt here)."
+  },
+  "tileSchema": {
+    "heights": {
+      "archive": "PMTiles v3, layer buildings, zooms 12-15 stored, style overzooms via minzoom/maxzoom",
+      "units": "height in metres; MVT tile coords in extent 4096 with y down; mesh fixture in local ENU metres about one origin",
+      "featureId": "no per-feature id (all 0 in MVT); fixture IDs are tile:z/x/y#featureIndex within feature order",
+      "geometry": "MVT Polygon / MultiPolygon, extent 4096, y down (decoded with y_coord_down=True), clipped/simplified per tile by zoom",
+      "properties": {
+        "height": "metres (0.1 m archive quantisation noted in docs; source vocabulary ob25d/ghsl/osm_levels/osm_height/catalog/default)",
+        "source": "height provenance string",
+        "tone": "0-7 roof family (0-255 ramp seed support)",
+        "roof": "0-255 roof ramp key; 255 is the 0.4% terracotta tail",
+        "wall": "0-255 wall step key (5 families)"
+      },
+      "clipping": "MVT tile-edge clipping creates fragments; merged centroid hash gives consistent roof/wall across fragments/zooms (docs/BUILDING_FOOTPRINTS.md). Fragment seam chords are not bit-identical due to per-tile simplification; see edge-fragments.json.",
+      "unknownHeight": "height is always present in this archive; any missing/unknown height in future fixtures must stay unknown and get no invented storeys."
+    },
+    "roofs": {
+      "archive": "PMTiles v3, layers roof-rim, roof-step, roof-ridge, roof-gear, openings, z15 overzoomed",
+      "properties": {
+        "kind": "rim/step/ridge/gear kind (tinaco, bulkhead, ac)/window/door",
+        "roof": "0-255",
+        "wall": "0-255",
+        "h": "cm building height",
+        "b": "cm base relative to wall top (or ground for openings)",
+        "t": "cm top relative to wall top"
+      },
+      "styleGates": {
+        "roof-rim": "z15",
+        "roof-step": "z15",
+        "roof-ridge": "z15",
+        "roof-gear": "z15.5",
+        "roof-openings": "z16.2"
+      }
+    },
+    "roofmesh": {
+      "format": "RMSH v2 container: 32-byte header, 48-byte index entries, zlib tile blocks, 9-byte records, 5-byte tile-local u16 vertices; z13-14 coarse, z15 full",
+      "eave": "eave = style volumeHeight(zoom) * max(height,3) + 0.25 m cap; ridge rise in dz cm",
+      "summary": {
+        "container": "RMSH",
+        "version": 2,
+        "headerBytes": 32,
+        "tileCount": 2296,
+        "indexOffset": 12958958,
+        "indexEntryBytes": 48,
+        "lodLevels": 3,
+        "totalBytes": 13069166,
+        "tiles": [
+          {
+            "tile": "15/8422/14506",
+            "lod": "full",
+            "blockOffset": 6545468,
+            "blockLength": 15723,
+            "vertexCount": 2789,
+            "triangleCount": 2384,
+            "buildingRecords": 337,
+            "parsedRecords": 337,
+            "parsedVertices": 2789,
+            "parsedWallTriangles": 36,
+            "indexCount": 7152,
+            "parsedOk": true,
+            "bboxLonLat": [
+              -87.47314453125,
+              20.190034866333008,
+              -87.462158203125,
+              20.200345993041992
+            ],
+            "inflatedBytes": 31290
+          },
+          {
+            "tile": "15/8423/14506",
+            "lod": "full",
+            "blockOffset": 6729993,
+            "blockLength": 10443,
+            "vertexCount": 1849,
+            "triangleCount": 1600,
+            "buildingRecords": 219,
+            "parsedRecords": 219,
+            "parsedVertices": 1849,
+            "parsedWallTriangles": 20,
+            "indexCount": 4800,
+            "parsedOk": true,
+            "bboxLonLat": [
+              -87.462158203125,
+              20.190034866333008,
+              -87.451171875,
+              20.200345993041992
+            ],
+            "inflatedBytes": 20824
+          }
+        ]
+      }
+    },
+    "trees": {
+      "format": "8-byte records <HHBBBB x,y,h_dm,r_dm,seed,pad>, z14 tile-local extent 8192 (~0.2986 m/unit), sorted height desc then seed asc for prefix cuts",
+      "summary": {
+        "sourcePair": "a462a1a40b5c",
+        "tiles": [
+          {
+            "tile": "14/4211/7253",
+            "byteOffset": 20934576,
+            "recordCount": 43811,
+            "maxH": 17.0,
+            "bytes": 350488
+          }
+        ],
+        "tileRecordTotal": 43811,
+        "inBlockCount": 534,
+        "matureRule": "height >= 8.0 m (80 dm)",
+        "matureCount": 301,
+        "maxHeightM": 14.8,
+        "maxCrownRadiusM": 4.5,
+        "topMatureTrees": [
+          {
+            "lon": -87.4602592,
+            "lat": 20.1944402,
+            "heightM": 14.8,
+            "crownRadiusM": 4.5,
+            "seed": 197,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 18,
+            "byteOffset": 20934720
+          },
+          {
+            "lon": -87.4624157,
+            "lat": 20.1942313,
+            "heightM": 14.0,
+            "crownRadiusM": 4.3,
+            "seed": 36,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 25,
+            "byteOffset": 20934776
+          },
+          {
+            "lon": -87.4615252,
+            "lat": 20.1948883,
+            "heightM": 14.0,
+            "crownRadiusM": 4.3,
+            "seed": 52,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 27,
+            "byteOffset": 20934792
+          },
+          {
+            "lon": -87.4615708,
+            "lat": 20.1947775,
+            "heightM": 14.0,
+            "crownRadiusM": 4.3,
+            "seed": 83,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 33,
+            "byteOffset": 20934840
+          },
+          {
+            "lon": -87.4624506,
+            "lat": 20.1942212,
+            "heightM": 14.0,
+            "crownRadiusM": 4.3,
+            "seed": 138,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 41,
+            "byteOffset": 20934904
+          },
+          {
+            "lon": -87.4620482,
+            "lat": 20.1950393,
+            "heightM": 13.9,
+            "crownRadiusM": 4.3,
+            "seed": 90,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 55,
+            "byteOffset": 20935016
+          },
+          {
+            "lon": -87.4603128,
+            "lat": 20.1943496,
+            "heightM": 13.9,
+            "crownRadiusM": 4.3,
+            "seed": 146,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 57,
+            "byteOffset": 20935032
+          },
+          {
+            "lon": -87.4620214,
+            "lat": 20.1949386,
+            "heightM": 13.8,
+            "crownRadiusM": 4.3,
+            "seed": 139,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 60,
+            "byteOffset": 20935056
+          },
+          {
+            "lon": -87.462244,
+            "lat": 20.1942816,
+            "heightM": 13.0,
+            "crownRadiusM": 4.0,
+            "seed": 2,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 73,
+            "byteOffset": 20935160
+          },
+          {
+            "lon": -87.4614903,
+            "lat": 20.1949991,
+            "heightM": 13.0,
+            "crownRadiusM": 4.0,
+            "seed": 3,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 75,
+            "byteOffset": 20935176
+          },
+          {
+            "lon": -87.4622628,
+            "lat": 20.1941381,
+            "heightM": 13.0,
+            "crownRadiusM": 4.0,
+            "seed": 27,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 85,
+            "byteOffset": 20935256
+          },
+          {
+            "lon": -87.4630004,
+            "lat": 20.1925194,
+            "heightM": 13.0,
+            "crownRadiusM": 4.0,
+            "seed": 146,
+            "tile": "14/4211/7253",
+            "tileRecordIndex": 131,
+            "byteOffset": 20935624
+          }
+        ],
+        "format": {
+          "struct": "<HHBBBB",
+          "bytes_per_tree": 8,
+          "extent": 8192,
+          "zoom": 14,
+          "order": "per tile: height desc, seed asc (LOD thinning by prefix)",
+          "units": "x/y tile units (extent 8192, 0.2986 m), h/r decimetres, seed 0-255"
+        },
+        "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+        "attribution": "High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0); source imagery for CHM (c) 2016 Maxar"
+      }
+    }
+  },
+  "existingOwnership": {
+    "styleWallsCaps": "styleFor draws wall prism/bevel/cap and roof detail layers (buildings-wall/buildings-bevel/buildings/roof-rim/roof-step/roof-ridge/roof-gear/roof-openings); roofmesh is additive pitched planes above the cap",
+    "materialOverlays": "atlas-mat-walls above buildings-wall / before buildings-bevel; atlas-mat-roofs below roof-rim",
+    "customLayers": "atlas-sea before buildings-flat; atlas-trees before buildings-flat; atlas-shadows before buildings-wall; roofmesh before places; atlas-beacon before places; atlas-miniature near places; atlas-bloom before places when enabled",
+    "roads": "merged road twins exist as explicit layers after basemap roads; see live layer order in 05a fixture/capture",
+    "dualOwnershipWarning": "A/B must swap ownership at a frame boundary only after upload+shader validation; mask/restore only the native features actually replaced; do not hide an entire building layer or draw coincident shells."
+  },
+  "meshFixture": {
+    "primary": "mesh-sample.json",
+    "primaryDigest": "903f50ae11b3bd78709337996721500e45b81348b5de71c405ff2cdc6c71bd75",
+    "courtyardDigest": "db5b9dd56e689b3591bf00a1f9109a7459fddf77ce0fbe2442a219c21461672f",
+    "multipartDigest": "472033c955a6cc92291af3d335fd85dd83f5a34a89e2aabcbc1653436451a543",
+    "sharedForPaths": [
+      "native",
+      "three"
+    ],
+    "note": "Same immutable CPU payload/digests are frozen for both candidate adapters; do not optimise one candidate with different art.",
+    "meshSampleDigest": "903f50ae11b3bd78709337996721500e45b81348b5de71c405ff2cdc6c71bd75"
+  },
+  "localReproduction": [
+    "python3 docs/evidence/atlas-world-focus/P05/scripts/build-block-fixture.py",
+    "node scripts/test-atlas-world.mjs --mesh docs/evidence/atlas-world-focus/P05/block/mesh-sample.json",
+    "sha256sum /home/admin/.cache/opencode-tmp/opencode/street-assets/heights.pmtiles /home/admin/.cache/opencode-tmp/opencode/street-assets/roofs.pmtiles /home/admin/.cache/opencode-tmp/opencode/street-assets/roofmesh.bin /home/admin/.cache/opencode-tmp/opencode/street-assets/landcover.pmtiles /home/admin/.cache/opencode-tmp/opencode/street-assets/a462a1a40b5c/trees.bin /home/admin/.cache/opencode-tmp/opencode/street-assets/a462a1a40b5c/trees.index.json"
+  ],
+  "drift": {
+    "mapAssetSet": "857163f0c0d1",
+    "matchesActiveAssets": true,
+    "note": "Source hashes were re-verified at freeze time against front/src/designs/atlas/map-assets.json (heights/roofs/roofmesh/landcover) and active tree pair a462a1a40b5c (trees.bin 9e1c84..., index 3ae481...). No drift observed in P05."
+  },
+  "boundaries": {
+    "mapSetRebuilt": false,
+    "generatedOrScrapedGeometry": false,
+    "listingRooftopClaim": false,
+    "unknownHeightInventedStoreys": false,
+    "productionCodeFixtureConstants": false
+  },
+  "sourceSetHashes": {
+    "heights": "7f686497dd8f1fafa1e7324c86c6a8efebdf895de53112dff2dc39558acf595c",
+    "roofs": "e15afcf3ed44424eaff1aa880f66245e152dd0059c7530c11b968d792f910324",
+    "roofmesh": "f2498d2307fae4bf65c924cf7ec773b8e458af4b63c31e8a4ebd6306bd002f83",
+    "trees_bin": "9e1c84b17c9009375561af8b6d61eeb106e1ec707b72afcbc3740494a3f31e5c",
+    "trees_index": "3ae481027e0a87fc38d800ab691e56feda552566c3cde17283c68dc031e09d17",
+    "landcover": "4e3e1e8edf9d3d2d1ee32965f92a215987ed56937f76b2b1785dc088b2467e23"
+  }
+}

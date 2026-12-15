@@ -1,0 +1,411 @@
+{
+  "name": "northCrossing",
+  "capture": "desktop-day",
+  "diagnosticOnly": true,
+  "frameCount": 28,
+  "frames": [
+    {
+      "file": "clips/northCrossing/frame-000.jpg",
+      "timestamp": 1797308008.261066
+    },
+    {
+      "file": "clips/northCrossing/frame-001.jpg",
+      "timestamp": 1797308008.969702
+    },
+    {
+      "file": "clips/northCrossing/frame-002.jpg",
+      "timestamp": 1797308010.701
+    },
+    {
+      "file": "clips/northCrossing/frame-003.jpg",
+      "timestamp": 1797308010.754493
+    },
+    {
+      "file": "clips/northCrossing/frame-004.jpg",
+      "timestamp": 1797308012.898531
+    },
+    {
+      "file": "clips/northCrossing/frame-005.jpg",
+      "timestamp": 1797308014.985474
+    },
+    {
+      "file": "clips/northCrossing/frame-006.jpg",
+      "timestamp": 1797308017.164064
+    },
+    {
+      "file": "clips/northCrossing/frame-007.jpg",
+      "timestamp": 1797308019.215422
+    },
+    {
+      "file": "clips/northCrossing/frame-008.jpg",
+      "timestamp": 1797308021.291779
+    },
+    {
+      "file": "clips/northCrossing/frame-009.jpg",
+      "timestamp": 1797308023.227973
+    },
+    {
+      "file": "clips/northCrossing/frame-010.jpg",
+      "timestamp": 1797308025.341367
+    },
+    {
+      "file": "clips/northCrossing/frame-011.jpg",
+      "timestamp": 1797308027.247791
+    },
+    {
+      "file": "clips/northCrossing/frame-012.jpg",
+      "timestamp": 1797308029.237571
+    },
+    {
+      "file": "clips/northCrossing/frame-013.jpg",
+      "timestamp": 1797308031.173225
+    },
+    {
+      "file": "clips/northCrossing/frame-014.jpg",
+      "timestamp": 1797308033.120146
+    },
+    {
+      "file": "clips/northCrossing/frame-015.jpg",
+      "timestamp": 1797308035.04538
+    },
+    {
+      "file": "clips/northCrossing/frame-016.jpg",
+      "timestamp": 1797308036.961757
+    },
+    {
+      "file": "clips/northCrossing/frame-017.jpg",
+      "timestamp": 1797308038.896076
+    },
+    {
+      "file": "clips/northCrossing/frame-018.jpg",
+      "timestamp": 1797308040.841697
+    },
+    {
+      "file": "clips/northCrossing/frame-019.jpg",
+      "timestamp": 1797308043.225589
+    },
+    {
+      "file": "clips/northCrossing/frame-020.jpg",
+      "timestamp": 1797308045.120258
+    },
+    {
+      "file": "clips/northCrossing/frame-021.jpg",
+      "timestamp": 1797308047.081788
+    },
+    {
+      "file": "clips/northCrossing/frame-022.jpg",
+      "timestamp": 1797308049.005365
+    },
+    {
+      "file": "clips/northCrossing/frame-023.jpg",
+      "timestamp": 1797308050.928114
+    },
+    {
+      "file": "clips/northCrossing/frame-024.jpg",
+      "timestamp": 1797308052.893461
+    },
+    {
+      "file": "clips/northCrossing/frame-025.jpg",
+      "timestamp": 1797308054.97631
+    },
+    {
+      "file": "clips/northCrossing/frame-026.jpg",
+      "timestamp": 1797308056.877757
+    },
+    {
+      "file": "clips/northCrossing/frame-027.jpg",
+      "timestamp": 1797308058.780243
+    }
+  ],
+  "result": {
+    "samples": [
+      {
+        "t": 162220,
+        "bearing": -12,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -12,
+        "bearingWrapped": 348
+      },
+      {
+        "t": 162224,
+        "bearing": -11,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -11,
+        "bearingWrapped": 349
+      },
+      {
+        "t": 162321,
+        "bearing": -10,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -10,
+        "bearingWrapped": 350
+      },
+      {
+        "t": 164495,
+        "bearing": -9,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -9,
+        "bearingWrapped": 351
+      },
+      {
+        "t": 166548,
+        "bearing": -8,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -8,
+        "bearingWrapped": 352
+      },
+      {
+        "t": 168720,
+        "bearing": -7,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -7,
+        "bearingWrapped": 353
+      },
+      {
+        "t": 170762,
+        "bearing": -6,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -6,
+        "bearingWrapped": 354
+      },
+      {
+        "t": 172847,
+        "bearing": -5,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -5,
+        "bearingWrapped": 355
+      },
+      {
+        "t": 174786,
+        "bearing": -4,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -4,
+        "bearingWrapped": 356
+      },
+      {
+        "t": 176897,
+        "bearing": -3,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -3,
+        "bearingWrapped": 357
+      },
+      {
+        "t": 178784,
+        "bearing": -2,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -2,
+        "bearingWrapped": 358
+      },
+      {
+        "t": 180793,
+        "bearing": -1,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": -1,
+        "bearingWrapped": 359
+      },
+      {
+        "t": 182749,
+        "bearing": 0,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 0,
+        "bearingWrapped": 0
+      },
+      {
+        "t": 184669,
+        "bearing": 1,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 1,
+        "bearingWrapped": 1
+      },
+      {
+        "t": 186594,
+        "bearing": 2,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 2,
+        "bearingWrapped": 2
+      },
+      {
+        "t": 188520,
+        "bearing": 3,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 3,
+        "bearingWrapped": 3
+      },
+      {
+        "t": 190456,
+        "bearing": 4,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 4,
+        "bearingWrapped": 4
+      },
+      {
+        "t": 192427,
+        "bearing": 5,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 5,
+        "bearingWrapped": 5
+      },
+      {
+        "t": 194771,
+        "bearing": 6,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 6,
+        "bearingWrapped": 6
+      },
+      {
+        "t": 196683,
+        "bearing": 7,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 7,
+        "bearingWrapped": 7
+      },
+      {
+        "t": 198621,
+        "bearing": 8,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 8,
+        "bearingWrapped": 8
+      },
+      {
+        "t": 200559,
+        "bearing": 9,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 9,
+        "bearingWrapped": 9
+      },
+      {
+        "t": 202478,
+        "bearing": 10,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 10,
+        "bearingWrapped": 10
+      },
+      {
+        "t": 204438,
+        "bearing": 11,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 11,
+        "bearingWrapped": 11
+      },
+      {
+        "t": 206516,
+        "bearing": 12,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 12,
+        "bearingWrapped": 12
+      },
+      {
+        "t": 206517,
+        "bearing": 12,
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "bearingUnwrapped": 12,
+        "bearingWrapped": 12
+      }
+    ],
+    "end": 12,
+    "unwrappedContinuous": true,
+    "crossedNorth": true,
+    "sampleCount": 26,
+    "bearingStart": -12,
+    "bearingEnd": 12,
+    "unwrappedEnd": 12,
+    "crossedAt": {
+      "t": 182749,
+      "fromWrapped": 359,
+      "toWrapped": 0
+    },
+    "bearingStartWrappedDeg": 348,
+    "bearingEndWrappedDeg": 12
+  },
+  "file": "clips/northCrossing/clip.json",
+  "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12",
+  "pose": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 17,
+    "pitch": 85,
+    "bearing": 348
+  },
+  "description": "bearing steps 348 -> 372 (wrapped through 000/north; MapLibre signed getBearing -12 -> +12); unwrapped continuity recorded",
+  "recapturedUtc": "2026-12-15T04:14:22.575Z"
+}

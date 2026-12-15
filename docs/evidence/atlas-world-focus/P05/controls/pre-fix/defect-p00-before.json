@@ -1,0 +1,44 @@
+{
+  "frame": "controls/pre-fix/defect-p00-before.jpg",
+  "sourceProbeFrame": "/home/admin/.cache/opencode-tmp/opencode/p05probe/base.png (converted to JPEG q92)",
+  "capturedOn": "pre-fix probe frame captured before the sea-layer.mjs fix (source file mtime 2026-12-15T02:44:20Z UTC; converted to JPEG q92 for evidence, original probe rows in defect-p00-before-probe data)",
+  "route": "/explore?city=tulum&hood=aldea%20zama&reveal=off&t=12:30&date=2026-12-12 (P00 defect pose)",
+  "pose": {
+    "center": [
+      -87.4619,
+      20.1986
+    ],
+    "zoom": 17,
+    "pitch": 85,
+    "bearing": 100.68
+  },
+  "viewport": {
+    "w": 1440,
+    "h": 833,
+    "dpr": 1
+  },
+  "note": "Default route (no focus dashboard padding) reproduces P00 black horizon band rows 324-336; same build P00 evidence: P00/defects/roof-up-z17-p85-b100.68.jpg. Probe readPixels baseline rows 324-336 = [8,4,1,255] with sea/sky/bg/layers excluded; pre-fix defect is the base MapLibre sky void + sea-layer early-return gap (fixed in sea-layer.mjs).",
+  "darkBandRows": [
+    324,
+    325,
+    326,
+    327,
+    328,
+    329,
+    330,
+    331,
+    332,
+    333,
+    334,
+    335,
+    336
+  ],
+  "darkBandRuns": [
+    {
+      "start": 324,
+      "end": 336,
+      "rows": 13
+    }
+  ],
+  "imageSha256": "68071ed68f1ad89f71c061a54480218b9a521f6994d468493559e3a833fb0f0a"
+}

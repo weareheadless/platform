@@ -124,7 +124,20 @@ void main() {
   if (u_greenInvert > 0.5) water *= 1.0 - aboveHorizon;
   else water *= 1.0 - aboveHorizon * clamp(voidHere, 0.0, 1.0);
   if (water < 0.004) {
-    fragColor = vec4(src, 1.0);
+    vec3 outEarly = src;
+    if (u_skyGain > 0.5) {
+      // MapLibre's sky pass leaves the no-data void at steep pitch uninitialised (pure black)
+      // where its mathematical horizon cuts above the rendered ground; the sea sky band below
+      // only runs on water pixels, so it never reached that void. Fill only pure-black void
+      // pixels above the horizon with the clock's own sky gradient; land, town, bright pixels
+      // and night palettes are untouched (u_skyHorizon/u_skyTop come from the active clock).
+      float voidBlack = 1.0 - smoothstep(0.0, 0.012, max(src.r, max(src.g, src.b)));
+      float above = smoothstep(u_horizon - 0.001, u_horizon + 0.002, v_uv.y);
+      float t = clamp((v_uv.y - u_horizon) / max(0.001, 1.0 - u_horizon), 0.0, 1.0);
+      vec3 sky = mix(u_skyHorizon, u_skyTop, t);
+      outEarly = mix(outEarly, sky, above * voidBlack);
+    }
+    fragColor = vec4(outEarly, 1.0);
     return;
   }
   float t = clamp(v_uv.y / max(0.001, u_horizon), 0.0, 1.0);

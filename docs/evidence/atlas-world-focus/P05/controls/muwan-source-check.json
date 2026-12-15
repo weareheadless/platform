@@ -1,0 +1,16 @@
+{
+  "checkedUtc": "2026-12-15T03:17:10.346453+00:00",
+  "route": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan",
+  "htmlSha256": "cf832708bd98e3135e836a8f5d10bb261067b8805b68d128dbb98704b4a4df24",
+  "htmlBytes": 344831,
+  "evidenceCopy": "P00/P02 history; this check reads live dev SSR for current content bundle",
+  "checks": {
+    "singleAskUsdText": true,
+    "noFromPrefixNearAsk": true,
+    "isFromFalseInPayload": true,
+    "priceListMxn2887500": true,
+    "priceListDate17Sep2026": true
+  },
+  "conclusion": "Source data unchanged: Muwan has a single published ask (price_from = price_to = 2,887,500 MXN; isFrom=false), displayed as $145,485 without \"From\". Retain audited single ask; do not add From without a source data change.",
+  "note": "The brief/P02 conflict (From vs single ask) was a presentation discrepancy, not a source range; no production change made."
+}

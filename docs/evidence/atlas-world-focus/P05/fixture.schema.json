@@ -1,0 +1,509 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "atlas-world-focus/P05/route-fixture/1",
+  "title": "P05a live route fixture",
+  "type": "object",
+  "required": [
+    "schema",
+    "generatedUtc",
+    "captures",
+    "journey",
+    "metadata",
+    "events",
+    "poses",
+    "anchors",
+    "frames",
+    "clips"
+  ],
+  "properties": {
+    "schema": {
+      "const": "atlas-world-focus/P05/route-fixture/1"
+    },
+    "generatedUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "base": {
+      "type": "string"
+    },
+    "captures": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "viewport",
+          "dpr",
+          "clock",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "viewport": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "dpr": {
+            "type": "number"
+          },
+          "clock": {
+            "type": "object",
+            "required": [
+              "t",
+              "date",
+              "timezone"
+            ],
+            "properties": {
+              "t": {
+                "enum": [
+                  "12:30",
+                  "21:00"
+                ]
+              },
+              "date": {
+                "const": "2026-12-12"
+              },
+              "timezone": {
+                "const": "America/Cancun"
+              }
+            }
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "journey": {
+      "type": "object",
+      "required": [
+        "phases",
+        "homes",
+        "snapshotVerification"
+      ],
+      "properties": {
+        "phases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "phase"
+            ],
+            "properties": {
+              "phase": {
+                "type": "string"
+              },
+              "at": {
+                "type": "number"
+              },
+              "scope": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "homes": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "slug",
+              "order"
+            ],
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "order": {
+                "type": "integer"
+              },
+              "eligible": {
+                "type": "boolean"
+              },
+              "price": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "askUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "isFrom": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "selectionOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "substitution": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "snapshotVerification": {
+          "type": "object",
+          "required": [
+            "ok",
+            "checks"
+          ],
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "build",
+        "dataHashes",
+        "layerOrder",
+        "clock",
+        "locale",
+        "units",
+        "switches",
+        "viewport",
+        "dpr",
+        "cache",
+        "device",
+        "seed",
+        "timezone"
+      ],
+      "properties": {
+        "build": {
+          "type": "object",
+          "requiresOne": [
+            "head",
+            "commit",
+            "headSha"
+          ],
+          "properties": {
+            "head": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "headSha": {
+              "type": "string"
+            },
+            "branch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dirty": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "dataHashes": {
+          "type": "object"
+        },
+        "layerOrder": {
+          "type": "array",
+          "minItems": 10,
+          "items": {
+            "type": "string"
+          }
+        },
+        "clock": {
+          "type": "object"
+        },
+        "locale": {
+          "type": [
+            "string",
+            "object"
+          ]
+        },
+        "units": {
+          "type": [
+            "string",
+            "object"
+          ]
+        },
+        "switches": {
+          "type": "object"
+        },
+        "viewport": {
+          "type": [
+            "object",
+            "array",
+            "string"
+          ]
+        },
+        "dpr": {
+          "type": "number"
+        },
+        "cache": {
+          "type": [
+            "string",
+            "object"
+          ]
+        },
+        "device": {
+          "type": [
+            "string",
+            "object"
+          ]
+        },
+        "seed": {
+          "type": [
+            "number",
+            "string",
+            "object"
+          ]
+        },
+        "timezone": {
+          "type": "string"
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "type"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "type": {
+            "type": "string"
+          },
+          "utc": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "poses": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "center",
+          "zoom",
+          "pitch",
+          "bearing"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "center": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          },
+          "zoom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pitch": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bearing": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bearingUnwrapped": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "padding": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "cameraLift": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": [
+              "integer",
+              "string",
+              "null"
+            ]
+          },
+          "dashboardRects": {
+            "type": [
+              "array",
+              "object",
+              "null"
+            ]
+          },
+          "beaconBounds": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "description": "Region still poses may have null camera fields because the region entry is a static still without a live map camera; city/hood/home poses carry numeric live camera fields."
+    },
+    "anchors": {
+      "type": "object",
+      "required": [
+        "roofEdge",
+        "recessedBay",
+        "crown",
+        "shorePoint",
+        "sunPath"
+      ],
+      "properties": {
+        "roofEdge": {
+          "$ref": "#/$defs/anchor"
+        },
+        "recessedBay": {
+          "$ref": "#/$defs/anchor"
+        },
+        "crown": {
+          "$ref": "#/$defs/anchor"
+        },
+        "shorePoint": {
+          "$ref": "#/$defs/anchor"
+        },
+        "sunPath": {
+          "$ref": "#/$defs/anchor"
+        }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "phase",
+          "file"
+        ],
+        "properties": {
+          "phase": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "crop": {
+            "type": [
+              "object",
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "file"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "frameCount": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "required": [
+        "world",
+        "screen",
+        "crop"
+      ],
+      "properties": {
+        "world": {
+          "type": "object"
+        },
+        "screen": {
+          "type": "object"
+        },
+        "crop": {
+          "type": "object"
+        },
+        "diagnosticOnly": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

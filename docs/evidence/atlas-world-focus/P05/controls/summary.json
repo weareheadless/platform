@@ -1,0 +1,1353 @@
+{
+  "schema": "atlas-world-focus/P05/controls-summary/1",
+  "source": "re-analysis of real saved P05b frames (PIL/numpy), no browser",
+  "defect": {
+    "pose": {
+      "center": [
+        -87.4619,
+        20.1986
+      ],
+      "zoom": 17,
+      "pitch": 85,
+      "bearing": 100.68
+    },
+    "route": "default P00 route /explore?city=tulum&hood=aldea+zama (no focus padding)",
+    "before": {
+      "file": "controls/pre-fix/defect-p00-before.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 149.913,
+      "meanRGB": [
+        150.52,
+        151.83,
+        129.1
+      ],
+      "nearBlackRows": 13,
+      "darkRuns": [
+        {
+          "start": 324,
+          "end": 336,
+          "rows": 13
+        }
+      ],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [
+        {
+          "start": 324,
+          "end": 336,
+          "rows": 13
+        }
+      ],
+      "bottomUiDarkRuns": [],
+      "longestDarkRun": {
+        "start": 324,
+        "end": 336,
+        "rows": 13
+      },
+      "detectedBlackHorizon": true
+    },
+    "beforeMeta": {
+      "frame": "controls/pre-fix/defect-p00-before.jpg",
+      "sourceProbeFrame": "/home/admin/.cache/opencode-tmp/opencode/p05probe/base.png (converted to JPEG q92)",
+      "capturedOn": "pre-fix probe frame captured before the sea-layer.mjs fix (source file mtime 2026-12-15T02:44:20Z UTC; converted to JPEG q92 for evidence, original probe rows in defect-p00-before-probe data)",
+      "route": "/explore?city=tulum&hood=aldea%20zama&reveal=off&t=12:30&date=2026-12-12 (P00 defect pose)",
+      "pose": {
+        "center": [
+          -87.4619,
+          20.1986
+        ],
+        "zoom": 17,
+        "pitch": 85,
+        "bearing": 100.68
+      },
+      "viewport": {
+        "w": 1440,
+        "h": 833,
+        "dpr": 1
+      },
+      "note": "Default route (no focus dashboard padding) reproduces P00 black horizon band rows 324-336; same build P00 evidence: P00/defects/roof-up-z17-p85-b100.68.jpg. Probe readPixels baseline rows 324-336 = [8,4,1,255] with sea/sky/bg/layers excluded; pre-fix defect is the base MapLibre sky void + sea-layer early-return gap (fixed in sea-layer.mjs).",
+      "darkBandRows": [
+        324,
+        325,
+        326,
+        327,
+        328,
+        329,
+        330,
+        331,
+        332,
+        333,
+        334,
+        335,
+        336
+      ],
+      "darkBandRuns": [
+        {
+          "start": 324,
+          "end": 336,
+          "rows": 13
+        }
+      ],
+      "imageSha256": "68071ed68f1ad89f71c061a54480218b9a521f6994d468493559e3a833fb0f0a"
+    },
+    "afterControl": {
+      "file": "controls/control/frames/day-defect.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 147.277,
+      "meanRGB": [
+        143.53,
+        149.45,
+        136.81
+      ],
+      "nearBlackRows": 0,
+      "darkRuns": [],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "afterMaterialsOn": {
+      "file": "controls/materials/frames/day-defect.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 113.861,
+      "meanRGB": [
+        99.87,
+        117.75,
+        116.5
+      ],
+      "nearBlackRows": 0,
+      "darkRuns": [],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "fixSource": "front/src/designs/atlas/lib/sea-layer.mjs (pure-black void above sea horizon filled with active clock sky gradient before non-water early return)",
+    "conclusion": "P00 black horizon confirmed in before frame (13 dark rows 324-336); both refreshed post-fix controls show zero dark horizon rows at the same pose/build."
+  },
+  "runs": {
+    "control": {
+      "label": "post-fix",
+      "failures": [],
+      "runs": [
+        {
+          "clock": {
+            "name": "day",
+            "t": "12:30",
+            "date": "2026-12-12",
+            "timezone": "America/Cancun"
+          },
+          "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "dpr": 1,
+          "focus": "unfolded",
+          "materialsSwitch": null,
+          "buildHead": "42891dc359972f30558a113ec6697cf920e4bdcb",
+          "buildDirty": true,
+          "assetsLoaded": true,
+          "materialResponses": 0,
+          "distinctMaterialUrls": [],
+          "materialImagesLoaded": [],
+          "materials": {
+            "on": false,
+            "requested": {
+              "wall": false,
+              "roof": false,
+              "canopy": false
+            },
+            "roofmesh": {
+              "requested": false,
+              "active": false,
+              "strength": 0,
+              "bytes": 0,
+              "error": null
+            },
+            "trees": {
+              "requested": false,
+              "active": false,
+              "strength": 0,
+              "bytes": 0,
+              "error": null
+            },
+            "errors": []
+          },
+          "errors": [],
+          "defectFrame": "controls/control/frames/day-defect.jpg"
+        },
+        {
+          "clock": {
+            "name": "night",
+            "t": "21:00",
+            "date": "2026-12-12",
+            "timezone": "America/Cancun"
+          },
+          "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "dpr": 1,
+          "focus": "unfolded",
+          "materialsSwitch": null,
+          "buildHead": "42891dc359972f30558a113ec6697cf920e4bdcb",
+          "buildDirty": true,
+          "assetsLoaded": true,
+          "materialResponses": 0,
+          "distinctMaterialUrls": [],
+          "materialImagesLoaded": [],
+          "materials": {
+            "on": false,
+            "requested": {
+              "wall": false,
+              "roof": false,
+              "canopy": false
+            },
+            "roofmesh": {
+              "requested": false,
+              "active": false,
+              "strength": 0,
+              "bytes": 0,
+              "error": null
+            },
+            "trees": {
+              "requested": false,
+              "active": false,
+              "strength": 0,
+              "bytes": 0,
+              "error": null
+            },
+            "errors": []
+          },
+          "errors": [],
+          "defectFrame": null
+        }
+      ]
+    },
+    "materials": {
+      "label": "post-fix",
+      "failures": [],
+      "runs": [
+        {
+          "clock": {
+            "name": "day",
+            "t": "12:30",
+            "date": "2026-12-12",
+            "timezone": "America/Cancun"
+          },
+          "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12&materials=on",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "dpr": 1,
+          "focus": "unfolded",
+          "materialsSwitch": "on",
+          "buildHead": "42891dc359972f30558a113ec6697cf920e4bdcb",
+          "buildDirty": true,
+          "assetsLoaded": true,
+          "materialResponses": 4,
+          "distinctMaterialUrls": [
+            "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+            "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+            "/atlas-materials/ddd62d6449a6/wall-detail.webp"
+          ],
+          "materialImagesLoaded": [
+            "atlas-mat-wall",
+            "atlas-mat-roof"
+          ],
+          "materials": {
+            "on": true,
+            "requested": {
+              "wall": true,
+              "roof": true,
+              "canopy": true
+            },
+            "roofmesh": {
+              "requested": true,
+              "active": true,
+              "strength": 1.1,
+              "bytes": 71502,
+              "error": null
+            },
+            "trees": {
+              "requested": true,
+              "active": true,
+              "strength": 0.9,
+              "bytes": 94066,
+              "error": null
+            },
+            "errors": []
+          },
+          "errors": [],
+          "defectFrame": "controls/materials/frames/day-defect.jpg"
+        },
+        {
+          "clock": {
+            "name": "night",
+            "t": "21:00",
+            "date": "2026-12-12",
+            "timezone": "America/Cancun"
+          },
+          "url": "http://127.0.0.1:4348/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=21:00&date=2026-12-12&materials=on",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "dpr": 1,
+          "focus": "unfolded",
+          "materialsSwitch": "on",
+          "buildHead": "42891dc359972f30558a113ec6697cf920e4bdcb",
+          "buildDirty": true,
+          "assetsLoaded": true,
+          "materialResponses": 4,
+          "distinctMaterialUrls": [
+            "/atlas-materials/ddd62d6449a6/canopy-foliage.webp",
+            "/atlas-materials/ddd62d6449a6/roof-detail.webp",
+            "/atlas-materials/ddd62d6449a6/wall-detail.webp"
+          ],
+          "materialImagesLoaded": [
+            "atlas-mat-wall",
+            "atlas-mat-roof"
+          ],
+          "materials": {
+            "on": true,
+            "requested": {
+              "wall": true,
+              "roof": true,
+              "canopy": true
+            },
+            "roofmesh": {
+              "requested": true,
+              "active": true,
+              "strength": 1.1,
+              "bytes": 71502,
+              "error": null
+            },
+            "trees": {
+              "requested": true,
+              "active": true,
+              "strength": 0.9,
+              "bytes": 94066,
+              "error": null
+            },
+            "errors": []
+          },
+          "errors": [],
+          "defectFrame": null
+        }
+      ]
+    }
+  },
+  "palette": {
+    "control.day.home": {
+      "file": "controls/control/frames/day-home.jpg",
+      "width": 1440,
+      "height": 900,
+      "meanLuma": 90.033,
+      "meanRGB": [
+        86.36,
+        92.19,
+        79.47
+      ],
+      "nearBlackRows": 59,
+      "darkRuns": [
+        {
+          "start": 828,
+          "end": 829,
+          "rows": 2
+        },
+        {
+          "start": 834,
+          "end": 855,
+          "rows": 22
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 108,
+        "end": 702
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [
+        {
+          "start": 828,
+          "end": 829,
+          "rows": 2
+        },
+        {
+          "start": 834,
+          "end": 855,
+          "rows": 22
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "control.day.home-map": {
+      "file": "controls/control/frames/day-home-map.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 78.201,
+      "meanRGB": [
+        73.93,
+        80.54,
+        67.62
+      ],
+      "nearBlackRows": 59,
+      "darkRuns": [
+        {
+          "start": 761,
+          "end": 762,
+          "rows": 2
+        },
+        {
+          "start": 767,
+          "end": 788,
+          "rows": 22
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [
+        {
+          "start": 761,
+          "end": 762,
+          "rows": 2
+        },
+        {
+          "start": 767,
+          "end": 788,
+          "rows": 22
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "control.night.home": {
+      "file": "controls/control/frames/night-home.jpg",
+      "width": 1440,
+      "height": 900,
+      "meanLuma": 50.155,
+      "meanRGB": [
+        49.6,
+        50.42,
+        49.14
+      ],
+      "nearBlackRows": 176,
+      "darkRuns": [
+        {
+          "start": 78,
+          "end": 80,
+          "rows": 3
+        },
+        {
+          "start": 82,
+          "end": 87,
+          "rows": 6
+        },
+        {
+          "start": 90,
+          "end": 90,
+          "rows": 1
+        },
+        {
+          "start": 92,
+          "end": 92,
+          "rows": 1
+        },
+        {
+          "start": 95,
+          "end": 111,
+          "rows": 17
+        },
+        {
+          "start": 113,
+          "end": 122,
+          "rows": 10
+        },
+        {
+          "start": 726,
+          "end": 726,
+          "rows": 1
+        },
+        {
+          "start": 737,
+          "end": 738,
+          "rows": 2
+        },
+        {
+          "start": 740,
+          "end": 740,
+          "rows": 1
+        },
+        {
+          "start": 745,
+          "end": 771,
+          "rows": 27
+        },
+        {
+          "start": 782,
+          "end": 796,
+          "rows": 15
+        },
+        {
+          "start": 798,
+          "end": 798,
+          "rows": 1
+        },
+        {
+          "start": 800,
+          "end": 855,
+          "rows": 56
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 108,
+        "end": 702
+      },
+      "horizonDarkRuns": [
+        {
+          "start": 95,
+          "end": 111,
+          "rows": 17
+        },
+        {
+          "start": 113,
+          "end": 122,
+          "rows": 10
+        }
+      ],
+      "bottomUiDarkRuns": [
+        {
+          "start": 726,
+          "end": 726,
+          "rows": 1
+        },
+        {
+          "start": 737,
+          "end": 738,
+          "rows": 2
+        },
+        {
+          "start": 740,
+          "end": 740,
+          "rows": 1
+        },
+        {
+          "start": 745,
+          "end": 771,
+          "rows": 27
+        },
+        {
+          "start": 782,
+          "end": 796,
+          "rows": 15
+        },
+        {
+          "start": 798,
+          "end": 798,
+          "rows": 1
+        },
+        {
+          "start": 800,
+          "end": 855,
+          "rows": 56
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": {
+        "start": 95,
+        "end": 111,
+        "rows": 17
+      },
+      "detectedBlackHorizon": true
+    },
+    "control.night.home-map": {
+      "file": "controls/control/frames/night-home-map.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 35.129,
+      "meanRGB": [
+        34.19,
+        35.43,
+        34.86
+      ],
+      "nearBlackRows": 176,
+      "darkRuns": [
+        {
+          "start": 11,
+          "end": 13,
+          "rows": 3
+        },
+        {
+          "start": 15,
+          "end": 24,
+          "rows": 10
+        },
+        {
+          "start": 28,
+          "end": 44,
+          "rows": 17
+        },
+        {
+          "start": 46,
+          "end": 53,
+          "rows": 8
+        },
+        {
+          "start": 659,
+          "end": 659,
+          "rows": 1
+        },
+        {
+          "start": 670,
+          "end": 671,
+          "rows": 2
+        },
+        {
+          "start": 673,
+          "end": 673,
+          "rows": 1
+        },
+        {
+          "start": 678,
+          "end": 704,
+          "rows": 27
+        },
+        {
+          "start": 715,
+          "end": 729,
+          "rows": 15
+        },
+        {
+          "start": 731,
+          "end": 731,
+          "rows": 1
+        },
+        {
+          "start": 733,
+          "end": 788,
+          "rows": 56
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [
+        {
+          "start": 659,
+          "end": 659,
+          "rows": 1
+        },
+        {
+          "start": 670,
+          "end": 671,
+          "rows": 2
+        },
+        {
+          "start": 673,
+          "end": 673,
+          "rows": 1
+        },
+        {
+          "start": 678,
+          "end": 704,
+          "rows": 27
+        },
+        {
+          "start": 715,
+          "end": 729,
+          "rows": 15
+        },
+        {
+          "start": 731,
+          "end": 731,
+          "rows": 1
+        },
+        {
+          "start": 733,
+          "end": 788,
+          "rows": 56
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "materials.day.home": {
+      "file": "controls/materials/frames/day-home.jpg",
+      "width": 1440,
+      "height": 900,
+      "meanLuma": 78.559,
+      "meanRGB": [
+        75.53,
+        80.31,
+        70.13
+      ],
+      "nearBlackRows": 77,
+      "darkRuns": [
+        {
+          "start": 805,
+          "end": 807,
+          "rows": 3
+        },
+        {
+          "start": 817,
+          "end": 855,
+          "rows": 39
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 108,
+        "end": 702
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [
+        {
+          "start": 805,
+          "end": 807,
+          "rows": 3
+        },
+        {
+          "start": 817,
+          "end": 855,
+          "rows": 39
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "materials.day.home-map": {
+      "file": "controls/materials/frames/day-home-map.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 65.842,
+      "meanRGB": [
+        62.28,
+        67.74,
+        57.56
+      ],
+      "nearBlackRows": 78,
+      "darkRuns": [
+        {
+          "start": 738,
+          "end": 740,
+          "rows": 3
+        },
+        {
+          "start": 748,
+          "end": 748,
+          "rows": 1
+        },
+        {
+          "start": 750,
+          "end": 788,
+          "rows": 39
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [
+        {
+          "start": 738,
+          "end": 740,
+          "rows": 3
+        },
+        {
+          "start": 748,
+          "end": 748,
+          "rows": 1
+        },
+        {
+          "start": 750,
+          "end": 788,
+          "rows": 39
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    },
+    "materials.night.home": {
+      "file": "controls/materials/frames/night-home.jpg",
+      "width": 1440,
+      "height": 900,
+      "meanLuma": 50.186,
+      "meanRGB": [
+        49.57,
+        50.48,
+        49.08
+      ],
+      "nearBlackRows": 180,
+      "darkRuns": [
+        {
+          "start": 78,
+          "end": 87,
+          "rows": 10
+        },
+        {
+          "start": 89,
+          "end": 92,
+          "rows": 4
+        },
+        {
+          "start": 95,
+          "end": 111,
+          "rows": 17
+        },
+        {
+          "start": 113,
+          "end": 122,
+          "rows": 10
+        },
+        {
+          "start": 726,
+          "end": 726,
+          "rows": 1
+        },
+        {
+          "start": 737,
+          "end": 738,
+          "rows": 2
+        },
+        {
+          "start": 740,
+          "end": 741,
+          "rows": 2
+        },
+        {
+          "start": 745,
+          "end": 771,
+          "rows": 27
+        },
+        {
+          "start": 782,
+          "end": 796,
+          "rows": 15
+        },
+        {
+          "start": 798,
+          "end": 798,
+          "rows": 1
+        },
+        {
+          "start": 800,
+          "end": 855,
+          "rows": 56
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 108,
+        "end": 702
+      },
+      "horizonDarkRuns": [
+        {
+          "start": 95,
+          "end": 111,
+          "rows": 17
+        },
+        {
+          "start": 113,
+          "end": 122,
+          "rows": 10
+        }
+      ],
+      "bottomUiDarkRuns": [
+        {
+          "start": 726,
+          "end": 726,
+          "rows": 1
+        },
+        {
+          "start": 737,
+          "end": 738,
+          "rows": 2
+        },
+        {
+          "start": 740,
+          "end": 741,
+          "rows": 2
+        },
+        {
+          "start": 745,
+          "end": 771,
+          "rows": 27
+        },
+        {
+          "start": 782,
+          "end": 796,
+          "rows": 15
+        },
+        {
+          "start": 798,
+          "end": 798,
+          "rows": 1
+        },
+        {
+          "start": 800,
+          "end": 855,
+          "rows": 56
+        },
+        {
+          "start": 857,
+          "end": 864,
+          "rows": 8
+        },
+        {
+          "start": 872,
+          "end": 881,
+          "rows": 10
+        },
+        {
+          "start": 883,
+          "end": 899,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": {
+        "start": 95,
+        "end": 111,
+        "rows": 17
+      },
+      "detectedBlackHorizon": true
+    },
+    "materials.night.home-map": {
+      "file": "controls/materials/frames/night-home-map.jpg",
+      "width": 1440,
+      "height": 833,
+      "meanLuma": 35.173,
+      "meanRGB": [
+        34.15,
+        35.52,
+        34.78
+      ],
+      "nearBlackRows": 173,
+      "darkRuns": [
+        {
+          "start": 11,
+          "end": 13,
+          "rows": 3
+        },
+        {
+          "start": 15,
+          "end": 20,
+          "rows": 6
+        },
+        {
+          "start": 25,
+          "end": 25,
+          "rows": 1
+        },
+        {
+          "start": 28,
+          "end": 44,
+          "rows": 17
+        },
+        {
+          "start": 46,
+          "end": 53,
+          "rows": 8
+        },
+        {
+          "start": 659,
+          "end": 659,
+          "rows": 1
+        },
+        {
+          "start": 670,
+          "end": 671,
+          "rows": 2
+        },
+        {
+          "start": 673,
+          "end": 673,
+          "rows": 1
+        },
+        {
+          "start": 678,
+          "end": 704,
+          "rows": 27
+        },
+        {
+          "start": 715,
+          "end": 729,
+          "rows": 15
+        },
+        {
+          "start": 731,
+          "end": 731,
+          "rows": 1
+        },
+        {
+          "start": 733,
+          "end": 788,
+          "rows": 56
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "horizonZone": {
+        "start": 100,
+        "end": 650
+      },
+      "horizonDarkRuns": [],
+      "bottomUiDarkRuns": [
+        {
+          "start": 659,
+          "end": 659,
+          "rows": 1
+        },
+        {
+          "start": 670,
+          "end": 671,
+          "rows": 2
+        },
+        {
+          "start": 673,
+          "end": 673,
+          "rows": 1
+        },
+        {
+          "start": 678,
+          "end": 704,
+          "rows": 27
+        },
+        {
+          "start": 715,
+          "end": 729,
+          "rows": 15
+        },
+        {
+          "start": 731,
+          "end": 731,
+          "rows": 1
+        },
+        {
+          "start": 733,
+          "end": 788,
+          "rows": 56
+        },
+        {
+          "start": 790,
+          "end": 797,
+          "rows": 8
+        },
+        {
+          "start": 805,
+          "end": 814,
+          "rows": 10
+        },
+        {
+          "start": 816,
+          "end": 832,
+          "rows": 17
+        }
+      ],
+      "longestDarkRun": null,
+      "detectedBlackHorizon": false
+    }
+  },
+  "nightMaterialsVsControl": {
+    "home": {
+      "meanAbsDiff": 1.1679,
+      "maxAbsDiff": 95.0,
+      "sharePixelsChanged": 0.35316
+    },
+    "home-map": {
+      "meanAbsDiff": 1.3184,
+      "maxAbsDiff": 91.0,
+      "sharePixelsChanged": 0.41061
+    },
+    "note": "Night control vs materials=on post-fix frames are near-identical; material overlays do not leak daytime palette into the night clock. Existing R7/R9 reveal/night paths untouched."
+  },
+  "muwanSourceCheck": {
+    "checkedUtc": "2026-12-15T03:17:10.346453+00:00",
+    "route": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan",
+    "htmlSha256": "cf832708bd98e3135e836a8f5d10bb261067b8805b68d128dbb98704b4a4df24",
+    "htmlBytes": 344831,
+    "evidenceCopy": "P00/P02 history; this check reads live dev SSR for current content bundle",
+    "checks": {
+      "singleAskUsdText": true,
+      "noFromPrefixNearAsk": true,
+      "isFromFalseInPayload": true,
+      "priceListMxn2887500": true,
+      "priceListDate17Sep2026": true
+    },
+    "conclusion": "Source data unchanged: Muwan has a single published ask (price_from = price_to = 2,887,500 MXN; isFrom=false), displayed as $145,485 without \"From\". Retain audited single ask; do not add From without a source data change.",
+    "note": "The brief/P02 conflict (From vs single ask) was a presentation discrepancy, not a source range; no production change made."
+  },
+  "paletteDelta": {
+    "control.dayHomeVsNightHomeMeanLuma": 39.878,
+    "control.dayMapVsNightMapMeanLuma": 43.072,
+    "materials.dayHomeVsNightHomeMeanLuma": 28.373,
+    "nightPreserved": true
+  },
+  "referenceP04NightHome": {
+    "meanLuma": 50.163,
+    "meanRGB": [
+      49.62,
+      50.43,
+      49.16
+    ],
+    "horizonDarkRuns": [
+      {
+        "start": 95,
+        "end": 111,
+        "rows": 17
+      },
+      {
+        "start": 113,
+        "end": 120,
+        "rows": 8
+      },
+      {
+        "start": 122,
+        "end": 124,
+        "rows": 3
+      }
+    ],
+    "note": "P04 reference frame (focus=unfolded night home) compared only for palette continuity; layout/build differ."
+  },
+  "frameHashes": {
+    "pre-fix/defect-p00-before.jpg": "68071ed68f1ad89f71c061a54480218b9a521f6994d468493559e3a833fb0f0a",
+    "defect-p00-after-probe.png": "185d780954444bb469e1ab887fe135fe20c6a4acf1ac1986f315c1217e2114c5",
+    "control/frames/day-defect.jpg": "d011cc12d02349e1522dc9af9b13434c2be77125a5b51e880670520edcadc9f6",
+    "control/frames/day-home.jpg": "dc92b3de87cfb3d23efadca490838ef553c7ec8d7c8740fd166d3ffbd4fb37ed",
+    "control/frames/day-home-map.jpg": "1ce8fe3b971852c27bd74ec74a6b7ad4ce6a188cacc0fa3e1439bb00fe4932b1",
+    "control/frames/night-home.jpg": "60cd0908672a4656054d25aebe331f26596277764ff1582efb0bd0268480f699",
+    "control/frames/night-home-map.jpg": "2295a6f5683fe61484f9b068ec8f620d566058018f52ee872f70abb5384e3ee7",
+    "materials/frames/day-defect.jpg": "df7f5a27911c56e443d187d7ad9060608ce0f511968a165a130c9d842fe4e165",
+    "materials/frames/day-home.jpg": "25d6c96303ad1b68d2b2a7528cba22202742dfcc41ddd7f52c65abae3a82d0e0",
+    "materials/frames/day-home-map.jpg": "5f166db61bd781e7a8ce796341cddc27984c245978925167291f3d1e0386e844",
+    "materials/frames/night-home.jpg": "8c7805a6f589e6e537ed667bb63e092b1405c48a924594c5043ce59616a4d6e6",
+    "materials/frames/night-home-map.jpg": "d72cd6ab170d60982b7c77a98c435070a8a1c72f0ac9c3d7ef7c76c57b9c3169"
+  }
+}

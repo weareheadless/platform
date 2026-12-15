@@ -1,0 +1,86 @@
+{
+  "seamLon": -87.462158203125,
+  "tiles": [
+    "15/8422/14506",
+    "15/8423/14506"
+  ],
+  "properties": {
+    "height": 3.2,
+    "source": "default",
+    "tone": 2,
+    "roof": 35,
+    "wall": 77
+  },
+  "fragments": [
+    {
+      "fixtureId": "15/8422/14506#353",
+      "tile": "15/8422/14506",
+      "boundsLonLat": [
+        -87.46221989393234,
+        20.19432711308194,
+        -87.462158203125,
+        20.19445297869072
+      ],
+      "polygonLonLat": [
+        [
+          [
+            -87.4621769785881,
+            20.19432711308194
+          ],
+          [
+            -87.46221989393234,
+            20.19443032288114
+          ],
+          [
+            -87.462158203125,
+            20.19445297869072
+          ],
+          [
+            -87.462158203125,
+            20.194334665018467
+          ],
+          [
+            -87.4621769785881,
+            20.19432711308194
+          ]
+        ]
+      ]
+    },
+    {
+      "fixtureId": "15/8423/14506#365",
+      "tile": "15/8423/14506",
+      "boundsLonLat": [
+        -87.462158203125,
+        20.194334665018467,
+        -87.46210724115372,
+        20.194455496002895
+      ],
+      "polygonLonLat": [
+        [
+          [
+            -87.46215283870697,
+            20.194455496002895
+          ],
+          [
+            -87.46210724115372,
+            20.19435480351587
+          ],
+          [
+            -87.462158203125,
+            20.194334665018467
+          ],
+          [
+            -87.462158203125,
+            20.19445297869072
+          ],
+          [
+            -87.46215283870697,
+            20.194455496002895
+          ]
+        ]
+      ]
+    }
+  ],
+  "unionAreaM2": 93.832,
+  "edgeOverlapNote": "Per-tile MVT simplification leaves the two fragments' seam chords slightly different; unary_union is reported as witness geometry only, not as a bit-exact reconstruction. P06 must reconstruct from whole features or stable neighbouring pieces, never cap a tile cut as a wall."
+}
