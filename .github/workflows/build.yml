@@ -433,7 +433,9 @@ jobs:
           [ -n "$expected" ] || { echo "REFUSED: front-release.txt has no FRONT= version"; exit 1; }
           url="https://${SITE}.weareheadless.site/"
           served=""
-          for attempt in 1 2 3 4 5 6; do
+          # Edge/custom-hostname propagation can take longer than 30 s after a Worker upload;
+          # poll up to 90 s rather than marking a verified install failed while the site catches up.
+          for attempt in $(seq 1 18); do
             served="$(curl -sS -o /dev/null -D - "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "x-wh-front:" { print $2 }' | tail -1 || true)"
             if [ "$served" = "$expected" ]; then
               echo "site $url serves front $expected"
