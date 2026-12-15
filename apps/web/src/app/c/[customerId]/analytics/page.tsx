@@ -350,7 +350,7 @@ export default async function AnalyticsPage({
               </Link>
             ))}
           </span>
-          <Link className="analytics-seo-link" href={`${base}/updates`}>Updates ↗</Link>
+          <Link className="analytics-seo-link" href={`${base}/updates`}>Market research ↗</Link>
           <Link className="analytics-seo-link" href={`${base}/seo`}>Recommendations ↗</Link>
         </div>
       </header>

@@ -123,7 +123,7 @@ export function UpdatesView({
             {UPDATE_KINDS.map((kind) => (
               <Link
                 key={kind.id}
-                href={kind.id === "all" ? `/c/${customerId}/updates` : `/c/${customerId}/updates?kind=${kind.id}`}
+                href={`/c/${customerId}/updates?kind=${kind.id === "all" ? "activity" : kind.id}`}
                 aria-current={kind.id === filter ? "page" : undefined}
               >
                 {kind.label}

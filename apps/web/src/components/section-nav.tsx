@@ -14,7 +14,7 @@ import { Icon } from "@/components/icon";
  */
 const PRIMARY = [
   { key: "feed", label: "Today", icon: "inbox", site: true },
-  { key: "updates", label: "Updates", icon: "arrow", site: false },
+  { key: "updates", label: "Research", icon: "spark", site: false },
   { key: "website", label: "Website", icon: "website", site: true },
   { key: "seo", label: "SEO", icon: "pulse", site: false },
   { key: "analytics", label: "Analytics", icon: "pulse", site: false },
@@ -123,7 +123,7 @@ export function SectionNav({ fallbackCustomer, operator }: { fallbackCustomer: s
 
 const TITLES: Record<string, string> = {
   feed: "Today",
-  updates: "Updates",
+  updates: "Market research",
   website: "Website",
   seo: "SEO",
   analytics: "Analytics",

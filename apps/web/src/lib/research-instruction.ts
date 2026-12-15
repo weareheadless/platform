@@ -1,4 +1,4 @@
-import type { ResearchFinding } from "./research";
+import { isSafeHttpUrl, type ResearchFinding } from "./research";
 
 /**
  * The instruction an article job is given when the owner asks the writer to write about research.
@@ -17,7 +17,7 @@ const MAX_SUMMARY = 1_200;
 const MAX_CITED_SOURCES = 5;
 
 function cited(finding: Pick<ResearchFinding, "sources">): string | null {
-  const sources = finding.sources.slice(0, MAX_CITED_SOURCES);
+  const sources = finding.sources.filter((source) => isSafeHttpUrl(source.url)).slice(0, MAX_CITED_SOURCES);
   if (!sources.length) return null;
   return [
     "Sources behind this finding:",
@@ -26,10 +26,13 @@ function cited(finding: Pick<ResearchFinding, "sources">): string | null {
 }
 
 /** The brief for an article written from one research finding. */
-export function findingInstructionFor(finding: Pick<ResearchFinding, "theme" | "summary" | "primaryQuery" | "sources">): string {
+export function findingInstructionFor(
+  finding: Pick<ResearchFinding, "theme" | "summary" | "primaryQuery" | "sources" | "implication">,
+): string {
   return [
     `Write an article for this business about something the research found: ${finding.theme}.`,
     `What the research found: ${finding.summary.slice(0, MAX_SUMMARY)}`,
+    finding.implication ? `Why it matters: ${finding.implication.slice(0, MAX_SUMMARY)}` : null,
     finding.primaryQuery ? `The search it should answer: "${finding.primaryQuery}".` : null,
     cited(finding),
     CITE,

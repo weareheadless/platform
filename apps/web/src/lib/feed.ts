@@ -372,7 +372,7 @@ function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined):
   /* The engine stores confidence as a whole percentage; a run that wrote `1` meant "certain", not
      "1%", and presenting that as a measured number would be a fabricated metric. Below 5 it is
      left out rather than shown at face value. */
-  const confidence = finding.confidence >= 5 ? finding.confidence : null;
+  const confidence = finding.confidence !== null && finding.confidence >= 5 ? finding.confidence : null;
   return {
     id: `research:${finding.id}`,
     source: "research",
@@ -401,7 +401,7 @@ function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined):
       { label: "Finding", value: finding.id },
       ...(finding.runId ? [{ label: "Run", value: finding.runId }] : []),
       { label: "Type", value: finding.type },
-      { label: "Confidence", value: `${finding.confidence}%` },
+      { label: "Confidence", value: finding.confidence === null ? "Unknown" : `${finding.confidence}%` },
       ...(finding.sentiment ? [{ label: "Sentiment", value: finding.sentiment }] : []),
       ...(finding.urgency ? [{ label: "Urgency", value: finding.urgency }] : []),
       ...(finding.suggestedActionKind ? [{ label: "Suggested", value: finding.suggestedActionKind }] : []),

@@ -1,7 +1,73 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import styles from "./workspace-surfaces.module.css";
+
+/**
+ * A one-time handoff from another screen into the website editor's chat: the instruction is put
+ * in the composer, unsent, keyed to this exact customer and site, and removed as soon as it is read.
+ */
+export type EditorHandoff = { instruction: string; consume: () => void };
+export const EditorHandoffContext = createContext<EditorHandoff | null>(null);
+const EDITOR_HANDOFF_PREFIX = "headless:editor-handoff:";
+
+export function editorHandoffKey(customerId: string, siteId: string): string {
+  return `${EDITOR_HANDOFF_PREFIX}${encodeURIComponent(customerId)}:${encodeURIComponent(siteId)}`;
+}
+
+function sessionStore(): Storage | null {
+  const candidates = [
+    typeof window !== "undefined" ? window : null,
+    typeof globalThis !== "undefined" ? globalThis : null,
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (candidate && "sessionStorage" in candidate && candidate.sessionStorage) return candidate.sessionStorage;
+    } catch {
+      // Access to storage can be denied; the handoff degrades to a normal navigation.
+    }
+  }
+  return null;
+}
+
+export function writeEditorHandoff(customerId: string, siteId: string, instruction: string): boolean {
+  const store = sessionStore();
+  if (!store) return false;
+  try {
+    store.setItem(editorHandoffKey(customerId, siteId), instruction);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearEditorHandoff(customerId: string, siteId: string): void {
+  const store = sessionStore();
+  if (!store) return;
+  try {
+    store.removeItem(editorHandoffKey(customerId, siteId));
+  } catch {
+    // Nothing to clean up when storage is unavailable.
+  }
+}
+
+export function takeEditorHandoff(customerId: string, siteId: string): string | null {
+  const store = sessionStore();
+  if (!store) return null;
+  const key = editorHandoffKey(customerId, siteId);
+  let value: string | null;
+  try {
+    value = store.getItem(key);
+  } catch {
+    return null;
+  }
+  try {
+    store.removeItem(key);
+  } catch {
+    // The instruction is still returned once; a broken storage cannot be repaired here.
+  }
+  return value;
+}
 
 
 
@@ -152,12 +218,35 @@ export function WorkspaceSurfaces({
   dialogs: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [handoff, setHandoff] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const consumeHandoff = useCallback(() => setHandoff(null), []);
+  const handoffValue = useMemo(
+    () => (handoff === null ? null : { instruction: handoff, consume: consumeHandoff }),
+    [handoff, consumeHandoff],
+  );
   function dismiss() {
     setOpen(false);
     trigger.current?.focus();
   }
+  useEffect(() => {
+    const match = /^\/c\/([^/]+)\/site\/([^/]+)\/edit\/?$/.exec(window.location.pathname);
+    if (!match) return;
+    let customerId: string;
+    let siteId: string;
+    try {
+      customerId = decodeURIComponent(match[1]!);
+      siteId = decodeURIComponent(match[2]!);
+    } catch {
+      return;
+    }
+    const instruction = takeEditorHandoff(customerId, siteId);
+    if (instruction === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the one-time handoff lives in sessionStorage and is read after hydration
+    setHandoff(instruction);
+    setOpen(true);
+  }, []);
   useEffect(() => {
     if (!open) return;
     close.current?.focus();
@@ -178,7 +267,9 @@ export function WorkspaceSurfaces({
       <div id="editor-chat" role="dialog" aria-label="Website chat" inert={!open}
         className={`assistant-dock-panel ${styles.conversationPane}`} data-open={open || undefined}>
         <button ref={close} type="button" className="assistant-close" aria-label="Close chat" onClick={dismiss}>×</button>
-        {conversation}
+        <EditorHandoffContext.Provider value={handoffValue}>
+          {conversation}
+        </EditorHandoffContext.Provider>
       </div>
       {dialogs}
     </>

@@ -67,7 +67,7 @@ describe("research findings, as the engine serves them", () => {
       suggestedActionKind: "add_section",
     });
     expect(list.items[0]?.sources).toEqual([
-      { provider: "google_news_rss", url: "https://news.example/ai-native", title: "AI Native by Design", excerpt: "Lessons learned" },
+      { provider: "google_news_rss", url: "https://news.example/ai-native", title: "AI Native by Design", excerpt: "Lessons learned", publishedAt: null },
     ]);
   });
 

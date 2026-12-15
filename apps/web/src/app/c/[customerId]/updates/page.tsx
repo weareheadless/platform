@@ -2,24 +2,20 @@ import Link from "next/link";
 
 import { UpdatesView, isUpdateKind, kindOf, type UpdateKind } from "@/components/updates-view";
 import { requireAccess } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, nowIso } from "@/lib/db";
 import { loadFeed } from "@/lib/feed-load";
 import { readSite } from "@/lib/sites";
+import { readRatings } from "@/lib/ratings";
+import { MarketResearch } from "@/components/market-research";
+import { marketPage } from "./market-page";
 
-/**
- * The account's stream of what happened, across every source the machine reads.
- *
- * Today is the owner's decisions; this is the record behind them, in one place and in time
- * order. It reads the same sources the feed does, with no briefs: this surface names what was
- * found, it does not ask for a decision, so it costs one board read and no per-recommendation
- * calls.
- */
+// Keep the activity archive accessible from Today and old search/site links.
 export default async function UpdatesPage({
   params,
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ kind?: string }>;
+  searchParams: Promise<{ kind?: string; write?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -29,8 +25,8 @@ export default async function UpdatesPage({
   if (customerId === "all") {
     return (
       <>
-        <header className="head updates-head"><h1>Updates</h1></header>
-        <p className="empty big">Choose a customer to read what their site, search and research have been doing.</p>
+        <header className="head"><h1>Market research</h1></header>
+        <p className="empty big">Choose a business to see its research.</p>
       </>
     );
   }
@@ -40,16 +36,22 @@ export default async function UpdatesPage({
   if (!site) {
     return (
       <>
-        <header className="head updates-head"><h1>Updates</h1></header>
+        <header className="head"><h1>Market research</h1></header>
         <section className="updates-empty">
           <h2>A site comes first.</h2>
-          <p>Updates are what your site, your search and the research do. Once there is a site, this fills itself.</p>
+          <p>Connect your website to see research about your market.</p>
           <Link className="quiet-link" href={`/c/${customerId}/site/new`}>Make the first site ↗</Link>
         </section>
       </>
     );
   }
 
+  if (!["activity", "site", "search"].includes(query.kind ?? "")) {
+    const [first, ratings] = await Promise.all([marketPage(database, customerId), readRatings(database, site.id)]);
+    return <MarketResearch key={site.id} customerId={customerId} siteId={site.id} first={first}
+      now={Date.parse(nowIso())} writeFailed={query.write === "unavailable"}
+      ratings={ratings.map(({ findingId, rating }) => ({ findingId, rating }))} />;
+  }
   const loaded = await loadFeed(database, customerId, site, { briefs: 0 });
   // A decision is a thing to act on, and it has its own place on Today. This is the record.
   const entries = loaded.entries.filter((entry) => !entry.needsYou);

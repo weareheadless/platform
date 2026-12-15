@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { EditorHandoffContext, type EditorHandoff } from "./workspace-surfaces";
 
 function Send({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -32,6 +33,16 @@ export function ChatForm({
   const [draft, setDraft] = useState(initialDraft);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const handoff = useContext(EditorHandoffContext);
+  const [appliedHandoff, setAppliedHandoff] = useState<EditorHandoff | null>(null);
+  // The owner's own draft wins; a handoff only fills an empty composer, and stays editable/unsent.
+  if (handoff && appliedHandoff !== handoff) {
+    setAppliedHandoff(handoff);
+    setDraft((current) => (current.trim() ? current : handoff.instruction));
+  }
+  useEffect(() => {
+    if (handoff && appliedHandoff === handoff) handoff.consume();
+  }, [handoff, appliedHandoff]);
   // Ready to type on a computer; on a phone the keyboard would cover the site.
   useEffect(() => {
     if (!disabled && window.matchMedia("(min-width: 861px)").matches) form.current?.querySelector("textarea")?.focus({ preventScroll: true });

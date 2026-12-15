@@ -36,16 +36,38 @@ export async function rateFindingAction(customerId: string, siteId: string, find
 
   revalidatePath(`/c/${customerId}/site/${siteId}`);
   revalidatePath(`/c/${customerId}/feed`);
+  revalidatePath(`/c/${customerId}/updates`);
+}
+
+/**
+ * The market finding as CrawlSEO currently holds it: looked up by its exact id so a news item
+ * beyond the first page is found, and a missing or failed read fails closed instead of falling
+ * back to form fields or another item.
+ */
+async function marketFindingFor(
+  database: Awaited<ReturnType<typeof db>>,
+  customerId: string,
+  findingId: string,
+): Promise<{ finding: ResearchFinding; researchSiteId: string } | null> {
+  if (!findingId) return null;
+  const researchSiteId = (await readBindings(database, customerId)).find((binding) => binding.system === "crawlseo_site")?.value ?? null;
+  if (!researchSiteId) return null;
+  const list = await listResearchFindings(researchSiteId, { market: true, id: findingId }).catch(() => null);
+  if (!list || list.failed || list.notConfigured) return null;
+  const finding = list.items.find((item) => item.id === findingId) ?? null;
+  return finding ? { finding, researchSiteId } : null;
 }
 
 // --- Asking the writer for an article from what was researched ---------------------------
 
 /** The finding as the app last read it: the writer's brief is built from the record, never the form. */
-async function findingFor(database: Awaited<ReturnType<typeof db>>, customerId: string, findingId: string): Promise<ResearchFinding | null> {
-  const researchSiteId = (await readBindings(database, customerId)).find((binding) => binding.system === "crawlseo_site")?.value ?? null;
-  if (!researchSiteId) return null;
-  const list = await listResearchFindings(researchSiteId, { limit: 60 }).catch(() => null);
-  return list?.items.find((item) => item.id === findingId) ?? null;
+async function findingFor(
+  database: Awaited<ReturnType<typeof db>>,
+  customerId: string,
+  findingId: string,
+): Promise<ResearchFinding | null> {
+  const exact = await marketFindingFor(database, customerId, findingId);
+  return exact?.finding ?? null;
 }
 
 /**
@@ -62,7 +84,9 @@ export async function writeFindingAction(customerId: string, siteId: string, fin
   if (!site) return;
 
   const finding = await findingFor(database, customerId, findingId);
-  if (!finding) redirect(`/c/${customerId}/site/${siteId}?filter=research&write=unavailable&code=finding-missing`);
+  if (!finding || finding.verification?.status === "contradicted") {
+    redirect(`/c/${customerId}/updates?write=unavailable`);
+  }
 
   const profile = await readProfile(database, customerId);
   const spoken = profile?.language?.trim() ?? "";
@@ -89,10 +113,46 @@ export async function writeFindingAction(customerId: string, siteId: string, fin
     redirect(`/c/${customerId}/jobs/${job.id}`);
   } catch (error) {
     if (error instanceof ContentJobError) {
-      redirect(`/c/${customerId}/site/${siteId}?filter=research&write=unavailable&code=${encodeURIComponent(error.code)}`);
+      redirect(`/c/${customerId}/updates?write=unavailable`);
     }
     throw error;
   }
+}
+
+/** Save, dismiss or clear the owner's view of a market finding. */
+export async function marketRatingAction(
+  customerId: string,
+  siteId: string,
+  findingId: string,
+  formData: FormData,
+): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) return;
+
+  const requested = String(formData.get("rating") ?? "");
+  if (requested !== "relevant" && requested !== "ignored" && requested !== "clear") return;
+
+  // Only an item the account's own market research currently serves can be rated.
+  const exact = await marketFindingFor(database, customerId, findingId);
+  if (!exact) return;
+
+  if (requested === "clear") {
+    await database
+      .prepare("DELETE FROM research_ratings WHERE site_id = ?1 AND finding_id = ?2")
+      .bind(site.id, findingId)
+      .run();
+  } else {
+    const rawReason = formData.get("reason");
+    const reason = typeof rawReason === "string" && rawReason.trim() ? rawReason.trim().slice(0, 500) : null;
+    await saveRating(database, site.id, findingId, requested, reason);
+    await forwardRating(exact.researchSiteId, findingId, requested, reason).catch(() => false);
+  }
+
+  revalidatePath(`/c/${customerId}/updates`);
+  revalidatePath(`/c/${customerId}/site/${siteId}`);
+  revalidatePath(`/c/${customerId}/feed`);
 }
 
 /**
