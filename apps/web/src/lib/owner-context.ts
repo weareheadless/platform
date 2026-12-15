@@ -21,7 +21,13 @@
  */
 import { CrawlSeoRefusal, crawlseoServiceGet } from "./crawlseo";
 import type { db } from "./db";
-import { declarationValues, OWNER_CONTEXT_DOCUMENT, parsePublished, type FactValue } from "./owner-knowledge";
+import {
+  declarationValues,
+  documentIdMatchesProject,
+  knowledgeDocumentId,
+  parsePublished,
+  type FactValue,
+} from "./owner-knowledge";
 import { readProfile } from "./profile";
 import { readProjectCredential } from "./project-credentials";
 import { readBindings } from "./views";
@@ -89,7 +95,7 @@ export async function readOwnerContext(
   // The same refusal `publishOwnerKnowledge` makes: pick one and an article gets written for one
   // site and published for another, so an unresolvable mapping is answered as a conflict, not as
   // the first row.
-  if (projects.length > 1 || sites.length > 1) return { state: "conflict" };
+  if (projects.length !== 1 || projects[0]!.value !== projectId || sites.length > 1) return { state: "conflict" };
   const siteId = sites[0]?.value ?? null;
   // A site binding that repeats the project binding is a copied id, not a mapping: CrawlSEO issues
   // site ids and project ids from different tables. Passing it on would make the provider read a
@@ -98,7 +104,7 @@ export async function readOwnerContext(
   if (siteId !== null && siteId === projects[0]?.value) return { state: "conflict" };
 
   const profile = await readProfile(database, owner.customer_id);
-  if (!profile) return { state: "not-found" };
+  if (!profile || profile.customer_id !== owner.customer_id) return { state: "not-found" };
 
   const values = declarationValues(profile) ?? {};
   const declared: Record<string, DeclaredFact> = {};
@@ -114,7 +120,7 @@ export async function readOwnerContext(
     };
   }
 
-  const document = await readKnowledgeDocument(database, projectId);
+  const document = await readKnowledgeDocument(database, projectId, profile.knowledge_document_id);
   const body: OwnerContextBody = {
     schemaVersion: OWNER_CONTEXT_SCHEMA,
     kind: "owner_context",
@@ -148,21 +154,34 @@ type DocumentRead =
 async function readKnowledgeDocument(
   database: Awaited<ReturnType<typeof db>>,
   projectId: string,
+  recordedDocumentId: string | null,
 ): Promise<DocumentRead> {
+  const documentId = knowledgeDocumentId(recordedDocumentId, projectId);
+  if (!documentIdMatchesProject(documentId, projectId)) return { state: "missing", code: "refused" };
+
   const credential = await readProjectCredential(database, projectId).catch(() => null);
-  if (!credential) return { state: "missing", code: "not_credentialed" };
+  if (!credential || credential.projectId !== projectId) return { state: "missing", code: "not_credentialed" };
   if (!credential.scopes.includes("document:read")) return { state: "missing", code: "not_credentialed" };
 
   const query = new URLSearchParams({
     workspaceId: credential.workspaceId,
     projectId,
-    documentId: OWNER_CONTEXT_DOCUMENT,
+    documentId,
     view: "working",
   });
   try {
     const body = await crawlseoServiceGet<unknown>(`/api/projects/knowledge?${query.toString()}`, credential.token);
     // A scalar or an array is not a document, whatever the status said.
-    if (body === null || typeof body !== "object") return { state: "missing", code: "refused" };
+    if (body === null || typeof body !== "object" || Array.isArray(body)) return { state: "missing", code: "refused" };
+    const record = body as { documentId?: unknown; projectId?: unknown; workspaceId?: unknown };
+    // A document for another project or workspace must never become an evidence pin for this one.
+    if (
+      (typeof record.projectId === "string" && record.projectId !== projectId) ||
+      (typeof record.workspaceId === "string" && record.workspaceId !== credential.workspaceId) ||
+      (typeof record.documentId === "string" && record.documentId !== documentId)
+    ) {
+      return { state: "missing", code: "refused" };
+    }
     // The hash of the exact body returned, so a consumer can pin what it composed from without
     // holding a copy.
     return { state: "ok", body, hash: `sha256:${await sha256(JSON.stringify(body))}` };

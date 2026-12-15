@@ -42,12 +42,13 @@ vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.crede
 import { GET } from "@/app/api/internal/owner-context/route";
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { declarationHash } from "@/lib/owner-context";
-import { OWNER_CONTEXT_DOCUMENT } from "@/lib/owner-knowledge";
+import { canonicalKnowledgeDocumentId } from "@/lib/owner-knowledge";
 import type { BusinessProfile } from "@/lib/profile";
 
 const TOKEN = "internal-token";
 const TENANT = "customer-1";
 const PROJECT = "project-1";
+const DOCUMENT_ID = canonicalKnowledgeDocumentId(PROJECT);
 
 const profile: BusinessProfile = {
   id: "profile-1",
@@ -71,7 +72,7 @@ const profile: BusinessProfile = {
   synced_at: null,
   revision: 3,
   published_json: null,
-  knowledge_document_id: OWNER_CONTEXT_DOCUMENT,
+  knowledge_document_id: null,
   knowledge_revision: 4,
   knowledge_state: "published",
   knowledge_detail: null,
@@ -86,7 +87,7 @@ const document = {
   kind: "business_document",
   workspaceId: "workspace-1",
   projectId: PROJECT,
-  documentId: OWNER_CONTEXT_DOCUMENT,
+  documentId: DOCUMENT_ID,
   revision: 4,
   acceptedRevision: 3,
   state: "working",
@@ -206,6 +207,19 @@ describe("GET /api/internal/owner-context", () => {
     expect(response.status).toBe(409);
   });
 
+  it("answers 409 when the project bindings no longer name the requested project", async () => {
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: "project-2" },
+        { system: "crawlseo_site", value: "site-1" },
+      ),
+    });
+    const response = await GET(request());
+    expect(response.status).toBe(409);
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
+  });
+
   it("answers 409 when the site binding just repeats the project id", async () => {
     database({
       owner: TENANT,
@@ -276,13 +290,13 @@ describe("GET /api/internal/owner-context", () => {
     expect(mocks.serviceGet).not.toHaveBeenCalled();
   });
 
-  it("returns the knowledge document verbatim and hashes the body it returned", async () => {
+  it("returns the canonical knowledge document verbatim for an evidence pin", async () => {
     mocks.profile.mockResolvedValue({
       ...profile,
       market: "",
       published_json: JSON.stringify({
         revision: 2,
-        documentId: OWNER_CONTEXT_DOCUMENT,
+        documentId: DOCUMENT_ID,
         values: { businessName: "Fern & Fig", services: ["houseplants"], market: "Ghent" },
         withdrawn: ["market"],
       }),
@@ -293,15 +307,47 @@ describe("GET /api/internal/owner-context", () => {
     const body = await response.json();
 
     expect(mocks.serviceGet).toHaveBeenCalledWith(
-      `/api/projects/knowledge?workspaceId=workspace-1&projectId=${PROJECT}&documentId=${OWNER_CONTEXT_DOCUMENT}&view=working`,
+      `/api/projects/knowledge?workspaceId=workspace-1&projectId=${PROJECT}&documentId=business-${PROJECT}&view=working`,
       "cseo_token",
     );
     expect(body.document).toEqual(document);
+    expect(body.document.documentId).toBe(`business-${PROJECT}`);
     expect(body.documentHash).toBe(SHA(document));
     expect(body).not.toHaveProperty("documentError");
     expect(body.profile.withdrawn).toEqual(["market"]);
     expect(body.profile.declared.market).toBeUndefined();
     expect(JSON.stringify(body)).not.toContain("cseo_token");
+  });
+
+  it("reads the recorded document id when one was already published", async () => {
+    mocks.profile.mockResolvedValue({ ...profile, knowledge_document_id: "owner-context" });
+    mocks.serviceGet.mockResolvedValue({ ...document, documentId: "owner-context" });
+    const body = await (await GET(request())).json();
+    expect(mocks.serviceGet).toHaveBeenCalledWith(
+      expect.stringContaining("documentId=owner-context"),
+      "cseo_token",
+    );
+    expect(body.document.documentId).toBe("owner-context");
+  });
+
+  it("refuses a recorded document id that names another project", async () => {
+    mocks.profile.mockResolvedValue({ ...profile, knowledge_document_id: "business-project-2" });
+    const body = await (await GET(request())).json();
+    expect(body).toMatchObject({ document: null, documentHash: null, documentError: "refused" });
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
+  });
+
+  it("refuses a document returned for another project", async () => {
+    mocks.serviceGet.mockResolvedValue({ ...document, projectId: "project-2" });
+    const body = await (await GET(request())).json();
+    expect(body).toMatchObject({ document: null, documentHash: null, documentError: "refused" });
+    expect(JSON.stringify(body)).not.toContain("project-2");
+  });
+
+  it("refuses a document returned under a different logical id", async () => {
+    mocks.serviceGet.mockResolvedValue({ ...document, documentId: "owner-context" });
+    const body = await (await GET(request())).json();
+    expect(body).toMatchObject({ document: null, documentHash: null, documentError: "refused" });
   });
 
   it("answers with refused when CrawlSEO refuses the read, and never the other end's words", async () => {

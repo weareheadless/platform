@@ -28,8 +28,35 @@ import { readProjectCredential } from "./project-credentials";
 import type { BusinessProfile } from "./profile";
 import { readBindings } from "./views";
 
-/** The logical document id. One owner context per project, whatever the project is called. */
-export const OWNER_CONTEXT_DOCUMENT = "owner-context";
+/**
+ * The canonical logical document id of a project's business knowledge.
+ *
+ * CrawlSEO gives every live project one logical document named `business-${projectId}`; reading or
+ * writing any other id is a 404 (or, on an empty project, creates a second document nobody reads).
+ */
+export const BUSINESS_KNOWLEDGE_PREFIX = "business-";
+
+export function canonicalKnowledgeDocumentId(projectId: string): string {
+  return `${BUSINESS_KNOWLEDGE_PREFIX}${projectId}`;
+}
+
+/**
+ * The document to use for this project: a recorded id when there is one (a project published before
+ * the canonical name existed keeps its own document and history), otherwise the canonical id.
+ */
+export function knowledgeDocumentId(recorded: string | null | undefined, projectId: string): string {
+  const existing = recorded?.trim();
+  return existing || canonicalKnowledgeDocumentId(projectId);
+}
+
+/**
+ * A logical id that names a project must name this project. An opaque/legacy id is checked against
+ * the document returned by CrawlSEO instead, because it does not carry a project id of its own.
+ */
+export function documentIdMatchesProject(documentId: string, projectId: string): boolean {
+  if (!documentId.startsWith(BUSINESS_KNOWLEDGE_PREFIX)) return true;
+  return documentId === canonicalKnowledgeDocumentId(projectId);
+}
 
 type FieldDefinition =
   | { field: string; kind: "text"; read: (profile: BusinessProfile) => string | null }
@@ -93,7 +120,7 @@ export function declarationValues(profile: BusinessProfile): Record<string, Fact
   return Object.keys(values).length ? values : null;
 }
 
-/** The write payload for one revision: every declared field, with the owner as its provenance. */
+/** The write payload for one revision: the submitted fields, with the owner as its provenance. */
 export function ownerChanges(
   profile: BusinessProfile,
   values: Record<string, FactValue>,
@@ -150,6 +177,8 @@ export type KnowledgeOutcome = {
 };
 
 type KnowledgeDocument = {
+  workspaceId?: string;
+  projectId?: string;
   documentId: string;
   revision: number;
   acceptedRevision: number | null;
@@ -209,9 +238,18 @@ export async function publishOwnerKnowledge(
     });
   }
   const projectId = projects[0]!.value;
+  const recordedDocumentId = profile.knowledge_document_id?.trim() || null;
+  const documentId = knowledgeDocumentId(recordedDocumentId, projectId);
+  if (!documentIdMatchesProject(documentId, projectId)) {
+    return finish(database, profile, {
+      state: "failed",
+      revision: null,
+      detail: `The recorded knowledge document belongs to a different project than ${projectId}.`,
+    });
+  }
 
   const credential = await readProjectCredential(database, projectId).catch(() => null);
-  if (!credential) {
+  if (!credential || credential.projectId !== projectId) {
     return finish(database, profile, {
       state: "not-credentialed",
       revision: null,
@@ -227,9 +265,30 @@ export async function publishOwnerKnowledge(
   }
 
   const revision = (previous?.revision ?? profile.revision) + (previous ? 1 : 0);
-  const withdrawn = previous ? withdrawnFields(previous.values, values) : [];
-  const changes = ownerChanges({ ...profile, revision }, values, actingOwnerId);
+  // Withdrawals accumulate until the field is declared again: the merge write cannot remove an old
+  // fact, so dropping a withdrawal on the next save would resurrect a claim the owner cleared.
+  const withdrawn = previous
+    ? [...new Set([...previous.withdrawn, ...withdrawnFields(previous.values, values)])]
+        .filter((field) => values[field] === undefined)
+        .sort()
+    : [];
+  // Only fields whose value changed in this revision are submitted. CrawlSEO merges the submitted
+  // fields into the working revision and keeps prior revisions, so resending unchanged fields would
+  // overwrite facts (and their provenance/history) that other writers or acceptances settled.
+  const submitted = changedValues(previous, values);
+  const changes = ownerChanges({ ...profile, revision }, submitted, actingOwnerId);
   const reason = revisionReason(previous, values);
+
+  if (Object.keys(changes).length === 0) {
+    // Only a withdrawal changed: the document itself has nothing new to say, and the schema
+    // requires at least one field in a write. Record the new platform revision and withdrawn list.
+    return finish(database, profile, {
+      state: "published",
+      revision,
+      detail: null,
+      published: { revision, documentId: previous?.documentId ?? documentId, values, withdrawn },
+    });
+  }
 
   let expectedRevision = profile.knowledge_revision ?? 0;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -241,7 +300,7 @@ export async function publishOwnerKnowledge(
           kind: "document_write",
           workspaceId: credential.workspaceId,
           projectId,
-          documentId: OWNER_CONTEXT_DOCUMENT,
+          documentId,
           expectedRevision,
           // Stable for this revision: a retried save, or a publication that failed after the write
           // landed, reuses the receipt instead of opening a second revision with the same words.
@@ -251,6 +310,17 @@ export async function publishOwnerKnowledge(
         },
         credential.token,
       );
+      if (
+        document.documentId !== documentId ||
+        (document.projectId !== undefined && document.projectId !== projectId) ||
+        (document.workspaceId !== undefined && document.workspaceId !== credential.workspaceId)
+      ) {
+        return finish(database, profile, {
+          state: "failed",
+          revision: null,
+          detail: "CrawlSEO returned a knowledge document for a different project or workspace.",
+        });
+      }
       return finish(database, profile, {
         state: "published",
         revision,
@@ -259,9 +329,15 @@ export async function publishOwnerKnowledge(
         document: { id: document.documentId, revision: document.revision, state: document.state },
       });
     } catch (error) {
-      if (error instanceof CrawlSeoRefusal && error.status === 409 && error.currentRevision !== null && attempt === 0) {
+      if (
+        error instanceof CrawlSeoRefusal &&
+        error.status === 409 &&
+        (error.code === "REVISION_CONFLICT" || error.code === null) &&
+        error.currentRevision !== null &&
+        attempt === 0
+      ) {
         // Someone published after we last read: rebase the precondition and try once. The merge
-        // write keeps their fields; ours are the ones this revision changed.
+        // write keeps fields we did not submit and prior revisions stay in the document history.
         expectedRevision = error.currentRevision;
         continue;
       }
@@ -319,14 +395,27 @@ function contentHash(values: Record<string, FactValue>): string {
 const sameValues = (a: Record<string, FactValue>, b: Record<string, FactValue>): boolean =>
   JSON.stringify(sortValues(a)) === JSON.stringify(sortValues(b));
 
+const sortValue = (value: FactValue | undefined): FactValue | undefined =>
+  Array.isArray(value) ? [...value].sort() : value;
+
 const sortValues = (values: Record<string, FactValue>): Record<string, FactValue> => {
   const out: Record<string, FactValue> = {};
   for (const key of Object.keys(values).sort()) {
-    const value = values[key]!;
-    out[key] = Array.isArray(value) ? [...value].sort() : value;
+    out[key] = sortValue(values[key]!)!;
   }
   return out;
 };
+
+function changedValues(previous: PublishedContext | null, current: Record<string, FactValue>): Record<string, FactValue> {
+  if (!previous) return current;
+  const changed: Record<string, FactValue> = {};
+  for (const [field, value] of Object.entries(current)) {
+    if (JSON.stringify(sortValue(value)) !== JSON.stringify(sortValue(previous.values[field]))) {
+      changed[field] = value;
+    }
+  }
+  return changed;
+}
 
 function revisionReason(previous: PublishedContext | null, values: Record<string, FactValue>): string {
   if (!previous) return "The owner's first declarations.";
@@ -375,8 +464,8 @@ async function finish(
       profile.id,
       input.published?.revision ?? input.revision ?? profile.revision,
       input.published ? JSON.stringify(input.published) : profile.published_json,
-      input.document?.id ?? profile.knowledge_document_id,
-      input.document?.revision ?? input.revision ?? profile.knowledge_revision,
+      input.document?.id ?? input.published?.documentId ?? profile.knowledge_document_id,
+      input.document?.revision ?? profile.knowledge_revision,
       input.state,
       input.detail ?? null,
       input.state === "published" || input.state === "unchanged" ? new Date().toISOString() : profile.knowledge_published_at,

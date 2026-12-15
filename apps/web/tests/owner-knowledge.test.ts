@@ -26,7 +26,7 @@ vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.crede
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
 
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
-import { OWNER_CONTEXT_DOCUMENT, publishOwnerKnowledge } from "@/lib/owner-knowledge";
+import { canonicalKnowledgeDocumentId, publishOwnerKnowledge } from "@/lib/owner-knowledge";
 import type { BusinessProfile } from "@/lib/profile";
 
 const profile: BusinessProfile = {
@@ -80,7 +80,16 @@ const credential = {
   issuedAt: "2026-12-01",
 };
 
-const document = { documentId: OWNER_CONTEXT_DOCUMENT, revision: 4, acceptedRevision: 3, state: "working" };
+const PROJECT = "project-1";
+const DOCUMENT_ID = canonicalKnowledgeDocumentId(PROJECT);
+const document = {
+  workspaceId: "workspace-1",
+  projectId: PROJECT,
+  documentId: DOCUMENT_ID,
+  revision: 4,
+  acceptedRevision: 3,
+  state: "working",
+};
 
 describe("publishing the owner's declarations", () => {
   beforeEach(() => {
@@ -106,9 +115,10 @@ describe("publishing the owner's declarations", () => {
       kind: "document_write",
       workspaceId: "workspace-1",
       projectId: "project-1",
-      documentId: OWNER_CONTEXT_DOCUMENT,
+      documentId: DOCUMENT_ID,
       expectedRevision: 0,
     });
+    expect(body.documentId).toBe("business-project-1");
     expect(String(body.idempotencyKey)).toMatch(/^weareheadless:profile-1:1:[0-9a-f]{8}$/);
     const changes = body.changes as Record<string, { value: unknown; provenance: Record<string, unknown>; publicationUse: string }>;
     expect(Object.keys(changes).sort()).toEqual([
@@ -134,13 +144,15 @@ describe("publishing the owner's declarations", () => {
     expect(changes.businessName?.publicationUse).toBe("approved");
   });
 
-  it("sends nothing when the words did not change", async () => {
+  it("sends nothing when the words did not change and keeps the recorded document history", async () => {
     const published: BusinessProfile = {
       ...profile,
       revision: 1,
+      knowledge_document_id: DOCUMENT_ID,
+      knowledge_revision: 7,
       published_json: JSON.stringify({
         revision: 1,
-        documentId: OWNER_CONTEXT_DOCUMENT,
+        documentId: DOCUMENT_ID,
         values: {
           businessName: "Fern & Fig",
           services: ["repotting", "houseplants"],
@@ -152,9 +164,13 @@ describe("publishing the owner's declarations", () => {
         withdrawn: [],
       }),
     };
-    const outcome = await publishOwnerKnowledge(database().database, published);
+    const { database: db, bound } = database();
+    const outcome = await publishOwnerKnowledge(db, published);
     expect(outcome.state).toBe("unchanged");
     expect(mocks.post).not.toHaveBeenCalled();
+    const recorded = bound.at(-1) ?? [];
+    expect(recorded[3]).toBe(DOCUMENT_ID);
+    expect(recorded[4]).toBe(7);
   });
 
   it("names the fields the owner cleared as withdrawn", async () => {
@@ -163,13 +179,13 @@ describe("publishing the owner's declarations", () => {
       revision: 2,
       published_json: JSON.stringify({
         revision: 1,
-        documentId: OWNER_CONTEXT_DOCUMENT,
+        documentId: DOCUMENT_ID,
         values: {
           businessName: "Fern & Fig",
           services: ["houseplants"],
           market: "Ghent",
           voice: "Warm and plain",
-          conversionGoals: [],
+          conversionGoals: ["be found for plant shop Ghent"],
           audienceLanguages: ["en"],
         },
         withdrawn: [],
@@ -182,9 +198,129 @@ describe("publishing the owner's declarations", () => {
     const body = mocks.post.mock.calls[0]?.[1] as Record<string, unknown>;
     const changes = body.changes as Record<string, unknown>;
     expect(changes.market).toBeUndefined();
+    // Only the field that changed in this revision is submitted; the rest stays as CrawlSEO has it.
+    expect(Object.keys(changes)).toEqual(["services"]);
     // The withdrawn list is the platform's record: the merge write cannot express a removal.
     const recorded = JSON.parse(String(bound.at(-1)?.[2] ?? "null")) as { withdrawn: string[] } | null;
     expect(recorded?.withdrawn).toEqual(["market"]);
+  });
+
+  it("uses a recorded document id without migrating the existing document", async () => {
+    const legacy: BusinessProfile = { ...profile, knowledge_document_id: "owner-context", knowledge_revision: 4 };
+    mocks.post.mockResolvedValue({ ...document, documentId: "owner-context" });
+    const outcome = await publishOwnerKnowledge(database().database, legacy);
+    expect(outcome).toMatchObject({ state: "published", documentRevision: 4 });
+    const body = mocks.post.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(body.documentId).toBe("owner-context");
+    expect(body.expectedRevision).toBe(4);
+  });
+
+  it("rebases the first publish onto the live project's canonical document", async () => {
+    mocks.post
+      .mockRejectedValueOnce(
+        new CrawlSeoRefusal(409, "/api/projects/knowledge", "Document revision changed", "REVISION_CONFLICT", 5),
+      )
+      .mockResolvedValueOnce({ ...document, revision: 6 });
+    const { database: db, bound } = database();
+    const outcome = await publishOwnerKnowledge(db, profile);
+    expect(outcome).toMatchObject({ state: "published", revision: 1, documentRevision: 6 });
+    expect(mocks.post).toHaveBeenCalledTimes(2);
+    const first = mocks.post.mock.calls[0]?.[1] as Record<string, unknown>;
+    const retried = mocks.post.mock.calls[1]?.[1] as Record<string, unknown>;
+    expect(first.documentId).toBe("business-project-1");
+    expect(first.expectedRevision).toBe(0);
+    expect(retried.documentId).toBe("business-project-1");
+    expect(retried.expectedRevision).toBe(5);
+    expect(retried.idempotencyKey).toBe(first.idempotencyKey);
+    const recorded = bound.at(-1) ?? [];
+    expect(recorded[3]).toBe("business-project-1");
+  });
+
+  it("keeps an earlier withdrawal until the field is declared again", async () => {
+    const changed: BusinessProfile = {
+      ...profile,
+      revision: 3,
+      market: "",
+      brand_voice: "Plain and warm",
+      published_json: JSON.stringify({
+        revision: 2,
+        documentId: DOCUMENT_ID,
+        values: {
+          businessName: "Fern & Fig",
+          services: ["houseplants", "repotting"],
+          voice: "Warm and plain",
+          conversionGoals: ["be found for plant shop Ghent"],
+          audienceLanguages: ["en"],
+        },
+        withdrawn: ["market"],
+      }),
+    };
+    const { database: db, bound } = database();
+    const outcome = await publishOwnerKnowledge(db, changed);
+    expect(outcome).toMatchObject({ state: "published", revision: 3 });
+    const body = mocks.post.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(Object.keys(body.changes as Record<string, unknown>)).toEqual(["voice"]);
+    const recorded = JSON.parse(String(bound.at(-1)?.[2] ?? "null")) as { withdrawn: string[] } | null;
+    expect(recorded?.withdrawn).toEqual(["market"]);
+  });
+
+  it("does not overwrite facts when only a field was withdrawn", async () => {
+    const withdrawnOnly: BusinessProfile = {
+      ...profile,
+      revision: 2,
+      market: "",
+      services: ["houseplants", "repotting"],
+      published_json: JSON.stringify({
+        revision: 1,
+        documentId: DOCUMENT_ID,
+        values: {
+          businessName: "Fern & Fig",
+          services: ["houseplants", "repotting"],
+          market: "Ghent",
+          voice: "Warm and plain",
+          conversionGoals: ["be found for plant shop Ghent"],
+          audienceLanguages: ["en"],
+        },
+        withdrawn: [],
+      }),
+      knowledge_document_id: DOCUMENT_ID,
+      knowledge_revision: 4,
+    };
+    const { database: db, bound } = database();
+    const outcome = await publishOwnerKnowledge(db, withdrawnOnly);
+    expect(outcome).toMatchObject({ state: "published", revision: 2 });
+    expect(mocks.post).not.toHaveBeenCalled();
+    const recorded = bound.at(-1) ?? [];
+    expect(recorded[4]).toBe(4);
+    expect(JSON.parse(String(recorded[2])).withdrawn).toEqual(["market"]);
+  });
+
+  it("fails before writing when the recorded document belongs to another project", async () => {
+    const outcome = await publishOwnerKnowledge(database().database, {
+      ...profile,
+      knowledge_document_id: "business-project-2",
+    });
+    expect(outcome.state).toBe("failed");
+    expect(outcome.detail).toContain("different project");
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it("refuses a write response for another project", async () => {
+    mocks.post.mockResolvedValue({ ...document, projectId: "project-2" });
+    const outcome = await publishOwnerKnowledge(database().database, profile);
+    expect(outcome.state).toBe("failed");
+    expect(outcome.detail).toContain("different project");
+    expect(outcome.documentRevision).toBeUndefined();
+  });
+
+  it("does not retry an idempotency conflict", async () => {
+    mocks.post.mockRejectedValue(
+      new CrawlSeoRefusal(409, "/api/projects/knowledge", "Idempotency key was reused with different content", "IDEMPOTENCY_CONFLICT", null),
+    );
+    const outcome = await publishOwnerKnowledge(database().database, profile);
+    expect(outcome.state).toBe("failed");
+    expect(outcome.detail).toContain("reused with different content");
+    expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
   it("does not pick a binding when an account has more than one", async () => {
@@ -256,6 +392,6 @@ describe("publishing the owner's declarations", () => {
     expect(outcome).toMatchObject({ revision: 1, documentRevision: 7 });
     const recorded = bound.at(-1) ?? [];
     expect(recorded[4]).toBe(7);
-    expect(recorded[2]).toContain(String(JSON.stringify(OWNER_CONTEXT_DOCUMENT)));
+    expect(recorded[2]).toContain(String(JSON.stringify(DOCUMENT_ID)));
   });
 });

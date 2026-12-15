@@ -183,9 +183,14 @@ export async function crawlseoServicePost<T>(path: string, body: unknown, token:
   if (response.ok) return (await response.json()) as T;
   // The refusal keeps its own code and, for a revision precondition, the revision it saw.
   const refusal = (await response.json().catch(() => null)) as
-    | { error?: unknown; code?: unknown; currentRevision?: unknown }
+    | { error?: unknown; message?: unknown; code?: unknown; currentRevision?: unknown }
     | null;
-  const detail = refusal && typeof refusal.error === "string" ? refusal.error.slice(0, 300) : "";
+  const detail =
+    refusal && typeof refusal.error === "string"
+      ? refusal.error.slice(0, 300)
+      : refusal && typeof refusal.message === "string"
+        ? refusal.message.slice(0, 300)
+        : "";
   const code = refusal && typeof refusal.code === "string" ? refusal.code : null;
   const currentRevision = refusal && typeof refusal.currentRevision === "number" ? refusal.currentRevision : null;
   throw new CrawlSeoRefusal(response.status, path, detail, code, currentRevision);
@@ -217,12 +222,17 @@ export async function crawlseoServiceGet<T>(path: string, token: string): Promis
   if (!response.ok) {
     const refusal = (() => {
       try {
-        return JSON.parse(raw) as { error?: unknown; code?: unknown; currentRevision?: unknown };
+        return JSON.parse(raw) as { error?: unknown; message?: unknown; code?: unknown; currentRevision?: unknown };
       } catch {
         return null;
       }
     })();
-    const detail = refusal && typeof refusal.error === "string" ? refusal.error.slice(0, 300) : "";
+    const detail =
+      refusal && typeof refusal.error === "string"
+        ? refusal.error.slice(0, 300)
+        : refusal && typeof refusal.message === "string"
+          ? refusal.message.slice(0, 300)
+          : "";
     const code = refusal && typeof refusal.code === "string" ? refusal.code : null;
     const currentRevision = refusal && typeof refusal.currentRevision === "number" ? refusal.currentRevision : null;
     throw new CrawlSeoRefusal(response.status, path, detail, code, currentRevision);
