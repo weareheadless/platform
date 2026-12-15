@@ -1,0 +1,153 @@
+{
+  "schema": "atlas-world-focus/P06/footprint-fixture/1",
+  "fixtureId": "edge-fragments",
+  "description": "P05 real tile-edge clipped fragment pair at the z15 seam (lon -87.462158203125). Their canonical IDs differ and no authorised whole feature is supplied, so reliable reconstruction is impossible: builder must record gaps and emit no cap along the cut.",
+  "synthetic": false,
+  "originLngLat": [
+    -87.4632,
+    20.1925
+  ],
+  "projection": {
+    "type": "local equirectangular ENU",
+    "metresPerDegreeLon": 104473.04329359377,
+    "metresPerDegreeLat": 110574,
+    "latRef": 20.2,
+    "formula": "E=(lon-lon0)*111320*cos(latRef), N=(lat-lat0)*110574, U=metres above base"
+  },
+  "kitVersion": "atlas-world-kit-p05-frozen-1",
+  "boundsLonLat": [
+    -87.4632,
+    20.1925,
+    -87.4598,
+    20.1952
+  ],
+  "contentHashes": {
+    "P05/block/block.json": "fc0de71ae7a52b868d891124029c01146edf02d28a6659c0f4d2407a085ad71f",
+    "P05/block/mesh-sample.json": "c5d969c14b9cbafc98afbb27a4836a05042b7b166442443d6ea97463ba1cc753",
+    "P05/block/fixtures.courtyard.json": "dc8957a731e8c8e95bf055c7b53ad888bed6a8d1fa1bc19a279a8fb02deded6b",
+    "P05/block/fixtures.multipart.json": "9e5326cc898b7ecce5b7a0d230de3c01b03f4e4688f7ccfdd8a4c207bf40b811",
+    "P05/block/fixtures.sloped-patch.json": "9009222b503a5bb7530fc16fe4fedd77f9dc4feb06c08f2f9566be9a4aeb6a3e",
+    "P05/block/edge-fragments.json": "4908254eec0bd32984eb1c7912a3471112cf19cccb2a9f0b525ce3f75ecaa0b2",
+    "P05/kit/kit-manifest.json": "939b8b1d4d011535cfad59b628cbc212022b6484281098bd6564f43a08cfdc4a"
+  },
+  "features": [
+    {
+      "canonicalId": "15/8422/14506#353",
+      "featureId": "15/8422/14506#353",
+      "part": 0,
+      "tile": "15/8422/14506",
+      "tileConvention": {
+        "tile": "15/8422/14506",
+        "z": 15,
+        "x": 8422,
+        "y": 14506,
+        "bounds": [
+          -87.47314453125,
+          20.190035095822587,
+          -87.462158203125,
+          20.200346006493735
+        ],
+        "extent": 4096,
+        "yDown": true
+      },
+      "polygonsTile": [
+        {
+          "exterior": [
+            [
+              4089,
+              2391
+            ],
+            [
+              4073,
+              2349.999999999
+            ],
+            [
+              4096,
+              2340.999999999
+            ],
+            [
+              4096,
+              2388
+            ],
+            [
+              4089,
+              2391
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "properties": {
+        "height": 3.2,
+        "source": "default",
+        "tone": 2,
+        "roof": 35,
+        "wall": 77
+      },
+      "heightM": 3.2,
+      "heightSource": "archive height property (metres; source default)",
+      "source": "P05 frozen edge-fragments.json",
+      "synthetic": false,
+      "label": "Real tile-edge clipped fragment; builder must detect edge touch and defer rather than cap the seam"
+    },
+    {
+      "canonicalId": "15/8423/14506#365",
+      "featureId": "15/8423/14506#365",
+      "part": 0,
+      "tile": "15/8423/14506",
+      "tileConvention": {
+        "tile": "15/8423/14506",
+        "z": 15,
+        "x": 8423,
+        "y": 14506,
+        "bounds": [
+          -87.462158203125,
+          20.190035095822587,
+          -87.451171875,
+          20.200346006493735
+        ],
+        "extent": 4096,
+        "yDown": true
+      },
+      "polygonsTile": [
+        {
+          "exterior": [
+            [
+              2,
+              2339.999999999
+            ],
+            [
+              19,
+              2380
+            ],
+            [
+              0,
+              2388
+            ],
+            [
+              0,
+              2340.999999999
+            ],
+            [
+              2,
+              2339.999999999
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "properties": {
+        "height": 3.2,
+        "source": "default",
+        "tone": 2,
+        "roof": 35,
+        "wall": 77
+      },
+      "heightM": 3.2,
+      "heightSource": "archive height property (metres; source default)",
+      "source": "P05 frozen edge-fragments.json",
+      "synthetic": false,
+      "label": "Real tile-edge clipped fragment; builder must detect edge touch and defer rather than cap the seam"
+    }
+  ]
+}

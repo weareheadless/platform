@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const P05 = path.join(ROOT, "docs", "evidence", "atlas-world-focus", "P05");
+const P06 = path.join(ROOT, "docs", "evidence", "atlas-world-focus", "P06");
 
 const argv = process.argv.slice(2);
 const arg = (name) => {
@@ -584,6 +585,10 @@ for (const relFile of ["front/src/designs/atlas/lib/map-client.ts", "front/src/d
 // Output containment for harnesses: scripts must refuse --out outside P05 evidence directory.
 const requiredScripts = ["scripts/capture-atlas-world.mjs", "scripts/test-atlas-world.mjs", "scripts/measure-atlas-world.mjs"];
 for (const s of requiredScripts) check(`harness exists: ${s}`, existsSync(path.join(ROOT, s)), s);
+
+// P06a geometry proof: pure CPU builder, fixtures derived from P05, layout invariants.
+const { validateGeometrySuite } = await import("./test-atlas-world-geometry.mjs");
+await validateGeometrySuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
 const failed = results.filter((r) => !r.ok);
 const summary = {

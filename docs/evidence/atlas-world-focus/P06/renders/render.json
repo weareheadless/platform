@@ -1,0 +1,1023 @@
+{
+  "schema": "atlas-world-focus/P06/render/1",
+  "generatedUtc": "2026-12-15T05:09:39.982Z",
+  "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06/scripts/render-geometry.mjs",
+  "browser": {
+    "version": "145.0.7632.6",
+    "headedUnderXvfb": true,
+    "renderer": "SwiftShader (software WebGL2)",
+    "deviceScaleFactor": 1
+  },
+  "canvas": {
+    "width": 1120,
+    "height": 700
+  },
+  "fixtures": {
+    "seam-block-real": {
+      "file": "geometry/fixtures/seam-block-real.json",
+      "sha256": "46df8e8cc9e9eb37836a698449a24aa13db65ec0c607fc473dd0c3826dde0a58",
+      "bytes": 6239,
+      "role": "real frozen seam block (P05 mesh-sample wall shells)"
+    },
+    "gable": {
+      "file": "geometry/fixtures/gable.json",
+      "sha256": "a80cde3a5cb313129f0b7ae811dc2cffc7ecf1c0524d397884402b92d01e05e9",
+      "bytes": 2515,
+      "role": "SYNTHETIC gable/recess diagnostic"
+    },
+    "index": {
+      "file": "geometry/fixture-index.json",
+      "sha256": "8e2df901c9f6ae46bcad6d5e2041dda6122324d0637e3558bd72a9abd1de12d6"
+    },
+    "kit": {
+      "id": "atlas-world-kit-p05-frozen-1",
+      "digest": "8eabfe39132f7b300c4512b3cb0097df58d73de17d0b838fd6da54649c2d3bf2"
+    }
+  },
+  "builder": {
+    "source": [
+      "front/src/designs/atlas/lib/world/mesh.ts",
+      "front/src/designs/atlas/lib/world/fixture.ts"
+    ],
+    "bundleSha256": "900b5946565de0eecce198ad92171869a6ec6bc04235ddd4ae2877f6c03d802c",
+    "browserEqualsNode": true,
+    "seamPayloadDigest": {
+      "positions": "b0f87e5ad8d78e303807b1c28f82865c9e2068279639d782f246e8f9096f6b9b",
+      "normals": "94cc516aed419d3f1fcc7261191965d33199a731f5b2f757c51f5f36e37209b3",
+      "uv": "7db78f13512de83a5f0760642683ab574e1aa208cd5d8d89cee35da116b6c297",
+      "indices": "22c0a50e2d481ffe5f6b9af3c9cb8c67c8d1591adebe3f37a9ce553f25daba9d",
+      "block": "a7d7ec2d7d872800c51d493d7ace43e1eb4bf2ed4bac0eca6cbbcedc7a951799"
+    },
+    "recessPayloadDigest": {
+      "positions": "69bdf4093936accf0bac374214d1f7f83beed93db435a018ac6c40ada0ec0baa",
+      "normals": "3b2351e449165c8320679fc193268084c64e9815aa5f7f5ce30edb5d18869224",
+      "uv": "2de0b0351358ef630f347ba3e91bb46759d0bda2fc94d81d740528c2a83a6956",
+      "indices": "abe78b2e47c9ee3de2410f66cf710104f6b3ea4f578c75d4070944103f488d6a",
+      "block": "71622350228f5d937dfd8c7c0e64a1250068dab55a5ad0b5da5755d2b2745180"
+    }
+  },
+  "meshSummary": {
+    "seam": {
+      "features": [
+        {
+          "id": "15/8422/14506#349",
+          "family": "quiet",
+          "openings": 0,
+          "parapet": false,
+          "props": 0,
+          "area": 124.09580704888185,
+          "triangles": {
+            "wall": 12,
+            "roof-cap": 4
+          }
+        },
+        {
+          "id": "15/8422/14506#350",
+          "family": "concrete",
+          "openings": 0,
+          "parapet": true,
+          "props": 1,
+          "area": 116.10105801386635,
+          "triangles": {
+            "wall": 8,
+            "roof-cap": 10,
+            "parapet": 8
+          }
+        },
+        {
+          "id": "15/8423/14506#356",
+          "family": "concrete",
+          "openings": 0,
+          "parapet": true,
+          "props": 0,
+          "area": 145.58455055554623,
+          "triangles": {
+            "wall": 16,
+            "roof-cap": 22,
+            "parapet": 16
+          }
+        }
+      ],
+      "triangles": 96,
+      "groups": 8,
+      "instances": 1,
+      "bounds": {
+        "minE": 74.9332504272461,
+        "maxE": 165.1636199951172,
+        "minN": 92.36158752441406,
+        "maxN": 176.14471435546875,
+        "minU": 0,
+        "maxU": 16.799999237060547
+      }
+    },
+    "recess": {
+      "features": [
+        {
+          "id": "synthetic:gable-20deg",
+          "family": "concrete",
+          "openings": 24,
+          "parapet": false,
+          "props": 0,
+          "area": 111.9998901574545,
+          "triangles": {
+            "wall": 292,
+            "slab-edge": 58,
+            "interior-shadow": 238,
+            "roof-cap": 6
+          }
+        }
+      ],
+      "triangles": 594,
+      "groups": 4,
+      "instances": 0,
+      "bounds": {
+        "minE": 233,
+        "maxE": 247,
+        "minN": 116,
+        "maxN": 123.99999237060547,
+        "minU": 0,
+        "maxU": 10.5
+      }
+    }
+  },
+  "scenes": {
+    "seam": {
+      "label": "real seam block (3 frozen whole footprints from P05 mesh-sample)",
+      "poses": {
+        "bearingA": {
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ],
+          "azimuthDeg": 225,
+          "elevationDeg": 28,
+          "distanceM": 128,
+          "fovDeg": 36
+        },
+        "bearingB": {
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ],
+          "azimuthDeg": 330,
+          "elevationDeg": 26,
+          "distanceM": 128,
+          "fovDeg": 36
+        }
+      }
+    },
+    "recess": {
+      "label": "SYNTHETIC gable/recess diagnostic (labelled synthetic, not seam block)",
+      "poses": {
+        "bearingA": {
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ],
+          "azimuthDeg": 215,
+          "elevationDeg": 24,
+          "distanceM": 38,
+          "fovDeg": 38
+        }
+      }
+    }
+  },
+  "frames": [
+    {
+      "id": "seam-clay-bearingA",
+      "scene": "seam",
+      "pose": "bearingA",
+      "mode": 0,
+      "label": "clay",
+      "file": "renders/seam-clay-bearingA.jpg",
+      "bytes": 18593,
+      "sha256": "a2f2f23fdf5290f7eb3a5cf48807b1cbc80e6577bf6cbacc92b8c0effaacbc88",
+      "width": 1120,
+      "height": 700,
+      "entropy": 0.936,
+      "camera": {
+        "eyeENU": [
+          40.08470651611056,
+          54.084706516110586,
+          64.59236003659402
+        ],
+        "targetENU": [
+          120,
+          134,
+          4.5
+        ]
+      },
+      "drawCalls": 9,
+      "triangles": 114,
+      "synthetic": false
+    },
+    {
+      "id": "seam-clay-bearingB",
+      "scene": "seam",
+      "pose": "bearingB",
+      "mode": 0,
+      "label": "clay",
+      "file": "renders/seam-clay-bearingB.jpg",
+      "bytes": 17703,
+      "sha256": "4cac560083ca0cbf8f85c56fed20334a43442645669ca5496e775d75abd10a94",
+      "width": 1120,
+      "height": 700,
+      "entropy": 0.786,
+      "camera": {
+        "eyeENU": [
+          219.63244503875654,
+          76.47718103685327,
+          60.61150678900191
+        ],
+        "targetENU": [
+          120,
+          134,
+          4.5
+        ]
+      },
+      "drawCalls": 9,
+      "triangles": 114,
+      "synthetic": false
+    },
+    {
+      "id": "seam-albedo-bearingA",
+      "scene": "seam",
+      "pose": "bearingA",
+      "mode": 1,
+      "label": "albedo-only",
+      "file": "renders/seam-albedo-bearingA.jpg",
+      "bytes": 10785,
+      "sha256": "bf07f5d3ebeec8ccbf2a3148091b2a964fe15ccac53fb1596d70670dc179ae45",
+      "width": 1120,
+      "height": 700,
+      "entropy": 0.784,
+      "camera": {
+        "eyeENU": [
+          40.08470651611056,
+          54.084706516110586,
+          64.59236003659402
+        ],
+        "targetENU": [
+          120,
+          134,
+          4.5
+        ]
+      },
+      "drawCalls": 9,
+      "triangles": 114,
+      "synthetic": false
+    },
+    {
+      "id": "seam-id-bearingA",
+      "scene": "seam",
+      "pose": "bearingA",
+      "mode": 3,
+      "label": "feature-id diagnostic",
+      "file": "renders/seam-id-bearingA.jpg",
+      "bytes": 16046,
+      "sha256": "8ebb33818e3bd5285f54d82ced0ee7dd581ade7299b48602f039cb650548af29",
+      "width": 1120,
+      "height": 700,
+      "entropy": 0.832,
+      "camera": {
+        "eyeENU": [
+          40.08470651611056,
+          54.084706516110586,
+          64.59236003659402
+        ],
+        "targetENU": [
+          120,
+          134,
+          4.5
+        ]
+      },
+      "drawCalls": 9,
+      "triangles": 114,
+      "synthetic": false
+    },
+    {
+      "id": "recess-synthetic-clay-bearingA",
+      "scene": "recess",
+      "pose": "bearingA",
+      "mode": 0,
+      "label": "clay (SYNTHETIC diagnostic)",
+      "file": "renders/recess-synthetic-clay-bearingA.jpg",
+      "bytes": 24683,
+      "sha256": "9cfa013a813e5273fca25356b310062acb585bc5de409245982c6da67ebfdf4e",
+      "width": 1120,
+      "height": 700,
+      "entropy": 1.29,
+      "camera": {
+        "eyeENU": [
+          211.56336009120335,
+          100.08845037450553,
+          20.255992436880405
+        ],
+        "targetENU": [
+          240,
+          120,
+          4.8
+        ]
+      },
+      "drawCalls": 4,
+      "triangles": 594,
+      "synthetic": true
+    },
+    {
+      "id": "recess-synthetic-albedo-bearingA",
+      "scene": "recess",
+      "pose": "bearingA",
+      "mode": 1,
+      "label": "albedo-only (SYNTHETIC diagnostic)",
+      "file": "renders/recess-synthetic-albedo-bearingA.jpg",
+      "bytes": 25702,
+      "sha256": "7e7b8a2f57ba2594f00231e70704154f044a64e2a5c1a169e0313196acdd81a2",
+      "width": 1120,
+      "height": 700,
+      "entropy": 1.161,
+      "camera": {
+        "eyeENU": [
+          211.56336009120335,
+          100.08845037450553,
+          20.255992436880405
+        ],
+        "targetENU": [
+          240,
+          120,
+          4.8
+        ]
+      },
+      "drawCalls": 4,
+      "triangles": 594,
+      "synthetic": true
+    }
+  ],
+  "diagnostics": {
+    "seamBearingA": {
+      "featureCoverage": [
+        {
+          "feature": "15/8422/14506#349",
+          "visiblePixels": 40311,
+          "isolatedPixels": 40311,
+          "occludedPixels": 0
+        },
+        {
+          "feature": "15/8422/14506#350",
+          "visiblePixels": 25247,
+          "isolatedPixels": 38261,
+          "occludedPixels": 13014
+        },
+        {
+          "feature": "15/8423/14506#356",
+          "visiblePixels": 14302,
+          "isolatedPixels": 14302,
+          "occludedPixels": 0
+        }
+      ],
+      "materialPixels": {
+        "wall": 53954,
+        "slab-edge": 0,
+        "interior-shadow": 0,
+        "roof-cap": 24341,
+        "parapet": 991,
+        "roof-prop": 574
+      },
+      "albedoRoof": {
+        "pixels": 25906,
+        "meanRgb": [
+          213,
+          213,
+          213
+        ],
+        "meanLab": [
+          85.14,
+          0,
+          0
+        ],
+        "minLstar": 82.76,
+        "maxLstar": 86.34,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 3,
+        "lit": true
+      },
+      "albedoWall": {
+        "pixels": 53954,
+        "meanRgb": [
+          224,
+          200,
+          163
+        ],
+        "meanLab": [
+          81.81,
+          2.61,
+          21.54
+        ],
+        "minLstar": 79.98,
+        "maxLstar": 86.4,
+        "absAstarMax": 3.02,
+        "absBstarMax": 22.87,
+        "distinctRoundedLevels": 2,
+        "lit": true
+      },
+      "litRoof": {
+        "pixels": 25906,
+        "meanRgb": [
+          204,
+          201,
+          197
+        ],
+        "meanLab": [
+          80.81,
+          0.21,
+          2.48
+        ],
+        "minLstar": 28.45,
+        "maxLstar": 89.56,
+        "absAstarMax": 0.32,
+        "absBstarMax": 2.83,
+        "distinctRoundedLevels": 8,
+        "lit": true
+      },
+      "litRoofClusters": {
+        "count": 3,
+        "pixels": 25906,
+        "largest": [
+          {
+            "pixels": 14264,
+            "meanRgb": [
+              206,
+              203,
+              199
+            ],
+            "meanLab": [
+              81.82,
+              0.32,
+              2.36
+            ]
+          },
+          {
+            "pixels": 9850,
+            "meanRgb": [
+              199,
+              196,
+              192
+            ],
+            "meanLab": [
+              79.29,
+              0.32,
+              2.37
+            ]
+          },
+          {
+            "pixels": 1792,
+            "meanRgb": [
+              210,
+              208,
+              204
+            ],
+            "meanLab": [
+              83.53,
+              -0.03,
+              2.22
+            ]
+          }
+        ]
+      },
+      "albedoRoofClusters": {
+        "count": 3,
+        "pixels": 25906,
+        "largest": [
+          {
+            "pixels": 14264,
+            "meanRgb": [
+              216,
+              216,
+              216
+            ],
+            "meanLab": [
+              86.34,
+              0,
+              0
+            ]
+          },
+          {
+            "pixels": 9850,
+            "meanRgb": [
+              209,
+              209,
+              209
+            ],
+            "meanLab": [
+              83.84,
+              0,
+              0
+            ]
+          },
+          {
+            "pixels": 1792,
+            "meanRgb": [
+              206,
+              206,
+              206
+            ],
+            "meanLab": [
+              82.76,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "seamBearingB": {
+      "featureCoverage": [
+        {
+          "feature": "15/8422/14506#349",
+          "visiblePixels": 8249,
+          "isolatedPixels": 17130,
+          "occludedPixels": 8881
+        },
+        {
+          "feature": "15/8422/14506#350",
+          "visiblePixels": 18011,
+          "isolatedPixels": 17980,
+          "occludedPixels": 0
+        },
+        {
+          "feature": "15/8423/14506#356",
+          "visiblePixels": 34857,
+          "isolatedPixels": 34857,
+          "occludedPixels": 0
+        }
+      ],
+      "materialPixels": {
+        "wall": 50510,
+        "slab-edge": 0,
+        "interior-shadow": 0,
+        "roof-cap": 9397,
+        "parapet": 957,
+        "roof-prop": 253
+      },
+      "albedoRoof": {
+        "pixels": 10607,
+        "meanRgb": [
+          209,
+          209,
+          209
+        ],
+        "meanLab": [
+          83.88,
+          0,
+          0
+        ],
+        "minLstar": 82.76,
+        "maxLstar": 86.34,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 3,
+        "lit": true
+      },
+      "albedoWall": {
+        "pixels": 50510,
+        "meanRgb": [
+          224,
+          201,
+          164
+        ],
+        "meanLab": [
+          81.92,
+          2.59,
+          21.46
+        ],
+        "minLstar": 79.98,
+        "maxLstar": 86.4,
+        "absAstarMax": 3.02,
+        "absBstarMax": 22.87,
+        "distinctRoundedLevels": 2,
+        "lit": true
+      },
+      "litRoof": {
+        "pixels": 10607,
+        "meanRgb": [
+          210,
+          207,
+          203
+        ],
+        "meanLab": [
+          83.15,
+          0,
+          2.58
+        ],
+        "minLstar": 49.33,
+        "maxLstar": 89.56,
+        "absAstarMax": 0.41,
+        "absBstarMax": 2.83,
+        "distinctRoundedLevels": 8,
+        "lit": true
+      },
+      "litRoofClusters": {
+        "count": 3,
+        "pixels": 10606,
+        "largest": [
+          {
+            "pixels": 5383,
+            "meanRgb": [
+              217,
+              215,
+              210
+            ],
+            "meanLab": [
+              86.01,
+              -0.21,
+              2.7
+            ]
+          },
+          {
+            "pixels": 2739,
+            "meanRgb": [
+              198,
+              195,
+              191
+            ],
+            "meanLab": [
+              78.92,
+              0.32,
+              2.37
+            ]
+          },
+          {
+            "pixels": 2484,
+            "meanRgb": [
+              206,
+              203,
+              199
+            ],
+            "meanLab": [
+              81.82,
+              0.32,
+              2.36
+            ]
+          }
+        ]
+      },
+      "albedoRoofClusters": {
+        "count": 3,
+        "pixels": 10606,
+        "largest": [
+          {
+            "pixels": 5383,
+            "meanRgb": [
+              206,
+              206,
+              206
+            ],
+            "meanLab": [
+              82.76,
+              0,
+              0
+            ]
+          },
+          {
+            "pixels": 2739,
+            "meanRgb": [
+              209,
+              209,
+              209
+            ],
+            "meanLab": [
+              83.84,
+              0,
+              0
+            ]
+          },
+          {
+            "pixels": 2484,
+            "meanRgb": [
+              216,
+              216,
+              216
+            ],
+            "meanLab": [
+              86.34,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "recessSyntheticBearingA": {
+      "featureCoverage": [
+        {
+          "feature": "synthetic:gable-20deg",
+          "visiblePixels": 114873,
+          "isolatedPixels": 114873,
+          "occludedPixels": 0
+        }
+      ],
+      "materialPixels": {
+        "wall": 68196,
+        "slab-edge": 1704,
+        "interior-shadow": 19878,
+        "roof-cap": 25095,
+        "parapet": 0,
+        "roof-prop": 0
+      },
+      "albedoRoof": {
+        "pixels": 25095,
+        "meanRgb": [
+          189,
+          189,
+          189
+        ],
+        "meanLab": [
+          76.61,
+          0,
+          0
+        ],
+        "minLstar": 76.61,
+        "maxLstar": 76.61,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 1,
+        "lit": true
+      },
+      "albedoWall": {
+        "pixels": 68196,
+        "meanRgb": [
+          176,
+          127,
+          82
+        ],
+        "meanLab": [
+          57.09,
+          13.69,
+          31.8
+        ],
+        "minLstar": 57.09,
+        "maxLstar": 57.09,
+        "absAstarMax": 13.69,
+        "absBstarMax": 31.8,
+        "distinctRoundedLevels": 1,
+        "lit": true
+      },
+      "litRoof": {
+        "pixels": 25095,
+        "meanRgb": [
+          207,
+          204,
+          200
+        ],
+        "meanLab": [
+          82.01,
+          0.14,
+          2.53
+        ],
+        "minLstar": 65.2,
+        "maxLstar": 88.57,
+        "absAstarMax": 0.16,
+        "absBstarMax": 2.81,
+        "distinctRoundedLevels": 2,
+        "lit": true
+      },
+      "litRoofClusters": {
+        "count": 1,
+        "pixels": 25094,
+        "largest": [
+          {
+            "pixels": 25094,
+            "meanRgb": [
+              207,
+              204,
+              200
+            ],
+            "meanLab": [
+              82.17,
+              0.32,
+              2.35
+            ]
+          }
+        ]
+      },
+      "albedoRoofClusters": {
+        "count": 1,
+        "pixels": 25094,
+        "largest": [
+          {
+            "pixels": 25094,
+            "meanRgb": [
+              189,
+              189,
+              189
+            ],
+            "meanLab": [
+              76.61,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "colorChecks": {
+    "neutralRamp": {
+      "source": "front/src/designs/atlas/lib/world/mesh.ts NEUTRAL_ROOF_RAMP",
+      "levels": 24,
+      "target": "L* 68-96, >=22 levels, |a*|,|b*| < 3"
+    },
+    "albedoRoof": {
+      "pixels": 25906,
+      "meanRgb": [
+        213,
+        213,
+        213
+      ],
+      "meanLab": [
+        85.14,
+        0,
+        0
+      ],
+      "minLstar": 82.76,
+      "maxLstar": 86.34,
+      "absAstarMax": 0,
+      "absBstarMax": 0,
+      "distinctRoundedLevels": 3,
+      "lit": true,
+      "status": "PASS",
+      "note": "unlit albedo frame pixels under roof material mask; no lighting mixed in"
+    },
+    "albedoWall": {
+      "pixels": 53954,
+      "meanRgb": [
+        224,
+        200,
+        163
+      ],
+      "meanLab": [
+        81.81,
+        2.61,
+        21.54
+      ],
+      "minLstar": 79.98,
+      "maxLstar": 86.4,
+      "absAstarMax": 3.02,
+      "absBstarMax": 22.87,
+      "distinctRoundedLevels": 2,
+      "lit": true,
+      "status": "PASS tan"
+    },
+    "litRoofClustersSeparate": true,
+    "litRoofClusters": {
+      "pixels": 25906,
+      "meanRgb": [
+        204,
+        201,
+        197
+      ],
+      "meanLab": [
+        80.81,
+        0.21,
+        2.48
+      ],
+      "minLstar": 28.45,
+      "maxLstar": 89.56,
+      "absAstarMax": 0.32,
+      "absBstarMax": 2.83,
+      "distinctRoundedLevels": 8,
+      "lit": true,
+      "clusters": {
+        "count": 3,
+        "pixels": 25906,
+        "largest": [
+          {
+            "pixels": 14264,
+            "meanRgb": [
+              206,
+              203,
+              199
+            ],
+            "meanLab": [
+              81.82,
+              0.32,
+              2.36
+            ]
+          },
+          {
+            "pixels": 9850,
+            "meanRgb": [
+              199,
+              196,
+              192
+            ],
+            "meanLab": [
+              79.29,
+              0.32,
+              2.37
+            ]
+          },
+          {
+            "pixels": 1792,
+            "meanRgb": [
+              210,
+              208,
+              204
+            ],
+            "meanLab": [
+              83.53,
+              -0.03,
+              2.22
+            ]
+          }
+        ]
+      },
+      "note": "measured separately from the lit clay frame; not mixed into albedo neutral check"
+    },
+    "albedoRoofClusters": {
+      "count": 3,
+      "pixels": 25906,
+      "largest": [
+        {
+          "pixels": 14264,
+          "meanRgb": [
+            216,
+            216,
+            216
+          ],
+          "meanLab": [
+            86.34,
+            0,
+            0
+          ]
+        },
+        {
+          "pixels": 9850,
+          "meanRgb": [
+            209,
+            209,
+            209
+          ],
+          "meanLab": [
+            83.84,
+            0,
+            0
+          ]
+        },
+        {
+          "pixels": 1792,
+          "meanRgb": [
+            206,
+            206,
+            206
+          ],
+          "meanLab": [
+            82.76,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "status": {
+    "label": "CLAY / UNTEXTURED procedural diagnostic render (P06a geometry proof only)",
+    "limitations": "Untextured procedural clay and unlit flat albedo only; no generated art sheets, no material production (06b), no lighting/AO pass, no sea/sky, no vegetation, no LOD, no Three.js; synthetic recess scene labelled separately. Software SwiftShader pixels are capture evidence only, not hardware performance or beauty sign-off."
+  },
+  "blockedArtSheets": [
+    {
+      "id": "sea-water-planes",
+      "state": "BLOCKED_MISSING_GENERATED_SHEET",
+      "generationStatus": "BLOCKED",
+      "runtimeAsset": false
+    },
+    {
+      "id": "sky-cloud-density",
+      "state": "BLOCKED_MISSING_GENERATED_SHEET",
+      "generationStatus": "BLOCKED",
+      "runtimeAsset": false
+    },
+    {
+      "id": "facade-modular",
+      "state": "BLOCKED_MISSING_GENERATED_SHEET",
+      "generationStatus": "BLOCKED",
+      "runtimeAsset": false
+    },
+    {
+      "id": "roofscape-modular",
+      "state": "BLOCKED_MISSING_GENERATED_SHEET",
+      "generationStatus": "BLOCKED",
+      "runtimeAsset": false
+    },
+    {
+      "id": "canopy-cutout",
+      "state": "BLOCKED_MISSING_GENERATED_SHEET",
+      "generationStatus": "BLOCKED",
+      "runtimeAsset": false
+    }
+  ],
+  "failures": []
+}

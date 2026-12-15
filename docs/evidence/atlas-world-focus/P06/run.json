@@ -1,0 +1,1506 @@
+{
+  "schema": "atlas-world-focus/P06/run/1",
+  "generatedUtc": "2026-12-15T05:14:42.168662Z",
+  "scope": "P06 step 06a only: pure-CPU fixture validation + local-ENU projection + deterministic geometry builder, geometry/projection checks, diagnostic clay/albedo renders at two bearings on the real frozen seam block, default-route isolation checks. No 06b-06e, P07, Three.js/library decision, paid generation/spend, provider switch, deploy, upload/R2 write, wh-dispatch, map-set rebuild, new geography generation, production renderer adoption or commit.",
+  "checkout": {
+    "branch": "feat/first-light",
+    "head": "8cb82850c077bccd466bc7aeb4a1fd4a29163035",
+    "committed": false,
+    "workingTreeNote": "P06a left uncommitted for lead review; pre-existing dirty docs/P00/P02/P05-sheets-raw untouched.",
+    "preexistingDirtyUntouched": [
+      "M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      "M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      "M docs/art-direction/PLAN.md",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/",
+      "?? docs/evidence/atlas-world-focus/P05/sheets-raw/"
+    ],
+    "statusAtFinish": [
+      " M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      " M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      " M docs/art-direction/PLAN.md",
+      " M scripts/test-atlas-world.mjs",
+      "?? .tmp-defect-crop.png",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/",
+      "?? docs/evidence/atlas-world-focus/P05/sheets-raw/",
+      "?? docs/evidence/atlas-world-focus/P06/",
+      "?? front/src/designs/atlas/lib/world/",
+      "?? scripts/test-atlas-world-geometry.mjs"
+    ]
+  },
+  "changes": {
+    "created": [
+      "front/src/designs/atlas/lib/world/fixture.ts",
+      "front/src/designs/atlas/lib/world/mesh.ts",
+      "scripts/test-atlas-world-geometry.mjs",
+      "docs/evidence/atlas-world-focus/P06/**"
+    ],
+    "modified": [
+      "scripts/test-atlas-world.mjs"
+    ],
+    "notModified": [
+      "front/src/designs/atlas/lib/sea-layer.mjs",
+      "front/src/designs/atlas/lib/map-client.ts",
+      "front/package.json",
+      "any CSS file",
+      "all P05 frozen evidence"
+    ],
+    "moduleHashes": {
+      "front/src/designs/atlas/lib/world/fixture.ts": {
+        "path": "front/src/designs/atlas/lib/world/fixture.ts",
+        "bytes": 19046,
+        "sha256": "7853726b74a58500ab6d5cb79d60acbd7ec0f503107fba2ba45e3a3a97ec6d67"
+      },
+      "front/src/designs/atlas/lib/world/mesh.ts": {
+        "path": "front/src/designs/atlas/lib/world/mesh.ts",
+        "bytes": 77741,
+        "sha256": "c4bd63bec46dd6b4578860c8a009889a4052ee0ffeb53527e5ab15035769de38"
+      },
+      "scripts/test-atlas-world-geometry.mjs": {
+        "path": "scripts/test-atlas-world-geometry.mjs",
+        "bytes": 61447,
+        "sha256": "a0a1908ad97186f404b7ee68dc51d4f71e7cdf7c14b24cac32c7cc6a05b7b2fb"
+      },
+      "scripts/test-atlas-world.mjs": {
+        "path": "scripts/test-atlas-world.mjs",
+        "bytes": 47946,
+        "sha256": "27679309358b557fe5908cf98c14a53be903cc665db4959eee22ec2d9490a8b6"
+      }
+    }
+  },
+  "gates": {
+    "no06bTo06e": true,
+    "noP07": true,
+    "noThreeJsOrLibraryDecision": true,
+    "noPaidGenerationOrSpend": true,
+    "noProviderSwitch": true,
+    "noDeployOrUploadOrR2Write": true,
+    "noWhDispatch": true,
+    "noMapSetRebuildOrNewGeography": true,
+    "noProductionRendererAdoption": true,
+    "noCommit": true
+  },
+  "fixtures": {
+    "index": {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixture-index.json",
+      "bytes": 3293,
+      "sha256": "8e2df901c9f6ae46bcad6d5e2041dda6122324d0637e3558bd72a9abd1de12d6"
+    },
+    "reproduction": "node docs/evidence/atlas-world-focus/P06/scripts/build-fixtures.mjs",
+    "reproducible": true,
+    "fixtures": [
+      {
+        "fixtureId": "seam-block-real",
+        "file": "seam-block-real.json",
+        "bytes": 6239,
+        "sha256": "46df8e8cc9e9eb37836a698449a24aa13db65ec0c607fc473dd0c3826dde0a58",
+        "synthetic": false
+      },
+      {
+        "fixtureId": "courtyard",
+        "file": "courtyard.json",
+        "bytes": 2838,
+        "sha256": "c075fe8f243d50f5a5ff2f700e667b32b67c78936b9d63011cdadc66ba2fe647",
+        "synthetic": true
+      },
+      {
+        "fixtureId": "multipart",
+        "file": "multipart.json",
+        "bytes": 5488,
+        "sha256": "e6581739193cb73fbc735a6e4e6ce436a1f6a21ace8646b25fd45c9c43135317",
+        "synthetic": false
+      },
+      {
+        "fixtureId": "edge-fragments",
+        "file": "edge-fragments.json",
+        "bytes": 4307,
+        "sha256": "a8772fbdd9b633301d788c9eefca45f38c887a1154e7ff374306f077d34c9b8e",
+        "synthetic": false
+      },
+      {
+        "fixtureId": "gable",
+        "file": "gable.json",
+        "bytes": 2515,
+        "sha256": "a80cde3a5cb313129f0b7ae811dc2cffc7ecf1c0524d397884402b92d01e05e9",
+        "synthetic": true
+      },
+      {
+        "fixtureId": "two-shells",
+        "file": "two-shells.json",
+        "bytes": 2624,
+        "sha256": "5c96f86f4b36995a9cbe57caaa06689e1bc3fcc1ad57baf87c05bbe90e18c871",
+        "synthetic": true
+      },
+      {
+        "fixtureId": "narrow-wing",
+        "file": "narrow-wing.json",
+        "bytes": 2309,
+        "sha256": "9f2463364497980b54440e7f3ff11ee9981a71083dbfbb650599c03b3a92a4aa",
+        "synthetic": true
+      },
+      {
+        "fixtureId": "unknown-height",
+        "file": "unknown-height.json",
+        "bytes": 2872,
+        "sha256": "adf242bc6604a49fd8bc00db688d5667d9aebaae9ddb1f04e5b9122b77ba9cb9",
+        "synthetic": true
+      }
+    ],
+    "derivedFrom": {
+      "P05/block/block.json": {
+        "sha256": "fc0de71ae7a52b868d891124029c01146edf02d28a6659c0f4d2407a085ad71f",
+        "bytes": 25989
+      },
+      "P05/block/mesh-sample.json": {
+        "sha256": "c5d969c14b9cbafc98afbb27a4836a05042b7b166442443d6ea97463ba1cc753",
+        "bytes": 17421
+      },
+      "P05/block/fixtures.courtyard.json": {
+        "sha256": "dc8957a731e8c8e95bf055c7b53ad888bed6a8d1fa1bc19a279a8fb02deded6b",
+        "bytes": 7674
+      },
+      "P05/block/fixtures.multipart.json": {
+        "sha256": "9e5326cc898b7ecce5b7a0d230de3c01b03f4e4688f7ccfdd8a4c207bf40b811",
+        "bytes": 38620
+      },
+      "P05/block/fixtures.sloped-patch.json": {
+        "sha256": "9009222b503a5bb7530fc16fe4fedd77f9dc4feb06c08f2f9566be9a4aeb6a3e",
+        "bytes": 1007
+      },
+      "P05/block/edge-fragments.json": {
+        "sha256": "4908254eec0bd32984eb1c7912a3471112cf19cccb2a9f0b525ce3f75ecaa0b2",
+        "bytes": 1969
+      },
+      "P05/kit/kit-manifest.json": {
+        "sha256": "939b8b1d4d011535cfad59b628cbc212022b6484281098bd6564f43a08cfdc4a",
+        "bytes": 54620
+      }
+    },
+    "kitVersion": "atlas-world-kit-p05-frozen-1",
+    "originLngLat": [
+      -87.4632,
+      20.1925
+    ],
+    "count": 8
+  },
+  "geometry": {
+    "testCommand": "node scripts/test-atlas-world.mjs",
+    "checks": 636,
+    "passed": 636,
+    "failed": 0,
+    "keyResults": {
+      "seamBlockReal": {
+        "features": 3,
+        "gaps": 0,
+        "areasM2": [
+          124.09580704888185,
+          116.10105801386635,
+          145.58455055554623
+        ],
+        "triangles": 96,
+        "groups": 8,
+        "propInstances": 1,
+        "bounds": {
+          "minE": 74.9332504272461,
+          "maxE": 165.1636199951172,
+          "minN": 92.36158752441406,
+          "maxN": 176.14471435546875,
+          "minU": 0,
+          "maxU": 16.799999237060547
+        }
+      },
+      "courtyard": {
+        "shells": 1,
+        "holes": 1,
+        "areaM2": 336,
+        "holeNormalsPointIntoHole": true,
+        "boundsMatchP05": true
+      },
+      "multipart": {
+        "shells": 3,
+        "holes": 1,
+        "footprintAreaM2": 2438.8239,
+        "p05ReferenceAreaM2": 2438.822,
+        "boundsMatchP05": true
+      },
+      "edgeFragments": {
+        "deferredFeatures": 2,
+        "gaps": 2,
+        "triangles": 0
+      },
+      "gable": {
+        "projectedRoofAreaM2": 112,
+        "ridgeMaxZM": 10.5,
+        "ridgeDirectionDeg": 20,
+        "upwardVaryingNormals": true,
+        "gableInfill": true,
+        "props": 0
+      },
+      "twoShells": {
+        "shells": 2,
+        "areaM2": 121
+      },
+      "narrowWing": {
+        "areaM2": 19.2,
+        "reversedInputNormalised": true
+      },
+      "unknownHeight": {
+        "status": "deferred",
+        "gapReason": "unknown-height",
+        "triangles": 0,
+        "heightM": null,
+        "inventedStoreys": false
+      },
+      "neutralRoofRampLevels": 24,
+      "neutralRoofRampLstar": [
+        68.0,
+        96.0
+      ],
+      "wallTanBstarThreshold": 3,
+      "determinism": {
+        "drawOrderAndRingReversalDigestInvariant": true,
+        "duplicateCanonicalFeaturePartDeduped": true,
+        "differentPartPreserved": true
+      },
+      "openingsAndBuild": {
+        "recessedBackPlaneInsetRangeM": [
+          0.15,
+          0.45
+        ],
+        "opaqueWallStripAreaBalance": true,
+        "jambsSillLintelConnect": true,
+        "concreteTerraceAndSlabEdge": true,
+        "plasterDeepReveals": true,
+        "quietMaterialOnly": true,
+        "materialOnlyWhenFloorsMissingOrAmbiguous": true,
+        "propSetbackAndExclusions": true,
+        "propKinds": [
+          "vent",
+          "tank",
+          "shade"
+        ],
+        "stride16Transforms": true
+      }
+    },
+    "unverifiedInherited": [
+      "measure: phone budgets (<=512 KiB first visible / <=24 MiB resident) not measured here (desktop context only) \u2014 UNVERIFIED",
+      "measure: GPU resident texture bytes measured as decoded RGBA8+mip estimate, not driver VRAM \u2014 conservative estimate"
+    ]
+  },
+  "render": {
+    "manifest": {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/render.json",
+      "bytes": 23133,
+      "sha256": "51f6bcbe9e125aa9dd9cc2b24aa607a1985ab61b85ac9ec020f2d92c83f6c3c0"
+    },
+    "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06/scripts/render-geometry.mjs",
+    "browser": {
+      "version": "145.0.7632.6",
+      "headedUnderXvfb": true,
+      "renderer": "SwiftShader (software WebGL2)",
+      "deviceScaleFactor": 1
+    },
+    "canvas": {
+      "width": 1120,
+      "height": 700
+    },
+    "browserEqualsNode": true,
+    "seamPayloadDigest": {
+      "positions": "b0f87e5ad8d78e303807b1c28f82865c9e2068279639d782f246e8f9096f6b9b",
+      "normals": "94cc516aed419d3f1fcc7261191965d33199a731f5b2f757c51f5f36e37209b3",
+      "uv": "7db78f13512de83a5f0760642683ab574e1aa208cd5d8d89cee35da116b6c297",
+      "indices": "22c0a50e2d481ffe5f6b9af3c9cb8c67c8d1591adebe3f37a9ce553f25daba9d",
+      "block": "a7d7ec2d7d872800c51d493d7ace43e1eb4bf2ed4bac0eca6cbbcedc7a951799"
+    },
+    "recessPayloadDigest": {
+      "positions": "69bdf4093936accf0bac374214d1f7f83beed93db435a018ac6c40ada0ec0baa",
+      "normals": "3b2351e449165c8320679fc193268084c64e9815aa5f7f5ce30edb5d18869224",
+      "uv": "2de0b0351358ef630f347ba3e91bb46759d0bda2fc94d81d740528c2a83a6956",
+      "indices": "abe78b2e47c9ee3de2410f66cf710104f6b3ea4f578c75d4070944103f488d6a",
+      "block": "71622350228f5d937dfd8c7c0e64a1250068dab55a5ad0b5da5755d2b2745180"
+    },
+    "bundleSha256": "900b5946565de0eecce198ad92171869a6ec6bc04235ddd4ae2877f6c03d802c",
+    "frames": [
+      {
+        "id": "seam-clay-bearingA",
+        "label": "clay",
+        "scene": "seam",
+        "pose": "bearingA",
+        "mode": 0,
+        "file": "renders/seam-clay-bearingA.jpg",
+        "width": 1120,
+        "height": 700,
+        "bytes": 18593,
+        "sha256": "a2f2f23fdf5290f7eb3a5cf48807b1cbc80e6577bf6cbacc92b8c0effaacbc88",
+        "entropy": 0.936,
+        "drawCalls": 9,
+        "triangles": 114,
+        "synthetic": false,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        }
+      },
+      {
+        "id": "seam-clay-bearingB",
+        "label": "clay",
+        "scene": "seam",
+        "pose": "bearingB",
+        "mode": 0,
+        "file": "renders/seam-clay-bearingB.jpg",
+        "width": 1120,
+        "height": 700,
+        "bytes": 17703,
+        "sha256": "4cac560083ca0cbf8f85c56fed20334a43442645669ca5496e775d75abd10a94",
+        "entropy": 0.786,
+        "drawCalls": 9,
+        "triangles": 114,
+        "synthetic": false,
+        "camera": {
+          "eyeENU": [
+            219.63244503875654,
+            76.47718103685327,
+            60.61150678900191
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        }
+      },
+      {
+        "id": "seam-albedo-bearingA",
+        "label": "albedo-only",
+        "scene": "seam",
+        "pose": "bearingA",
+        "mode": 1,
+        "file": "renders/seam-albedo-bearingA.jpg",
+        "width": 1120,
+        "height": 700,
+        "bytes": 10785,
+        "sha256": "bf07f5d3ebeec8ccbf2a3148091b2a964fe15ccac53fb1596d70670dc179ae45",
+        "entropy": 0.784,
+        "drawCalls": 9,
+        "triangles": 114,
+        "synthetic": false,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        }
+      },
+      {
+        "id": "seam-id-bearingA",
+        "label": "feature-id diagnostic",
+        "scene": "seam",
+        "pose": "bearingA",
+        "mode": 3,
+        "file": "renders/seam-id-bearingA.jpg",
+        "width": 1120,
+        "height": 700,
+        "bytes": 16046,
+        "sha256": "8ebb33818e3bd5285f54d82ced0ee7dd581ade7299b48602f039cb650548af29",
+        "entropy": 0.832,
+        "drawCalls": 9,
+        "triangles": 114,
+        "synthetic": false,
+        "camera": {
+          "eyeENU": [
+            40.08470651611056,
+            54.084706516110586,
+            64.59236003659402
+          ],
+          "targetENU": [
+            120,
+            134,
+            4.5
+          ]
+        }
+      },
+      {
+        "id": "recess-synthetic-clay-bearingA",
+        "label": "clay (SYNTHETIC diagnostic)",
+        "scene": "recess",
+        "pose": "bearingA",
+        "mode": 0,
+        "file": "renders/recess-synthetic-clay-bearingA.jpg",
+        "width": 1120,
+        "height": 700,
+        "bytes": 24683,
+        "sha256": "9cfa013a813e5273fca25356b310062acb585bc5de409245982c6da67ebfdf4e",
+        "entropy": 1.29,
+        "drawCalls": 4,
+        "triangles": 594,
+        "synthetic": true,
+        "camera": {
+          "eyeENU": [
+            211.56336009120335,
+            100.08845037450553,
+            20.255992436880405
+          ],
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ]
+        }
+      },
+      {
+        "id": "recess-synthetic-albedo-bearingA",
+        "label": "albedo-only (SYNTHETIC diagnostic)",
+        "scene": "recess",
+        "pose": "bearingA",
+        "mode": 1,
+        "file": "renders/recess-synthetic-albedo-bearingA.jpg",
+        "width": 1120,
+        "height": 700,
+        "bytes": 25702,
+        "sha256": "7e7b8a2f57ba2594f00231e70704154f044a64e2a5c1a169e0313196acdd81a2",
+        "entropy": 1.161,
+        "drawCalls": 4,
+        "triangles": 594,
+        "synthetic": true,
+        "camera": {
+          "eyeENU": [
+            211.56336009120335,
+            100.08845037450553,
+            20.255992436880405
+          ],
+          "targetENU": [
+            240,
+            120,
+            4.8
+          ]
+        }
+      }
+    ],
+    "meshSummary": {
+      "seam": {
+        "features": [
+          {
+            "id": "15/8422/14506#349",
+            "family": "quiet",
+            "openings": 0,
+            "parapet": false,
+            "props": 0,
+            "area": 124.09580704888185,
+            "triangles": {
+              "wall": 12,
+              "roof-cap": 4
+            }
+          },
+          {
+            "id": "15/8422/14506#350",
+            "family": "concrete",
+            "openings": 0,
+            "parapet": true,
+            "props": 1,
+            "area": 116.10105801386635,
+            "triangles": {
+              "wall": 8,
+              "roof-cap": 10,
+              "parapet": 8
+            }
+          },
+          {
+            "id": "15/8423/14506#356",
+            "family": "concrete",
+            "openings": 0,
+            "parapet": true,
+            "props": 0,
+            "area": 145.58455055554623,
+            "triangles": {
+              "wall": 16,
+              "roof-cap": 22,
+              "parapet": 16
+            }
+          }
+        ],
+        "triangles": 96,
+        "groups": 8,
+        "instances": 1,
+        "bounds": {
+          "minE": 74.9332504272461,
+          "maxE": 165.1636199951172,
+          "minN": 92.36158752441406,
+          "maxN": 176.14471435546875,
+          "minU": 0,
+          "maxU": 16.799999237060547
+        }
+      },
+      "recess": {
+        "features": [
+          {
+            "id": "synthetic:gable-20deg",
+            "family": "concrete",
+            "openings": 24,
+            "parapet": false,
+            "props": 0,
+            "area": 111.9998901574545,
+            "triangles": {
+              "wall": 292,
+              "slab-edge": 58,
+              "interior-shadow": 238,
+              "roof-cap": 6
+            }
+          }
+        ],
+        "triangles": 594,
+        "groups": 4,
+        "instances": 0,
+        "bounds": {
+          "minE": 233,
+          "maxE": 247,
+          "minN": 116,
+          "maxN": 123.99999237060547,
+          "minU": 0,
+          "maxU": 10.5
+        }
+      }
+    },
+    "colorChecks": {
+      "neutralRamp": {
+        "source": "front/src/designs/atlas/lib/world/mesh.ts NEUTRAL_ROOF_RAMP",
+        "levels": 24,
+        "target": "L* 68-96, >=22 levels, |a*|,|b*| < 3"
+      },
+      "albedoRoof": {
+        "pixels": 25906,
+        "meanRgb": [
+          213,
+          213,
+          213
+        ],
+        "meanLab": [
+          85.14,
+          0,
+          0
+        ],
+        "minLstar": 82.76,
+        "maxLstar": 86.34,
+        "absAstarMax": 0,
+        "absBstarMax": 0,
+        "distinctRoundedLevels": 3,
+        "lit": true,
+        "status": "PASS",
+        "note": "unlit albedo frame pixels under roof material mask; no lighting mixed in"
+      },
+      "albedoWall": {
+        "pixels": 53954,
+        "meanRgb": [
+          224,
+          200,
+          163
+        ],
+        "meanLab": [
+          81.81,
+          2.61,
+          21.54
+        ],
+        "minLstar": 79.98,
+        "maxLstar": 86.4,
+        "absAstarMax": 3.02,
+        "absBstarMax": 22.87,
+        "distinctRoundedLevels": 2,
+        "lit": true,
+        "status": "PASS tan"
+      },
+      "litRoofClustersSeparate": true,
+      "litRoofClusters": {
+        "pixels": 25906,
+        "meanRgb": [
+          204,
+          201,
+          197
+        ],
+        "meanLab": [
+          80.81,
+          0.21,
+          2.48
+        ],
+        "minLstar": 28.45,
+        "maxLstar": 89.56,
+        "absAstarMax": 0.32,
+        "absBstarMax": 2.83,
+        "distinctRoundedLevels": 8,
+        "lit": true,
+        "clusters": {
+          "count": 3,
+          "pixels": 25906,
+          "largest": [
+            {
+              "pixels": 14264,
+              "meanRgb": [
+                206,
+                203,
+                199
+              ],
+              "meanLab": [
+                81.82,
+                0.32,
+                2.36
+              ]
+            },
+            {
+              "pixels": 9850,
+              "meanRgb": [
+                199,
+                196,
+                192
+              ],
+              "meanLab": [
+                79.29,
+                0.32,
+                2.37
+              ]
+            },
+            {
+              "pixels": 1792,
+              "meanRgb": [
+                210,
+                208,
+                204
+              ],
+              "meanLab": [
+                83.53,
+                -0.03,
+                2.22
+              ]
+            }
+          ]
+        },
+        "note": "measured separately from the lit clay frame; not mixed into albedo neutral check"
+      },
+      "albedoRoofClusters": {
+        "count": 3,
+        "pixels": 25906,
+        "largest": [
+          {
+            "pixels": 14264,
+            "meanRgb": [
+              216,
+              216,
+              216
+            ],
+            "meanLab": [
+              86.34,
+              0,
+              0
+            ]
+          },
+          {
+            "pixels": 9850,
+            "meanRgb": [
+              209,
+              209,
+              209
+            ],
+            "meanLab": [
+              83.84,
+              0,
+              0
+            ]
+          },
+          {
+            "pixels": 1792,
+            "meanRgb": [
+              206,
+              206,
+              206
+            ],
+            "meanLab": [
+              82.76,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "diagnosticsSummary": {
+      "seamBearingA": {
+        "featureCoverage": [
+          {
+            "feature": "15/8422/14506#349",
+            "visiblePixels": 40311,
+            "isolatedPixels": 40311,
+            "occludedPixels": 0
+          },
+          {
+            "feature": "15/8422/14506#350",
+            "visiblePixels": 25247,
+            "isolatedPixels": 38261,
+            "occludedPixels": 13014
+          },
+          {
+            "feature": "15/8423/14506#356",
+            "visiblePixels": 14302,
+            "isolatedPixels": 14302,
+            "occludedPixels": 0
+          }
+        ],
+        "materialPixels": {
+          "wall": 53954,
+          "slab-edge": 0,
+          "interior-shadow": 0,
+          "roof-cap": 24341,
+          "parapet": 991,
+          "roof-prop": 574
+        },
+        "albedoRoof": {
+          "pixels": 25906,
+          "meanRgb": [
+            213,
+            213,
+            213
+          ],
+          "meanLab": [
+            85.14,
+            0,
+            0
+          ],
+          "minLstar": 82.76,
+          "maxLstar": 86.34,
+          "absAstarMax": 0,
+          "absBstarMax": 0,
+          "distinctRoundedLevels": 3,
+          "lit": true
+        },
+        "albedoWall": {
+          "pixels": 53954,
+          "meanRgb": [
+            224,
+            200,
+            163
+          ],
+          "meanLab": [
+            81.81,
+            2.61,
+            21.54
+          ],
+          "minLstar": 79.98,
+          "maxLstar": 86.4,
+          "absAstarMax": 3.02,
+          "absBstarMax": 22.87,
+          "distinctRoundedLevels": 2,
+          "lit": true
+        },
+        "litRoof": {
+          "pixels": 25906,
+          "meanRgb": [
+            204,
+            201,
+            197
+          ],
+          "meanLab": [
+            80.81,
+            0.21,
+            2.48
+          ],
+          "minLstar": 28.45,
+          "maxLstar": 89.56,
+          "absAstarMax": 0.32,
+          "absBstarMax": 2.83,
+          "distinctRoundedLevels": 8,
+          "lit": true
+        },
+        "litRoofClusters": {
+          "count": 3,
+          "pixels": 25906,
+          "largest": [
+            {
+              "pixels": 14264,
+              "meanRgb": [
+                206,
+                203,
+                199
+              ],
+              "meanLab": [
+                81.82,
+                0.32,
+                2.36
+              ]
+            },
+            {
+              "pixels": 9850,
+              "meanRgb": [
+                199,
+                196,
+                192
+              ],
+              "meanLab": [
+                79.29,
+                0.32,
+                2.37
+              ]
+            },
+            {
+              "pixels": 1792,
+              "meanRgb": [
+                210,
+                208,
+                204
+              ],
+              "meanLab": [
+                83.53,
+                -0.03,
+                2.22
+              ]
+            }
+          ]
+        }
+      },
+      "seamBearingB": {
+        "featureCoverage": [
+          {
+            "feature": "15/8422/14506#349",
+            "visiblePixels": 8249,
+            "isolatedPixels": 17130,
+            "occludedPixels": 8881
+          },
+          {
+            "feature": "15/8422/14506#350",
+            "visiblePixels": 18011,
+            "isolatedPixels": 17980,
+            "occludedPixels": 0
+          },
+          {
+            "feature": "15/8423/14506#356",
+            "visiblePixels": 34857,
+            "isolatedPixels": 34857,
+            "occludedPixels": 0
+          }
+        ],
+        "materialPixels": {
+          "wall": 50510,
+          "slab-edge": 0,
+          "interior-shadow": 0,
+          "roof-cap": 9397,
+          "parapet": 957,
+          "roof-prop": 253
+        },
+        "albedoRoof": {
+          "pixels": 10607,
+          "meanRgb": [
+            209,
+            209,
+            209
+          ],
+          "meanLab": [
+            83.88,
+            0,
+            0
+          ],
+          "minLstar": 82.76,
+          "maxLstar": 86.34,
+          "absAstarMax": 0,
+          "absBstarMax": 0,
+          "distinctRoundedLevels": 3,
+          "lit": true
+        },
+        "albedoWall": {
+          "pixels": 50510,
+          "meanRgb": [
+            224,
+            201,
+            164
+          ],
+          "meanLab": [
+            81.92,
+            2.59,
+            21.46
+          ],
+          "minLstar": 79.98,
+          "maxLstar": 86.4,
+          "absAstarMax": 3.02,
+          "absBstarMax": 22.87,
+          "distinctRoundedLevels": 2,
+          "lit": true
+        },
+        "litRoof": {
+          "pixels": 10607,
+          "meanRgb": [
+            210,
+            207,
+            203
+          ],
+          "meanLab": [
+            83.15,
+            0,
+            2.58
+          ],
+          "minLstar": 49.33,
+          "maxLstar": 89.56,
+          "absAstarMax": 0.41,
+          "absBstarMax": 2.83,
+          "distinctRoundedLevels": 8,
+          "lit": true
+        }
+      },
+      "recessSyntheticBearingA": {
+        "features": [
+          {
+            "feature": "synthetic:gable-20deg",
+            "visiblePixels": 114873,
+            "isolatedPixels": 114873,
+            "occludedPixels": 0
+          }
+        ],
+        "materialPixels": {
+          "wall": 68196,
+          "slab-edge": 1704,
+          "interior-shadow": 19878,
+          "roof-cap": 25095,
+          "parapet": 0,
+          "roof-prop": 0
+        },
+        "albedoRoof": {
+          "pixels": 25095,
+          "meanRgb": [
+            189,
+            189,
+            189
+          ],
+          "meanLab": [
+            76.61,
+            0,
+            0
+          ],
+          "minLstar": 76.61,
+          "maxLstar": 76.61,
+          "absAstarMax": 0,
+          "absBstarMax": 0,
+          "distinctRoundedLevels": 1,
+          "lit": true
+        },
+        "albedoWall": {
+          "pixels": 68196,
+          "meanRgb": [
+            176,
+            127,
+            82
+          ],
+          "meanLab": [
+            57.09,
+            13.69,
+            31.8
+          ],
+          "minLstar": 57.09,
+          "maxLstar": 57.09,
+          "absAstarMax": 13.69,
+          "absBstarMax": 31.8,
+          "distinctRoundedLevels": 1,
+          "lit": true
+        }
+      }
+    },
+    "status": {
+      "label": "CLAY / UNTEXTURED procedural diagnostic render (P06a geometry proof only)",
+      "limitations": "Untextured procedural clay and unlit flat albedo only; no generated art sheets, no material production (06b), no lighting/AO pass, no sea/sky, no vegetation, no LOD, no Three.js; synthetic recess scene labelled separately. Software SwiftShader pixels are capture evidence only, not hardware performance or beauty sign-off."
+    },
+    "blockedArtSheets": [
+      {
+        "id": "sea-water-planes",
+        "state": "BLOCKED_MISSING_GENERATED_SHEET",
+        "generationStatus": "BLOCKED",
+        "runtimeAsset": false
+      },
+      {
+        "id": "sky-cloud-density",
+        "state": "BLOCKED_MISSING_GENERATED_SHEET",
+        "generationStatus": "BLOCKED",
+        "runtimeAsset": false
+      },
+      {
+        "id": "facade-modular",
+        "state": "BLOCKED_MISSING_GENERATED_SHEET",
+        "generationStatus": "BLOCKED",
+        "runtimeAsset": false
+      },
+      {
+        "id": "roofscape-modular",
+        "state": "BLOCKED_MISSING_GENERATED_SHEET",
+        "generationStatus": "BLOCKED",
+        "runtimeAsset": false
+      },
+      {
+        "id": "canopy-cutout",
+        "state": "BLOCKED_MISSING_GENERATED_SHEET",
+        "generationStatus": "BLOCKED",
+        "runtimeAsset": false
+      }
+    ],
+    "failures": [],
+    "harnessNote": "During development SwiftShader under Xvfb intermittently returned a blank first WebGL2 context; harness exits nonzero on blank/entropy failures. Recorded final run non-blank with 6/6 frames and failures []."
+  },
+  "acceptance": {
+    "testSuite": {
+      "command": "node scripts/test-atlas-world.mjs",
+      "exit": 0,
+      "checks": 636,
+      "passed": 636,
+      "failed": 0,
+      "unverified": 2,
+      "log": "logs/test-atlas-world.log",
+      "status": "PASS"
+    },
+    "p04Suites": {
+      "command": "for t in test-atlas-focus-motion test-atlas-focus-view test-atlas-arrival test-atlas-discovery-state test-atlas-discovery-view test-atlas-focus test-atlas-journey test-atlas-workspace-state; do node scripts/$t.mjs; done",
+      "exit": 0,
+      "suites": 8,
+      "log": "logs/suites-p04.log",
+      "status": "PASS"
+    },
+    "frontBuild": {
+      "command": "npm --prefix front run build",
+      "exit": 0,
+      "log": "logs/front-build.log",
+      "status": "PASS"
+    },
+    "defaultSsr": {
+      "command": "curl four default dev routes vs P03 baseline hashes",
+      "exit": 0,
+      "allIdentical": true,
+      "routes": [
+        {
+          "route": "/explore",
+          "status": 200,
+          "sha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+          "bytes": 128792,
+          "p03BaselineSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+          "identical": true
+        },
+        {
+          "route": "/explore?city=tulum",
+          "status": 200,
+          "sha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+          "bytes": 681357,
+          "p03BaselineSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+          "identical": true
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea%20zama",
+          "status": 200,
+          "sha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+          "bytes": 291544,
+          "p03BaselineSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+          "identical": true
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+          "status": 200,
+          "sha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+          "bytes": 295197,
+          "p03BaselineSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+          "identical": true
+        }
+      ],
+      "log": "logs/default-ssr-check.log",
+      "status": "PASS"
+    },
+    "defaultRouteBrowser": {
+      "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06/scripts/check-default-route.mjs",
+      "exit": 0,
+      "pass": true,
+      "browser": {
+        "version": "145.0.7632.6",
+        "route": "/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+        "requestCount": 167,
+        "requests": [
+          "http://127.0.0.1:4348/@fs/home/admin/headless-platform/site/node_modules/vite/dist/client/env.mjs",
+          "http://127.0.0.1:4348/@id/__x00__virtual:astro:image-styles.css",
+          "http://127.0.0.1:4348/@vite/client",
+          "http://127.0.0.1:4348/_front/fonts/font-space-grotesk-400-normal-latin-68c4c61e5cf389d9.woff2",
+          "http://127.0.0.1:4348/_front/fonts/font-space-grotesk-500-normal-latin-68c4c61e5cf389d9.woff2",
+          "http://127.0.0.1:4348/_front/fonts/font-space-grotesk-600-normal-latin-68c4c61e5cf389d9.woff2",
+          "http://127.0.0.1:4348/_front/fonts/font-space-grotesk-700-normal-latin-68c4c61e5cf389d9.woff2",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S6PAJAHRMVVWNRE1VJNQV.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96S914C7WCKBE21WC9E82KJ.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SAF356SD3N3MX4M3HS7RG.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SBDVHQ69TYW98KVNRH2N9.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SCCPQ0BMN0TXYF2BDT6NZ.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SDPNNVEKKNSFQSYE3BW7E.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SGDY0J1QFMJ0425G8KRB3.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SGMWNKNCVG76PJS0MTS0Y.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SV6S1ABXK9C8E94S7AE83.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96SVE0Z6PDSWW7E0YBS05SM.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T2Q0C3F80RE6G5RJRBKFR.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96T5HBMSRHXMRFXCS64JQ84.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TPJWPSP0E6PWBPENV31K6.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TQKATBQRXQSZQNHZJFNQJ.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TR05SBWS55M2E4C5J7VCS.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTG6JDMNWY7SR0EBZM6AH.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=368&h=288&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=560&h=380&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96TTWCQJN7PHEMHD10NB5YJ.webp&w=750&h=474&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V3KDFKNRYY58Z6R4CF8V6.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V93P7D1XYPW47BSK9RFJC.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96VCG1GGKJD7VP2DX2A571F.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/_image?href=http%3A%2F%2F127.0.0.1%3A4348%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96Y6MQBVHK9WYBK1TQ7T4B8.webp&w=184&h=144&fit=cover&position=center",
+          "http://127.0.0.1:4348/atlas-map/3fd0afa88174/canopy-grain.pmtiles",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/basemap.pmtiles",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/heights.pmtiles",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/landcover.pmtiles",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/maplibre-atlas.css",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/maplibre-atlas.js",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/roads.pmtiles",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/roofmesh.bin",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/roofs.pmtiles",
+          "http://127.0.0.1:4348/atlas-map/857163f0c0d1/shadows.index.json",
+          "http://127.0.0.1:4348/atlas-map/a462a1a40b5c/trees.bin",
+          "http://127.0.0.1:4348/atlas-map/a462a1a40b5c/trees.index.json",
+          "http://127.0.0.1:4348/atlas-map/a8a6f97f1fe5/baked-light.pmtiles",
+          "http://127.0.0.1:4348/explore?city=tulum&hood=aldea%20zama&dev=muwan",
+          "http://127.0.0.1:4348/home/admin/hp-atlas-living-light/front/src/designs/atlas/Shell.astro?astro&type=script&index=0&lang.ts",
+          "http://127.0.0.1:4348/home/admin/hp-atlas-living-light/front/src/designs/atlas/components/Workspace.astro?astro&type=script&index=0&lang.ts",
+          "http://127.0.0.1:4348/home/admin/hp-atlas-living-light/front/src/layouts/Base.astro?astro&type=script&index=0&lang.ts",
+          "http://127.0.0.1:4348/home/admin/hp-atlas-living-light/front/src/layouts/Base.astro?astro&type=script&index=1&lang.ts",
+          "http://127.0.0.1:4348/home/admin/hp-atlas-living-light/front/src/layouts/Base.astro?astro&type=script&index=2&lang.ts",
+          "http://127.0.0.1:4348/src/components/PageView.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/CTA.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Collection.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Contact.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/FAQ.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Features.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Hero.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Logos.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Pricing.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Split.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Stats.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Testimonials.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/components/blocks/Text.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/arrival.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/beacon-layer.mjs",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/bloom-layer.mjs",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/clock.mjs?t=1797279299639",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/enhance.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/glyphs.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/journey-pins.ts?t=1797293374444",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/journey.ts?t=1797293374444",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/map-assets.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/map-client.ts?t=1797304980611",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/material-kit.mjs",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/materials-manifest.ts?t=1797275532498",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/miniature-layer.mjs?t=1797276775581",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/model.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/poi-overlay.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/region.ts?t=1797304980611",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/reveal.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/roofmesh-layer.mjs?t=1797275463198",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/sea-layer.mjs?t=1797304980611",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/shadow-layer.mjs",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/sun.mjs",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/trees-layer.mjs",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/workspace-state.ts",
+          "http://127.0.0.1:4348/src/designs/atlas/lib/workspace.ts?t=1797304980611",
+          "http://127.0.0.1:4348/src/designs/atlas/map-assets.json?import",
+          "http://127.0.0.1:4348/src/kit/ContactForm.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/Image.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/Image.astro?astro&type=style&index=1&lang.css",
+          "http://127.0.0.1:4348/src/kit/PhotoCredit.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/PhotoCreditsLine.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Block.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Break.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Button.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Buttons.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Code.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Columns.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Cover.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Embed.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/File.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Gallery.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/HtmlBlock.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/HtmlBlockFrame.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Iframe.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Image.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Pullquote.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Table.astro?astro&type=style&index=0&lang.css",
+          "http://127.0.0.1:4348/src/kit/pt/Video.astro?astro&type=style&index=0&lang.css"
+        ],
+        "errorResponses": [],
+        "forbiddenWorldRequests": [],
+        "observed": {
+          "hasWorkspace": true,
+          "railVisible": true,
+          "contextVisible": true,
+          "h1": "Tulum",
+          "hasWorldPreview": false
+        },
+        "ok": true
+      },
+      "log": "logs/default-route-check.log",
+      "check": {
+        "path": "docs/evidence/atlas-world-focus/P06/checks/default-route-check.json",
+        "bytes": 13731,
+        "sha256": "cfee8b63f22a141938019fb682ec2edf628a93637d6506b24723d43b9e2866d3"
+      },
+      "status": "PASS"
+    },
+    "cssScope": {
+      "command": "git diff --name-only -- '*.css' + carried P04 audit",
+      "exit": 0,
+      "cssDiffFiles": 0,
+      "p04TopLevelSelectors": 249,
+      "p04Unscoped": 0,
+      "log": "logs/css-scope-check.log",
+      "status": "PASS"
+    },
+    "gitDiffCheck": {
+      "command": "git diff --check",
+      "exit": 0,
+      "log": "logs/git-diff-check.log",
+      "status": "PASS"
+    },
+    "p00RefsChecksum": {
+      "command": "sha256sum -c docs/evidence/atlas-world-focus/P00/refs-sha256.txt",
+      "exit": 0,
+      "ok": 2,
+      "total": 2,
+      "log": "logs/p00-refs-check.log",
+      "status": "PASS"
+    },
+    "fixtureRepro": {
+      "command": "node docs/evidence/atlas-world-focus/P06/scripts/build-fixtures.mjs (x2)",
+      "exit": 0,
+      "deterministic": true,
+      "indexSha256": "8e2df901c9f6ae46bcad6d5e2041dda6122324d0637e3558bd72a9abd1de12d6",
+      "log": "logs/build-fixtures-repro.log",
+      "status": "PASS"
+    },
+    "render": {
+      "command": "xvfb-run -a node docs/evidence/atlas-world-focus/P06/scripts/render-geometry.mjs",
+      "exit": 0,
+      "frames": 6,
+      "failures": 0,
+      "log": "logs/render.log",
+      "manifest": {
+        "path": "docs/evidence/atlas-world-focus/P06/renders/render.json",
+        "bytes": 23133,
+        "sha256": "51f6bcbe9e125aa9dd9cc2b24aa607a1985ab61b85ac9ec020f2d92c83f6c3c0"
+      },
+      "status": "PASS"
+    }
+  },
+  "blocked": [
+    {
+      "item": "Generated art sheets (P05 gate)",
+      "ids": [
+        "sea-water-planes",
+        "sky-cloud-density",
+        "facade-modular",
+        "roofscape-modular",
+        "canopy-cutout"
+      ],
+      "state": "BLOCKED_MISSING_GENERATED_SHEET",
+      "runtimeAsset": false,
+      "note": "No generation, retry, provider switch or spend in P06a; procedural clay/neutral albedo only."
+    }
+  ],
+  "unverified": [
+    "Phone budgets (<=512 KiB first visible / <=24 MiB resident) not measured in P06a desktop context \u2014 UNVERIFIED (inherited P05 measurement note).",
+    "GPU driver VRAM not measured; decoded RGBA8+mip estimate only \u2014 conservative estimate (inherited P05 measurement note).",
+    "Diagnostic clay/albedo renders are SwiftShader software WebGL2 stills for geometry proof only; no hardware performance or beauty/material-production sign-off \u2014 UNVERIFIED/out of P06a scope."
+  ],
+  "reproduction": [
+    "node docs/evidence/atlas-world-focus/P06/scripts/build-fixtures.mjs",
+    "node scripts/test-atlas-world.mjs",
+    "xvfb-run -a node docs/evidence/atlas-world-focus/P06/scripts/render-geometry.mjs",
+    "xvfb-run -a node docs/evidence/atlas-world-focus/P06/scripts/check-default-route.mjs",
+    "npm --prefix front run build",
+    "for t in test-atlas-focus-motion test-atlas-focus-view test-atlas-arrival test-atlas-discovery-state test-atlas-discovery-view test-atlas-focus test-atlas-journey test-atlas-workspace-state; do node scripts/$t.mjs; done",
+    "sha256sum -c docs/evidence/atlas-world-focus/P00/refs-sha256.txt",
+    "git diff --check"
+  ],
+  "evidenceIndex": [
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/README.md",
+      "bytes": 2856,
+      "sha256": "1703dbd75f9764f59afe7ecbd36364871e3ee5cc85710accf3de0b96d31c29d3"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/checks/default-route-check.json",
+      "bytes": 13731,
+      "sha256": "cfee8b63f22a141938019fb682ec2edf628a93637d6506b24723d43b9e2866d3"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixture-index.json",
+      "bytes": 3293,
+      "sha256": "8e2df901c9f6ae46bcad6d5e2041dda6122324d0637e3558bd72a9abd1de12d6"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/courtyard.json",
+      "bytes": 2838,
+      "sha256": "c075fe8f243d50f5a5ff2f700e667b32b67c78936b9d63011cdadc66ba2fe647"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/edge-fragments.json",
+      "bytes": 4307,
+      "sha256": "a8772fbdd9b633301d788c9eefca45f38c887a1154e7ff374306f077d34c9b8e"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/gable.json",
+      "bytes": 2515,
+      "sha256": "a80cde3a5cb313129f0b7ae811dc2cffc7ecf1c0524d397884402b92d01e05e9"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/multipart.json",
+      "bytes": 5488,
+      "sha256": "e6581739193cb73fbc735a6e4e6ce436a1f6a21ace8646b25fd45c9c43135317"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/narrow-wing.json",
+      "bytes": 2309,
+      "sha256": "9f2463364497980b54440e7f3ff11ee9981a71083dbfbb650599c03b3a92a4aa"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/seam-block-real.json",
+      "bytes": 6239,
+      "sha256": "46df8e8cc9e9eb37836a698449a24aa13db65ec0c607fc473dd0c3826dde0a58"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/two-shells.json",
+      "bytes": 2624,
+      "sha256": "5c96f86f4b36995a9cbe57caaa06689e1bc3fcc1ad57baf87c05bbe90e18c871"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/geometry/fixtures/unknown-height.json",
+      "bytes": 2872,
+      "sha256": "adf242bc6604a49fd8bc00db688d5667d9aebaae9ddb1f04e5b9122b77ba9cb9"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/build-fixtures-repro.log",
+      "bytes": 1733,
+      "sha256": "d4c49ba0c66f60624be1570c0c8ccc3876fef3d44b421682d6b4e601fb256e5c"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/css-scope-check.log",
+      "bytes": 257,
+      "sha256": "d0c0ed54d2576b1563de473afe23ad818fe2f350a038ac012723973527fb8a98"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/default-route-check.log",
+      "bytes": 624,
+      "sha256": "e0a1bb566fc95b132cc479d2adfff752c2898327d740d1efdfc42ec1a936f812"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/default-ssr-check.log",
+      "bytes": 573,
+      "sha256": "083e0c085f4a2dfc2d50c86cdca6556cd73b373667e6f4f55e26ef5b9922a7b4"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/fixtures-repro.log",
+      "bytes": 434,
+      "sha256": "555a93d8c6c78aa46b9e0ac957dfa9df07d6dd17efd1e048d56bd0c59ae18bd3"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/front-build.log",
+      "bytes": 1229,
+      "sha256": "506d7eb54543d5d832600c0ca15776c7de76d9edd5429e499c420553015aee81"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/git-diff-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/p00-refs-check.log",
+      "bytes": 108,
+      "sha256": "34d0510d267c9a8866b36ce4c685314a3f9d4dff578fb4b61be18107726de881"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/render.log",
+      "bytes": 4518,
+      "sha256": "12ef39eeac5fea5129e40abd05804156dae116aa6e3ba20199bb61037a6ee08e"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/suites-p04.log",
+      "bytes": 949,
+      "sha256": "d6f5056da7d4a07e4292dc554d5dc26344d92117716a0c4f418479916be5ee01"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/logs/test-atlas-world.log",
+      "bytes": 836,
+      "sha256": "bf2cefc92b70720dd6aa0f2768b134ac463fee4e04ad0fe17af9daa308942cea"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/recess-synthetic-albedo-bearingA.jpg",
+      "bytes": 25702,
+      "sha256": "7e7b8a2f57ba2594f00231e70704154f044a64e2a5c1a169e0313196acdd81a2"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/recess-synthetic-clay-bearingA.jpg",
+      "bytes": 24683,
+      "sha256": "9cfa013a813e5273fca25356b310062acb585bc5de409245982c6da67ebfdf4e"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/render.json",
+      "bytes": 23133,
+      "sha256": "51f6bcbe9e125aa9dd9cc2b24aa607a1985ab61b85ac9ec020f2d92c83f6c3c0"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/seam-albedo-bearingA.jpg",
+      "bytes": 10785,
+      "sha256": "bf07f5d3ebeec8ccbf2a3148091b2a964fe15ccac53fb1596d70670dc179ae45"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/seam-clay-bearingA.jpg",
+      "bytes": 18593,
+      "sha256": "a2f2f23fdf5290f7eb3a5cf48807b1cbc80e6577bf6cbacc92b8c0effaacbc88"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/seam-clay-bearingB.jpg",
+      "bytes": 17703,
+      "sha256": "4cac560083ca0cbf8f85c56fed20334a43442645669ca5496e775d75abd10a94"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/renders/seam-id-bearingA.jpg",
+      "bytes": 16046,
+      "sha256": "8ebb33818e3bd5285f54d82ced0ee7dd581ade7299b48602f039cb650548af29"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/report.md",
+      "bytes": 24673,
+      "sha256": "8f55fd6f94b7d73c534f6f3436d67819f91942c02990a42966fcce6c452903b1"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/scripts/build-fixtures.mjs",
+      "bytes": 16678,
+      "sha256": "0c06bfe2741cb5e97ec679af2ac735b71726dcbef46871e4de8db694cd8cdcee"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/scripts/check-default-route.mjs",
+      "bytes": 5285,
+      "sha256": "abf825f82bf2f0d6e6dab8ee2f59a6517832bc47e4ce55d03ef02dc800dc623d"
+    },
+    {
+      "path": "docs/evidence/atlas-world-focus/P06/scripts/render-geometry.mjs",
+      "bytes": 35933,
+      "sha256": "8531912d6e52b682a1dd19c577cc5702a9a5e502096416ea65778b28fe645fb2"
+    }
+  ]
+}

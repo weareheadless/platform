@@ -1,0 +1,78 @@
+{
+  "schema": "atlas-world-focus/P06/footprint-fixture/1",
+  "fixtureId": "gable",
+  "description": "SYNTHETIC 14 x 8 m building, eave 7.5 m, gable ridge 10.5 m at 20 degrees azimuth, 2 floors for recessed openings. Tests ridge direction, sloped upward normals, enclosed gable ends and projected-area match.",
+  "synthetic": true,
+  "originLngLat": [
+    -87.4632,
+    20.1925
+  ],
+  "projection": {
+    "type": "local equirectangular ENU",
+    "metresPerDegreeLon": 104473.04329359377,
+    "metresPerDegreeLat": 110574,
+    "latRef": 20.2,
+    "formula": "E=(lon-lon0)*111320*cos(latRef), N=(lat-lat0)*110574, U=metres above base"
+  },
+  "kitVersion": "atlas-world-kit-p05-frozen-1",
+  "boundsLonLat": [
+    -87.4632,
+    20.1925,
+    -87.4598,
+    20.1952
+  ],
+  "contentHashes": {
+    "P05/block/block.json": "fc0de71ae7a52b868d891124029c01146edf02d28a6659c0f4d2407a085ad71f",
+    "P05/block/mesh-sample.json": "c5d969c14b9cbafc98afbb27a4836a05042b7b166442443d6ea97463ba1cc753",
+    "P05/block/fixtures.courtyard.json": "dc8957a731e8c8e95bf055c7b53ad888bed6a8d1fa1bc19a279a8fb02deded6b",
+    "P05/block/fixtures.multipart.json": "9e5326cc898b7ecce5b7a0d230de3c01b03f4e4688f7ccfdd8a4c207bf40b811",
+    "P05/block/fixtures.sloped-patch.json": "9009222b503a5bb7530fc16fe4fedd77f9dc4feb06c08f2f9566be9a4aeb6a3e",
+    "P05/block/edge-fragments.json": "4908254eec0bd32984eb1c7912a3471112cf19cccb2a9f0b525ce3f75ecaa0b2",
+    "P05/kit/kit-manifest.json": "939b8b1d4d011535cfad59b628cbc212022b6484281098bd6564f43a08cfdc4a"
+  },
+  "features": [
+    {
+      "canonicalId": "synthetic:gable-20deg",
+      "featureId": "synthetic:gable-20deg",
+      "part": 0,
+      "properties": {
+        "synthetic": true,
+        "height": 7.5,
+        "source": "synthetic-test-fixture"
+      },
+      "heightM": 7.5,
+      "heightSource": "SYNTHETIC fixture height",
+      "floorCount": 2,
+      "polygons": [
+        {
+          "exterior": [
+            [
+              -87.4609697596,
+              20.1935490712
+            ],
+            [
+              -87.4608357538,
+              20.1935490712
+            ],
+            [
+              -87.4608357538,
+              20.1936214209
+            ],
+            [
+              -87.4609697596,
+              20.1936214209
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "roof": {
+        "type": "gable",
+        "ridgeHeightM": 10.5,
+        "ridgeDirectionDeg": 20
+      },
+      "synthetic": true,
+      "label": "SYNTHETIC gable fixture"
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "schema": "atlas-world-focus/P06/footprint-fixture/1",
+  "fixtureId": "unknown-height",
+  "description": "Unknown-height fixture derived from the frozen real seam footprint 15/8422/14506#350 with height removed. Labelled synthetic-derived; builder must emit no walls/caps and no invented storeys; gap reason unknown-height.",
+  "synthetic": true,
+  "originLngLat": [
+    -87.4632,
+    20.1925
+  ],
+  "projection": {
+    "type": "local equirectangular ENU",
+    "metresPerDegreeLon": 104473.04329359377,
+    "metresPerDegreeLat": 110574,
+    "latRef": 20.2,
+    "formula": "E=(lon-lon0)*111320*cos(latRef), N=(lat-lat0)*110574, U=metres above base"
+  },
+  "kitVersion": "atlas-world-kit-p05-frozen-1",
+  "boundsLonLat": [
+    -87.4632,
+    20.1925,
+    -87.4598,
+    20.1952
+  ],
+  "contentHashes": {
+    "P05/block/block.json": "fc0de71ae7a52b868d891124029c01146edf02d28a6659c0f4d2407a085ad71f",
+    "P05/block/mesh-sample.json": "c5d969c14b9cbafc98afbb27a4836a05042b7b166442443d6ea97463ba1cc753",
+    "P05/block/fixtures.courtyard.json": "dc8957a731e8c8e95bf055c7b53ad888bed6a8d1fa1bc19a279a8fb02deded6b",
+    "P05/block/fixtures.multipart.json": "9e5326cc898b7ecce5b7a0d230de3c01b03f4e4688f7ccfdd8a4c207bf40b811",
+    "P05/block/fixtures.sloped-patch.json": "9009222b503a5bb7530fc16fe4fedd77f9dc4feb06c08f2f9566be9a4aeb6a3e",
+    "P05/block/edge-fragments.json": "4908254eec0bd32984eb1c7912a3471112cf19cccb2a9f0b525ce3f75ecaa0b2",
+    "P05/kit/kit-manifest.json": "939b8b1d4d011535cfad59b628cbc212022b6484281098bd6564f43a08cfdc4a"
+  },
+  "features": [
+    {
+      "canonicalId": "synthetic:unknown-height-derived",
+      "featureId": "synthetic:unknown-height-derived",
+      "part": 0,
+      "tile": "15/8422/14506",
+      "tileConvention": {
+        "tile": "15/8422/14506",
+        "z": 15,
+        "x": 8422,
+        "y": 14506,
+        "bounds": [
+          -87.47314453125,
+          20.190035095822587,
+          -87.462158203125,
+          20.200346006493735
+        ],
+        "extent": 4096,
+        "yDown": true
+      },
+      "polygonsTile": [
+        {
+          "exterior": [
+            [
+              4056.999991269,
+              2765.000011232
+            ],
+            [
+              4032.999997367,
+              2696.999982606
+            ],
+            [
+              4013.999986659,
+              2702.999993311
+            ],
+            [
+              4036.999983925,
+              2772.0000171
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "properties": {
+        "source": "derived from P05 seam footprint; height intentionally unknown"
+      },
+      "heightM": null,
+      "heightSource": "unknown (height removed for P06 test; no storey invented)",
+      "source": "derived from P05 mesh-sample.json #350",
+      "synthetic": true,
+      "label": "SYNTHETIC-DERIVED unknown-height fixture"
+    }
+  ]
+}

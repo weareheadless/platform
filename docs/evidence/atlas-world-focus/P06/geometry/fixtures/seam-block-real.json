@@ -1,0 +1,225 @@
+{
+  "schema": "atlas-world-focus/P06/footprint-fixture/1",
+  "fixtureId": "seam-block-real",
+  "description": "Three frozen real seam-block footprints from P05 mesh-sample.json, supplied as tile-coordinate rings (extent 4096, y down) to exercise recorded extent/axis decoding. No floor counts (material-only walls unless a fixture supplies a reliable count).",
+  "synthetic": false,
+  "originLngLat": [
+    -87.4632,
+    20.1925
+  ],
+  "projection": {
+    "type": "local equirectangular ENU",
+    "metresPerDegreeLon": 104473.04329359377,
+    "metresPerDegreeLat": 110574,
+    "latRef": 20.2,
+    "formula": "E=(lon-lon0)*111320*cos(latRef), N=(lat-lat0)*110574, U=metres above base"
+  },
+  "kitVersion": "atlas-world-kit-p05-frozen-1",
+  "blockKey": "aldea-zama-seam-block",
+  "boundsLonLat": [
+    -87.4632,
+    20.1925,
+    -87.4598,
+    20.1952
+  ],
+  "contentHashes": {
+    "P05/block/block.json": "fc0de71ae7a52b868d891124029c01146edf02d28a6659c0f4d2407a085ad71f",
+    "P05/block/mesh-sample.json": "c5d969c14b9cbafc98afbb27a4836a05042b7b166442443d6ea97463ba1cc753",
+    "P05/block/fixtures.courtyard.json": "dc8957a731e8c8e95bf055c7b53ad888bed6a8d1fa1bc19a279a8fb02deded6b",
+    "P05/block/fixtures.multipart.json": "9e5326cc898b7ecce5b7a0d230de3c01b03f4e4688f7ccfdd8a4c207bf40b811",
+    "P05/block/fixtures.sloped-patch.json": "9009222b503a5bb7530fc16fe4fedd77f9dc4feb06c08f2f9566be9a4aeb6a3e",
+    "P05/block/edge-fragments.json": "4908254eec0bd32984eb1c7912a3471112cf19cccb2a9f0b525ce3f75ecaa0b2",
+    "P05/kit/kit-manifest.json": "939b8b1d4d011535cfad59b628cbc212022b6484281098bd6564f43a08cfdc4a"
+  },
+  "features": [
+    {
+      "canonicalId": "15/8422/14506#350",
+      "featureId": "15/8422/14506#350",
+      "part": 0,
+      "tile": "15/8422/14506",
+      "tileConvention": {
+        "tile": "15/8422/14506",
+        "z": 15,
+        "x": 8422,
+        "y": 14506,
+        "bounds": [
+          -87.47314453125,
+          20.190035095822587,
+          -87.462158203125,
+          20.200346006493735
+        ],
+        "extent": 4096,
+        "yDown": true
+      },
+      "polygonsTile": [
+        {
+          "exterior": [
+            [
+              4056.999991269,
+              2765.000011232
+            ],
+            [
+              4032.999997367,
+              2696.999982606
+            ],
+            [
+              4013.999986659,
+              2702.999993311
+            ],
+            [
+              4036.999983925,
+              2772.0000171
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "properties": {
+        "height": 12.6,
+        "source": "ob25d",
+        "tone": 2,
+        "roof": 0,
+        "wall": 173
+      },
+      "heightM": 12.6,
+      "heightSource": "archive height property (metres; source ob25d)",
+      "source": "P05 frozen mesh-sample.json wall shells (recovered via recorded projection inverse)",
+      "synthetic": false,
+      "label": "Real footprint 15/8422/14506#350; height 12.6 m from archive"
+    },
+    {
+      "canonicalId": "15/8422/14506#349",
+      "featureId": "15/8422/14506#349",
+      "part": 0,
+      "tile": "15/8422/14506",
+      "tileConvention": {
+        "tile": "15/8422/14506",
+        "z": 15,
+        "x": 8422,
+        "y": 14506,
+        "bounds": [
+          -87.47314453125,
+          20.190035095822587,
+          -87.462158203125,
+          20.200346006493735
+        ],
+        "extent": 4096,
+        "yDown": true
+      },
+      "polygonsTile": [
+        {
+          "exterior": [
+            [
+              4004.000020271,
+              2783.000003621
+            ],
+            [
+              4002.999986347,
+              2778.999983243
+            ],
+            [
+              4019.000007137,
+              2773.000012264
+            ],
+            [
+              3997.000006517,
+              2709.000004015
+            ],
+            [
+              3975.000005892,
+              2717.000005046
+            ],
+            [
+              3998.999999793,
+              2784.999993948
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "properties": {
+        "height": 12.6,
+        "source": "ob25d",
+        "tone": 2,
+        "roof": 243,
+        "wall": 13
+      },
+      "heightM": 12.6,
+      "heightSource": "archive height property (metres; source ob25d)",
+      "source": "P05 frozen mesh-sample.json wall shells (recovered via recorded projection inverse)",
+      "synthetic": false,
+      "label": "Real footprint 15/8422/14506#349; height 12.6 m from archive"
+    },
+    {
+      "canonicalId": "15/8423/14506#356",
+      "featureId": "15/8423/14506#356",
+      "part": 0,
+      "tile": "15/8423/14506",
+      "tileConvention": {
+        "tile": "15/8423/14506",
+        "z": 15,
+        "x": 8423,
+        "y": 14506,
+        "bounds": [
+          -87.462158203125,
+          20.190035095822587,
+          -87.451171875,
+          20.200346006493735
+        ],
+        "extent": 4096,
+        "yDown": true
+      },
+      "polygonsTile": [
+        {
+          "exterior": [
+            [
+              129.000023142,
+              2533.000021058
+            ],
+            [
+              178.00004487,
+              2511.000008291
+            ],
+            [
+              188.000011259,
+              2533.000021058
+            ],
+            [
+              201.000004848,
+              2526.999970628
+            ],
+            [
+              186.000017982,
+              2494.000011066
+            ],
+            [
+              188.000011259,
+              2493.000015902
+            ],
+            [
+              183.999987422,
+              2484.000019708
+            ],
+            [
+              119.999978828,
+              2512.999998618
+            ]
+          ],
+          "holes": []
+        }
+      ],
+      "properties": {
+        "height": 16.8,
+        "source": "ob25d",
+        "tone": 2,
+        "roof": 22,
+        "wall": 67
+      },
+      "heightM": 16.8,
+      "heightSource": "archive height property (metres; source ob25d)",
+      "source": "P05 frozen mesh-sample.json wall shells (recovered via recorded projection inverse)",
+      "synthetic": false,
+      "label": "Real footprint 15/8423/14506#356; height 16.8 m from archive"
+    }
+  ]
+}

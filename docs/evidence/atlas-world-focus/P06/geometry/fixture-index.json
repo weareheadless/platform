@@ -1,0 +1,104 @@
+{
+  "schema": "atlas-world-focus/P06/geometry-fixture-index/1",
+  "derivedFrom": {
+    "P05/block/block.json": {
+      "sha256": "fc0de71ae7a52b868d891124029c01146edf02d28a6659c0f4d2407a085ad71f",
+      "bytes": 25989
+    },
+    "P05/block/mesh-sample.json": {
+      "sha256": "c5d969c14b9cbafc98afbb27a4836a05042b7b166442443d6ea97463ba1cc753",
+      "bytes": 17421
+    },
+    "P05/block/fixtures.courtyard.json": {
+      "sha256": "dc8957a731e8c8e95bf055c7b53ad888bed6a8d1fa1bc19a279a8fb02deded6b",
+      "bytes": 7674
+    },
+    "P05/block/fixtures.multipart.json": {
+      "sha256": "9e5326cc898b7ecce5b7a0d230de3c01b03f4e4688f7ccfdd8a4c207bf40b811",
+      "bytes": 38620
+    },
+    "P05/block/fixtures.sloped-patch.json": {
+      "sha256": "9009222b503a5bb7530fc16fe4fedd77f9dc4feb06c08f2f9566be9a4aeb6a3e",
+      "bytes": 1007
+    },
+    "P05/block/edge-fragments.json": {
+      "sha256": "4908254eec0bd32984eb1c7912a3471112cf19cccb2a9f0b525ce3f75ecaa0b2",
+      "bytes": 1969
+    },
+    "P05/kit/kit-manifest.json": {
+      "sha256": "939b8b1d4d011535cfad59b628cbc212022b6484281098bd6564f43a08cfdc4a",
+      "bytes": 54620
+    }
+  },
+  "projection": {
+    "originLngLat": [
+      -87.4632,
+      20.1925
+    ],
+    "type": "local equirectangular ENU",
+    "metresPerDegreeLon": 104473.04329359377,
+    "metresPerDegreeLat": 110574,
+    "latRef": 20.2,
+    "formula": "E=(lon-lon0)*111320*cos(latRef), N=(lat-lat0)*110574, U=metres above base"
+  },
+  "kitVersion": "atlas-world-kit-p05-frozen-1",
+  "fixtures": [
+    {
+      "fixtureId": "seam-block-real",
+      "file": "seam-block-real.json",
+      "bytes": 6239,
+      "sha256": "46df8e8cc9e9eb37836a698449a24aa13db65ec0c607fc473dd0c3826dde0a58",
+      "synthetic": false
+    },
+    {
+      "fixtureId": "courtyard",
+      "file": "courtyard.json",
+      "bytes": 2838,
+      "sha256": "c075fe8f243d50f5a5ff2f700e667b32b67c78936b9d63011cdadc66ba2fe647",
+      "synthetic": true
+    },
+    {
+      "fixtureId": "multipart",
+      "file": "multipart.json",
+      "bytes": 5488,
+      "sha256": "e6581739193cb73fbc735a6e4e6ce436a1f6a21ace8646b25fd45c9c43135317",
+      "synthetic": false
+    },
+    {
+      "fixtureId": "edge-fragments",
+      "file": "edge-fragments.json",
+      "bytes": 4307,
+      "sha256": "a8772fbdd9b633301d788c9eefca45f38c887a1154e7ff374306f077d34c9b8e",
+      "synthetic": false
+    },
+    {
+      "fixtureId": "gable",
+      "file": "gable.json",
+      "bytes": 2515,
+      "sha256": "a80cde3a5cb313129f0b7ae811dc2cffc7ecf1c0524d397884402b92d01e05e9",
+      "synthetic": true
+    },
+    {
+      "fixtureId": "two-shells",
+      "file": "two-shells.json",
+      "bytes": 2624,
+      "sha256": "5c96f86f4b36995a9cbe57caaa06689e1bc3fcc1ad57baf87c05bbe90e18c871",
+      "synthetic": true
+    },
+    {
+      "fixtureId": "narrow-wing",
+      "file": "narrow-wing.json",
+      "bytes": 2309,
+      "sha256": "9f2463364497980b54440e7f3ff11ee9981a71083dbfbb650599c03b3a92a4aa",
+      "synthetic": true
+    },
+    {
+      "fixtureId": "unknown-height",
+      "file": "unknown-height.json",
+      "bytes": 2872,
+      "sha256": "adf242bc6604a49fd8bc00db688d5667d9aebaae9ddb1f04e5b9122b77ba9cb9",
+      "synthetic": true
+    }
+  ],
+  "reproduction": "node docs/evidence/atlas-world-focus/P06/scripts/build-fixtures.mjs"
+}
