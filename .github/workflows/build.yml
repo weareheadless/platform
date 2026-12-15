@@ -9,7 +9,7 @@ run-name: "front ${{ inputs.site }} ${{ inputs.sha }} ${{ inputs.tree }}"
 #
 # Two jobs, one privilege boundary:
 #
-#   build    — holds one credential, GITHUB_CODE_TOKEN, and it exists only inside the site
+#   build    — holds one credential, SITE_CODE_TOKEN, and it exists only inside the site
 #              repository's checkout step: hosted site repositories are private and the platform
 #              holds a PAT, not an app that could mint a short-lived scoped token. `actions/checkout`
 #              never runs repository code; every step that does (npm ci, npm run build,
@@ -18,7 +18,7 @@ run-name: "front ${{ inputs.site }} ${{ inputs.sha }} ${{ inputs.tree }}"
 #              check, which compares the artifact with the signed approval before anything is stored.
 #   publish  — behind the front-publish environment (required reviewers), which is where the
 #              platform's credentials live: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (read the
-#              release bucket, store, install), plus GITHUB_CODE_TOKEN to check out the approved site
+#              release bucket, store, install), plus SITE_CODE_TOKEN to check out the approved site
 #              revision and verify its commit and tree independently of the build job. No CMS signing
 #              key: a front-only install uploads one Worker and never calls a site's own API, so it
 #              never mints a site token and there is nothing for PLATFORM_SIGNING_KEY (the key a schema
@@ -94,7 +94,7 @@ jobs:
           repository: ${{ inputs.repo }}
           ref: ${{ inputs.sha }}
           path: site-repo
-          token: ${{ secrets.GITHUB_CODE_TOKEN }}
+          token: ${{ secrets.SITE_CODE_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -154,7 +154,7 @@ jobs:
           repository: ${{ inputs.repo }}
           ref: ${{ inputs.sha }}
           path: site-checkout
-          token: ${{ secrets.GITHUB_CODE_TOKEN }}
+          token: ${{ secrets.SITE_CODE_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
 
