@@ -26,8 +26,8 @@ import { createMiniatureLayer, createAmbientDriver } from "./miniature-layer.mjs
 import { parseEnhance, choosePixelRatio, BLOOM, GRAIN, type Enhance, type RatioPick } from "./enhance";
 import { MATERIAL_KIT } from "./materials-manifest";
 import { parseMaterialsFlag, MATERIAL_PATTERN_PIXEL_RATIO } from "./material-kit.mjs";
-import { parseAtmosphereFlag } from "./skysea.mjs";
-import { SKYSEA_ASSETS } from "./skysea-assets.mjs";
+import { parseAtmosphereFlag, parseWorldFlag } from "./skysea.mjs";
+import { selectSkySeaAssets } from "./skysea-assets.mjs";
 
 type Town = { name: string; lng: number; lat: number; n: number };
 
@@ -2230,6 +2230,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// P06c sky/sea preview door: `?atmosphere=on|water|sky|both`. Unknown values are off,
 	// the default route runs the shipped sea shader and never loads a sky/sea sheet.
 	const ATMOSPHERE = MODEL_LOOK && initial.variant === "coast" ? parseAtmosphereFlag(search) : null;
+	// P06d native world preview door: ?world=architecture|foliage|both. Unknown/off is off, so the
+	// default route never imports world/native.ts and requests none of its preview assets.
+	const WORLD = MODEL_LOOK && initial.variant === "coast" ? parseWorldFlag(search) : null;
 	// R10: `?materials=on` carries both the material sheets and the approved C cinematic daylight
 	// calibration (clockPalette `cinematic`); `?materials=off`/absent is the shipped map.
 	// Diagnostics for the capture harness. With MATERIALS off nothing writes to it beyond the
@@ -2260,6 +2263,24 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const initialMoment = resolveMoment(window.location.search);
 	const initialCelestial = celestialLight(initialMoment.utc);
 	const initialClock = clockPalette(initialCelestial.sun.elevation, { day: dayKey, cinematic: MATERIALS });
+	// P06d native world preview state (off unless ?world=architecture|foliage|both).
+	let worldModule: any = null;
+	let worldArchLayer: any = null;
+	let worldFoliageLayer: any = null;
+	let worldDiag: any = null;
+	let worldClockState: ClockPalette = initialClock;
+	let worldCelestialState: any = initialCelestial;
+	let worldOwnershipMasked = false;
+	const worldOwnershipPrev = new Map<string, any>();
+	let worldMaskedLayers: string[] = [];
+	const WORLD_MASK_LAYERS = ["buildings-wall", "buildings-bevel", "buildings", "buildings-flat", "atlas-mat-walls", "atlas-mat-roofs"];
+	const worldLightPayload = (celestial: any) => ({
+		azimuthDeg: celestial?.source === "ambient" ? 0 : celestial?.azimuth,
+		elevationDeg: celestial?.source === "ambient" ? 72 : celestial?.elevation,
+		source: celestial?.source,
+		intensityScale: celestial?.intensityScale,
+		sunElevationDeg: celestial?.sun?.elevation ?? celestial?.elevation,
+	});
 	// The hour currently painted, for the one asynchronous consumer (the tree index landing)
 	// that has to set a zoom-graded grain opacity without waiting for the next clock tick.
 	let clockNow: ClockPalette = initialClock;
@@ -2419,6 +2440,14 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					const target = map.getLayer(kind === "wall" ? "buildings-bevel" : "roof-rim");
 					const anchor = kind === "wall" ? "buildings-wall" : "buildings";
 					map.addLayer({ ...base, paint }, target ? (kind === "wall" ? "buildings-bevel" : "roof-rim") : map.getLayer(anchor) ? idAfter(anchor) : undefined);
+					if (worldOwnershipMasked && worldArchLayer?.getOwnership?.().reliable && worldModule?.nativeOwnershipFilter) {
+						try {
+							const filter = worldModule.nativeOwnershipFilter(worldArchLayer.getOwnership().keys);
+							if (filter) map.setFilter(layerId, filter);
+							worldOwnershipPrev.set(layerId, null);
+							worldMaskedLayers = [...worldOwnershipPrev.keys()];
+						} catch {}
+					}
 					materialsDiag.layers.push(layerId);
 					const liveLayers = (window as any).__atlasMap?.layers;
 					if (Array.isArray(liveLayers) && !liveLayers.includes(layerId)) liveLayers.push(layerId);
@@ -2740,6 +2769,33 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let lastPose: { center: [number, number]; zoom: number; pitch: number; bearing: number } | null = null;
 	let lastProgress = -1;
 
+	const applyWorldOwnership = (masked: boolean) => {
+		if (!WORLD) return;
+		if (worldOwnershipMasked === masked) return;
+		if (masked) {
+			const own = worldArchLayer?.getOwnership?.();
+			const filter = own?.reliable && own.keys?.length && worldModule?.nativeOwnershipFilter ? worldModule.nativeOwnershipFilter(own.keys) : null;
+			if (!filter) return; // unreliable/empty key list: leave the native features and record the gap
+			for (const id of WORLD_MASK_LAYERS) {
+				if (!map.getLayer(id)) continue;
+				if (!worldOwnershipPrev.has(id)) worldOwnershipPrev.set(id, map.getFilter(id) ?? null);
+				try { map.setFilter(id, filter); } catch { worldOwnershipPrev.delete(id); }
+			}
+			worldMaskedLayers = [...worldOwnershipPrev.keys()];
+			worldOwnershipMasked = true;
+		} else {
+			for (const [id, prev] of worldOwnershipPrev) {
+				if (map.getLayer(id)) {
+					try { map.setFilter(id, prev ?? null); } catch {}
+				}
+			}
+			worldOwnershipPrev.clear();
+			worldMaskedLayers = [];
+			worldOwnershipMasked = false;
+		}
+		worldDiag?.setOwnership?.(worldOwnershipMasked, worldArchLayer?.getOwnership?.().keys?.length ?? 0, worldMaskedLayers);
+		map.triggerRepaint?.();
+	};
 	// The map is *ready to command* when its style is parsed. That is not the same as useful
 	// geography being painted, so readiness and reveal are two separate moments.
 	let signalReady: (() => void) | null = null;
@@ -2805,7 +2861,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						// P06c preview: only the opt-in query flag compiles the preview program. With
 						// the flag absent this is null and the shipped program/GL calls are unchanged.
 						preview: ATMOSPHERE,
-						assets: ATMOSPHERE ? SKYSEA_ASSETS : null,
+						assets: ATMOSPHERE ? selectSkySeaAssets(phone) : null,
 					});
 					map.addLayer(seaLayer, "buildings-flat");
 					// The pass is skipped while the camera moves (it copies the whole framebuffer, so
@@ -2923,6 +2979,83 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					roofMeshLayer = null;
 				}
 			}
+			// P06d native world preview: dynamically imported only when ?world is on, so the
+			// default route never loads world/native.ts and requests none of its assets. The two
+			// ablations are independent: architecture replaces only the seam block features; foliage
+			// replaces the coarse canopy layer once its cutout archive tile is ready, and restores
+			// the coarse layer if the canopy texture/archive fails.
+			if (WORLD && !worldModule) {
+				(async () => {
+					try {
+						const mod = await import("./world/native.ts");
+						if (!mod) return;
+						worldModule = mod;
+						const tier = mod.selectKitTier(phone);
+						worldDiag = mod.createWorldDiagnostics({ mode: WORLD, tier });
+						const lightOpts = { day: dayKey, cinematic: MATERIALS };
+						const wantFoliage = WORLD === "foliage" || WORLD === "both";
+						const wantArchitecture = WORLD === "architecture" || WORLD === "both";
+						if (wantFoliage && !worldFoliageLayer && !map.getLayer("atlas-world-foliage")) {
+							try {
+								worldFoliageLayer = mod.createNativeFoliageLayer({
+									id: "atlas-world-foliage",
+									binUrl: TREES.url,
+									indexUrl: TREES.indexUrl,
+									tier,
+									maxInstances: 12000,
+									time: ambient ? () => ambient.time() : undefined,
+									onReady: () => {
+										// Swap canopy ownership only after the first cutout tile is resident.
+										if (TREES_ENABLED) treesVisible = false;
+										worldDiag?.mark?.("foliage-ready", { coarseTreesDisabled: true });
+										map.triggerRepaint();
+									},
+									onFallback: () => {
+										treesVisible = TREES_ENABLED;
+										worldDiag?.mark?.("foliage-fallback", { coarseTreesRestored: true });
+										map.triggerRepaint();
+									},
+									onError: (message: string) => worldDiag?.mark?.("foliage-error", { message }),
+								});
+								worldFoliageLayer.setLight(worldLightPayload(worldCelestialState), lightOpts);
+								worldFoliageLayer.setPalette({ trunk: worldClockState.trees.trunk, contact: worldClockState.trees.contact });
+								map.addLayer(worldFoliageLayer, "buildings-flat");
+								worldDiag?.mark?.("foliage-layer-added", { tier });
+							} catch (error) {
+								console.warn("native foliage layer failed", error);
+								worldFoliageLayer = null;
+								treesVisible = TREES_ENABLED;
+							}
+						}
+						if (wantArchitecture && !worldArchLayer && !map.getLayer("atlas-world-architecture")) {
+							try {
+								worldArchLayer = mod.createNativeArchitectureLayer({
+									id: "atlas-world-architecture",
+									tier,
+									onOwnershipChange: (masked: boolean) => applyWorldOwnership(masked),
+									onReady: () => {
+										worldDiag?.mark?.("architecture-ready", { ownership: worldArchLayer?.getOwnership?.() });
+										map.triggerRepaint();
+									},
+									onError: (message: string) => worldDiag?.mark?.("architecture-error", { message }),
+								});
+								worldArchLayer.setLight(worldLightPayload(worldCelestialState), lightOpts);
+								map.addLayer(worldArchLayer, "buildings-flat");
+								worldDiag?.mark?.("architecture-layer-added", { tier });
+							} catch (error) {
+								console.warn("native architecture layer failed", error);
+								worldArchLayer = null;
+								applyWorldOwnership(false);
+							}
+						}
+						map.triggerRepaint();
+					} catch (error) {
+						console.warn("native world preview failed", error);
+						treesVisible = TREES_ENABLED;
+						applyWorldOwnership(false);
+					}
+				})();
+			}
 			// Experimental AI material kit: wall and roof detail patterns, fetched and installed
 			// only with `?materials=on` on the coast model look. Off = no request, no image, no layer.
 			if (MATERIALS) {
@@ -3034,6 +3167,8 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				let clock = initialClock;
 				const paintClock = () => {
 					clockNow = clock;
+					worldClockState = clock;
+					worldCelestialState = celestial;
 					// The living background is the one page surface that sits under the reading
 					// column; mark its hour so the type can keep its contrast without changing
 					// the veiled, text-first composition.
@@ -3085,6 +3220,13 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							} : {}),
 						});
 						seaLayer.setSun(seaAz, seaEl);
+					}
+					if (worldArchLayer || worldFoliageLayer) {
+						const payload = worldLightPayload(celestial);
+						const opts = { day: dayKey, cinematic: MATERIALS };
+						worldArchLayer?.setLight?.(payload, opts);
+						worldFoliageLayer?.setLight?.(payload, opts);
+						worldFoliageLayer?.setPalette?.({ trunk: clock.trees.trunk, contact: clock.trees.contact });
 					}
 					if (MATERIALS) roofMeshLayer?.setRoofScale?.(1.0 - 0.03 * (1.0 - clock.night));
 					if (MINIATURE) {
@@ -3193,6 +3335,31 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						mode: ATMOSPHERE,
 						stats: () => (seaLayer ? seaLayer.getStats() : null),
 						setMode: (mode: "both" | "water" | "sky") => seaLayer?.setPreviewMode?.(mode),
+					}
+				: { on: false },
+			// P06d native world preview state: off by default, opt-in via ?world=architecture|foliage|both.
+			world: WORLD
+				? {
+						on: true,
+						mode: WORLD,
+						tier: phone ? "mobile" : "desktop",
+						architecture: worldArchLayer,
+						foliage: worldFoliageLayer,
+						stats: () => ({
+							mode: WORLD,
+							tier: phone ? "mobile" : "desktop",
+							architecture: worldArchLayer?.getStats?.() ?? { ready: false, failed: false, draws: 0 },
+							foliage: worldFoliageLayer?.getStats?.() ?? { ready: false, failed: false, draws: 0 },
+							ownership: {
+								masked: worldOwnershipMasked,
+								layers: [...worldMaskedLayers],
+								previousFilters: worldOwnershipPrev.size,
+								keys: worldArchLayer?.getOwnership?.() ?? null,
+							},
+							coarseTreesDisabled: !treesVisible,
+							diagnostics: worldDiag?.snapshot?.() ?? null,
+							gaps: worldModule?.WORLD_OWNERSHIP_GAPS ?? null,
+						}),
 					}
 				: { on: false },
 			// The detail archive's own layers, for the capture harness: hidden in one call, so a

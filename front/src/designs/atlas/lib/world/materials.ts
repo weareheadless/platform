@@ -426,6 +426,9 @@ export type Celestial = {
 	elevationDeg: number;
 	source?: "sun" | "moon" | "ambient";
 	intensityScale?: number;
+	/** Optional solar elevation for the clock/day blend; when the light is the moon the
+	 *  live caller passes the sun's elevation here so night stays the night palette. */
+	sunElevationDeg?: number;
 };
 
 export function sunDirectionENU(azimuthDeg: number, elevationDeg: number): [number, number, number] {
@@ -464,7 +467,12 @@ export function lightContractFor(celestial: Celestial, opts: { day?: "sunny" | "
 	const source = celestial.source ?? "sun";
 	const elevationDeg = celestial.elevationDeg;
 	const azimuthDeg = celestial.azimuthDeg;
-	const clock = clockPalette(elevationDeg, { day: opts.day ?? "sunny", cinematic: opts.cinematic ?? false });
+	// Day/night palette and the optional day-surface blend follow the sun's elevation. At night
+	// the live light is the moon, whose elevation can be positive; the caller passes the sun's
+	// elevation so day surfaces still hide and the night windows remain. Historical callers
+	// without `sunElevationDeg` keep the original single-elevation behaviour.
+	const dayElevationDeg = Number.isFinite(celestial.sunElevationDeg) ? Number(celestial.sunElevationDeg) : elevationDeg;
+	const clock = clockPalette(dayElevationDeg, { day: opts.day ?? "sunny", cinematic: opts.cinematic ?? false });
 	const isMoon = source === "moon";
 	const isAmbient = source === "ambient";
 	const az = isAmbient ? 0 : azimuthDeg;
@@ -475,7 +483,7 @@ export function lightContractFor(celestial: Celestial, opts: { day?: "sunny" | "
 	const lightIntensity = isMoon ? 0.05 + 0.1 * (celestial.intensityScale ?? 0.5) : isAmbient ? 0.3 : clock.light.intensity;
 	const skyColorHex = clock.mesh.skyColor;
 	const skyFill = isMoon ? 0.16 : clock.mesh.skyFill;
-	const dayBlend = optionalDayBlend(elevationDeg);
+	const dayBlend = optionalDayBlend(dayElevationDeg);
 	const optionalDaySurfacesVisible = dayBlend > 0.001;
 	const optionalDaySurfaceOpacity = dayBlend;
 	const nativeWindowsVisibility = clock.windows;
@@ -486,6 +494,7 @@ export function lightContractFor(celestial: Celestial, opts: { day?: "sunny" | "
 		source,
 		azimuthDeg: az,
 		elevationDeg: el,
+		dayElevationDeg,
 		sunDirENU: sunDirectionENU(az, el),
 		sunColorLinear: hexToLinear(lightColorHex),
 		sunIntensity: lightIntensity,

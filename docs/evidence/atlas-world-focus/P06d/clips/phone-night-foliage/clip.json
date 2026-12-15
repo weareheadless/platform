@@ -1,0 +1,99 @@
+{
+  "schema": "atlas-world-focus/P06d/clip/1",
+  "name": "phone-night-foliage",
+  "cell": "phone-night",
+  "mode": "foliage",
+  "clock": "night",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "dpr": 2,
+  "note": "Headed Chromium CDP screencast of the live dashboard route with the camera stationary; moving sea/sky preview sheets and canopy wind draw behind the dashboard.",
+  "frameCount": 5,
+  "frames": [
+    {
+      "file": "clips/phone-night-foliage/frame-000.jpg",
+      "timestamp": 1797355325.644395,
+      "sha256": "f8859101c9599875f791f39b133a9b50bac45469aafd5f11530aefd795028670",
+      "bytes": 34262
+    },
+    {
+      "file": "clips/phone-night-foliage/frame-001.jpg",
+      "timestamp": 1797355325.655657,
+      "sha256": "8265c06b1111e0cd69c68610c13ef024ceb5133b34240d18a154346bc458ae72",
+      "bytes": 34279
+    },
+    {
+      "file": "clips/phone-night-foliage/frame-002.jpg",
+      "timestamp": 1797355326.424731,
+      "sha256": "67156afde053067b9c4d9ece8712f3f340f4ca740cdcbaf44851e6d2c5f5f0cd",
+      "bytes": 34254
+    },
+    {
+      "file": "clips/phone-night-foliage/frame-003.jpg",
+      "timestamp": 1797355327.153324,
+      "sha256": "eeb87c9095ed38138fc82d9061c21939dfe6a4a18efb05b446631e7b65d6626e",
+      "bytes": 34263
+    },
+    {
+      "file": "clips/phone-night-foliage/frame-004.jpg",
+      "timestamp": 1797355327.850025,
+      "sha256": "1b50eff9facd54e2e4e47a6ea6bee49a0b7a3cfa47d96453a88687f9e92041b6",
+      "bytes": 34265
+    }
+  ],
+  "stationaryCamera": true,
+  "trace": {
+    "start": {
+      "center": [
+        -87.4601411,
+        20.1937468
+      ],
+      "bearing": 160.8002,
+      "zoom": 15.9,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 45,
+        "requests": 45,
+        "time": 2.87,
+        "fps": 30
+      },
+      "seaFrames": 44,
+      "foliageTime": 2.767,
+      "moved": 0,
+      "renders": 0
+    },
+    "end": {
+      "center": [
+        -87.4601411,
+        20.1937468
+      ],
+      "bearing": 160.8002,
+      "zoom": 15.9,
+      "driver": {
+        "running": true,
+        "paused": null,
+        "ticks": 50,
+        "requests": 50,
+        "time": 3.23,
+        "fps": 30
+      },
+      "seaFrames": 48,
+      "foliageTime": 3.233,
+      "moved": 0,
+      "renders": 4
+    },
+    "cameraMoved": false,
+    "driverAdvance": 0.36,
+    "seaFramesAdvance": 4,
+    "foliageTimeAdvance": 0.466
+  },
+  "pass": {
+    "hasFrames": true,
+    "stationaryCamera": true,
+    "motionObserved": true,
+    "windTimeAdvanced": true
+  }
+}

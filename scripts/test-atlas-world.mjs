@@ -598,6 +598,10 @@ await validateMaterialsSuite({ check, unverified, ROOT, P05, P06, readJson, sha2
 const { validateSkySeaSuite } = await import("./test-atlas-world-skysea.mjs");
 await validateSkySeaSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
+// P06d native world preview checks (pure CPU; door/isolation, ownership/gap, tiers/draws, foliage, night, sheets).
+const { validateNativeSuite } = await import("./test-atlas-world-native.mjs");
+await validateNativeSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
 	fixture: existsSync(fixturePath) ? "checked" : "UNVERIFIED",

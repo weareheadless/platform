@@ -76,6 +76,16 @@ export function parseAtmosphereFlag(search) {
 	return null;
 }
 
+/** Parse the opt-in P06d world preview flag. Ablation modes only; unknown/off is off. */
+export function parseWorldFlag(search) {
+	const params = typeof search === "string" ? new URLSearchParams(search) : search;
+	if (!params || typeof params.get !== "function") return null;
+	const value = params.get("world");
+	if (value === "architecture" || value === "foliage") return value;
+	if (value === "both" || value === "on" || value === "1") return "both";
+	return null;
+}
+
 /** Shortest signed angle from a to b in degrees, in (-180, 180]. */
 export function angleDeltaDeg(a, b) {
 	let d = ((b - a + 180) % 360 + 360) % 360 - 180;
@@ -371,6 +381,13 @@ export async function loadSkySeaTextures(gl, assets, opts = {}) {
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, kind === "sky" ? gl.CLAMP_TO_EDGE : gl.REPEAT);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+			try {
+				const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+				if (aniso) {
+					const max = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1;
+					gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, max));
+				}
+			} catch {}
 			gl.generateMipmap(gl.TEXTURE_2D);
 			gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
 			const width = bitmap.width || 0;

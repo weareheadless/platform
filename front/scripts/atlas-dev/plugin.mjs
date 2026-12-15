@@ -78,6 +78,7 @@ export default shim;`;
 				try {
 					if (url.pathname === "/_image") return await proxyImage(req, res, url, site);
 					if (url.pathname.startsWith("/_emdash/api/media/file/")) return await proxyMedia(req, res, url, site);
+					if (url.pathname === "/atlas-world-preview/block.json") return await servePreviewFixture(req, res);
 					if (url.pathname.startsWith("/atlas-map/")) return await serveAsset(req, res, url, assetsDir, manifest);
 				} catch (error) {
 					res.statusCode = 502;
@@ -199,4 +200,23 @@ async function serveAsset(req, res, url, assetsDir, manifest) {
 	res.setHeader("content-length", String(size));
 	if (req.method === "HEAD") return res.end();
 	createReadStream(file).pipe(res);
+}
+
+
+/** Dev-only P06d native world block fixture: served straight from the frozen P06 evidence,
+ *  never copied into the production public tree. Only a local dev preview requests it. */
+async function servePreviewFixture(req, res) {
+	const file = new URL("../../../docs/evidence/atlas-world-focus/P06/geometry/fixtures/seam-block-real.json", import.meta.url).pathname;
+	if (!existsSync(file)) {
+		res.statusCode = 404;
+		res.end("preview fixture missing");
+		return;
+	}
+	res.setHeader("content-type", "application/json; charset=utf-8");
+	res.setHeader("cache-control", "no-store");
+	if (req.method === "HEAD") {
+		res.end();
+		return;
+	}
+	res.end(readFileSync(file));
 }
