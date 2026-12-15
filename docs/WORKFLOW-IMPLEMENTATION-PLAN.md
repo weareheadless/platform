@@ -26,6 +26,8 @@ Reproduce `apps/web/tests/content-job-real-clients.test.ts` lost submit against 
 
 **Gate 0:** coordinator replays focused tests, reviews diff, records baseline failures and confirms no external writes. Resolve ambiguity about paid resubmission before generation proof.
 
+**0B source review, 15 December:** The local failure checked a poll counter that resets on confirmed queue acceptance. Test replay identity instead. The Editorial service checkout (`src/editorial/api.py:create_generation`, `service.py:create_post/_replay`, `store.py`) returns 202 on creation and 200 for a matching replay, rejects changed payloads, and uniquely indexes nonempty keys **within the Editorial tenant**. This is code inspection, not a live submission. `content-jobs.ts` resolves mapping again on retry. Before any Workflow submission persist the resolved external tenant and brief digest alongside the generation key. Revalidate current authorization; if tenant or digest changed, hold rather than sending even the same key. Test remapping after a timeout. Creation and enqueue are separate calls in Editorial; prove recovery from interruption between them or surface a stuck queue for reconciliation. A queued response proves identity, not eventual execution. Never switch keys to escape a hold.
+
 ## 1 · Disposable admission proof
 
 Use `apps/web/src/lib/content-job-schedule.ts`, `content-jobs.ts`, `worker.mjs` and migration 0030 as baseline. Keep existing `scheduled()` unbound. Inject clock, store and send function. Test on a disposable SQLite/D1 fixture, never remote production. No native Workflow schedule alongside Worker cron.

@@ -367,15 +367,19 @@ describe("the executor with the real clients", () => {
     const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-timeout", now: FIXED_NOW });
     const result = await drive(database, claimed!.run.id, deps);
 
-    expect(result.state).toBe("succeeded");
-    const keys = stub.requests
-      .filter((request) => request.method === "POST" && request.pathname === "/v1/generations")
-      .map((request) => (request.body as { idempotency_key?: string }).idempotency_key);
-    expect(keys).toHaveLength(2);
-    expect(new Set(keys).size).toBe(1);
     const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.generationKey).toBeTruthy();
+    const generationRequests = stub.requests.filter(
+      (request) => request.method === "POST" && request.pathname === "/v1/generations",
+    );
+    expect(generationRequests).toHaveLength(2);
+    const keys = generationRequests.map((request) => (request.body as { idempotency_key?: string }).idempotency_key);
+    expect(keys).toEqual([stored.generationKey, stored.generationKey]);
+    expect(generationRequests[0]!.rawBody).toBe(generationRequests[1]!.rawBody);
+    expect(result.state).toBe("succeeded");
     expect(stored.outcome).toBe("succeeded");
-    expect(stored.attempt).toBeGreaterThan(1);
+    expect(stored.editorialPostId).toBe("post_1");
+    expect(stored.reasonCode).toBeNull();
   });
 
   it("holds a missing Editorial tenant before any request", async () => {
