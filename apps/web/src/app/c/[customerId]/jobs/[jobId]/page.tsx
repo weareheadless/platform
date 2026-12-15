@@ -104,9 +104,9 @@ export default async function JobDetailPage({
       <p className="ops-muted">Pausing stops future runs; an execution already running is not cancelled.</p>
 
       {latest?.reasonDetail ? (
-        <section className="ops-facts" aria-label="Latest hold or failure">
-          <h2>What happened</h2>
-          <p>{plainJobReason(latest.reasonCode) ?? "A coded reason was recorded."}</p>
+        <section className="ops-facts" aria-label={latest.outcome === "succeeded" ? "Result" : "Latest hold or failure"}>
+          <h2>{latest.outcome === "succeeded" ? "Result" : "What happened"}</h2>
+          {plainJobReason(latest.reasonCode) ? <p>{plainJobReason(latest.reasonCode)}</p> : null}
           <p className="ops-muted">{latest.reasonDetail}</p>
         </section>
       ) : null}

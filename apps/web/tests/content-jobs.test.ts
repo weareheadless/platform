@@ -8,6 +8,8 @@ import {
   claimManualOccurrence,
   countContentJobRuns,
   createContentJob,
+  frozenDefinition,
+  generationPollBudget,
   listContentJobs,
   readContentJob,
   readContentJobRun,
@@ -773,7 +775,7 @@ describe("waiting on Editorial", () => {
     const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
     let result = await runContentJob(database, message(run), deps, FIXED_NOW);
     editorial.observeResult = { state: "running", postId: "post-queued", code: "editorial_unavailable" };
-    for (let poll = 1; poll <= 30 && result.state === "running"; poll += 1) {
+    for (let poll = 1; poll <= 80 && result.state === "running"; poll += 1) {
       const current = (await readContentJobRun(database, run.id))!;
       result = await runContentJob(database, message(current), deps, FIXED_NOW + poll * 20_000);
     }
@@ -801,12 +803,67 @@ describe("waiting on Editorial", () => {
       result = await runContentJob(database, message(current), deps, FIXED_NOW + polls * 20_000);
     }
 
-    // Eight minutes of twenty-second polls, not five fast retries.
-    expect(polls).toBeGreaterThanOrEqual(20);
+    // Twenty minutes of twenty-second polls for a single locale: the default deadline plus margin.
+    expect(polls).toBe(generationPollBudget(frozenDefinition(job)) - 1);
+    expect(polls).toBe(59);
     expect(result.state).toBe("failed");
     expect(result.run!.reasonCode).toBe("generation_incomplete");
     expect(result.run!.editorialPostId).toBe("post-slow");
     // One submission only: the whole wait observed the post Editorial already had.
+    expect(editorial.submitCalls).toHaveLength(1);
+  });
+});
+
+describe("generation observation budget", () => {
+  it("defaults to a 900-second deadline per locale", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { locales: ["en"] });
+    const definition = frozenDefinition(job);
+    // (900 + 300) / 20 = 60 polls.
+    expect(generationPollBudget(definition)).toBe(60);
+    expect(generationPollBudget({ ...definition, policy: {} })).toBe(60);
+    expect(generationPollBudget({ ...definition, policy: { deadline_seconds: 900 } })).toBe(60);
+  });
+
+  it("gives a bilingual brief room for both locales", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { locales: ["en", "es"] });
+    // (900 * 2 + 300) / 20 = 105 polls.
+    expect(generationPollBudget(frozenDefinition(job))).toBe(105);
+  });
+
+  it("reads a stored brief policy deadline and caps the window at 60 minutes", async () => {
+    const { database } = setup();
+    const single = await makeJob(database, { locales: ["en"] });
+    const base = frozenDefinition(single);
+    expect(generationPollBudget({ ...base, policy: { deadline_seconds: 600 } })).toBe(45);
+    expect(generationPollBudget({ ...base, locales: [], brief: { policy: { deadline_seconds: 600 }, locales: ["en", "es"] } })).toBe(75);
+    // 900 * 4 + 300 = 3900 seconds, capped at 3600 seconds = 180 polls.
+    expect(generationPollBudget({ ...base, locales: ["en", "es", "fr", "de"] })).toBe(180);
+    expect(generationPollBudget({ ...base, locales: ["en", "es", "fr", "de"], policy: { deadline_seconds: 3600 } })).toBe(180);
+  });
+
+  it("fails with generation_incomplete after the bilingual budget, never resubmitting", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { locales: ["en", "es"] });
+    const run = await claim(database, job.id, "request-slow-bilingual");
+    const editorial = new FakeEditorial();
+    editorial.submitResult = { state: "running", postId: "post-bilingual" };
+    const deps = mappedDeps(database, new CmsDestination(), new FakeProvider(), editorial);
+
+    let polls = 0;
+    let result = await runContentJob(database, message(run), deps, FIXED_NOW);
+    while (result.state === "running") {
+      polls += 1;
+      const current = (await readContentJobRun(database, run.id))!;
+      result = await runContentJob(database, message(current), deps, FIXED_NOW + polls * 20_000);
+    }
+
+    expect(polls).toBe(generationPollBudget(frozenDefinition(job)) - 1);
+    expect(polls).toBe(104);
+    expect(result.state).toBe("failed");
+    expect(result.run!.reasonCode).toBe("generation_incomplete");
+    expect(result.run!.editorialPostId).toBe("post-bilingual");
     expect(editorial.submitCalls).toHaveLength(1);
   });
 });

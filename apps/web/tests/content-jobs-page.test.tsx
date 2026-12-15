@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   database: null as unknown,
+  sqlite: null as unknown,
   jobId: "" as string,
 }));
 
@@ -61,6 +62,7 @@ describe("jobs screens", () => {
       FIXED_NOW,
     );
     mocks.database = database;
+    mocks.sqlite = sqlite;
     mocks.jobId = job.id;
   });
 
@@ -88,6 +90,23 @@ describe("jobs screens", () => {
     expect(html).toContain("Executions");
     expect(html).toContain("destination needs setup");
     expect(html).not.toContain("stack");
+  });
+
+  it("shows a successful execution's detail as a Result without inventing a coded reason", async () => {
+    const sqlite = mocks.sqlite as ReturnType<typeof testDatabase>["sqlite"];
+    sqlite
+      .prepare(
+        "UPDATE content_job_runs SET outcome = 'succeeded', reason_code = NULL, reason_detail = 'Artifact made; this job has no destination.' WHERE job_id = ?",
+      )
+      .run(mocks.jobId);
+    const html = renderToStaticMarkup(await JobDetailPage({
+      params: Promise.resolve({ customerId: "tenant-a", jobId: mocks.jobId }),
+      searchParams: Promise.resolve({}),
+    }));
+    expect(html).toContain("<h2>Result</h2>");
+    expect(html).toContain("Artifact made; this job has no destination.");
+    expect(html).not.toContain("A coded reason was recorded.");
+    expect(html).not.toContain("What happened");
   });
 
   it("lists the scheduled jobs with their cadence and a switch, and keeps manual jobs out", async () => {

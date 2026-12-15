@@ -134,6 +134,9 @@ export type ContentJobRun = {
   finishedAt: string | null;
 };
 
+/** Optional stored generation policy; absent means the default observation deadline. */
+export type GenerationPolicy = { deadline_seconds?: number | string | null };
+
 /** The frozen definition an execution works from. A later edit cannot rewrite it. */
 export type FrozenDefinition = {
   jobId: string;
@@ -147,6 +150,10 @@ export type FrozenDefinition = {
   target: ContentTarget | null;
   delivery: DeliveryAuthority;
   schedule: ContentSchedule;
+  /** A stored generation policy, when the brief carried one. */
+  policy?: GenerationPolicy | null;
+  /** A stored brief may carry the policy and locale list instead of the definition. */
+  brief?: { policy?: GenerationPolicy | null; locales?: string[] } | null;
 };
 
 export class ContentJobError extends Error {
@@ -683,10 +690,31 @@ const RECOVERY_BATCH = 10;
 const MAX_ATTEMPTS = 5;
 /**
  * How many spaced polls one execution makes while Editorial writes. Each poll is re-queued with
- * GENERATION_POLL_DELAY_SECONDS between it, so this is roughly eight minutes of real waiting.
+ * GENERATION_POLL_DELAY_SECONDS between it, so the observation window is real waiting.
+ *
+ * The window scales with the request: `(policy.deadline_seconds ?? 900)` seconds per requested
+ * locale plus a fixed five-minute margin, capped at sixty minutes. This is shell policy, the same
+ * for every tenant; a bilingual generation gets room for both languages' writing and corrections.
  */
-const MAX_GENERATION_POLLS = 24;
 export const GENERATION_POLL_DELAY_SECONDS = 20;
+const DEFAULT_GENERATION_DEADLINE_SECONDS = 900;
+const GENERATION_WINDOW_MARGIN_SECONDS = 5 * 60;
+const MAX_GENERATION_WINDOW_SECONDS = 60 * 60;
+
+function storedDeadlineSeconds(definition: FrozenDefinition): number {
+  const raw = definition.policy?.deadline_seconds ?? definition.brief?.policy?.deadline_seconds;
+  const value = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_GENERATION_DEADLINE_SECONDS;
+}
+
+export function generationPollBudget(definition: FrozenDefinition): number {
+  const localeCount = definition.locales?.length || definition.brief?.locales?.length || 1;
+  const windowSeconds = Math.min(
+    storedDeadlineSeconds(definition) * localeCount + GENERATION_WINDOW_MARGIN_SECONDS,
+    MAX_GENERATION_WINDOW_SECONDS,
+  );
+  return Math.max(1, Math.ceil(windowSeconds / GENERATION_POLL_DELAY_SECONDS));
+}
 
 const RUN_INSERT = `INSERT OR IGNORE INTO content_job_runs
   (id, job_id, definition_revision, definition_json, occurrence_key, trigger, stage, outcome,
@@ -1543,7 +1571,7 @@ export async function runContentJob(
         // Queue time is not writing time. Keep a confirmed queued post visible and give it a
         // fresh writer window when it starts. A confirmed queue wait is not a writer failure.
         const queued = generation.code === "editorial_queued" && Boolean(generation.postId);
-        if (!queued && run.attempt >= MAX_GENERATION_POLLS) {
+        if (!queued && run.attempt >= generationPollBudget(definition)) {
           return {
             state: "failed",
             run: await finish(
