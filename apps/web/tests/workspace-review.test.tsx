@@ -13,7 +13,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * link and the one press all name the same change.
  */
 
-const state = vi.hoisted(() => ({ database: null as unknown as import("@/lib/d1").D1Database, sqlite: null as unknown as Database.Database }));
+const state = vi.hoisted(() => ({
+  database: null as unknown as import("@/lib/d1").D1Database,
+  sqlite: null as unknown as Database.Database,
+  pressed: [] as { name: string; args: unknown[] }[],
+}));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
@@ -24,12 +28,21 @@ vi.mock("@/components/webmaster-chat", () => ({
   WebmasterChat: () => <div className="chat-stub" />,
 }));
 vi.mock("@/components/plan-note", () => ({ planPrice: async () => null }));
-vi.mock("@/app/c/[customerId]/preview/actions", () => ({
-  approvePendingAction: async () => undefined,
-  publishRevisionAction: async () => undefined,
-  stageRevisionAction: async () => undefined,
-  rollbackReleaseAction: async () => undefined,
-}));
+vi.mock("@/app/c/[customerId]/preview/actions", () => {
+  const record = (name: string) =>
+    Object.assign(async () => undefined, {
+      bind: (_thisArg: unknown, ...args: unknown[]) => {
+        state.pressed.push({ name, args });
+        return async () => undefined;
+      },
+    });
+  return {
+    approvePendingAction: record("approve"),
+    publishRevisionAction: record("publish"),
+    stageRevisionAction: record("stage"),
+    rollbackReleaseAction: record("rollback"),
+  };
+});
 vi.mock("@/app/c/[customerId]/opportunities/site-actions", () => ({
   buyDomainAction: async () => undefined,
   checkDomainAction: async () => undefined,
@@ -151,6 +164,7 @@ beforeEach(() => {
   // Keep the December 1 proposals inside the two-week review window.
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-14T12:00:00Z"));
   process.env.SESSION_SECRET = "test-secret";
+  state.pressed.length = 0;
 });
 
 afterEach(() => {
@@ -410,5 +424,81 @@ describe("the workspace's one review", () => {
     expect(restored).toContain(`src="${url}"`);
     expect(restored).toContain("Preview only");
     expect(restored).not.toContain("Publish ");
+  });
+
+  it("binds the toolbar stage press to the current ready review", async () => {
+    const { database, sqlite } = world();
+    const identity = "rev-aaaabbbbccccdddd";
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, { id: "site-h", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+      calls: [],
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    sqlite
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
+      .run();
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+
+    const html = await render("site-h");
+
+    expect(html).toContain("Stage aaaabbbb");
+    expect(state.pressed).toContainEqual({ name: "stage", args: ["tenant-a", "site-h", source.id, review.id] });
+  });
+
+  it("binds the toolbar publish press to the current ready review", async () => {
+    const { database, sqlite } = world();
+    const identity = "rev-aaaabbbbccccdddd";
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
+    const { markStaged } = await import("@/lib/code-proposals");
+    await markStaged(database, source.id, {
+      branch: `change/${identity}`,
+      revision: identity,
+      sha: "sha-1",
+      tree: "tree-1",
+    });
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, { id: "site-h", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+      calls: [],
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    sqlite
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
+      .run();
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+
+    const html = await render("site-h");
+
+    expect(html).toContain("Publish aaaabbbb");
+    expect(state.pressed).toContainEqual({ name: "publish", args: ["tenant-a", "site-h", source.id, review.id] });
+  });
+
+  it("binds the toolbar approve press to the pending change's ready review", async () => {
+    const { database } = world();
+    const held = await pending(database, "site-a", "2026-12-01T10:00:00Z");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash" } as never, {
+      message: held.message,
+      changeId: held.id,
+      identity: "rev-held1234567890",
+      author: "owner",
+      calls: held.calls,
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+
+    const html = await render("site-a");
+
+    expect(html).toContain(">Approve<");
+    expect(state.pressed).toContainEqual({ name: "approve", args: ["tenant-a", "site-a", held.id, review.id] });
   });
 });

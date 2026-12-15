@@ -46,6 +46,13 @@ export default async function PreviewPage({
 
   const { path: askedPath, refused, r: askedReviewId } = await searchParams;
   const wantedReviewId = typeof askedReviewId === "string" && askedReviewId.trim() ? askedReviewId.trim() : null;
+  const latestCodeReview =
+    change.kind === "code"
+      ? await currentReviewForChange(database, site.id, {
+          proposalId: change.id,
+          identity: change.revision?.identity ?? null,
+        }).catch(() => null)
+      : null;
   /* A request that names a review loads that exact row and verifies it belongs to this customer,
      site, change and source identity. Wrong/mismatched ids are not found before any workspace or
      live read. A legacy change with no stored review keeps the sketch path without one. */
@@ -60,18 +67,28 @@ export default async function PreviewPage({
     });
     if (!storedReview) notFound();
     change = (await readChange(database, proposalId, storedReview)) ?? change;
+  } else {
+    /* No review was named (owners arrive from the chat and the toolbar without ?r=): bind this
+       change's current review when it is ready and still names this change's source revision, so
+       every press carries its id. Failed or superseded reviews are not bound. */
+    const currentReview =
+      change.kind === "code"
+        ? latestCodeReview
+        : await currentReviewForChange(database, site.id, { changeId: change.id }).catch(() => null);
+    const belongs =
+      change.kind === "code"
+        ? currentReview?.proposal_id === change.id &&
+          (currentReview.source?.identity ?? null) === (change.revision?.identity ?? null)
+        : currentReview?.change_id === change.id;
+    if (currentReview && currentReview.status === "ready" && belongs) {
+      storedReview = currentReview;
+      change = (await readChange(database, proposalId, storedReview)) ?? change;
+    }
   }
   const superseded = storedReview?.status === "superseded";
   const previewProblem = change.previewProblem;
   const approvalProblem = change.approvalProblem;
   const nativePreviewUrl = !superseded && !previewProblem ? change.nativePreviewUrl : null;
-  const latestCodeReview =
-    change.kind === "code"
-      ? await currentReviewForChange(database, site.id, {
-          proposalId: change.id,
-          identity: change.revision?.identity ?? null,
-        }).catch(() => null)
-      : null;
   const retryableWixPreview = Boolean(
     !superseded &&
       site.provider === "wix" &&

@@ -326,6 +326,35 @@ describe("the stage press is checked on the server", () => {
     expect(messages.at(-1)?.body).toContain("no longer the one waiting on this site, so nothing was committed.");
     expect(state.sqlite.prepare("SELECT staged_revision FROM code_proposals WHERE id = ?").get(change.id)).toMatchObject({ staged_revision: null });
   });
+
+  it("accepts the ready review id named by the page for a hosted repository change", async () => {
+    const { database, sqlite } = world();
+    sqlite.prepare("UPDATE sites SET provider = 'emdash', code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const { markStaged } = await import("@/lib/code-proposals");
+    const change = await proposal(database, "site-a", minutesAgo(20), { identity: "rev-1111222233334444" });
+    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: change.message,
+      proposalId: change.id,
+      identity: "rev-1111222233334444",
+      baseCommit: "db6e951",
+      author: "owner",
+      calls: [],
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    await markStaged(database, change.id, {
+      branch: "change/rev-1111222233334444",
+      revision: "rev-1111222233334444",
+      sha: "sha-1",
+      tree: "tree-1",
+    });
+
+    await expect(stageRevisionAction("tenant-a", "site-a", change.id, review.id)).resolves.toBeUndefined();
+    const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages.at(-1)?.body).toContain("Ready to publish:");
+    expect(messages.map((message) => message.body).join("\n")).not.toContain("must be named exactly");
+  });
 });
 
 describe("a publish press binds the stored review", () => {

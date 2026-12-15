@@ -195,10 +195,13 @@ export async function Workspace({
      link were built from, bound to the exact stored review, so what is offered is exactly what is
      on screen. Nothing here publishes on its own; each button is a form that runs only when it is
      pressed. */
+  /* The press carries the current ready review's id, never a failed or superseded one, so every
+     stage, publish and approve form names the exact review it is showing. */
+  const pressReviewId = review && storedReview?.status === "ready" ? storedReview.id : null;
   const press =
     approvalProblem || previewProblem || operationBusy || operationStopped || storedReview?.status === "publishing"
       ? null
-      : reviewPress(review, frameReviewId);
+      : reviewPress(review, pressReviewId);
   const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
   const activeOperation = await activePublishOperationForSite(database, site.id).catch(() => null);
   const previous =
