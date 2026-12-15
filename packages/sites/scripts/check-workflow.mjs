@@ -164,8 +164,8 @@ pass(
 const siteCheckout = buildSteps.find((step) => step.uses?.startsWith("actions/checkout") && step.with?.path === "site-repo");
 const secretSteps = buildSteps.filter((step) => occurrences(stepText(step), "secrets.") > 0);
 pass(
-	secretSteps.length === 1 && secretSteps[0] === siteCheckout && occurrences(stepText(siteCheckout), "secrets.") === 1 && siteCheckout?.with?.token === "${{ secrets.GITHUB_CODE_TOKEN }}",
-	"the build job's only secret is GITHUB_CODE_TOKEN, once, as the site checkout's token: (the one private repository it may read)",
+	secretSteps.length === 1 && secretSteps[0] === siteCheckout && occurrences(stepText(siteCheckout), "secrets.") === 1 && siteCheckout?.with?.token === "${{ secrets.SITE_CODE_TOKEN }}",
+	"the build job's only secret is SITE_CODE_TOKEN, once, as the site checkout's token: (the one private repository it may read)",
 );
 pass(
 	buildSteps.filter((step) => step !== siteCheckout).every((step) => occurrences(stepText(step), "secrets.") === 0),
