@@ -45,6 +45,8 @@ Use `apps/web/src/lib/content-job-schedule.ts`, `content-jobs.ts`, `worker.mjs` 
 
 **Fairness fixture:** 400/75/25 split, 7/7/6 on page one. All 500 admitted by minute 8 with continuations, minute 12 without. Test-local SQL, synthetic latency, no generation. Not a general fairness proof: recomputing rank on each page and breaking ties by job ID can repeatedly select the same 20 customers when more than 20 are due. Window ranking also sorts the entire due set. Before selecting production SQL, test adversarial IDs across 50 customers, older slots first, and bound first service to one round (three pages for 50) using a cursor across pages and ticks. Measure scanned rows, not only statements.
 
+**50-customer result:** With grouped IDs, recomputing rank reached 20 customers in three pages; rotating after the last customer reached all 50 by minute 1. Both admitted 500 by minute 12 without continuations. The rotating query still sorts 300 candidates on the first page; actual scans unknown. Adopt rotation for the next proof only. Carry `(due_at,last_customer,sequence)` across ticks and advance only on committed admission. A page must also fill across sparse due instants, not spend a page per timestamp. Test restart, contention and rollback separately from selection.
+
 ## 2 · Persistence and transport
 
 Use the next free migration numbers (0046 onward at baseline). Add **only** the fields needed by the slice. Additive schema, no conversion of historical executions. Validate `tests/fixtures/fake-d1.ts` and local Wrangler D1 from both fresh and previously migrated DBs.
