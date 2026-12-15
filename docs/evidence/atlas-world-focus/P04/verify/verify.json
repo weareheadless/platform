@@ -1,0 +1,2036 @@
+{
+  "schema": "atlas-world-focus/P04/verify/1",
+  "generatedUtc": "2026-12-15T02:12:01.772Z",
+  "base": "http://127.0.0.1:4361",
+  "browser": "145.0.7632.6",
+  "headedChromiumUnderXvfb": true,
+  "passed": 51,
+  "failed": 0,
+  "total": 51,
+  "failedRequests": [
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/landcover.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4361/atlas-map/857163f0c0d1/basemap.pmtiles",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "results": [
+    {
+      "id": "http.defaultRegion",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 120621
+      },
+      "status": "PASS",
+      "evidence": "/explore"
+    },
+    {
+      "id": "http.defaultCity",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 670869
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.defaultHood",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 283093
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.defaultHome",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 286730
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusRegion",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 156520
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusCity",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 715770
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHood",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 331035
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHome",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 336349
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHomeEs",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 337408
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHomeMxn",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 336499
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusCityMxn",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 715816
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&units=mxn&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-panel-links",
+      "expected": "every /explore link in the SSR focus panel retains focus=unfolded",
+      "observed": {
+        "count": 25,
+        "bad": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-language-currency",
+      "expected": "ES and MXN focus routes render in locale/currency while the flag survives language/currency links",
+      "observed": {
+        "langOk": true,
+        "mxnOk": true,
+        "esOk": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.default-ssr-byte-identical",
+      "expected": "all four default dev-SSR documents stay byte-identical when focus flag is absent",
+      "observed": [
+        {
+          "route": "/explore",
+          "file": "before-explore.html",
+          "identical": true,
+          "bytes": 128792,
+          "beforeSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+          "afterSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a"
+        },
+        {
+          "route": "/explore?city=tulum",
+          "file": "before-explore_city_tulum.html",
+          "identical": true,
+          "bytes": 681357,
+          "beforeSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+          "afterSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d"
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea+zama",
+          "file": "before-explore_city_tulum_hood_aldea_zama.html",
+          "identical": true,
+          "bytes": 291544,
+          "beforeSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+          "afterSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a"
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea+zama&dev=muwan",
+          "file": "before-explore_city_tulum_hood_aldea_zama_dev_muwan.html",
+          "identical": true,
+          "bytes": 295197,
+          "beforeSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+          "afterSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc"
+        }
+      ],
+      "status": "PASS",
+      "evidence": true
+    },
+    {
+      "id": "http.built-client-isolation",
+      "expected": "default HTML references no FocusBoot/focus-view script; focus HTML loads FocusBoot/focus-view only under the flag",
+      "observed": {
+        "defaultFocusScripts": [],
+        "focusScripts": [
+          "/_front/FocusBoot.astro_astro_type_script_index_0_lang.BrWrkZb7.js"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusRegion.desktop",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "region",
+        "h1Count": 1,
+        "h1": "The coast",
+        "text": "Skip to the scale THE COAST SCOPE 01 · REGION The coast $176,601 USD 170/286 priced Excludes 13 No price published · 103 Price withdrawn · Price lists through 4 Dec 2026 RESERVED LANDSCAPE PHOTO no home selected yet · arrives at neighbourhood or home CITY ENTR",
+        "linkCount": 15,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusRegion.phone",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "region",
+        "h1Count": 1,
+        "h1": "The coast",
+        "text": "Skip to the scale SCOPE 01 · REGION THE COAST The coast $176,601 USD 170/286 priced Excludes 13 No price published · 103 Price withdrawn · Price lists through 4 Dec 2026 RESERVED LANDSCAPE PHOTO no home selected yet · arrives at neighbourhood or home CITY ENTR",
+        "linkCount": 15,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusCity.desktop",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "city",
+        "h1Count": 1,
+        "h1": "Tulum",
+        "text": "Skip to the scale THE COAST / TULUM SCOPE 02 · CITY Tulum $167,551 USD 66/145 priced Excludes 7 No price published · 72 Price withdrawn · Price lists through 25 Nov 2026 RESERVED LANDSCAPE PHOTO no home selected yet · arrives at neighbourhood or home NEIGHBOUR",
+        "linkCount": 16,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusCity.phone",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "city",
+        "h1Count": 1,
+        "h1": "Tulum",
+        "text": "Skip to the scale SCOPE 02 · CITY THE COAST / TULUM Tulum $167,551 USD 66/145 priced Excludes 7 No price published · 72 Price withdrawn · Price lists through 25 Nov 2026 RESERVED LANDSCAPE PHOTO no home selected yet · arrives at neighbourhood or home NEIGHBOUR",
+        "linkCount": 16,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusHood.desktop",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "neighbourhood",
+        "h1Count": 1,
+        "h1": "Aldea Zama",
+        "text": "Skip to the scale THE COAST / TULUM / ALDEA ZAMA SCOPE 03 · NEIGHBOURHOOD Aldea Zama $230,607 USD 10/22 priced Excludes 12 Price withdrawn · Price lists through 19 Nov 2026 FIRST LISTING · ORDERED Urbano From $115,884 USD -49.7% below neighbourhood median Cond",
+        "linkCount": 26,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusHood.phone",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "neighbourhood",
+        "h1Count": 1,
+        "h1": "Aldea Zama",
+        "text": "Skip to the scale SCOPE 03 · NEIGHBOURHOOD THE COAST / TULUM / ALDEA ZAMA Aldea Zama $230,607 USD 10/22 priced Excludes 12 Price withdrawn · Price lists through 19 Nov 2026 FIRST LISTING · ORDERED Urbano From $115,884 USD -49.7% below neighbourhood median Cond",
+        "linkCount": 26,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusHome.desktop",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "text": "Skip to the scale THE COAST / TULUM / ALDEA ZAMA / MUWAN HOME · LISTING Muwan $145,485 USD 10/22 priced Aldea Zama TYPE Condo BEDROOMS 1–2 SIZE 312 ft² DELIVERY Ready now Price list 17 Sept 2026 · MXN 2,887,500 Approximate area: Aldea Zama · Location precision",
+        "linkCount": 27,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.focusHome.phone",
+      "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed",
+      "observed": {
+        "depth": "home",
+        "h1Count": 1,
+        "h1": "Muwan",
+        "text": "Skip to the scale HOME · LISTING THE COAST / TULUM / ALDEA ZAMA / MUWAN Muwan $145,485 USD 10/22 priced Aldea Zama TYPE Condo BEDROOMS 1–2 SIZE 312 ft² DELIVERY Ready now Price list 17 Sept 2026 · MXN 2,887,500 Approximate area: Aldea Zama · Location precision",
+        "linkCount": 27,
+        "badLinks": 0,
+        "overflowX": false,
+        "panelOverflowX": false,
+        "mapNoscriptVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "nojs.history-traversal",
+      "expected": "region>city>neighbourhood>home>neighbourhood>city>region keeps the flag without JS",
+      "observed": {
+        "order": "region>city>neighbourhood>home>neighbourhood>city>region",
+        "urls": [
+          "/explore?focus=unfolded&t=12:30&date=2026-12-12",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&dev=muwan&focus=unfolded",
+          "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "/explore?city=tulum&focus=unfolded",
+          "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+        ],
+        "paths": [
+          "region",
+          "city",
+          "neighbourhood",
+          "home",
+          "neighbourhood",
+          "city",
+          "region"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.default-route",
+      "expected": "default route keeps workspace/rail/context, has no focus markup/CSS/hooks and requests no focus module",
+      "observed": {
+        "hasWorkspace": true,
+        "hasFocusPanel": false,
+        "hasFocusAttr": false,
+        "hasHooks": false,
+        "hasFocusCss": false,
+        "hasFocusPayload": false,
+        "railVisible": true,
+        "contextVisible": true,
+        "h1": "Tulum",
+        "styleDisplay": "block",
+        "focusRequests": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.region-entry",
+      "expected": "focus regional opening is the static still (no map) with a city focus link",
+      "observed": {
+        "hasRegion": true,
+        "linkHref": "/explore?city=tulum&focus=unfolded",
+        "stillComplete": true,
+        "mapPresent": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.region-feedback",
+      "expected": "region city choice gives synchronous in-place feedback (<=100ms) and preserves clock/flag",
+      "observed": {
+        "prevented": true,
+        "dt": 13.199999809265137,
+        "approaching": true,
+        "href": "/explore?city=tulum&focus=unfolded",
+        "clicks": [
+          {
+            "kind": "region",
+            "at": 207,
+            "prevented": false,
+            "approaching": false,
+            "href": "/explore?city=tulum&focus=unfolded"
+          }
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.region-city-map",
+      "expected": "in-place region -> city adopts the workspace, preserves URL clock/flag, starts the opening descent and reveals the live map",
+      "observed": {
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12",
+        "mapLive": "1",
+        "stillPresent": false,
+        "stillLive": null,
+        "approachSeen": true,
+        "marks": [
+          "atlas:city-feedback",
+          "atlas:city-intent",
+          "atlas:focus-approach-start",
+          "atlas:descent-start"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.city-clear-frame",
+      "expected": "city depth: solved clear frame contains the projected lantern box and does not intersect any visible UI surface; padding matches solved target",
+      "observed": {
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12",
+        "historyLength": 3,
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "revision": 0,
+        "camera": "following",
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": "1",
+        "fallback": null,
+        "ghosts": 0,
+        "panelCount": 1,
+        "mapSame": true,
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvasSize": {
+          "w": 1440,
+          "h": 833
+        },
+        "mapLive": "1",
+        "mapReady": "1",
+        "moving": false,
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138.0000000003815,
+          "y": 416.50000000038165
+        },
+        "paddedCenter": {
+          "x": 1138,
+          "y": 416.5
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374.390625,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 451.125,
+              "w": 500,
+              "h": 249.125
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 122.484375,
+              "bottom": 107,
+              "w": 98.484375,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 98.96875,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425.0625,
+              "h": 33.59375
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1365.09375,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 56.90625,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "panelRect": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subjectRect": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374.390625,
+          "h": 623
+        },
+        "sheetRect": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "photo": null,
+        "overflowX": false,
+        "liveText": "Tulum · $167,551",
+        "bodyFocus": "BODY.",
+        "recenterVisible": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.no-idle-renders",
+      "expected": "after settlement there is no focus rAF loop and no repeated padding write while idle",
+      "observed": {
+        "idleBefore": {
+          "raf": 0,
+          "padWrites": 0
+        },
+        "idleAfter": {
+          "raf": 1,
+          "padWrites": 0
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.selection-feedback",
+      "expected": "hood click applies pending highlight synchronously (<=100ms) before the fragment commit",
+      "observed": {
+        "found": true,
+        "prevented": true,
+        "dt": 4.300000190734863,
+        "pendingNow": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+        "marked": true,
+        "pendingVisible": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.city-to-hood",
+      "expected": "city -> neighbourhood stays in place, keeps the live map and URL clock/flag, rescales the axis (0-200k -> 0-500k) and frames the area",
+      "observed": {
+        "hood": {
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "historyLength": 4,
+          "depth": "neighbourhood",
+          "scope": "neighbourhood",
+          "hood": "aldea zama",
+          "home": null,
+          "revision": 1,
+          "camera": "following",
+          "title": "Aldea Zama",
+          "price": "$230,607",
+          "axis": "$500,000",
+          "axisRescaled": "1",
+          "journey": "rest",
+          "frameOk": "1",
+          "fallback": null,
+          "ghosts": 0,
+          "panelCount": 1,
+          "mapSame": true,
+          "mapRect": {
+            "x": 0,
+            "y": 67,
+            "w": 1440,
+            "h": 833
+          },
+          "rootRect": {
+            "w": 1440,
+            "h": 833
+          },
+          "canvasSize": {
+            "w": 1440,
+            "h": 833
+          },
+          "mapLive": "1",
+          "mapReady": "1",
+          "moving": false,
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 887,
+            "right": 51
+          },
+          "clear": "886,90,1440,611",
+          "target": "1138,417",
+          "projected": {
+            "x": 1138.000000003223,
+            "y": 416.5000000006209
+          },
+          "paddedCenter": {
+            "x": 1138,
+            "y": 416.5
+          },
+          "markerInClear": true,
+          "markerOverlaps": [],
+          "occluders": [
+            {
+              "selector": ".cf__subject",
+              "rect": {
+                "left": 0,
+                "top": 67,
+                "right": 374.390625,
+                "bottom": 690,
+                "w": 374.390625,
+                "h": 623
+              }
+            },
+            {
+              "selector": ".cf__compare",
+              "rect": {
+                "left": 374.390625,
+                "top": 202,
+                "right": 874.390625,
+                "bottom": 503.125,
+                "w": 500,
+                "h": 301.125
+              }
+            },
+            {
+              "selector": ".cf__geo",
+              "rect": {
+                "left": 0,
+                "top": 690,
+                "right": 1440,
+                "bottom": 900,
+                "w": 1440,
+                "h": 210
+              }
+            },
+            {
+              "selector": ".cf__crumb",
+              "rect": {
+                "left": 24,
+                "top": 79,
+                "right": 195.546875,
+                "bottom": 107,
+                "w": 171.546875,
+                "h": 28
+              }
+            },
+            {
+              "selector": ".cw__stage-tools",
+              "rect": {
+                "left": 1325.03125,
+                "top": 81.390625,
+                "right": 1424,
+                "bottom": 113.390625,
+                "w": 98.96875,
+                "h": 32
+              }
+            },
+            {
+              "selector": ".ca-map__hud--br",
+              "rect": {
+                "left": 998.9375,
+                "top": 856.015625,
+                "right": 1424,
+                "bottom": 889.609375,
+                "w": 425.0625,
+                "h": 33.59375
+              }
+            },
+            {
+              "selector": ".maplibregl-ctrl-scale",
+              "rect": {
+                "left": 1344.25,
+                "top": 121,
+                "right": 1422,
+                "bottom": 145,
+                "w": 77.75,
+                "h": 24
+              }
+            },
+            {
+              "selector": ".ca-head",
+              "rect": {
+                "left": 0,
+                "top": 0,
+                "right": 1440,
+                "bottom": 67,
+                "w": 1440,
+                "h": 67
+              }
+            }
+          ],
+          "panelRect": {
+            "left": 0,
+            "top": 67,
+            "right": 1440,
+            "bottom": 900,
+            "w": 1440,
+            "h": 833
+          },
+          "subjectRect": {
+            "left": 0,
+            "top": 67,
+            "right": 374.390625,
+            "bottom": 690,
+            "w": 374.390625,
+            "h": 623
+          },
+          "sheetRect": {
+            "left": 0,
+            "top": 67,
+            "right": 1440,
+            "bottom": 900,
+            "w": 1440,
+            "h": 833
+          },
+          "photo": null,
+          "overflowX": false,
+          "liveText": "",
+          "bodyFocus": "BODY.",
+          "recenterVisible": false
+        },
+        "hoodExtra": {
+          "ghostSeen": true,
+          "rescalingSeen": true,
+          "initialRegionX": [
+            "88.3%"
+          ],
+          "axisRuleSeen": "--cf-x: 35.32%;",
+          "reducedMotion": false
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.home-selection-feedback",
+      "expected": "home click applies pending highlight synchronously",
+      "observed": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.5,
+        "pendingNow": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=the-curve&focus=unfolded",
+        "marked": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.hood-to-home",
+      "expected": "home selection opens The Curve in place: photo present, lantern target solved inside clear frame, area framing preserved, URL push and polite settled announcement",
+      "observed": {
+        "home": {
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+          "historyLength": 5,
+          "depth": "home",
+          "scope": "home",
+          "hood": "aldea zama",
+          "home": "the-curve",
+          "revision": 2,
+          "camera": "following",
+          "title": "The Curve",
+          "price": "$102,038",
+          "axis": "$500,000",
+          "axisRescaled": null,
+          "journey": "rest",
+          "frameOk": "1",
+          "fallback": null,
+          "ghosts": 0,
+          "panelCount": 1,
+          "mapSame": true,
+          "mapRect": {
+            "x": 0,
+            "y": 67,
+            "w": 1440,
+            "h": 833
+          },
+          "rootRect": {
+            "w": 1440,
+            "h": 833
+          },
+          "canvasSize": {
+            "w": 1440,
+            "h": 833
+          },
+          "mapLive": "1",
+          "mapReady": "1",
+          "moving": false,
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 887,
+            "right": 51
+          },
+          "clear": "886,90,1440,611",
+          "target": "1138,417",
+          "projected": {
+            "x": 1137.999999993894,
+            "y": 416.4999999994276
+          },
+          "paddedCenter": {
+            "x": 1138,
+            "y": 416.5
+          },
+          "markerInClear": true,
+          "markerOverlaps": [],
+          "occluders": [
+            {
+              "selector": ".cf__subject",
+              "rect": {
+                "left": 0,
+                "top": 67,
+                "right": 374.390625,
+                "bottom": 690,
+                "w": 374.390625,
+                "h": 623
+              }
+            },
+            {
+              "selector": ".cf__compare",
+              "rect": {
+                "left": 374.390625,
+                "top": 202,
+                "right": 874.390625,
+                "bottom": 555.125,
+                "w": 500,
+                "h": 353.125
+              }
+            },
+            {
+              "selector": ".cf__geo",
+              "rect": {
+                "left": 0,
+                "top": 690,
+                "right": 1440,
+                "bottom": 900,
+                "w": 1440,
+                "h": 210
+              }
+            },
+            {
+              "selector": ".cf__crumb",
+              "rect": {
+                "left": 24,
+                "top": 79,
+                "right": 260.65625,
+                "bottom": 107,
+                "w": 236.65625,
+                "h": 28
+              }
+            },
+            {
+              "selector": ".cw__stage-tools",
+              "rect": {
+                "left": 1325.03125,
+                "top": 81.390625,
+                "right": 1424,
+                "bottom": 113.390625,
+                "w": 98.96875,
+                "h": 32
+              }
+            },
+            {
+              "selector": ".ca-map__hud--br",
+              "rect": {
+                "left": 998.9375,
+                "top": 856.015625,
+                "right": 1424,
+                "bottom": 889.609375,
+                "w": 425.0625,
+                "h": 33.59375
+              }
+            },
+            {
+              "selector": ".maplibregl-ctrl-scale",
+              "rect": {
+                "left": 1363.078125,
+                "top": 121,
+                "right": 1422,
+                "bottom": 145,
+                "w": 58.921875,
+                "h": 24
+              }
+            },
+            {
+              "selector": ".ca-head",
+              "rect": {
+                "left": 0,
+                "top": 0,
+                "right": 1440,
+                "bottom": 67,
+                "w": 1440,
+                "h": 67
+              }
+            }
+          ],
+          "panelRect": {
+            "left": 0,
+            "top": 67,
+            "right": 1440,
+            "bottom": 900,
+            "w": 1440,
+            "h": 833
+          },
+          "subjectRect": {
+            "left": 0,
+            "top": 67,
+            "right": 374.390625,
+            "bottom": 690,
+            "w": 374.390625,
+            "h": 623
+          },
+          "sheetRect": {
+            "left": 0,
+            "top": 67,
+            "right": 1440,
+            "bottom": 900,
+            "w": 1440,
+            "h": 833
+          },
+          "photo": {
+            "complete": true,
+            "naturalWidth": 177,
+            "src": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=640&h=404&fit=cover&position=center",
+            "widthAttr": "760",
+            "heightAttr": "480",
+            "figure": {
+              "left": 24,
+              "top": 241.046875,
+              "right": 340.390625,
+              "bottom": 486.375,
+              "w": 316.390625,
+              "h": 245.328125
+            }
+          },
+          "overflowX": false,
+          "liveText": "The Curve · $102,038",
+          "bodyFocus": "BODY.",
+          "recenterVisible": false
+        },
+        "homeExtra": {
+          "liveRole": "status",
+          "liveAria": "polite",
+          "revealPresent": true,
+          "revealVisible": true,
+          "ghostSeen": true,
+          "rescalingSeen": true,
+          "approachSeen": true,
+          "marks": [
+            "atlas:focus-approach-start",
+            "atlas:focus-selection-intent",
+            "atlas:focus-pending",
+            "atlas:focus-panel-applied",
+            "atlas:focus-selection-intent",
+            "atlas:focus-pending",
+            "atlas:focus-panel-applied"
+          ]
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.escape-poi-topmost",
+      "expected": "Escape with a POI and a home open closes the POI first, leaving the home reading and URL intact",
+      "observed": {
+        "before": {
+          "poi": "0",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+          "home": "the-curve"
+        },
+        "after": {
+          "poi": null,
+          "home": "the-curve",
+          "depth": "home",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve"
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.escape-focus-restore",
+      "expected": "Escape closes the home topmost, returns to the neighbourhood URL and restores focus to the initiating home link",
+      "observed": {
+        "esc": {
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "historyLength": 6,
+          "depth": "neighbourhood",
+          "scope": "neighbourhood",
+          "hood": "aldea zama",
+          "home": null,
+          "revision": 5,
+          "camera": "following",
+          "title": "Aldea Zama",
+          "price": "$230,607",
+          "axis": "$500,000",
+          "axisRescaled": null,
+          "journey": "rest",
+          "frameOk": "1",
+          "fallback": null,
+          "ghosts": 0,
+          "panelCount": 1,
+          "mapSame": true,
+          "mapRect": {
+            "x": 0,
+            "y": 67,
+            "w": 1440,
+            "h": 833
+          },
+          "rootRect": {
+            "w": 1440,
+            "h": 833
+          },
+          "canvasSize": {
+            "w": 1440,
+            "h": 833
+          },
+          "mapLive": "1",
+          "mapReady": "1",
+          "moving": false,
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 887,
+            "right": 51
+          },
+          "clear": "886,90,1440,611",
+          "target": "1138,417",
+          "projected": {
+            "x": 1138.000000003223,
+            "y": 416.5000000006209
+          },
+          "paddedCenter": {
+            "x": 1138,
+            "y": 416.5
+          },
+          "markerInClear": true,
+          "markerOverlaps": [],
+          "occluders": [
+            {
+              "selector": ".cf__subject",
+              "rect": {
+                "left": 0,
+                "top": 67,
+                "right": 374.390625,
+                "bottom": 690,
+                "w": 374.390625,
+                "h": 623
+              }
+            },
+            {
+              "selector": ".cf__compare",
+              "rect": {
+                "left": 374.390625,
+                "top": 202,
+                "right": 874.390625,
+                "bottom": 503.125,
+                "w": 500,
+                "h": 301.125
+              }
+            },
+            {
+              "selector": ".cf__geo",
+              "rect": {
+                "left": 0,
+                "top": 690,
+                "right": 1440,
+                "bottom": 900,
+                "w": 1440,
+                "h": 210
+              }
+            },
+            {
+              "selector": ".cf__crumb",
+              "rect": {
+                "left": 24,
+                "top": 79,
+                "right": 195.546875,
+                "bottom": 107,
+                "w": 171.546875,
+                "h": 28
+              }
+            },
+            {
+              "selector": ".cw__stage-tools",
+              "rect": {
+                "left": 1325.03125,
+                "top": 81.390625,
+                "right": 1424,
+                "bottom": 113.390625,
+                "w": 98.96875,
+                "h": 32
+              }
+            },
+            {
+              "selector": ".ca-map__hud--br",
+              "rect": {
+                "left": 998.9375,
+                "top": 856.015625,
+                "right": 1424,
+                "bottom": 889.609375,
+                "w": 425.0625,
+                "h": 33.59375
+              }
+            },
+            {
+              "selector": ".maplibregl-ctrl-scale",
+              "rect": {
+                "left": 1344.25,
+                "top": 121,
+                "right": 1422,
+                "bottom": 145,
+                "w": 77.75,
+                "h": 24
+              }
+            },
+            {
+              "selector": ".ca-head",
+              "rect": {
+                "left": 0,
+                "top": 0,
+                "right": 1440,
+                "bottom": 67,
+                "w": 1440,
+                "h": 67
+              }
+            }
+          ],
+          "panelRect": {
+            "left": 0,
+            "top": 67,
+            "right": 1440,
+            "bottom": 900,
+            "w": 1440,
+            "h": 833
+          },
+          "subjectRect": {
+            "left": 0,
+            "top": 67,
+            "right": 374.390625,
+            "bottom": 690,
+            "w": 374.390625,
+            "h": 623
+          },
+          "sheetRect": {
+            "left": 0,
+            "top": 67,
+            "right": 1440,
+            "bottom": 900,
+            "w": 1440,
+            "h": 833
+          },
+          "photo": null,
+          "overflowX": false,
+          "liveText": "Aldea Zama · $230,607",
+          "bodyFocus": "A.cf__home-link",
+          "recenterVisible": false
+        },
+        "escFocus": {
+          "tag": "A",
+          "cls": "cf__home-link",
+          "href": "/explore?city=tulum&hood=aldea+zama&dev=the-curve&focus=unfolded"
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.history-back-forward",
+      "expected": "Back reopens the home (same revision data, same map) and Forward returns to the neighbourhood",
+      "observed": {
+        "backHome": {
+          "scope": "home",
+          "home": "the-curve",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+          "mapSame": true,
+          "markerInClear": true
+        },
+        "forwardHood": {
+          "scope": "neighbourhood",
+          "home": null,
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "mapSame": true
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.gesture-arbitration",
+      "expected": "wheel on sheet/controls does not change selection or camera; wheel in the map journey area drives the journey with replaceState (no history push)",
+      "observed": {
+        "history": 6,
+        "blocked": [
+          {
+            "selector": ".cf__sheet",
+            "home": null,
+            "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+            "history": 6,
+            "camera": {
+              "center": [
+                -87.46194712352946,
+                20.198614182352955
+              ],
+              "zoom": 15.8,
+              "pitch": 54,
+              "bearing": 0
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "home": null,
+            "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+            "history": 6,
+            "camera": {
+              "center": [
+                -87.46194712352946,
+                20.198614182352955
+              ],
+              "zoom": 15.8,
+              "pitch": 54,
+              "bearing": 0
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "home": null,
+            "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+            "history": 6,
+            "camera": {
+              "center": [
+                -87.46194712352946,
+                20.198614182352955
+              ],
+              "zoom": 15.8,
+              "pitch": 54,
+              "bearing": 0
+            }
+          }
+        ],
+        "beforeMap": {
+          "home": null,
+          "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "history": 6,
+          "camera": {
+            "center": [
+              -87.46194712352946,
+              20.198614182352955
+            ],
+            "zoom": 15.8,
+            "pitch": 54,
+            "bearing": 0
+          }
+        },
+        "afterMap": {
+          "home": null,
+          "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "history": 6,
+          "journey": "moving",
+          "camera": {
+            "center": [
+              -87.46194712352946,
+              20.198614182352955
+            ],
+            "zoom": 15.8,
+            "pitch": 54,
+            "bearing": 0
+          }
+        },
+        "afterMapFinal": {
+          "home": null,
+          "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "history": 6,
+          "journey": "rest",
+          "camera": {
+            "center": [
+              -87.46078565569937,
+              20.19927782018797
+            ],
+            "zoom": 15.85537109375,
+            "pitch": 55.47656250000001,
+            "bearing": 57.68238461177872
+          }
+        },
+        "cameraMoved": true,
+        "selectionChanged": false
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.stale-response",
+      "expected": "a delayed fragment for an earlier choice is dropped and never commits over the newer choice (one history push, one revision)",
+      "observed": {
+        "delayedSeen": 1,
+        "before": {
+          "historyLength": 6,
+          "revision": 7
+        },
+        "home": "mareah",
+        "title": "Mareah",
+        "price": "$216,603",
+        "panelCount": 1,
+        "titleHasMuwan": false,
+        "historyLength": 7,
+        "revision": 8
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.late-photo",
+      "expected": "delayed photo keeps the reserved box stable; the panel price/title stays tied to its own home and no old photo appears under it",
+      "observed": {
+        "photoDelayed": 3,
+        "before": {
+          "title": "Santos",
+          "price": "Unavailable",
+          "photo": {
+            "complete": false,
+            "naturalWidth": 0,
+            "src": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V3KDFKNRYY58Z6R4CF8V6.webp&w=760&h=480&fit=cover&position=center",
+            "widthAttr": "760",
+            "heightAttr": "480",
+            "figure": {
+              "left": 24,
+              "top": 241.046875,
+              "right": 340.390625,
+              "bottom": 486.375,
+              "w": 316.390625,
+              "h": 245.328125
+            }
+          }
+        },
+        "after": {
+          "title": "Santos",
+          "price": "Unavailable",
+          "photo": {
+            "complete": true,
+            "naturalWidth": 314,
+            "src": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V3KDFKNRYY58Z6R4CF8V6.webp&w=640&h=404&fit=cover&position=center",
+            "widthAttr": "760",
+            "heightAttr": "480",
+            "figure": {
+              "left": 24,
+              "top": 241.046875,
+              "right": 340.390625,
+              "bottom": 486.375,
+              "w": 316.390625,
+              "h": 245.328125
+            }
+          }
+        },
+        "photoBoxStable": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.manual-drag-recenter",
+      "expected": "map drag enters manual mode (no URL/scope/history change), moves the marker out of the free frame, shows explicit recenter; recenter flies back and clears the control",
+      "observed": {
+        "before": {
+          "scope": "home",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+          "history": 9,
+          "camera": "following"
+        },
+        "dragged": {
+          "camera": "manual",
+          "recenterVisible": true,
+          "history": 9,
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+          "markerInClear": false,
+          "proj": {
+            "x": 825.0751222270078,
+            "y": 269.01013683648233
+          }
+        },
+        "dragState": {
+          "camera": "manual",
+          "historyLength": 9,
+          "markerInside": null
+        },
+        "recentered": {
+          "camera": "following",
+          "recenterVisible": false,
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+          "history": 9,
+          "markerInClear": true,
+          "proj": {
+            "x": 1138,
+            "y": 416.4999999997138
+          },
+          "target": "1138,417"
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.resize-replan-once",
+      "expected": "a viewport resize during a home flight replans once from the live pose and the lantern ends inside the newly measured clear frame",
+      "observed": {
+        "resizeInfo": {
+          "reframes": 1,
+          "width": 1320,
+          "height": 860,
+          "journey": "rest",
+          "clear": "855,90,1320,571",
+          "target": "1043,397",
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 856,
+            "right": 90
+          }
+        },
+        "resized": {
+          "home": "muwan",
+          "title": "Muwan",
+          "markerInClear": true,
+          "overlaps": [],
+          "projected": {
+            "x": 1043,
+            "y": 396.49999999799564
+          },
+          "target": "1043,397",
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 856,
+            "right": 90
+          },
+          "mapRect": {
+            "x": 0,
+            "y": 67,
+            "w": 1320,
+            "h": 793
+          }
+        },
+        "restored": {
+          "home": "muwan",
+          "title": "Muwan",
+          "markerInClear": true,
+          "overlaps": [],
+          "projected": {
+            "x": 1137.999999996947,
+            "y": 416.4999999982827
+          },
+          "target": "1138,417",
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 887,
+            "right": 51
+          },
+          "mapRect": {
+            "x": 0,
+            "y": 67,
+            "w": 1440,
+            "h": 833
+          }
+        },
+        "resizeRestored": {
+          "width": 1440,
+          "height": 900,
+          "pad": {
+            "top": 223,
+            "bottom": 223,
+            "left": 887,
+            "right": 51
+          },
+          "clear": "886,90,1440,611",
+          "target": "1138,417",
+          "project": {
+            "x": 1137.999999996947,
+            "y": 416.4999999982827
+          }
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.interruption-10-50-90",
+      "expected": "redirecting while the 850 ms home flight is live at ~10/50/90% wall targets lands on the newest home with the lantern solved in the clear frame (no stale commit, no NaN); actual wall fraction is recorded",
+      "observed": {
+        "interruptions": [
+          {
+            "clickedFirst": true,
+            "clickedSecond": true,
+            "committed": true,
+            "from": "the-curve",
+            "to": "santos",
+            "targetFraction": 0.1,
+            "commitDelayMs": 31.09999942779541,
+            "elapsedMs": 3289.2000007629395,
+            "fraction": 3.8696470597211055,
+            "settledAtStart": 2,
+            "settledBeforeSecond": 2,
+            "journeyAtSecond": "moving",
+            "livePose": {
+              "center": [
+                -87.46161214723092,
+                20.198796126481746
+              ],
+              "zoom": 15.845376376193204
+            },
+            "final": {
+              "home": "santos",
+              "title": "Santos",
+              "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+              "markerInClear": true,
+              "overlaps": [],
+              "proj": {
+                "x": 1138.000000003053,
+                "y": 416.4999999997138
+              },
+              "target": "1138,417"
+            }
+          },
+          {
+            "clickedFirst": true,
+            "clickedSecond": true,
+            "committed": true,
+            "from": "mareah",
+            "to": "muwan",
+            "targetFraction": 0.5,
+            "commitDelayMs": 36.59999942779541,
+            "elapsedMs": 3197.5,
+            "fraction": 3.761764705882353,
+            "settledAtStart": 3,
+            "settledBeforeSecond": 3,
+            "journeyAtSecond": "moving",
+            "livePose": {
+              "center": [
+                -87.46312110156387,
+                20.197982318030412
+              ],
+              "zoom": 15.845376376193204
+            },
+            "final": {
+              "home": "muwan",
+              "title": "Muwan",
+              "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=muwan",
+              "markerInClear": true,
+              "overlaps": [],
+              "proj": {
+                "x": 1138,
+                "y": 416.4999999998092
+              },
+              "target": "1138,417"
+            }
+          },
+          {
+            "clickedFirst": true,
+            "clickedSecond": true,
+            "committed": true,
+            "from": "the-curve",
+            "to": "santos",
+            "targetFraction": 0.9,
+            "commitDelayMs": 44.40000057220459,
+            "elapsedMs": 3970.300000190735,
+            "fraction": 4.670941176694982,
+            "settledAtStart": 4,
+            "settledBeforeSecond": 4,
+            "journeyAtSecond": "moving",
+            "livePose": {
+              "center": [
+                -87.46161214723092,
+                20.198796126481746
+              ],
+              "zoom": 15.845376376193204
+            },
+            "final": {
+              "home": "santos",
+              "title": "Santos",
+              "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+              "markerInClear": true,
+              "overlaps": [],
+              "proj": {
+                "x": 1138.000000003053,
+                "y": 416.4999999997138
+              },
+              "target": "1138,417"
+            }
+          }
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.reverse",
+      "expected": "quick reverse (home -> Escape mid-flight) returns to the neighbourhood without snapping/stale commit",
+      "observed": {
+        "reverse": {
+          "elapsedMs": 1458.2999992370605,
+          "fraction": 1.7156470579259535,
+          "settledAtStart": 5,
+          "settledBeforeReverse": 5
+        },
+        "final": {
+          "scope": "neighbourhood",
+          "home": null,
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "depth": "neighbourhood",
+          "mapSame": true,
+          "markerInClear": true,
+          "target": "1138,417",
+          "paddedCenter": {
+            "x": 1138,
+            "y": 416.5
+          }
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.phone-clear-frame",
+      "expected": "phone 390x844: solved clear frame is above the sheet, contains the full lantern box, target/padding match, no overflow and 44px touch targets",
+      "observed": {
+        "phone": {
+          "width": 390,
+          "mapH": 520,
+          "depth": "home",
+          "title": "The Curve",
+          "clear": "0,92,390,412",
+          "target": "195,224",
+          "projected": {
+            "x": 195.00000000244532,
+            "y": 224.000000000917
+          },
+          "sheet": {
+            "left": 0,
+            "top": 482.890625,
+            "right": 390,
+            "bottom": 844,
+            "w": 390,
+            "h": 361.109375
+          },
+          "subject": null,
+          "markerInClear": true,
+          "overlaps": [],
+          "overflowX": false,
+          "paddedCenter": {
+            "x": 195,
+            "y": 224
+          },
+          "photo": {
+            "complete": true,
+            "naturalWidth": 96,
+            "src": "http://127.0.0.1:4361/_image?href=http%3A%2F%2F127.0.0.1%3A4360%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M96V9YEG88J4MD37PWPBN81M.webp&w=640&h=404&fit=cover&position=center",
+            "widthAttr": "760",
+            "heightAttr": "480",
+            "figure": {
+              "left": 16,
+              "top": 947.6875,
+              "right": 215.5625,
+              "bottom": 1059.9375,
+              "w": 199.5625,
+              "h": 112.25
+            }
+          }
+        },
+        "targets": {
+          "linkCount": 27,
+          "small": [],
+          "subjectOverflowX": false,
+          "sheetOverflowX": false
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.touch-arbitration",
+      "expected": "touch on controls does not drive the journey; a vertical swipe on the map drives it with replaceState",
+      "observed": {
+        "supported": true,
+        "before": {
+          "home": "the-curve",
+          "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+          "history": 27,
+          "camera": {
+            "center": [
+              -87.4607556,
+              20.1987242
+            ],
+            "zoom": 15.9
+          }
+        },
+        "afterBlocked": {
+          "home": "the-curve",
+          "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+          "history": 27,
+          "journey": "rest",
+          "camera": {
+            "center": [
+              -87.4607556,
+              20.1987242
+            ],
+            "zoom": 15.9
+          }
+        },
+        "afterSwipeImmediate": {
+          "journey": "moving",
+          "history": 27
+        },
+        "afterSwipe": {
+          "home": "casa-chichil",
+          "url": "?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=casa-chichil",
+          "history": 27,
+          "journey": "rest",
+          "camera": {
+            "center": [
+              -87.45853204102843,
+              20.19826473804671
+            ],
+            "zoom": 15.856073908706238
+          }
+        },
+        "touchMoved": true,
+        "touchSelection": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.area-fallback",
+      "expected": "when no frame can hold the lantern optional content collapses once and an explicit return-map control appears; restoring the viewport clears the fallback control",
+      "observed": {
+        "fallbackState": {
+          "frameOk": "0",
+          "fallback": "area",
+          "collapsed": "1",
+          "button": true,
+          "buttonText": "Return to map",
+          "mapHeight": 320
+        },
+        "afterFallback": {
+          "frameOk": "1",
+          "fallback": null,
+          "collapsed": "1",
+          "button": false,
+          "clear": "0,92,390,412",
+          "target": "195,224"
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.reduced-motion",
+      "expected": "reduced motion applies the selection/camera immediately with animations, transitions, photo/scrim effects all at 0s",
+      "observed": {
+        "reducedClick": {
+          "found": true,
+          "prevented": true,
+          "dt": 12.700000762939453,
+          "pendingNow": true,
+          "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded",
+          "marked": true
+        },
+        "reducedHood": {
+          "depth": "neighbourhood",
+          "enteringClass": false,
+          "animationName": "none",
+          "transitionDuration": "0s",
+          "styles": {
+            ".cf__sheet": {
+              "transitionDuration": "0s",
+              "animationDuration": "0s",
+              "animationName": "none"
+            },
+            ".cf__compare": {
+              "transitionDuration": "0s",
+              "animationDuration": "0s",
+              "animationName": "none"
+            },
+            ".cf__photo--home": null,
+            ".cf__subject": {
+              "transitionDuration": "0s",
+              "animationDuration": "0s",
+              "animationName": "none"
+            },
+            ".cf__row-rule": {
+              "transitionDuration": "0s",
+              "animationDuration": "0s",
+              "animationName": "none"
+            },
+            ".cf__home-link": {
+              "transitionDuration": "0s",
+              "animationDuration": "0s",
+              "animationName": "none"
+            }
+          },
+          "allInstant": true,
+          "journey": "rest",
+          "moving": false,
+          "motionMatches": true
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.hidden-tab",
+      "expected": "a hidden tab does not change selection/URL/history or run a focus loop; visibility restore keeps the view intact",
+      "observed": {
+        "before": {
+          "home": null,
+          "scope": "neighbourhood",
+          "depth": "neighbourhood",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "history": 28,
+          "raf": 844
+        },
+        "hidden": {
+          "home": null,
+          "scope": "neighbourhood",
+          "depth": "neighbourhood",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "history": 28,
+          "raf": 845
+        },
+        "after": {
+          "home": null,
+          "scope": "neighbourhood",
+          "depth": "neighbourhood",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+          "history": 28,
+          "raf": 845
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.environment-preserved",
+      "expected": "in-place transitions keep the explicit scene clock/date and the R7 reveal host",
+      "observed": {
+        "sceneClock": "12:30",
+        "sceneDate": "2026-12-12",
+        "revealHost": true,
+        "nightFlag": {
+          "motion": "calm",
+          "design": "atlas"
+        }
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "browser.no-page-errors",
+      "expected": "no uncaught page errors during the journey",
+      "observed": {
+        "pageErrors": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    }
+  ]
+}

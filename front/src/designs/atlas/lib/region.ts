@@ -117,14 +117,20 @@ export function initRegion() {
 
 	const activate = async (event: MouseEvent) => {
 		const target = event.target as HTMLElement | null;
-		const link = target?.closest<HTMLAnchorElement>("[data-entry-city]");
+		const link = target?.closest<HTMLAnchorElement>("[data-entry-city], [data-focus-entry]");
 		if (!link) return;
 		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		if (link.matches("[data-focus-entry]") && !link.dataset.focusEntry?.startsWith("city:")) return;
 		const url = new URL(link.href, window.location.href);
+		// Carry presentation-language/currency params (units, clock, focus flag) from the
+		// opening URL into the in-place city URL so the handover does not reset them.
+		for (const [key, value] of new URL(window.location.href).searchParams) {
+			if (!url.searchParams.has(key)) url.searchParams.set(key, value);
+		}
 		event.preventDefault();
 		if (busy) return;
 		busy = true;
-		const name = link.dataset.cityName ?? link.textContent?.trim() ?? "";
+		const name = link.dataset.cityName ?? link.dataset.entryName ?? link.querySelector(".cf__entry-name")?.textContent?.trim() ?? link.textContent?.trim() ?? "";
 		chosenName = name;
 		root.setAttribute("aria-busy", "true");
 		root.classList.add("is-approaching");
@@ -180,16 +186,27 @@ export function initRegion() {
 			if (!next || next.dataset.city !== url.searchParams.get("city")) throw new Error("city fragment is not this city");
 			const nextMap = next.querySelector<HTMLElement>("[data-map]");
 			if (!nextMap) throw new Error("city fragment has no map");
+			// P04: a focus experiment descent carries the dashboard handover schedule (capped
+			// at 1.76 s) on the adopted workspace; the map keeps its full opening shot.
+			if (next.dataset.focusExperiment === "unfolded") next.dataset.atlasFocusApproach = "1";
 			performance.mark("atlas:fragment-parsed");
 			// The city page's own stylesheet arrives with its fragment. The opening carries only
 			// the entry CSS; this is the first moment the workspace CSS is needed, so it is
 			// added now rather than paid for by every visitor who never chooses a city.
 			const workspaceStyle = [...page.querySelectorAll("style")].find((style) => style.textContent?.includes("cw__rail"));
-			if (workspaceStyle && !document.querySelector("style[data-atlas-workspace-css]")) {
-				const style = document.createElement("style");
-				style.dataset.atlasWorkspaceCss = "1";
-				style.textContent = workspaceStyle.textContent;
-				document.head.append(style);
+			if (workspaceStyle) {
+				const existingWorkspace = document.querySelector("style[data-atlas-workspace-css]");
+				if (!existingWorkspace) {
+					const style = document.createElement("style");
+					style.dataset.atlasWorkspaceCss = "1";
+					style.textContent = workspaceStyle.textContent;
+					document.head.append(style);
+				} else if (existingWorkspace.textContent !== workspaceStyle.textContent) {
+					// The focus entry carries entryCss + focusCss; the city fragment adds workspaceCss
+					// (and the same focusCss). Replace with the city's complete stylesheet so the
+					// focus panel does not lose its rules while both documents share one head.
+					existingWorkspace.textContent = workspaceStyle.textContent;
+				}
 			}
 			performance.mark("atlas:fragment-styled");
 			nextMap.dataset.atlasDescent = JSON.stringify({ view: REGION_VIEW });
@@ -212,6 +229,16 @@ export function initRegion() {
 			const mapReady = () => progress(80, "Placing the city");
 			if (nextMap.dataset.atlasReady === "1" || nextMap.dataset.atlasLive === "1") mapReady();
 			else nextMap.addEventListener("atlas:map-ready", mapReady, { once: true });
+			if (next.dataset.focusExperiment === "unfolded") {
+				// The focus presentation adapter is a separate default-off client chunk; load it
+				// only for the experiment and register its hooks before the workspace mounts.
+				try {
+					const focus = await import("./focus-view");
+					focus.initFocusView();
+				} catch (error) {
+					console.warn("[atlas] focus view module failed", error);
+				}
+			}
 			module.initWorkspace();
 			performance.mark("atlas:fragment-init");
 			const mapLive = new Promise<void>((resolve) => {
@@ -224,13 +251,21 @@ export function initRegion() {
 				root.classList.add("is-live");
 				window.setTimeout(() => root.remove(), reduced() ? 0 : 460);
 			};
-			await Promise.race([mapLive, new Promise((resolve) => window.setTimeout(resolve, 12000))]);
-			if (nextMap.dataset.atlasLive === "1") {
+			const live = await Promise.race([mapLive.then(() => true), new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 12000))]);
+			if (live || nextMap.dataset.atlasLive === "1") {
 				progress(100, "Live map");
 				finish();
 				if (event.detail === 0) next.querySelector<HTMLElement>("[data-trail-city]")?.focus({ preventScroll: true });
 			} else {
+				// The slow notice offers Continue/Retry, but a map that does arrive late still
+				// completes the handover on its own (the still must not stay stacked over the
+				// live workspace when the engine merely took longer than the notice window).
 				startSlow(url, nextMap, name);
+				void mapLive.then(() => {
+					if (!root.isConnected || nextMap.dataset.atlasLive !== "1") return;
+					progress(100, "Live map");
+					finish();
+				});
 			}
 		} catch (error) {
 			console.warn("[atlas] city descent failed", error);

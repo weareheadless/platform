@@ -17,6 +17,7 @@ import AtlasMap from "./Map.astro";
 import { resolveMedia } from "../../../kit/media";
 import Photo from "./Photo.astro";
 import FocusScale from "./FocusScale.astro";
+import FocusBoot from "./FocusBoot.astro";
 import type { FocusUnfoldedView } from "../lib/focus-unfolded";
 
 interface Props {
@@ -507,6 +508,7 @@ const workspace = {
 	<script type="application/json" data-workspace-data set:html={JSON.stringify(workspace)} />
 </section>
 
+{focusExperiment && <FocusBoot />}
 <script>
 	import { initWorkspace } from "../lib/workspace";
 	initWorkspace();

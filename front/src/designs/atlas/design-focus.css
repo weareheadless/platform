@@ -739,6 +739,7 @@ html[data-design="atlas"] .cw[data-focus-unfolded] .ca-map__noscript {
 	html[data-design="atlas"] .cf__crumb-kicker { display: block; }
 	html[data-design="atlas"] .cf__crumb-link,
 	html[data-design="atlas"] .cf__crumb-current { min-height: 2.75rem; }
+	html[data-design="atlas"] .cf__crumb-link { min-width: 2.75rem; justify-content: center; }
 	html[data-design="atlas"] .cf__subject { display: contents; }
 	html[data-design="atlas"] .cf__subject-head { order: 2; }
 	html[data-design="atlas"] .cf__kicker { display: none; }
@@ -848,4 +849,232 @@ html[data-design="atlas"] .cf *::after { box-sizing: border-box; }
 	html[data-design="atlas"] .cf__subject { background: rgba(7, 9, 10, 0.94); }
 	html[data-design="atlas"] .cf__compare { background: rgba(7, 9, 10, 0.86); }
 	html[data-design="atlas"] .cf__geo { background: rgba(7, 9, 10, 0.94); }
+}
+
+/* ---------- P04: reversible motion, selection transaction and safe-frame states ---------- */
+
+html[data-design="atlas"] .cf__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+html[data-design="atlas"] .cf__entry-link.is-pending,
+html[data-design="atlas"] .cf__home-link.is-pending,
+html[data-design="atlas"] .cf__crumb-link.is-pending {
+	color: #fff;
+	text-decoration: underline;
+	text-decoration-color: var(--cf-warm);
+}
+
+/* Old and new positions travel together when the shared axis rescales between depths. */
+html[data-design="atlas"] .cf.is-rescaling .cf__row-rule {
+	transition: width 420ms cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+html[data-design="atlas"] .cf.is-rescaling .cf__row-dot {
+	transition: left 420ms cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+html[data-design="atlas"] .cf.is-rescaling .cf__row-value {
+	transition: left 420ms cubic-bezier(0.2, 0.6, 0.2, 1), right 420ms cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+/* City -> neighbourhood: the local column extends in the first half, thumbnail/sample settle by 85%. */
+html[data-design="atlas"] .cf .cf__row-rule { transform-origin: left center; }
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-local .cf__row-rule {
+	animation: cf-local-rule var(--cf-motion-ms, 720ms) linear both;
+}
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-local .cf__row-dot {
+	animation: cf-local-dot var(--cf-motion-ms, 720ms) linear both;
+}
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-local .cf__row-name {
+	animation: cf-local-label var(--cf-motion-ms, 720ms) linear both;
+}
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-thumb {
+	animation: cf-thumb-settle var(--cf-motion-ms, 720ms) linear both;
+}
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-sample {
+	animation: cf-sample-settle var(--cf-motion-ms, 720ms) linear both;
+}
+
+@keyframes cf-local-rule {
+	0% { transform: scaleX(0); }
+	50%, 100% { transform: scaleX(1); }
+}
+@keyframes cf-local-dot {
+	0%, 35% { opacity: 0; }
+	50%, 100% { opacity: 1; }
+}
+@keyframes cf-local-label {
+	0% { opacity: 0.35; }
+	50%, 100% { opacity: 1; }
+}
+@keyframes cf-thumb-settle {
+	0% { opacity: 0; }
+	35% { opacity: 0; }
+	85%, 100% { opacity: 1; }
+}
+@keyframes cf-sample-settle {
+	0% { opacity: 0; }
+	40% { opacity: 0; }
+	85%, 100% { opacity: 1; }
+}
+
+/* Neighbourhood -> home: photography unfolds across 10-70%; the reveal lantern is the map end. */
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-photo {
+	animation: cf-photo-unfold var(--cf-motion-ms, 850ms) linear both;
+}
+html[data-design="atlas"] .cf.is-entering-deeper .cf-enter-media {
+	animation: cf-media-unfold var(--cf-motion-ms, 850ms) linear both;
+}
+
+@keyframes cf-photo-unfold {
+	0%, 10% { opacity: 0; transform: scale(0.97) translateY(6px); }
+	70%, 100% { opacity: 1; transform: none; }
+}
+@keyframes cf-media-unfold {
+	0%, 35% { opacity: 0.35; }
+	85%, 100% { opacity: 1; }
+}
+
+/* Region -> city dashboard approach, capped at 1.76 s: baseline 0-40%, city value 35-70%, settle by 90%. */
+html[data-design="atlas"] .cf.is-approach .cf__row-rule {
+	animation: cf-approach-baseline var(--cf-motion-ms, 1760ms) linear both;
+}
+html[data-design="atlas"] .cf.is-approach .cf__row-value {
+	animation: cf-approach-value var(--cf-motion-ms, 1760ms) linear both;
+}
+html[data-design="atlas"] .cf.is-approach .cf__subject-meta,
+html[data-design="atlas"] .cf.is-approach .cf__axis-ends,
+html[data-design="atlas"] .cf.is-approach .cf__unit {
+	animation: cf-approach-settle var(--cf-motion-ms, 1760ms) linear both;
+}
+@keyframes cf-approach-baseline {
+	0% { transform: scaleX(0.35); }
+	40%, 100% { transform: scaleX(1); }
+}
+@keyframes cf-approach-value {
+	0%, 35% { opacity: 0; }
+	70%, 100% { opacity: 1; }
+}
+@keyframes cf-approach-settle {
+	0%, 55% { opacity: 0.45; }
+	70% { opacity: 0.75; }
+	90%, 100% { opacity: 1; }
+}
+
+/* Region entry handover: the still stays still until the live map reports useful geography. */
+html[data-design="atlas"] .cf-region.is-handover {
+	position: absolute;
+	top: var(--ca-head-h, 67px);
+	left: 0;
+	right: 0;
+	z-index: 40;
+}
+html[data-design="atlas"] .cf-region.is-live {
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 440ms var(--ca-ease, ease);
+}
+html[data-design="atlas"] .cf-region.is-approaching .atlas-entry__still {
+	transform: none;
+	filter: none;
+}
+html[data-design="atlas"] .cf-region .atlas-entry__slow-actions {
+	position: absolute;
+	left: 1rem;
+	bottom: 1rem;
+	z-index: 6;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+html[data-design="atlas"] .cf-region .atlas-entry__button {
+	min-height: 44px;
+	padding: 0.6rem 0.9rem;
+	font-family: var(--ca-mono);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--cf-ivory, #f6f1e7);
+	background: rgba(7, 9, 10, 0.86);
+	border: 1px solid var(--cf-rule, rgba(246, 241, 231, 0.26));
+}
+
+/* Optional content may collapse once when no clear frame can hold the lantern. */
+html[data-design="atlas"] .cf[data-frame-collapsed="1"] .cf__notes,
+html[data-design="atlas"] .cf[data-frame-collapsed="1"] .cf__entries,
+html[data-design="atlas"] .cf[data-frame-collapsed="1"] .cf__homes,
+html[data-design="atlas"] .cf[data-frame-collapsed="1"] .cf__first-home,
+html[data-design="atlas"] .cf[data-frame-collapsed="1"] .cf__subject-note,
+html[data-design="atlas"] .cf[data-frame-collapsed="1"] .cf__geo {
+	display: none !important;
+}
+html[data-design="atlas"] .cf__return-map {
+	position: absolute;
+	right: 0.75rem;
+	bottom: 0.75rem;
+	z-index: 32;
+	min-height: 44px;
+	min-width: 44px;
+	padding: 0.5rem 0.9rem;
+	pointer-events: auto;
+	font-family: var(--ca-mono);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #07090a;
+	background: var(--cf-warm, #f2a377);
+	border: 1px solid var(--cf-warm, #f2a377);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .cf *,
+	html[data-design="atlas"] .cf-region.is-live {
+		animation: none !important;
+		transition: none !important;
+	}
+	html[data-design="atlas"] .cf-region.is-live { display: none; }
+}
+/* base.css puts its global 0.01ms reduced-motion clamp in @layer base; important declarations
+   in a layer outrank unlayered important ones, so the focus experiment's exact 0s reset has
+   to live in the same layer to win. */
+@layer base {
+	@media (prefers-reduced-motion: reduce) {
+		html[data-design="atlas"] .cf *,
+		html[data-design="atlas"] .cf-region.is-live {
+			animation-duration: 0s !important;
+			animation-delay: 0s !important;
+			transition-duration: 0s !important;
+			transition-delay: 0s !important;
+		}
+	}
+}
+
+/* P04: city -> neighbourhood keeps the previous depth visible underneath during the first half. */
+html[data-design="atlas"] .cf.cf--outgoing {
+\tz-index: 13;
+\tpointer-events: none;
+\tuser-select: none;
+}
+html[data-design="atlas"] .cf.cf--outgoing * { pointer-events: none !important; }
+
+/* P04: selection pending state must be visible immediately (<=100ms feedback). */
+html[data-design="atlas"] .cf__entry-link.is-pending .cf__entry-name,
+html[data-design="atlas"] .cf__home-link.is-pending .cf__home-name,
+html[data-design="atlas"] .cf__crumb-link.is-pending {
+\ttext-decoration: underline;
+\ttext-decoration-color: var(--cf-warm);
+\ttext-decoration-thickness: 1px;
+}
+html[data-design="atlas"] .cf__entry-link.is-pending::after,
+html[data-design="atlas"] .cf__home-link.is-pending::after {
+\tcontent: "";
+\tdisplay: inline-block;
+\twidth: 0.35rem;
+\theight: 0.35rem;
+\tmargin-left: 0.35rem;
+\tbackground: var(--cf-warm);
 }

@@ -3659,10 +3659,14 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			const canvas = map.getCanvas();
 			const width = canvas.clientWidth || 800;
 			const height = canvas.clientHeight || 600;
-			const hmax = Math.round(width * 0.46);
+			// P04 focus: the approved desktop clear frame starts after the comparison column
+			// (x ~ 56-62% of width), so the old 46% left clamp would pull the solved target off
+			// its measured anchor. Default routes keep the existing clamp unchanged.
+			const focusPad = root.closest("[data-workspace]")?.getAttribute("data-focus-experiment") === "unfolded";
+			const hmax = Math.round(width * (focusPad ? 0.78 : 0.46));
 			// The phone sheet can reserve most of the map's height; the old 42 % clamp left the
 			// selected pin under it. Keep a small free band above the sheet instead.
-			const vmax = Math.round(height * 0.82);
+			const vmax = Math.round(height * (focusPad ? 0.92 : 0.82));
 			const at = (value: unknown, fallback: number, max: number) => {
 				const number = Number(value);
 				return Math.min(Math.max(0, Number.isFinite(number) ? number : fallback), max);

@@ -1,0 +1,5221 @@
+{
+  "schema": "atlas-world-focus/P04/capture/1",
+  "generatedUtc": "2026-12-15T02:13:47.355Z",
+  "base": "http://127.0.0.1:4361",
+  "browser": "145.0.7632.6",
+  "headedChromiumUnderXvfb": true,
+  "dayClock": {
+    "t": "12:30",
+    "date": "2026-12-12",
+    "timezone": "America/Cancun"
+  },
+  "nightClock": {
+    "t": "21:00",
+    "date": "2026-12-12",
+    "timezone": "America/Cancun"
+  },
+  "frames": [
+    {
+      "file": "frames/region-desktop-day.jpg",
+      "name": "region-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "region",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:13:48.203Z",
+      "state": {
+        "label": "region-desktop-day.jpg",
+        "at": 692,
+        "url": "/explore?focus=unfolded&t=12:30&date=2026-12-12",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "region",
+        "scope": null,
+        "hood": null,
+        "home": null,
+        "title": "The coast",
+        "price": "$176,601",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": null,
+        "fallback": null,
+        "mapLive": null,
+        "mapRect": null,
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": null,
+        "pad": null,
+        "clear": null,
+        "target": null,
+        "projected": null,
+        "markerInClear": false,
+        "markerOverlaps": [
+          "no-marker"
+        ],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 399.125,
+              "w": 500,
+              "h": 197
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 76.96875,
+              "bottom": 107,
+              "w": 53,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cf__credit",
+            "rect": {
+              "left": 1208.640625,
+              "top": 854.4375,
+              "right": 1424,
+              "bottom": 888,
+              "w": 215,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/city-descent-desktop-day.jpg",
+      "name": "city-descent-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "city-opening",
+      "viewport": "desktop",
+      "scene": "day",
+      "regionClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 5.5,
+        "pending": false,
+        "href": "/explore?city=tulum&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:13:52.431Z",
+      "state": {
+        "label": "city-descent-desktop-day.jpg",
+        "at": 4922,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1199,
+          "y": 764
+        },
+        "markerInClear": false,
+        "markerOverlaps": [
+          ".cf__geo"
+        ],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 451.125,
+              "w": 500,
+              "h": 249
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 122.484375,
+              "bottom": 107,
+              "w": 98,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1334.390625,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 88,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/city-desktop-day.jpg",
+      "name": "city-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "city",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:14:26.828Z",
+      "state": {
+        "label": "city-desktop-day.jpg",
+        "at": 39317,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 451.125,
+              "w": 500,
+              "h": 249
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 122.484375,
+              "bottom": 107,
+              "w": 98,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1365.09375,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 57,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/hood-transition-desktop-day.jpg",
+      "name": "hood-transition-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "hood-transition",
+      "viewport": "desktop",
+      "scene": "day",
+      "hoodClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.6999998092651367,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:14:46.387Z",
+      "state": {
+        "label": "hood-transition-desktop-day.jpg",
+        "at": 58877,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": "1",
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/hood-desktop-day.jpg",
+      "name": "hood-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "hood",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:14:52.069Z",
+      "state": {
+        "label": "hood-desktop-day.jpg",
+        "at": 64560,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": "1",
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/home-transition-desktop-day.jpg",
+      "name": "home-transition-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "home-transition",
+      "viewport": "desktop",
+      "scene": "day",
+      "homeClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 0.8999996185302734,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=the-curve&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:15:09.869Z",
+      "state": {
+        "label": "home-transition-desktop-day.jpg",
+        "at": 82359,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "the-curve",
+        "title": "The Curve",
+        "price": "$102,038",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 555.125,
+              "w": 500,
+              "h": 353
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 260.65625,
+              "bottom": 107,
+              "w": 237,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1363.078125,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 59,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": {
+          "complete": true,
+          "naturalWidth": 177,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 24,
+            "top": 241.046875,
+            "right": 340.390625,
+            "bottom": 486.375,
+            "w": 316.390625,
+            "h": 245.328125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/home-desktop-day.jpg",
+      "name": "home-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "home",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:15:27.094Z",
+      "state": {
+        "label": "home-desktop-day.jpg",
+        "at": 99581,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "the-curve",
+        "title": "The Curve",
+        "price": "$102,038",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 555.125,
+              "w": 500,
+              "h": 353
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 260.65625,
+              "bottom": 107,
+              "w": 237,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1363.078125,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 59,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": {
+          "complete": true,
+          "naturalWidth": 177,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 24,
+            "top": 241.046875,
+            "right": 340.390625,
+            "bottom": 486.375,
+            "w": 316.390625,
+            "h": 245.328125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/reverse-mid-desktop-day.jpg",
+      "name": "reverse-mid-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "reverse",
+      "viewport": "desktop",
+      "scene": "day",
+      "reverseClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.0999994277954102,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=santos&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:15:46.684Z",
+      "state": {
+        "label": "reverse-mid-desktop-day.jpg",
+        "at": 119168,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/reverse-settled-desktop-day.jpg",
+      "name": "reverse-settled-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "reverse-settled",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:15:52.601Z",
+      "state": {
+        "label": "reverse-settled-desktop-day.jpg",
+        "at": 125092,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/manual-drag-desktop-day.jpg",
+      "name": "manual-drag-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "manual-drag",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:16:22.486Z",
+      "state": {
+        "label": "manual-drag-desktop-day.jpg",
+        "at": 154976,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 806,
+          "y": 280
+        },
+        "markerInClear": false,
+        "markerOverlaps": [
+          ".cf__compare"
+        ],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1181.140625,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 243,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": true
+      }
+    },
+    {
+      "file": "frames/recentered-desktop-day.jpg",
+      "name": "recentered-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "recentered",
+      "viewport": "desktop",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:16:35.411Z",
+      "state": {
+        "label": "recentered-desktop-day.jpg",
+        "at": 167902,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/interrupt-10-desktop-day.jpg",
+      "name": "interrupt-10-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "interrupt-10",
+      "viewport": "desktop",
+      "scene": "day",
+      "clickResult": {
+        "from": "the-curve",
+        "to": "santos",
+        "targetFraction": 0.1,
+        "clickedFirst": true,
+        "clickedSecond": true,
+        "committed": true,
+        "elapsedMs": 3510.199999809265,
+        "fraction": 4.129647058599136,
+        "settledAtStart": 2,
+        "settledBeforeSecond": 2,
+        "journeyAtSecond": "moving"
+      },
+      "capturedUtc": "2026-12-15T02:17:33.694Z",
+      "state": {
+        "label": "interrupt-10-desktop-day.jpg",
+        "at": 226184,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "santos",
+        "title": "Santos",
+        "price": "Unavailable",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 555.125,
+              "w": 500,
+              "h": 353
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 245.625,
+              "bottom": 107,
+              "w": 222,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1363.078125,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 59,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": {
+          "complete": true,
+          "naturalWidth": 314,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 24,
+            "top": 241.046875,
+            "right": 340.390625,
+            "bottom": 486.375,
+            "w": 316.390625,
+            "h": 245.328125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/interrupt-50-desktop-day.jpg",
+      "name": "interrupt-50-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "interrupt-50",
+      "viewport": "desktop",
+      "scene": "day",
+      "clickResult": {
+        "from": "mareah",
+        "to": "muwan",
+        "targetFraction": 0.5,
+        "clickedFirst": true,
+        "clickedSecond": true,
+        "committed": true,
+        "elapsedMs": 3491.3999996185303,
+        "fraction": 4.107529411315918,
+        "settledAtStart": 3,
+        "settledBeforeSecond": 3,
+        "journeyAtSecond": "moving"
+      },
+      "capturedUtc": "2026-12-15T02:18:14.393Z",
+      "state": {
+        "label": "interrupt-50-desktop-day.jpg",
+        "at": 266883,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=muwan",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "muwan",
+        "title": "Muwan",
+        "price": "$145,485",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 555.125,
+              "w": 500,
+              "h": 353
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 244.28125,
+              "bottom": 107,
+              "w": 220,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1363.078125,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 59,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": {
+          "complete": true,
+          "naturalWidth": 374,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 24,
+            "top": 241.046875,
+            "right": 340.390625,
+            "bottom": 486.375,
+            "w": 316.390625,
+            "h": 245.328125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/interrupt-90-desktop-day.jpg",
+      "name": "interrupt-90-desktop-day.jpg",
+      "journey": "desktop-day",
+      "phase": "interrupt-90",
+      "viewport": "desktop",
+      "scene": "day",
+      "clickResult": {
+        "from": "the-curve",
+        "to": "santos",
+        "targetFraction": 0.9,
+        "clickedFirst": true,
+        "clickedSecond": true,
+        "committed": true,
+        "elapsedMs": 3571.199999809265,
+        "fraction": 4.201411764481488,
+        "settledAtStart": 4,
+        "settledBeforeSecond": 4,
+        "journeyAtSecond": "moving"
+      },
+      "capturedUtc": "2026-12-15T02:18:49.361Z",
+      "state": {
+        "label": "interrupt-90-desktop-day.jpg",
+        "at": 301851,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "santos",
+        "title": "Santos",
+        "price": "Unavailable",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1440,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 555.125,
+              "w": 500,
+              "h": 353
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 245.625,
+              "bottom": 107,
+              "w": 222,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1363.078125,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 59,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": {
+          "complete": true,
+          "naturalWidth": 314,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 24,
+            "top": 241.046875,
+            "right": 340.390625,
+            "bottom": 486.375,
+            "w": 316.390625,
+            "h": 245.328125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/home-desktop-night.jpg",
+      "name": "home-desktop-night.jpg",
+      "journey": "night",
+      "phase": "home",
+      "viewport": "desktop",
+      "scene": "night",
+      "capturedUtc": "2026-12-15T02:20:09.986Z",
+      "state": {
+        "label": "home-desktop-night.jpg",
+        "at": 71566,
+        "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=21%3A00&date=2026-12-12",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "muwan",
+        "title": "Muwan",
+        "price": "$145,485",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1409,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 555.125,
+              "w": 500,
+              "h": 353
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 244.28125,
+              "bottom": 107,
+              "w": 220,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1363.078125,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 59,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": {
+          "complete": true,
+          "naturalWidth": 374,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 24,
+            "top": 241.046875,
+            "right": 340.390625,
+            "bottom": 486.375,
+            "w": 316.390625,
+            "h": 245.328125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/city-desktop-night.jpg",
+      "name": "city-desktop-night.jpg",
+      "journey": "night",
+      "phase": "city",
+      "viewport": "desktop",
+      "scene": "night",
+      "capturedUtc": "2026-12-15T02:20:27.930Z",
+      "state": {
+        "label": "city-desktop-night.jpg",
+        "at": 89510,
+        "url": "/explore?focus=unfolded&city=tulum&t=21%3A00&date=2026-12-12",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": "1",
+        "journey": "",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1409,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 451.125,
+              "w": 500,
+              "h": 249
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 122.484375,
+              "bottom": 107,
+              "w": 98,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1365.09375,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 57,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/hood-desktop-night.jpg",
+      "name": "hood-desktop-night.jpg",
+      "journey": "night",
+      "phase": "hood",
+      "viewport": "desktop",
+      "scene": "night",
+      "capturedUtc": "2026-12-15T02:20:46.978Z",
+      "state": {
+        "label": "hood-desktop-night.jpg",
+        "at": 108559,
+        "url": "/explore?focus=unfolded&city=tulum&t=21%3A00&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": "1",
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 67,
+          "w": 1440,
+          "h": 833
+        },
+        "rootRect": {
+          "w": 1440,
+          "h": 833
+        },
+        "canvas": {
+          "w": 1409,
+          "h": 833
+        },
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__subject",
+            "rect": {
+              "left": 0,
+              "top": 67,
+              "right": 374.390625,
+              "bottom": 690,
+              "w": 374,
+              "h": 623
+            }
+          },
+          {
+            "selector": ".cf__compare",
+            "rect": {
+              "left": 374.390625,
+              "top": 202,
+              "right": 874.390625,
+              "bottom": 503.125,
+              "w": 500,
+              "h": 301
+            }
+          },
+          {
+            "selector": ".cf__geo",
+            "rect": {
+              "left": 0,
+              "top": 690,
+              "right": 1440,
+              "bottom": 900,
+              "w": 1440,
+              "h": 210
+            }
+          },
+          {
+            "selector": ".cf__crumb",
+            "rect": {
+              "left": 24,
+              "top": 79,
+              "right": 195.546875,
+              "bottom": 107,
+              "w": 172,
+              "h": 28
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 1325.03125,
+              "top": 81.390625,
+              "right": 1424,
+              "bottom": 113.390625,
+              "w": 99,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 998.9375,
+              "top": 856.015625,
+              "right": 1424,
+              "bottom": 889.609375,
+              "w": 425,
+              "h": 34
+            }
+          },
+          {
+            "selector": ".maplibregl-ctrl-scale",
+            "rect": {
+              "left": 1344.25,
+              "top": 121,
+              "right": 1422,
+              "bottom": 145,
+              "w": 78,
+              "h": 24
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1440,
+              "bottom": 67,
+              "w": 1440,
+              "h": 67
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 67,
+          "right": 1440,
+          "bottom": 900,
+          "w": 1440,
+          "h": 833
+        },
+        "subject": {
+          "left": 0,
+          "top": 67,
+          "right": 374.390625,
+          "bottom": 690,
+          "w": 374,
+          "h": 623
+        },
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/home-phone-night.jpg",
+      "name": "home-phone-night.jpg",
+      "journey": "night",
+      "phase": "home",
+      "viewport": "phone",
+      "scene": "night",
+      "capturedUtc": "2026-12-15T02:21:05.639Z",
+      "state": {
+        "label": "home-phone-night.jpg",
+        "at": 127221,
+        "url": "/explore?focus=unfolded&city=tulum&t=21%3A00&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "the-curve",
+        "title": "The Curve",
+        "price": "$102,038",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 92,
+          "bottom": 164,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,412",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 482.890625,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 361
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 482.890625,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 361
+        },
+        "subject": null,
+        "photo": {
+          "complete": true,
+          "naturalWidth": 96,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 16,
+            "top": 947.6875,
+            "right": 215.5625,
+            "bottom": 1059.9375,
+            "w": 199.5625,
+            "h": 112.25
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/city-phone-night.jpg",
+      "name": "city-phone-night.jpg",
+      "journey": "night",
+      "phase": "city",
+      "viewport": "phone",
+      "scene": "night",
+      "capturedUtc": "2026-12-15T02:21:09.850Z",
+      "state": {
+        "label": "city-phone-night.jpg",
+        "at": 131432,
+        "url": "/explore?focus=unfolded&city=tulum&t=21%3A00&date=2026-12-12",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": "1",
+        "journey": "",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 163,
+          "bottom": 235,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,286",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 357.296875,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 487
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 357.296875,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 487
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/hood-phone-night.jpg",
+      "name": "hood-phone-night.jpg",
+      "journey": "night",
+      "phase": "hood",
+      "viewport": "phone",
+      "scene": "night",
+      "capturedUtc": "2026-12-15T02:21:12.765Z",
+      "state": {
+        "label": "hood-phone-night.jpg",
+        "at": 134348,
+        "url": "/explore?focus=unfolded&city=tulum&t=21%3A00&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": "1",
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 100,
+          "bottom": 172,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,349",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 420.09375,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 424
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 420.09375,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 424
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/region-phone-day.jpg",
+      "name": "region-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "region",
+      "viewport": "phone",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:21:13.993Z",
+      "state": {
+        "label": "region-phone-day.jpg",
+        "at": 643,
+        "url": "/explore?focus=unfolded&t=12:30&date=2026-12-12",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "region",
+        "scope": null,
+        "hood": null,
+        "home": null,
+        "title": "The coast",
+        "price": "$176,601",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": null,
+        "fallback": null,
+        "mapLive": null,
+        "mapRect": null,
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": null,
+        "pad": null,
+        "clear": null,
+        "target": null,
+        "projected": null,
+        "markerInClear": false,
+        "markerOverlaps": [
+          "no-marker"
+        ],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 278.796875,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 565
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 278.796875,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 565
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/city-descent-phone-day.jpg",
+      "name": "city-descent-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "city-opening",
+      "viewport": "phone",
+      "scene": "day",
+      "regionClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 4.59999942779541,
+        "pending": false,
+        "href": "/explore?city=tulum&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:21:16.411Z",
+      "state": {
+        "label": "city-descent-phone-day.jpg",
+        "at": 3059,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 163,
+          "bottom": 235,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,286",
+        "target": "195,224",
+        "projected": {
+          "x": 256,
+          "y": 528
+        },
+        "markerInClear": false,
+        "markerOverlaps": [
+          ".cf__sheet"
+        ],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 357.296875,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 487
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 357.296875,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 487
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/city-phone-day.jpg",
+      "name": "city-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "city",
+      "viewport": "phone",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:21:41.177Z",
+      "state": {
+        "label": "city-phone-day.jpg",
+        "at": 27827,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "city",
+        "scope": "city",
+        "hood": null,
+        "home": null,
+        "title": "Tulum",
+        "price": "$167,551",
+        "axis": "$200,000",
+        "axisRescaled": null,
+        "journey": null,
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 163,
+          "bottom": 235,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,286",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 357.296875,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 487
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 357.296875,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 487
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/hood-phone-day.jpg",
+      "name": "hood-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "hood",
+      "viewport": "phone",
+      "scene": "day",
+      "hoodClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.7999992370605469,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:21:45.385Z",
+      "state": {
+        "label": "hood-phone-day.jpg",
+        "at": 32035,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": "1",
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 100,
+          "bottom": 172,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,349",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 420.09375,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 424
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 420.09375,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 424
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/home-transition-phone-day.jpg",
+      "name": "home-transition-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "home-transition",
+      "viewport": "phone",
+      "scene": "day",
+      "homeClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.3000001907348633,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=the-curve&focus=unfolded"
+      },
+      "capturedUtc": "2026-12-15T02:21:49.820Z",
+      "state": {
+        "label": "home-transition-phone-day.jpg",
+        "at": 36470,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "the-curve",
+        "title": "The Curve",
+        "price": "$102,038",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 92,
+          "bottom": 164,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,412",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 482.890625,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 361
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 482.890625,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 361
+        },
+        "subject": null,
+        "photo": {
+          "complete": true,
+          "naturalWidth": 96,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 16,
+            "top": 947.6875,
+            "right": 224.5625,
+            "bottom": 1065,
+            "w": 208.5625,
+            "h": 117.3125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/home-phone-day.jpg",
+      "name": "home-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "home",
+      "viewport": "phone",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:21:53.347Z",
+      "state": {
+        "label": "home-phone-day.jpg",
+        "at": 39998,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "home",
+        "scope": "home",
+        "hood": "aldea zama",
+        "home": "the-curve",
+        "title": "The Curve",
+        "price": "$102,038",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 92,
+          "bottom": 164,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,412",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 482.890625,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 361
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 482.890625,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 361
+        },
+        "subject": null,
+        "photo": {
+          "complete": true,
+          "naturalWidth": 96,
+          "widthAttr": "760",
+          "heightAttr": "480",
+          "figure": {
+            "left": 16,
+            "top": 947.6875,
+            "right": 224.5625,
+            "bottom": 1065,
+            "w": 208.5625,
+            "h": 117.3125
+          }
+        },
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    },
+    {
+      "file": "frames/reverse-phone-day.jpg",
+      "name": "reverse-phone-day.jpg",
+      "journey": "phone-day",
+      "phase": "reverse-settled",
+      "viewport": "phone",
+      "scene": "day",
+      "capturedUtc": "2026-12-15T02:21:57.504Z",
+      "state": {
+        "label": "reverse-phone-day.jpg",
+        "at": 44155,
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "depth": "neighbourhood",
+        "scope": "neighbourhood",
+        "hood": "aldea zama",
+        "home": null,
+        "title": "Aldea Zama",
+        "price": "$230,607",
+        "axis": "$500,000",
+        "axisRescaled": null,
+        "journey": "rest",
+        "frameOk": "1",
+        "fallback": null,
+        "mapLive": "1",
+        "mapRect": {
+          "x": 0,
+          "y": 59,
+          "w": 390,
+          "h": 520
+        },
+        "rootRect": {
+          "w": 390,
+          "h": 785
+        },
+        "canvas": {
+          "w": 390,
+          "h": 520
+        },
+        "pad": {
+          "top": 100,
+          "bottom": 172,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,349",
+        "target": "195,224",
+        "projected": {
+          "x": 258,
+          "y": 264
+        },
+        "markerInClear": true,
+        "markerOverlaps": [],
+        "occluders": [
+          {
+            "selector": ".cf__sheet",
+            "rect": {
+              "left": 0,
+              "top": 420.09375,
+              "right": 390,
+              "bottom": 844,
+              "w": 390,
+              "h": 424
+            }
+          },
+          {
+            "selector": ".cw__stage-tools",
+            "rect": {
+              "left": 289.796875,
+              "top": 68.59375,
+              "right": 378,
+              "bottom": 100.59375,
+              "w": 88,
+              "h": 32
+            }
+          },
+          {
+            "selector": ".ca-map__hud--br",
+            "rect": {
+              "left": 97.203125,
+              "top": 108.59375,
+              "right": 378,
+              "bottom": 139.390625,
+              "w": 281,
+              "h": 31
+            }
+          },
+          {
+            "selector": ".ca-head",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 390,
+              "bottom": 59,
+              "w": 390,
+              "h": 59
+            }
+          }
+        ],
+        "sheet": {
+          "left": 0,
+          "top": 420.09375,
+          "right": 390,
+          "bottom": 844,
+          "w": 390,
+          "h": 424
+        },
+        "subject": null,
+        "photo": null,
+        "overflowX": false,
+        "recenterVisible": false
+      }
+    }
+  ],
+  "journeys": {
+    "desktopDay": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "scene": "day",
+      "clock": "t=12:30&date=2026-12-12",
+      "regionClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 5.5,
+        "pending": false,
+        "href": "/explore?city=tulum&focus=unfolded"
+      },
+      "hoodClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.6999998092651367,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded"
+      },
+      "homeClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 0.8999996185302734,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=the-curve&focus=unfolded"
+      },
+      "reverseClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.0999994277954102,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=santos&focus=unfolded"
+      },
+      "errors": [],
+      "poses": [
+        {
+          "at": 45389,
+          "travelling": false,
+          "final": true,
+          "center": null,
+          "zoom": null,
+          "pitch": null,
+          "bearing": null,
+          "progress": -1
+        },
+        {
+          "at": 70357,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46192672990615,
+            20.19862908760714
+          ],
+          "zoom": 15.794865616639294,
+          "pitch": 54.4738194984065,
+          "bearing": 2.8188199755712375,
+          "progress": 0
+        },
+        {
+          "at": 72285,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46159095423138,
+            20.19880330312598
+          ],
+          "zoom": 15.855925145104205,
+          "pitch": 64.35760761473044,
+          "bearing": 70.7931878337077,
+          "progress": 0
+        },
+        {
+          "at": 73701,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46124228539128,
+            20.198852863647062
+          ],
+          "zoom": 16.099917313447033,
+          "pitch": 72.07330192872219,
+          "bearing": 92.19378797329603,
+          "progress": 0
+        },
+        {
+          "at": 75256,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46088072338587,
+            20.198777769170384
+          ],
+          "zoom": 16.352664197922238,
+          "pitch": 72.01514041085758,
+          "bearing": 111.69714878631679,
+          "progress": 0
+        },
+        {
+          "at": 76438,
+          "travelling": false,
+          "final": true,
+          "center": [
+            -87.4607556,
+            20.1987242
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 117.19405068742928,
+          "progress": 0
+        },
+        {
+          "at": 104072,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46072184456861,
+            20.19873663990051
+          ],
+          "zoom": 16.39870643917345,
+          "pitch": 70.10348486612395,
+          "bearing": 116.8838341517364,
+          "progress": 8
+        },
+        {
+          "at": 106189,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.45864697897797,
+            20.199857537240046
+          ],
+          "zoom": 16.319425409602538,
+          "pitch": 76.44596723179677,
+          "bearing": 50.4714951590823,
+          "progress": 8
+        },
+        {
+          "at": 107631,
+          "travelling": false,
+          "final": true,
+          "center": null,
+          "zoom": null,
+          "pitch": null,
+          "bearing": null,
+          "progress": -1
+        }
+      ]
+    },
+    "phoneDay": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scene": "day",
+      "clock": "t=12:30&date=2026-12-12",
+      "regionClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 4.59999942779541,
+        "pending": false,
+        "href": "/explore?city=tulum&focus=unfolded"
+      },
+      "hoodClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.7999992370605469,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&focus=unfolded"
+      },
+      "homeClick": {
+        "found": true,
+        "prevented": true,
+        "dt": 1.3000001907348633,
+        "pending": true,
+        "href": "/explore?city=tulum&hood=aldea+zama&dev=the-curve&focus=unfolded"
+      },
+      "errors": [],
+      "poses": [
+        {
+          "at": 28813,
+          "travelling": false,
+          "final": true,
+          "center": null,
+          "zoom": null,
+          "pitch": null,
+          "bearing": null,
+          "progress": -1
+        },
+        {
+          "at": 33325,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.4619471235294,
+            20.198614182352955
+          ],
+          "zoom": 15.5,
+          "pitch": 50,
+          "bearing": 0.000009850600008576293,
+          "progress": 0
+        },
+        {
+          "at": 33731,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.4616121472309,
+            20.19879612648174
+          ],
+          "zoom": 15.503650343219462,
+          "pitch": 59.722220456141365,
+          "bearing": 69.529113858036,
+          "progress": 0
+        },
+        {
+          "at": 34056,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46126427776707,
+            20.198853415612774
+          ],
+          "zoom": 15.6562090497678,
+          "pitch": 67.79026970878577,
+          "bearing": 90.8680689158859,
+          "progress": 0
+        },
+        {
+          "at": 34433,
+          "travelling": true,
+          "final": false,
+          "center": [
+            -87.46090351513793,
+            20.198786049746058
+          ],
+          "zoom": 15.848569503236769,
+          "pitch": 68.27768012371665,
+          "bearing": 110.62286440775095,
+          "progress": 0
+        },
+        {
+          "at": 34765,
+          "travelling": false,
+          "final": true,
+          "center": [
+            -87.4607556,
+            20.1987242
+          ],
+          "zoom": 15.9,
+          "pitch": 66,
+          "bearing": 117.19405068711963,
+          "progress": 0
+        },
+        {
+          "at": 40018,
+          "travelling": false,
+          "final": true,
+          "center": null,
+          "zoom": null,
+          "pitch": null,
+          "bearing": null,
+          "progress": -1
+        }
+      ]
+    }
+  },
+  "interruptions": [
+    {
+      "from": "the-curve",
+      "to": "santos",
+      "targetFraction": 0.1,
+      "clickedFirst": true,
+      "clickedSecond": true,
+      "committed": true,
+      "elapsedMs": 3510.199999809265,
+      "fraction": 4.129647058599136,
+      "settledAtStart": 2,
+      "settledBeforeSecond": 2,
+      "journeyAtSecond": "moving",
+      "frame": "frames/interrupt-10-desktop-day.jpg",
+      "final": {
+        "home": "santos",
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+        "markerInClear": true,
+        "overlaps": [],
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "target": "1138,417"
+      }
+    },
+    {
+      "from": "mareah",
+      "to": "muwan",
+      "targetFraction": 0.5,
+      "clickedFirst": true,
+      "clickedSecond": true,
+      "committed": true,
+      "elapsedMs": 3491.3999996185303,
+      "fraction": 4.107529411315918,
+      "settledAtStart": 3,
+      "settledBeforeSecond": 3,
+      "journeyAtSecond": "moving",
+      "frame": "frames/interrupt-50-desktop-day.jpg",
+      "final": {
+        "home": "muwan",
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=muwan",
+        "markerInClear": true,
+        "overlaps": [],
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "target": "1138,417"
+      }
+    },
+    {
+      "from": "the-curve",
+      "to": "santos",
+      "targetFraction": 0.9,
+      "clickedFirst": true,
+      "clickedSecond": true,
+      "committed": true,
+      "elapsedMs": 3571.199999809265,
+      "fraction": 4.201411764481488,
+      "settledAtStart": 4,
+      "settledBeforeSecond": 4,
+      "journeyAtSecond": "moving",
+      "frame": "frames/interrupt-90-desktop-day.jpg",
+      "final": {
+        "home": "santos",
+        "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+        "markerInClear": true,
+        "overlaps": [],
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "target": "1138,417"
+      }
+    }
+  ],
+  "clips": [
+    {
+      "name": "city-to-hood-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "city-to-hood",
+      "frameCount": 26,
+      "frames": [
+        {
+          "file": "recordings/city-to-hood-desktop-day-000.jpg",
+          "timestamp": 1797300866.942732
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-001.jpg",
+          "timestamp": 1797300868.87368
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-002.jpg",
+          "timestamp": 1797300870.808059
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-003.jpg",
+          "timestamp": 1797300870.89471
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-004.jpg",
+          "timestamp": 1797300872.897174
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-005.jpg",
+          "timestamp": 1797300875.011408
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-006.jpg",
+          "timestamp": 1797300875.082799
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-007.jpg",
+          "timestamp": 1797300875.138061
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-008.jpg",
+          "timestamp": 1797300875.194452
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-009.jpg",
+          "timestamp": 1797300875.262813
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-010.jpg",
+          "timestamp": 1797300875.320723
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-011.jpg",
+          "timestamp": 1797300875.377227
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-012.jpg",
+          "timestamp": 1797300875.431824
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-013.jpg",
+          "timestamp": 1797300875.484197
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-014.jpg",
+          "timestamp": 1797300875.540995
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-015.jpg",
+          "timestamp": 1797300875.593029
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-016.jpg",
+          "timestamp": 1797300875.646136
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-017.jpg",
+          "timestamp": 1797300876.97813
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-018.jpg",
+          "timestamp": 1797300878.88857
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-019.jpg",
+          "timestamp": 1797300880.688898
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-020.jpg",
+          "timestamp": 1797300882.533206
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-021.jpg",
+          "timestamp": 1797300884.415854
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-022.jpg",
+          "timestamp": 1797300886.42615
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-023.jpg",
+          "timestamp": 1797300888.337647
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-024.jpg",
+          "timestamp": 1797300890.249033
+        },
+        {
+          "file": "recordings/city-to-hood-desktop-day-025.jpg",
+          "timestamp": 1797300892.114745
+        }
+      ]
+    },
+    {
+      "name": "hood-to-home-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "hood-to-home",
+      "frameCount": 32,
+      "frames": [
+        {
+          "file": "recordings/hood-to-home-desktop-day-000.jpg",
+          "timestamp": 1797300894.076502
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-001.jpg",
+          "timestamp": 1797300895.850358
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-002.jpg",
+          "timestamp": 1797300897.851666
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-003.jpg",
+          "timestamp": 1797300899.837195
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-004.jpg",
+          "timestamp": 1797300899.951436
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-005.jpg",
+          "timestamp": 1797300900.060592
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-006.jpg",
+          "timestamp": 1797300900.124033
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-007.jpg",
+          "timestamp": 1797300900.18278
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-008.jpg",
+          "timestamp": 1797300900.241095
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-009.jpg",
+          "timestamp": 1797300900.304525
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-010.jpg",
+          "timestamp": 1797300900.369366
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-011.jpg",
+          "timestamp": 1797300900.43511
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-012.jpg",
+          "timestamp": 1797300900.505172
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-013.jpg",
+          "timestamp": 1797300900.574431
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-014.jpg",
+          "timestamp": 1797300901.214139
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-015.jpg",
+          "timestamp": 1797300902.761613
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-016.jpg",
+          "timestamp": 1797300902.867357
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-017.jpg",
+          "timestamp": 1797300902.935471
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-018.jpg",
+          "timestamp": 1797300902.999978
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-019.jpg",
+          "timestamp": 1797300903.934434
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-020.jpg",
+          "timestamp": 1797300905.015762
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-021.jpg",
+          "timestamp": 1797300906.522731
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-022.jpg",
+          "timestamp": 1797300908.166597
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-023.jpg",
+          "timestamp": 1797300909.910135
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-024.jpg",
+          "timestamp": 1797300911.839838
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-025.jpg",
+          "timestamp": 1797300913.805892
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-026.jpg",
+          "timestamp": 1797300915.876093
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-027.jpg",
+          "timestamp": 1797300917.793055
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-028.jpg",
+          "timestamp": 1797300920.053317
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-029.jpg",
+          "timestamp": 1797300922.383572
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-030.jpg",
+          "timestamp": 1797300924.822481
+        },
+        {
+          "file": "recordings/hood-to-home-desktop-day-031.jpg",
+          "timestamp": 1797300927.138608
+        }
+      ]
+    },
+    {
+      "name": "reverse-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "reverse",
+      "frameCount": 13,
+      "frames": [
+        {
+          "file": "recordings/reverse-desktop-day-000.jpg",
+          "timestamp": 1797300929.447653
+        },
+        {
+          "file": "recordings/reverse-desktop-day-001.jpg",
+          "timestamp": 1797300931.555807
+        },
+        {
+          "file": "recordings/reverse-desktop-day-002.jpg",
+          "timestamp": 1797300933.700163
+        },
+        {
+          "file": "recordings/reverse-desktop-day-003.jpg",
+          "timestamp": 1797300935.166316
+        },
+        {
+          "file": "recordings/reverse-desktop-day-004.jpg",
+          "timestamp": 1797300937.152801
+        },
+        {
+          "file": "recordings/reverse-desktop-day-005.jpg",
+          "timestamp": 1797300939.040142
+        },
+        {
+          "file": "recordings/reverse-desktop-day-006.jpg",
+          "timestamp": 1797300940.961132
+        },
+        {
+          "file": "recordings/reverse-desktop-day-007.jpg",
+          "timestamp": 1797300942.82591
+        },
+        {
+          "file": "recordings/reverse-desktop-day-008.jpg",
+          "timestamp": 1797300944.737276
+        },
+        {
+          "file": "recordings/reverse-desktop-day-009.jpg",
+          "timestamp": 1797300946.720898
+        },
+        {
+          "file": "recordings/reverse-desktop-day-010.jpg",
+          "timestamp": 1797300948.696774
+        },
+        {
+          "file": "recordings/reverse-desktop-day-011.jpg",
+          "timestamp": 1797300950.696065
+        },
+        {
+          "file": "recordings/reverse-desktop-day-012.jpg",
+          "timestamp": 1797300952.650069
+        }
+      ]
+    },
+    {
+      "name": "manual-drag-recenter-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "manual-drag-recenter",
+      "frameCount": 24,
+      "frames": [
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-000.jpg",
+          "timestamp": 1797300954.645687
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-001.jpg",
+          "timestamp": 1797300956.532584
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-002.jpg",
+          "timestamp": 1797300958.454174
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-003.jpg",
+          "timestamp": 1797300958.512497
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-004.jpg",
+          "timestamp": 1797300960.571202
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-005.jpg",
+          "timestamp": 1797300962.632949
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-006.jpg",
+          "timestamp": 1797300964.542774
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-007.jpg",
+          "timestamp": 1797300966.419388
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-008.jpg",
+          "timestamp": 1797300968.373403
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-009.jpg",
+          "timestamp": 1797300970.198973
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-010.jpg",
+          "timestamp": 1797300972.064507
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-011.jpg",
+          "timestamp": 1797300973.864323
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-012.jpg",
+          "timestamp": 1797300975.637449
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-013.jpg",
+          "timestamp": 1797300977.330541
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-014.jpg",
+          "timestamp": 1797300978.927346
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-015.jpg",
+          "timestamp": 1797300980.873688
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-016.jpg",
+          "timestamp": 1797300982.531799
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-017.jpg",
+          "timestamp": 1797300984.359301
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-018.jpg",
+          "timestamp": 1797300986.17446
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-019.jpg",
+          "timestamp": 1797300988.064668
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-020.jpg",
+          "timestamp": 1797300989.856583
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-021.jpg",
+          "timestamp": 1797300991.745879
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-022.jpg",
+          "timestamp": 1797300993.661069
+        },
+        {
+          "file": "recordings/manual-drag-recenter-desktop-day-023.jpg",
+          "timestamp": 1797300995.461991
+        }
+      ]
+    },
+    {
+      "name": "interrupt-10-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "interrupt-10",
+      "frameCount": 18,
+      "frames": [
+        {
+          "file": "recordings/interrupt-10-desktop-day-000.jpg",
+          "timestamp": 1797301036.375723
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-001.jpg",
+          "timestamp": 1797301038.063607
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-002.jpg",
+          "timestamp": 1797301041.622818
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-003.jpg",
+          "timestamp": 1797301041.679713
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-004.jpg",
+          "timestamp": 1797301043.473885
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-005.jpg",
+          "timestamp": 1797301045.051145
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-006.jpg",
+          "timestamp": 1797301046.831654
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-007.jpg",
+          "timestamp": 1797301046.902304
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-008.jpg",
+          "timestamp": 1797301046.982666
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-009.jpg",
+          "timestamp": 1797301047.049668
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-010.jpg",
+          "timestamp": 1797301047.117332
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-011.jpg",
+          "timestamp": 1797301048.45584
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-012.jpg",
+          "timestamp": 1797301049.910696
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-013.jpg",
+          "timestamp": 1797301051.679913
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-014.jpg",
+          "timestamp": 1797301053.733058
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-015.jpg",
+          "timestamp": 1797301055.768061
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-016.jpg",
+          "timestamp": 1797301057.810395
+        },
+        {
+          "file": "recordings/interrupt-10-desktop-day-017.jpg",
+          "timestamp": 1797301060.036005
+        }
+      ]
+    },
+    {
+      "name": "interrupt-50-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "interrupt-50",
+      "frameCount": 32,
+      "frames": [
+        {
+          "file": "recordings/interrupt-50-desktop-day-000.jpg",
+          "timestamp": 1797301070.923436
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-001.jpg",
+          "timestamp": 1797301072.495636
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-002.jpg",
+          "timestamp": 1797301074.382839
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-003.jpg",
+          "timestamp": 1797301076.36659
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-004.jpg",
+          "timestamp": 1797301078.277882
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-005.jpg",
+          "timestamp": 1797301080.081419
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-006.jpg",
+          "timestamp": 1797301082.129795
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-007.jpg",
+          "timestamp": 1797301082.277791
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-008.jpg",
+          "timestamp": 1797301082.335138
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-009.jpg",
+          "timestamp": 1797301082.394015
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-010.jpg",
+          "timestamp": 1797301082.454659
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-011.jpg",
+          "timestamp": 1797301082.517677
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-012.jpg",
+          "timestamp": 1797301082.611118
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-013.jpg",
+          "timestamp": 1797301082.688817
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-014.jpg",
+          "timestamp": 1797301082.748098
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-015.jpg",
+          "timestamp": 1797301082.808577
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-016.jpg",
+          "timestamp": 1797301082.863818
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-017.jpg",
+          "timestamp": 1797301082.950999
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-018.jpg",
+          "timestamp": 1797301083.617261
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-019.jpg",
+          "timestamp": 1797301084.923848
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-020.jpg",
+          "timestamp": 1797301086.199009
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-021.jpg",
+          "timestamp": 1797301087.810043
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-022.jpg",
+          "timestamp": 1797301087.934197
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-023.jpg",
+          "timestamp": 1797301088.012461
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-024.jpg",
+          "timestamp": 1797301088.09192
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-025.jpg",
+          "timestamp": 1797301089.402157
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-026.jpg",
+          "timestamp": 1797301090.907976
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-027.jpg",
+          "timestamp": 1797301092.602535
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-028.jpg",
+          "timestamp": 1797301094.467952
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-029.jpg",
+          "timestamp": 1797301096.359769
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-030.jpg",
+          "timestamp": 1797301098.209526
+        },
+        {
+          "file": "recordings/interrupt-50-desktop-day-031.jpg",
+          "timestamp": 1797301100.08444
+        }
+      ]
+    },
+    {
+      "name": "interrupt-90-desktop-day",
+      "viewport": "desktop",
+      "scene": "day",
+      "phase": "interrupt-90",
+      "frameCount": 18,
+      "frames": [
+        {
+          "file": "recordings/interrupt-90-desktop-day-000.jpg",
+          "timestamp": 1797301108.2958
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-001.jpg",
+          "timestamp": 1797301109.889985
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-002.jpg",
+          "timestamp": 1797301112.029777
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-003.jpg",
+          "timestamp": 1797301115.653012
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-004.jpg",
+          "timestamp": 1797301115.71244
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-005.jpg",
+          "timestamp": 1797301117.67918
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-006.jpg",
+          "timestamp": 1797301119.505352
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-007.jpg",
+          "timestamp": 1797301121.409754
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-008.jpg",
+          "timestamp": 1797301121.53379
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-009.jpg",
+          "timestamp": 1797301121.624304
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-010.jpg",
+          "timestamp": 1797301121.738137
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-011.jpg",
+          "timestamp": 1797301123.418978
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-012.jpg",
+          "timestamp": 1797301125.176062
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-013.jpg",
+          "timestamp": 1797301127.119176
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-014.jpg",
+          "timestamp": 1797301129.408709
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-015.jpg",
+          "timestamp": 1797301131.649746
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-016.jpg",
+          "timestamp": 1797301133.910871
+        },
+        {
+          "file": "recordings/interrupt-90-desktop-day-017.jpg",
+          "timestamp": 1797301136.134578
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

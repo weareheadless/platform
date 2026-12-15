@@ -1,0 +1,11 @@
+---
+/**
+ * Renders the Unfolded focus presentation adapter only inside the gated focus experiment.
+ * Astro bundles this component's script separately, so a default route never references or
+ * requests the focus chunk.
+ */
+---
+<script>
+	import { initFocusView } from "../lib/focus-view";
+	initFocusView();
+</script>

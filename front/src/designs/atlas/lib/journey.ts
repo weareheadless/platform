@@ -569,6 +569,8 @@ export type JourneyFlight = {
 	/** The leg's accumulated clock, advanced at most a quarter second per frame. */
 	elapsed?: number;
 	clock?: number;
+	/** A redirect's live velocity at the splice (degrees/s, zoom-level/s, deg/s). */
+	fromVelocity?: JourneyPose;
 };
 
 const FLIGHT_IN = 0.16;
@@ -639,7 +641,7 @@ export function planFlight(
 }
 
 /** The camera at a fraction of the flight: the arc, its own heading, and a breath of framing. */
-export function flightPose(flight: JourneyFlight, t: number): JourneyPose {
+function baseFlightPose(flight: JourneyFlight, t: number): JourneyPose {
 	const u = clamp01(t);
 	const k = 1 - u;
 	const a = flight.from.center;
@@ -668,6 +670,47 @@ export function flightPose(flight: JourneyFlight, t: number): JourneyPose {
 	const zoom = flight.from.zoom + (flight.toFraming.zoom - flight.from.zoom) * blend - 0.1 * breath;
 	const pitch = flight.from.pitch + (flight.toFraming.pitch - flight.from.pitch) * blend + FLIGHT_ARC_LIFT * breath;
 	return { center: [lng, lat], zoom, pitch, bearing };
+}
+
+/**
+ * The flight with an optional live-velocity splice. The added Hermite start term has
+ * h10(0)=0, h10(1)=0, h10'(0)=1 and h10'(1)=0: the curve still starts on `from` and arrives at
+ * rest on the destination, but now leaves with the interrupted camera's own velocity instead of
+ * snapping to a standstill before accelerating again. Existing flights have no `fromVelocity`
+ * and are bit-identical to before.
+ */
+export function flightPose(flight: JourneyFlight, t: number): JourneyPose {
+	const u = clamp01(t);
+	const pose = baseFlightPose(flight, u);
+	if (!flight.fromVelocity) return pose;
+	const eps = 1e-4;
+	const base0 = baseFlightPose(flight, 0);
+	const base1 = baseFlightPose(flight, Math.min(1, eps));
+	const rate = [
+		(base1.center[0] - base0.center[0]) / eps,
+		(base1.center[1] - base0.center[1]) / eps,
+		(base1.zoom - base0.zoom) / eps,
+		(base1.pitch - base0.pitch) / eps,
+		wrapDegrees(base1.bearing - base0.bearing) / eps,
+	];
+	const seconds = Math.max(0, flight.ms) / 1000;
+	const desired = [
+		seconds * flight.fromVelocity.center[0],
+		seconds * flight.fromVelocity.center[1],
+		seconds * flight.fromVelocity.zoom,
+		seconds * flight.fromVelocity.pitch,
+		seconds * flight.fromVelocity.bearing,
+	];
+	const h10 = u * u * u - 2 * u * u + u;
+	return {
+		center: [
+			pose.center[0] + (desired[0]! - rate[0]!) * h10,
+			pose.center[1] + (desired[1]! - rate[1]!) * h10,
+		],
+		zoom: pose.zoom + (desired[2]! - rate[2]!) * h10,
+		pitch: pose.pitch + (desired[3]! - rate[3]!) * h10,
+		bearing: pose.bearing + (desired[4]! - rate[4]!) * h10,
+	};
 }
 
 /** How far the destination's pin has risen during a flight: it arrives with the camera. */

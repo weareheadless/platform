@@ -1,0 +1,1464 @@
+{
+  "schema": "atlas-world-focus/P04/run/1",
+  "generatedUtc": "2026-12-15T02:26:40.290Z",
+  "scope": "P04 wire the reversible, default-off ?focus=unfolded experiment's selection transaction, measured clear-frame camera target, in-place history, interruption/reverse motion, gesture arbitration, reduced motion, focus/ARIA and evidence on the existing world. No P05+ world/renderer/assets/art redesign, no upload/deploy/spend/commit.",
+  "checkout": {
+    "branch": "feat/first-light",
+    "head": "80943a49a9505000a2cb622c3c64a1ac5d23f0e8",
+    "dirtyOnEntry": [
+      "M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      "M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      "M docs/art-direction/PLAN.md",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/"
+    ],
+    "dirtyHandling": "Pre-existing dirty docs/P00/P02 and their P03 committed baseline left untouched; no commit made; all P04 source/test/evidence changes remain uncommitted on feat/first-light."
+  },
+  "codeChanges": {
+    "modified": [
+      "front/src/designs/atlas/components/FocusScale.astro",
+      "front/src/designs/atlas/components/Region.astro",
+      "front/src/designs/atlas/components/Workspace.astro",
+      "front/src/designs/atlas/design-focus.css",
+      "front/src/designs/atlas/lib/journey.ts",
+      "front/src/designs/atlas/lib/map-client.ts",
+      "front/src/designs/atlas/lib/region.ts",
+      "front/src/designs/atlas/lib/workspace.ts"
+    ],
+    "created": [
+      "front/src/designs/atlas/components/FocusBoot.astro",
+      "front/src/designs/atlas/lib/focus-layout.ts",
+      "front/src/designs/atlas/lib/focus-motion.ts",
+      "front/src/designs/atlas/lib/focus-view.ts",
+      "scripts/test-atlas-focus-motion.mjs",
+      "scripts/verify-atlas-focus-p04.mjs",
+      "docs/evidence/atlas-world-focus/P04/**"
+    ],
+    "mapClientChange": {
+      "file": "front/src/designs/atlas/lib/map-client.ts",
+      "kind": "minimal non-style camera padding clamp allowance for the focus experiment only",
+      "detail": "clampPad uses 0.78/0.92 width/height caps for [data-focus-experiment='unfolded']; default routes keep 0.46/0.82 unchanged. No style/styleFor/data-layer/asset changes."
+    },
+    "sharedControllerHooks": "workspace.ts adds optional __atlasViewHooks, atlas:workspace-state/command/measure/mounted/settled events, snapshot API, duration/velocity redirect hooks and generic reframe command; default paths with no hooks are unchanged."
+  },
+  "flagIsolation": {
+    "value": "focus=unfolded",
+    "defaultDevSsrByteIdentical": true,
+    "defaultPreviewNoFocusMarkersOrScripts": [
+      {
+        "id": "http.defaultRegion",
+        "status": "PASS"
+      },
+      {
+        "id": "http.defaultCity",
+        "status": "PASS"
+      },
+      {
+        "id": "http.defaultHood",
+        "status": "PASS"
+      },
+      {
+        "id": "http.defaultHome",
+        "status": "PASS"
+      },
+      {
+        "id": "http.default-ssr-byte-identical",
+        "status": "PASS"
+      },
+      {
+        "id": "http.built-client-isolation",
+        "status": "PASS"
+      },
+      {
+        "id": "browser.default-route",
+        "status": "PASS"
+      }
+    ],
+    "lazyChunks": [
+      "FocusBoot.astro_astro_type_script_index_0_lang.*.js",
+      "focus-view.*.js"
+    ],
+    "defaultRouteBehavior": "Default SSR HTML is byte-identical on the dev server; the production preview default routes contain no focus panel/CSS/query/FocusBoot/focus-view script reference and the browser default context makes no focus request and has no view hooks."
+  },
+  "verification": {
+    "schema": "atlas-world-focus/P04/verify/1",
+    "total": 51,
+    "passed": 51,
+    "failed": 0,
+    "failedIds": [],
+    "results": [
+      {
+        "id": "http.defaultRegion",
+        "status": "PASS",
+        "expected": "200; no focus markup, CSS, flag or focus client script reference"
+      },
+      {
+        "id": "http.defaultCity",
+        "status": "PASS",
+        "expected": "200; no focus markup, CSS, flag or focus client script reference"
+      },
+      {
+        "id": "http.defaultHood",
+        "status": "PASS",
+        "expected": "200; no focus markup, CSS, flag or focus client script reference"
+      },
+      {
+        "id": "http.defaultHome",
+        "status": "PASS",
+        "expected": "200; no focus markup, CSS, flag or focus client script reference"
+      },
+      {
+        "id": "http.focusRegion",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.focusCity",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.focusHood",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.focusHome",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.focusHomeEs",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.focusHomeMxn",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.focusCityMxn",
+        "status": "PASS",
+        "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag"
+      },
+      {
+        "id": "http.flag-retained-panel-links",
+        "status": "PASS",
+        "expected": "every /explore link in the SSR focus panel retains focus=unfolded"
+      },
+      {
+        "id": "http.flag-retained-language-currency",
+        "status": "PASS",
+        "expected": "ES and MXN focus routes render in locale/currency while the flag survives language/currency links"
+      },
+      {
+        "id": "http.default-ssr-byte-identical",
+        "status": "PASS",
+        "expected": "all four default dev-SSR documents stay byte-identical when focus flag is absent"
+      },
+      {
+        "id": "http.built-client-isolation",
+        "status": "PASS",
+        "expected": "default HTML references no FocusBoot/focus-view script; focus HTML loads FocusBoot/focus-view only under the flag"
+      },
+      {
+        "id": "nojs.focusRegion.desktop",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusRegion.phone",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusCity.desktop",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusCity.phone",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusHood.desktop",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusHood.phone",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusHome.desktop",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.focusHome.phone",
+        "status": "PASS",
+        "expected": "readable SSR focus panel, one visible H1, valid links, no horizontal overflow, no map noscript bleed"
+      },
+      {
+        "id": "nojs.history-traversal",
+        "status": "PASS",
+        "expected": "region>city>neighbourhood>home>neighbourhood>city>region keeps the flag without JS"
+      },
+      {
+        "id": "browser.default-route",
+        "status": "PASS",
+        "expected": "default route keeps workspace/rail/context, has no focus markup/CSS/hooks and requests no focus module"
+      },
+      {
+        "id": "browser.region-entry",
+        "status": "PASS",
+        "expected": "focus regional opening is the static still (no map) with a city focus link"
+      },
+      {
+        "id": "browser.region-feedback",
+        "status": "PASS",
+        "expected": "region city choice gives synchronous in-place feedback (<=100ms) and preserves clock/flag"
+      },
+      {
+        "id": "browser.region-city-map",
+        "status": "PASS",
+        "expected": "in-place region -> city adopts the workspace, preserves URL clock/flag, starts the opening descent and reveals the live map"
+      },
+      {
+        "id": "browser.city-clear-frame",
+        "status": "PASS",
+        "expected": "city depth: solved clear frame contains the projected lantern box and does not intersect any visible UI surface; padding matches solved target"
+      },
+      {
+        "id": "browser.no-idle-renders",
+        "status": "PASS",
+        "expected": "after settlement there is no focus rAF loop and no repeated padding write while idle"
+      },
+      {
+        "id": "browser.selection-feedback",
+        "status": "PASS",
+        "expected": "hood click applies pending highlight synchronously (<=100ms) before the fragment commit"
+      },
+      {
+        "id": "browser.city-to-hood",
+        "status": "PASS",
+        "expected": "city -> neighbourhood stays in place, keeps the live map and URL clock/flag, rescales the axis (0-200k -> 0-500k) and frames the area"
+      },
+      {
+        "id": "browser.home-selection-feedback",
+        "status": "PASS",
+        "expected": "home click applies pending highlight synchronously"
+      },
+      {
+        "id": "browser.hood-to-home",
+        "status": "PASS",
+        "expected": "home selection opens The Curve in place: photo present, lantern target solved inside clear frame, area framing preserved, URL push and polite settled announcement"
+      },
+      {
+        "id": "browser.escape-poi-topmost",
+        "status": "PASS",
+        "expected": "Escape with a POI and a home open closes the POI first, leaving the home reading and URL intact"
+      },
+      {
+        "id": "browser.escape-focus-restore",
+        "status": "PASS",
+        "expected": "Escape closes the home topmost, returns to the neighbourhood URL and restores focus to the initiating home link"
+      },
+      {
+        "id": "browser.history-back-forward",
+        "status": "PASS",
+        "expected": "Back reopens the home (same revision data, same map) and Forward returns to the neighbourhood"
+      },
+      {
+        "id": "browser.gesture-arbitration",
+        "status": "PASS",
+        "expected": "wheel on sheet/controls does not change selection or camera; wheel in the map journey area drives the journey with replaceState (no history push)"
+      },
+      {
+        "id": "browser.stale-response",
+        "status": "PASS",
+        "expected": "a delayed fragment for an earlier choice is dropped and never commits over the newer choice (one history push, one revision)"
+      },
+      {
+        "id": "browser.late-photo",
+        "status": "PASS",
+        "expected": "delayed photo keeps the reserved box stable; the panel price/title stays tied to its own home and no old photo appears under it"
+      },
+      {
+        "id": "browser.manual-drag-recenter",
+        "status": "PASS",
+        "expected": "map drag enters manual mode (no URL/scope/history change), moves the marker out of the free frame, shows explicit recenter; recenter flies back and clears the control"
+      },
+      {
+        "id": "browser.resize-replan-once",
+        "status": "PASS",
+        "expected": "a viewport resize during a home flight replans once from the live pose and the lantern ends inside the newly measured clear frame"
+      },
+      {
+        "id": "browser.interruption-10-50-90",
+        "status": "PASS",
+        "expected": "redirecting while the 850 ms home flight is live at ~10/50/90% wall targets lands on the newest home with the lantern solved in the clear frame (no stale commit, no NaN); actual wall fraction is recorded"
+      },
+      {
+        "id": "browser.reverse",
+        "status": "PASS",
+        "expected": "quick reverse (home -> Escape mid-flight) returns to the neighbourhood without snapping/stale commit"
+      },
+      {
+        "id": "browser.phone-clear-frame",
+        "status": "PASS",
+        "expected": "phone 390x844: solved clear frame is above the sheet, contains the full lantern box, target/padding match, no overflow and 44px touch targets"
+      },
+      {
+        "id": "browser.touch-arbitration",
+        "status": "PASS",
+        "expected": "touch on controls does not drive the journey; a vertical swipe on the map drives it with replaceState"
+      },
+      {
+        "id": "browser.area-fallback",
+        "status": "PASS",
+        "expected": "when no frame can hold the lantern optional content collapses once and an explicit return-map control appears; restoring the viewport clears the fallback control"
+      },
+      {
+        "id": "browser.reduced-motion",
+        "status": "PASS",
+        "expected": "reduced motion applies the selection/camera immediately with animations, transitions, photo/scrim effects all at 0s"
+      },
+      {
+        "id": "browser.hidden-tab",
+        "status": "PASS",
+        "expected": "a hidden tab does not change selection/URL/history or run a focus loop; visibility restore keeps the view intact"
+      },
+      {
+        "id": "browser.environment-preserved",
+        "status": "PASS",
+        "expected": "in-place transitions keep the explicit scene clock/date and the R7 reveal host"
+      },
+      {
+        "id": "browser.no-page-errors",
+        "status": "PASS",
+        "expected": "no uncaught page errors during the journey"
+      }
+    ]
+  },
+  "captures": {
+    "schema": "atlas-world-focus/P04/capture/1",
+    "browser": "145.0.7632.6",
+    "dayClock": {
+      "t": "12:30",
+      "date": "2026-12-12",
+      "timezone": "America/Cancun"
+    },
+    "nightClock": {
+      "t": "21:00",
+      "date": "2026-12-12",
+      "timezone": "America/Cancun"
+    },
+    "frameCount": 27,
+    "frames": [
+      {
+        "file": "frames/region-desktop-day.jpg",
+        "name": "region-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "region",
+        "depth": "region",
+        "title": "The coast",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": null,
+        "markerInClear": false,
+        "overlaps": [
+          "no-marker"
+        ],
+        "pad": null,
+        "clear": null,
+        "target": null,
+        "projected": null,
+        "overflowX": false
+      },
+      {
+        "file": "frames/city-descent-desktop-day.jpg",
+        "name": "city-descent-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "city-opening",
+        "depth": "city",
+        "title": "Tulum",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": false,
+        "overlaps": [
+          ".cf__geo"
+        ],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1199,
+          "y": 764
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/city-desktop-day.jpg",
+        "name": "city-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "city",
+        "depth": "city",
+        "title": "Tulum",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/hood-transition-desktop-day.jpg",
+        "name": "hood-transition-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "hood-transition",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/hood-desktop-day.jpg",
+        "name": "hood-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "hood",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/home-transition-desktop-day.jpg",
+        "name": "home-transition-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "home-transition",
+        "depth": "home",
+        "title": "The Curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/home-desktop-day.jpg",
+        "name": "home-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "home",
+        "depth": "home",
+        "title": "The Curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/reverse-mid-desktop-day.jpg",
+        "name": "reverse-mid-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "reverse",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/reverse-settled-desktop-day.jpg",
+        "name": "reverse-settled-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "reverse-settled",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/manual-drag-desktop-day.jpg",
+        "name": "manual-drag-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "manual-drag",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": false,
+        "overlaps": [
+          ".cf__compare"
+        ],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 806,
+          "y": 280
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/recentered-desktop-day.jpg",
+        "name": "recentered-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "recentered",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/interrupt-10-desktop-day.jpg",
+        "name": "interrupt-10-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "interrupt-10",
+        "depth": "home",
+        "title": "Santos",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/interrupt-50-desktop-day.jpg",
+        "name": "interrupt-50-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "interrupt-50",
+        "depth": "home",
+        "title": "Muwan",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/interrupt-90-desktop-day.jpg",
+        "name": "interrupt-90-desktop-day.jpg",
+        "scene": "day",
+        "viewport": "desktop",
+        "phase": "interrupt-90",
+        "depth": "home",
+        "title": "Santos",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 416
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/home-desktop-night.jpg",
+        "name": "home-desktop-night.jpg",
+        "scene": "night",
+        "viewport": "desktop",
+        "phase": "home",
+        "depth": "home",
+        "title": "Muwan",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/city-desktop-night.jpg",
+        "name": "city-desktop-night.jpg",
+        "scene": "night",
+        "viewport": "desktop",
+        "phase": "city",
+        "depth": "city",
+        "title": "Tulum",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/hood-desktop-night.jpg",
+        "name": "hood-desktop-night.jpg",
+        "scene": "night",
+        "viewport": "desktop",
+        "phase": "hood",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "clear": "886,90,1440,611",
+        "target": "1138,417",
+        "projected": {
+          "x": 1138,
+          "y": 417
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/home-phone-night.jpg",
+        "name": "home-phone-night.jpg",
+        "scene": "night",
+        "viewport": "phone",
+        "phase": "home",
+        "depth": "home",
+        "title": "The Curve",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 92,
+          "bottom": 164,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,412",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/city-phone-night.jpg",
+        "name": "city-phone-night.jpg",
+        "scene": "night",
+        "viewport": "phone",
+        "phase": "city",
+        "depth": "city",
+        "title": "Tulum",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 163,
+          "bottom": 235,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,286",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/hood-phone-night.jpg",
+        "name": "hood-phone-night.jpg",
+        "scene": "night",
+        "viewport": "phone",
+        "phase": "hood",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "21:00",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 100,
+          "bottom": 172,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,349",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/region-phone-day.jpg",
+        "name": "region-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "region",
+        "depth": "region",
+        "title": "The coast",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": null,
+        "markerInClear": false,
+        "overlaps": [
+          "no-marker"
+        ],
+        "pad": null,
+        "clear": null,
+        "target": null,
+        "projected": null,
+        "overflowX": false
+      },
+      {
+        "file": "frames/city-descent-phone-day.jpg",
+        "name": "city-descent-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "city-opening",
+        "depth": "city",
+        "title": "Tulum",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": false,
+        "overlaps": [
+          ".cf__sheet"
+        ],
+        "pad": {
+          "top": 163,
+          "bottom": 235,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,286",
+        "target": "195,224",
+        "projected": {
+          "x": 256,
+          "y": 528
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/city-phone-day.jpg",
+        "name": "city-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "city",
+        "depth": "city",
+        "title": "Tulum",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 163,
+          "bottom": 235,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,286",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/hood-phone-day.jpg",
+        "name": "hood-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "hood",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 100,
+          "bottom": 172,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,349",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/home-transition-phone-day.jpg",
+        "name": "home-transition-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "home-transition",
+        "depth": "home",
+        "title": "The Curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 92,
+          "bottom": 164,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,412",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/home-phone-day.jpg",
+        "name": "home-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "home",
+        "depth": "home",
+        "title": "The Curve",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 92,
+          "bottom": 164,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,412",
+        "target": "195,224",
+        "projected": {
+          "x": 195,
+          "y": 224
+        },
+        "overflowX": false
+      },
+      {
+        "file": "frames/reverse-phone-day.jpg",
+        "name": "reverse-phone-day.jpg",
+        "scene": "day",
+        "viewport": "phone",
+        "phase": "reverse-settled",
+        "depth": "neighbourhood",
+        "title": "Aldea Zama",
+        "clock": {
+          "t": "12:30",
+          "date": "2026-12-12"
+        },
+        "mapLive": "1",
+        "markerInClear": true,
+        "overlaps": [],
+        "pad": {
+          "top": 100,
+          "bottom": 172,
+          "left": 0,
+          "right": 0
+        },
+        "clear": "0,92,390,349",
+        "target": "195,224",
+        "projected": {
+          "x": 258,
+          "y": 264
+        },
+        "overflowX": false
+      }
+    ],
+    "clips": [
+      {
+        "name": "city-to-hood-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "city-to-hood",
+        "frameCount": 26
+      },
+      {
+        "name": "hood-to-home-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "hood-to-home",
+        "frameCount": 32
+      },
+      {
+        "name": "reverse-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "reverse",
+        "frameCount": 13
+      },
+      {
+        "name": "manual-drag-recenter-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "manual-drag-recenter",
+        "frameCount": 24
+      },
+      {
+        "name": "interrupt-10-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "interrupt-10",
+        "frameCount": 18
+      },
+      {
+        "name": "interrupt-50-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "interrupt-50",
+        "frameCount": 32
+      },
+      {
+        "name": "interrupt-90-desktop-day",
+        "viewport": "desktop",
+        "scene": "day",
+        "phase": "interrupt-90",
+        "frameCount": 18
+      }
+    ],
+    "journeys": {
+      "desktopDay": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "clock": "t=12:30&date=2026-12-12",
+        "poseSamples": 9,
+        "errors": []
+      },
+      "phoneDay": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "clock": "t=12:30&date=2026-12-12",
+        "poseSamples": 7,
+        "errors": []
+      }
+    },
+    "interruptions": [
+      {
+        "from": "the-curve",
+        "to": "santos",
+        "targetFraction": 0.1,
+        "clickedFirst": true,
+        "clickedSecond": true,
+        "committed": true,
+        "elapsedMs": 3510.199999809265,
+        "fraction": 4.129647058599136,
+        "settledAtStart": 2,
+        "settledBeforeSecond": 2,
+        "journeyAtSecond": "moving",
+        "frame": "frames/interrupt-10-desktop-day.jpg",
+        "final": {
+          "home": "santos",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+          "markerInClear": true,
+          "overlaps": [],
+          "projected": {
+            "x": 1138,
+            "y": 416
+          },
+          "target": "1138,417"
+        }
+      },
+      {
+        "from": "mareah",
+        "to": "muwan",
+        "targetFraction": 0.5,
+        "clickedFirst": true,
+        "clickedSecond": true,
+        "committed": true,
+        "elapsedMs": 3491.3999996185303,
+        "fraction": 4.107529411315918,
+        "settledAtStart": 3,
+        "settledBeforeSecond": 3,
+        "journeyAtSecond": "moving",
+        "frame": "frames/interrupt-50-desktop-day.jpg",
+        "final": {
+          "home": "muwan",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=muwan",
+          "markerInClear": true,
+          "overlaps": [],
+          "projected": {
+            "x": 1138,
+            "y": 416
+          },
+          "target": "1138,417"
+        }
+      },
+      {
+        "from": "the-curve",
+        "to": "santos",
+        "targetFraction": 0.9,
+        "clickedFirst": true,
+        "clickedSecond": true,
+        "committed": true,
+        "elapsedMs": 3571.199999809265,
+        "fraction": 4.201411764481488,
+        "settledAtStart": 4,
+        "settledBeforeSecond": 4,
+        "journeyAtSecond": "moving",
+        "frame": "frames/interrupt-90-desktop-day.jpg",
+        "final": {
+          "home": "santos",
+          "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=santos",
+          "markerInClear": true,
+          "overlaps": [],
+          "projected": {
+            "x": 1138,
+            "y": 416
+          },
+          "target": "1138,417"
+        }
+      }
+    ],
+    "failures": []
+  },
+  "logs": {
+    "front-build.log": {
+      "present": true,
+      "bytes": 1367,
+      "tail": [
+        "dist/client/_front/brand-mark.C6VamXxJ.png",
+        "dist/client/_front/region-overview-1600.C250zNtc.webp",
+        "dist/client/_front/region-overview-960.DVcsag8c.webp",
+        "21:23:24 [build] Rearranging server assets...",
+        "21:23:24 [build] ✓ Completed in 3.33s.",
+        "21:23:24 [@astrojs/cloudflare] Injected immutable Cache-Control for /_front/* into _headers.",
+        "21:23:24 [build] Server built in 4.03s",
+        "21:23:24 [build] Complete!"
+      ]
+    },
+    "preview-build.log": {
+      "present": true,
+      "bytes": 1355,
+      "tail": [
+        "dist/client/_front/brand-mark.C6VamXxJ.png",
+        "dist/client/_front/region-overview-1600.C250zNtc.webp",
+        "dist/client/_front/region-overview-960.DVcsag8c.webp",
+        "20:50:31 [build] Rearranging server assets...",
+        "20:50:31 [build] ✓ Completed in 4.13s.",
+        "20:50:31 [@astrojs/cloudflare] Injected immutable Cache-Control for /_front/* into _headers.",
+        "20:50:31 [build] Server built in 4.35s",
+        "20:50:31 [build] Complete!"
+      ]
+    },
+    "verify.log": {
+      "present": true,
+      "bytes": 2504,
+      "tail": [
+        "02:12:01 PASS browser.no-page-errors ",
+        "{",
+        "  \"total\": 51,",
+        "  \"passed\": 51,",
+        "  \"failed\": 0,",
+        "  \"failedIds\": []",
+        "}",
+        "EXIT=0"
+      ]
+    },
+    "capture.log": {
+      "present": true,
+      "bytes": 12356,
+      "tail": [
+        "frame region-phone-day.jpg {\"depth\":\"region\",\"title\":\"The coast\",\"url\":\"/explore?focus=unfolded&t=12:30&date=2026-12-12\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":null,\"markerInClear\":false,\"overlaps\":[\"no-marker\"],\"pad\":null,\"clear\":null,\"target\":null,\"projected\":null,\"overflowX\":false}",
+        "frame city-descent-phone-day.jpg {\"depth\":\"city\",\"title\":\"Tulum\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":false,\"overlaps\":[\".cf__sheet\"],\"pad\":{\"top\":163,\"bottom\":235,\"left\":0,\"right\":0},\"clear\":\"0,92,390,286\",\"target\":\"195,224\",\"projected\":{\"x\":256,\"y\":528},\"overflowX\":false}",
+        "frame city-phone-day.jpg {\"depth\":\"city\",\"title\":\"Tulum\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":163,\"bottom\":235,\"left\":0,\"right\":0},\"clear\":\"0,92,390,286\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame hood-phone-day.jpg {\"depth\":\"neighbourhood\",\"title\":\"Aldea Zama\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":100,\"bottom\":172,\"left\":0,\"right\":0},\"clear\":\"0,92,390,349\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame home-transition-phone-day.jpg {\"depth\":\"home\",\"title\":\"The Curve\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":92,\"bottom\":164,\"left\":0,\"right\":0},\"clear\":\"0,92,390,412\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame home-phone-day.jpg {\"depth\":\"home\",\"title\":\"The Curve\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":92,\"bottom\":164,\"left\":0,\"right\":0},\"clear\":\"0,92,390,412\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame reverse-phone-day.jpg {\"depth\":\"neighbourhood\",\"title\":\"Aldea Zama\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":100,\"bottom\":172,\"left\":0,\"right\":0},\"clear\":\"0,92,390,349\",\"target\":\"195,224\",\"projected\":{\"x\":258,\"y\":264},\"overflowX\":false}",
+        "capture done {\"frames\":27,\"clips\":7,\"interruptionFrames\":3,\"failures\":0,\"errors\":{\"desktop\":0,\"phone\":0}}"
+      ]
+    },
+    "capture-media-check.log": {
+      "present": true,
+      "bytes": 3077,
+      "tail": [
+        "clip reverse-desktop-day frames=13 avg_lum_range=86.4..107.3",
+        "clip manual-drag-recenter-desktop-day frames=24 avg_lum_range=85.5..92.4",
+        "clip interrupt-10-desktop-day frames=18 avg_lum_range=81.8..106.4",
+        "clip interrupt-50-desktop-day frames=32 avg_lum_range=80.9..103.4",
+        "clip interrupt-90-desktop-day frames=18 avg_lum_range=81.8..106.4",
+        "day_avg_lum_mean=92.5 day_n=21",
+        "night_avg_lum_mean=56.3 night_n=6",
+        "day_brighter_than_night=True"
+      ]
+    },
+    "capture.stdout.log": {
+      "present": true,
+      "bytes": 12363,
+      "tail": [
+        "frame city-descent-phone-day.jpg {\"depth\":\"city\",\"title\":\"Tulum\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":false,\"overlaps\":[\".cf__sheet\"],\"pad\":{\"top\":163,\"bottom\":235,\"left\":0,\"right\":0},\"clear\":\"0,92,390,286\",\"target\":\"195,224\",\"projected\":{\"x\":256,\"y\":528},\"overflowX\":false}",
+        "frame city-phone-day.jpg {\"depth\":\"city\",\"title\":\"Tulum\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":163,\"bottom\":235,\"left\":0,\"right\":0},\"clear\":\"0,92,390,286\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame hood-phone-day.jpg {\"depth\":\"neighbourhood\",\"title\":\"Aldea Zama\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":100,\"bottom\":172,\"left\":0,\"right\":0},\"clear\":\"0,92,390,349\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame home-transition-phone-day.jpg {\"depth\":\"home\",\"title\":\"The Curve\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":92,\"bottom\":164,\"left\":0,\"right\":0},\"clear\":\"0,92,390,412\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame home-phone-day.jpg {\"depth\":\"home\",\"title\":\"The Curve\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama&dev=the-curve\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":92,\"bottom\":164,\"left\":0,\"right\":0},\"clear\":\"0,92,390,412\",\"target\":\"195,224\",\"projected\":{\"x\":195,\"y\":224},\"overflowX\":false}",
+        "frame reverse-phone-day.jpg {\"depth\":\"neighbourhood\",\"title\":\"Aldea Zama\",\"url\":\"/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&hood=aldea+zama\",\"clock\":{\"t\":\"12:30\",\"date\":\"2026-12-12\"},\"mapLive\":\"1\",\"markerInClear\":true,\"overlaps\":[],\"pad\":{\"top\":100,\"bottom\":172,\"left\":0,\"right\":0},\"clear\":\"0,92,390,349\",\"target\":\"195,224\",\"projected\":{\"x\":258,\"y\":264},\"overflowX\":false}",
+        "capture done {\"frames\":27,\"clips\":7,\"interruptionFrames\":3,\"failures\":0,\"errors\":{\"desktop\":0,\"phone\":0}}",
+        "EXIT=0"
+      ]
+    },
+    "preview-server.log": {
+      "present": true,
+      "bytes": 16758,
+      "tail": [
+        "[wrangler:info] GET /explore 200 OK (543ms)",
+        "[wrangler:info] GET /_front/journey.D-6tkcvK.js 200 OK (555ms)",
+        "[wrangler:info] GET /_front/map-client.Cs9Fazfo.js 200 OK (555ms)",
+        "[wrangler:info] GET /_front/workspace.DnKH3I9U.js 200 OK (558ms)",
+        "[wrangler:info] GET /_front/rolldown-runtime.P3Pd_6ND.js 200 OK (557ms)",
+        "[wrangler:info] GET /_front/focus-view.Bpg02Zab.js 200 OK (5ms)",
+        "[wrangler:info] GET /explore 200 OK (627ms)",
+        "[wrangler:info] GET /explore 200 OK (497ms)"
+      ]
+    },
+    "preview-proxy.log": {
+      "present": true,
+      "bytes": 71,
+      "tail": [
+        "atlas preview proxy on http://127.0.0.1:4361 -> http://127.0.0.1:4360/"
+      ]
+    },
+    "suites.log": {
+      "present": true,
+      "bytes": 1968,
+      "tail": [
+        "ok   scroll: 3.20 s per home at a normal rate, 70 s for a 22-home hood",
+        "ok   jump: 11.90 s for eight homes at 0.7 homes/s, no cut",
+        "ok   smoothstep and clamping: the journey cannot leave its own path",
+        "3675 journey assertions passed (the original 22 check groups kept, plus the geographic tour, the direct flight and the heading)",
+        "EXIT=0",
+        "=== node scripts/test-atlas-workspace-state.mjs",
+        "workspace state: scope, stale answers, area summaries, ranking and labels OK",
+        "EXIT=0"
+      ]
+    },
+    "git-diff-check.log": {
+      "present": true,
+      "bytes": 0,
+      "tail": []
+    },
+    "default-ssr-check.log": {
+      "present": true,
+      "bytes": 585,
+      "tail": [
+        "default dev SSR byte-identical check (http://127.0.0.1:4348 vs P03 control)",
+        "IDENTICAL /explore sha256=43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a bytes=128792",
+        "IDENTICAL /explore?city=tulum sha256=f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d bytes=681357",
+        "IDENTICAL /explore?city=tulum&hood=aldea+zama sha256=9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a bytes=291544",
+        "IDENTICAL /explore?city=tulum&hood=aldea+zama&dev=muwan sha256=c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc bytes=295197",
+        "allIdentical=true"
+      ]
+    },
+    "css-scope-check.log": {
+      "present": true,
+      "bytes": 102,
+      "tail": [
+        "source: front/src/designs/atlas/design-focus.css",
+        "top_level_selectors=249 unscoped=0",
+        "scoped_only= True"
+      ]
+    },
+    "built-client-check.log": {
+      "present": true,
+      "bytes": 1917,
+      "tail": [
+        "client_marker_hits_files=4",
+        "  marker _front/FocusBoot.astro_astro_type_script_index_0_lang.BrWrkZb7.js focus-view",
+        "  marker _front/focus-view.Bpg02Zab.js data-focus-panel,cf__sheet",
+        "  marker _front/region.BR_wOO6A.js focusExperiment,focus-view",
+        "  marker _front/workspace.DnKH3I9U.js focusExperiment",
+        "default_preview_http_checks=5 pass=5",
+        "browser_default_route=PASS focusRequests=[]",
+        "note=lazy focus chunks are emitted in normal build and shared chunk hashes changed; default routes request none (verified by verify.json) and dev-SSR default HTML is byte-identical."
+      ]
+    }
+  },
+  "unverified": [
+    "Physical iOS Safari / Android Chrome touch, screen-reader hardware and real GPU frame pacing/60fps were not tested; browser evidence is headed Chromium under Xvfb/SwiftShader.",
+    "Browser interruption timings are wall-clock observed under SwiftShader; the pure suite scripts/test-atlas-focus-motion.mjs proves exact 10/50/90% splice continuity (Hermite position/velocity, no snap/stale commit) and the browser records the observed wall fraction, live journey state and final state for each redirect.",
+    "Reduced-motion and hidden-tab checks run in the headed browser by emulation (prefers-reduced-motion media and visibilitychange/visibilityState shims) rather than OS-level settings or a real backgrounded tab.",
+    "Region/city slow-notice path was exercised by the slow SwiftShader map load: the still now completes its handover automatically when the map arrives after the 12 s notice window instead of remaining stacked over the live workspace.",
+    "City -> region breadcrumb stays a normal full-navigation fallback to the existing region document (region -> city is in-place); not an in-place swap.",
+    "Production deployment/edge TTFB/cache and real device night color calibration were not run; night frames use explicit t=21:00&date=2026-12-12 against the local preview.",
+    "Default route shared JS chunks (workspace/region/journey/map-client) changed with generic hooks/conditional focus support; the default route loads no FocusBoot/focus-view chunk, focus CSS, focus markup or focus hooks, and its dev-SSR HTML is byte-identical, but shared client bytes are not identical to P03. map-client.ts changed only its focus-only clampPad caps and reports that boundary explicitly.",
+    "Recording clips are CDP Page.startScreencast JPEG frame sequences captured from the live compositor at whatever frame rate SwiftShader sustained (not fixed 60 fps video); timing/jank assessments on real GPU hardware remain owner motion review."
+  ]
+}

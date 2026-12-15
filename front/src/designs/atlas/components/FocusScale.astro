@@ -267,7 +267,13 @@ const benchmarkNotes = [
 						<ol role="list">
 							{view.entries.map((entry) => (
 								<li>
-									<a class:list={["cf__entry-link", { "is-current": entry.isCurrent }]} href={entry.href} aria-current={entry.isCurrent ? "true" : undefined}>
+									<a
+										class:list={["cf__entry-link", { "is-current": entry.isCurrent }]}
+										href={entry.href}
+										aria-current={entry.isCurrent ? "true" : undefined}
+										data-focus-entry={entry.key}
+										data-entry-name={entry.label}
+									>
 										<span class="cf__entry-name">{entry.label}</span>
 										<span class="cf__entry-meta cf__num">
 											{entry.medianDisplay ? `${entry.medianDisplay} · ` : ""}

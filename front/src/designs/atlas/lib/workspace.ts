@@ -229,6 +229,17 @@ export function initWorkspace() {
 	let disposed = false;
 	let stageObserver: ResizeObserver | null = null;
 
+	// Optional presentation adapter hooks (the focus experiment registers these on the root).
+	// Without hooks every existing default path below is unchanged.
+	type ViewHooks = {
+		measure?: (context: any) => { padding: { top: number; right: number; bottom: number; left: number }; collapsed?: boolean } | null;
+		duration?: (kind: "city" | "hood", base: number) => number;
+		flightMs?: (base: number) => number;
+		flightRedirect?: boolean;
+		paddingApplied?: (info: { moving: boolean; padding: { top: number; right: number; bottom: number; left: number } }) => void;
+	};
+	const viewHooks = () => (root as any).__atlasViewHooks as ViewHooks | undefined;
+
 	root.classList.add("is-enhanced");
 
 	/* ---------- the map ---------- */
@@ -251,8 +262,17 @@ export function initWorkspace() {
 		// is taller and starts above it): a stage-based bottom cap left the safe band at the
 		// height of the old height reservation.
 		const surface = map?.getBoundingClientRect() ?? stageRect;
+		const hooks = viewHooks();
+		const hooked = hooks?.measure?.({ root, map, stage, phone: phone(), state, card: state.home ? cards.get(state.home) ?? null : null, hood: state.hood ? hoods.get(state.hood) ?? null : null });
 		let pad: { top: number; right: number; bottom: number; left: number };
-		if (phone()) {
+		if (hooked?.padding) {
+			pad = {
+				top: Math.round(hooked.padding.top),
+				right: Math.round(hooked.padding.right),
+				bottom: Math.round(hooked.padding.bottom),
+				left: Math.round(hooked.padding.left),
+			};
+		} else if (phone()) {
 			// Reserve the sheet by its top edge against the map, not by its height: the sheet
 			// extends below the map and grows downward with the record, so a height-based
 			// reservation collapsed the free band to a strip at the header and pushed the
@@ -278,13 +298,29 @@ export function initWorkspace() {
 			root.style.setProperty("--cw-safe-right", `${right}px`);
 			root.style.setProperty("--cw-band-lift", "0px");
 		}
+		pad = {
+			top: Math.round(pad.top),
+			right: Math.round(pad.right),
+			bottom: Math.round(pad.bottom),
+			left: Math.round(pad.left),
+		};
 		safePad = pad;
 		// A padding write is a camera jump in MapLibre, and a jump cancels a frame in flight.
-		// The surfaces do not move on a city change, so only a real change is sent.
+		// The surfaces do not move on a city change, so only a real change is sent — and never
+		// a value the map already holds.
 		const key = `${pad.top}:${pad.right}:${pad.bottom}:${pad.left}`;
+		const rawMap = (window as any).__atlasMap?.raw;
+		const current = rawMap?.getPadding?.() ?? null;
+		const currentKey = current ? `${Math.round(current.top)}:${Math.round(current.right)}:${Math.round(current.bottom)}:${Math.round(current.left)}` : "";
+		const moving = Boolean(journeyFrame || flight || map?.classList.contains("is-moving") || rawMap?.isMoving?.());
 		if (key !== lastPad) {
 			lastPad = key;
-			map?.dispatchEvent(new CustomEvent("atlas:workspace-padding", { detail: { padding: pad } }));
+			if (key !== currentKey) {
+				map?.dispatchEvent(new CustomEvent("atlas:workspace-padding", { detail: { padding: pad } }));
+				hooks?.paddingApplied?.({ moving, padding: pad });
+			} else {
+				hooks?.paddingApplied?.({ moving, padding: pad });
+			}
 		}
 		return pad;
 	};
@@ -314,6 +350,7 @@ export function initWorkspace() {
 	});
 	const cameraDuration = (ms: number) => (reduced() ? 0 : ms);
 
+	const durationFor = (kind: "city" | "hood", base: number) => cameraDuration(viewHooks()?.duration?.(kind, base) ?? base);
 	const frameCity = () => {
 		// The city landing is the volumetric overview: the built core fits the frame at the
 		// scale where the extruded blocks read, not the flat bounds fit that used to end the
@@ -326,7 +363,7 @@ export function initWorkspace() {
 						center: data.center,
 						zoom: phone() ? 15.05 : 15.35,
 						pitch: phone() ? 52 : 56,
-						duration: cameraDuration(900),
+						duration: durationFor("city", 900),
 						explicit: true,
 						revision: state.revision,
 					},
@@ -338,8 +375,8 @@ export function initWorkspace() {
 		map?.dispatchEvent(
 			new CustomEvent("atlas:workspace-frame", {
 				detail: data.bounds
-					? { bounds: data.bounds, maxZoom: 14.6, pitch: phone() ? 50 : 54, duration: cameraDuration(900), explicit: true, revision: state.revision }
-					: { center: data.center, zoom: 14.6, pitch: phone() ? 50 : 54, duration: cameraDuration(900), explicit: true, revision: state.revision },
+					? { bounds: data.bounds, maxZoom: 14.6, pitch: phone() ? 50 : 54, duration: durationFor("city", 900), explicit: true, revision: state.revision }
+					: { center: data.center, zoom: 14.6, pitch: phone() ? 50 : 54, duration: durationFor("city", 900), explicit: true, revision: state.revision },
 				bubbles: false,
 			}),
 		);
@@ -360,7 +397,7 @@ export function initWorkspace() {
 						center: hood.centroid,
 						zoom: phone() ? 15.5 : 15.8,
 						pitch: phone() ? 50 : 54,
-						duration: cameraDuration(1000),
+						duration: durationFor("hood", 1000),
 						explicit: true,
 						revision: state.revision,
 					},
@@ -379,7 +416,7 @@ export function initWorkspace() {
 					bounds: hood.bounds,
 					maxZoom: phone() ? 15.1 : 15.7,
 					pitch: phone() ? 48 : 54,
-					duration: cameraDuration(750),
+					duration: durationFor("hood", 750),
 					explicit: true,
 					revision: state.revision,
 				},
@@ -639,6 +676,22 @@ export function initWorkspace() {
 	let journeyClock = 0;
 	let blend: Blend | null = null;
 	let lastPass = -2;
+	/** Last pose the controller wrote, for a live-velocity redirect at an interruption. */
+	let lastWrittenPose: { pose: JourneyPose; at: number } | null = null;
+	const liveVelocity = (): JourneyPose => {
+		const now = performance.now();
+		if (!lastWrittenPose) return { center: [0, 0], zoom: 0, pitch: 0, bearing: 0 };
+		const dt = Math.min(0.25, Math.max(0, (now - lastWrittenPose.at) / 1000));
+		if (dt < 0.004) return { center: [0, 0], zoom: 0, pitch: 0, bearing: 0 };
+		const a = lastWrittenPose.pose;
+		const b = cameraPose();
+		return {
+			center: [(b.center[0] - a.center[0]) / dt, (b.center[1] - a.center[1]) / dt],
+			zoom: (b.zoom - a.zoom) / dt,
+			pitch: (b.pitch - a.pitch) / dt,
+			bearing: wrapDegrees(b.bearing - a.bearing) / dt,
+		};
+	};
 
 	const framing = (): JourneyFraming =>
 		phone()
@@ -746,6 +799,7 @@ export function initWorkspace() {
 
 	const sendPose = (pose: JourneyPose, options: { travelling: boolean; final?: boolean; camera?: boolean; pins?: ReturnType<typeof pinViews> }) => {
 		if (!map) return;
+		if (options.camera !== false) lastWrittenPose = { pose, at: performance.now() };
 		map.dispatchEvent(
 			new CustomEvent("atlas:workspace-pose", {
 				detail: {
@@ -833,10 +887,12 @@ export function initWorkspace() {
 		if (mode === "hold") mode = "follow";
 		if (path) lastPass = journeyIndex(path, progress);
 		journeyClock = 0;
+		lastWrittenPose = null;
 		// The pose that says `final` is what tells the map to read its settled view and the frame
 		// it leaves free; `moveend` is no use for that here, because the journey's `jumpTo`
 		// reports one on every frame it travels.
 		root.dataset.journey = path ? "rest" : "";
+		root.dispatchEvent(new CustomEvent("atlas:workspace-settled", { detail: { city: state.city, hood: state.hood, home: state.home, scope: state.scope, revision: state.revision }, bubbles: false }));
 	};
 
 	const stepJourney = (now: number) => {
@@ -912,6 +968,7 @@ export function initWorkspace() {
 		if (journeyFrame) cancelAnimationFrame(journeyFrame);
 		journeyFrame = 0;
 		journeyClock = 0;
+		lastWrittenPose = null;
 		// A gesture is the reader's: the leg is abandoned where it is, not completed behind them.
 		flight = null;
 		goal = progress;
@@ -963,12 +1020,21 @@ export function initWorkspace() {
 		// record, the URL and the row are one selection, and only the camera is still on its way.
 		progress = next;
 		const from = cameraPose();
-		flight = planFlight(from, { index: next, lng: home.lng, lat: home.lat, bearing: journeyBearing(path, next) }, framing(), {
+		const hooks = viewHooks();
+		const interrupting = Boolean(flight || journeyFrame);
+		const baseMs = Math.min(3400, Math.max(1250, 1100 + (groundMetres({ lng: from.center[0], lat: from.center[1] }, home) / 1000) * 1400));
+		const ms = hooks?.flightMs ? hooks.flightMs(baseMs) : baseMs;
+		const leg = planFlight(from, { index: next, lng: home.lng, lat: home.lat, bearing: journeyBearing(path, next) }, framing(), {
 			start: performance.now(),
+			ms,
 			// Bow to whichever side lands on a heading further from the one the camera is on, so
 			// the choice arrives on a different angle than it leaves on.
 			bow: flightBow(from.bearing, { lng: from.center[0], lat: from.center[1] }, home),
 		});
+		// An interruption keeps the live camera's own velocity at the splice: the redirected
+		// curve bends from where the reader was going instead of snapping to a stop and restarting.
+		if (interrupting && hooks?.flightRedirect) leg.fromVelocity = liveVelocity();
+		flight = leg;
 		// A flight is a new leg, not a re-anchor of the walk: the walk's own offset must not be
 		// layered over the arc.
 		blend = null;
@@ -1064,13 +1130,21 @@ export function initWorkspace() {
 	// is on the canvas and a bubble-phase listener would be too late to stop it. A panel that
 	// scrolls its own text keeps its wheel: reading is not navigation.
 	const journeyArmed = () => Boolean(path) && state.scope !== "city";
+	const focusArmed = () => root.dataset.focusExperiment === "unfolded";
+	// A wheel or finger on the focus sheet/photo/controls belongs to that surface, not the
+	// journey. Default routes keep their original exclusion list exactly.
+	const surfaceOwnsGesture = (target: HTMLElement | null) => {
+		if (target?.closest(".cw__rail, .cw__context, [data-places-card], [data-compare-dialog], .cw__hood-preview")) return true;
+		if (!focusArmed()) return false;
+		return Boolean(target?.closest(".cf, .cw__stage-tools, .cw__stage .ca-map__hud, .cw__stage .maplibregl-ctrl, .cw__stage-top, .cw__reveal-card"));
+	};
 	on(
 		stage,
 		"wheel",
 		(event: WheelEvent) => {
 			if (!journeyArmed() || event.ctrlKey) return;
 			const target = event.target as HTMLElement | null;
-			if (target?.closest(".cw__rail, .cw__context, [data-places-card], [data-compare-dialog], .cw__hood-preview")) return;
+			if (surfaceOwnsGesture(target)) return;
 			event.preventDefault();
 			event.stopPropagation();
 			scrollBy(event.deltaY, event.deltaMode);
@@ -1085,7 +1159,8 @@ export function initWorkspace() {
 		stage,
 		"touchstart",
 		(event: TouchEvent) => {
-			touchAnchor = journeyArmed() && event.touches.length === 1 ? { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY, id: event.touches[0]!.identifier } : null;
+			const target = event.target as HTMLElement | null;
+			touchAnchor = journeyArmed() && !surfaceOwnsGesture(target) && event.touches.length === 1 ? { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY, id: event.touches[0]!.identifier } : null;
 		},
 		{ passive: true, capture: true },
 	);
@@ -1094,6 +1169,7 @@ export function initWorkspace() {
 		"touchmove",
 		(event: TouchEvent) => {
 			if (!journeyArmed() || !touchAnchor || event.touches.length !== 1) return;
+			if (surfaceOwnsGesture(event.target as HTMLElement | null)) return;
 			const touch = event.touches[0]!;
 			if (touch.identifier !== touchAnchor.id) return;
 			const dy = touchAnchor.y - touch.clientY;
@@ -1551,6 +1627,24 @@ export function initWorkspace() {
 		if (showRows && !placesCard?.hidden) renderArea();
 		renderPoiCard();
 		renderTray();
+		// A single state/selection notification for presentation adapters. Not per frame: only
+		// committed state changes call syncChrome.
+		root.dispatchEvent(
+			new CustomEvent("atlas:workspace-state", {
+				detail: {
+					city: state.city,
+					cityName,
+					hood: state.hood,
+					hoodLabel: state.hood ? hoods.get(state.hood)?.label ?? null : null,
+					home: state.home,
+					scope: state.scope,
+					camera: state.camera,
+					revision: state.revision,
+					poi: state.poi,
+				},
+				bubbles: false,
+			}),
+		);
 	};
 
 	const commitHome = (slug: string, options: { history?: "push" | null; preservePosition?: boolean } = {}) => {
@@ -1741,6 +1835,85 @@ export function initWorkspace() {
 		if (state.home) commitCloseHome({ history: "push" });
 		else closeReading();
 	});
+	// A presentation adapter (e.g. the focus view) can drive the same controller through one
+	// command channel; it never owns a second state store, URL writer or camera.
+	on(root, "atlas:workspace-command", (event: any) => {
+		const detail = event.detail ?? {};
+		const action = detail.action;
+		if (action === "city") {
+			const slug = detail.townSlug ? String(detail.townSlug) : data.city;
+			if (slug === data.city) {
+				if (state.hood || state.home) commitCity({ history: "push" });
+				else if (mapReady) frameCity();
+				return;
+			}
+			const url = new URL(window.location.href);
+			url.searchParams.set("city", slug);
+			url.searchParams.delete("hood");
+			url.searchParams.delete("dev");
+			void switchCity(url, "push", false);
+			return;
+		}
+		if (action === "hood") {
+			if (detail.key) commitHood(String(detail.key), { history: "push" });
+			else commitCity({ history: "push" });
+			return;
+		}
+		if (action === "home") {
+			if (detail.slug) commitHome(String(detail.slug), { history: "push" });
+			return;
+		}
+		if (action === "closeHome") {
+			commitCloseHome({ history: "push" });
+			return;
+		}
+		if (action === "overview") {
+			if (recenter) recenter.hidden = true;
+			if (state.scope === "city") frameCity();
+			else commitCity({ history: "push" });
+			return;
+		}
+		if (action === "recenter") {
+			if (!recenter) return;
+			recenter.hidden = true;
+			if (state.home) {
+				state = resumeFollowing(state);
+				const index = indexOfHome(state.home);
+				if (index >= 0) flyTo(index);
+				else sendSelection({ camera: true });
+			} else if (state.hood) frameHood();
+			else frameCity();
+			return;
+		}
+		if (action === "step") {
+			stepHome(Number(detail.delta) || 1);
+			return;
+		}
+		if (action === "follow") {
+			if (state.home) {
+				state = resumeFollowing(state);
+				const index = indexOfHome(state.home);
+				if (index >= 0) flyTo(index);
+				else sendSelection({ camera: true });
+			} else if (state.hood) frameHood();
+			else frameCity();
+		}
+		if (action === "reframe") {
+			// Replan once from the live pose (resize during travel, padding replan).
+			if (state.home) {
+				const index = indexOfHome(state.home);
+				if (index >= 0) flyTo(index);
+				else sendSelection({ camera: true });
+			} else if (state.hood) frameHood();
+			else frameCity();
+		}
+	});
+	// A presentation adapter that changed the measured occluders asks for one fresh measure.
+	on(root, "atlas:workspace-measure", () => {
+		if (disposed) return;
+		measure();
+	});
+
 	on(document, "keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
 		// The reveal folds first: the card is a layer over the record, so Escape puts the card
@@ -2178,12 +2351,34 @@ export function initWorkspace() {
 	if (state.home) history.replaceState(history.state ?? {}, "", urlNow());
 	renderTray();
 
+	const snapshot = () => ({
+		city: state.city,
+		cityName,
+		hood: state.hood,
+		hoodLabel: state.hood ? hoods.get(state.hood)?.label ?? null : null,
+		home: state.home,
+		scope: state.scope,
+		camera: state.camera,
+		revision: state.revision,
+		poi: state.poi,
+		locale: data.locale,
+		cards: cardList.map((card) => ({ slug: card.slug, name: card.name, hoodKey: card.hoodKey, hoodLabel: card.hood, lng: card.lng, lat: card.lat, href: card.href })),
+		hoods: data.hoods.map((hood) => ({ key: hood.key, label: hood.label, centroid: hood.centroid })),
+		center: data.center,
+	});
+	(root as any).__atlasWorkspaceApi = {
+		state: snapshot,
+		command: (detail: any) => root.dispatchEvent(new CustomEvent("atlas:workspace-command", { detail })),
+		measure: () => measure(),
+	};
+	root.dispatchEvent(new CustomEvent("atlas:workspace-mounted", { detail: snapshot(), bubbles: false }));
 	(window as any).__atlasWorkspace = () => {
 		disposed = true;
 		if (journeyFrame) cancelAnimationFrame(journeyFrame);
 		journeyFrame = 0;
 		for (const cleanup of cleanups.splice(0)) cleanup();
 		stageObserver?.disconnect();
+		delete (root as any).__atlasWorkspaceApi;
 	};
 }
 

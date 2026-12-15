@@ -1,0 +1,225 @@
+{
+  "schema": "atlas-world-focus/P04/verify-static/1",
+  "generatedUtc": "2026-12-15T01:17:22.455Z",
+  "base": "http://127.0.0.1:4361",
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "results": [
+    {
+      "id": "http.defaultRegion",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 120621
+      },
+      "status": "PASS",
+      "evidence": "/explore"
+    },
+    {
+      "id": "http.defaultCity",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 670869
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.defaultHood",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 283093
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.defaultHome",
+      "expected": "200; no focus markup, CSS, flag or focus client script reference",
+      "observed": {
+        "status": 200,
+        "markers": [],
+        "bytes": 286730
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusRegion",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 155902
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusCity",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 715152
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHood",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 330417
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHome",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 335731
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHomeEs",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 336790
+      },
+      "status": "PASS",
+      "evidence": "/es/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusHomeMxn",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 335881
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&units=mxn&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.focusCityMxn",
+      "expected": "200; SSR focus panel, focus CSS, flag links and no canonical flag",
+      "observed": {
+        "status": 200,
+        "hasPanel": true,
+        "hasCss": true,
+        "hasFlagLinks": true,
+        "canonicalHasFlag": false,
+        "bytes": 715198
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&units=mxn&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-panel-links",
+      "expected": "every /explore link in the SSR focus panel retains focus=unfolded",
+      "observed": {
+        "count": 25,
+        "bad": []
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.flag-retained-language-currency",
+      "expected": "ES and MXN focus routes render in locale/currency while the flag survives language/currency links",
+      "observed": {
+        "langOk": true,
+        "mxnOk": true,
+        "esOk": true
+      },
+      "status": "PASS",
+      "evidence": "/explore?focus=unfolded&city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    },
+    {
+      "id": "http.default-ssr-byte-identical",
+      "expected": "all four default dev-SSR documents stay byte-identical when focus flag is absent",
+      "observed": [
+        {
+          "route": "/explore",
+          "file": "before-explore.html",
+          "identical": true,
+          "bytes": 128792,
+          "beforeSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a",
+          "afterSha256": "43d3065357dda6989d45fe2dcf3f3fc52d23fd3b9a261655f329228adceb7f0a"
+        },
+        {
+          "route": "/explore?city=tulum",
+          "file": "before-explore_city_tulum.html",
+          "identical": true,
+          "bytes": 681357,
+          "beforeSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d",
+          "afterSha256": "f582da87af625253d1315e97425df7155c6036895c2a5756875d8e7a1ff8fd0d"
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea+zama",
+          "file": "before-explore_city_tulum_hood_aldea_zama.html",
+          "identical": true,
+          "bytes": 291544,
+          "beforeSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a",
+          "afterSha256": "9fd62595d0caa20cb56e04abdffdda10a40959e1781de3a5d9bea59acb3db82a"
+        },
+        {
+          "route": "/explore?city=tulum&hood=aldea+zama&dev=muwan",
+          "file": "before-explore_city_tulum_hood_aldea_zama_dev_muwan.html",
+          "identical": true,
+          "bytes": 295197,
+          "beforeSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc",
+          "afterSha256": "c2b38dac0a3de14257e362ad7dbd996df4d2bb199601047c051b730b143459bc"
+        }
+      ],
+      "status": "PASS",
+      "evidence": true
+    },
+    {
+      "id": "http.built-client-isolation",
+      "expected": "default HTML references no FocusBoot/focus-view script; focus HTML loads FocusBoot/focus-view only under the flag",
+      "observed": {
+        "defaultFocusScripts": [],
+        "focusScripts": [
+          "/_front/FocusBoot.astro_astro_type_script_index_0_lang.BrWrkZb7.js"
+        ]
+      },
+      "status": "PASS",
+      "evidence": "/explore?city=tulum&hood=aldea%20zama&dev=muwan&t=12:30&date=2026-12-12"
+    }
+  ]
+}
