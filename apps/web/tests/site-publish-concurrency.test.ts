@@ -408,6 +408,25 @@ describe("conditional discard", () => {
 });
 
 describe("conditional undo", () => {
+  type UndoRevision = { id: string; collection: string; entryId: string; data: Record<string, unknown> };
+  type UndoServer = {
+    status: string;
+    slug: string | null;
+    liveRevisionId: string | null;
+    draftRevisionId: string | null;
+    rev: string;
+    revisions: Map<string, UndoRevision>;
+    counter: number;
+    writes: { put: number; publish: number; unpublish: number };
+    hooks: {
+      beforePut?: (server: UndoServer) => void;
+      beforePutResponse?: (server: UndoServer) => void;
+      beforePublish?: (server: UndoServer) => void;
+      losePutResponse?: boolean;
+      losePublishResponse?: boolean;
+    };
+  };
+
   function seedPublish(sqlite: Database.Database, liveBefore: string | null, liveAfter: string | null) {
     sqlite
       .prepare(
@@ -415,6 +434,146 @@ describe("conditional undo", () => {
       )
       .run(liveBefore, liveAfter);
   }
+
+  function undoServer(
+    liveBefore: string | null,
+    liveAfter: string,
+    liveData: Record<string, unknown>,
+    beforeData?: Record<string, unknown>,
+  ): UndoServer {
+    const server: UndoServer = {
+      status: "published",
+      slug: "home",
+      liveRevisionId: liveAfter,
+      draftRevisionId: null,
+      rev: "rev-live-1",
+      revisions: new Map(),
+      counter: 0,
+      writes: { put: 0, publish: 0, unpublish: 0 },
+      hooks: {},
+    };
+    server.revisions.set(liveAfter, { id: liveAfter, collection: "pages", entryId: "pg_home", data: liveData });
+    if (liveBefore && beforeData) {
+      server.revisions.set(liveBefore, { id: liveBefore, collection: "pages", entryId: "pg_home", data: beforeData });
+    }
+    return server;
+  }
+
+  function competingDraft(server: UndoServer, title = "Competing draft") {
+    const id = `competing-${++server.counter}`;
+    server.revisions.set(id, { id, collection: "pages", entryId: "pg_home", data: { title } });
+    server.draftRevisionId = id;
+    server.status = "published";
+    server.rev = `rev-competing-${server.counter}`;
+  }
+
+  function liveDataOf(server: UndoServer): Record<string, unknown> | null {
+    return server.liveRevisionId ? (server.revisions.get(server.liveRevisionId)?.data ?? null) : null;
+  }
+
+  function itemView(server: UndoServer) {
+    const live = liveDataOf(server);
+    const draft = server.draftRevisionId ? (server.revisions.get(server.draftRevisionId)?.data ?? null) : null;
+    const draftContent = draft
+      ? Object.fromEntries(Object.entries(draft).filter(([name]) => !name.startsWith("_")))
+      : null;
+    const data =
+      server.status === "draft"
+        ? draftContent
+        : draftContent
+          ? { ...(live ?? {}), ...draftContent }
+          : live;
+    return {
+      id: "pg_home",
+      slug: server.slug,
+      status: server.status,
+      data,
+      ...(draft && server.status === "published" ? { liveData: live } : {}),
+      liveRevisionId: server.liveRevisionId,
+      draftRevisionId: server.draftRevisionId,
+    };
+  }
+
+  function serveUndo(server: UndoServer) {
+    state.api = async (path, method, body) => {
+      const payload = (body ?? {}) as Record<string, unknown>;
+      if (method === "GET" && path === "/_emdash/api/content/pages/pg_home") {
+        return { item: itemView(server), _rev: server.rev };
+      }
+      if (method === "GET" && path.startsWith("/_emdash/api/revisions/")) {
+        const id = decodeURIComponent(path.split("/").at(-1) ?? "");
+        const revision = server.revisions.get(id);
+        if (!revision) throw new SiteApiError(`GET ${path} → 404: {"error":{"code":"NOT_FOUND"}}`, 404);
+        return { item: revision };
+      }
+      if (method === "PUT" && path === "/_emdash/api/content/pages/pg_home") {
+        server.hooks.beforePut?.(server);
+        if (payload._rev !== server.rev) throw new SiteApiError('PUT /_emdash/api/content/pages/pg_home → 409: {"error":{"code":"CONFLICT"}}', 409);
+        const id = `undo-${++server.counter}`;
+        const data: Record<string, unknown> = { ...(liveDataOf(server) ?? {}) };
+        for (const [name, value] of Object.entries((payload.data ?? {}) as Record<string, unknown>)) {
+          if (value === null) delete data[name];
+          else data[name] = value;
+        }
+        if (typeof payload.slug === "string") data._slug = payload.slug;
+        server.revisions.set(id, { id, collection: "pages", entryId: "pg_home", data });
+        server.draftRevisionId = id;
+        server.rev = `rev-staged-${server.counter}`;
+        server.writes.put += 1;
+        server.hooks.beforePutResponse?.(server);
+        if (server.hooks.losePutResponse) {
+          server.hooks.losePutResponse = false;
+          throw new Error("PUT response was lost");
+        }
+        return { item: itemView(server), _rev: server.rev };
+      }
+      if (method === "POST" && path === "/_emdash/api/content/pages/pg_home/publish") {
+        server.hooks.beforePublish?.(server);
+        if (payload._rev !== server.rev) {
+          throw new SiteApiError('POST /_emdash/api/content/pages/pg_home/publish → 409: {"error":{"code":"CONFLICT"}}', 409);
+        }
+        if (!server.draftRevisionId) throw new SiteApiError("No draft to publish", 409);
+        server.liveRevisionId = server.draftRevisionId;
+        server.draftRevisionId = null;
+        server.status = "published";
+        server.rev = `rev-published-${++server.counter}`;
+        server.writes.publish += 1;
+        if (server.hooks.losePublishResponse) {
+          server.hooks.losePublishResponse = false;
+          throw new Error("POST publish response was lost");
+        }
+        return {
+          item: {
+            id: "pg_home",
+            status: "published",
+            liveRevisionId: server.liveRevisionId,
+            draftRevisionId: null,
+          },
+          _rev: server.rev,
+        };
+      }
+      if (method === "POST" && path === "/_emdash/api/content/pages/pg_home/unpublish") {
+        if (payload._rev !== server.rev) {
+          throw new SiteApiError('POST /_emdash/api/content/pages/pg_home/unpublish → 409: {"error":{"code":"CONFLICT"}}', 409);
+        }
+        const live = liveDataOf(server);
+        const id = `draft-${++server.counter}`;
+        if (live) server.revisions.set(id, { id, collection: "pages", entryId: "pg_home", data: { ...live } });
+        server.draftRevisionId = id;
+        server.liveRevisionId = null;
+        server.status = "draft";
+        server.rev = `rev-unpublished-${++server.counter}`;
+        server.writes.unpublish += 1;
+        return { item: { id: "pg_home", status: "draft", liveRevisionId: null, draftRevisionId: id }, _rev: server.rev };
+      }
+      throw new Error(`unexpected ${method} ${path}`);
+    };
+  }
+
+  const undoRows = () =>
+    state.sqlite!
+      .prepare("SELECT action, live_before, live_after, reverses FROM site_publishes WHERE action = 'undo' ORDER BY rowid")
+      .all() as { action: string; live_before: string | null; live_after: string | null; reverses: string | null }[];
 
   it("refuses undo before restoring or unpublishing when live moved past the recorded publish", async () => {
     const { database, sqlite } = world();
@@ -449,86 +608,289 @@ describe("conditional undo", () => {
     expect(actions).toEqual([{ action: "publish" }]);
   });
 
-  it("re-checks live after restore and publishes the restored draft with the fresh _rev", async () => {
+  it("stages the historical revision with _rev and conditionally publishes that draft", async () => {
     const { database, sqlite } = world();
     seedPublish(sqlite, "live-rev-old", "live-rev-after");
-    let restored = false;
-    state.api = async (path, method, body) => {
-      if (method === "POST" && path === "/_emdash/api/revisions/live-rev-old/restore") {
-        expect(body).toEqual({});
-        restored = true;
-        return { item: { id: "pg_home", liveRevisionId: "live-rev-after", draftRevisionId: "draft-restored" }, _rev: "rev-restored" };
-      }
-      if (method === "GET" && path === "/_emdash/api/content/pages/pg_home") {
-        return restored
-          ? {
-              item: {
-                id: "pg_home",
-                status: "published",
-                data: { title: "Old" },
-                liveData: { title: "New" },
-                liveRevisionId: "live-rev-after",
-                draftRevisionId: "draft-restored",
-              },
-              _rev: "rev-after-restore",
-            }
-          : {
-              item: {
-                id: "pg_home",
-                status: "published",
-                data: { title: "New" },
-                liveData: { title: "New" },
-                liveRevisionId: "live-rev-after",
-                draftRevisionId: "draft-candidate",
-              },
-              _rev: "rev-before-restore",
-            };
-      }
-      if (method === "POST" && path === "/_emdash/api/content/pages/pg_home/publish") {
-        expect(body).toEqual({ _rev: "rev-after-restore" });
-        return { item: { id: "pg_home", status: "published", liveRevisionId: "draft-restored", draftRevisionId: null }, _rev: "rev-published" };
-      }
-      throw new Error(`unexpected ${method} ${path}`);
-    };
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New", body: "Current" }, { title: "Old", body: "Historical" });
+    serveUndo(server);
 
     await undoPublish(database, site, "pub-1", "owner");
-    const publishCall = state.calls.find((call) => call.path.endsWith("/publish"));
-    expect(publishCall?.rawBody).toBe(JSON.stringify({ _rev: "rev-after-restore" }));
-    const rows = sqlite.prepare("SELECT action, live_before, live_after, reverses FROM site_publishes ORDER BY rowid").all() as {
-      action: string;
-      live_before: string | null;
-      live_after: string | null;
-      reverses: string | null;
-    }[];
-    expect(rows[1]).toEqual({ action: "undo", live_before: null, live_after: "draft-restored", reverses: "pub-1" });
+
+    expect(state.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "GET /_emdash/api/content/pages/pg_home",
+      "GET /_emdash/api/revisions/live-rev-old",
+      "PUT /_emdash/api/content/pages/pg_home",
+      "GET /_emdash/api/revisions/undo-1",
+      "POST /_emdash/api/content/pages/pg_home/publish",
+    ]);
+    expect(state.calls.find((call) => call.method === "PUT")?.body).toEqual({
+      data: { title: "Old", body: "Historical" },
+      _rev: "rev-live-1",
+    });
+    expect(state.calls.find((call) => call.path.endsWith("/publish"))?.body).toEqual({ _rev: "rev-staged-1" });
+    expect(state.calls.some((call) => call.path.endsWith("/restore"))).toBe(false);
+    expect(server.liveRevisionId).toBe("undo-1");
+    expect(liveDataOf(server)).toEqual({ title: "Old", body: "Historical" });
+    expect(server.draftRevisionId).toBeNull();
+    expect(undoRows()).toEqual([{ action: "undo", live_before: null, live_after: "undo-1", reverses: "pub-1" }]);
+  });
+
+  it("stages the historical content exactly, clearing a live field the saved revision lacked", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer(
+      "live-rev-old",
+      "live-rev-after",
+      { title: "New", extra: "Added later" },
+      { title: "Old" },
+    );
+    serveUndo(server);
+
+    await undoPublish(database, site, "pub-1", "owner");
+
+    expect(state.calls.find((call) => call.method === "PUT")?.body).toEqual({
+      data: { title: "Old", extra: null },
+      _rev: "rev-live-1",
+    });
+    expect(liveDataOf(server)).toEqual({ title: "Old" });
+  });
+
+  it("refuses before writing when the saved revision has linked-entry selections the save cannot stage", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer(
+      "live-rev-old",
+      "live-rev-after",
+      { title: "New" },
+      { title: "Old", _references: { related: ["group-1"] } },
+    );
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toThrow(/linked-entry selections/);
+
+    expect(state.calls.some((call) => call.method !== "GET")).toBe(false);
+    expect(server.writes).toEqual({ put: 0, publish: 0, unpublish: 0 });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("refuses a competing draft that is already waiting before staging and keeps it", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    competingDraft(server, "Competing draft");
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(state.calls.some((call) => call.method !== "GET")).toBe(false);
+    expect(server.writes).toEqual({ put: 0, publish: 0, unpublish: 0 });
+    expect(server.draftRevisionId).toBe("competing-1");
+    expect(server.revisions.get("competing-1")?.data).toEqual({ title: "Competing draft" });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("refuses a competing edit that lands before staging is applied and never overwrites it", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.beforePut = (current) => competingDraft(current, "Competing draft");
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(server.writes).toEqual({ put: 0, publish: 0, unpublish: 0 });
+    expect(server.draftRevisionId).toBe("competing-1");
+    expect(server.revisions.get("competing-1")?.data).toEqual({ title: "Competing draft" });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("refuses a competing draft that lands after staging but before the PUT response hydration", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.beforePutResponse = (current) => competingDraft(current, "Competing draft");
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(server.writes).toEqual({ put: 1, publish: 0, unpublish: 0 });
+    expect(state.calls.some((call) => call.path.endsWith("/publish"))).toBe(false);
+    expect(server.draftRevisionId).toBe("competing-2");
+    expect(server.revisions.get("competing-2")?.data).toEqual({ title: "Competing draft" });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(liveDataOf(server)).toEqual({ title: "New" });
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("refuses a same-content competing draft that adds staged references before the PUT response hydration", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.beforePutResponse = (current) => {
+      const id = `competing-${++current.counter}`;
+      current.revisions.set(id, {
+        id,
+        collection: "pages",
+        entryId: "pg_home",
+        data: { title: "Old", _references: { related: ["group-1"] } },
+      });
+      current.draftRevisionId = id;
+      current.status = "published";
+      current.rev = `rev-competing-${current.counter}`;
+    };
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(server.writes).toEqual({ put: 1, publish: 0, unpublish: 0 });
+    expect(state.calls.some((call) => call.path.endsWith("/publish"))).toBe(false);
+    expect(server.draftRevisionId).toBe("competing-2");
+    expect(server.revisions.get("competing-2")?.data).toEqual({
+      title: "Old",
+      _references: { related: ["group-1"] },
+    });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(liveDataOf(server)).toEqual({ title: "New" });
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("refuses a competing edit between staging and publish and never publishes it", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.beforePublish = (current) => competingDraft(current, "Competing draft");
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(server.writes).toEqual({ put: 1, publish: 0, unpublish: 0 });
+    expect(server.draftRevisionId).toBe("competing-2");
+    expect(server.revisions.get("competing-2")?.data).toEqual({ title: "Competing draft" });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(liveDataOf(server)).toEqual({ title: "New" });
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("reconciles a lost staging response on retry and publishes the staged draft without staging again", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.losePutResponse = true;
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toThrow(/lost/);
+    expect(server.writes).toEqual({ put: 1, publish: 0, unpublish: 0 });
+    expect(server.draftRevisionId).toBe("undo-1");
+    expect(undoRows()).toEqual([]);
+
+    await undoPublish(database, site, "pub-1", "owner");
+
+    expect(server.writes).toEqual({ put: 1, publish: 1, unpublish: 0 });
+    expect(state.calls.filter((call) => call.method === "PUT")).toHaveLength(1);
+    expect(state.calls.filter((call) => call.path.endsWith("/publish"))).toHaveLength(1);
+    expect(state.calls.find((call) => call.path.endsWith("/publish"))?.body).toEqual({ _rev: "rev-staged-1" });
+    expect(server.liveRevisionId).toBe("undo-1");
+    expect(liveDataOf(server)).toEqual({ title: "Old" });
+    expect(server.draftRevisionId).toBeNull();
+    expect(undoRows()).toEqual([{ action: "undo", live_before: null, live_after: "undo-1", reverses: "pub-1" }]);
+  });
+
+  it("refuses a lost staging retry when a competing draft replaced the staged one", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.losePutResponse = true;
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toThrow(/lost/);
+    competingDraft(server, "Competing draft");
+    const competingId = server.draftRevisionId!;
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(server.writes).toEqual({ put: 1, publish: 0, unpublish: 0 });
+    expect(state.calls.filter((call) => call.method === "PUT")).toHaveLength(1);
+    expect(server.draftRevisionId).toBe(competingId);
+    expect(server.revisions.get(competingId)?.data).toEqual({ title: "Competing draft" });
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(undoRows()).toEqual([]);
+  });
+
+  it("reconciles a lost publish response on retry without publishing again", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.losePublishResponse = true;
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toThrow(/lost/);
+    expect(server.writes).toEqual({ put: 1, publish: 1, unpublish: 0 });
+    expect(server.liveRevisionId).toBe("undo-1");
+    expect(undoRows()).toEqual([]);
+
+    await undoPublish(database, site, "pub-1", "owner");
+
+    expect(server.writes).toEqual({ put: 1, publish: 1, unpublish: 0 });
+    expect(state.calls.filter((call) => call.path.endsWith("/publish"))).toHaveLength(1);
+    expect(server.liveRevisionId).toBe("undo-1");
+    expect(liveDataOf(server)).toEqual({ title: "Old" });
+    expect(server.draftRevisionId).toBeNull();
+    expect(undoRows()).toEqual([{ action: "undo", live_before: null, live_after: "undo-1", reverses: "pub-1" }]);
+  });
+
+  it("refuses a lost publish retry when the live content moved on", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, "live-rev-old", "live-rev-after");
+    const server = undoServer("live-rev-old", "live-rev-after", { title: "New" }, { title: "Old" });
+    server.hooks.losePublishResponse = true;
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toThrow(/lost/);
+    competingDraft(server, "Competing draft");
+    const competingId = server.draftRevisionId!;
+    server.liveRevisionId = competingId;
+    server.draftRevisionId = null;
+    server.rev = "rev-competing-live";
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(server.writes).toEqual({ put: 1, publish: 1, unpublish: 0 });
+    expect(server.liveRevisionId).toBe(competingId);
+    expect(liveDataOf(server)).toEqual({ title: "Competing draft" });
+    expect(undoRows()).toEqual([]);
   });
 
   it("sends the current _rev when undo takes a never-published entry offline", async () => {
     const { database, sqlite } = world();
     seedPublish(sqlite, null, "live-rev-after");
-    state.api = async (path, method, body) => {
-      if (method === "GET" && path === "/_emdash/api/content/pages/pg_home") {
-        return {
-          item: {
-            id: "pg_home",
-            status: "published",
-            data: { title: "New" },
-            liveData: { title: "New" },
-            liveRevisionId: "live-rev-after",
-            draftRevisionId: "draft-new",
-          },
-          _rev: "rev-now",
-        };
-      }
-      if (method === "POST" && path === "/_emdash/api/content/pages/pg_home/unpublish") {
-        expect(body).toEqual({ _rev: "rev-now" });
-        return { item: { id: "pg_home", status: "draft", liveRevisionId: null, draftRevisionId: "draft-new" }, _rev: "rev-after" };
-      }
-      throw new Error(`unexpected ${method} ${path}`);
-    };
+    const server = undoServer(null, "live-rev-after", { title: "New" });
+    serveUndo(server);
 
     await undoPublish(database, site, "pub-1", "owner");
-    expect(state.calls.find((call) => call.path.endsWith("/unpublish"))?.rawBody).toBe(JSON.stringify({ _rev: "rev-now" }));
+
+    expect(state.calls.find((call) => call.path.endsWith("/unpublish"))?.rawBody).toBe(JSON.stringify({ _rev: "rev-live-1" }));
+    expect(server.liveRevisionId).toBeNull();
+    expect(server.draftRevisionId).toBe("draft-1");
+    expect(undoRows()).toEqual([{ action: "undo", live_before: null, live_after: null, reverses: "pub-1" }]);
+  });
+
+  it("refuses to take a never-published entry offline when a competing draft is waiting", async () => {
+    const { database, sqlite } = world();
+    seedPublish(sqlite, null, "live-rev-after");
+    const server = undoServer(null, "live-rev-after", { title: "New" });
+    competingDraft(server, "Competing draft");
+    serveUndo(server);
+
+    await expect(undoPublish(database, site, "pub-1", "owner")).rejects.toBeInstanceOf(PublishConflictError);
+
+    expect(state.calls.some((call) => call.method !== "GET")).toBe(false);
+    expect(server.writes.unpublish).toBe(0);
+    expect(server.draftRevisionId).toBe("competing-1");
+    expect(server.liveRevisionId).toBe("live-rev-after");
+    expect(undoRows()).toEqual([]);
   });
 });
 
