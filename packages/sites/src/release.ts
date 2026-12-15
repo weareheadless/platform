@@ -22,6 +22,13 @@
  */
 export type AssetEntry = { hash: string; size: number; contentType: string };
 
+/**
+ * The repository revision a front build came from. A stored front is an immutable artifact, so the
+ * source it claims is part of it: the protected publish step compares these with the approved
+ * change before the artifact may reach a site. Absent on fronts stored before provenance was kept.
+ */
+export type FrontSource = { repo: string; sha: string; tree: string };
+
 export type ReleaseManifest = {
 	version: string;
 	createdAt: string;
@@ -54,6 +61,8 @@ export type FrontManifest = {
 	/** Its static files, all under /_front/. */
 	assets: Record<string, AssetEntry>;
 	designs: Record<string, DesignManifest>;
+	/** The repository revision it was built from, when the build recorded one. */
+	source?: FrontSource;
 };
 
 export type DesignManifest = {
@@ -99,7 +108,7 @@ export function r2RestStore(account: { accountId: string; apiToken: string }, bu
 	};
 }
 
-async function gunzip(bytes: Uint8Array): Promise<string> {
+export async function gunzip(bytes: Uint8Array): Promise<string> {
 	const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
 	return new Response(stream).text();
 }

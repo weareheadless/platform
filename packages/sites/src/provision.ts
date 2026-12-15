@@ -19,6 +19,8 @@ export const WORKERS_SUBDOMAIN = "weareheadless";
  * account Workers on workers.dev until migrate-to-namespace.mjs moves them.
  */
 export const SITES_NAMESPACE = "wh-sites";
+/** One call to a site's own API: long enough for a design's worth of writes, short enough to fail. */
+const SITE_API_MS = 60_000;
 /**
  * The platform address of a site in the namespace: https://<id>.<SITES_DOMAIN>, served by the
  * dispatch Worker (its SITES_DOMAIN var must match). null until the domain is chosen: then
@@ -163,6 +165,13 @@ export async function siteFront(cf: Cloudflare, siteId: string, placement?: Plac
 	return settings.bindings.find((binding) => binding.name === "FRONT_VERSION")?.text ?? null;
 }
 
+/** The engine version a site's Worker carries (its ENGINE_VERSION binding), or null before the split. */
+export async function siteEngine(cf: Cloudflare, siteId: string, placement?: Placement): Promise<string | null> {
+	const where = placement ?? (await sitePlacement(cf, siteId)) ?? "namespace";
+	const settings = await cf.call<{ bindings: { name: string; type: string; text?: string }[] }>("GET", `${scriptPath(siteNames(siteId).script, where)}/settings`);
+	return settings.bindings.find((binding) => binding.name === "ENGINE_VERSION")?.text ?? null;
+}
+
 /** Upload the release as the site's Worker. Used for creation and for every template update. */
 export async function uploadSiteScript(
 	cf: Cloudflare,
@@ -293,6 +302,18 @@ async function runSetup(siteId: string, jwk: SigningJwk, title: string, tagline:
 	throw new Error("setup did not complete in 30 steps");
 }
 
+/**
+ * A refusal from the site's own API, carrying the status so a caller can tell one kind of answer
+ * from another. A collection the site does not have answers 404; without the status a reader can
+ * only choose between "empty" and "failed" by guessing from the message.
+ */
+export class SiteApiError extends Error {
+	constructor(message: string, readonly status: number) {
+		super(message);
+		this.name = "SiteApiError";
+	}
+}
+
 export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, init: RequestInit = {}, url = siteNames(siteId).url): Promise<T> {
 	const response = await fetch(`${url}${path}`, {
 		...init,
@@ -302,9 +323,12 @@ export async function siteApi<T>(siteId: string, jwk: SigningJwk, path: string, 
 			"x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY),
 			...(init.headers ?? {}),
 		},
+		// A site that stops answering must fail this call, not hold whatever awaited it: a chat
+		// turn or a first build waits on these, and an unanswered request there has no ceiling.
+		signal: init.signal ?? AbortSignal.timeout(SITE_API_MS),
 	});
 	const text = await response.text();
-	if (!response.ok) throw new Error(`${init.method ?? "GET"} ${path} → ${response.status}: ${text.slice(0, 300)}`);
+	if (!response.ok) throw new SiteApiError(`${init.method ?? "GET"} ${path} → ${response.status}: ${text.slice(0, 300)}`, response.status);
 	const body = JSON.parse(text) as { data?: T };
 	return (body.data ?? body) as T;
 }
