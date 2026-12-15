@@ -1,18 +1,10 @@
-.mobileModes { display: none; }
 .pane { min-width: 0; min-height: 0; }
-.sitePane { display: flex; flex-direction: column; grid-column: 1; grid-row: 1 / -1; }
-.sitePane :global(.viewer) { flex: 1; height: 100%; min-height: 0; }
-.conversationPane { display: flex; grid-column: 2; grid-row: 1 / -1; }
-.mobileModes { grid-column: 1 / -1; grid-row: 1; }
-:global(.workspace):has(> .mobileModes) { grid-template-columns: minmax(0, 1fr) clamp(360px, 27vw, 460px); grid-template-rows: auto minmax(0, 1fr); }
-:global(.workspace:has(> .notice)):has(> .mobileModes) { grid-template-rows: auto auto minmax(0, 1fr); }
-:global(.workspace):has(> .mobileModes) > .mobileModes { grid-row: 1; }
-:global(.workspace:has(> .notice)):has(> .mobileModes) > .mobileModes { grid-row: 2; }
-:global(.workspace):has(> .mobileModes) > .sitePane,
-:global(.workspace):has(> .mobileModes) > .conversationPane { grid-row: 2; }
-:global(.workspace:has(> .notice)):has(> .mobileModes) > .sitePane,
-:global(.workspace:has(> .notice)):has(> .mobileModes) > .conversationPane { grid-row: 3; }
-.pane :global(.workspaceToolbarActions) { display: flex; align-items: center; gap: .45rem; }
+.sitePane { display: flex; flex-direction: column; flex: 1; }
+.sitePane :global(.viewer) { flex: 1; min-height: 0; }
+.conversationPane > :global(.dock) { flex: 1; min-height: 0; height: auto; }
+.conversationPane > :global(.assistant-close) { position: absolute; top: 6px; right: 12px; z-index: 2; }
+.conversationPane :global(.dock-head) { padding-right: 56px; }
+.pane :global(.workspaceToolbarActions) { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .pane :global(.workspaceToolbarButton) { min-height: 40px; max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .45rem .75rem; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(0,0,0,.35); color: var(--body); font: .78rem var(--mono); cursor: pointer; }
 .pane :global(.workspaceOptions) { position: relative; }
 .pane :global(.workspaceOptions) summary { display: grid; place-items: center; min-height: 40px; padding: .4rem .7rem; border: 1px solid var(--line-2); border-radius: 999px; background: #ffffff08; color: var(--body); font-size: .8rem; cursor: pointer; list-style: none; white-space: nowrap; }
@@ -148,30 +140,9 @@
 .restoreDone, .restoreFailed { padding: .8rem; border-radius: 10px; line-height: 1.45; }
 .restoreDone { color: var(--good); background: #7ee0b510; }
 .restoreFailed { color: #ffb5b5; background: #ff8f8f10; }
-.mobileModes button { font: inherit; }
+
 @keyframes openSurface { from { transform: translateY(5px); } }
 @media (max-width: 860px) {
-  .mobileModes {
-    position: sticky;
-    top: .35rem;
-    z-index: 5;
-    grid-column: 1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
-    padding: 4px;
-    border: 1px solid var(--line-2);
-    border-radius: 14px;
-    background: #111620;
-  }
-  .mobileModes button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
-  .mobileModes button[aria-pressed="true"] { background: #242c39; color: var(--ink); }
-  :global(.workspace):has(> .mobileModes) { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); height: auto; }
-  :global(.workspace:has(> .notice)):has(> .mobileModes) { grid-template-rows: auto auto minmax(0,1fr); }
-  .sitePane, .conversationPane { display: none; grid-column: 1; grid-row: auto; }
-  .sitePane[data-active], .conversationPane[data-active] { display: flex; flex-direction: column; min-height: 70dvh; }
-  .sitePane[data-active] :global(.viewer) { height: 72dvh; min-height: 28rem; }
-  .conversationPane[data-active] :global(.dock) { height: min(78dvh, 54rem); min-height: 30rem; }
   .surface.sheet { width: 100vw; border-radius: 0; border: 0; }
   .surface.confirm { width: calc(100vw - 1.5rem); max-height: calc(100dvh - 2rem); }
   .surfaceHead { padding: 1rem; }

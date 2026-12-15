@@ -258,7 +258,7 @@ export async function Workspace({
               version={version}
               working={working}
               preview={preview}
-              placeholder={placeholder}
+              placeholder={placeholder} loadingAllowed={startPhase !== "failed"}
               actions={
                 <WorkspaceToolbar
                   customerId={customerId}
@@ -469,7 +469,7 @@ export async function Workspace({
       {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
       {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
       <WorkspaceSurfaces
-        site={<SiteFrame url={site.url} version={version} working={working} preview={preview} placeholder={placeholder} actions={
+        site={<SiteFrame url={site.url} version={version} working={working} preview={preview} placeholder={placeholder} loadingAllowed={startPhase !== "failed"} actions={
           <WorkspaceToolbar
             customerId={customerId}
             siteId={site.id}

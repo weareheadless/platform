@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "./workspace-surfaces.module.css";
 
-type WorkspaceMode = "site" | "conversation";
+
 
 /** A native modal surface: showModal supplies Escape handling, focus containment and return focus. */
 export function NativeSurface({
@@ -151,16 +151,35 @@ export function WorkspaceSurfaces({
   conversation: ReactNode;
   dialogs: ReactNode;
 }) {
-  const [mode, setMode] = useState<WorkspaceMode>("site");
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  function dismiss() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+  useEffect(() => {
+    if (!open) return;
+    close.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) dismiss();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [open]);
 
   return (
     <>
-      <div className={styles.mobileModes} role="group" aria-label="Editor view">
-        <button type="button" aria-pressed={mode === "site"} onClick={() => setMode("site")}>Site</button>
-        <button type="button" aria-pressed={mode === "conversation"} onClick={() => setMode("conversation")}>Conversation</button>
+      <div className={`${styles.pane} ${styles.sitePane}`}>{site}</div>
+      <button ref={trigger} type="button" className="assistant-trigger" aria-expanded={open}
+        aria-controls="editor-chat" onClick={() => setOpen(true)} style={open ? { display: "none" } : undefined}>
+        <span className="dock-orb" aria-hidden="true" />Ask
+      </button>
+      <div id="editor-chat" role="dialog" aria-label="Website chat" inert={!open}
+        className={`assistant-dock-panel ${styles.conversationPane}`} data-open={open || undefined}>
+        <button ref={close} type="button" className="assistant-close" aria-label="Close chat" onClick={dismiss}>×</button>
+        {conversation}
       </div>
-      <div className={`${styles.pane} ${styles.sitePane}`} data-active={mode === "site" || undefined}>{site}</div>
-      <div className={`${styles.pane} ${styles.conversationPane}`} data-active={mode === "conversation" || undefined}>{conversation}</div>
       {dialogs}
     </>
   );

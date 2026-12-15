@@ -66,6 +66,7 @@ export function SiteFrame({
   actions,
   preview = null,
   placeholder = null,
+  loadingAllowed = true,
 }: {
   url: string;
   version: string;
@@ -74,8 +75,19 @@ export function SiteFrame({
   preview?: PreviewFrame | null;
   /** Drawn in the window instead of the frame while the workspace or the change is coming up. */
   placeholder?: React.ReactNode;
+  loadingAllowed?: boolean;
 }) {
   const [path, setPath] = useState("/");
+  const [expanded, setExpanded] = useState(false);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector('dialog[open], #editor-chat[data-open]')) setExpanded(false);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [expanded]);
   const [phone, setPhone] = useState(false);
   const [flash, setFlash] = useState(false);
   const origin = new URL(url).origin;
@@ -133,7 +145,7 @@ export function SiteFrame({
   const state = placeholder ? "starting" : working ? "working" : showing ? "preview" : flash ? "fresh" : "preview";
 
   return (
-    <div className="viewer" data-phone={phone ? "true" : undefined} data-preview="true" data-revision={preview?.preparedRevision ?? undefined}>
+    <div className="viewer" data-expanded={expanded || undefined} data-phone={phone ? "true" : undefined} data-preview="true" data-revision={preview?.preparedRevision ?? undefined}>
       <div className="toolbar">
         <span className="status" data-state={state} title={preview?.preparedRevision ? `Revision ${preview.preparedRevision} of your site's own source` : undefined}>
           <span className="status-dot" aria-hidden="true" />
@@ -162,6 +174,8 @@ export function SiteFrame({
             <Icon name="phone" size={16} />
           </button>
         </div>
+        <button type="button" className="workspaceToolbarButton expandPreview" aria-pressed={expanded}
+          onClick={() => setExpanded(!expanded)}>{expanded ? "Exit full screen" : "Full screen"}</button>
         {actions}
       </div>
       <div className="bezel bezel-fill" data-flash={flash ? "true" : undefined}>
@@ -171,11 +185,16 @@ export function SiteFrame({
               live site is its own origin and needs none of that. */}
           {placeholder ?? (
             <iframe
+              key={held.identity}
+              onLoad={() => setLoaded(held.identity)}
               src={held.src}
               title={showing ? "Preview of the proposed change" : "Preview of your site"}
               sandbox={showing && !preview?.native ? "allow-scripts" : undefined}
             />
           )}
+          {(placeholder || loaded !== held.identity) && loadingAllowed ? (
+            <div className="previewProgress" role="progressbar" aria-label="Loading preview" />
+          ) : null}
           {working && !placeholder ? <div className="scan" aria-hidden="true" /> : null}
         </div>
       </div>

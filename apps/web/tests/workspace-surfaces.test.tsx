@@ -31,11 +31,13 @@ describe("website editor surfaces", () => {
     expect(html).not.toContain("disabled");
   });
 
-  it("exposes explicit mobile Site and Conversation modes", () => {
+  it("keeps the site and chat mounted with a collapsed Ask launcher", () => {
     const html = renderToStaticMarkup(<WorkspaceSurfaces site={<div>Live site</div>} conversation={<div>Chat</div>} dialogs={null} />);
-    expect(html).toContain('aria-label="Editor view"');
-    expect(html).toContain('aria-pressed="true">Site</button>');
-    expect(html).toContain('aria-pressed="false">Conversation</button>');
+    expect(html).toContain('aria-controls="editor-chat"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('id="editor-chat"');
+    expect(html).toContain('Live site');
+    expect(html).toContain('Chat');
   });
 
   it("uses a named trigger for a sheet", () => {

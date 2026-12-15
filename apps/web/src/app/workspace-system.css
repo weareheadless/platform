@@ -600,3 +600,30 @@
   .updates-filter a { padding: 0 9px; font-size: .7rem; }
   .updates-filter a span { font-size: .6rem; }
 }
+
+/* Keep the frame mounted when chat or full screen opens. */
+.owner-workspace .page:has(> .workspace) { height: 100%; }
+.owner-workspace .workspace { display: flex; flex-direction: column; height: 100%; }
+.workspace .viewer > .toolbar { padding-block: 5px; }
+.workspace .toolbar > .address { flex: 1 1 10rem; min-width: 0; }
+.workspace:has(.viewer[data-expanded]) { position: fixed; inset: 0; z-index: 100; background: var(--bg); }
+.workspace .viewer[data-expanded] .toolbar { position: absolute; top: 12px; left: 12px; z-index: 5; padding: 0; min-height: 0; border: none; }
+.workspace .viewer[data-expanded] .toolbar > :not(.expandPreview) { display: none; }
+.workspace .viewer[data-expanded] button.expandPreview { background: #0b0d12eb; color: var(--ink); }
+.workspace:has(.viewer[data-expanded]) > .assistant-trigger { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+.previewProgress { position: absolute; inset: 0 0 auto; height: 4px; background: #9386f438; overflow: hidden; pointer-events: none; }
+.previewProgress::after { content: ""; display: block; width: 45%; height: 100%; background: linear-gradient(90deg, transparent, #9386f4, #22e6f0, transparent); animation: previewRay 1.45s ease-in-out infinite alternate; }
+@keyframes previewRay { from { transform: translateX(-35%); } to { transform: translateX(157%); } }
+@media (max-width: 860px) {
+  .owner-workspace .page:has(> .workspace) { height: calc(100dvh - 5rem - env(safe-area-inset-bottom)); }
+  .workspace .viewer > .toolbar { gap: 4px; }
+  .workspace .toolbar > .address { display: none; }
+  .workspace .toolbar > .status { font-size: .68rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .previewProgress::after { animation: none; width: 100%; }
+}
+.owner-workspace:has(.viewer[data-expanded]) .rail { display: none; }
+@media (min-width: 861px) {
+  .workspace:not(:has(.viewer[data-expanded])) .assistant-dock-panel { top: 5rem; }
+}

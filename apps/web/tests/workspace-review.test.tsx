@@ -148,10 +148,13 @@ function previewUrls(markup: string): { frame: string; open: string } {
 }
 
 beforeEach(() => {
+  // Keep the December 1 proposals inside the two-week review window.
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-14T12:00:00Z"));
   process.env.SESSION_SECRET = "test-secret";
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
