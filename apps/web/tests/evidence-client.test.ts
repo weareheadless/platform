@@ -346,3 +346,34 @@ describe("research runs named in the manifest request", () => {
     expect(stub.requests.some((request) => request.method === "POST")).toBe(false);
   });
 });
+
+describe("research result detail read", () => {
+  it("sends the tenant on the read and returns the finished document", async () => {
+    const result = { schemaVersion: "research-run/1", kind: "research_result", runId: "run_1" };
+    const stub = await stubFor((request) => {
+      expect(request.method).toBe("GET");
+      expect(request.pathname).toBe("/v1/research-runs/run_1");
+      expect(request.query.get("tenantId")).toBe("cust_fixture");
+      return { status: 200, json: result };
+    });
+    const read = await clientFor(stub).readResearchResult("run_1", "cust_fixture");
+    expect(read).toEqual({ state: "ok", document: result });
+    expect(stub.requests.some((request) => request.method === "POST")).toBe(false);
+  });
+
+  it("fails on a 202 status object and on a provider 404", async () => {
+    const pending = await stubFor(() => ({
+      status: 202,
+      json: { runId: "run_1", status: "running", error: null },
+    }));
+    expect(await clientFor(pending).readResearchResult("run_1", "cust_fixture")).toMatchObject({
+      state: "failed",
+      code: "research_not_finished",
+    });
+    const missing = await stubFor(() => ({ status: 404, json: { error: "not found" } }));
+    expect(await clientFor(missing).readResearchResult("run_1", "other_tenant")).toMatchObject({
+      state: "failed",
+      code: "research_not_found",
+    });
+  });
+});

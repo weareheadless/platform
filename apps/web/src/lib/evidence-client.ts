@@ -69,6 +69,11 @@ export type ResearchReadResult =
   | { state: "ok"; runId: string; status: string; finishedAt: string | null; error: ResearchRunError | null }
   | { state: "failed"; code: string; detail: string };
 
+/** The raw `research-run/1` result document, read only once the provider says the run is finished. */
+export type ResearchResultRead =
+  | { state: "ok"; document: unknown }
+  | { state: "failed"; code: string; detail: string };
+
 type Options = {
   settings: () => Promise<ProviderSettings | null>;
   ownerContext?: (customerId: string) => Promise<OwnerContextRead>;
@@ -262,6 +267,70 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     const bodyRunId = typeof record?.runId === "string" && record.runId ? record.runId : runId;
     const finishedAt = typeof record?.finishedAt === "string" ? record.finishedAt : null;
     return { state: "ok", runId: bodyRunId, status: runStatus, finishedAt, error };
+  }
+
+  /**
+   * Read one finished research run's original `research-run/1` document.
+   *
+   * The provider requires the tenant on the read and answers 404 for another tenant's run;
+   * `tenantId` is therefore always sent. A `202` is an unfinished status object, not a result
+   * document, so it is a failure here: the caller must only project a finished run it can check.
+   * This is a read only: it never starts or replays a run.
+   */
+  async readResearchResult(runId: string, tenantId: string): Promise<ResearchResultRead> {
+    const settings = await this.options.settings();
+    if (!settings) {
+      return {
+        state: "failed",
+        code: "evidence_provider_not_configured",
+        detail: "The evidence provider URL or token is not configured.",
+      };
+    }
+    const query = new URLSearchParams({ tenantId });
+    const attempt = await this.call(
+      settings,
+      `/v1/research-runs/${encodeURIComponent(runId)}?${query.toString()}`,
+      { method: "GET" },
+    );
+    if (attempt.state !== "response") return this.researchTransportFailure(attempt);
+    const { status, body } = attempt;
+    if (status === 401 || status === 403) {
+      return {
+        state: "failed",
+        code: "provider_auth",
+        detail: providerError(body).message || "The evidence provider refused the platform credential.",
+      };
+    }
+    if (status === 404) {
+      return {
+        state: "failed",
+        code: "research_not_found",
+        detail: `The evidence provider has no research run ${runId} for this tenant.`,
+      };
+    }
+    if (status === 202) {
+      return {
+        state: "failed",
+        code: "research_not_finished",
+        detail: `The evidence provider still reports research run ${runId} as unfinished.`,
+      };
+    }
+    if (status !== 200) {
+      const error = providerError(body);
+      return {
+        state: "failed",
+        code: "evidence_provider_failed",
+        detail: error.message || `The evidence provider returned ${status} reading research.`,
+      };
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return {
+        state: "failed",
+        code: "evidence_bad_response",
+        detail: "The finished research answer was not a research-run/1 document.",
+      };
+    }
+    return { state: "ok", document: body };
   }
 
   async compose(input: Parameters<EvidenceProviderClient["compose"]>[0]): Promise<ManifestResult> {

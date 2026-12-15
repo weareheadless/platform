@@ -1,0 +1,368 @@
+/**
+ * Agency monitoring: one row per active customer, read only from D1.
+ *
+ * This is an operator projection, not a workflow. It makes no external calls: the collector's
+ * freshness is `runs.observed_at`, and analytics freshness is the last cached CrawlSEO read in
+ * `integration_cache`. Missing records stay missing rather than turning into zeroes or guesses.
+ */
+import { all } from "./db";
+import type { D1Database } from "./d1";
+
+export type MonitoringMarketResearch = {
+  weekKey: string;
+  evidenceRunId: string | null;
+  status: string;
+  reason: string | null;
+  requestedAt: string;
+  checkedAt: string;
+  finishedAt: string | null;
+  /** The newest recorded timestamp for the row: finished, else last checked, else requested. */
+  time: string;
+};
+
+export type MonitoringJobRun = {
+  jobId: string;
+  runId: string;
+  kind: string;
+  subject: string | null;
+  instruction: string;
+  outcome: string;
+  reasonCode: string | null;
+  reasonDetail: string | null;
+  at: string;
+};
+
+export type MonitoringNextRun = {
+  jobId: string;
+  subject: string | null;
+  instruction: string;
+  nextDueAt: string;
+};
+
+export type MonitoringFailure = {
+  runId: string;
+  lane: string;
+  stage: string;
+  status: string;
+  summary: string | null;
+  errorCode: string | null;
+  at: string;
+};
+
+export type MonitoringFreshness = {
+  collectorAt: string | null;
+  analytics:
+    | { state: "not-connected" }
+    | { state: "not-cached" }
+    | {
+        state: "cached";
+        fetchedAt: string;
+        ga4ObservedAt: string | null;
+        gscObservedAt: string | null;
+      };
+};
+
+export type MonitoringRow = {
+  customerId: string;
+  customerName: string;
+  customerDomain: string | null;
+  marketResearch: MonitoringMarketResearch | null;
+  jobRun: MonitoringJobRun | null;
+  nextRun: MonitoringNextRun | null;
+  failures14d: number;
+  latestFailure: MonitoringFailure | null;
+  freshness: MonitoringFreshness;
+};
+
+export type AgencyMonitoring = {
+  collectorLastAt: string | null;
+  analyticsLastAt: string | null;
+  rows: MonitoringRow[];
+};
+
+const ANALYTICS_CACHE_PREFIX = "crawlseo:/api/internal/platform/projects/";
+const FOURTEEN_DAYS_MS = 14 * 86_400_000;
+
+function isoSeconds(ms: number): string {
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+function timestampText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
+export async function readAgencyMonitoring(
+  database: D1Database,
+  nowMs: number = Date.now(),
+): Promise<AgencyMonitoring> {
+  const cutoff = isoSeconds(nowMs - FOURTEEN_DAYS_MS);
+
+  const [
+    customers,
+    marketRows,
+    jobRunRows,
+    nextRunRows,
+    failureRows,
+    cacheRows,
+    bindingRows,
+    lastCollected,
+  ] = await Promise.all([
+    all<{
+      id: string;
+      name: string;
+      domain: string | null;
+      collectedAt: string | null;
+      failures14d: number;
+    }>(
+      database
+        .prepare(
+          `SELECT c.id, c.name, c.domain,
+                  (SELECT MAX(r.observed_at) FROM runs r WHERE r.customer_id = c.id) AS collectedAt,
+                  (SELECT COUNT(*) FROM runs r
+                    WHERE r.customer_id = c.id
+                      AND r.status IN ('failed','stalled','unknown')
+                      AND COALESCE(r.started_at, r.observed_at) >= ?1) AS failures14d
+             FROM customers c
+            WHERE c.status != 'retired'
+            ORDER BY c.name, c.id`,
+        )
+        .bind(cutoff),
+    ),
+    all<{
+      customerId: string;
+      weekKey: string;
+      evidenceRunId: string | null;
+      status: string;
+      reason: string | null;
+      requestedAt: string;
+      checkedAt: string;
+      finishedAt: string | null;
+    }>(
+      database.prepare(
+        `SELECT c.id AS customerId, m.week_key AS weekKey, m.evidence_run_id AS evidenceRunId,
+                m.status, m.reason, m.requested_at AS requestedAt, m.checked_at AS checkedAt,
+                m.finished_at AS finishedAt
+           FROM customers c
+           JOIN market_research m
+             ON m.customer_id = c.id
+            AND m.week_key = (SELECT MAX(m2.week_key) FROM market_research m2 WHERE m2.customer_id = c.id)
+          WHERE c.status != 'retired'`,
+      ),
+    ),
+    all<{
+      customerId: string;
+      jobId: string;
+      runId: string;
+      kind: string;
+      subject: string | null;
+      instruction: string;
+      outcome: string;
+      reasonCode: string | null;
+      reasonDetail: string | null;
+      at: string;
+    }>(
+      database.prepare(
+        `SELECT c.id AS customerId, j.id AS jobId, r.id AS runId, j.content_kind AS kind,
+                j.subject, j.instruction, r.outcome, r.reason_code AS reasonCode,
+                r.reason_detail AS reasonDetail, r.created_at AS at
+           FROM customers c
+           JOIN content_job_runs r
+             ON r.id = (SELECT r2.id
+                          FROM content_job_runs r2
+                          JOIN content_jobs j2 ON j2.id = r2.job_id
+                         WHERE j2.customer_id = c.id
+                         ORDER BY r2.created_at DESC, r2.id DESC
+                         LIMIT 1)
+           JOIN content_jobs j ON j.id = r.job_id
+          WHERE c.status != 'retired'`,
+      ),
+    ),
+    all<{
+      customerId: string;
+      jobId: string;
+      subject: string | null;
+      instruction: string;
+      nextDueAt: string;
+    }>(
+      database.prepare(
+        `SELECT c.id AS customerId, j.id AS jobId, j.subject, j.instruction, j.next_due_at AS nextDueAt
+           FROM customers c
+           JOIN content_jobs j
+             ON j.id = (SELECT j2.id
+                          FROM content_jobs j2
+                         WHERE j2.customer_id = c.id
+                           AND j2.state = 'active'
+                           AND j2.next_due_at IS NOT NULL
+                         ORDER BY j2.next_due_at ASC, j2.id ASC
+                         LIMIT 1)
+          WHERE c.status != 'retired'`,
+      ),
+    ),
+    all<{
+      customerId: string;
+      runId: string;
+      lane: string;
+      stage: string;
+      status: string;
+      summary: string | null;
+      errorCode: string | null;
+      at: string;
+    }>(
+      database.prepare(
+        `SELECT c.id AS customerId, r.id AS runId, r.lane_id AS lane, r.stage, r.status,
+                r.summary, r.error_code AS errorCode,
+                COALESCE(r.started_at, r.observed_at) AS at
+           FROM customers c
+           JOIN runs r
+             ON r.id = (SELECT r2.id
+                          FROM runs r2
+                         WHERE r2.customer_id = c.id
+                           AND r2.status IN ('failed','stalled','unknown')
+                         ORDER BY COALESCE(r2.started_at, r2.observed_at) DESC, r2.id DESC
+                         LIMIT 1)
+          WHERE c.status != 'retired'`,
+      ),
+    ),
+    all<{
+      projectKey: string;
+      fetchedAt: string;
+      ga4ObservedAt: unknown;
+      gscObservedAt: unknown;
+    }>(
+      database
+        .prepare(
+          `WITH analytics AS (
+             SELECT key, fetched_at AS fetchedAt,
+                    substr(key, length(?1) + 1,
+                           instr(substr(key, length(?1) + 1), '/analytics') - 1) AS projectKey
+               FROM integration_cache
+              WHERE key LIKE ?2
+           ),
+           latest AS (
+             SELECT key, projectKey, fetchedAt,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY projectKey
+                      ORDER BY fetchedAt DESC, key DESC
+                    ) AS rn
+               FROM analytics
+           )
+           SELECT l.projectKey, l.fetchedAt,
+                  CASE WHEN json_valid(ic.body)
+                       THEN json_extract(ic.body, '$.ga4.observedAt') END AS ga4ObservedAt,
+                  CASE WHEN json_valid(ic.body)
+                       THEN json_extract(ic.body, '$.gsc.observedAt') END AS gscObservedAt
+             FROM latest l
+             JOIN integration_cache ic ON ic.key = l.key
+            WHERE l.rn = 1`,
+        )
+        .bind(ANALYTICS_CACHE_PREFIX, `${ANALYTICS_CACHE_PREFIX}%/analytics?%`),
+    ),
+    all<{ customerId: string; projectId: string }>(
+      database.prepare(
+        `SELECT customer_id AS customerId, value AS projectId
+           FROM bindings
+          WHERE system = 'crawlseo_project'
+          ORDER BY customer_id, value`,
+      ),
+    ),
+    database.prepare("SELECT MAX(observed_at) AS at FROM runs").first<{ at: string | null }>(),
+  ]);
+
+  const marketByCustomer = new Map<string, MonitoringMarketResearch>();
+  for (const row of marketRows) {
+    marketByCustomer.set(row.customerId, {
+      weekKey: row.weekKey,
+      evidenceRunId: row.evidenceRunId,
+      status: row.status,
+      reason: row.reason,
+      requestedAt: row.requestedAt,
+      checkedAt: row.checkedAt,
+      finishedAt: row.finishedAt,
+      time: row.finishedAt ?? row.checkedAt ?? row.requestedAt,
+    });
+  }
+
+  const jobRunByCustomer = new Map<string, MonitoringJobRun>();
+  for (const row of jobRunRows) {
+    const { customerId, ...run } = row;
+    jobRunByCustomer.set(customerId, run);
+  }
+
+  const nextRunByCustomer = new Map<string, MonitoringNextRun>();
+  for (const row of nextRunRows) {
+    const { customerId, ...next } = row;
+    nextRunByCustomer.set(customerId, next);
+  }
+
+  const failureByCustomer = new Map<string, MonitoringFailure>();
+  for (const row of failureRows) {
+    const { customerId, ...failure } = row;
+    failureByCustomer.set(customerId, failure);
+  }
+
+  const projectsByCustomer = new Map<string, string[]>();
+  for (const row of bindingRows) {
+    const projects = projectsByCustomer.get(row.customerId) ?? [];
+    projects.push(row.projectId);
+    projectsByCustomer.set(row.customerId, projects);
+  }
+
+  const analyticsByProject = new Map<
+    string,
+    { fetchedAt: string; ga4ObservedAt: string | null; gscObservedAt: string | null }
+  >();
+  let analyticsLastAt: string | null = null;
+  for (const row of cacheRows) {
+    if (!row.projectKey) continue;
+    let projectId: string;
+    try {
+      projectId = decodeURIComponent(row.projectKey);
+    } catch {
+      continue;
+    }
+    if (!analyticsLastAt || row.fetchedAt > analyticsLastAt) analyticsLastAt = row.fetchedAt;
+    analyticsByProject.set(projectId, {
+      fetchedAt: row.fetchedAt,
+      ga4ObservedAt: timestampText(row.ga4ObservedAt),
+      gscObservedAt: timestampText(row.gscObservedAt),
+    });
+  }
+
+  const rows: MonitoringRow[] = customers.map((customer) => {
+    const projectId = projectsByCustomer.get(customer.id)?.[0];
+    let analytics: MonitoringFreshness["analytics"];
+    if (!projectId) {
+      analytics = { state: "not-connected" };
+    } else {
+      const cached = analyticsByProject.get(projectId);
+      analytics = cached
+        ? {
+            state: "cached",
+            fetchedAt: cached.fetchedAt,
+            ga4ObservedAt: cached.ga4ObservedAt,
+            gscObservedAt: cached.gscObservedAt,
+          }
+        : { state: "not-cached" };
+    }
+    return {
+      customerId: customer.id,
+      customerName: customer.name,
+      customerDomain: customer.domain,
+      marketResearch: marketByCustomer.get(customer.id) ?? null,
+      jobRun: jobRunByCustomer.get(customer.id) ?? null,
+      nextRun: nextRunByCustomer.get(customer.id) ?? null,
+      failures14d: customer.failures14d,
+      latestFailure: failureByCustomer.get(customer.id) ?? null,
+      freshness: {
+        collectorAt: customer.collectedAt,
+        analytics,
+      },
+    };
+  });
+
+  return {
+    collectorLastAt: lastCollected?.at ?? null,
+    analyticsLastAt,
+    rows,
+  };
+}

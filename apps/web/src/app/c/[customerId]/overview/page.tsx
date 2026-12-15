@@ -36,7 +36,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ custo
   }
   const base = `/c/${customerId}`;
   return <div className="ops-workspace">
-    <header className="ops-head"><div><p className="ops-kicker">CHANNELS / LAST 30 DAYS</p><h1>{all ? "Every customer" : "Overview"}</h1></div><Link className="ops-quiet-link" href={`${base}/runs`}>Open activity ledger →</Link></header>
+    <header className="ops-head"><div><p className="ops-kicker">CHANNELS / LAST 30 DAYS</p><h1>{all ? "Every customer" : "Overview"}</h1></div><div className="ops-row-actions">{all ? <Link className="ops-quiet-link" href="/c/all/monitoring">Agency monitoring →</Link> : null}<Link className="ops-quiet-link" href={`${base}/runs`}>Open activity ledger →</Link></div></header>
     <section className="ops-section">
       <div className="ops-section-title"><h2>Channel status</h2><span>Observed run history and configured schedule</span></div>
       <div className="ops-table-wrap"><table className="ops-table"><thead><tr>{all ? <th>Latest customer id</th> : null}<th>Channel</th><th>Latest run</th><th>Runs · 30 days</th><th>Schedule</th></tr></thead><tbody>
