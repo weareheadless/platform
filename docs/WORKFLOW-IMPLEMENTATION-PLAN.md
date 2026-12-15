@@ -47,6 +47,8 @@ Use `apps/web/src/lib/content-job-schedule.ts`, `content-jobs.ts`, `worker.mjs` 
 
 **50-customer result:** With grouped IDs, recomputing rank reached 20 customers in three pages; rotating after the last customer reached all 50 by minute 1. Both admitted 500 by minute 12 without continuations. The rotating query still sorts 300 candidates on the first page; actual scans unknown. Adopt rotation for the next proof only. Carry `(due_at,last_customer,sequence)` across ticks and advance only on committed admission. A page must also fill across sparse due instants, not spend a page per timestamp. Test restart, contention and rollback separately from selection.
 
+**Atomic admission proof:** `tests/content-job-atomic-admission.test.ts` exercises a single one-off draft in local Miniflare D1. Run, pending dispatch, due clearance and cursor commit together; a stale snapshot changes zero rows. An instance ID collision must raise a constraint error, not be ignored: D1 rolled back the run and allowed retry after fixture repair. SQLite separately covers injected failures after each write. This is test-local SQL, not a production migration. Gate 1 remains open: combine rotation, sparse due times, recurrence and real executor fencing in a bounded page; measure local Worker load alongside site builds. Do not extrapolate local timings to hosted D1.
+
 ## 2 · Persistence and transport
 
 Use the next free migration numbers (0046 onward at baseline). Add **only** the fields needed by the slice. Additive schema, no conversion of historical executions. Validate `tests/fixtures/fake-d1.ts` and local Wrangler D1 from both fresh and previously migrated DBs.

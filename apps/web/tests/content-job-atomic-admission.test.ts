@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
+import { createRequire } from "node:module";
 
 import { isoInstant } from "@/lib/content-job-schedule";
 import type { D1Database, D1PreparedStatement, D1Result, D1Value } from "@/lib/d1";
@@ -113,6 +114,128 @@ class TransactionalSqliteD1 implements D1Database {
   }
 }
 
+type MiniflareD1Meta = {
+  served_by?: string;
+  duration?: number;
+  changes?: number;
+  last_row_id?: number;
+  changed_db?: boolean;
+  size_after?: number;
+  rows_read?: number;
+  rows_written?: number;
+};
+
+type MiniflareD1Result<T = Record<string, unknown>> = {
+  results: T[];
+  success: boolean;
+  meta: MiniflareD1Meta;
+};
+
+type MiniflareD1Statement = {
+  bind(...values: D1Value[]): MiniflareD1Statement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<MiniflareD1Result<T>>;
+  run(): Promise<MiniflareD1Result>;
+};
+
+type MiniflareD1Session = {
+  prepare(query: string): MiniflareD1Statement;
+  batch<T = Record<string, unknown>>(statements: MiniflareD1Statement[]): Promise<MiniflareD1Result<T>[]>;
+};
+
+type MiniflareRuntime = {
+  getD1Database(bindingName: string): Promise<MiniflareD1Session>;
+  dispose(): Promise<void>;
+};
+
+type MiniflareModule = {
+  Miniflare: new (options: unknown) => MiniflareRuntime;
+  convertV4MiniflareOptions: (options: Record<string, unknown>) => unknown;
+};
+
+type BatchMetric = {
+  batch: number;
+  statement: number;
+  servedBy?: string;
+  duration?: number;
+  changes?: number;
+  rowsRead?: number;
+  rowsWritten?: number;
+  changedDb?: boolean;
+  sizeAfter?: number;
+};
+
+class MiniflareStatement implements D1PreparedStatement {
+  constructor(readonly raw: MiniflareD1Statement) {}
+
+  bind(...values: D1Value[]): D1PreparedStatement {
+    return new MiniflareStatement(this.raw.bind(...values));
+  }
+
+  first<T = Record<string, unknown>>(): Promise<T | null> {
+    return this.raw.first<T>();
+  }
+
+  async all<T = Record<string, unknown>>(): Promise<D1Result<T>> {
+    const result = await this.raw.all<T>();
+    return {
+      results: result.results,
+      success: result.success,
+      meta: { changes: result.meta.changes, last_row_id: result.meta.last_row_id },
+    };
+  }
+
+  async run(): Promise<D1Result> {
+    const result = await this.raw.run();
+    return {
+      results: [],
+      success: result.success,
+      meta: { changes: result.meta.changes, last_row_id: result.meta.last_row_id },
+    };
+  }
+}
+
+/** Local workerd D1 over Miniflare; records the per-statement batch meta Miniflare exposes. */
+class MiniflareBackedD1 implements D1Database {
+  readonly batchMetrics: BatchMetric[] = [];
+  private batchCount = 0;
+
+  constructor(private readonly db: MiniflareD1Session) {}
+
+  prepare(query: string): D1PreparedStatement {
+    return new MiniflareStatement(this.db.prepare(query));
+  }
+
+  async batch<T = Record<string, unknown>>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
+    const rawStatements = statements.map((statement) => {
+      if (!(statement instanceof MiniflareStatement)) {
+        throw new Error("batch only accepts statements prepared by this database");
+      }
+      return statement.raw;
+    });
+    const results = await this.db.batch<T>(rawStatements);
+    const batch = ++this.batchCount;
+    results.forEach((result, index) => {
+      this.batchMetrics.push({
+        batch,
+        statement: index + 1,
+        servedBy: result.meta.served_by,
+        duration: result.meta.duration,
+        changes: result.meta.changes,
+        rowsRead: result.meta.rows_read,
+        rowsWritten: result.meta.rows_written,
+        changedDb: result.meta.changed_db,
+        sizeAfter: result.meta.size_after,
+      });
+    });
+    return results.map((result) => ({
+      results: result.results,
+      success: result.success,
+      meta: { changes: result.meta.changes, last_row_id: result.meta.last_row_id },
+    }));
+  }
+}
+
 type Candidate = {
   jobId: string;
   customerId: string;
@@ -203,6 +326,62 @@ function snapshot(sqlite: Sqlite): string {
 
 function countRows(sqlite: Sqlite, table: "content_job_runs" | "content_dispatch"): number {
   return (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+}
+
+const D1_TABLES = [
+  "customers",
+  "content_jobs",
+  "content_job_runs",
+  "content_sweep_cursor",
+  "content_dispatch",
+] as const;
+
+function fixtureD1Schema(sqlite: Sqlite): string[] {
+  const placeholders = D1_TABLES.map(() => "?").join(", ");
+  const rows = sqlite
+    .prepare(
+      `SELECT sql FROM sqlite_master
+        WHERE sql IS NOT NULL
+          AND ((type = 'table' AND name IN (${placeholders}))
+            OR (type = 'index' AND tbl_name IN (${placeholders})))
+        ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, rowid`,
+    )
+    .all(...D1_TABLES, ...D1_TABLES) as { sql: string }[];
+  return rows.map((row) => row.sql);
+}
+
+async function copyFixtureRows(sqlite: Sqlite, db: D1Database, tables: readonly string[]): Promise<void> {
+  for (const table of tables) {
+    const rows = sqlite.prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all() as Record<string, D1Value>[];
+    for (const row of rows) {
+      const columns = Object.keys(row);
+      const sql = `INSERT INTO "${table}" (${columns.map((column) => `"${column}"`).join(", ")})
+        VALUES (${columns.map(() => "?").join(", ")})`;
+      await db
+        .prepare(sql)
+        .bind(...columns.map((column) => row[column] ?? null))
+        .run();
+    }
+  }
+}
+
+async function clearD1(db: D1Database): Promise<void> {
+  for (const table of [...D1_TABLES].reverse()) {
+    await db.prepare(`DELETE FROM "${table}"`).run();
+  }
+}
+
+async function snapshotD1(db: D1Database): Promise<string> {
+  const out: Record<string, unknown[]> = {};
+  for (const table of D1_TABLES) {
+    out[table] = (await db.prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all()).results;
+  }
+  return JSON.stringify(out);
+}
+
+async function countD1(db: D1Database, table: (typeof D1_TABLES)[number]): Promise<number> {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
+  return row?.n ?? 0;
 }
 
 function jobRow(sqlite: Sqlite): { state: string; revision: number; nextDueAt: string | null; delivery: string } {
@@ -625,5 +804,116 @@ describe("content-job atomic admission (test-local SQL)", () => {
     expect(countRows(sqlite, "content_dispatch")).toBe(1);
     expect(sqlite.prepare("SELECT state FROM content_dispatch").get()).toEqual({ state: "pending" });
     expect(cursorRow(sqlite).sequence).toBe(1);
+  });
+
+  it("runs the admission batch on local Miniflare D1 through replay, collision rollback and retry", async () => {
+    const { Miniflare, convertV4MiniflareOptions } = createRequire(import.meta.url)("miniflare") as MiniflareModule;
+    const mf = new Miniflare(
+      convertV4MiniflareOptions({
+        modules: true,
+        script: "export default { async fetch() { return new Response('ok'); } };",
+        compatibilityDate: "2026-09-08",
+        d1Databases: { DB: "content-job-atomic-admission-test" },
+        telemetry: { enabled: false },
+      }),
+    );
+
+    try {
+      const d1 = new MiniflareBackedD1(await mf.getD1Database("DB"));
+      for (const sql of fixtureD1Schema(setup().sqlite)) await d1.prepare(sql).run();
+
+      // Four-write batch commits on real local D1; replaying its snapshot is a zero-write no-op.
+      await copyFixtureRows(setup().sqlite, d1, D1_TABLES);
+      const candidate = await readCandidate(d1);
+      expect(candidate).not.toBeNull();
+      const first = await admit(d1, { candidate: candidate!, runId: "run-a" });
+      expect(first).toEqual({ changes: [1, 1, 1, 1], admitted: true, existingRunId: null });
+      const committed = await snapshotD1(d1);
+      expect(await countD1(d1, "content_job_runs")).toBe(1);
+      expect(await countD1(d1, "content_dispatch")).toBe(1);
+      expect(
+        await d1
+          .prepare(
+            `SELECT run_id AS runId, instance_id AS instanceId, state, attempt, next_attempt_at AS nextAttemptAt
+               FROM content_dispatch`,
+          )
+          .all(),
+      ).toEqual({
+        results: [
+          {
+            runId: "run-a",
+            instanceId: "article-v1-run-a",
+            state: "pending",
+            attempt: 1,
+            nextAttemptAt: NOW,
+          },
+        ],
+        success: true,
+        meta: expect.any(Object),
+      });
+      expect(await d1.prepare("SELECT next_due_at AS nextDueAt FROM content_jobs WHERE id = 'job-a'").first()).toEqual({
+        nextDueAt: null,
+      });
+      expect(
+        await d1
+          .prepare("SELECT due_at AS dueAt, last_customer_id AS lastCustomerId, sequence FROM content_sweep_cursor WHERE name = ?")
+          .bind(CURSOR_NAME)
+          .first(),
+      ).toEqual({ dueAt: DUE_AT, lastCustomerId: "tenant-a", sequence: 1 });
+
+      const replay = await admit(d1, { candidate: candidate!, runId: "run-b" });
+      expect(replay).toEqual({ changes: [0, 0, 0, 0], admitted: false, existingRunId: "run-a" });
+      expect(await snapshotD1(d1)).toBe(committed);
+      expect(await countD1(d1, "content_job_runs")).toBe(1);
+      expect(await countD1(d1, "content_dispatch")).toBe(1);
+
+      // A real D1 UNIQUE constraint failure rolls back the first write, then the retry admits cleanly.
+      await clearD1(d1);
+      const collisionFixture = setup().sqlite;
+      seedHeldRun(collisionFixture, { reasonCode: "editorial_timeout" });
+      collisionFixture
+        .prepare(
+          `INSERT INTO content_dispatch (run_id, instance_id, state, updated_at)
+           VALUES ('held-run', 'article-v1-run-new', 'held', ?)`,
+        )
+        .run(NOW);
+      await copyFixtureRows(collisionFixture, d1, D1_TABLES);
+      const retryCandidate = await readCandidate(d1);
+      expect(retryCandidate).not.toBeNull();
+      const beforeCollision = await snapshotD1(d1);
+
+      await expect(admit(d1, { candidate: retryCandidate!, runId: "run-new" })).rejects.toThrow(
+        /UNIQUE constraint failed: content_dispatch\.instance_id/,
+      );
+      expect(await snapshotD1(d1)).toBe(beforeCollision);
+      expect(await countD1(d1, "content_job_runs")).toBe(1);
+      expect(await countD1(d1, "content_dispatch")).toBe(1);
+      expect(await d1.prepare("SELECT id FROM content_job_runs WHERE id = 'run-new'").first()).toBeNull();
+
+      await d1.prepare("DELETE FROM content_dispatch WHERE run_id = 'held-run'").run();
+      const retry = await admit(d1, { candidate: retryCandidate!, runId: "run-new" });
+      expect(retry).toEqual({ changes: [1, 1, 1, 1], admitted: true, existingRunId: null });
+      expect(await countD1(d1, "content_job_runs")).toBe(2);
+      expect(await countD1(d1, "content_dispatch")).toBe(1);
+      expect(await d1.prepare("SELECT run_id AS runId, state FROM content_dispatch").all()).toEqual({
+        results: [{ runId: "run-new", state: "pending" }],
+        success: true,
+        meta: expect.any(Object),
+      });
+      expect(await d1.prepare("SELECT next_due_at AS nextDueAt FROM content_jobs WHERE id = 'job-a'").first()).toEqual({
+        nextDueAt: null,
+      });
+      expect(
+        await d1
+          .prepare("SELECT due_at AS dueAt, last_customer_id AS lastCustomerId, sequence FROM content_sweep_cursor WHERE name = ?")
+          .bind(CURSOR_NAME)
+          .first(),
+      ).toEqual({ dueAt: DUE_AT, lastCustomerId: "tenant-a", sequence: 1 });
+      expect(await readCandidate(d1)).toBeNull();
+
+      console.log("content-job-atomic-admission miniflare-d1:", JSON.stringify(d1.batchMetrics));
+    } finally {
+      await mf.dispose();
+    }
   });
 });
