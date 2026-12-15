@@ -30,6 +30,8 @@ Reproduce `apps/web/tests/content-job-real-clients.test.ts` lost submit against 
 
 ## 1 · Disposable admission proof
 
+**0A measured baseline:** 500 simultaneous one-off slots, first tick exactly on time: 320 claimed by minute 15 inclusive, 180 missed, backlog cleared at minute 24. Local claim path only: 2,025 statements (81 per page), no dispatch or generation. For the first simulation budget three 20-slot pages per minute, each a separate invocation, deadline before next tick. At baseline density that is 243 claim statements per full minute plus coordination; measure actual transactional costs separately. Target all 500 admitted by minute 8 under ideal conditions, within grace with delays. Do not run recovery on every continuation.
+
 Use `apps/web/src/lib/content-job-schedule.ts`, `content-jobs.ts`, `worker.mjs` and migration 0030 as baseline. Keep existing `scheduled()` unbound. Inject clock, store and send function. Test on a disposable SQLite/D1 fixture, never remote production. No native Workflow schedule alongside Worker cron.
 
 1. Enumerate eligible active due rows ordered by `(next_due_at,id)`, not offset. Compare current wall time for lateness; keep scheduled tick time for diagnostics. UTC instants, existing IANA recurrence rules. Test DST gaps/folds against existing behavior. If an outage spans many slots, report missed work using current policy; never generate catch-up bursts. Do not activate previously saved dormant schedules without a reviewed cutover inventory.
