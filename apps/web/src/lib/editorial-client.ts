@@ -149,13 +149,37 @@ type PlanningObservation = {
   url: string;
   theme: string;
   summary: string;
+  coverageNote: string;
 };
 
 /**
+ * A contradicted site check means the crawl already found a page covering the finding's site-gap
+ * premise, not that the market observation is false. Keep the finding and annotate it with the
+ * first answering/partially-answering coverage page URL when that URL is safe HTTP(S); otherwise
+ * use the short note without a URL.
+ */
+function siteCoverageNote(verification: Record<string, unknown> | null): string {
+  if (planningText(verification?.status, 40).toLowerCase() !== "contradicted") return "";
+  const rows = Array.isArray(verification?.coverage) ? verification.coverage : [];
+  for (const entry of rows) {
+    const row = planningRecord(entry);
+    if (!row) continue;
+    const state = planningText(row.state, 40).toLowerCase();
+    if (state !== "answers" && state !== "partially_answers") continue;
+    if (!isSafeHttpUrl(row.pageUrl)) continue;
+    const url = planningText(row.pageUrl, 160);
+    if (url) return `· site already covers this: ${url}`;
+  }
+  return "· site already covers this";
+}
+
+/**
  * One finding as short, neutral planning data. It is accepted only when it is dated within the
- * last eight days, carries a safe HTTP(S) source, and is an observation rather than raw NEWS or
- * a finding the site check already contradicted. Every field is flattened to one line and
- * length-capped so external text cannot break the brief's structure.
+ * last eight days, carries a safe HTTP(S) source, and is an observation rather than raw NEWS.
+ * A finding the site check contradicted is still kept as a market observation and carries a short
+ * flattened note about existing site coverage (with a safe page URL when one is available). Every
+ * field is flattened to one line and length-capped so external text cannot break the brief's
+ * structure.
  */
 function planningObservation(value: unknown, nowMs: number): PlanningObservation | null {
   const item = planningRecord(value);
@@ -165,7 +189,7 @@ function planningObservation(value: unknown, nowMs: number): PlanningObservation
   const type = planningText(typeof item.type === "string" ? item.type : "", 32).toUpperCase();
   if (!type || type === "NEWS") return null;
   const verification = planningRecord(item.verification);
-  if (planningText(verification?.status, 40).toLowerCase() === "contradicted") return null;
+  const coverageNote = siteCoverageNote(verification);
 
   const rawDate = planningText(item.runCompletedAt, 60) || planningText(item.createdAt, 60);
   const at = rawDate ? Date.parse(rawDate) : Number.NaN;
@@ -194,13 +218,15 @@ function planningObservation(value: unknown, nowMs: number): PlanningObservation
     url,
     theme,
     summary,
+    coverageNote,
   };
 }
 
 /**
  * The short untrusted planning text for `requirements.why_now`. Only the newest three fresh,
- * dated, source-backed non-NEWS observations are used. External wording stays inside this one
- * labelled field as data; it is never evidence and never the brief's instruction.
+ * dated, source-backed non-NEWS observations are used; contradicted findings stay in as market
+ * observations with a site-coverage note, ordered newest first. External wording stays inside this
+ * one labelled field as data; it is never evidence and never the brief's instruction.
  */
 export function formatPlanningWhyNow(findings: unknown, nowMs: number): string {
   if (!Array.isArray(findings) || !Number.isFinite(nowMs)) return "";
@@ -212,9 +238,10 @@ export function formatPlanningWhyNow(findings: unknown, nowMs: number): string {
   if (!picked.length) return "";
   const lines = [
     WHY_NOW_HEADER,
-    ...picked.map((finding) =>
-      `- ${finding.date} · ${finding.type} · finding ${finding.id} · run ${finding.runId} · source ${finding.url} · ${finding.theme}: ${finding.summary}`,
-    ),
+    ...picked.map((finding) => {
+      const note = finding.coverageNote ? ` ${finding.coverageNote}` : "";
+      return `- ${finding.date} · ${finding.type} · finding ${finding.id} · run ${finding.runId} · source ${finding.url} · ${finding.theme}: ${finding.summary}${note}`;
+    }),
   ];
   const text = lines.join("\n");
   return text.length <= WHY_NOW_MAX_LENGTH
