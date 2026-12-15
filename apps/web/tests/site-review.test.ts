@@ -51,6 +51,7 @@ const revision = (identity: string): Revision => ({
 });
 
 const swap = { find: "Alpha", replace: "Alpha changed", all: true };
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 function world() {
   const { database, sqlite } = testDatabase();
@@ -118,8 +119,8 @@ describe("the review a site is holding", () => {
     const { database } = world();
     const { latestReview } = await import("@/lib/site-review");
     const { latestPending } = await import("@/lib/site-pending");
-    const first = await pending(database, "site-a", "2026-12-01T10:00:00Z");
-    const second = await pending(database, "site-a2", "2026-12-01T11:00:00Z");
+    const first = await pending(database, "site-a", minutesAgo(20));
+    const second = await pending(database, "site-a2", minutesAgo(10));
 
     expect((await latestPending(database, "site-a"))?.id).toBe(first.id);
     expect((await latestPending(database, "site-a2"))?.id).toBe(second.id);
@@ -133,8 +134,8 @@ describe("the review a site is holding", () => {
   it("picks the newest of a source proposal and a content change, and one only", async () => {
     const { database } = world();
     const { latestReview, reviewPress } = await import("@/lib/site-review");
-    const earlier = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
-    const later = await pending(database, "site-a", "2026-12-01T11:00:00Z");
+    const earlier = await proposal(database, "site-a", minutesAgo(20));
+    const later = await pending(database, "site-a", minutesAgo(10));
 
     const review = await latestReview(database, "site-a");
     expect(review).toMatchObject({ kind: "pending", id: later.id, drawable: true });
@@ -145,8 +146,8 @@ describe("the review a site is holding", () => {
   it("moves to the newer source proposal, and the press is its revision", async () => {
     const { database } = world();
     const { latestReview, reviewPress } = await import("@/lib/site-review");
-    await pending(database, "site-a", "2026-12-01T10:00:00Z");
-    const later = await proposal(database, "site-a", "2026-12-01T11:00:00Z", { identity: "rev-aaaabbbbccccdddd" });
+    await pending(database, "site-a", minutesAgo(20));
+    const later = await proposal(database, "site-a", minutesAgo(10), { identity: "rev-aaaabbbbccccdddd" });
 
     const review = await latestReview(database, "site-a");
     expect(review).toMatchObject({ kind: "code", id: later.id });
@@ -210,7 +211,7 @@ describe("the publish press is checked on the server", () => {
   it("refuses a pending change belonging to another site, and says so", async () => {
     const { database } = world();
     const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const other = await pending(database, "site-a2", "2026-12-01T10:00:00Z");
+    const other = await pending(database, "site-a2", minutesAgo(20));
 
     await expect(approvePendingAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -221,7 +222,7 @@ describe("the publish press is checked on the server", () => {
   it("refuses a change that is no longer pending, and says what it is", async () => {
     const { database } = world();
     const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const change = await pending(database, "site-a", "2026-12-01T10:00:00Z");
+    const change = await pending(database, "site-a", minutesAgo(20));
     state.sqlite.prepare("UPDATE pending_changes SET status = 'withdrawn' WHERE id = ?").run(change.id);
 
     await expect(approvePendingAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
@@ -232,8 +233,8 @@ describe("the publish press is checked on the server", () => {
   it("refuses a superseded change from a stale page, so it cannot be published", async () => {
     const { database } = world();
     const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const stale = await pending(database, "site-a", "2026-12-01T10:00:00Z");
-    const current = await pending(database, "site-a", "2026-12-01T11:00:00Z");
+    const stale = await pending(database, "site-a", minutesAgo(20));
+    const current = await pending(database, "site-a", minutesAgo(10));
 
     await expect(approvePendingAction("tenant-a", "site-a", stale.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -245,8 +246,8 @@ describe("the publish press is checked on the server", () => {
   it("refuses a change the site has moved past, even in another table", async () => {
     const { database } = world();
     const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const held = await pending(database, "site-a", "2026-12-01T10:00:00Z");
-    await proposal(database, "site-a", "2026-12-01T11:00:00Z");
+    const held = await pending(database, "site-a", minutesAgo(20));
+    await proposal(database, "site-a", minutesAgo(10));
 
     await expect(approvePendingAction("tenant-a", "site-a", held.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -257,7 +258,7 @@ describe("the publish press is checked on the server", () => {
   it("refuses a proposal belonging to another site, and says so", async () => {
     const { database } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const other = await proposal(database, "site-a2", "2026-12-01T10:00:00Z");
+    const other = await proposal(database, "site-a2", minutesAgo(20));
 
     await expect(publishRevisionAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -268,7 +269,7 @@ describe("the publish press is checked on the server", () => {
   it("refuses a proposal that is no longer proposed, and says what it is", async () => {
     const { database } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
     state.sqlite.prepare("UPDATE code_proposals SET status = 'withdrawn' WHERE id = ?").run(change.id);
 
     await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
@@ -280,8 +281,8 @@ describe("the publish press is checked on the server", () => {
   it("refuses a proposal the site has moved past, so a stale page cannot publish it", async () => {
     const { database } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
-    await pending(database, "site-a", "2026-12-01T11:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
+    await pending(database, "site-a", minutesAgo(10));
 
     await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -294,7 +295,7 @@ describe("the stage press is checked on the server", () => {
   it("refuses a proposal belonging to another site, and says so", async () => {
     const { database } = world();
     const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const other = await proposal(database, "site-a2", "2026-12-01T10:00:00Z");
+    const other = await proposal(database, "site-a2", minutesAgo(20));
 
     await expect(stageRevisionAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -305,7 +306,7 @@ describe("the stage press is checked on the server", () => {
   it("refuses a proposal that is no longer proposed, and says what it is", async () => {
     const { database } = world();
     const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
     state.sqlite.prepare("UPDATE code_proposals SET status = 'withdrawn' WHERE id = ?").run(change.id);
 
     await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
@@ -317,8 +318,8 @@ describe("the stage press is checked on the server", () => {
   it("refuses a proposal the site has moved past, so a stale page cannot branch it", async () => {
     const { database } = world();
     const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
-    await pending(database, "site-a", "2026-12-01T11:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
+    await pending(database, "site-a", minutesAgo(10));
 
     await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -333,7 +334,7 @@ describe("a publish press binds the stored review", () => {
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
     const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
     const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,
@@ -354,7 +355,7 @@ describe("a publish press binds the stored review", () => {
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
     const { freezeReview, readReview } = await import("@/lib/site-reviews");
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
     const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,
@@ -386,7 +387,7 @@ describe("a publish press binds the stored review", () => {
     const { releaseProposalAction } = await import("@/app/c/[customerId]/preview/actions");
     const { freezeReview, claimReview } = await import("@/lib/site-reviews");
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
-    const change = await proposal(database, "site-a", "2026-12-01T10:00:00Z");
+    const change = await proposal(database, "site-a", minutesAgo(20));
     const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,

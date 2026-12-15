@@ -9,7 +9,7 @@ import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
-import { VIEW_ONLY_NOTICE, wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
+import { PREPARING_PREVIEW_NOTICE, VIEW_ONLY_NOTICE, wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
 import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock } from "@/lib/site-reviews";
 import { activePublishOperationForSite, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 import { latestRelease, previousRelease, rollbackTargetProblem } from "@/lib/site-release";
@@ -117,13 +117,20 @@ export async function Workspace({
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
   const hostedRepo = site.provider === "emdash" && Boolean(site.code_repo);
   const review = storedReview?.status === "superseded" ? null : chosen;
-  const wixProblem = chosen ? wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview }) : null;
+  const waitingForRevision =
+    review?.kind === "code" &&
+    review.proposal.status === "proposed" &&
+    !(storedReview && (storedReview.status === "failed" || storedReview.status === "ready")) &&
+    (review.proposal.revision?.state === "preparing" || storedReview?.status === "preparing");
+  const wixProblem = waitingForRevision ? null : chosen ? wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview }) : null;
   const recovered = site.provider === "wix" && !storedReview && review?.kind === "code" && review.proposal.status === "proposed"
     ? review.proposal.viewOnlyUrl : null;
   const approvalProblem = recovered ? VIEW_ONLY_NOTICE :
+    waitingForRevision ? PREPARING_PREVIEW_NOTICE :
     wixProblem ??
     (chosen?.kind === "pending" ? pendingReviewBlock(storedReview, chosen.change, hostedRepo, publishFailed) : null);
   const previewProblem = recovered ? null :
+    waitingForRevision ? PREPARING_PREVIEW_NOTICE :
     wixProblem ?? (chosen?.kind === "pending" ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed) : null);
   const operationBusy = Boolean(operation && (operation.status === "queued" || operation.status === "running"));
   const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));

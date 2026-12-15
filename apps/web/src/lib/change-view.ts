@@ -69,6 +69,7 @@ const WIX_SKETCH_REFUSAL =
   "The Wix preview is unavailable. Ask in chat for a new preview before publishing.";
 const WIX_HELD_REFUSAL =
   "Wix can’t show these content or menu changes in a preview. You can’t publish them here.";
+export const PREPARING_PREVIEW_NOTICE = "Preparing the preview…";
 
 /** A saved Wix native preview URL must be an absolute https URL, never a sketch or placeholder. */
 export function wixNativePreviewUrl(value: string | null | undefined): string | null {
@@ -198,6 +199,10 @@ export async function readChange(
         ? wixPreviewRefusal({ site, kind: "code", review: wixReview })
         : null;
     const recovered = site?.provider === "wix" && !storedWixReview && proposal.status === "proposed" ? proposal.viewOnlyUrl : null;
+    const waitingForRevision =
+      proposal.status === "proposed" &&
+      !(storedWixReview && (storedWixReview.status === "failed" || storedWixReview.status === "ready")) &&
+      (proposal.revision?.state === "preparing" || storedWixReview?.status === "preparing");
     const nativePreviewUrl = wixCodeNativePreviewUrl(site, proposal, wixReview) ?? recovered ?? null;
     return {
       id: proposal.id,
@@ -215,8 +220,8 @@ export async function readChange(
       staged: Boolean(releaseBranch(proposal)),
       stagedRevision: proposal.staged?.revision ?? null,
       edits: linkedChange ? editsForCalls(linkedChange.calls) : [],
-      approvalProblem: recovered ? VIEW_ONLY_NOTICE : wixProblem,
-      previewProblem: recovered ? null : wixProblem,
+      approvalProblem: recovered ? VIEW_ONLY_NOTICE : waitingForRevision ? PREPARING_PREVIEW_NOTICE : wixProblem,
+      previewProblem: recovered ? null : waitingForRevision ? PREPARING_PREVIEW_NOTICE : wixProblem,
     };
   }
 

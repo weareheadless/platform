@@ -486,6 +486,79 @@ export async function recordFailedReview(
   return saved;
 }
 
+/**
+ * Whether a failed review failed because the workspace could not prepare the native Wix preview,
+ * rather than because its exact source could not be established. The error sentence is the durable
+ * record for rows written before any dedicated marker existed, so both are recognised.
+ */
+export function isWixPreviewFailure(review: Pick<SiteReview, "status" | "error"> | null | undefined): boolean {
+  if (!review || review.status !== "failed") return false;
+  const error = (review.error ?? "").trim();
+  return /native Wix preview could not be prepared|Wix preview URL/i.test(error);
+}
+
+/**
+ * Whether a failed review can be prepared again once its exact revision is ready: either the native
+ * Wix preview was refused, or the review was recorded when the workspace revision timed out while
+ * still preparing (including rows written before the freeze waited for preparation).
+ */
+export function isRetryablePreviewFailure(review: Pick<SiteReview, "status" | "error"> | null | undefined): boolean {
+  if (!review || review.status !== "failed") return false;
+  if (isWixPreviewFailure(review)) return true;
+  const error = (review.error ?? "").trim();
+  return /workspace revision (?:is|was)(?: still)? preparing/i.test(error);
+}
+
+/** A retry claim older than this is treated as abandoned so a crashed press cannot wedge the review. */
+const PREVIEW_RETRY_CLAIM_MS = 10 * 60_000;
+
+/**
+ * Claim one failed review for preparing its native Wix preview again. A single conditional UPDATE,
+ * so two concurrent presses cannot both freeze a new review; the failed row itself stays history.
+ */
+export async function claimFailedReviewPreviewRetry(
+  database: D1Database,
+  siteId: string,
+  reviewId: string,
+): Promise<boolean> {
+  const now = nowIso();
+  const stale = new Date(Date.now() - PREVIEW_RETRY_CLAIM_MS).toISOString();
+  const result = await database
+    .prepare(
+      `UPDATE site_reviews SET preview_retry_at = ?2
+        WHERE id = ?1 AND site_id = ?3 AND status = 'failed'
+          AND (preview_retry_at IS NULL OR preview_retry_at < ?4)
+          AND NOT EXISTS (
+            SELECT 1 FROM site_reviews newer
+             WHERE newer.site_id = site_reviews.site_id
+               AND newer.proposal_id = site_reviews.proposal_id
+               AND (
+                 newer.created_at > site_reviews.created_at
+                 OR (newer.created_at = site_reviews.created_at AND newer.rowid > site_reviews.rowid)
+               )
+          )`,
+    )
+    .bind(reviewId, now, siteId, stale)
+    .run();
+  return (result.meta?.changes ?? 0) === 1;
+}
+
+/** Release the retry claim, optionally updating the failed review's reason to the latest refusal. */
+export async function releaseFailedReviewPreviewRetry(
+  database: D1Database,
+  reviewId: string,
+  error?: string | null,
+): Promise<void> {
+  if (error === undefined) {
+    await database.prepare("UPDATE site_reviews SET preview_retry_at = NULL WHERE id = ?1").bind(reviewId).run();
+    return;
+  }
+  await database
+    .prepare("UPDATE site_reviews SET preview_retry_at = NULL, error = ?2 WHERE id = ?1 AND status = 'failed'")
+    .bind(reviewId, (error ?? "").trim().slice(0, 400) || null)
+    .run();
+}
+
 /** Whether a stored review's calls and bases still match the pending change it is shown with. */
 export function pendingReviewMatches(review: SiteReview, change: Pick<PendingChange, "calls">): boolean {
   return reviewMatchesChange(review, change.calls ?? []);

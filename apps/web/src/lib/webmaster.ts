@@ -19,6 +19,7 @@ import { requireSetting } from "./env";
 import { llmSession, type Completion } from "./llm";
 import { designPhotoTools, enqueuePhotoDownload, flushPhotoDownloads, PHOTO_TOOL_NAMES, PHOTO_TOOLS, photoTools } from "./photos";
 import { readProfile, createProfile, saveProfile, type BusinessProfile } from "./profile";
+import { runRecordStep } from "./record-step";
 import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
@@ -26,14 +27,14 @@ import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry, readEntryView } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
-import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readRevisionSnapshot, readSiteAgent, requestWixPreview, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
+import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, requestWixPreview, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
-import { readRevision, shortIdentity } from "./preview-revision";
-import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
+import { readRevision, shortIdentity, type PreviewRevision } from "./preview-revision";
+import { claimFailedReviewPreviewRetry, currentReviewForChange, freezeReview, isRetryablePreviewFailure, recordFailedReview, releaseFailedReviewPreviewRetry, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
 import { wixNativePreviewUrl } from "./change-view";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
@@ -1860,7 +1861,17 @@ export async function runChatTurn(
     console.error(`[webmaster] ${site.id} could not read its workspace`, error);
     return null;
   });
-  if (agent) return agentTurn(database, site, body, author, messageId, agent, options);
+  if (agent) {
+    const step = await runRecordStep(database, site, body);
+    if (step.classification === "record_only" && step.answer) {
+      await answerIfUnanswered(database, site.id, step.answer);
+      return null;
+    }
+    return agentTurn(database, site, body, author, messageId, agent, {
+      ...options,
+      recordNote: step.workspaceNote ?? undefined,
+    });
+  }
   await webmasterTurn(database, site, body, author, messageId);
   return null;
 }
@@ -2218,27 +2229,135 @@ async function freezeHeldReview(
  * still being prepared (the runtime's own refusal) is logged as information and no scare message,
  * and the next restore retries it.
  */
-async function freezeRevisionContent(
+type ProposalFreezeOutcome =
+  | { ok: true; review: SiteReview }
+  | {
+      ok: false;
+      kind: "preparing";
+      error: unknown;
+      said: string;
+      proposal: Awaited<ReturnType<typeof readProposal>>;
+      baseCommit: string | null;
+      tree: string | null;
+    }
+  | {
+      ok: false;
+      kind: "wix-preview" | "provenance" | "other";
+      error: unknown;
+      said: string;
+      proposal: Awaited<ReturnType<typeof readProposal>>;
+      baseCommit: string | null;
+      tree: string | null;
+    };
+
+/** How long a review freeze waits for a workspace revision that is still preparing. */
+export const REVIEW_FREEZE_MAX_ATTEMPTS = 15;
+export const REVIEW_FREEZE_DELAY_S = 60;
+
+function revisionPreparingOutcome(
+  proposal: Awaited<ReturnType<typeof readProposal>>,
+  revision: PreviewRevision,
+): Extract<ProposalFreezeOutcome, { ok: false; kind: "preparing" }> {
+  const said = "The workspace revision is preparing, not prepared, so the review's exact source cannot be established yet.";
+  return {
+    ok: false,
+    kind: "preparing",
+    error: reviewProvenanceError(said),
+    said,
+    proposal,
+    baseCommit: cleanSourceValue(revision.baseCommit),
+    tree: exactSourceTree(cleanSourceValue(revision.baseCommit), revision.tree),
+  };
+}
+
+function updatedRevisionFromFreshRead(
+  revision: PreviewRevision,
+  fresh: { state: string | null; baseCommit: string | null; tree: string | null },
+): PreviewRevision {
+  const state =
+    fresh.state === "preparing" || fresh.state === "prepared" || fresh.state === "failed" || fresh.state === "absent"
+      ? fresh.state
+      : "absent";
+  return {
+    ...revision,
+    state,
+    baseCommit: fresh.baseCommit ?? revision.baseCommit,
+    ...(fresh.tree ? { tree: fresh.tree } : {}),
+  };
+}
+
+async function scheduleReviewFreeze(
+  database: D1Database,
+  siteId: string,
+  proposalId: string,
+  identity: string,
+  attempt: number,
+): Promise<void> {
+  if (!proposalId || attempt > REVIEW_FREEZE_MAX_ATTEMPTS) return;
+  try {
+    const { enqueueSiteJob } = await import("./site-jobs");
+    await enqueueSiteJob(
+      { kind: "review-freeze", siteId, proposalId, identity, attempt },
+      { database, delaySeconds: REVIEW_FREEZE_DELAY_S, inline: false },
+    );
+  } catch (error) {
+    console.error(`[webmaster] ${siteId} could not schedule the review freeze of revision ${identity}`, error);
+  }
+}
+
+async function freezeProposalRevision(
   database: D1Database,
   site: SiteRow,
-  identity: string | null | undefined,
+  identity: string,
   proposalId?: string | null,
   author?: string | null,
-): Promise<void> {
-  if (!identity) return;
-  const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
+): Promise<ProposalFreezeOutcome> {
+  let proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
   let baseCommit: string | null = null;
   let tree: string | null = null;
   try {
     if (!proposal) {
       throw reviewProvenanceError("The code change could not be read, so the review's exact source cannot be established.");
     }
-    const revision = proposal.revision?.identity === identity ? proposal.revision : null;
+    let revision = proposal.revision?.identity === identity ? proposal.revision : null;
     if (!revision) {
       throw reviewProvenanceError("This revision is not the proposal's current source revision, so the review's exact source cannot be established.");
     }
     if (revision.state !== "prepared") {
-      throw reviewProvenanceError(`The workspace revision is ${revision.state}, not prepared, so the review's exact source cannot be established yet.`);
+      /* A revision still being built is a normal transient state, not a provenance failure. Read
+         the workspace's own state record; once it says prepared, point the proposal at that exact
+         revision and freeze with its base commit and tree. A terminal state is still a refusal. */
+      if (revision.state === "preparing") {
+        const agent = await readSiteAgent(database, site.id).catch(() => null);
+        if (!agent) return revisionPreparingOutcome(proposal, revision);
+        const snapshot = await readRevisionSnapshot(agent, identity).catch(() => null);
+        if (snapshot) {
+          const freshState = cleanSourceValue(snapshot.state) ?? "absent";
+          if (freshState === "preparing") return revisionPreparingOutcome(proposal, revision);
+          if (freshState !== "prepared") {
+            const updated = updatedRevisionFromFreshRead(revision, snapshot);
+            await setProposalRevision(database, proposal.id, proposal.preview, updated).catch(() => undefined);
+            proposal = { ...proposal, revision: updated };
+            throw reviewProvenanceError(
+              `The workspace revision is ${freshState}, not prepared, so the review's exact source cannot be established.`,
+            );
+          }
+          const updated = updatedRevisionFromFreshRead(revision, { ...snapshot, state: "prepared" });
+          await setProposalRevision(database, proposal.id, proposal.preview, updated);
+          proposal = { ...proposal, revision: updated };
+          revision = updated;
+        } else {
+          const current = await readCurrentPreparedRevision(agent).catch(() => null);
+          if (current && current.identity !== identity) {
+            throw reviewProvenanceError(
+              `The workspace no longer holds revision ${identity}, so the review's exact source cannot be established.`,
+            );
+          }
+          return revisionPreparingOutcome(proposal, revision);
+        }
+      } else {
+        throw reviewProvenanceError(`The workspace revision is ${revision.state}, not prepared, so the review's exact source cannot be established.`);
+      }
     }
     baseCommit = cleanSourceValue(revision.baseCommit);
     if (!baseCommit) {
@@ -2268,56 +2387,309 @@ async function freezeRevisionContent(
       previewUrl,
     });
     await restoreReviewContent(database, site, review);
+    return { ok: true, review };
   } catch (error) {
-    if (isProvenanceError(error) || isWixPreviewError(error)) {
-      const wixPreview = isWixPreviewError(error);
-      const said =
-        error.message.trim() ||
-        (wixPreview ? "The native Wix preview could not be prepared." : "The review's exact source could not be established.");
-      console.error(
-        `[webmaster] ${site.id} could not ${
-          wixPreview ? "prepare the native Wix preview" : "record the exact source"
-        } of revision ${identity}`,
-        error,
-      );
-      try {
-        await recordFailedReview(database, site, {
-          message: proposal?.message ?? "",
-          proposalId: proposal?.id ?? proposalId ?? null,
-          identity,
-          baseCommit,
-          tree,
-          author: author ?? proposal?.author ?? null,
-          calls: [],
-          error: said,
-          previewUrl: null,
-        });
-      } catch (recordError) {
-        console.error(`[webmaster] ${site.id} could not record the failed review of revision ${identity}`, recordError);
-      }
-      await saveMessage(
-        database,
-        site.id,
-        "assistant",
-        `${
-          wixPreview
-            ? "This change's native Wix preview could not be prepared, so it cannot be approved"
-            : "This change's exact source could not be recorded, so it cannot be approved"
-        }${said ? ` (${said.slice(0, 200)})` : ""}. Ask for the change again.`,
-        [],
-        "webmaster",
-      ).catch((failure) => {
-        console.error(
-          `[webmaster] ${site.id} could not note that revision ${identity}'s ${
-            wixPreview ? "native Wix preview was not prepared" : "source was not established"
-          }`,
-          failure,
-        );
-      });
+    const kind = isWixPreviewError(error) ? "wix-preview" : isProvenanceError(error) ? "provenance" : "other";
+    const raw = error instanceof Error ? error.message.trim() : String(error).trim();
+    const said =
+      raw ||
+      (kind === "wix-preview"
+        ? "The native Wix preview could not be prepared."
+        : kind === "provenance"
+          ? "The review's exact source could not be established."
+          : "");
+    return { ok: false, kind, error, said, proposal, baseCommit, tree };
+  }
+}
+
+async function recordProposalFreezeFailure(
+  database: D1Database,
+  site: SiteRow,
+  identity: string,
+  outcome: Extract<ProposalFreezeOutcome, { ok: false }>,
+  author?: string | null,
+): Promise<void> {
+  const wixPreview = outcome.kind === "wix-preview";
+  const proposal = outcome.proposal;
+  const said = outcome.said;
+  console.error(
+    `[webmaster] ${site.id} could not ${
+      wixPreview ? "prepare the native Wix preview" : "record the exact source"
+    } of revision ${identity}`,
+    outcome.error,
+  );
+  try {
+    await recordFailedReview(database, site, {
+      message: proposal?.message ?? "",
+      proposalId: proposal?.id ?? null,
+      identity,
+      baseCommit: outcome.baseCommit,
+      tree: outcome.tree,
+      author: author ?? proposal?.author ?? null,
+      calls: [],
+      error: said,
+      previewUrl: null,
+    });
+  } catch (recordError) {
+    console.error(`[webmaster] ${site.id} could not record the failed review of revision ${identity}`, recordError);
+  }
+  await saveMessage(
+    database,
+    site.id,
+    "assistant",
+    `${
+      wixPreview
+        ? "This change's native Wix preview could not be prepared, so it cannot be approved"
+        : "This change's exact source could not be recorded, so it cannot be approved"
+    }${said ? ` (${said.slice(0, 200)})` : ""}. Use Prepare preview again on the change to try again.`,
+    [],
+    "webmaster",
+  ).catch((failure) => {
+    console.error(
+      `[webmaster] ${site.id} could not note that revision ${identity}'s ${
+        wixPreview ? "native Wix preview was not prepared" : "source was not established"
+      }`,
+      failure,
+    );
+  });
+}
+
+async function freezeRevisionContent(
+  database: D1Database,
+  site: SiteRow,
+  identity: string | null | undefined,
+  proposalId?: string | null,
+  author?: string | null,
+): Promise<void> {
+  if (!identity) return;
+  const outcome = await freezeProposalRevision(database, site, identity, proposalId, author);
+  if (outcome.ok) return;
+  if (outcome.kind === "preparing") {
+    const id = outcome.proposal?.id ?? proposalId ?? "";
+    console.info(`[webmaster] ${site.id} revision ${identity}'s review is waiting for the revision to finish preparing`);
+    await scheduleReviewFreeze(database, site.id, id, identity, 1);
+    return;
+  }
+  if (outcome.kind === "wix-preview" || outcome.kind === "provenance") {
+    await recordProposalFreezeFailure(database, site, identity, outcome, author);
+    return;
+  }
+  await noteUnfrozenReview(database, site, identity, outcome.error);
+}
+
+const reviewFreezeLocks = new Map<string, Promise<void>>();
+
+/**
+ * Resume freezing a review whose workspace revision was still preparing when the turn finished.
+ * The job retries with bounded delay; only terminal states or the spent attempts record a failure.
+ * Duplicate deliveries for the same revision run one after the other, so the second sees the first
+ * review and never freezes a second copy.
+ */
+export async function resumeProposalReviewFreeze(
+  database: D1Database,
+  site: SiteRow,
+  proposalId: string,
+  identity: string,
+  attempt: number,
+): Promise<void> {
+  const key = `${site.id}:${proposalId}:${identity}`;
+  const previous = reviewFreezeLocks.get(key) ?? Promise.resolve();
+  const run = previous.catch(() => undefined).then(() => resumeProposalReviewFreezeOnce(database, site, proposalId, identity, attempt));
+  reviewFreezeLocks.set(key, run);
+  try {
+    await run;
+  } finally {
+    if (reviewFreezeLocks.get(key) === run) reviewFreezeLocks.delete(key);
+  }
+}
+
+async function resumeProposalReviewFreezeOnce(
+  database: D1Database,
+  site: SiteRow,
+  proposalId: string,
+  identity: string,
+  attempt: number,
+): Promise<void> {
+  const proposal = await readProposal(database, proposalId).catch(() => null);
+  if (!proposal || proposal.site_id !== site.id || proposal.status !== "proposed") return;
+  if (proposal.revision?.identity !== identity) return;
+  const existing = await currentReviewForChange(database, site.id, { proposalId, identity }).catch(() => null);
+  if (existing) return;
+  const outcome = await freezeProposalRevision(database, site, identity, proposalId, proposal.author ?? null);
+  if (outcome.ok) return;
+  if (outcome.kind === "preparing") {
+    if (attempt < REVIEW_FREEZE_MAX_ATTEMPTS) {
+      await scheduleReviewFreeze(database, site.id, proposalId, identity, attempt + 1);
       return;
     }
-    await noteUnfrozenReview(database, site, identity, error);
+    const minutes = Math.round((REVIEW_FREEZE_MAX_ATTEMPTS * REVIEW_FREEZE_DELAY_S) / 60);
+    const said = `The workspace revision is still preparing after about ${minutes} minutes, so the review's exact source could not be established yet.`;
+    await recordProposalFreezeFailure(
+      database,
+      site,
+      identity,
+      {
+        ok: false,
+        kind: "provenance",
+        error: reviewProvenanceError(said),
+        said,
+        proposal: outcome.proposal,
+        baseCommit: outcome.baseCommit,
+        tree: outcome.tree,
+      },
+      proposal.author ?? null,
+    );
+    return;
   }
+  if (outcome.kind === "wix-preview" || outcome.kind === "provenance") {
+    await recordProposalFreezeFailure(database, site, identity, outcome, proposal.author ?? null);
+    return;
+  }
+  await noteUnfrozenReview(database, site, identity, outcome.error);
+}
+
+export type ProposalPreviewRetryResult =
+  | { status: "ready"; review: SiteReview }
+  | { status: "failed"; reviewId: string; error: string }
+  | { status: "refused"; reviewId: string | null; reason: string };
+
+/**
+ * Prepare a failed change's native Wix preview again for the same exact revision.
+ *
+ * The failed review is the durable record of the refusal; nothing is prepared in the workspace and
+ * no new revision is named. The revision must still be the workspace's current prepared revision
+ * and the failed review must be the change's latest one, and a conditional claim on the failed row
+ * keeps two concurrent presses from freezing two reviews.
+ */
+export async function retryFailedProposalPreview(
+  database: D1Database,
+  site: SiteRow,
+  proposalId: string,
+  reviewId?: string | null,
+  author?: string | null,
+): Promise<ProposalPreviewRetryResult> {
+  if (site.provider !== "wix") {
+    return { status: "refused", reviewId: null, reason: "Only a Wix change has a native Wix preview to prepare again." };
+  }
+  const proposal = await readProposal(database, proposalId).catch(() => null);
+  if (!proposal || proposal.site_id !== site.id) {
+    return { status: "refused", reviewId: null, reason: "That change is not on this site, so its preview was not prepared again." };
+  }
+  if (proposal.status !== "proposed") {
+    return {
+      status: "refused",
+      reviewId: null,
+      reason: `That change is ${proposal.status}, so there is no preview to prepare again.`,
+    };
+  }
+  const identity = proposal.revision?.identity?.trim() || null;
+  if (!identity) {
+    return {
+      status: "refused",
+      reviewId: null,
+      reason: "This change has no prepared revision whose preview can be prepared again.",
+    };
+  }
+  const latest = await currentReviewForChange(database, site.id, { proposalId: proposal.id }).catch(() => null);
+  if (!latest) {
+    return { status: "refused", reviewId: null, reason: "This change has no failed preview to prepare again." };
+  }
+  const wanted = reviewId?.trim() || null;
+  if (wanted && latest.id !== wanted) {
+    return {
+      status: "refused",
+      reviewId: latest.id,
+      reason:
+        latest.status === "ready" && latest.preview_url
+          ? "This preview is already ready."
+          : "That failed preview is no longer this change's latest review, so nothing was prepared again.",
+    };
+  }
+  if (latest.status === "preparing") {
+    return { status: "refused", reviewId: latest.id, reason: "This preview is already being prepared." };
+  }
+  if (latest.status === "ready" && latest.preview_url) {
+    return { status: "refused", reviewId: latest.id, reason: "This preview is already ready." };
+  }
+  if (latest.status !== "failed") {
+    return {
+      status: "refused",
+      reviewId: latest.id,
+      reason: "This change's latest preview has not failed, so there is nothing to prepare again.",
+    };
+  }
+  if (latest.proposal_id !== proposal.id || latest.change_id) {
+    return { status: "refused", reviewId: latest.id, reason: "That failed review is not this code change's preview, so nothing was prepared again." };
+  }
+  if (!isRetryablePreviewFailure(latest)) {
+    return {
+      status: "refused",
+      reviewId: latest.id,
+      reason: "That failed preview was not caused by preparing the preview, so it cannot be prepared again here.",
+    };
+  }
+  if ((latest.source?.identity ?? null) !== identity) {
+    return {
+      status: "refused",
+      reviewId: latest.id,
+      reason: "This review is for an older revision of the change, so its native Wix preview cannot be prepared again.",
+    };
+  }
+  const agent = await readSiteAgent(database, site.id).catch(() => null);
+  if (!agent) {
+    return {
+      status: "refused",
+      reviewId: latest.id,
+      reason: "The site's workspace is not available, so the native Wix preview could not be prepared again.",
+    };
+  }
+  const current = await readCurrentPreparedRevision(agent).catch(() => null);
+  if (!current || current.identity !== identity || current.state !== "prepared") {
+    return {
+      status: "refused",
+      reviewId: latest.id,
+      reason: "This revision is no longer the workspace's current prepared revision, so its preview cannot be prepared again. Ask for the change again.",
+    };
+  }
+  if (proposal.revision && proposal.revision.state !== "prepared") {
+    const updated = updatedRevisionFromFreshRead(proposal.revision, { ...current, state: "prepared" });
+    await setProposalRevision(database, proposal.id, proposal.preview, updated);
+    proposal.revision = updated;
+  }
+  const claimed = await claimFailedReviewPreviewRetry(database, site.id, latest.id);
+  if (!claimed) {
+    return { status: "refused", reviewId: latest.id, reason: "This preview is already being prepared." };
+  }
+  const outcome = await freezeProposalRevision(
+    database,
+    site,
+    identity,
+    proposal.id,
+    author ?? latest.author ?? proposal.author ?? null,
+  );
+  if (outcome.ok) {
+    await releaseFailedReviewPreviewRetry(database, latest.id).catch((failure) => {
+      console.error(`[webmaster] ${site.id} could not release its preview retry claim for review ${latest.id}`, failure);
+    });
+    return { status: "ready", review: outcome.review };
+  }
+  const wixPreview = outcome.kind === "wix-preview";
+  const said =
+    outcome.said || (wixPreview ? "The native Wix preview could not be prepared." : "The review's exact source could not be established.");
+  console.error(
+    `[webmaster] ${site.id} could not ${
+      wixPreview ? "prepare the native Wix preview" : "record the exact source"
+    } of revision ${identity} when preparing it again`,
+    outcome.error,
+  );
+  await releaseFailedReviewPreviewRetry(
+    database,
+    latest.id,
+    outcome.kind === "other" ? latest.error ?? null : said,
+  ).catch((failure) => {
+    console.error(`[webmaster] ${site.id} could not release its preview retry claim for review ${latest.id}`, failure);
+  });
+  return { status: "failed", reviewId: latest.id, error: said };
 }
 
 /**
@@ -2349,6 +2721,30 @@ export async function recordWorkingCopy(
      preparing must not stay "preparing" for the window. */
   const previous = await latestWorkspaceProposal(database, site.id).catch(() => null);
   if (previous && previous.files[0]?.replace === diff) {
+    /* A turn that changed nothing can prepare a new revision identity for the same working copy.
+       Its exact source tree is the change's existing ready review's tree: keep that review and
+       the revision it names, rather than superseding it and asking for a new Wix preview. An
+       unknown tree falls back to the ordinary recording path below. */
+    const preparedTree =
+      revision?.state === "prepared" && cleanSourceValue(revision.baseCommit)
+        ? exactSourceTree(cleanSourceValue(revision.baseCommit), revision.tree)
+        : null;
+    if (revision?.identity && preparedTree) {
+      const current = await currentReviewForChange(database, site.id, { proposalId: previous.id }).catch(() => null);
+      const currentTree = current?.source?.tree
+        ? exactSourceTree(cleanSourceValue(current.source.base_commit), current.source.tree)
+        : null;
+      if (
+        current &&
+        current.status === "ready" &&
+        current.proposal_id === previous.id &&
+        current.source?.identity === previous.revision?.identity &&
+        currentTree === preparedTree &&
+        (site.provider !== "wix" || Boolean(wixNativePreviewUrl(current.preview_url)))
+      ) {
+        return;
+      }
+    }
     await setProposalRevision(database, previous.id, drew ? preview : previous.preview, revision ?? previous.revision);
     /* The turn's own revision is frozen against the row it belongs to, so the durable review and
        the proposal always point at the same revision. Both callers (the inline turn and the
@@ -2396,7 +2792,7 @@ async function agentTurn(
   author: string,
   askedId: string,
   agent: SiteAgent,
-  wait: { waitMs?: number; pollMs?: number } = {},
+  wait: { waitMs?: number; pollMs?: number; recordNote?: string } = {},
 ): Promise<ChatFollowUp | null> {
   try {
     const context = await turnContext(database, site);
@@ -2404,7 +2800,10 @@ async function agentTurn(
        `npm run build` — and the owner asked not to watch those. One line of its own goes on the
        message instead (lib/working-lines), and the collecting job advances it while it waits. */
     await setProgress(database, askedId, workingLine(0)).catch(() => {});
-    const answer = await askSiteAgent(agent, userText, undefined, {
+    // The platform record step may already have saved the business facts in this message: say so
+    // in front of the workspace prompt so it does not propose them again as website copy.
+    const prompt = wait.recordNote ? `${wait.recordNote}\n\n${userText}` : userText;
+    const answer = await askSiteAgent(agent, prompt, undefined, {
       context,
       turnMs: wait.waitMs ?? INLINE_TURN_MS,
       pollMs: wait.pollMs,

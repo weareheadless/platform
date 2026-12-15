@@ -529,6 +529,32 @@ export async function readRevisionSnapshot(agent: SiteAgent, identity: string): 
   };
 }
 
+/**
+ * The revision the workspace currently holds prepared from its working copy, read from `/preview`.
+ *
+ * The attempt record is the workspace's own answer for the checkout now; serving is only the last
+ * good revision still answering when the newest one is preparing or failed, so it is used only
+ * when no attempt record is stated. Nothing is prepared or changed by this read.
+ */
+export async function readCurrentPreparedRevision(agent: SiteAgent): Promise<PreparedRevision | null> {
+  const answered = await call(`${agent.baseUrl}/preview`, agent.token, { timeout: 5_000 }).catch(() => null);
+  if (!answered?.ok) return null;
+  const body = (await answered.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return null;
+  const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
+  const records = [body.attempt, body.serving].filter(
+    (item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item),
+  );
+  const current = records.find((record) => text(record.identity));
+  if (!current) return null;
+  return {
+    identity: text(current.identity)!,
+    state: text(current.state),
+    baseCommit: text(current.base_commit ?? current.baseCommit),
+    tree: text(current.tree ?? current.source_tree ?? current.sourceTree),
+  };
+}
+
 /** What the checkout holds now, read from the workspace rather than taken from the answer: a turn
  *  that says "done" still has to be drawn from the files it actually wrote. */
 async function readWorkingCopy(agent: SiteAgent): Promise<WorkingCopy | null> {

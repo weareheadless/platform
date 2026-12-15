@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { recordWorkingCopy } from "@/lib/webmaster";
 import { pendingReviewBlock, sourceProvenanceProblem, type SiteReview } from "@/lib/site-reviews";
-import { prepareWorkspaceRevision, readRevisionFiles, readRevisionSnapshot } from "@/lib/site-agent-api";
+import { prepareWorkspaceRevision, readCurrentPreparedRevision, readRevisionFiles, readRevisionSnapshot } from "@/lib/site-agent-api";
 import { readRevision } from "@/lib/preview-revision";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
@@ -282,5 +282,11 @@ describe("revision transport carries exact workspace provenance only when stated
       tree: "tree-preview",
     });
     await expect(readRevisionSnapshot(agent, "rev-missing")).resolves.toBeNull();
+    await expect(readCurrentPreparedRevision(agent)).resolves.toEqual({
+      identity: IDENTITY,
+      state: "prepared",
+      baseCommit: BASE,
+      tree: "tree-preview",
+    });
   });
 });

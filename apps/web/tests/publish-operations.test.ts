@@ -289,8 +289,8 @@ describe("content-only publishing through the operation", () => {
     expect((await readReview(database, review.id))!.status).toBe("ready");
     expect(state.fetchCalls).toEqual([]);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("Wix's native preview does not include held CMS or Custom Code changes");
-    expect(messages.at(-1)?.body).toContain("cannot be approved here");
+    expect(messages.at(-1)?.body).toContain("show these content or menu changes in a preview");
+    expect(messages.at(-1)?.body).toContain("publish them here");
   });
 
   it("refuses both concurrent presses of a held Wix change without claiming or publishing", async () => {
@@ -352,7 +352,7 @@ describe("content-only publishing through the operation", () => {
     expect((await readPending(database, pending.id))!.status).toBe("pending");
     expect((await listPublishOperations(database, "site-a")).filter((op) => op.status === "running")).toHaveLength(1);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("Wix's native preview does not include held CMS or Custom Code changes");
+    expect(messages.at(-1)?.body).toContain("show these content or menu changes in a preview");
   });
 
   it("refuses a held Wix approval before any queue call, leaving no operation and the review ready", async () => {
@@ -378,7 +378,7 @@ describe("content-only publishing through the operation", () => {
     expect((await readReview(database, review.id))!.error).toBeNull();
     expect(await listPublishOperations(database, "site-a")).toEqual([]);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("cannot be approved here");
+    expect(messages.at(-1)?.body).toContain("publish them here");
   });
 });
 
@@ -1211,7 +1211,7 @@ describe("mixed content and code review under one operation", () => {
     expect((await readReview(database, review.id))!.status).toBe("ready");
     expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(0);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("Wix's native preview does not include held CMS or Custom Code changes");
+    expect(messages.at(-1)?.body).toContain("show these content or menu changes in a preview");
   });
 
   it("retries a mixed operation only from the explicit retry press, for either half's change page", async () => {

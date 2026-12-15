@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   sqlite: null as unknown as Database.Database,
   fetchCalls: [] as { url: string; method: string; authorization: string | null }[],
   previewAnswer: { status: 200, body: {} as unknown },
+  currentRevision: { identity: "rev-1a2b3c4d5e6f7a8b", state: "prepared", base_commit: "db6e9511475f4061130c57ca453a1ae959652e14" } as Record<string, unknown> | null,
   logged: [] as string[],
 }));
 
@@ -84,6 +85,7 @@ beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret";
   state.fetchCalls = [];
   state.previewAnswer = { status: 200, body: { url: NATIVE, previewId: "preview-abc" } };
+  state.currentRevision = { identity: IDENTITY, state: "prepared", base_commit: BASE };
   state.logged = [];
   vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
     state.logged.push(args.map(String).join(" "));
@@ -99,6 +101,12 @@ beforeEach(() => {
       method: init?.method ?? "GET",
       authorization: headers.get("authorization"),
     });
+    if (url.hostname === "workspace.test" && url.pathname.endsWith("/preview") && (init?.method ?? "GET") === "GET") {
+      return new Response(
+        JSON.stringify({ attempt: state.currentRevision, serving: state.currentRevision }),
+        { status: 200, headers: json },
+      );
+    }
     if (url.hostname === "workspace.test" && url.pathname.endsWith("/wix-preview")) {
       const body = state.previewAnswer.body;
       return new Response(typeof body === "string" ? body : JSON.stringify(body), {
@@ -115,13 +123,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function working(diff = DIFF) {
+function working(diff = DIFF, identity = IDENTITY, tree = "tree-workspace-1") {
   return {
     dirty: true,
     files: ["src/Header.astro"],
     diff,
     patch: null,
-    revision: { identity: IDENTITY, state: "prepared", base_commit: BASE, tree: "tree-workspace-1" },
+    revision: { identity, state: "prepared", base_commit: BASE, tree },
   } as never;
 }
 
@@ -429,6 +437,191 @@ describe("showing only the stored native Wix preview", () => {
     expect(shownInvalid?.approvalProblem).toContain("The Wix preview is unavailable");
 
     expect(state.fetchCalls).toEqual([]);
+  });
+
+  async function settle(action: Promise<unknown>): Promise<void> {
+    await action.catch((error: unknown) => {
+      if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return;
+      throw error;
+    });
+  }
+
+  async function failedPreview(message = "Narrow the header", identity = IDENTITY, tree = "tree-workspace-1") {
+    state.previewAnswer = { status: 404, body: { error: "preview route missing" } };
+    const { recordWorkingCopy } = await import("@/lib/webmaster");
+    const site = await siteRow();
+    await recordWorkingCopy(state.database, site, message, "Done.", working(DIFF, identity, tree), "owner");
+    const proposal = state.sqlite.prepare("SELECT id FROM code_proposals ORDER BY rowid DESC LIMIT 1").get() as { id: string };
+    const failed = state.sqlite
+      .prepare("SELECT id, status, error, source_json FROM site_reviews ORDER BY rowid DESC LIMIT 1")
+      .get() as { id: string; status: string; error: string | null; source_json: string | null };
+    return { site, proposalId: proposal.id, failed };
+  }
+
+  it("prepares a failed native Wix preview again for the same revision, then the review is approvable", async () => {
+    world("wix");
+    const { site, proposalId, failed } = await failedPreview();
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toContain("preview route missing");
+    const note = state.sqlite
+      .prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1")
+      .get() as { body: string };
+    expect(note.body).toContain("Prepare preview again");
+    expect(note.body).not.toContain("Ask for the change again");
+
+    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+    const html = renderToStaticMarkup(
+      await PreviewPage({
+        params: Promise.resolve({ customerId: "tenant-a", proposalId }),
+        searchParams: Promise.resolve({ r: failed.id }),
+      }),
+    );
+    expect(html).toContain("Prepare preview again");
+    expect(html).not.toContain("Ask for the change again");
+
+    state.previewAnswer = { status: 200, body: { url: NATIVE, previewId: "preview-abc" } };
+    state.fetchCalls = [];
+    const jobs = await import("@/lib/site-jobs");
+    const enqueue = vi.spyOn(jobs, "enqueueSiteJob").mockResolvedValue("queued");
+    const { retryPreviewAction, publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+
+    await settle(retryPreviewAction("tenant-a", "site-a", proposalId, failed.id));
+
+    expect(state.fetchCalls.filter((call) => call.url.endsWith("/wix-preview"))).toHaveLength(1);
+    const reviews = state.sqlite
+      .prepare("SELECT id, status, preview_url, source_json FROM site_reviews ORDER BY rowid")
+      .all() as { id: string; status: string; preview_url: string | null; source_json: string | null }[];
+    const ready = reviews.find((review) => review.status === "ready")!;
+    expect(ready).toMatchObject({ preview_url: NATIVE });
+    expect(JSON.parse(ready.source_json!)).toEqual({ identity: IDENTITY, base_commit: BASE, tree: "tree-workspace-1" });
+    // The failed review stays as history; the proposal still names the same revision identity.
+    expect(reviews.filter((review) => review.status === "failed")).toHaveLength(1);
+    const proposal = state.sqlite.prepare("SELECT preview_json FROM code_proposals WHERE id = ?").get(proposalId) as {
+      preview_json: string;
+    };
+    expect(JSON.parse(proposal.preview_json).revision.identity).toBe(IDENTITY);
+
+    // The existing approve path accepts the prepared review unchanged.
+    await publishRevisionAction("tenant-a", "site-a", proposalId, ready.id);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(state.sqlite.prepare("SELECT review_id, proposal_id, status FROM publish_operations").get()).toMatchObject({
+      review_id: ready.id,
+      proposal_id: proposalId,
+      status: "queued",
+    });
+    expect(state.sqlite.prepare("SELECT status FROM site_reviews WHERE id = ?").get(ready.id)).toMatchObject({
+      status: "publishing",
+    });
+    expect(site.id).toBe("site-a");
+  });
+
+  it("refuses to prepare a failed preview again when its revision is no longer the workspace's current prepared revision", async () => {
+    world("wix");
+    const { proposalId, failed } = await failedPreview();
+    state.currentRevision = { identity: "rev-9999888877776666", state: "prepared", base_commit: BASE, tree: "tree-other" };
+    state.previewAnswer = { status: 200, body: { url: NATIVE, previewId: "preview-abc" } };
+    state.fetchCalls = [];
+    const { retryPreviewAction } = await import("@/app/c/[customerId]/preview/actions");
+
+    await settle(retryPreviewAction("tenant-a", "site-a", proposalId, failed.id));
+
+    expect(state.fetchCalls.filter((call) => call.url.endsWith("/wix-preview"))).toHaveLength(0);
+    const reviews = state.sqlite.prepare("SELECT status FROM site_reviews ORDER BY rowid").all() as { status: string }[];
+    expect(reviews).toEqual([{ status: "failed" }]);
+    const note = state.sqlite
+      .prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1")
+      .get() as { body: string };
+    expect(note.body).toContain("no longer the workspace's current prepared revision");
+  });
+
+  it("creates one review when two presses prepare the failed preview again at once", async () => {
+    world("wix");
+    const { proposalId, failed } = await failedPreview();
+    state.previewAnswer = { status: 200, body: { url: NATIVE, previewId: "preview-abc" } };
+    state.fetchCalls = [];
+    const { retryPreviewAction } = await import("@/app/c/[customerId]/preview/actions");
+
+    await Promise.all([
+      settle(retryPreviewAction("tenant-a", "site-a", proposalId, failed.id)),
+      settle(retryPreviewAction("tenant-a", "site-a", proposalId, failed.id)),
+    ]);
+
+    const rows = state.sqlite.prepare("SELECT status FROM site_reviews ORDER BY rowid").all() as { status: string }[];
+    expect(rows.filter((row) => row.status === "ready")).toHaveLength(1);
+    expect(rows.filter((row) => row.status === "failed")).toHaveLength(1);
+    expect(rows).toHaveLength(2);
+    expect(state.fetchCalls.filter((call) => call.url.endsWith("/wix-preview"))).toHaveLength(1);
+  });
+
+  it("keeps the change's ready review when a turn prepares a new revision with the same exact source tree", async () => {
+    world("wix");
+    const { recordWorkingCopy } = await import("@/lib/webmaster");
+    const site = await siteRow();
+    await recordWorkingCopy(state.database, site, "Narrow the header", "Done.", working(), "owner");
+    const before = state.sqlite
+      .prepare("SELECT id, status, preview_url, source_json FROM site_reviews ORDER BY rowid")
+      .all() as { id: string; status: string; preview_url: string | null; source_json: string | null }[];
+    expect(before).toHaveLength(1);
+    expect(before[0]).toMatchObject({ status: "ready", preview_url: NATIVE });
+
+    state.fetchCalls = [];
+    await recordWorkingCopy(
+      state.database,
+      site,
+      "What are your opening hours?",
+      "Tuesday to Sunday.",
+      working(DIFF, "rev-9f8e7d6c5b4a3210", "tree-workspace-1"),
+      "owner",
+    );
+
+    const after = state.sqlite
+      .prepare("SELECT id, status, preview_url, source_json FROM site_reviews ORDER BY rowid")
+      .all() as { id: string; status: string; preview_url: string | null; source_json: string | null }[];
+    expect(after).toEqual(before);
+    expect(state.fetchCalls.filter((call) => call.url.endsWith("/wix-preview"))).toHaveLength(0);
+    expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM chat_messages").get()).toMatchObject({ n: 0 });
+    const proposal = state.sqlite.prepare("SELECT preview_json FROM code_proposals WHERE site_id = 'site-a'").get() as {
+      preview_json: string;
+    };
+    expect(JSON.parse(proposal.preview_json).revision.identity).toBe(IDENTITY);
+  });
+
+  it("supersedes the old ready review when the newly prepared revision's exact source tree differs", async () => {
+    world("wix");
+    const { recordWorkingCopy } = await import("@/lib/webmaster");
+    const site = await siteRow();
+    await recordWorkingCopy(state.database, site, "Narrow the header", "Done.", working(), "owner");
+    const old = state.sqlite.prepare("SELECT id FROM site_reviews ORDER BY rowid DESC LIMIT 1").get() as { id: string };
+    state.previewAnswer = { status: 200, body: { url: "https://preview.wix.com/site/preview-456", previewId: "preview-456" } };
+    state.fetchCalls = [];
+
+    await recordWorkingCopy(
+      state.database,
+      site,
+      "Also change the padding",
+      "Done.",
+      working(DIFF, "rev-9f8e7d6c5b4a3210", "tree-workspace-2"),
+      "owner",
+    );
+
+    const rows = state.sqlite
+      .prepare("SELECT id, status, preview_url, superseded_by, source_json FROM site_reviews ORDER BY rowid")
+      .all() as {
+      id: string;
+      status: string;
+      preview_url: string | null;
+      superseded_by: string | null;
+      source_json: string | null;
+    }[];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ id: old.id, status: "superseded", superseded_by: rows[1]!.id });
+    expect(rows[1]).toMatchObject({ status: "ready", preview_url: "https://preview.wix.com/site/preview-456" });
+    expect(JSON.parse(rows[1]!.source_json!)).toEqual({
+      identity: "rev-9f8e7d6c5b4a3210",
+      base_commit: BASE,
+      tree: "tree-workspace-2",
+    });
+    expect(state.fetchCalls.filter((call) => call.url.endsWith("/wix-preview"))).toHaveLength(1);
   });
 
   it("keeps Wix mixed and held changes refused even with a stored preview URL", async () => {

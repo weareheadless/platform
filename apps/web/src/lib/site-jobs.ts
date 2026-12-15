@@ -24,7 +24,7 @@ import { runPublishOperation } from "./publish-operations";
 import { readRelease, refreshRelease } from "./site-release";
 import { claimBrief, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
-import { collectChatTurn, firstBuildTurn, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
+import { collectChatTurn, firstBuildTurn, resumeProposalReviewFreeze, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
 
 export type SiteJob =
   | { kind: "site-create"; siteId: string }
@@ -44,7 +44,9 @@ export type SiteJob =
   /** A release was started; wait for the site's build to answer and say so in the chat. */
   | { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string }
   /** One durable publish operation: CMS writes and/or a code release under one approval. */
-  | { kind: "publish-review"; siteId: string; operationId: string };
+  | { kind: "publish-review"; siteId: string; operationId: string }
+  /** A workspace revision was still preparing; freeze its review once it is prepared or the bound is spent. */
+  | { kind: "review-freeze"; siteId: string; proposalId: string; identity: string; attempt: number };
 
 /**
  * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
@@ -66,6 +68,17 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
   }
   if (value.kind === "publish-review") {
     return typeof value.operationId === "string" && Boolean(value.operationId);
+  }
+  if (value.kind === "review-freeze") {
+    return (
+      typeof value.proposalId === "string" &&
+      Boolean(value.proposalId) &&
+      typeof value.identity === "string" &&
+      Boolean(value.identity) &&
+      typeof value.attempt === "number" &&
+      Number.isInteger(value.attempt) &&
+      value.attempt >= 0
+    );
   }
   if (value.kind === "chat-collect") {
     return (
@@ -170,7 +183,7 @@ async function scheduleChatCollect(
   await queue.send(next, { delaySeconds });
 }
 
-type QueueBinding = { send(body: SiteJob): Promise<unknown> };
+type QueueBinding = { send(body: SiteJob, options?: { delaySeconds?: number }): Promise<unknown> };
 
 /** Re-send a job after a delay; used when a duplicate delivery must wait for a live lease to expire. */
 async function rescheduleSiteJob(job: SiteJob, delaySeconds: number): Promise<void> {
@@ -187,8 +200,11 @@ async function rescheduleSiteJob(job: SiteJob, delaySeconds: number): Promise<vo
   await queue.send(job, { delaySeconds });
 }
 
-/** Send one job, or — with no queue configured — do it now. */
-export async function enqueueSiteJob(job: SiteJob, options: { database?: D1Database } = {}): Promise<"queued" | "done"> {
+/** Send one job, or — with no queue configured — do it now unless the caller needs a delayed follow-up. */
+export async function enqueueSiteJob(
+  job: SiteJob,
+  options: { database?: D1Database; delaySeconds?: number; inline?: boolean } = {},
+): Promise<"queued" | "done"> {
   let queue: QueueBinding | undefined;
   try {
     const { env } = await getCloudflareContext({ async: true });
@@ -198,9 +214,11 @@ export async function enqueueSiteJob(job: SiteJob, options: { database?: D1Datab
     queue = undefined;
   }
   if (queue) {
-    await queue.send(job);
+    if (options.delaySeconds !== undefined) await queue.send(job, { delaySeconds: options.delaySeconds });
+    else await queue.send(job);
     return "queued";
   }
+  if (options.inline === false) return "done";
   await runSiteJob(job, { inline: true, database: options.database });
   return "done";
 }
@@ -242,6 +260,10 @@ export async function runSiteJob(job: SiteJob, options: { inline?: boolean; data
   if (!site || site.status !== "ready") return;
   if (job.kind === "release-watch") {
     await watchRelease(database, site.id, job.releaseId, job.proposalId, options.inline ? 0 : 10 * 60_000);
+    return;
+  }
+  if (job.kind === "review-freeze") {
+    await resumeProposalReviewFreeze(database, site, job.proposalId, job.identity, job.attempt);
     return;
   }
   if (job.kind === "chat-turn") {

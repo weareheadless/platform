@@ -10,12 +10,12 @@ import { db } from "@/lib/db";
 import { encodeRouteQuery } from "@/lib/preview-route";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
-import { linkedReview, type SiteReview } from "@/lib/site-reviews";
+import { currentReviewForChange, isRetryablePreviewFailure, isWixPreviewFailure, linkedReview, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal, rollbackTargetProblem } from "@/lib/site-release";
 import { activePublishOperationForSite, canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 
-import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
+import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPreviewAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
 
 /**
@@ -65,6 +65,33 @@ export default async function PreviewPage({
   const previewProblem = change.previewProblem;
   const approvalProblem = change.approvalProblem;
   const nativePreviewUrl = !superseded && !previewProblem ? change.nativePreviewUrl : null;
+  const latestCodeReview =
+    change.kind === "code"
+      ? await currentReviewForChange(database, site.id, {
+          proposalId: change.id,
+          identity: change.revision?.identity ?? null,
+        }).catch(() => null)
+      : null;
+  const retryableWixPreview = Boolean(
+    !superseded &&
+      site.provider === "wix" &&
+      change.kind === "code" &&
+      change.status === "proposed" &&
+      latestCodeReview &&
+      latestCodeReview.proposal_id === change.id &&
+      latestCodeReview.status === "failed" &&
+      isRetryablePreviewFailure(latestCodeReview) &&
+      (latestCodeReview.source?.identity ?? null) === (change.revision?.identity ?? null),
+  );
+  const retryWixMessage = retryableWixPreview && latestCodeReview
+    ? isWixPreviewFailure(latestCodeReview)
+      ? `This change's native Wix preview could not be prepared, so it cannot be approved${
+          latestCodeReview.error?.trim() ? ` (${latestCodeReview.error.trim().slice(0, 200)})` : ""
+        }. Use Prepare preview again to try again.`
+      : `This change's review could not be prepared yet${
+          latestCodeReview.error?.trim() ? ` (${latestCodeReview.error.trim().slice(0, 200)})` : ""
+        }. Use Prepare preview again to try again.`
+    : null;
   const operation = storedReview
     ? await latestPublishOperationForReview(database, storedReview.id).catch(() => null)
     : await latestPublishOperationFor(
@@ -224,7 +251,7 @@ export default async function PreviewPage({
         </p>
       ) : previewProblem ? (
         <p className="pv-miss" role="status">
-          {previewProblem}
+          {retryWixMessage ?? previewProblem}
         </p>
       ) : nativePreviewUrl ? (
         <div className="pv-frame">
@@ -322,7 +349,14 @@ export default async function PreviewPage({
 
       {superseded ? null : previewProblem || (!pending && approvalProblem) ? (
         <footer className="pv-actions">
-          <a className="btn" href={`/c/${customerId}/site/${site.id}/edit`}>
+          {retryableWixPreview && latestCodeReview ? (
+            <form action={retryPreviewAction.bind(null, customerId, site.id, change.id, latestCodeReview.id)}>
+              <button className="btn" type="submit">
+                Prepare preview again
+              </button>
+            </form>
+          ) : null}
+          <a className={retryableWixPreview ? "pv-ghost" : "btn"} href={`/c/${customerId}/site/${site.id}/edit`}>
             Back to the site
           </a>
         </footer>

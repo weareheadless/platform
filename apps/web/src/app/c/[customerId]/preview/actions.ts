@@ -22,6 +22,7 @@ import { readProposal } from "@/lib/code-proposals";
 import { readRelease } from "@/lib/site-release";
 import { rollbackRelease, stageRevision } from "@/lib/site-stage";
 import { enqueueSiteJob } from "@/lib/site-jobs";
+import { retryFailedProposalPreview } from "@/lib/webmaster";
 import {
   cancelQueuedOperation,
   canRetryOperation,
@@ -618,6 +619,56 @@ export async function releaseProposalAction(
   }
   revalidatePath(`/c/${customerId}/preview/${proposalId}`);
   revalidatePath(editorPath(customerId, siteId));
+}
+
+/**
+ * Prepare the current change's native Wix preview again after a transient Wix preview failure.
+ *
+ * It freezes the same proposal and the same prepared revision again — no new turn, no new
+ * revision — and refuses a stale tab, a failure that was not the Wix preview, or a revision the
+ * workspace no longer holds as its current prepared one. A conditional claim on the failed review
+ * keeps two concurrent presses from creating two reviews.
+ */
+export async function retryPreviewAction(
+  customerId: string,
+  siteId: string,
+  proposalId: string,
+  reviewId?: string | null,
+): Promise<void> {
+  const session = await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  if (!site) redirect(editorPath(customerId, siteId));
+  const proposal = await readProposal(database, proposalId);
+  if (!proposal || proposal.site_id !== site.id) {
+    await note(site.id, "That change is not on this site, so its preview was not prepared again.");
+    redirect(editorPath(customerId, siteId));
+  }
+  if (proposal.status !== "proposed") {
+    await note(site.id, `That change is ${proposal.status}, so there is no preview to prepare again.`);
+    redirect(editorPath(customerId, siteId));
+  }
+  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
+    await note(
+      site.id,
+      "That change is no longer the one waiting on this site, so its preview was not prepared again. Look at the change that is waiting now.",
+    );
+    redirect(editorPath(customerId, siteId));
+  }
+  const wanted = reviewIdOf(reviewId);
+  const result = await retryFailedProposalPreview(database, site, proposal.id, wanted, session.sub);
+  revalidatePath(`/c/${customerId}/preview/${proposalId}`);
+  revalidatePath(editorPath(customerId, siteId));
+  if (result.status === "ready") {
+    redirect(previewPath(customerId, proposalId, result.review.id));
+  }
+  if (result.status === "failed") {
+    const sentence = `The native Wix preview could not be prepared again (${result.error.slice(0, 200)}).`;
+    await note(site.id, sentence);
+    redirect(previewPath(customerId, proposalId, result.reviewId, sentence));
+  }
+  await note(site.id, `Preview not prepared again: ${result.reason}`);
+  redirect(previewPath(customerId, proposalId, result.reviewId ?? wanted, result.reason));
 }
 
 /**
