@@ -191,7 +191,7 @@ async function passThrough(
      this proxy is the same file through the origin the rest of the page is read from. */
   const modules = mount !== null && /(?:java|ecma)script|typescript/i.test(type);
   const body = type.startsWith("text/css")
-    ? rewriteStylesheet(await upstream.text(), prefix, reviewId)
+    ? rewriteStylesheet(await upstream.text(), prefix, reviewId, mount)
     : modules
       ? rewriteModule(await upstream.text(), mount ?? "", prefix, reviewId)
       : await upstream.arrayBuffer();

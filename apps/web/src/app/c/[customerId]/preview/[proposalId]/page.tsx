@@ -97,7 +97,8 @@ export default async function PreviewPage({
   } catch {
     // Rendered outside a request (a test): the deployed host is the answer anyway.
   }
-  if (change.preview && !superseded && !previewProblem && !nativePreviewUrl) {
+  // A revision owns the frame. Fetching a live sketch here delays it by up to five seconds.
+  if (change.preview && !change.revision?.identity && !superseded && !previewProblem && !nativePreviewUrl) {
     try {
       const live = await fetch(new URL(path, site.url), {
         headers: { "user-agent": "WeAreHeadless/preview" },

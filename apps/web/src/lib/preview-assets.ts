@@ -91,9 +91,28 @@ function local(url: string): boolean {
 function withReview(url: string, reviewId?: string | null): string {
   if (!reviewId) return url;
   const hashAt = url.indexOf("#");
-  const base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  const beforeHash = hashAt >= 0 ? url.slice(0, hashAt) : url;
   const hash = hashAt >= 0 ? url.slice(hashAt) : "";
-  return `${base}${base.includes("?") ? "&" : "?"}r=${encodeURIComponent(reviewId)}${hash}`;
+  const queryAt = beforeHash.indexOf("?");
+  const path = queryAt >= 0 ? beforeHash.slice(0, queryAt) : beforeHash;
+  const query = queryAt >= 0 ? beforeHash.slice(queryAt + 1) : "";
+  const pairs = query
+    .split("&")
+    .filter((pair) => {
+      if (!pair) return false;
+      const rawKey = pair.split("=")[0]!;
+      let key = rawKey;
+      try {
+        key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+      } catch {
+        // A malformed escape is not our review parameter; keep the pair.
+      }
+      return key !== "r";
+    });
+  /* The review id is reserved by the asset route: one exact id per URL, never a duplicate and
+     never an earlier id that would win the route's first-value lookup. */
+  pairs.push(`r=${encodeURIComponent(reviewId)}`);
+  return `${path}?${pairs.join("&")}${hash}`;
 }
 
 export function rewriteUrls(text: string, prefix: string, reviewId?: string | null): string {
@@ -123,14 +142,34 @@ function srcset(value: string, map: (url: string) => string): string {
     .join(", ");
 }
 
+/** Whether a URL names a path under the workspace preview's mount, and not a sibling prefix. */
+function onMount(url: string, mount: string): boolean {
+  return url === mount || url.startsWith(`${mount}/`) || url.startsWith(`${mount}?`) || url.startsWith(`${mount}#`);
+}
+
 /**
  * A stylesheet is rewritten on the way through, for its root-absolute `url()`s only: a relative
  * one resolves against the proxy's copy of the same path, which is where it is served anyway.
+ *
+ * The prepared revision's runtime has already moved some root-absolute references under its own
+ * preview `mount` (`/v1/workspace/preview/<identity>/…`), while others stay raw (`/fonts/…`). Both
+ * kinds point at this proxy once: a mounted URL loses the mount before the proxy prefix is added,
+ * and a raw URL gains the prefix directly. Adding the prefix in front of the mount would ask this
+ * proxy for a path that starts with the mount and nest it upstream.
  */
-export function rewriteStylesheet(css: string, prefix: string, reviewId?: string | null): string {
+export function rewriteStylesheet(css: string, prefix: string, reviewId?: string | null, mount?: string | null): string {
+  const rawMount = (mount ?? "").trim().replace(/\/+$/, "");
+  const root = rawMount && !rawMount.startsWith("/") ? `/${rawMount}` : rawMount;
   return css.replace(/url\((["']?)([^)"']+)\1\)/gi, (_m, quote: string, url: string) => {
     const trimmed = url.trim();
-    return local(trimmed) ? `url(${quote}${withReview(`${prefix}${trimmed}`, reviewId)}${quote})` : `url(${quote}${url}${quote})`;
+    const target =
+      root && onMount(trimmed, root)
+        ? `${prefix}${trimmed.slice(root.length)}`
+        : local(trimmed)
+          ? `${prefix}${trimmed}`
+          : null;
+    if (target === null) return `url(${quote}${url}${quote})`;
+    return `url(${quote}${withReview(target, reviewId)}${quote})`;
   });
 }
 

@@ -214,7 +214,8 @@ export async function Workspace({
         : preview && !preview.native && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
           ? "preview"
           : null;
-  const placeholder = startPhase ? (
+  // A saved native preview is already served independently of the editing container.
+  const placeholder = startPhase && !preview?.native ? (
     <WorkspaceStarting
       phase={startPhase}
       cold={!sandbox?.warm}

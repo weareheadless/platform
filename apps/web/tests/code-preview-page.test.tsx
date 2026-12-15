@@ -205,7 +205,10 @@ describe("the proposal page", () => {
       manifest_total: 0,
     } as unknown as import("@/lib/preview-revision").PreviewRevision;
 
-    const encoded = await render({ ...base, preview: null, revision }, { path: "/about%2Fteam" });
+    const live = vi.fn(async () => new Response(LIVE));
+    vi.stubGlobal("fetch", live);
+    const encoded = await render({ ...base, revision, preview: { html: [{ find: "old", replace: "new" }] } }, { path: "/about%2Fteam" });
+    expect(live).not.toHaveBeenCalled();
     // Canonical encoded path once, then escaped once more as the outer query value.
     expect(encoded).toContain("path=%2Fabout%252Fteam");
     expect(encoded).not.toContain("%25252F");

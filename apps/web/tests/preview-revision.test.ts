@@ -758,6 +758,49 @@ describe("the query the asset proxy forwards to the workspace", () => {
   });
 });
 
+describe("the CSS the asset proxy returns for a prepared revision", () => {
+  it("moves mounted and raw urls onto the proxy once, without nesting the mount", async () => {
+    const mount = `/v1/workspace/preview/${IDENTITY}`;
+    const css = [
+      `@font-face{src:url(${mount}/fonts/allura.woff2) format("woff2")}`,
+      `.raw{background:url(/img/icon.png)}`,
+      `.query{background:url(${mount}/img/photo.webp?v=2)}`,
+    ].join("");
+    state.workspace = () =>
+      new Response(css, {
+        status: 200,
+        headers: {
+          "content-type": "text/css",
+          "x-preview-revision": IDENTITY,
+          "x-preview-state": "prepared",
+          "x-preview-mount": mount,
+        },
+      });
+    const proposal = await change({ revision: revision as unknown as undefined });
+    const reviewId = state.reviewIds[proposal.id]!;
+    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route");
+
+    const answer = await GET(
+      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/Header.astro?type=style&lang.css&r=${reviewId}`),
+      { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "Header.astro"] }) },
+    );
+    const out = await answer.text();
+    const prefix = `https://app.test/c/tenant-a/preview/${proposal.id}/asset`;
+
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("content-type")).toContain("text/css");
+    expect(out).toContain(`url(${prefix}/fonts/allura.woff2?r=${reviewId})`);
+    expect(out).toContain(`url(${prefix}/img/icon.png?r=${reviewId})`);
+    expect(out).toContain(`url(${prefix}/img/photo.webp?v=2&r=${reviewId})`);
+    expect(out).not.toContain(`${prefix}${mount}`);
+    expect(out).not.toContain(`${mount}/fonts`);
+    expect(out.match(new RegExp(`r=${reviewId}`, "g"))).toHaveLength(3);
+    expect(state.calls.find((url) => url.includes(`/preview/${IDENTITY}/`))).toBe(
+      `https://workspace.test/v1/workspace/preview/${IDENTITY}/src/Header.astro?type=style&lang.css`,
+    );
+  });
+});
+
 describe("the labelled approximation", () => {
   it("is drawn for a legacy change with no stored review when the workspace cannot answer, and says it is not verified", async () => {
     state.workspace = () => {

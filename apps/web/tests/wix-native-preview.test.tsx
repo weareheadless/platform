@@ -339,10 +339,12 @@ describe("showing only the stored native Wix preview", () => {
     expect(state.fetchCalls).toEqual([]);
   });
 
-  it("renders the native URL in the workspace preview frame and full-screen link instead of the local frame", async () => {
+  it.each(["absent", "starting", "failed"] as const)("renders the saved native frame and link when the sandbox is %s", async (status) => {
     world("wix");
     const proposalRow = await proposal();
     await freezeProposal(proposalRow.id, NATIVE);
+    const api = await import("@/lib/site-agent-api");
+    const sandbox = vi.spyOn(api, "readSandbox").mockResolvedValue({ state: status, warm: null });
     const { Workspace } = await import("@/components/workspace");
     const site = await siteRow();
     const element = await Workspace({
@@ -354,6 +356,7 @@ describe("showing only the stored native Wix preview", () => {
       subscription: null,
     });
     const html = renderToStaticMarkup(element);
+    expect(sandbox).toHaveBeenCalled();
     expect(html).toContain(`src="${NATIVE}"`);
     expect(html).toContain(`href="${NATIVE}"`);
     expect(html).not.toContain(`/preview/${proposalRow.id}/frame`);
