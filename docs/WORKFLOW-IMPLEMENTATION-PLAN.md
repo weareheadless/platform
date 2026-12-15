@@ -41,6 +41,8 @@ Use `apps/web/src/lib/content-job-schedule.ts`, `content-jobs.ts`, `worker.mjs` 
 
 **Gate 1:** two overlapping ticks, duplicated continuation, queue outage, expired page claim, stale definition, hold, pause/resume and 500 due slots. One occurrence per valid slot, zero repeated side effects. Prove bounded load on local Workers runtime before proposing activation.
 
+**Local continuation experiment:** `tests/content-job-capacity.test.ts` admitted 500/500 by minute 8 (2,026 statements including empty scan). With continuation sends failing after tick zero, 140 missed. Under 400/75/25 simultaneous demand the last tenant first got work after seven minutes in one SQLite ordering. Fake queue and in-memory dedup only. Next compare two direct admission pages per tick plus one optional continuation, with round-robin selection within each due instant. Require all three tenants on page one and 500/500 within grace without continuations. Prove the direct-page D1 budget and atomic ownership before adoption; no provider calls.
+
 ## 2 · Persistence and transport
 
 Use the next free migration numbers (0046 onward at baseline). Add **only** the fields needed by the slice. Additive schema, no conversion of historical executions. Validate `tests/fixtures/fake-d1.ts` and local Wrangler D1 from both fresh and previously migrated DBs.
