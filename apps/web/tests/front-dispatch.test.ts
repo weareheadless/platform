@@ -410,6 +410,22 @@ describe("exact run correlation when GitHub returns no run details", () => {
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 
+  it("waits for GitHub's run list to catch up after a 204 and still dispatches only once", async () => {
+    replyInOrder(
+      noContent(),
+      json(200, { workflow_runs: [] }),
+      json(200, { workflow_runs: [candidate()] }),
+    );
+    const waits: number[] = [];
+    const result = await dispatchFrontRelease(CHANGE, {
+      now: () => DISPATCH_AT,
+      sleep: async (ms) => { waits.push(ms); },
+    });
+    expect(result).toMatchObject({ dispatched: true, status: "dispatched", runId: "9001", reconciled: true });
+    expect(waits).toEqual([1000]);
+    expect(calls.map((call) => call.method)).toEqual(["POST", "GET", "GET"]);
+  });
+
   const rejected: { why: string; runs: () => Record<string, unknown>[]; message: string }[] = [
     { why: "no listed run", runs: () => [], message: "no run matching" },
     {
@@ -433,7 +449,7 @@ describe("exact run correlation when GitHub returns no run details", () => {
     it(`fails closed on ${why}: uncertain, one POST, never resent`, async () => {
       replyInOrder(noContent(), json(200, { workflow_runs: runs() }));
       const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
-      const result = await dispatchFrontRelease(CHANGE, { now: () => DISPATCH_AT });
+      const result = await dispatchFrontRelease(CHANGE, { now: () => DISPATCH_AT, correlationAttempts: 1 });
 
       expect(result).toMatchObject({
         dispatched: false,

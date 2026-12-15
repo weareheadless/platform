@@ -81,6 +81,10 @@ export type FrontDispatchDeps = {
   ref?: string;
   /** The clock the approval is minted against. Defaults to `Date.now`. */
   now?: () => number;
+  /** How many times a fresh dispatch may look for its run while GitHub's list catches up. */
+  correlationAttempts?: number;
+  /** Wait between those lookups; injectable so tests do not wait. */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 /**
@@ -466,7 +470,16 @@ export async function dispatchFrontRelease(change: FrontChange, deps: FrontDispa
     };
   }
 
-  const correlated = await correlateFrontRun(token, checked, { platformRepo: platform, ref, since: attemptedAt, now: now() });
+  /* GitHub can answer a dispatch with 204 and its run list can lag a moment behind the run it just
+     created. A fresh list that is still empty is not proof the run does not exist: look a few times
+     before failing closed, and never send the dispatch again. */
+  const attempts = Math.max(1, deps.correlationAttempts ?? 8);
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let correlated = await correlateFrontRun(token, checked, { platformRepo: platform, ref, since: attemptedAt, now: now() });
+  for (let attempt = 1; attempt < attempts && correlated.status === "none"; attempt += 1) {
+    await sleep(1000);
+    correlated = await correlateFrontRun(token, checked, { platformRepo: platform, ref, since: attemptedAt, now: now() });
+  }
   if (correlated.status === "found") {
     return dispatchedResult(platform, ref, correlated, true);
   }
