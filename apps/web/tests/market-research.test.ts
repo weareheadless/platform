@@ -5,7 +5,7 @@ import { HttpEvidenceProviderClient, type ResearchRequestPayload } from "@/lib/e
 import type { ContentJobMapping } from "@/lib/content-job-mapping";
 import type { OwnerContentContext } from "@/lib/content-job-context";
 import type { ContentKind } from "@/lib/content-jobs";
-import { seedCustomer, seedTenant, testDatabase } from "./fixtures/fake-d1";
+import { seedBinding, seedCustomer, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
 import { startStub, type Stub, type StubRequest, type StubReply } from "./fixtures/http-stub";
 
 /** Monday 14 December 2026, 09:00 UTC: ISO week 2026-W51. */
@@ -265,6 +265,152 @@ describe("weekly market research sweep", () => {
     const fallback = bodies.find((body) => body.tenantId === "services-fallback")!;
     expect(fallback.scope.market).toBe("Bristol");
     expect(fallback.scope.topics).toEqual(["Bookkeeping", "Tax Prep"]);
+  });
+
+  it("needs only the customer id and the optional crawlseo_site binding, never an Editorial tenant", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    seedResearchTenant(sqlite, "tenant-b");
+    sqlite
+      .prepare("DELETE FROM bindings WHERE system IN ('editorial_tenant', 'crawlseo_project')")
+      .run();
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-b' AND system = 'crawlseo_site'").run();
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        const body = request.body as ResearchRequestPayload;
+        return { status: 202, json: { runId: `run_${body.tenantId}`, status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 2, skipped: 0, started: 2 });
+    const bodies = stub.requests.map((request) => request.body as ResearchRequestPayload);
+    expect(bodies.find((body) => body.tenantId === "tenant-a")).toMatchObject({
+      tenantId: "tenant-a",
+      siteId: "tenant-a-site-crawl",
+      purpose: "market",
+    });
+    expect(bodies.find((body) => body.tenantId === "tenant-b")).toMatchObject({
+      tenantId: "tenant-b",
+      siteId: null,
+      purpose: "market",
+    });
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({ status: "requested", evidence_run_id: "run_tenant-a" });
+    expect(researchRow(sqlite, "tenant-b")).toMatchObject({ status: "requested", evidence_run_id: "run_tenant-b" });
+  });
+
+  it("skips a week with a clear reason when crawlseo_site is ambiguous", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    seedBinding(sqlite, "tenant-a", "crawlseo_site", "tenant-a-other-crawl");
+    const stub = await stubFor(() => ({ status: 500, json: {} }));
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
+    expect(stub.requests).toHaveLength(0);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "skipped",
+      reason: "more than one crawlseo_site mapping",
+    });
+  });
+
+  it("re-checks a skipped row once the profile changes, using the same customer-week key", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a", { market: "Bristol", topics: [], services: [] });
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_after_settings", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "skipped",
+      reason: "add what you offer or the topics you cover in Settings",
+    });
+
+    const unchanged = await sweepMarketResearch(database, provider, T0 + 60_000);
+    expect(unchanged).toMatchObject({ admitted: 0, skipped: 0, started: 0 });
+    expect(stub.requests).toHaveLength(0);
+
+    updateProfile(sqlite, "tenant-a", { topics: ["bread"], services: ["baking"] });
+    sqlite
+      .prepare("UPDATE business_profiles SET updated_at = ? WHERE customer_id = ?")
+      .run("2026-12-14T09:02:00Z", "tenant-a");
+    const changed = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(changed).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "requested",
+      evidence_run_id: "run_after_settings",
+    });
+    const posts = stub.requests.filter((request) => request.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect((posts[0]!.body as ResearchRequestPayload).idempotencyKey).toBe("market:tenant-a:2026-W51");
+  });
+
+  it("re-checks a skipped row when only the profile revision changed", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a", { market: "Bristol", topics: [], services: [] });
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_revision", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    await sweepMarketResearch(database, provider, T0);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({ status: "skipped" });
+    updateProfile(sqlite, "tenant-a", { topics: ["bread"] });
+    sqlite.prepare("UPDATE business_profiles SET revision = revision + 1 WHERE customer_id = ?").run("tenant-a");
+    const changed = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(changed).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "requested",
+      evidence_run_id: "run_revision",
+    });
+  });
+
+  it("re-checks a no-profile skip when the profile is created later", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "late-profile");
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_late", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
+    expect(researchRow(sqlite, "late-profile")).toMatchObject({
+      status: "skipped",
+      reason: "no business profile",
+    });
+    const unchanged = await sweepMarketResearch(database, provider, T0 + 60_000);
+    expect(unchanged).toMatchObject({ admitted: 0, started: 0 });
+
+    seedProfile(sqlite, "late-profile", "ready", 1);
+    updateProfile(sqlite, "late-profile", {
+      market: "Bristol",
+      topics: ["bread"],
+      services: ["baking"],
+      audience: "People who live nearby",
+    });
+    sqlite
+      .prepare("UPDATE business_profiles SET created_at = ?, updated_at = ? WHERE customer_id = ?")
+      .run("2026-12-14T09:02:00Z", "2026-12-14T09:02:00Z", "late-profile");
+    const created = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(created).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(researchRow(sqlite, "late-profile")).toMatchObject({
+      status: "requested",
+      evidence_run_id: "run_late",
+    });
   });
 
   it("replays a lost start response with the same idempotency key", async () => {

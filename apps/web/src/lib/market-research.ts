@@ -5,12 +5,12 @@
  * finished market research the provider already has. A row is inserted before the provider is
  * called and the provider's idempotency key is `market:<customer>:<week>`, so a lost start
  * response is replayed safely instead of starting a second paid run. A customer with no profile
- * or no market is recorded as skipped for the week, not retried every minute.
+ * or no topic/service to research is recorded as skipped for the week, and re-checked once the
+ * profile changes after that skip.
  */
 import { all, first } from "./db";
 import type { D1Database } from "./d1";
 import { isoInstant } from "./content-job-schedule";
-import { readContentJobMapping } from "./content-job-mapping";
 import { readProfile } from "./profile";
 import type {
   ResearchReadResult,
@@ -119,8 +119,27 @@ function questionFor(input: {
 }
 
 type BuildResult =
-  | { ok: true; payload: ResearchRequestPayload }
-  | { ok: false; reason: string };
+  | { ok: true; payload: ResearchRequestPayload; profileRevision: number }
+  | { ok: false; reason: string; profileRevision: number | null };
+
+/**
+ * The market run needs only the tenant (the customer id) and the CrawlSEO site id, which is
+ * optional. It has no Editorial or project involvement, so a missing Editorial tenant must not
+ * skip it; only an ambiguous site mapping cannot be given one honest site.
+ */
+async function readMarketSiteId(
+  database: D1Database,
+  customerId: string,
+): Promise<{ ok: true; siteId: string | null } | { ok: false; reason: string }> {
+  const values = await all<{ value: string }>(
+    database
+      .prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value")
+      .bind(customerId),
+  );
+  if (values.length > 1) return { ok: false, reason: "more than one crawlseo_site mapping" };
+  const value = values[0]?.value?.trim();
+  return { ok: true, siteId: value ? value : null };
+}
 
 async function buildRequest(
   database: D1Database,
@@ -129,17 +148,22 @@ async function buildRequest(
   nowMs: number,
 ): Promise<BuildResult> {
   const profile = await readProfile(database, customerId);
-  if (!profile) return { ok: false, reason: "no business profile" };
+  if (!profile) return { ok: false, reason: "no business profile", profileRevision: null };
+  const profileRevision = Math.max(1, profile.revision);
   const market = (profile.market ?? "").trim() || null;
   // A market run needs at least one topic: the owner's declared topics, else what they offer.
   // With neither there is nothing to research, so the week is skipped with an actionable reason.
   let topics = cleanTopics(profile.topics);
   if (!topics.length) topics = cleanTopics(profile.services);
   if (!topics.length) {
-    return { ok: false, reason: "add what you offer or the topics you cover in Settings" };
+    return {
+      ok: false,
+      reason: "add what you offer or the topics you cover in Settings",
+      profileRevision,
+    };
   }
-  const mapping = await readContentJobMapping(database, customerId, "");
-  if (mapping.state !== "ok") return { ok: false, reason: mapping.code };
+  const site = await readMarketSiteId(database, customerId);
+  if (!site.ok) return { ok: false, reason: site.reason, profileRevision };
 
   const rawLanguage = (profile.language ?? "").trim().toLowerCase();
   const languages = [rawLanguage || "en"];
@@ -155,8 +179,8 @@ async function buildRequest(
   const payload: ResearchRequestPayload = {
     schemaVersion: "research-run/1",
     kind: "research_request",
-    tenantId: mapping.mapping.tenantId,
-    siteId: mapping.mapping.siteId,
+    tenantId: customerId,
+    siteId: site.siteId,
     purpose: "market",
     question: questionFor({
       name: profile.name,
@@ -175,14 +199,14 @@ async function buildRequest(
       geography: null,
     },
     context: {
-      profileRevision: Math.max(1, profile.revision),
+      profileRevision,
       profileHash,
     },
     budget: { ...MARKET_RESEARCH_BUDGET },
     idempotencyKey: `market:${customerId}:${weekKey}`,
     requestedBy: { appId: "headless-platform", runId: null, actionId: null },
   };
-  return { ok: true, payload };
+  return { ok: true, payload, profileRevision };
 }
 
 function mapProviderStatus(status: string): MarketResearchStatus {
@@ -222,6 +246,7 @@ async function insertRow(
     weekKey: string;
     status: "requested" | "skipped";
     reason: string | null;
+    profileRevision: number | null;
     nowIso: string;
   },
 ): Promise<boolean> {
@@ -229,8 +254,8 @@ async function insertRow(
   const result = await database
     .prepare(
       `INSERT INTO market_research
-        (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at)
-       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5, ?6)
+        (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision)
+       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5, ?6, ?7)
        ON CONFLICT (customer_id, week_key) DO NOTHING`,
     )
     .bind(
@@ -240,6 +265,67 @@ async function insertRow(
       input.reason,
       input.nowIso,
       finishedAt,
+      input.profileRevision,
+    )
+    .run();
+  return (result.meta.changes ?? 0) > 0;
+}
+
+/** Re-record a skipped row after its profile changed, guarded by the checked_at that made it eligible. */
+async function updateSkippedRow(
+  database: D1Database,
+  input: {
+    customerId: string;
+    weekKey: string;
+    previousCheckedAt: string;
+    reason: string;
+    profileRevision: number | null;
+    nowIso: string;
+  },
+): Promise<boolean> {
+  const result = await database
+    .prepare(
+      `UPDATE market_research
+          SET status = 'skipped', evidence_run_id = NULL, reason = ?4, requested_at = ?5,
+              checked_at = ?5, finished_at = ?5, profile_revision = ?6
+        WHERE customer_id = ?1 AND week_key = ?2 AND status = 'skipped' AND checked_at = ?3`,
+    )
+    .bind(
+      input.customerId,
+      input.weekKey,
+      input.previousCheckedAt,
+      input.reason,
+      input.nowIso,
+      input.profileRevision,
+    )
+    .run();
+  return (result.meta.changes ?? 0) > 0;
+}
+
+/** Turn an eligible skipped row into a requested row before the provider call. */
+async function claimSkippedRow(
+  database: D1Database,
+  input: {
+    customerId: string;
+    weekKey: string;
+    previousCheckedAt: string;
+    profileRevision: number;
+    nowIso: string;
+  },
+): Promise<boolean> {
+  const result = await database
+    .prepare(
+      `UPDATE market_research
+          SET status = 'requested', evidence_run_id = NULL, reason = NULL, requested_at = ?4,
+              checked_at = ?4, finished_at = NULL, profile_revision = ?5
+        WHERE customer_id = ?1 AND week_key = ?2 AND status = 'skipped' AND checked_at = ?3`,
+    )
+    .bind(
+      input.customerId,
+      input.weekKey,
+      input.previousCheckedAt,
+      input.nowIso,
+      input.profileRevision,
     )
     .run();
   return (result.meta.changes ?? 0) > 0;
@@ -300,17 +386,33 @@ async function admitCustomers(
   counts: MarketResearchSweepResult,
 ): Promise<void> {
   const nowIso = isoInstant(nowMs);
-  const candidates = await all<{ customerId: string }>(
+  const candidates = await all<{ customerId: string; previousCheckedAt: string | null }>(
     database
       .prepare(
-        `SELECT c.id AS customerId
+        `SELECT c.id AS customerId, m.checked_at AS previousCheckedAt
            FROM customers c
-          WHERE NOT EXISTS (
-            SELECT 1 FROM market_research m
-             WHERE m.customer_id = c.id AND m.week_key = ?1
-          )
+           LEFT JOIN market_research m
+             ON m.customer_id = c.id AND m.week_key = ?1
+           LEFT JOIN business_profiles p
+             ON p.id = (
+               SELECT p2.id FROM business_profiles p2
+                WHERE p2.customer_id = c.id
+                ORDER BY p2.created_at DESC
+                LIMIT 1
+             )
+          WHERE m.customer_id IS NULL
+             OR (
+               m.status = 'skipped'
+               AND p.id IS NOT NULL
+               AND (
+                 m.reason = 'no business profile'
+                 OR p.updated_at > m.checked_at
+                 OR p.created_at > m.checked_at
+                 OR (m.profile_revision IS NOT NULL AND p.revision <> m.profile_revision)
+               )
+             )
           ORDER BY COALESCE(
-            (SELECT MAX(m.requested_at) FROM market_research m WHERE m.customer_id = c.id),
+            (SELECT MAX(m2.requested_at) FROM market_research m2 WHERE m2.customer_id = c.id),
             ''
           ) ASC,
           c.id ASC
@@ -322,24 +424,43 @@ async function admitCustomers(
     counts.admitted += 1;
     const built = await buildRequest(database, candidate.customerId, weekKey, nowMs);
     if (!built.ok) {
-      const inserted = await insertRow(database, {
-        customerId: candidate.customerId,
-        weekKey,
-        status: "skipped",
-        reason: built.reason,
-        nowIso,
-      });
-      if (inserted) counts.skipped += 1;
+      const recorded = candidate.previousCheckedAt === null
+        ? await insertRow(database, {
+            customerId: candidate.customerId,
+            weekKey,
+            status: "skipped",
+            reason: built.reason,
+            profileRevision: built.profileRevision,
+            nowIso,
+          })
+        : await updateSkippedRow(database, {
+            customerId: candidate.customerId,
+            weekKey,
+            previousCheckedAt: candidate.previousCheckedAt,
+            reason: built.reason,
+            profileRevision: built.profileRevision,
+            nowIso,
+          });
+      if (recorded) counts.skipped += 1;
       continue;
     }
-    const inserted = await insertRow(database, {
-      customerId: candidate.customerId,
-      weekKey,
-      status: "requested",
-      reason: null,
-      nowIso,
-    });
-    if (!inserted) continue;
+    const claimed = candidate.previousCheckedAt === null
+      ? await insertRow(database, {
+          customerId: candidate.customerId,
+          weekKey,
+          status: "requested",
+          reason: null,
+          profileRevision: built.profileRevision,
+          nowIso,
+        })
+      : await claimSkippedRow(database, {
+          customerId: candidate.customerId,
+          weekKey,
+          previousCheckedAt: candidate.previousCheckedAt,
+          profileRevision: built.profileRevision,
+          nowIso,
+        });
+    if (!claimed) continue;
     const started = await provider.startResearch(built.payload);
     if (started.state === "ok") {
       const status = await markStarted(database, { customerId: candidate.customerId, weekKey }, started, nowIso);
