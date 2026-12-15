@@ -64,10 +64,11 @@ export type ShownChange = {
 
 const text = (value: unknown): string => (value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value));
 
+export const VIEW_ONLY_NOTICE = "Preview only. Ask in chat for a new preview before publishing.";
 const WIX_SKETCH_REFUSAL =
-  "This Wix change has no verified native Wix preview saved with its review: an HTML sketch or unverified preview cannot be approved. Prepare a native Wix preview and save its URL with the review before approving.";
+  "The Wix preview is unavailable. Ask in chat for a new preview before publishing.";
 const WIX_HELD_REFUSAL =
-  "Wix's native preview does not include held CMS or Custom Code changes, and this change holds CMS or menu edits that it cannot show, so it cannot be approved here.";
+  "Wix can’t show these content or menu changes in a preview. You can’t publish them here.";
 
 /** A saved Wix native preview URL must be an absolute https URL, never a sketch or placeholder. */
 export function wixNativePreviewUrl(value: string | null | undefined): string | null {
@@ -196,7 +197,8 @@ export async function readChange(
       site?.provider === "wix"
         ? wixPreviewRefusal({ site, kind: "code", review: wixReview })
         : null;
-    const nativePreviewUrl = wixCodeNativePreviewUrl(site, proposal, wixReview);
+    const recovered = site?.provider === "wix" && !storedWixReview && proposal.status === "proposed" ? proposal.viewOnlyUrl : null;
+    const nativePreviewUrl = wixCodeNativePreviewUrl(site, proposal, wixReview) ?? recovered ?? null;
     return {
       id: proposal.id,
       kind: "code",
@@ -213,8 +215,8 @@ export async function readChange(
       staged: Boolean(releaseBranch(proposal)),
       stagedRevision: proposal.staged?.revision ?? null,
       edits: linkedChange ? editsForCalls(linkedChange.calls) : [],
-      approvalProblem: wixProblem,
-      previewProblem: wixProblem,
+      approvalProblem: recovered ? VIEW_ONLY_NOTICE : wixProblem,
+      previewProblem: recovered ? null : wixProblem,
     };
   }
 

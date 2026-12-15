@@ -374,7 +374,7 @@ describe("showing only the stored native Wix preview", () => {
     const wrongReview = await freezeProposal(wrong.id, NATIVE, "rev-different00000000");
     const shownWrong = await readChange(state.database, proposalRow.id, wrongReview);
     expect(shownWrong?.nativePreviewUrl).toBeNull();
-    expect(shownWrong?.approvalProblem).toContain("sketch");
+    expect(shownWrong?.approvalProblem).toContain("The Wix preview is unavailable");
 
     await expect(
       PreviewPage({
@@ -402,7 +402,7 @@ describe("showing only the stored native Wix preview", () => {
     state.sqlite.prepare("UPDATE site_reviews SET preview_url = 'http://preview.wix.com/site/not-https' WHERE id = ?").run(invalid.id);
     const shownInvalid = await readChange(state.database, proposalRow.id);
     expect(shownInvalid?.nativePreviewUrl).toBeNull();
-    expect(shownInvalid?.approvalProblem).toContain("sketch");
+    expect(shownInvalid?.approvalProblem).toContain("The Wix preview is unavailable");
 
     expect(state.fetchCalls).toEqual([]);
   });
@@ -438,7 +438,7 @@ describe("showing only the stored native Wix preview", () => {
     const { readChange } = await import("@/lib/change-view");
     const shown = await readChange(state.database, change.id, review);
     expect(shown?.nativePreviewUrl).toBeNull();
-    expect(shown?.approvalProblem).toContain("held CMS or Custom Code");
+    expect(shown?.approvalProblem).toContain("content or menu changes");
     expect(shown?.previewProblem).toBe(shown?.approvalProblem);
   });
 });

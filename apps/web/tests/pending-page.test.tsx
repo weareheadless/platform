@@ -70,8 +70,8 @@ describe("a change waiting for the owner", () => {
       return change.id;
     });
     expect(html).toContain("Ready for you · not live");
-    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
-    expect(html).toContain("cannot be approved here");
+    expect(html).toContain("Wix can’t show these content or menu changes");
+    expect(html).toContain("You can’t publish them here");
     // No HTML sketch or frame is offered as approval for a held Wix change.
     expect(html).not.toContain('sandbox="allow-scripts"');
     expect(html).not.toContain("Approve and put it live");
@@ -108,8 +108,8 @@ describe("a change waiting for the owner", () => {
       });
       return { id: change.id, reviewId: review.id };
     });
-    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
-    expect(html).toContain("cannot be approved here");
+    expect(html).toContain("Wix can’t show these content or menu changes");
+    expect(html).toContain("You can’t publish them here");
     expect(html).not.toContain("rev-held1234567890");
     expect(html).not.toContain('/frame?k=');
     expect(html).not.toContain("The change, drawn on the live page");
@@ -210,8 +210,8 @@ describe("a change waiting for the owner", () => {
       return { id: change.id, reviewId: review.id };
     });
     expect(html).toContain("Partly published · check the result");
-    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
-    expect(html).toContain("cannot be approved here");
+    expect(html).toContain("Wix can’t show these content or menu changes");
+    expect(html).toContain("You can’t publish them here");
     expect(html).not.toContain("Try publishing again");
     expect(html).not.toContain("Approve and put it live");
     expect(html).not.toContain("Discard");
@@ -250,8 +250,8 @@ describe("a change waiting for the owner", () => {
       return { id: change.id, reviewId: review.id };
     });
     expect(html).toContain("Publish failed · not live");
-    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
-    expect(html).toContain("cannot be approved here");
+    expect(html).toContain("Wix can’t show these content or menu changes");
+    expect(html).toContain("You can’t publish them here");
     expect(html).not.toContain("Try publishing again");
     expect(html).not.toContain("Approve and put it live");
   });

@@ -199,7 +199,7 @@ export default async function PreviewPage({
         <span className="pv-badge">{badge}</span>
         <h1>{change.title}</h1>
         <p className="pv-sub">
-          {pending
+          {site.provider === "wix" && (open || change.status === "proposed") && !released ? "Your changes aren’t live yet." : pending
             ? open
               ? "Nothing on your site has changed. Approve this to put it live, or discard it and nothing happens."
               : applied
@@ -229,7 +229,7 @@ export default async function PreviewPage({
       ) : nativePreviewUrl ? (
         <div className="pv-frame">
           <div className="pv-bar">
-            <span>Native Wix preview of the proposed code</span>
+            <span>Wix preview</span>
             <a href={nativePreviewUrl} target="_blank" rel="noreferrer">
               Open the Wix preview
             </a>
@@ -320,7 +320,7 @@ export default async function PreviewPage({
         ))}
       </details>
 
-      {superseded ? null : previewProblem ? (
+      {superseded ? null : previewProblem || (!pending && approvalProblem) ? (
         <footer className="pv-actions">
           <a className="btn" href={`/c/${customerId}/site/${site.id}/edit`}>
             Back to the site

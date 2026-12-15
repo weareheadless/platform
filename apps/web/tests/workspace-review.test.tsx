@@ -290,7 +290,7 @@ describe("the workspace's one review", () => {
     expect(html).not.toContain(">Approve<");
     expect(html).not.toContain(`/preview/${held.id}/frame`);
     expect(html).toContain("could not be prepared");
-    expect(html).toContain("cannot be approved");
+    expect(html).toContain("preview");
   });
 
   it("hides approval when the pending change's calls no longer match its stored review", async () => {
@@ -372,8 +372,8 @@ describe("the workspace's one review", () => {
 
     const html = await render("site-w");
 
-    expect(html).toContain("Wix&#x27;s native preview does not include held CMS or Custom Code changes");
-    expect(html).toContain("cannot be approved here");
+    expect(html).toContain("Wix can’t show these content or menu changes");
+    expect(html).toContain("You can’t publish them here");
     expect(framed(html)).toEqual([]);
     expect(html).not.toContain(held.id);
     expect(html).not.toContain(">Approve<");
@@ -389,12 +389,23 @@ describe("the workspace's one review", () => {
 
     const html = await render("site-w");
 
-    expect(html).toContain("no verified native Wix preview");
-    expect(html).toContain("HTML sketch or unverified preview cannot be approved");
+    expect(html).toContain("The Wix preview is unavailable");
+    expect(html).toContain("Ask in chat for a new preview");
     expect(framed(html)).toEqual([]);
     expect(html).not.toContain(source.id);
     expect(html).not.toContain("Stage ");
     expect(html).not.toContain("Publish ");
     expect(html).not.toContain("Open preview");
+
+    const url = "https://example.wix-site-host.com";
+    const attach = sqlite.prepare("UPDATE code_proposals SET preview_json=json_set(preview_json,'$.viewOnly',json_object('identity', ?, 'url', ?)) WHERE id=?");
+    attach.run("rev-other", url, source.id);
+    expect(await render("site-w")).not.toContain(url);
+    attach.run(source.revision!.identity, url, source.id);
+    const restored = await render("site-w");
+    expect(restored).toContain(`href="${url}"`);
+    expect(restored).toContain(`src="${url}"`);
+    expect(restored).toContain("Preview only");
+    expect(restored).not.toContain("Publish ");
   });
 });

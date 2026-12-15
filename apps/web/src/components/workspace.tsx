@@ -9,7 +9,7 @@ import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
-import { wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
+import { VIEW_ONLY_NOTICE, wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
 import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock } from "@/lib/site-reviews";
 import { activePublishOperationForSite, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 import { latestRelease, previousRelease, rollbackTargetProblem } from "@/lib/site-release";
@@ -118,10 +118,12 @@ export async function Workspace({
   const hostedRepo = site.provider === "emdash" && Boolean(site.code_repo);
   const review = storedReview?.status === "superseded" ? null : chosen;
   const wixProblem = chosen ? wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview }) : null;
-  const approvalProblem =
+  const recovered = site.provider === "wix" && !storedReview && review?.kind === "code" && review.proposal.status === "proposed"
+    ? review.proposal.viewOnlyUrl : null;
+  const approvalProblem = recovered ? VIEW_ONLY_NOTICE :
     wixProblem ??
     (chosen?.kind === "pending" ? pendingReviewBlock(storedReview, chosen.change, hostedRepo, publishFailed) : null);
-  const previewProblem =
+  const previewProblem = recovered ? null :
     wixProblem ?? (chosen?.kind === "pending" ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed) : null);
   const operationBusy = Boolean(operation && (operation.status === "queued" || operation.status === "running"));
   const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
@@ -130,7 +132,7 @@ export async function Workspace({
     : operationStopped && operation?.error
       ? operation.error
       : null;
-  const displayProblem = previewProblem ?? approvalProblem ?? (approvalProblem ? null : operationNotice);
+  const displayProblem = previewProblem ?? approvalProblem ?? operationNotice;
   const contentDigest = review ? (storedReview?.content_digest ?? null) : null;
   const frameReviewId =
     review && storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed)
@@ -142,10 +144,10 @@ export async function Workspace({
       : review?.kind === "pending"
         ? (storedReview?.source?.identity ?? null)
         : null;
-  const nativePreviewUrl =
+  const nativePreviewUrl = recovered ?? (
     review?.kind === "code" && storedReview && storedReview.status !== "superseded" && !previewProblem
       ? wixCodeNativePreviewUrl(site, review.proposal, storedReview)
-      : null;
+      : null);
   /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
      capability for this one change and its exact stored review instead of the session. See
      lib/preview-frame-token.ts. A review that cannot be drawn does not take the window over; the

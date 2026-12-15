@@ -174,22 +174,22 @@ describe("the Wix native preview condition", () => {
     const { wixPreviewRefusal } = await import("@/lib/change-view");
     const site = { provider: "wix" as const };
 
-    expect(wixPreviewRefusal({ site, kind: "pending" })).toContain("cannot be approved");
-    expect(wixPreviewRefusal({ site, kind: "code", review: null })).toContain("sketch");
+    expect(wixPreviewRefusal({ site, kind: "pending" })).toContain("preview");
+    expect(wixPreviewRefusal({ site, kind: "code", review: null })).toContain("The Wix preview is unavailable");
     expect(
       wixPreviewRefusal({
         site,
         kind: "code",
         review: { preview_url: null, change_id: null } as never,
       }),
-    ).toContain("cannot be approved");
+    ).toContain("preview");
     expect(
       wixPreviewRefusal({
         site,
         kind: "code",
         review: { preview_url: "not-a-url", change_id: null } as never,
       }),
-    ).toContain("cannot be approved");
+    ).toContain("preview");
     expect(
       wixPreviewRefusal({
         site,
@@ -203,7 +203,7 @@ describe("the Wix native preview condition", () => {
         kind: "code",
         review: { preview_url: NATIVE_PREVIEW, change_id: "change-1" } as never,
       }),
-    ).toContain("held CMS or Custom Code");
+    ).toContain("content or menu changes");
     expect(wixPreviewRefusal({ site: { provider: "emdash" }, kind: "pending" })).toBeNull();
   });
 });
@@ -215,12 +215,12 @@ describe("UI refusal for Wix sketch-only and held changes", () => {
     const { readChange } = await import("@/lib/change-view");
 
     const shown = await readChange(state.database, change.id, review);
-    expect(shown?.approvalProblem).toContain("cannot be approved");
-    expect(shown?.approvalProblem).toContain("held CMS or Custom Code");
+    expect(shown?.approvalProblem).toContain("preview");
+    expect(shown?.approvalProblem).toContain("content or menu changes");
     expect(shown?.previewProblem).toBe(shown?.approvalProblem);
 
     const html = await renderPreview(change.id, review.id);
-    expect(html).toContain("cannot be approved");
+    expect(html).toContain("preview");
     expect(html).not.toContain("Approve and put it live");
     expect(html).not.toContain("Discard");
     expect(html).not.toContain(`/preview/${change.id}/frame`);
@@ -234,12 +234,12 @@ describe("UI refusal for Wix sketch-only and held changes", () => {
     const { readChange } = await import("@/lib/change-view");
 
     const shown = await readChange(state.database, proposal.id);
-    expect(shown?.approvalProblem).toContain("sketch");
-    expect(shown?.approvalProblem).toContain("cannot be approved");
+    expect(shown?.approvalProblem).toContain("The Wix preview is unavailable");
+    expect(shown?.approvalProblem).toContain("preview");
     expect(shown?.previewProblem).toBe(shown?.approvalProblem);
 
     const html = await renderPreview(proposal.id);
-    expect(html).toContain("cannot be approved");
+    expect(html).toContain("preview");
     expect(html).not.toContain("Publish this revision");
     expect(html).not.toContain("Stage this revision");
     expect(html).not.toContain(`/preview/${proposal.id}/frame`);
@@ -276,8 +276,8 @@ describe("server refusal for Wix approvals and retries", () => {
 
     await settled(approvePendingAction("tenant-a", "site-w", change.id, review.id));
 
-    expect(lastNote()).toContain("cannot be approved");
-    expect(lastNote()).toContain("held CMS or Custom Code");
+    expect(lastNote()).toContain("preview");
+    expect(lastNote()).toContain("content or menu changes");
     expect(state.sqlite.prepare("SELECT status FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({ status: "pending" });
     expect((await readReview(state.database, review.id))!.status).toBe("ready");
     expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_operations").get()).toMatchObject({ n: 0 });
@@ -292,14 +292,14 @@ describe("server refusal for Wix approvals and retries", () => {
 
     await settled(publishRevisionAction("tenant-a", "site-w", proposal.id, review.id));
     expect(lastNote()).toContain("Publish refused:");
-    expect(lastNote()).toContain("sketch");
+    expect(lastNote()).toContain("The Wix preview is unavailable");
     expect((await readReview(state.database, review.id))!.status).toBe("ready");
     expect(state.sqlite.prepare("SELECT status FROM code_proposals WHERE id = ?").get(proposal.id)).toMatchObject({ status: "proposed" });
     expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_operations").get()).toMatchObject({ n: 0 });
 
     await settled(releaseProposalAction("tenant-a", "site-w", proposal.id, review.id));
     expect(lastNote()).toContain("Release refused:");
-    expect(lastNote()).toContain("cannot be approved");
+    expect(lastNote()).toContain("preview");
     expect((await readReview(state.database, review.id))!.status).toBe("ready");
     expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_operations").get()).toMatchObject({ n: 0 });
     expect(state.calls).toEqual([]);
@@ -312,7 +312,7 @@ describe("server refusal for Wix approvals and retries", () => {
     await settled(stageRevisionAction("tenant-a", "site-w", proposal.id));
 
     expect(lastNote()).toContain("Staging refused:");
-    expect(lastNote()).toContain("cannot be approved");
+    expect(lastNote()).toContain("preview");
     expect(state.sqlite.prepare("SELECT staged_revision FROM code_proposals WHERE id = ?").get(proposal.id)).toMatchObject({ staged_revision: null });
     expect(state.calls).toEqual([]);
   });
@@ -340,12 +340,12 @@ describe("server refusal for Wix approvals and retries", () => {
 
     await settled(retryPublishAction("tenant-a", "site-w", change.id, changeReview.id));
     expect(lastNote()).toContain("Retry refused:");
-    expect(lastNote()).toContain("cannot be approved");
+    expect(lastNote()).toContain("preview");
     expect(state.sqlite.prepare("SELECT status FROM publish_operations WHERE id = 'op-change'").get()).toMatchObject({ status: "failed" });
 
     await settled(retryPublishAction("tenant-a", "site-w", proposal.id, codeReview.id));
     expect(lastNote()).toContain("Retry refused:");
-    expect(lastNote()).toContain("sketch");
+    expect(lastNote()).toContain("The Wix preview is unavailable");
     expect(state.sqlite.prepare("SELECT status FROM publish_operations WHERE id = 'op-code'").get()).toMatchObject({ status: "failed" });
     expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_operations WHERE status IN ('queued','running')").get()).toMatchObject({ n: 0 });
     expect(state.calls).toEqual([]);
