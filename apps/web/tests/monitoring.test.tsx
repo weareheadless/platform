@@ -246,6 +246,72 @@ describe("agency monitoring read model", () => {
     const delta = monitoring.rows.find((row) => row.customerId === "customer-d")!;
     expect(delta.freshness.analytics).toEqual({ state: "not-cached" });
   });
+
+  it("reads only exact analytics cache endpoints within the literal project prefix", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "customer-a");
+    seedCustomer(sqlite, "customer-b");
+    seedCustomer(sqlite, "customer-c");
+    seedBinding(sqlite, "customer-a", "crawlseo_project", "project-a");
+    seedBinding(sqlite, "customer-b", "crawlseo_project", "project-b");
+    seedBinding(sqlite, "customer-c", "crawlseo_project", "project/encoded");
+
+    const cache = sqlite.prepare("INSERT INTO integration_cache (key, body, fetched_at) VALUES (?, ?, ?)");
+    const body = (observedAt: string) => JSON.stringify({
+      ga4: { observedAt },
+      gsc: { observedAt },
+    });
+    cache.run(
+      "crawlseo:/api/internal/platform/projects/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      body("2026-12-15T08:00:00Z"),
+      iso(NOW - 3_600_000),
+    );
+    cache.run(
+      "crawlseo:/api/internal/platform/projects/project-b/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      body("2026-12-15T09:00:00Z"),
+      iso(NOW - 1_800_000),
+    );
+    cache.run(
+      "crawlseo:/api/internal/platform/projects/project%2Fencoded/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      body("2026-12-15T07:00:00Z"),
+      iso(NOW - 7_200_000),
+    );
+
+    for (const key of [
+      "crawlseo:/api/internal/platform/projects/project-a/analytics",
+      "crawlseo:/api/internal/platform/projects/project-a/analytics-export?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/project-a/extra/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/project/encoded/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects0/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/other/projects/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
+    ]) {
+      cache.run(key, body("2026-12-15T12:00:00Z"), iso(NOW));
+    }
+
+    const monitoring = await readAgencyMonitoring(database, NOW);
+    const analyticsOf = (customerId: string) =>
+      monitoring.rows.find((row) => row.customerId === customerId)!.freshness.analytics;
+
+    expect(analyticsOf("customer-a")).toEqual({
+      state: "cached",
+      fetchedAt: iso(NOW - 3_600_000),
+      ga4ObservedAt: "2026-12-15T08:00:00Z",
+      gscObservedAt: "2026-12-15T08:00:00Z",
+    });
+    expect(analyticsOf("customer-b")).toEqual({
+      state: "cached",
+      fetchedAt: iso(NOW - 1_800_000),
+      ga4ObservedAt: "2026-12-15T09:00:00Z",
+      gscObservedAt: "2026-12-15T09:00:00Z",
+    });
+    expect(analyticsOf("customer-c")).toEqual({
+      state: "cached",
+      fetchedAt: iso(NOW - 7_200_000),
+      ga4ObservedAt: "2026-12-15T07:00:00Z",
+      gscObservedAt: "2026-12-15T07:00:00Z",
+    });
+    expect(monitoring.analyticsLastAt).toBe(iso(NOW - 1_800_000));
+  });
 });
 
 describe("agency monitoring page", () => {

@@ -81,6 +81,8 @@ export type AgencyMonitoring = {
 };
 
 const ANALYTICS_CACHE_PREFIX = "crawlseo:/api/internal/platform/projects/";
+const ANALYTICS_CACHE_PREFIX_END = "crawlseo:/api/internal/platform/projects0";
+const ANALYTICS_CACHE_SUFFIX = "/analytics?";
 const FOURTEEN_DAYS_MS = 14 * 86_400_000;
 
 function isoSeconds(ms: number): string {
@@ -231,12 +233,19 @@ export async function readAgencyMonitoring(
     }>(
       database
         .prepare(
-          `WITH analytics AS (
+          `WITH candidates AS (
              SELECT key, fetched_at AS fetchedAt,
-                    substr(key, length(?1) + 1,
-                           instr(substr(key, length(?1) + 1), '/analytics') - 1) AS projectKey
+                    substr(key, length(?1) + 1) AS rest
                FROM integration_cache
-              WHERE key LIKE ?2
+              WHERE key >= ?1
+                AND key < ?2
+           ),
+           analytics AS (
+             SELECT key, fetchedAt,
+                    substr(rest, 1, instr(rest, ?3) - 1) AS projectKey
+               FROM candidates
+              WHERE instr(rest, ?3) > 1
+                AND instr(rest, '/') = instr(rest, ?3)
            ),
            latest AS (
              SELECT key, projectKey, fetchedAt,
@@ -255,7 +264,7 @@ export async function readAgencyMonitoring(
              JOIN integration_cache ic ON ic.key = l.key
             WHERE l.rn = 1`,
         )
-        .bind(ANALYTICS_CACHE_PREFIX, `${ANALYTICS_CACHE_PREFIX}%/analytics?%`),
+        .bind(ANALYTICS_CACHE_PREFIX, ANALYTICS_CACHE_PREFIX_END, ANALYTICS_CACHE_SUFFIX),
     ),
     all<{ customerId: string; projectId: string }>(
       database.prepare(
