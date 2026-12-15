@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { RefreshWhile } from "@/components/refresh-while";
 import { requireAccess } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
@@ -118,7 +119,12 @@ export default async function PreviewPage({
   const publishFailed = Boolean(
     storedReview?.status === "failed" && operation && (operation.status === "failed" || operation.status === "partial"),
   );
-  const operationBusy = Boolean(operation && (operation.status === "queued" || operation.status === "running"));
+  /* The site's active operation includes a rollback, which is linked to the release being restored
+     rather than to this change, so reading only the change's latest operation would miss it. */
+  const activeSiteOperation = await activePublishOperationForSite(database, site.id).catch(() => null);
+  const operationBusy = Boolean(
+    activeSiteOperation || (operation && (operation.status === "queued" || operation.status === "running")),
+  );
   const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
   const operationRetryable = Boolean(operation && canRetryOperation(operation) && (storedReview?.status === "failed" || !storedReview));
   /* The frame's `path` carries an encoded path (lib/preview-route.ts): `/about%2Fteam` is one
@@ -171,7 +177,6 @@ export default async function PreviewPage({
   /* What a rollback from here would restore: the release that was live before this one. Read only
      when this change is live and nothing else is publishing, because that is the only time a
      rollback is offered. */
-  const activeSiteOperation = change.kind === "code" ? await activePublishOperationForSite(database, site.id).catch(() => null) : null;
   let previous =
     change.kind === "code" && release?.state === "succeeded" && !activeSiteOperation
       ? await previousRelease(database, site.id, release)
@@ -239,6 +244,7 @@ export default async function PreviewPage({
 
   return (
     <main className="pv">
+      {!superseded && operationBusy ? <RefreshWhile ms={5000} /> : null}
       <header className="pv-head">
         <span className="pv-badge">{badge}</span>
         <h1>{change.title}</h1>

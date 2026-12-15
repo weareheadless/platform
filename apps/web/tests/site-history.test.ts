@@ -128,3 +128,191 @@ describe("the change history", () => {
     ).toEqual([{ label: "New item in Testimonials", before: "", after: "Ann" }]);
   });
 });
+
+function seedProposal(
+  sqlite: ReturnType<typeof testDatabase>["sqlite"],
+  over: { id: string; site?: string; customer?: string; message: string },
+) {
+  sqlite
+    .prepare(
+      "INSERT INTO code_proposals (id, site_id, customer_id, message, branch, url, pull_request, files_json, status, author, created_at) VALUES (?, ?, ?, ?, 'main', '', 0, '[]', 'released', 'owner', '2026-12-09T20:00:00Z')",
+    )
+    .run(over.id, over.site ?? "site-a", over.customer ?? "tenant-a", over.message);
+}
+
+function seedReview(
+  sqlite: ReturnType<typeof testDatabase>["sqlite"],
+  over: { id: string; site?: string; customer?: string; proposal: string | null },
+) {
+  sqlite
+    .prepare(
+      "INSERT INTO site_reviews (id, site_id, customer_id, status, proposal_id, created_at) VALUES (?, ?, ?, 'published', ?, '2026-12-09T20:00:00Z')",
+    )
+    .run(over.id, over.site ?? "site-a", over.customer ?? "tenant-a", over.proposal);
+}
+
+function seedRelease(
+  sqlite: ReturnType<typeof testDatabase>["sqlite"],
+  over: {
+    id: string;
+    site?: string;
+    proposal?: string | null;
+    state?: string;
+    kind?: string;
+    created?: string;
+    finished?: string | null;
+    review?: string | null;
+    restores?: string | null;
+  },
+) {
+  sqlite
+    .prepare(
+      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, state, requested_by, created_at, finished_at, kind, restores, review_id) VALUES (?, ?, ?, 'owner/site', 'main', ?, 'owner', ?, ?, ?, ?, ?)",
+    )
+    .run(
+      over.id,
+      over.site ?? "site-a",
+      over.proposal ?? null,
+      over.state ?? "succeeded",
+      over.created ?? "2026-12-09T20:00:00Z",
+      over.finished ?? "2026-12-09T20:00:00Z",
+      over.kind ?? "release",
+      over.restores ?? null,
+      over.review ?? null,
+    );
+}
+
+describe("releases in the change history", () => {
+  it("merges successful releases and rollbacks with writes, newest finished first, and stays on one site", async () => {
+    const { database, sqlite } = world();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('site-b', 'tenant-a', 'https://other.invalid', 'ready', 'wix')")
+      .run();
+    seedProposal(sqlite, { id: "p1", message: "Put Riviera Maya under your name" });
+    seedProposal(sqlite, { id: "p-other", site: "site-b", message: "Another site's change" });
+    seedReview(sqlite, { id: "rev-1", proposal: "p1" });
+    seedReview(sqlite, { id: "rev-other", site: "site-b", proposal: "p-other" });
+
+    const writeId = write(sqlite, { at: "2026-12-09T21:37:16.100Z", after: { en: "Real estate" }, before: { en: "Real Estate" } });
+    seedRelease(sqlite, {
+      id: "rel-1",
+      proposal: "p1",
+      review: "rev-1",
+      created: "2026-12-09T22:00:00.000Z",
+      finished: "2026-12-09T22:04:00.000Z",
+    });
+    seedRelease(sqlite, {
+      id: "rel-failed",
+      proposal: "p1",
+      state: "failed",
+      created: "2026-12-09T22:10:00.000Z",
+      finished: "2026-12-09T22:11:00.000Z",
+    });
+    seedRelease(sqlite, {
+      id: "rel-running",
+      proposal: "p1",
+      state: "running",
+      created: "2026-12-09T22:12:00.000Z",
+      finished: null,
+    });
+    seedRelease(sqlite, {
+      id: "rel-other",
+      site: "site-b",
+      proposal: "p-other",
+      review: "rev-other",
+      created: "2026-12-09T22:20:00.000Z",
+      finished: "2026-12-09T22:21:00.000Z",
+    });
+    seedRelease(sqlite, {
+      id: "rel-rollback",
+      kind: "rollback",
+      restores: "rel-1",
+      created: "2026-12-09T23:00:00.000Z",
+      finished: "2026-12-09T23:05:00.000Z",
+    });
+
+    const entries = await readHistory(database, "site-a", 10);
+    expect(entries.map((entry) => entry.at)).toEqual([
+      "2026-12-09T23:05:00.000Z",
+      "2026-12-09T22:04:00.000Z",
+      "2026-12-09T21:37:16.100Z",
+    ]);
+    expect(entries.map((entry) => entry.kind)).toEqual(["release", "release", "change"]);
+
+    const rollback = entries[0];
+    if (!rollback || rollback.kind !== "release") throw new Error("expected rollback release entry");
+    expect(rollback.releaseKind).toBe("rollback");
+    expect(rollback.status).toBe("rollback");
+    expect(rollback.title).toMatch(/rolled back/i);
+    expect(rollback.ids).toEqual([]);
+    expect(rollback.href).toBeNull();
+
+    const released = entries[1];
+    if (!released || released.kind !== "release") throw new Error("expected release entry");
+    expect(released.title).toBe("Put Riviera Maya under your name");
+    expect(released.status).toBe("published");
+    expect(released.releaseKind).toBe("release");
+    expect(released.ids).toEqual([]);
+    expect(released.proposalId).toBe("p1");
+    expect(released.reviewId).toBe("rev-1");
+    expect(released.href).toBe("/c/tenant-a/preview/p1?r=rev-1");
+    expect(entries[2]!.ids).toEqual([writeId]);
+    expect(JSON.stringify(entries)).not.toContain("Another site's change");
+    expect(JSON.stringify(entries)).not.toContain("rel-failed");
+    expect(JSON.stringify(entries)).not.toContain("rel-running");
+  });
+
+  it("does not link a release to a review belonging to another site", async () => {
+    const { database, sqlite } = world();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('site-b', 'tenant-a', 'https://other.invalid', 'ready', 'wix')")
+      .run();
+    seedProposal(sqlite, { id: "p1", message: "New headline" });
+    seedReview(sqlite, { id: "rev-other", site: "site-b", proposal: "p1" });
+    seedRelease(sqlite, {
+      id: "rel-1",
+      proposal: "p1",
+      review: "rev-other",
+      created: "2026-12-09T22:00:00.000Z",
+      finished: "2026-12-09T22:04:00.000Z",
+    });
+    const [entry] = await readHistory(database, "site-a", 5);
+    if (entry?.kind !== "release") throw new Error("expected release entry");
+    expect(entry.reviewId).toBeNull();
+    expect(entry.href).toBe("/c/tenant-a/preview/p1");
+  });
+
+  it("never offers connector undo for a release, and refuses a stale undo when a release finished after the last write", async () => {
+    const { database, sqlite } = world();
+    write(sqlite, { at: "2026-12-09T21:37:16.100Z" });
+    seedProposal(sqlite, { id: "p1", message: "New headline" });
+    seedRelease(sqlite, {
+      id: "rel-1",
+      proposal: "p1",
+      created: "2026-12-09T22:00:00.000Z",
+      finished: "2026-12-09T22:04:00.000Z",
+    });
+
+    expect(await lastChange(database, "site-a")).toBeNull();
+    const [entry] = await readHistory(database, "site-a", 1);
+    expect(entry?.kind).toBe("release");
+
+    const later = write(sqlite, { at: "2026-12-09T22:30:00.000Z" });
+    expect((await lastChange(database, "site-a"))?.ids).toEqual([later]);
+  });
+
+  it("a release on another site does not block this site's last change", async () => {
+    const { database, sqlite } = world();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('site-b', 'tenant-a', 'https://other.invalid', 'ready', 'wix')")
+      .run();
+    const newest = write(sqlite, { at: "2026-12-09T21:37:16.100Z" });
+    seedRelease(sqlite, {
+      id: "rel-other",
+      site: "site-b",
+      created: "2026-12-09T22:00:00.000Z",
+      finished: "2026-12-09T22:04:00.000Z",
+    });
+    expect((await lastChange(database, "site-a"))?.ids).toEqual([newest]);
+  });
+});

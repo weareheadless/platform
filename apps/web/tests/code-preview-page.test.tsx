@@ -1,3 +1,4 @@
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { first } from "@/lib/db";
@@ -9,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ sub: "owner", role: "customer", customerId: "tenant-a" }) }));
+
+vi.mock("@/components/refresh-while", () => ({
+  RefreshWhile: ({ ms }: { ms?: number }) => React.createElement("span", { "data-refresh-while": String(ms ?? "") }),
+}));
 
 const state = vi.hoisted(() => ({ database: null as unknown as import("@/lib/d1").D1Database }));
 
@@ -242,4 +247,93 @@ describe("the proposal page", () => {
     expect(html).not.toContain("f".repeat(64));
     expect(html).not.toContain("&c=");
   });
+
+  it("refreshes while its publish operation is running, then shows the live result without ?r=", async () => {
+    await render({ ...base, preview: null });
+    const database = state.database;
+    const row = await first<{ id: string }>(database.prepare("SELECT id FROM code_proposals LIMIT 1"));
+    await database
+      .prepare(
+        "INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, status, steps_json, error, created_at) VALUES ('op-1', 'site-a', 'tenant-a', 'publish', ?1, 'running', '[]', NULL, '2026-12-15T10:00:00Z')",
+      )
+      .bind(row!.id)
+      .run();
+    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+    const loading = () =>
+      PreviewPage({
+        params: Promise.resolve({ customerId: "tenant-a", proposalId: row!.id }),
+        searchParams: Promise.resolve({}),
+      });
+
+    const running = renderToStaticMarkup(await loading());
+    expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+    expect(running).toContain('data-refresh-while="5000"');
+    expect(running).not.toContain("See it live");
+
+    await database
+      .prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-15T10:02:00Z' WHERE id = 'op-1'")
+      .run();
+    await database
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, run_url, created_at, finished_at) VALUES ('r-done', 'site-a', ?1, 'owner/site', 'main', 'abc', 'succeeded', 'https://github.com/run/1', '2026-12-15T10:00:00Z', '2026-12-15T10:02:00Z')",
+      )
+      .bind(row!.id)
+      .run();
+
+    const done = renderToStaticMarkup(await loading());
+    expect(done).toContain("Live now");
+    expect(done).toContain("See it live");
+    expect(done).not.toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+    expect(done).not.toContain("data-refresh-while");
+  });
+
+  it("refreshes a named review with ?r= and shows its result when the operation finishes", async () => {
+    await render({ ...base, preview: null });
+    const database = state.database;
+    const row = await first<{ id: string }>(database.prepare("SELECT id FROM code_proposals LIMIT 1"));
+    await database
+      .prepare(
+        `INSERT INTO site_reviews (id, site_id, customer_id, status, message, proposal_id, source_json,
+           content_contract, content_digest, content_text, created_at, frozen_at)
+         VALUES ('review-1', 'site-a', 'tenant-a', 'publishing', 'Put the place on the name line', ?1, NULL, 'content-v1', '', '{}', '2026-12-15T09:59:00Z', '2026-12-15T09:59:00Z')`,
+      )
+      .bind(row!.id)
+      .run();
+    await database
+      .prepare(
+        "INSERT INTO publish_operations (id, site_id, customer_id, kind, review_id, proposal_id, status, steps_json, error, created_at) VALUES ('op-2', 'site-a', 'tenant-a', 'publish', 'review-1', ?1, 'running', '[]', NULL, '2026-12-15T10:00:00Z')",
+      )
+      .bind(row!.id)
+      .run();
+    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
+    const loading = () =>
+      PreviewPage({
+        params: Promise.resolve({ customerId: "tenant-a", proposalId: row!.id }),
+        searchParams: Promise.resolve({ r: "review-1" }),
+      });
+
+    const running = renderToStaticMarkup(await loading());
+    expect(running).toContain('data-refresh-while="5000"');
+    expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+
+    await database
+      .prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-15T10:02:00Z' WHERE id = 'op-2'")
+      .run();
+    await database
+      .prepare("UPDATE site_reviews SET status = 'published', finished_at = '2026-12-15T10:02:00Z' WHERE id = 'review-1'")
+      .run();
+    await database
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, run_url, created_at, finished_at) VALUES ('r-done-2', 'site-a', ?1, 'owner/site', 'main', 'abc', 'succeeded', 'https://github.com/run/2', '2026-12-15T10:00:00Z', '2026-12-15T10:02:00Z')",
+      )
+      .bind(row!.id)
+      .run();
+
+    const done = renderToStaticMarkup(await loading());
+    expect(done).toContain("Live now");
+    expect(done).toContain("See it live");
+    expect(done).not.toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+    expect(done).not.toContain("data-refresh-while");
+  });
+
 });

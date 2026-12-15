@@ -41,31 +41,56 @@ export default async function SiteHistoryPage({ params }: { params: Promise<{ cu
 
       {entries.length ? (
         <ol className="hist-list">
-          {entries.map((entry) => (
-            <li className="hist-entry" key={entry.ids.join("-")}>
-              <div className="hist-when">
-                <span>{when(entry.at)}</span>
-                <span className="muted">{entry.author === "webmaster" ? "by the assistant" : "by you"}</span>
-              </div>
-              <div className="hist-edits">
-                <p className="hist-title">{entry.title}</p>
-                {entry.edits.slice(0, 6).map((edit, index) => (
-                  <div className="hist-edit" key={`${edit.label}:${index}`}>
-                    <span className="hist-label">{edit.label}</span>
-                    {edit.before ? <span className="hist-before">{edit.before}</span> : null}
-                    <span className="hist-after">{edit.after || "(empty)"}</span>
+          {entries.map((entry) => {
+            if (entry.kind === "release") {
+              const isRollback = entry.releaseKind === "rollback";
+              return (
+                <li className="hist-entry" key={`release:${entry.id}`}>
+                  <div className="hist-when">
+                    <span>{when(entry.at)}</span>
+                    <span className="muted">{entry.author === "webmaster" ? "by the assistant" : "by you"}</span>
                   </div>
-                ))}
-                {entry.edits.length > 6 ? <span className="muted small">+{entry.edits.length - 6} more fields</span> : null}
-                {entry.edits.length === 0 ? <span className="muted small">A change this cannot describe.</span> : null}
-              </div>
-              <form action={undoHistoryAction.bind(null, customerId, site.id, entry.ids.join(","))}>
-                <button className="hist-undo" type="submit">
-                  Roll back
-                </button>
-              </form>
-            </li>
-          ))}
+                  <div className="hist-edits">
+                    <p className="hist-title">{entry.title}</p>
+                    <div className="hist-edit">
+                      <span className={isRollback ? "hist-label" : "hist-after"}>{isRollback ? "Rollback" : "Published"}</span>
+                      {isRollback ? <span className="muted small">Rolled back to an earlier release</span> : null}
+                    </div>
+                    {entry.href ? (
+                      <Link className="hist-label" href={entry.href}>
+                        View the review
+                      </Link>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            }
+            return (
+              <li className="hist-entry" key={entry.ids.join("-")}>
+                <div className="hist-when">
+                  <span>{when(entry.at)}</span>
+                  <span className="muted">{entry.author === "webmaster" ? "by the assistant" : "by you"}</span>
+                </div>
+                <div className="hist-edits">
+                  <p className="hist-title">{entry.title}</p>
+                  {entry.edits.slice(0, 6).map((edit, index) => (
+                    <div className="hist-edit" key={`${edit.label}:${index}`}>
+                      <span className="hist-label">{edit.label}</span>
+                      {edit.before ? <span className="hist-before">{edit.before}</span> : null}
+                      <span className="hist-after">{edit.after || "(empty)"}</span>
+                    </div>
+                  ))}
+                  {entry.edits.length > 6 ? <span className="muted small">+{entry.edits.length - 6} more fields</span> : null}
+                  {entry.edits.length === 0 ? <span className="muted small">A change this cannot describe.</span> : null}
+                </div>
+                <form action={undoHistoryAction.bind(null, customerId, site.id, entry.ids.join(","))}>
+                  <button className="hist-undo" type="submit">
+                    Roll back
+                  </button>
+                </form>
+              </li>
+            );
+          })}
         </ol>
       ) : (
         <p className="hist-empty">No changes yet. When the assistant or you change something, it appears here with a way back.</p>

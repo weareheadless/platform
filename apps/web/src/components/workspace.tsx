@@ -1,5 +1,6 @@
 import { buyDomainAction, checkDomainAction, connectDomainAction, deleteSiteAction, disconnectDomainAction, manageBillingAction, searchDomainAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
+import { RefreshWhile } from "@/components/refresh-while";
 import { planPrice } from "@/components/plan-note";
 import { SiteFrame } from "@/components/site-frame";
 import { WorkspaceStarting, type StartPhase } from "@/components/workspace-starting";
@@ -82,10 +83,15 @@ export async function Workspace({
      leaves no line, which is what lets this ship before the coordinator states the field. */
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   const sandbox = agent ? await readSandbox(agent).catch(() => null) : null;
+  const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
   /* One review per site, chosen once. A source change and a content change live in different
      tables, and reading them separately is what once let the window draw one while the press
-     published another — or a change belonging to a different site under the same customer. */
-  const chosen = await latestReview(database, site.id).catch(() => null);
+     published another — or a change belonging to a different site under the same customer. A
+     proposal whose release has already succeeded is finished, whatever its row still says: the
+     editor shows the live site and the publish confirmation, not a preview gate. */
+  const latest = await latestReview(database, site.id).catch(() => null);
+  const chosen =
+    latest && !(latest.kind === "code" && live?.state === "succeeded" && live.proposalId === latest.id) ? latest : null;
   /* The content half of the review this window draws: the digest stored with that review record.
      It is public (it names bytes the review renders, not a credential) and it is in the frame URL
      and the iframe's key, so content that changed under an unchanged source identity gets its own
@@ -112,6 +118,9 @@ export async function Workspace({
   const publishFailed = Boolean(
     storedReview?.status === "failed" && operation && (operation.status === "failed" || operation.status === "partial"),
   );
+  /* A rollback operation has no review or proposal link, so the site's active operation is what
+     keeps the toolbar refreshing until it finishes. */
+  const activeOperation = await activePublishOperationForSite(database, site.id).catch(() => null);
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
@@ -122,7 +131,11 @@ export async function Workspace({
     review.proposal.status === "proposed" &&
     !(storedReview && (storedReview.status === "failed" || storedReview.status === "ready")) &&
     (review.proposal.revision?.state === "preparing" || storedReview?.status === "preparing");
-  const wixProblem = waitingForRevision ? null : chosen ? wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview }) : null;
+  const pendingChosen = Boolean(
+    chosen && (chosen.kind === "pending" ? chosen.change.status === "pending" : chosen.proposal.status === "proposed"),
+  );
+  const wixProblem =
+    waitingForRevision || !pendingChosen || !chosen ? null : wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview });
   const recovered = site.provider === "wix" && !storedReview && review?.kind === "code" && review.proposal.status === "proposed"
     ? review.proposal.viewOnlyUrl : null;
   const approvalProblem = recovered ? VIEW_ONLY_NOTICE :
@@ -132,7 +145,9 @@ export async function Workspace({
   const previewProblem = recovered ? null :
     waitingForRevision ? PREPARING_PREVIEW_NOTICE :
     wixProblem ?? (chosen?.kind === "pending" ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed) : null);
-  const operationBusy = Boolean(operation && (operation.status === "queued" || operation.status === "running"));
+  const operationBusy = Boolean(
+    activeOperation || (operation && (operation.status === "queued" || operation.status === "running")),
+  );
   const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
   const operationNotice = operationBusy
     ? "Publishing now. The result will land here and in the conversation when it finishes."
@@ -202,8 +217,6 @@ export async function Workspace({
     approvalProblem || previewProblem || operationBusy || operationStopped || storedReview?.status === "publishing"
       ? null
       : reviewPress(review, pressReviewId);
-  const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
-  const activeOperation = await activePublishOperationForSite(database, site.id).catch(() => null);
   const previous =
     live?.state === "succeeded" && !activeOperation
       ? await previousRelease(database, site.id, live).catch(() => null)
@@ -242,6 +255,15 @@ export async function Workspace({
       preview={review?.message ?? null}
     />
   ) : null;
+  const liveNotice =
+    !review && !activeOperation && live?.state === "succeeded"
+      ? {
+          text: `Live now. ${
+            live.kind === "rollback" ? "Rolled back" : "Released"
+          } by your site's own build at ${(live.finishedAt ?? live.createdAt).slice(11, 16)} UTC.`,
+          runUrl: live.runUrl,
+        }
+      : null;
   /* Rollback sits beside the window, together with the press and the preview link in one toolbar. */
   const rollback = back ? (
     <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
@@ -258,8 +280,22 @@ export async function Workspace({
     return (
       <section className="workspace">
         <h1 className="sr-only">Website editor</h1>
+        {operationBusy ? <RefreshWhile ms={5000} /> : null}
         {refused ? <p className="notice" role="status">{refused}</p> : null}
         {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
+        {liveNotice ? (
+          <p className="notice" role="status">
+            {liveNotice.text}
+            {liveNotice.runUrl ? (
+              <>
+                {" "}
+                <a href={liveNotice.runUrl} target="_blank" rel="noreferrer">
+                  The build
+                </a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
         <WorkspaceSurfaces
           site={
@@ -473,10 +509,24 @@ export async function Workspace({
   return (
     <section className="workspace">
       <h1 className="sr-only">Website editor</h1>
+      {operationBusy ? <RefreshWhile ms={5000} /> : null}
       {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
       {notice === "cancelled" ? <p className="notice">Checkout was cancelled. Your site stays online for free.</p> : null}
       {refused ? <p className="notice" role="status">{refused}</p> : null}
       {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
+      {liveNotice ? (
+        <p className="notice" role="status">
+          {liveNotice.text}
+          {liveNotice.runUrl ? (
+            <>
+              {" "}
+              <a href={liveNotice.runUrl} target="_blank" rel="noreferrer">
+                The build
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
       <WorkspaceSurfaces
         site={<SiteFrame url={site.url} version={version} working={working} preview={preview} placeholder={placeholder} loadingAllowed={startPhase !== "failed"} actions={

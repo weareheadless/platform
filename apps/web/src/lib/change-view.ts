@@ -10,6 +10,7 @@ import { pendingSketch, readPending, type PendingChange } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
 import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
+import { releaseOfProposal } from "./site-release";
 import { readSiteById, type SiteRow } from "./sites";
 
 export type ShownChange = {
@@ -194,13 +195,21 @@ export async function readChange(
       (storedWixReview.source?.identity ?? null) === proposalIdentity
         ? storedWixReview
         : null;
+    /* Preview and approval gates are for a change still waiting to be published. Once the
+       proposal is decided (or its release has succeeded), a missing or pruned review must not
+       turn the finished page into a preview refusal: the page shows the result instead. */
+    const released =
+      proposal.status === "proposed" && site?.provider === "wix"
+        ? (await releaseOfProposal(database, proposal.id).catch(() => null))?.state === "succeeded"
+        : false;
+    const awaitingPublication = proposal.status === "proposed" && !released;
     const wixProblem =
-      site?.provider === "wix"
+      site?.provider === "wix" && awaitingPublication
         ? wixPreviewRefusal({ site, kind: "code", review: wixReview })
         : null;
-    const recovered = site?.provider === "wix" && !storedWixReview && proposal.status === "proposed" ? proposal.viewOnlyUrl : null;
+    const recovered = site?.provider === "wix" && awaitingPublication && !storedWixReview ? proposal.viewOnlyUrl : null;
     const waitingForRevision =
-      proposal.status === "proposed" &&
+      awaitingPublication &&
       !(storedWixReview && (storedWixReview.status === "failed" || storedWixReview.status === "ready")) &&
       (proposal.revision?.state === "preparing" || storedWixReview?.status === "preparing");
     const nativePreviewUrl = wixCodeNativePreviewUrl(site, proposal, wixReview) ?? recovered ?? null;
@@ -260,15 +269,19 @@ export async function readChange(
         }
       : null;
   const linkedProposal = stored?.proposal_id ? await readProposal(database, stored.proposal_id).catch(() => null) : null;
-  const wixProblem = wixPreviewRefusal({ site, kind: "pending", review: stored });
-  const approvalProblem = wixProblem ?? pendingReviewBlock(stored, pending, hostedRepo, publishFailed);
-  const previewProblem = wixProblem
-    ? wixProblem
-    : stored
-      ? drawableReview
-        ? null
-        : pendingPreviewProblem(stored, hostedRepo, publishFailed)
-      : pendingPreviewProblem(null, hostedRepo);
+  /* A change that was applied is live: its page shows the result, never a preview refusal,
+     even if its review has since been pruned. Other states keep their existing gate. */
+  const applied = pending.status === "applied";
+  const wixProblem = applied ? null : wixPreviewRefusal({ site, kind: "pending", review: stored });
+  const approvalProblem = applied ? null : (wixProblem ?? pendingReviewBlock(stored, pending, hostedRepo, publishFailed));
+  const previewProblem = applied
+    ? null
+    : wixProblem ??
+      (stored
+        ? drawableReview
+          ? null
+          : pendingPreviewProblem(stored, hostedRepo, publishFailed)
+        : pendingPreviewProblem(null, hostedRepo));
   return {
     id: pending.id,
     kind: "pending",

@@ -23,6 +23,9 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,
 }));
+vi.mock("@/components/refresh-while", () => ({
+  RefreshWhile: ({ ms }: { ms?: number }) => React.createElement("span", { "data-refresh-while": String(ms ?? "") }),
+}));
 vi.mock("@/components/webmaster-chat", () => ({
   isWorking: () => false,
   WebmasterChat: () => <div className="chat-stub" />,
@@ -501,4 +504,83 @@ describe("the workspace's one review", () => {
     expect(html).toContain(">Approve<");
     expect(state.pressed).toContainEqual({ name: "approve", args: ["tenant-a", "site-a", held.id, review.id] });
   });
+
+  it("refreshes the editor while a publish operation is running and stops after it succeeds", async () => {
+    const { database, sqlite } = world();
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", "rev-aaaabbbbccccdddd");
+    sqlite
+      .prepare(
+        "INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, status, steps_json, requested_by, created_at) VALUES ('op-pub', 'site-a', 'tenant-a', 'publish', ?, 'running', '[]', 'owner', '2026-12-14T00:00:00Z')",
+      )
+      .run(source.id);
+
+    const running = await render("site-a");
+    expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+    expect(running).toContain('data-refresh-while="5000"');
+
+    sqlite.prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-pub'").run();
+    const done = await render("site-a");
+    expect(done).not.toContain('data-refresh-while');
+    expect(done).not.toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+  });
+
+  it("refreshes the editor while a rollback operation is running", async () => {
+    const { sqlite } = world();
+    sqlite
+      .prepare(
+        "INSERT INTO publish_operations (id, site_id, customer_id, kind, status, steps_json, requested_by, created_at) VALUES ('op-rb', 'site-h', 'tenant-a', 'rollback', 'queued', '[]', 'owner', '2026-12-14T00:00:00Z')",
+      )
+      .run();
+
+    const running = await render("site-h");
+    expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
+    expect(running).toContain('data-refresh-while="5000"');
+
+    sqlite.prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-rb'").run();
+    expect(await render("site-h")).not.toContain('data-refresh-while');
+  });
+
+  it("shows the live site and latest successful publish after a Wix change completes, even when its review is gone", async () => {
+    const { database, sqlite } = world();
+    const identity = "rev-aaaabbbbccccdddd";
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
+    sqlite
+      .prepare("UPDATE sites SET provider = 'wix' WHERE id = 'site-h'")
+      .run();
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, { id: "site-h", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+      calls: [],
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, run_url, created_at, finished_at, kind) VALUES ('rel-done', 'site-h', ?, 'owner/site', 'main', ?, 'succeeded', 'owner', 'https://github.com/owner/site/actions/runs/9', '2026-12-10T14:00:00Z', '2026-12-10T14:02:00Z', 'release')",
+      )
+      .run(source.id, "1".repeat(40));
+    sqlite.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?").run(source.id);
+    sqlite.prepare("DELETE FROM site_reviews WHERE id = ?").run(review.id);
+
+    const html = await render("site-h");
+    expect(html).not.toContain("The Wix preview is unavailable");
+    expect(html).not.toContain("Ask in chat for a new preview");
+    expect(html).toContain("Live now. Released by your site");
+    expect(html).toContain("own build at 14:02 UTC.");
+    expect(html).toContain('href="https://github.com/owner/site/actions/runs/9"');
+    expect(html).toContain('src="https://h.example.com/?v=0"');
+    expect(html).not.toContain(`/preview/${source.id}`);
+    expect(html).not.toContain('data-refresh-while');
+
+    // A stale proposed row whose release already succeeded is finished too.
+    sqlite.prepare("UPDATE code_proposals SET status = 'proposed' WHERE id = ?").run(source.id);
+    const stale = await render("site-h");
+    expect(stale).not.toContain("The Wix preview is unavailable");
+    expect(stale).toContain("Live now. Released by your site");
+    expect(stale).toContain("own build at 14:02 UTC.");
+  });
+
 });

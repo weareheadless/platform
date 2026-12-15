@@ -6,12 +6,12 @@ import { Icon } from "@/components/icon";
 import { encodeRouteQuery } from "@/lib/preview-route";
 
 /**
- * The owner's site at the centre of the screen — always as a preview, never as the live thing.
+ * The owner's site at the centre of the screen, or the change waiting for approval.
  *
- * This is the design window: it exists to show the site while it is being changed, so it does not
- * pretend to be the live address. The bar says "Preview" over the site's own host, and opening the
- * live site is its own link. When a change is waiting (a sketch, or words held for approval), the
- * same window shows the change instead of the page.
+ * With no preview and no loading placeholder the frame is the actual live public site, so the bar
+ * says "Live site" over the site's own host. When a change is waiting (a sketch, a draft, or words
+ * held for approval) the same window draws that private preview instead and labels it as a preview
+ * that is not live.
  */
 export type PreviewFrame = {
   src: string;
@@ -131,6 +131,12 @@ export function SiteFrame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity]);
 
+  /* Only a frame with neither a change preview nor a loading placeholder is the live public site:
+     an unpublished draft or a private preview URL is always `showing`, and while the workspace is
+     still starting `placeholder` takes the frame's place. */
+  const liveSite = !showing && !placeholder;
+  const previewing = showing || Boolean(placeholder);
+
   /* While editing, the sweep says the site is being worked on; the static "change not live" label
      does not take it away. An error is its own message in the chat, never the sweep. */
   const label = placeholder
@@ -139,13 +145,11 @@ export function SiteFrame({
       ? "Updating"
       : showing
         ? "Preview · change not live"
-        : flash
-          ? "Updated · preview"
-          : "Preview";
-  const state = placeholder ? "starting" : working ? "working" : showing ? "preview" : flash ? "fresh" : "preview";
+        : "Live site";
+  const state = placeholder ? "starting" : working ? "working" : showing ? "preview" : flash ? "fresh" : "live";
 
   return (
-    <div className="viewer" data-expanded={expanded || undefined} data-phone={phone ? "true" : undefined} data-preview="true" data-revision={preview?.preparedRevision ?? undefined}>
+    <div className="viewer" data-expanded={expanded || undefined} data-phone={phone ? "true" : undefined} data-preview={previewing ? "true" : undefined} data-revision={preview?.preparedRevision ?? undefined}>
       <div className="toolbar">
         <span className="status" data-state={state} title={preview?.preparedRevision ? `Revision ${preview.preparedRevision} of your site's own source` : undefined}>
           <span className="status-dot" aria-hidden="true" />
@@ -153,13 +157,19 @@ export function SiteFrame({
         </span>
         <a
           className="address"
-          data-preview="true"
+          data-preview={previewing ? "true" : undefined}
           href={url}
           target="_blank"
           rel="noreferrer"
-          title={showing ? "A preview of the change. Your live site is unchanged." : "A preview of your site. Open the live site in a new tab."}
+          title={
+            showing
+              ? "A preview of the change. Your live site is unchanged."
+              : liveSite
+                ? "Your live site. Open it in a new tab."
+                : "A preview of your site. Open the live site in a new tab."
+          }
         >
-          <b className="address-flag">Preview</b>
+          <b className="address-flag">{liveSite ? "Live site" : "Preview"}</b>
           <span>
             {host}
             {path}
@@ -188,12 +198,12 @@ export function SiteFrame({
               key={held.identity}
               onLoad={() => setLoaded(held.identity)}
               src={held.src}
-              title={showing ? "Preview of the proposed change" : "Preview of your site"}
+              title={showing ? "Preview of the proposed change" : liveSite ? "Your live site" : "Preview of your site"}
               sandbox={showing && !preview?.native ? "allow-scripts" : undefined}
             />
           )}
           {(placeholder || loaded !== held.identity) && loadingAllowed ? (
-            <div className="previewProgress" role="progressbar" aria-label="Loading preview" />
+            <div className="previewProgress" role="progressbar" aria-label={liveSite ? "Loading live site" : "Loading preview"} />
           ) : null}
           {working && !placeholder ? <div className="scan" aria-hidden="true" /> : null}
         </div>

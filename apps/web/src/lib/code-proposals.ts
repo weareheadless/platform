@@ -196,6 +196,24 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
 }
 
 /**
+ * A proposed row is superseded when a newer row for the same site was released.
+ *
+ * Releasing changes only the released row's status; older proposed rows from the same site stay
+ * in the table and would otherwise come back to the top of the list once the released one drops
+ * out of the proposed query. A release on another site says nothing about this site's changes.
+ * The tie-break on rowid keeps proposals written in the same millisecond in insertion order.
+ */
+const NOT_SUPERSEDED_BY_RELEASED = `NOT EXISTS (
+  SELECT 1 FROM code_proposals released
+  WHERE released.site_id = p.site_id
+    AND released.status = 'released'
+    AND (
+      released.created_at > p.created_at
+      OR (released.created_at = p.created_at AND released.rowid > p.rowid)
+    )
+)`;
+
+/**
  * The change the owner's workspace is holding right now, if the last one recorded is still it.
  *
  * A workspace turn edits the checkout; the change it leaves is not a new proposal each time the
@@ -204,7 +222,9 @@ export async function readProposal(database: D1Database, id: string): Promise<Co
  */
 export async function latestWorkspaceProposal(database: D1Database, siteId: string): Promise<CodeProposal | null> {
   const row = await database
-    .prepare("SELECT * FROM code_proposals WHERE site_id = ?1 AND branch = '' AND status = 'proposed' ORDER BY created_at DESC LIMIT 1")
+    .prepare(
+      `SELECT * FROM code_proposals p WHERE p.site_id = ?1 AND p.branch = '' AND p.status = 'proposed' AND ${NOT_SUPERSEDED_BY_RELEASED} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`,
+    )
     .bind(siteId)
     .first<Row>();
   return row ? show(row) : null;
@@ -237,7 +257,7 @@ export async function latestProposal(database: D1Database, customerId: string): 
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const { results } = await database
     .prepare(
-      "SELECT * FROM code_proposals WHERE customer_id = ?1 AND status = 'proposed' AND created_at > ?2 ORDER BY created_at DESC LIMIT 8",
+      `SELECT * FROM code_proposals p WHERE p.customer_id = ?1 AND p.status = 'proposed' AND p.created_at > ?2 AND ${NOT_SUPERSEDED_BY_RELEASED} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 8`,
     )
     .bind(customerId, since)
     .all<Row>();
@@ -255,7 +275,7 @@ export async function latestProposalForSite(database: D1Database, siteId: string
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const { results } = await database
     .prepare(
-      "SELECT * FROM code_proposals WHERE site_id = ?1 AND status = 'proposed' AND created_at > ?2 ORDER BY created_at DESC LIMIT 8",
+      `SELECT * FROM code_proposals p WHERE p.site_id = ?1 AND p.status = 'proposed' AND p.created_at > ?2 AND ${NOT_SUPERSEDED_BY_RELEASED} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 8`,
     )
     .bind(siteId, since)
     .all<Row>();

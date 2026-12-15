@@ -6,26 +6,29 @@ import { describe, expect, it } from "vitest";
 import { SiteFrame } from "@/components/site-frame";
 
 /**
- * The design window is always a preview.
+ * The window names what is actually in its frame.
  *
- * It exists to show the site while it is being changed, so it never presents itself as the live
- * address: the bar carries a Preview flag over the site's own host in every state, and the live
- * site is a separate link. When a change is waiting, the same window shows the change. While the
- * site is being edited the same window sweeps, even over a change that is already shown.
+ * With no preview and no loading placeholder it draws the actual live public site, so the status
+ * and address flag say "Live site". A waiting change — an unpublished draft or a private preview
+ * URL — still says it is a preview and not live, and a starting placeholder is still loading.
+ * While the site is being edited the same window sweeps, even over a change that is already shown.
  */
 
 const live = { url: "https://www.example.com", version: "v1", working: false };
 const change = { src: "/c/tenant-a/preview/p1/frame", revision: "p1:2026-12-07T00:00:00Z", label: "www.example.com" };
 
 describe("the site frame", () => {
-  it("shows the site as a preview, never as the live address", () => {
+  it("labels the actual live public site as Live site in the status and address flag", () => {
     const html = renderToStaticMarkup(<SiteFrame {...live} />);
-    expect(html).toContain('data-preview="true"');
-    expect(html).toContain("address-flag");
-    expect(html).toContain(">Preview<");
+    expect(html).toContain('data-state="live"');
+    expect(html).toContain('class="address-flag">Live site</b>');
+    expect(html).toContain('class="status" data-state="live"');
+    expect(html).toContain(">Live site</span>");
+    expect(html).not.toContain(">Preview<");
+    expect(html).not.toContain(">Updated · preview<");
+    expect(html).not.toContain('data-preview="true"');
     expect(html).toContain("www.example.com");
-    expect(html).not.toContain("Online");
-    // The live site is a link out, not the thing the bar claims to be.
+    // The live site is still the address the bar links to.
     expect(html).toContain('href="https://www.example.com"');
     expect(html).toContain('src="https://www.example.com/?v=v1"');
   });
@@ -34,9 +37,30 @@ describe("the site frame", () => {
     const html = renderToStaticMarkup(<SiteFrame {...live} preview={change} />);
     expect(html).toContain("Preview · change not live");
     expect(html).toContain("address-flag");
+    expect(html).toContain('class="address-flag">Preview</b>');
+    expect(html).toContain('data-preview="true"');
     expect(html).toContain('src="/c/tenant-a/preview/p1/frame?path=%2F"');
     // No switch that would turn the design window into the live site.
     expect(html).not.toContain(">Live<");
+    expect(html).not.toContain(">Live site<");
+  });
+
+  it("never labels a private or native preview URL as the live site", () => {
+    const native = renderToStaticMarkup(
+      <SiteFrame {...live} preview={{ ...change, src: "https://preview.wix.example/private-frame", native: true }} />,
+    );
+    expect(native).toContain("Preview · change not live");
+    expect(native).toContain('class="address-flag">Preview</b>');
+    expect(native).not.toContain(">Live site");
+
+    // A private preview URL passed as the frame's URL while loading is also not live.
+    const starting = renderToStaticMarkup(
+      <SiteFrame {...live} placeholder={<p>Starting your workspace</p>} />,
+    );
+    expect(starting).toContain(">Starting</span>");
+    expect(starting).toContain('class="address-flag">Preview</b>');
+    expect(starting).not.toContain(">Live site");
+    expect(starting).toContain('aria-label="Loading preview"');
   });
 
   it("draws the change inside the site's own frame, not our page around it", () => {
@@ -65,9 +89,13 @@ describe("the site frame", () => {
     expect(overChange).not.toContain("Preview · change not live");
     expect(overChange).toContain('src="/c/tenant-a/preview/p1/frame?path=%2F"');
 
-    // A first build, with no change to show, sweeps over the live site.
+    // A first build, with no change to show, sweeps over the live site; the working state stays
+    // Updating, while the address flag still names the live frame it is over.
     const overLive = renderToStaticMarkup(<SiteFrame {...live} working />);
     expect(overLive).toContain('class="scan"');
+    expect(overLive).toContain('data-state="working"');
+    expect(overLive).toContain(">Updating</span>");
+    expect(overLive).toContain('class="address-flag">Live site</b>');
   });
 
   it("sweeps only while editing, and an idle window has none", () => {

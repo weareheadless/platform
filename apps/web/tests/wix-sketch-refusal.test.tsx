@@ -350,4 +350,47 @@ describe("server refusal for Wix approvals and retries", () => {
     expect(state.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_operations WHERE status IN ('queued','running')").get()).toMatchObject({ n: 0 });
     expect(state.calls).toEqual([]);
   });
+
+  it("does not require a preview after a Wix code publish succeeds, with or without ?r=, even when the review is gone", async () => {
+    const proposal = await codeProposal("site-w");
+    const review = await freezeForProposal(proposal.id, "rev-1111222233334444", NATIVE_PREVIEW);
+    await state.sqlite.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?").run(proposal.id);
+    await state.sqlite.prepare("UPDATE site_reviews SET status = 'published', preview_url = NULL WHERE id = ?").run(review.id);
+    await state.sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, run_url, created_at, finished_at, kind) VALUES ('rel-wix', 'site-w', ?, 'owner/wix-site', 'main', ?, 'succeeded', 'https://github.com/run/wix', '2026-12-15T10:00:00Z', '2026-12-15T10:02:00Z', 'release')",
+      )
+      .bind(proposal.id, "a".repeat(40))
+      .run();
+
+    const withReview = await renderPreview(proposal.id, review.id);
+    expect(withReview).toContain("Live now");
+    expect(withReview).toContain("See it live");
+    expect(withReview).not.toContain("The Wix preview is unavailable");
+    expect(withReview).not.toContain("Ask in chat for a new preview");
+
+    await state.sqlite.prepare("DELETE FROM site_reviews WHERE id = ?").run(review.id);
+    const withoutReview = await renderPreview(proposal.id);
+    expect(withoutReview).toContain("Live now");
+    expect(withoutReview).toContain("See it live");
+    expect(withoutReview).not.toContain("The Wix preview is unavailable");
+    expect(withoutReview).not.toContain("Ask in chat for a new preview");
+  });
+
+  it("does not require a preview after a Wix held change is applied", async () => {
+    const { change } = await heldChange("site-w");
+    const review = await freezeForChange(change.id, NATIVE_PREVIEW);
+    await state.sqlite.prepare("UPDATE pending_changes SET status = 'applied', applied_at = '2026-12-15T10:02:00Z' WHERE id = ?").run(change.id);
+    await state.sqlite.prepare("UPDATE site_reviews SET status = 'published' WHERE id = ?").run(review.id);
+    const { readChange } = await import("@/lib/change-view");
+
+    const shown = await readChange(state.database, change.id, review);
+    expect(shown?.approvalProblem).toBeNull();
+    expect(shown?.previewProblem).toBeNull();
+    const html = await renderPreview(change.id, review.id);
+    expect(html).toContain("Live now");
+    expect(html).not.toContain("Wix can’t show these content or menu changes");
+    expect(html).not.toContain("The Wix preview is unavailable");
+  });
+
 });
