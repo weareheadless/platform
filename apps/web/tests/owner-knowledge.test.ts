@@ -107,9 +107,10 @@ describe("publishing the owner's declarations", () => {
     const outcome = await publishOwnerKnowledge(db, profile);
 
     expect(outcome).toMatchObject({ state: "published", revision: 1, documentRevision: 4 });
-    const [path, body, token] = mocks.post.mock.calls[0] as [string, Record<string, unknown>, string];
+    const [path, body, token, timeoutMs] = mocks.post.mock.calls[0] as [string, Record<string, unknown>, string, number];
     expect(path).toBe("/api/projects/knowledge");
     expect(token).toBe("cseo_token");
+    expect(timeoutMs).toBe(25_000);
     expect(body).toMatchObject({
       schemaVersion: "business-knowledge/1",
       kind: "document_write",
@@ -377,6 +378,13 @@ describe("publishing the owner's declarations", () => {
     expect(outcome.state).toBe("failed");
     expect(outcome.detail).toContain("409");
     expect(mocks.post).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails a timed-out knowledge write without retrying it", async () => {
+    mocks.post.mockRejectedValue(new Error("The operation was aborted due to timeout"));
+    const outcome = await publishOwnerKnowledge(database().database, profile);
+    expect(outcome).toMatchObject({ state: "failed", detail: "The operation was aborted due to timeout" });
+    expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
   it("never throws, so a failed publication cannot stop the owner's save", async () => {

@@ -28,6 +28,9 @@ import { readProjectCredential } from "./project-credentials";
 import type { BusinessProfile } from "./profile";
 import { readBindings } from "./views";
 
+/** A knowledge document write to CrawlSEO can take longer than a read. */
+const PROFILE_WRITE_TIMEOUT_MS = 25_000;
+
 /**
  * The canonical logical document id of a project's business knowledge.
  *
@@ -309,6 +312,7 @@ export async function publishOwnerKnowledge(
           changes,
         },
         credential.token,
+        PROFILE_WRITE_TIMEOUT_MS,
       );
       if (
         document.documentId !== documentId ||

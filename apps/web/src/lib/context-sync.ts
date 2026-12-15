@@ -20,6 +20,9 @@ import { crawlseoProjection, type BusinessProfile } from "./profile";
 import { readBindings } from "./views";
 import { db, nowIso } from "./db";
 
+/** A profile context write to CrawlSEO is a flat projection and can outlast a read. */
+const PROFILE_WRITE_TIMEOUT_MS = 25_000;
+
 export type SyncResult = {
   state: "synced" | "not-connected" | "failed";
   detail?: string;
@@ -54,7 +57,11 @@ async function syncSiteContext(
       await record(database, profile.id, "not-connected", detail ?? null);
       return detail ? { state: "not-connected", detail } : { state: "not-connected" };
     }
-    await crawlseoPost<{ siteId: string }>(`/api/internal/platform/sites/${encodeURIComponent(siteId)}/context`, body);
+    await crawlseoPost<{ siteId: string }>(
+      `/api/internal/platform/sites/${encodeURIComponent(siteId)}/context`,
+      body,
+      PROFILE_WRITE_TIMEOUT_MS,
+    );
     await record(database, profile.id, "synced", null);
     return { state: "synced" };
   } catch (error) {

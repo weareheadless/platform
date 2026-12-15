@@ -64,15 +64,19 @@ describe("syncing the owner's record to CrawlSEO", () => {
     const result = await syncProfile(database(), "customer-1", profile);
 
     expect(result.state).toBe("synced");
-    expect(mocks.post).toHaveBeenCalledWith("/api/internal/platform/sites/site-abc/context", {
-      language: "en",
-      audience: "People in Ghent who live in flats",
-      market: "Ghent",
-      brandVoice: "Warm and plain",
-      services: ["houseplants", "repotting"],
-      topics: ["plant care"],
-      goals: ["be found for plant shop Ghent"],
-    });
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/api/internal/platform/sites/site-abc/context",
+      {
+        language: "en",
+        audience: "People in Ghent who live in flats",
+        market: "Ghent",
+        brandVoice: "Warm and plain",
+        services: ["houseplants", "repotting"],
+        topics: ["plant care"],
+        goals: ["be found for plant shop Ghent"],
+      },
+      25_000,
+    );
     expect(mocks.prepare).toHaveBeenCalledWith(expect.stringContaining("sync_state = ?2"));
     expect(String(mocks.prepare.mock.calls[0]?.[0] ?? "")).not.toContain("updated_at");
   });
@@ -89,6 +93,14 @@ describe("syncing the owner's record to CrawlSEO", () => {
     mocks.post.mockRejectedValue(new Error("CrawlSEO /context returned 400: Invalid audience"));
     const result = await syncProfile(database(), "customer-1", profile);
     expect(result).toMatchObject({ state: "failed", detail: "CrawlSEO /context returned 400: Invalid audience" });
+  });
+
+  it("fails a timed-out context write without retrying it", async () => {
+    mocks.bindings.mockResolvedValue([{ system: "crawlseo_site", value: "site-abc", note: null }]);
+    mocks.post.mockRejectedValue(new Error("The operation was aborted due to timeout"));
+    const result = await syncProfile(database(), "customer-1", profile);
+    expect(result).toMatchObject({ state: "failed", detail: "The operation was aborted due to timeout" });
+    expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
   it("never throws, so a failed sync cannot stop a site being built", async () => {

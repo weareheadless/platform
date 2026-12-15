@@ -142,14 +142,18 @@ export async function crawlseoGet<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** One authenticated write to the platform API (the owner's ratings). Same token, same host. */
-export async function crawlseoPost<T>(path: string, body: unknown): Promise<T> {
+/**
+ * One authenticated write to the platform API (the owner's ratings and profile context). Same
+ * token, same host. The timeout defaults to the read timeout; a caller with a known slower write
+ * (profile context sync) can pass a longer one without changing every other write.
+ */
+export async function crawlseoPost<T>(path: string, body: unknown, timeoutMs: number = TIMEOUT_MS): Promise<T> {
   const { base, token } = await config();
   const response = await fetch(`${base}${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
   if (!response.ok) {
@@ -169,15 +173,21 @@ export async function crawlseoPost<T>(path: string, body: unknown): Promise<T> {
  *
  * The document routes are not on the platform bearer: CrawlSEO issues a `cseo_` token per project,
  * scoped to that project and workspace. Same host, different identity, so it is a separate
- * function rather than a third parameter on `crawlseoPost`.
+ * function rather than a third parameter on `crawlseoPost`. The timeout defaults to the read
+ * timeout; owner knowledge writes pass a longer one because a document revision can take longer.
  */
-export async function crawlseoServicePost<T>(path: string, body: unknown, token: string): Promise<T> {
+export async function crawlseoServicePost<T>(
+  path: string,
+  body: unknown,
+  token: string,
+  timeoutMs: number = TIMEOUT_MS,
+): Promise<T> {
   const { base } = await config();
   const response = await fetch(`${base}${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
   if (response.ok) return (await response.json()) as T;
