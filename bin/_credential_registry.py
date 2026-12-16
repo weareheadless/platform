@@ -161,33 +161,50 @@ def load_registry(path=None):
 def parse_home(home):
     """Return (kind, ...) for a registry home string.
 
-    A worker home may carry an optional wrangler working directory and config
-    path after the secret name: ``worker:<script>:<secret>[@<workdir>][#<config>]``.
+    A worker home may carry an optional wrangler working directory, config
+    path and Cloudflare API token environment variable after the secret name:
+    ``worker:<script>:<secret>[@<workdir>][#<config>][?token_env=<ENV>]``.
+    A host home may select one entry of a JSON object stored in an env value:
+    ``<path>:<KEY>#<field>=<value>`` (for example an EDITORIAL_TOKENS actor).
     """
     if home.startswith("worker:"):
         parts = home.split(":", 2)
         if len(parts) != 3:
             raise ValueError(f"bad worker home: {home}")
-        secret = parts[2]
+        secret_part = parts[2]
+        token_env = None
+        if "?" in secret_part:
+            secret_part, query = secret_part.split("?", 1)
+            for item in query.split("&"):
+                if item.startswith("token_env="):
+                    token_env = item.split("=", 1)[1] or None
         config = None
-        if "#" in secret:
-            secret, config = secret.split("#", 1)
+        if "#" in secret_part:
+            secret_part, config = secret_part.split("#", 1)
         workdir = None
-        if "@" in secret:
-            secret, workdir = secret.split("@", 1)
-        if not secret:
+        if "@" in secret_part:
+            secret_part, workdir = secret_part.split("@", 1)
+        if not secret_part:
             raise ValueError(f"bad worker home: {home}")
-        return ("worker", parts[1], secret, workdir, config)
+        return ("worker", parts[1], secret_part, workdir, config, token_env)
     if home.startswith("d1:"):
         return ("d1", home[3:])
     if home.startswith("postgres:"):
         return ("postgres", home[9:])
     if home.startswith("secrets-store:"):
         return ("secrets-store", home[14:])
+    selector = None
+    if "#" in home:
+        base, sel = home.rsplit("#", 1)
+        if "=" in sel:
+            field, value = sel.split("=", 1)
+            if field and value:
+                home = base
+                selector = (field, value)
     if ":" in home:
         path, key = home.rsplit(":", 1)
-        return ("host", path, key)
-    return ("host", home, None)
+        return ("host", path, key, selector)
+    return ("host", home, None, selector)
 
 
 def read_file_bytes(path, sudo=True):
@@ -247,16 +264,44 @@ def parse_value(data, path, key):
     return None
 
 
-def home_value(home, sudo=True):
+def home_values(home, sudo=True):
+    """Every value a host home names, without printing or storing secrets.
+
+    A plain home returns at most one value. A JSON-map selector returns every
+    token key whose metadata matches the selector (more than one only while a
+    rotation has added the replacement beside the old token).
+    """
     kind = parse_home(home)
     if kind[0] != "host":
-        return None
-    _, path, key = kind
+        return []
+    path, key = kind[1], kind[2]
+    selector = kind[3] if len(kind) > 3 else None
     try:
         data = read_file_bytes(path, sudo=sudo)
     except (FileNotFoundError, PermissionError, IsADirectoryError):
-        return None
-    return parse_value(data, path, key)
+        return []
+    value = parse_value(data, path, key)
+    if value is None:
+        return []
+    if selector is None:
+        return [value]
+    field, wanted = selector
+    try:
+        obj = json.loads(value)
+    except ValueError:
+        return []
+    if not isinstance(obj, dict):
+        return []
+    out = []
+    for token, meta in obj.items():
+        if isinstance(meta, dict) and str(meta.get(field, "")) == wanted:
+            out.append(str(token))
+    return out
+
+
+def home_value(home, sudo=True):
+    values = home_values(home, sudo=sudo)
+    return values[0] if values else None
 
 
 def all_host_homes(registry):

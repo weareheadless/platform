@@ -178,5 +178,23 @@ class LeakCheckTest(unittest.TestCase):
         self.assertEqual({f["path"] for f in findings if f["kind"] == "leak"}, {leak})
 
 
+    def test_json_map_selector_extracts_token_and_skips_home(self):
+        env_file = os.path.join(self.home_dir, "map.env")
+        with open(env_file, "w", encoding="utf-8") as fh:
+            fh.write('TOKENS={"' + FAKE + '":{"actor":"sample-actor","tenant":"t"}}\n')
+        os.chmod(env_file, 0o600)
+        write_registry(self.registry, [f"{env_file}:TOKENS#actor=sample-actor"])
+        leak = os.path.join(self.scan_dir, "leaked.txt")
+        with open(leak, "w", encoding="utf-8") as fh:
+            fh.write("prefix " + FAKE + " suffix\n")
+        proc = self.run_check()
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        findings = self.parse(proc)
+        leaks = [f for f in findings if f["kind"] == "leak"]
+        self.assertEqual(len(leaks), 1)
+        self.assertEqual(leaks[0]["path"], leak)
+        self.assertNotIn(FAKE, proc.stdout + proc.stderr)
+        self.assertFalse(any(f["path"] == env_file and f["kind"] == "leak" for f in findings))
+
 if __name__ == "__main__":
     unittest.main()

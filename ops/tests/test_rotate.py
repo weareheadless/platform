@@ -218,6 +218,104 @@ class RotateTest(unittest.TestCase):
         self.assertEqual(open(order).read().splitlines(), ["first", "second"])
         self.assertEqual(self.read_value(), open(second, encoding="utf-8").read().split("=", 1)[1].strip())
 
+    def test_json_map_home_adds_alongside_old_and_removes_old(self):
+        map_file = os.path.join(self.base, "editorial.env")
+        holder = os.path.join(self.base, "holder.env")
+        old_token = "old-editorial-map-token-0123456789abcdef"
+        metadata = {
+            "tenant": "sample",
+            "tenants": ["*"],
+            "scopes": ["read", "write"],
+            "actor": "sample-actor",
+        }
+        import json
+        with open(map_file, "w", encoding="utf-8") as fh:
+            fh.write("OTHER_MAP=keep\n")
+            fh.write("EDITORIAL_TOKENS=" + json.dumps({old_token: metadata}, separators=(",", ":")) + "\n")
+        os.chmod(map_file, 0o600)
+        with open(holder, "w", encoding="utf-8") as fh:
+            fh.write("EDITORIAL_TOKEN=old-holder-value-0123456789\n")
+        os.chmod(holder, 0o600)
+        lines = [
+            "credentials:",
+            "  - id: sample-token",
+            "    names:",
+            "      - consumer: sample",
+            "        name: EDITORIAL_TOKEN",
+            "    class: platform",
+            "    issuer: test",
+            "    verifiers:",
+            "      - test",
+            "    homes:",
+            f"      - {map_file}:EDITORIAL_TOKENS#actor=sample-actor",
+            f"      - {holder}:EDITORIAL_TOKEN",
+            "    consumers:",
+            "      - sample.service",
+            "    rotation:",
+            "      method: generate",
+            "      phases:",
+            "        - homes:",
+            f"            - {map_file}:EDITORIAL_TOKENS#actor=sample-actor",
+            "        - homes:",
+            f"            - {holder}:EDITORIAL_TOKEN",
+            "        - remove:",
+            f"            - {map_file}:EDITORIAL_TOKENS#actor=sample-actor",
+            "    status: active",
+            '    notes: "fixture"',
+            "",
+        ]
+        with open(self.registry, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(map_file, encoding="utf-8") as fh:
+            map_text = fh.read()
+        self.assertIn("OTHER_MAP=keep\n", map_text)
+        obj = json.loads(map_text.split("EDITORIAL_TOKENS=", 1)[1].strip())
+        self.assertEqual(len(obj), 1)
+        new_token = next(iter(obj))
+        self.assertNotEqual(new_token, old_token)
+        self.assertEqual(obj[new_token], metadata)
+        with open(holder, encoding="utf-8") as fh:
+            holder_value = fh.read().split("=", 1)[1].strip()
+        self.assertEqual(holder_value, new_token)
+        self.assertNotIn(new_token, proc.stdout + proc.stderr)
+        self.assertNotIn(old_token, proc.stdout + proc.stderr)
+
+    def test_worker_home_can_select_token_env_without_printing_values(self):
+        import hashlib, json
+        rec = os.path.join(self.base, "wrangler-env-record")
+        fake = os.path.join(self.base, "fake-wrangler-env")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/usr/bin/env python3\n"
+                "import hashlib, json, os, sys\n"
+                "data = sys.stdin.buffer.read()\n"
+                f"open({rec!r}, 'w').write(json.dumps({{'sha': hashlib.sha256(data.strip()).hexdigest(), 'token_sha': hashlib.sha256(os.environ.get('CLOUDFLARE_API_TOKEN','').encode()).hexdigest()}}))\n"
+            )
+        os.chmod(fake, 0o755)
+        cf_env = os.path.join(self.base, "cloudflare.env")
+        with open(cf_env, "w", encoding="utf-8") as fh:
+            fh.write("CLOUDFLARE_API_TOKEN=main-fixture-token-not-real\nCLOUDFLARE_SANDBOX_TOKEN=sandbox-fixture-token-not-real\n")
+        os.chmod(cf_env, 0o600)
+        workdir = os.path.join(self.base, "sandbox")
+        os.makedirs(workdir)
+        self.write_registry(
+            None,
+            homes=["worker:fake-worker:SAMPLE_SECRET@%s#wrangler.sandbox.jsonc?token_env=CLOUDFLARE_SANDBOX_TOKEN" % workdir],
+        )
+        proc = self.run_rotate("--apply", env={"WRANGLER_CMD": fake, "CLOUDFLARE_ENV_FILE": cf_env})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(rec, encoding="utf-8") as fh:
+            got = json.load(fh)
+        self.assertEqual(
+            got["token_sha"],
+            hashlib.sha256(b"sandbox-fixture-token-not-real").hexdigest(),
+        )
+        m = re.search(r"rotated sample-token \(sha256:([0-9a-f]{8})\)", proc.stdout)
+        self.assertIsNotNone(m)
+        self.assertEqual(got["sha"][:8], m.group(1))
+
     def test_issuer_and_runbook_refused_with_runbook_text(self):
         self.write_registry(
             f"      - {self.env_file}:SAMPLE_TOKEN",

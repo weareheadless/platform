@@ -65,13 +65,20 @@ def print_plan(cred):
 CLOUDFLARE_ENV_FILE = os.environ.get("CLOUDFLARE_ENV_FILE", "/SOCIAL/configs/cloudflare.env")
 
 
-def _command_env():
+def _command_env(api_token_env=None):
     """Environment for child commands, with Cloudflare API auth from its env file.
 
-    Existing environment values win; the file is only read for the two
-    Cloudflare API names and its contents are never printed.
+    Existing environment values win unless a home names another token variable
+    (``?token_env=CLOUDFLARE_SANDBOX_TOKEN``). The file is only read for the
+    Cloudflare auth names and its contents are never printed.
     """
     env = os.environ.copy()
+    loaded = {}
+    wanted = (
+        "CLOUDFLARE_API_TOKEN",
+        "CLOUDFLARE_ACCOUNT_ID",
+        "CLOUDFLARE_SANDBOX_TOKEN",
+    )
     try:
         with open(CLOUDFLARE_ENV_FILE, "r", encoding="utf-8") as fh:
             for line in fh:
@@ -81,10 +88,18 @@ def _command_env():
                 key, _, value = s.partition("=")
                 key = key.strip()
                 value = value.strip()
-                if key in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"):
-                    env.setdefault(key, value)
+                if key in wanted:
+                    loaded[key] = value
     except OSError:
         pass
+    for key in wanted:
+        if key in loaded:
+            env.setdefault(key, loaded[key])
+    if api_token_env:
+        token = os.environ.get(api_token_env) or loaded.get(api_token_env)
+        if not token:
+            raise RuntimeError(f"token environment variable is empty: {api_token_env}")
+        env["CLOUDFLARE_API_TOKEN"] = token
     return env
 
 
@@ -95,8 +110,8 @@ def run_command(action, stdin_bytes=None):
         return True, ""
     try:
         proc = subprocess.run(argv, input=stdin_bytes, capture_output=True, env=_command_env())
-    except FileNotFoundError:
-        return False, f"command not found: {argv[0]}"
+    except (FileNotFoundError, RuntimeError) as exc:
+        return False, f"command failed to start: {exc}"
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace").strip()
         if stdin_bytes is not None:
@@ -199,7 +214,91 @@ def write_env_homes(path, keys, value):
         _atomic_write_sudo(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
 
 
-def write_worker_secret(script, secret_name, value, workdir=None, config=None):
+def _env_json_map_update(path, key, mutate):
+    """Atomically rewrite one env value that holds a JSON object."""
+    target = os.path.realpath(path)
+    st = os.stat(target)
+    original = cr.read_file_bytes(path)
+    text = original.decode("utf-8", "replace")
+    lines = text.splitlines(keepends=True)
+    pattern = re.compile(r'^(\s*(?:export\s+)?)' + re.escape(key) + r'(\s*=)(.*?)(\r?\n)?$')
+    out = []
+    found = False
+    for line in lines:
+        m = pattern.match(line)
+        if m and not found:
+            found = True
+            raw = m.group(3)
+            if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+                raw = raw[1:-1]
+            try:
+                obj = json.loads(raw)
+            except ValueError as exc:
+                raise RuntimeError(f"{key} in {path} is not a JSON object") from exc
+            if not isinstance(obj, dict):
+                raise RuntimeError(f"{key} in {path} is not a JSON object")
+            mutate(obj)
+            new_value = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+            newline = m.group(4) or ""
+            out.append(f"{m.group(1)}{key}{m.group(2)}{new_value}{newline}")
+        else:
+            out.append(line)
+    if not found:
+        raise RuntimeError(f"{key} not found in {path}")
+    new_bytes = "".join(out).encode("utf-8")
+    try:
+        _atomic_write_local(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
+    except PermissionError:
+        _atomic_write_sudo(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
+
+
+def write_json_map_token(path, key, selector, value):
+    """Add a new token beside the existing entry selected by metadata.
+
+    The new key carries an exact copy of the selected entry's metadata; the old
+    token stays until the remove phase, so a restart never drops a valid caller.
+    """
+    field, wanted = selector
+
+    def mutate(obj):
+        matches = [
+            k for k, meta in obj.items()
+            if isinstance(meta, dict) and str(meta.get(field, "")) == wanted
+        ]
+        if not matches:
+            raise RuntimeError(f"no {key} entry with {field}={wanted}")
+        if value in obj:
+            return
+        old_key = matches[0]
+        metadata = json.loads(json.dumps(obj[old_key]))
+        rebuilt = {}
+        for token, meta in obj.items():
+            rebuilt[token] = meta
+            if token == old_key:
+                rebuilt[value] = metadata
+        obj.clear()
+        obj.update(rebuilt)
+
+    _env_json_map_update(path, key, mutate)
+
+
+def remove_json_map_tokens(path, key, selector, keep_value):
+    """Remove old tokens for the selector, keeping the newly minted one."""
+    field, wanted = selector
+
+    def mutate(obj):
+        keep = obj.get(keep_value)
+        if not isinstance(keep, dict) or str(keep.get(field, "")) != wanted:
+            raise RuntimeError(f"new token is not present as {field}={wanted} in {key}")
+        for token in list(obj):
+            meta = obj.get(token)
+            if token != keep_value and isinstance(meta, dict) and str(meta.get(field, "")) == wanted:
+                del obj[token]
+
+    _env_json_map_update(path, key, mutate)
+
+
+def write_worker_secret(script, secret_name, value, workdir=None, config=None, token_env=None):
     wrangler = os.environ.get("WRANGLER_CMD", "npx wrangler")
     argv = shlex.split(wrangler) + ["secret", "put", secret_name, "--name", script]
     if config:
@@ -209,7 +308,7 @@ def write_worker_secret(script, secret_name, value, workdir=None, config=None):
         input=(value + "\n").encode("utf-8"),
         capture_output=True,
         cwd=workdir,
-        env=_command_env(),
+        env=_command_env(token_env),
     )
     if proc.returncode != 0:
         raise RuntimeError(f"wrangler secret put failed for {script}:{secret_name}")
@@ -219,19 +318,24 @@ def write_worker_secret(script, secret_name, value, workdir=None, config=None):
 def write_homes(homes, value):
     """Write every home in one phase with the same minted value; return 0 or 2."""
     host_groups = {}
+    json_maps = []
     workers = []
     unsupported = []
     for home in homes or []:
         kind = cr.parse_home(home)
         if kind[0] == "host":
+            selector = kind[3] if len(kind) > 3 else None
             if kind[2] is None:
                 unsupported.append(home)
+            elif selector:
+                json_maps.append((kind[1], kind[2], selector))
             else:
                 host_groups.setdefault(kind[1], set()).add(kind[2])
         elif kind[0] == "worker":
             workdir = kind[3] if len(kind) > 3 else None
             config = kind[4] if len(kind) > 4 else None
-            workers.append((kind[1], kind[2], workdir, config))
+            token_env = kind[5] if len(kind) > 5 else None
+            workers.append((kind[1], kind[2], workdir, config, token_env))
         else:
             unsupported.append(home)
     if unsupported:
@@ -240,9 +344,31 @@ def write_homes(homes, value):
     for path, keys in host_groups.items():
         write_env_homes(path, sorted(keys), value)
         print(f"wrote {path} ({len(keys)} key(s))")
-    for script, secret_name, workdir, config in workers:
-        write_worker_secret(script, secret_name, value, workdir=workdir, config=config)
-        print(f"wrote worker:{script}:{secret_name}")
+    for path, key, selector in json_maps:
+        write_json_map_token(path, key, selector, value)
+        print(f"wrote {path} ({key} {selector[0]}={selector[1]})")
+    for script, secret_name, workdir, config, token_env in workers:
+        write_worker_secret(
+            script, secret_name, value, workdir=workdir, config=config, token_env=token_env
+        )
+        suffix = f" (token_env={token_env})" if token_env else ""
+        print(f"wrote worker:{script}:{secret_name}{suffix}")
+    return 0
+
+
+def remove_old_homes(homes, value):
+    """Remove old entries from JSON map homes, keeping the newly minted token."""
+    parsed = []
+    for home in homes or []:
+        kind = cr.parse_home(home)
+        selector = kind[3] if len(kind) > 3 else None
+        if kind[0] != "host" or kind[2] is None or not selector:
+            print("REFUSED: remove only supports JSON-map host homes: " + home, file=sys.stderr)
+            return 2
+        parsed.append((kind[1], kind[2], selector))
+    for path, key, selector in parsed:
+        remove_json_map_tokens(path, key, selector, value)
+        print(f"removed old token from {path} ({key} {selector[0]}={selector[1]})")
     return 0
 
 
@@ -261,6 +387,9 @@ def apply_generate(cred):
             print("REFUSED: malformed phase in registry", file=sys.stderr)
             return 2
         rc = write_homes(phase.get("homes") or [], value)
+        if rc:
+            return rc
+        rc = remove_old_homes(phase.get("remove") or [], value)
         if rc:
             return rc
         for action in phase.get("restart") or []:
