@@ -173,7 +173,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   const since = sinceDate(config);
 
   const sources: Source[] = [
-    crawlseoJobsSource(config.crawlseoUrl, config.platformInternalToken),
+    crawlseoJobsSource(config.crawlseoUrl, config.crawlseoToken),
     socialJournalSource(config.socialUnit),
     ciceroPublicationsSource(config.ciceroBrandsDir),
     ...config.editorialDbs.map((entry) => editorialSource(entry.source, entry.path)),
