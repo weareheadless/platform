@@ -33,7 +33,7 @@ export type Series = {
 };
 
 const LABELS: Record<Series["id"], string> = { speed: "Speed", health: "Health", growth: "Growth" };
-const DEFAULT_ENDPOINT = "https://api.helloada.app/v1/public/portfolio";
+const DEFAULT_ENDPOINT = "https://app.weareheadless.com/api/public/portfolio";
 
 export async function fetchPortfolio(endpoint?: string): Promise<Portfolio> {
 	const url = String(endpoint ?? "").trim() || DEFAULT_ENDPOINT;
