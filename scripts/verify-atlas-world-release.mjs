@@ -23,6 +23,10 @@ try {
 			if (path.includes("/atlas-world/")) assets.push([path, r.status(), r.headers()["content-type"]]);
 		});
 		const snapshot = async depth => {
+			const start = Date.now();
+			await page.waitForFunction(() => window.__atlasMap?.world?.shared?.stats()?.onAddCount > 0,
+				null, { timeout: 360000 });
+			const openingMs = Date.now() - start;
 			await page.waitForFunction(d => {
 				const m = window.__atlasMap, a = m?.atmosphere?.stats?.();
 				return document.querySelector(`[data-focus-panel][data-focus-depth="${d}"]`) &&
@@ -31,9 +35,11 @@ try {
 			}, depth, { timeout: 240000 });
 			const state = await page.evaluate(() => ({
 				world: window.__atlasMap.world.shared.stats(), sea: window.__atlasMap.atmosphere.stats(),
+				trees: window.__atlasMap.trees.stats(),
 				overflow: document.documentElement.scrollWidth - innerWidth,
 			}));
-			stages.push({ depth, ...state });
+			stages.push({ depth, openingMs, sceneMs: Date.now() - start - openingMs, ...state });
+			assert.equal(state.world.coarseTreesDisabled, false);
 			await page.screenshot({ path: `${out}/${name}-${depth}.jpg`, quality: 90, timeout: 120000 });
 			assert(state.overflow <= 1);
 			console.log(name, depth, state.world.triangles, "triangles");

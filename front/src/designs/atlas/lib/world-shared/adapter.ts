@@ -1057,7 +1057,8 @@ export function createSharedWorldLayer(options: any = {}) {
 	}
 
 	function notifyCoarseTrees(disabled: boolean) {
-		const next = Boolean(disabled);
+		// Live detail covers only a small set of crowns, not the surrounding forest.
+		const next = Boolean(disabled && opts.fixtureUrl);
 		if (state.coarseTreesDisabled === next) return;
 		state.coarseTreesDisabled = next;
 		state.stats.coarseTreesDisabled = next;
