@@ -175,7 +175,8 @@ and articles complete unattended, verified, for every tenant.
 | 4 | **Platform tools in the container** (one MCP server: CrawlSEO, Editorial, Evidence, Cicero previews, owner context) | owner journey "research → proposed edit" | the agent answers from its tenant's findings and drafts an edit and an article for that tenant only |
 | 5 | **Owner experience phases 0–3** (audit, decision model, prototype, first working slice) on those tools | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
 | 6 | **Cicero on Editorial's model, on Cloudflare**; social becomes a dashboard job with owner approval | content platform (Posts) | disposable brand: render → approval → draft publish → receipt; media URLs resolve |
-| 7 | **Off the box.** Coordinator into the sandbox Worker; Editorial on Cloudflare; autopilot as a dashboard cron; collector retired; CrawlSEO + City Guide lane on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
-| 8 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
+| 7 | **Legacy sites onto the platform.** casamigo.net, inmersionfreediving.com, astridrincon.com, superincompetence.com, oceanicvibes.com (legacy `helloada-*`/`oceanicvibes` Workers, Payload) become platform sites with one mechanism; then the `helloada`, `helloada-*`, `susi-*` Workers and the legacy Payload pipeline are deleted | no legacy mix-ups; one way every site is built and edited | each domain served by `wh-dispatch`, content and media identical, owners edit through the workspace |
+| 8 | **Off the box.** Coordinator into the sandbox Worker; Editorial on Cloudflare; autopilot as a dashboard cron; collector retired; CrawlSEO + City Guide lane on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
+| 9 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
 
 Out of order only for a live regression. New ideas are recorded and slotted here, not started.
