@@ -51,18 +51,18 @@ nothing else on it; legacy is retired completely, not left running beside the ne
 | 1 | **Dashboard** `headless-platform` Worker, `app.weareheadless.com` | Cloudflare Worker; D1 `headless-platform`, queue `wh-site-jobs`, R2 releases/snapshots | Customers (tenant ids), mappings, jobs, approvals, publishing, the tenant assertion issuer | Cloudflare (as is) |
 | 2 | **Workspace coordinator** `headless-platform-api` :3025 | systemd, `/srv/headless-platform/apps/platform-workspace` | Chat turns, revisions, preview lifecycle | Cloudflare: folded into the sandbox Worker/DO |
 | 3 | **Tenant sandbox** `headless-sandbox` Worker + `TenantSandbox` DO + one container per tenant | Cloudflare Containers | The tenant's working copy, agent, preview; **the tenant gateway** (outbound handlers) | Cloudflare (as is); gateway is new |
-| 4 | **Editorial** :8790 | systemd, `/srv/headless-platform/apps/editorial` | Bilingual articles and social copy: research → draft → verify → approval → publish | Cloudflare: Container driven by a Workflow, state in D1/R2 |
+| 4 | **Editorial** :8790 | systemd, `/srv/headless-platform/apps/editorial` | Bilingual articles, City Guides and social copy: research → draft → verify → approval → publish | Cloudflare: Container driven by Workflows, state in D1/R2 (Python and its tests kept) |
 | 5 | **CrawlSEO** web :3001, MCP :3006, worker (timers), Postgres | pm2 + systemd + docker, `/SEO/.releases/*/current` | Crawls, search/analytics, findings, weekly research, brand records | Production box (Postgres + crawler) |
 | 6 | **Evidence** `wh-evidence` Worker, `evidence.weareheadless.com` | Cloudflare Worker + Workflow + D1/R2 | Market research runs, source manifests | Cloudflare (as is) |
-| 7 | **Cicero** :8101 | systemd, `/srv/headless-platform/apps/cicero` | Rendering social media; Facebook/Instagram delivery; per-brand Meta credentials | Cloudflare: Container, D1 store, media in R2 |
-| 8 | **Site-intel** :3015 | systemd | Audits, recrawl sweep | Production box, merged into CrawlSEO |
+| 7 | **Cicero** :8101 | systemd, `/srv/headless-platform/apps/cicero` | Rendering social media; Facebook/Instagram delivery | Cloudflare: Container driven by Workflows, D1 store, media in R2 |
+| 8 | **Site-intel** :3015 | — | Search Console/GA4/crawl portfolio view for operators | **Retired 2026-12-16.** Its view becomes part of the dashboard (agency portfolio, owner-experience phase 7); CrawlSEO keeps crawls fresh itself |
 | 9 | **Social cycle** timer | systemd timer | Schedules social posts: copy from Editorial → render/deliver via Cicero | Dashboard job (cron + queue) |
 | 10 | **Collector** + **autopilot** timers | systemd timers | Lane records → dashboard ledger; autopilot trigger | Autopilot → dashboard cron; collector retired once lanes report directly |
-| 11 | **City Guide lane** (REAI/content-platform) | cron + pm2, `/srv/content-platform` | Real-estate City Guides through Editorial | Production box, own caller token; public routes locked down |
+| 11 | **City Guides** (today REAI/content-platform scripts) | cron, `/srv/content-platform` | Real-estate City Guide pages built from research | A content job type on the platform for the tenant (purpose `guide`), like weekly articles; its market data arrives through the ingestion API. The scripts are retired |
 | 12 | `wh-dispatch` + `wh-sites` | Cloudflare | Customer sites on `weareheadless.com`/`.site` | Cloudflare (as is) |
 
-The production box ends up with CrawlSEO (web, MCP, worker, Postgres) and the City Guide lane, and
-nothing else.
+The production box ends up with CrawlSEO (web, MCP, worker, Postgres) and, out of scope for now, the
+REAI listings pipeline and its MCP, which reach the platform only through the ingestion API.
 
 **Retired** (stopped and disabled once their last consumer is moved; files stay on disk):
 legacy `site-agent-api` :3014 and its restart broker, `helloada-release` timer, nginx sites
@@ -206,7 +206,8 @@ and articles complete unattended, verified, for every tenant.
 | 7 | **Platform tools in the container** (one MCP server: CrawlSEO, Editorial, Evidence, Cicero previews, owner context) | owner journey "research → proposed edit" | the agent answers from its tenant's findings and drafts an edit and an article for that tenant only |
 | 8 | **Owner experience phases 0–3** (audit, decision model, prototype, first working slice) on those tools | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
 | 9 | **Cicero on Editorial's model, on Cloudflare**; social becomes a dashboard job with owner approval | content platform (Posts) | disposable brand: render → approval → draft publish → receipt; media URLs resolve |
-| 10 | **Off the box.** Coordinator into the sandbox Worker; Editorial on Cloudflare; autopilot as a dashboard cron; collector retired; CrawlSEO + City Guide lane on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
-| 11 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
+| 10 | **Ingestion API.** One public, versioned weareheadless API for external scripts to push data (first: REAI market and listings data): one credential per source in the registry, tenant named per request and checked, idempotent batches with content hashes, dated records stored as evidence that research and content jobs can cite | external data reaches every tenant's research and jobs one way | REAI pushes a week of market data; a City Guide job cites it; a source cannot write to a tenant it is not allowed |
+| 11 | **Off the box.** Editorial and Cicero as Containers driven by Workflows (first confirm AI Gateway's upstream timeout carries a 30-minute model call); coordinator into the sandbox Worker; City Guides as a content job; autopilot as a dashboard cron; collector retired; CrawlSEO on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
+| 12 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
 
 Out of order only for a live regression. New ideas are recorded and slotted here, not started.
