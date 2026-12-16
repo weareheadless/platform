@@ -2217,6 +2217,10 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// the style is built so its source is not even registered when the bake would be invisible;
 	// that is what keeps a midday cold start from requesting its header.
 	const search = new URLSearchParams(window.location.search);
+	if (import.meta.env.ATLAS_PREVIEW && root.closest("[data-workspace]")) {
+		if (!search.has("world")) search.set("world", "shared");
+		if (!search.has("atmosphere")) search.set("atmosphere", "both");
+	}
 	// R7's reveal switch. `?reveal=off` is the art-switch door: no beacon layer, no hero glow, no
 	// lantern, no card, no desaturation — the pre-reveal page exactly, so the four reference poses
 	// can be shot with the reveal absent. Independent of `?miniature=off`.
@@ -2233,6 +2237,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// P06d native world preview door: ?world=architecture|foliage|both. Unknown/off is off, so the
 	// default route never imports world/native.ts and requests none of its preview assets.
 	const WORLD = MODEL_LOOK && initial.variant === "coast" ? parseWorldFlag(search) : null;
+	// Explicit diagnostic fixture door: the default shared runtime reads live source features;
+	// only an explicit query value opts back into the frozen preview block fixture.
+	const WORLD_FIXTURE = import.meta.env.DEV && search.has("worldFixture");
 	// R10: `?materials=on` carries both the material sheets and the approved C cinematic daylight
 	// calibration (clockPalette `cinematic`); `?materials=off`/absent is the shipped map.
 	// Diagnostics for the capture harness. With MATERIALS off nothing writes to it beyond the
@@ -2309,7 +2316,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	// that has to set a zoom-graded grain opacity without waiting for the next clock tick.
 	let clockNow: ClockPalette = initialClock;
 	const initialShade = MODEL_LOOK ? initialClock.shadeBase * shadeStrength(initialCelestial.sun.elevation, initialCelestial.sun.azimuth) : 0;
-	const firstLightShade = MODEL_LOOK && initialShade > 0.02;
+	const firstLightShade = import.meta.env.DEV && MODEL_LOOK && initialShade > 0.02;
 	let bloomLayer: any = null;
 	// The bloom's knobs are mutable so a harness can sweep a strength on one camera instead of
 	// reloading the page for each value; they are the defaults from `./enhance` until then.
@@ -2793,9 +2800,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	let lastPose: { center: [number, number]; zoom: number; pitch: number; bearing: number } | null = null;
 	let lastProgress = -1;
 
-	const applyWorldOwnership = (masked: boolean) => {
+	const applyWorldOwnership = (masked: boolean, force = false) => {
 		if (!WORLD) return;
-		if (masked && worldOwnershipMasked) return;
+		if (masked && worldOwnershipMasked && !force) return;
 		if (!masked && !worldOwnershipMasked && worldOwnershipPrev.size === 0) return;
 		if (masked) {
 			const ownLayer = worldArchLayer ?? worldSharedLayer;
@@ -2903,6 +2910,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const sharedLayerOptions = () => ({
 		id: "atlas-world-shared",
 		tier: phone ? "mobile" : "desktop",
+		...(WORLD_FIXTURE ? { fixtureUrl: WORLD_FIXTURE } : {}),
 		time: ambient ? () => ambient.time() : undefined,
 		onReady: () => {
 			try { map.triggerRepaint?.(); } catch {}
@@ -2926,6 +2934,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			try { map.triggerRepaint?.(); } catch {}
 		},
 		onOwnershipChange: (masked: boolean) => applyWorldOwnership(masked),
+		// Dynamic batches replace only their own tuples; force the mask filter to follow the
+		// current ownership keys without toggling the mask off between batches.
+		onOwnershipUpdate: () => applyWorldOwnership(true, true),
 		onCoarseTrees: (disabled: boolean) => {
 			if (TREES_ENABLED) treesVisible = !disabled;
 			map.triggerRepaint?.();

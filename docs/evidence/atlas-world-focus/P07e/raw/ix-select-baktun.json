@@ -1,0 +1,195 @@
+{
+  "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=baktun&t=12%3A30&date=2026-12-12&world=shared&enhance=none",
+  "depth": "home",
+  "center": [
+    -87.459822,
+    20.20245
+  ],
+  "zoom": 16.4,
+  "pitch": 70,
+  "bounds": [
+    -87.46263,
+    20.143,
+    -87.38229,
+    20.20846
+  ],
+  "phase": "ready",
+  "failed": false,
+  "error": null,
+  "ready": true,
+  "frames": 26,
+  "draws": 6,
+  "triangles": 38205,
+  "dynamic": {
+    "mode": "dynamic",
+    "updates": 9,
+    "sceneBuilds": 9,
+    "lastReason": "view:sourcedata",
+    "accepted": 1200,
+    "built": 1196,
+    "builtFeatures": 1196,
+    "cap": 1200,
+    "batchSize": 240,
+    "pendingBatches": 0,
+    "pendingCandidates": 0,
+    "pendingTreeTiles": 0,
+    "sourceFeatures": 7872,
+    "sourceFootprints": 7654,
+    "validSourceFeatures": 7870,
+    "invalidSourceFeatures": 2,
+    "clippedFragments": 280,
+    "clippedMergedComponents": 64,
+    "clippedMergedFootprints": 64,
+    "clippedUnresolved": 152,
+    "duplicateDropped": 0,
+    "blockedTuples": 148,
+    "multiInstanceTuples": 26,
+    "ownershipKeys": 1196,
+    "ownershipReliable": true,
+    "treesNeeded": 2,
+    "treeTilesLoaded": 2,
+    "treeTilesFailed": 0,
+    "treeTiles": [
+      "14/4211/7253:43811",
+      "14/4211/7252:17862"
+    ],
+    "archiveRecords": 6972,
+    "foliageTrees": 190,
+    "foliageBroadleaf": 172,
+    "foliagePalm": 18,
+    "foliageUnderstory": 58,
+    "originLngLat": [
+      -87.4601411,
+      20.1937468
+    ],
+    "treeBoundsLonLat": [
+      -87.4635938932513,
+      20.199777396125043,
+      -87.45604950674871,
+      20.205123403874957
+    ],
+    "lastBuildMs": 239,
+    "foliageCpuMs": 26.3,
+    "listenerCount": 3,
+    "errors": []
+  },
+  "ownership": {
+    "shared": {
+      "masked": true,
+      "keys": 1196,
+      "reliable": true
+    },
+    "world": {
+      "masked": true,
+      "layers": [
+        "buildings-wall",
+        "buildings-bevel",
+        "buildings",
+        "buildings-flat"
+      ],
+      "previousFilters": 4,
+      "keys": {
+        "reliable": true,
+        "keys": 1196,
+        "missing": 0
+      }
+    }
+  },
+  "filterMasked": true,
+  "fixture": {
+    "id": "dynamic:52bd661886eabd44",
+    "featureCount": 1196,
+    "synthetic": 0,
+    "sourceValues": [
+      null
+    ]
+  },
+  "foliage": {
+    "mode": "instanced-clusters",
+    "trees": 190,
+    "broadleaf": 172,
+    "palm": 18,
+    "understory": 58,
+    "archiveRecords": 6972,
+    "triangles": 6404
+  },
+  "geometry": {
+    "vertices": 95403,
+    "triangles": 31801,
+    "bytes": 9158688,
+    "batches": [
+      {
+        "material": "wall",
+        "sheet": "facade",
+        "featureCount": 1196,
+        "vertices": 37278,
+        "triangles": 12426,
+        "bytes": 3578688
+      },
+      {
+        "material": "roof-cap",
+        "sheet": "roof",
+        "featureCount": 1196,
+        "vertices": 34797,
+        "triangles": 11599,
+        "bytes": 3340512
+      },
+      {
+        "material": "parapet",
+        "sheet": "roof",
+        "featureCount": 737,
+        "vertices": 23328,
+        "triangles": 7776,
+        "bytes": 2239488
+      }
+    ]
+  },
+  "textures": {
+    "totalBytes": 1232498,
+    "totalDecodedBytes": 18157568
+  },
+  "gl": {
+    "error": 0,
+    "mismatches": 0,
+    "passed": true,
+    "fbFail": 0,
+    "forbidden": {
+      "setSize": 0,
+      "setPixelRatio": 0,
+      "setAnimationLoop": 0,
+      "shadowTarget": 0,
+      "forceContextLoss": 0,
+      "newContext": 0
+    }
+  },
+  "dayVisible": true,
+  "opacity": 1,
+  "coarseTreesDisabled": true,
+  "context": {
+    "restoreCount": 0,
+    "onAddCount": 1,
+    "onRemoveCount": 0,
+    "contextLost": false
+  },
+  "disposed": {
+    "geometries": 72,
+    "materials": 64,
+    "textures": 0,
+    "renderer": 0,
+    "total": 136,
+    "doubleDispose": 0
+  },
+  "canvasCount": 2,
+  "workspace": {
+    "home": "baktun",
+    "scope": "home",
+    "hood": "aldea zama"
+  },
+  "reveal": {
+    "open": true,
+    "slug": "baktun",
+    "card": "baktun",
+    "lantern": "baktun",
+    "readingOpen": true
+  }
+}

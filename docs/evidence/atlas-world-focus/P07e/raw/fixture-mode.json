@@ -1,0 +1,159 @@
+{
+  "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&world=shared&enhance=none&worldFixture=%2Fatlas-world-preview%2Fblock.json",
+  "depth": "home",
+  "center": [
+    -87.460141,
+    20.193747
+  ],
+  "zoom": 16.4,
+  "pitch": 70,
+  "bounds": [
+    -87.46305,
+    20.13438,
+    -87.38174,
+    20.19982
+  ],
+  "phase": "ready",
+  "failed": false,
+  "error": null,
+  "ready": true,
+  "frames": 4,
+  "draws": 11,
+  "triangles": 9181,
+  "dynamic": null,
+  "ownership": {
+    "shared": {
+      "masked": true,
+      "keys": 4,
+      "reliable": true
+    },
+    "world": {
+      "masked": true,
+      "layers": [
+        "buildings-wall",
+        "buildings-bevel",
+        "buildings",
+        "buildings-flat"
+      ],
+      "previousFilters": 4,
+      "keys": {
+        "reliable": true,
+        "keys": 4,
+        "missing": 0
+      }
+    }
+  },
+  "filterMasked": true,
+  "fixture": {
+    "id": "p07c-seam-block-preview",
+    "featureCount": 6,
+    "synthetic": 2,
+    "sourceValues": [
+      null
+    ]
+  },
+  "foliage": {
+    "mode": "instanced-clusters",
+    "trees": 190,
+    "broadleaf": 159,
+    "palm": 31,
+    "understory": 19,
+    "archiveRecords": 43811,
+    "triangles": 6638
+  },
+  "geometry": {
+    "vertices": 6489,
+    "triangles": 2199,
+    "bytes": 622944,
+    "batches": [
+      {
+        "material": "wall",
+        "sheet": "facade",
+        "featureCount": 6,
+        "vertices": 1290,
+        "triangles": 430,
+        "bytes": 123840
+      },
+      {
+        "material": "slab-edge",
+        "sheet": "roof",
+        "featureCount": 1,
+        "vertices": 174,
+        "triangles": 58,
+        "bytes": 16704
+      },
+      {
+        "material": "interior-shadow",
+        "sheet": "facade",
+        "featureCount": 1,
+        "vertices": 714,
+        "triangles": 238,
+        "bytes": 68544
+      },
+      {
+        "material": "roof-cap",
+        "sheet": "roof",
+        "featureCount": 6,
+        "vertices": 525,
+        "triangles": 175,
+        "bytes": 50400
+      },
+      {
+        "material": "parapet",
+        "sheet": "roof",
+        "featureCount": 3,
+        "vertices": 330,
+        "triangles": 110,
+        "bytes": 31680
+      }
+    ]
+  },
+  "textures": {
+    "totalBytes": 1232498,
+    "totalDecodedBytes": 18157568
+  },
+  "gl": {
+    "error": 0,
+    "mismatches": 0,
+    "passed": true,
+    "fbFail": 0,
+    "forbidden": {
+      "setSize": 0,
+      "setPixelRatio": 0,
+      "setAnimationLoop": 0,
+      "shadowTarget": 0,
+      "forceContextLoss": 0,
+      "newContext": 0
+    }
+  },
+  "dayVisible": true,
+  "opacity": 1,
+  "coarseTreesDisabled": true,
+  "context": {
+    "restoreCount": 0,
+    "onAddCount": 1,
+    "onRemoveCount": 0,
+    "contextLost": false
+  },
+  "disposed": {
+    "geometries": 0,
+    "materials": 0,
+    "textures": 0,
+    "renderer": 0,
+    "total": 0,
+    "doubleDispose": 0
+  },
+  "canvasCount": 2,
+  "workspace": {
+    "home": "muwan",
+    "scope": "home",
+    "hood": "aldea zama"
+  },
+  "reveal": {
+    "open": true,
+    "slug": "muwan",
+    "card": "muwan",
+    "lantern": "muwan",
+    "readingOpen": true
+  }
+}

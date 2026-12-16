@@ -2,7 +2,7 @@ import cloudflare from "@astrojs/cloudflare";
 import icon from "astro-iconset";
 import { defineConfig, fontProviders } from "astro/config";
 import { Features } from "lightningcss";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
@@ -44,6 +44,16 @@ export default defineConfig({
 	build: { assets: "_front", inlineStylesheets: "always" },
 	image: { layout: "constrained", responsiveStyles: true },
 	vite: {
+		define: { "import.meta.env.ATLAS_PREVIEW": JSON.stringify(process.env.ATLAS_PREVIEW === "1") },
+		plugins: [{
+			name: "atlas-world-release-paths",
+			apply: "build",
+			enforce: "pre",
+			transform(code, id) {
+				if (!/\/atlas\/lib\/(skysea-assets\.mjs|world\/kit-manifest\.ts)$/.test(id)) return;
+				return code.replaceAll('"/atlas-world/', '"/_front/atlas-world/');
+			},
+		}],
 		resolve: {
 			alias: [
 				{ find: /^emdash$/, replacement: kit("emdash.ts") },
@@ -60,6 +70,15 @@ export default defineConfig({
 		ssr: { optimizeDeps: { include: ["astro-iconset/components"] } },
 	},
 	integrations: [
+		{
+			name: "atlas-world-release-assets",
+			hooks: {
+				"astro:build:done": ({ dir }) => {
+					// The release store only ships /_front/. Keep the immutable kit hash in its URL.
+					cpSync(new URL("./public/atlas-world/", import.meta.url), new URL("_front/atlas-world/", dir), { recursive: true });
+				},
+			},
+		},
 		icon({
 			// Only ship the Phosphor icons actually referenced in templates,
 			// not the full @iconify-json/ph set (which adds megabytes to the

@@ -1,0 +1,15 @@
+{
+  "fallbackEvents": [
+    {
+      "layer": "shared",
+      "reason": "facade-modular-albedo-1024-mip0.webp: HTTP 500",
+      "atMs": 46800
+    }
+  ],
+  "masked": false,
+  "coarse": false,
+  "hasLayer": false,
+  "sharedStats": null,
+  "rawAlive": true,
+  "bodyText": "Skip to content\nCosta Atlas\nMAP\nLISTINGS\nTOWNS\nPULSE\nMETHOD\nUSD·ft²\nMXN·m²\nES\nSk"
+}

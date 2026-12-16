@@ -1,0 +1,163 @@
+{
+  "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&world=shared&enhance=none",
+  "depth": "home",
+  "center": [
+    -86.45,
+    19.85
+  ],
+  "zoom": 15.2,
+  "pitch": 45,
+  "bounds": [
+    -86.48189,
+    19.84224,
+    -86.44154,
+    19.86552
+  ],
+  "phase": "ready",
+  "failed": false,
+  "error": null,
+  "ready": true,
+  "frames": 60,
+  "draws": 0,
+  "triangles": 0,
+  "dynamic": {
+    "mode": "dynamic",
+    "updates": 16,
+    "sceneBuilds": 16,
+    "lastReason": "view:moveend",
+    "accepted": 0,
+    "built": 0,
+    "builtFeatures": 0,
+    "cap": 1200,
+    "batchSize": 240,
+    "pendingBatches": 0,
+    "pendingCandidates": 0,
+    "pendingTreeTiles": 0,
+    "sourceFeatures": 0,
+    "sourceFootprints": 0,
+    "validSourceFeatures": 0,
+    "invalidSourceFeatures": 0,
+    "clippedFragments": 0,
+    "clippedMergedComponents": 0,
+    "clippedMergedFootprints": 0,
+    "clippedUnresolved": 0,
+    "duplicateDropped": 0,
+    "blockedTuples": 0,
+    "multiInstanceTuples": 0,
+    "ownershipKeys": 0,
+    "ownershipReliable": false,
+    "treesNeeded": 0,
+    "treeTilesLoaded": 0,
+    "treeTilesFailed": 0,
+    "treeTiles": [
+      "14/4211/7253:43811",
+      "14/4211/7252:17862"
+    ],
+    "archiveRecords": 0,
+    "foliageTrees": 0,
+    "foliageBroadleaf": 0,
+    "foliagePalm": 0,
+    "foliageUnderstory": 0,
+    "originLngLat": [
+      -86.45,
+      19.85
+    ],
+    "treeBoundsLonLat": [
+      -86.45859550411853,
+      19.84389549080254,
+      -86.44140449588147,
+      19.85610450919746
+    ],
+    "lastBuildMs": 0.6,
+    "foliageCpuMs": 0.4,
+    "listenerCount": 3,
+    "errors": []
+  },
+  "ownership": {
+    "shared": {
+      "masked": false,
+      "keys": 0,
+      "reliable": false
+    },
+    "world": {
+      "masked": false,
+      "layers": [],
+      "previousFilters": 0,
+      "keys": {
+        "reliable": false,
+        "keys": 0,
+        "missing": 0
+      }
+    }
+  },
+  "filterMasked": false,
+  "fixture": {
+    "id": "dynamic:empty:1a8a4adedc56bca2",
+    "featureCount": 0,
+    "synthetic": 0,
+    "sourceValues": []
+  },
+  "foliage": {
+    "mode": "instanced-clusters",
+    "trees": 0,
+    "broadleaf": 0,
+    "palm": 0,
+    "understory": 0,
+    "archiveRecords": 0,
+    "triangles": 0
+  },
+  "geometry": {
+    "vertices": 0,
+    "triangles": 0,
+    "bytes": 0,
+    "batches": []
+  },
+  "textures": {
+    "totalBytes": 1232498,
+    "totalDecodedBytes": 18157568
+  },
+  "gl": {
+    "error": 0,
+    "mismatches": 0,
+    "passed": true,
+    "fbFail": 0,
+    "forbidden": {
+      "setSize": 0,
+      "setPixelRatio": 0,
+      "setAnimationLoop": 0,
+      "shadowTarget": 0,
+      "forceContextLoss": 0,
+      "newContext": 0
+    }
+  },
+  "dayVisible": true,
+  "opacity": 1,
+  "coarseTreesDisabled": true,
+  "context": {
+    "restoreCount": 0,
+    "onAddCount": 1,
+    "onRemoveCount": 0,
+    "contextLost": false
+  },
+  "disposed": {
+    "geometries": 135,
+    "materials": 120,
+    "textures": 0,
+    "renderer": 0,
+    "total": 255,
+    "doubleDispose": 0
+  },
+  "canvasCount": 2,
+  "workspace": {
+    "home": "muwan",
+    "scope": "home",
+    "hood": "aldea zama"
+  },
+  "reveal": {
+    "open": false,
+    "slug": null,
+    "card": null,
+    "lantern": null,
+    "readingOpen": true
+  }
+}

@@ -176,6 +176,7 @@ export type BuildOptions = {
 	openings?: boolean;
 	parapets?: boolean;
 	props?: boolean;
+	propIds?: ReadonlySet<string>;
 	terraces?: boolean;
 	allowClippedReconstruction?: boolean;
 	/** Explicitly ignored context: proves seeds/output are independent of view state. */
@@ -1661,6 +1662,7 @@ export function buildWorldMesh(fixture: WorldFixtureInput, options: BuildOptions
 	for (const b of built) {
 		const meta = b.fg.meta;
 		if (!opts.props || !b.flatRoof || meta.family === "quiet" || !b.deckPolys.length) continue;
+		if (options.propIds && !options.propIds.has(meta.canonicalId)) continue;
 		const neighbors = allPolygons.filter((p) => !b.footprintPolys.includes(p));
 		const ctx: PlacementContext = { deckPolys: b.deckPolys, neighbors, placed: placedCtx.placed };
 		const props = placePropsForFeature(meta, ctx);

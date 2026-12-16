@@ -44,7 +44,7 @@ const hoodParam = params.get("hood");
 // The dev-only Unfolded switch is parsed once from the whitelisted query pair. It is not
 // canonical, persistent or public navigation; every link rendered inside the experiment
 // carries the same flag forward.
-const focusExperiment = focusExperimentOf(params);
+const focusExperiment = focusExperimentOf(params) || (import.meta.env.ATLAS_PREVIEW && !params.has("focus"));
 
 const choices = citySlug ? cityChoices(data) : [];
 const city = citySlug ? explorerCity(data, citySlug, { fx, units, locale }) : null;

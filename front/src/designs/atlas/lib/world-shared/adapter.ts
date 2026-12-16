@@ -24,6 +24,17 @@ import { lonLatToENU, projectionOf } from "../world/fixture.ts";
 import { WORLD_KIT, WORLD_KIT_ENTRIES } from "../world/kit-manifest.ts";
 import { lightContractFor, ANISOTROPY_CAP } from "../world/materials.ts";
 import {
+	ingestSourceFeatures,
+	completeTupleFootprints,
+	fixtureFromFootprints,
+	emptyDynamicFixture,
+	dynamicTreeBounds,
+	treeTileRangeForBounds,
+	hashStable,
+	type DynamicFootprint,
+	type DynamicIngest,
+} from "./dynamic.ts";
+import {
 	composeClipFromLocal,
 	invert4,
 	localToLngLat,
@@ -197,37 +208,48 @@ float skyVisibility(vec3 pos, vec3 n) {
 }
 
 void main() {
+  int matId = int(floor(v_meta.y + 0.5));
+  float seed = v_meta.x;
   float fu, fv;
   if (v_flags.w > 0.5) {
     fu = fract(v_uv.x);
     fv = fract(v_uv.y);
   } else {
-    fu = fract((v_uv.x + v_offset.x * v_period.x) / v_period.x);
+    float phaseU = 0.0;
+    float mirrorU = 1.0;
+    if (matId == 0 || matId == 1) {
+      phaseU = fract(seed * 37.0 + float(matId) * 0.377);
+      mirrorU = fract(seed * 113.0 + float(matId) * 0.219) < 0.5 ? -1.0 : 1.0;
+    } else if (matId == 3 || matId == 4) {
+      phaseU = fract(seed * 29.0 + float(matId) * 0.413) * 0.25;
+    }
+    fu = fract((v_uv.x + v_offset.x * v_period.x) / v_period.x + phaseU);
+    if (mirrorU < 0.0) fu = 1.0 - fu;
     fv = fract((v_uv.y + v_offset.y * v_period.y) / v_period.y);
     if (v_flags.x > 0.5) fv = 1.0 - fv;
   }
   vec2 auv = vec2(mix(v_rect.x, v_rect.z, fu), mix(v_rect.y, v_rect.w, fv));
-  vec3 albedoLin = srgbToLinear(texture(u_albedo, auv).rgb);
+  vec3 albedoLin = srgbToLinear(texture(u_albedo, auv, -0.65).rgb);
   float maskMode = floor(v_flags.y + 0.5);
-  int matId = int(floor(v_meta.y + 0.5));
   if (u_weathering > 0.5 && (matId == 3 || matId == 4)) {
     float fu2 = fract((v_uv.x + v_offset.x * v_period.x + 17.3) / v_period.x);
     float fv2 = fract((v_uv.y + v_offset.y * v_period.y + 9.1) / v_period.y);
     if (v_flags.x > 0.5) fv2 = 1.0 - fv2;
     vec2 auv2 = vec2(mix(v_rect.x, v_rect.z, fu2), mix(v_rect.y, v_rect.w, fv2));
-    vec3 albedo2 = srgbToLinear(texture(u_albedo, auv2).rgb);
-    float mixAmt = clamp(0.30 + 0.12 * noise3(v_pos * 0.085 + vec3(v_meta.x * 9.0)), 0.0, 0.44);
+    vec3 albedo2 = srgbToLinear(texture(u_albedo, auv2, -0.65).rgb);
+    float mixAmt = clamp(0.30 + 0.12 * noise3(v_pos * 0.085 + vec3(seed * 9.0)), 0.0, 0.44);
     albedoLin = mix(albedoLin, albedo2, mixAmt);
   }
   float sunOcc = 1.0, skyOcc = 1.0;
+  vec3 wallMask = vec3(0.0);
   if (maskMode > 0.5 && maskMode < 1.5) {
-    float om = texture(u_mask, auv).r;
+    wallMask = texture(u_mask, auv, -0.65).rgb;
+    float om = wallMask.r;
     sunOcc = 1.0 - om * (1.0 - u_contactSun);
     skyOcc = 1.0 - om * (1.0 - u_contactSky);
     if (u_recessRelief > 0.5) {
-      float screenMask = texture(u_mask, auv).g;
-      sunOcc *= 1.0 - screenMask * 0.18;
-      skyOcc *= 1.0 - screenMask * 0.10;
+      sunOcc *= 1.0 - wallMask.g * 0.18;
+      skyOcc *= 1.0 - wallMask.g * 0.10;
     }
   } else if (maskMode > 1.5) {
     sunOcc = u_contactSun;
@@ -247,6 +269,33 @@ void main() {
     // P07d diagnostic albedo-only: base colour texture without sun/sky lighting or weathering.
     outColor = vec4(linearToSrgb(albedoLin), u_opacity);
     return;
+  }
+  // Material conditioning runs after diagnostics so albedo-only still shows raw sheet sampling.
+  if (matId == 0) {
+    if (maskMode > 0.5 && maskMode < 1.5) {
+      float openMask = clamp(wallMask.r, 0.0, 1.0);
+      float timberMask = clamp(wallMask.g, 0.0, 1.0);
+      float plasterMask = clamp(wallMask.b, 0.0, 1.0);
+      albedoLin *= 1.0 - 0.20 * openMask;
+      albedoLin *= mix(vec3(1.0), vec3(1.04, 0.985, 0.90), timberMask * 0.75);
+      albedoLin *= mix(vec3(1.0), vec3(1.035, 1.0, 0.945), plasterMask * 0.60);
+    } else if (maskMode < 0.5) {
+      // Recessed walls use the solid cell; gently widen its tonal contrast and add world-space
+      // tone variation so large faces carry material form without flattening sheet detail.
+      float lum = max(dot(albedoLin, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+      albedoLin *= 1.0 + 0.14 * (lum - 0.45);
+      float lum2 = max(dot(albedoLin, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+      albedoLin = mix(vec3(lum2), albedoLin, 1.04);
+      float nA = noise3(v_pos * vec3(0.55, 0.55, 0.34) + vec3(seed * 19.0, seed * 7.0, 1.7));
+      float nB = noise3(v_pos * vec3(2.2, 2.2, 1.3) + vec3(4.3, seed * 13.0, 8.1));
+      albedoLin *= 1.0 + (nA - 0.5) * 0.11 + (nB - 0.5) * 0.05;
+      albedoLin *= mix(0.94, 1.03, smoothstep(-0.2, 5.5, v_uv.y));
+    }
+  } else if (matId == 1 || matId == 3 || matId == 4) {
+    // Roofscape surfaces are neutral grayscale; expand tonal detail while keeping L* 68-96 neutral.
+    float lum = dot(albedoLin, vec3(0.2126, 0.7152, 0.0722));
+    lum = clamp(0.60 + (lum - 0.60) * 1.16, 0.382, 0.898);
+    albedoLin = vec3(lum);
   }
   float nl = max(dot(n, u_lightDir), 0.0);
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
@@ -299,7 +348,14 @@ void main() {
       albedoLin *= deckBand;
     }
   }
+  float fres = 0.0;
+  if (matId == 0 && maskMode > 0.5 && maskMode < 1.5) {
+    fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
+  }
   vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * sunOcc * shadow) + u_skyColor * (skyTerm * skyOcc * skyShadow)) + u_sunColor * (spec * shadow);
+  if (matId == 0 && maskMode > 0.5 && maskMode < 1.5) {
+    col += u_skyColor * (u_skyFill * wallMask.r * (0.05 + 0.09 * fres) * skyShadow);
+  }
   outColor = vec4(linearToSrgb(col), u_opacity);
 }`;
 
@@ -400,10 +456,36 @@ float linearToSrgb1(float x) {
 }
 vec3 linearToSrgb(vec3 c) { return vec3(linearToSrgb1(c.r), linearToSrgb1(c.g), linearToSrgb1(c.b)); }
 
+float hash31(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+
 void main() {
   vec2 auv = vec2(mix(v_rect.x, v_rect.z, v_uv.x), mix(v_rect.y, v_rect.w, v_uv.y));
-  vec4 tex = texture(u_canopy, auv);
-  if (tex.a < 0.46) discard;
+  float foot = max(fwidth(v_uv.x), fwidth(v_uv.y));
+  float cut = mix(0.46, 0.24, smoothstep(0.008, 0.085, foot));
+  vec4 tex = texture(u_canopy, auv, -0.55);
+  if (tex.a < cut) discard;
   vec3 albedoLin = srgbToLinear(tex.rgb) * v_tint;
   vec3 n = normalize(v_nrm);
   float hemi = 0.5 + 0.5 * n.z;
@@ -413,9 +495,14 @@ void main() {
     outColor = vec4(linearToSrgb(vec3(0.42, 0.45, 0.34) * (0.34 + 0.66 * clayNl) + vec3(0.06, 0.07, 0.07) * hemi), 1.0);
     return;
   }
-  float nl = max(dot(n, u_lightDir), 0.0);
+  float clump = noise3(v_pos * vec3(1.35, 1.35, 1.05) + v_tint * 11.0);
+  float fine = noise3(v_pos * vec3(3.6, 3.6, 2.6) + vec3(7.3, 1.9, 4.1));
+  albedoLin *= 0.88 + 0.18 * clump + 0.06 * (fine - 0.5);
+  float ndl = dot(n, u_lightDir);
+  float nl = clamp(ndl * 0.74 + 0.26, 0.0, 1.0);
+  float back = pow(clamp(-ndl, 0.0, 1.0), 2.0) * 0.12;
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
-  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * 0.92) + u_skyColor * (skyTerm * 0.95));
+  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * (nl * 0.92 + back)) + u_skyColor * (skyTerm * 0.95));
   outColor = vec4(linearToSrgb(col), 1.0);
 }`;
 
@@ -453,12 +540,13 @@ void main() {
   float wind = 0.62 * gust + 0.38 * rustle;
   float amp = min(1.35, max(0.55, height / 15.0)) * mix(1.0, 1.15, palm);
   float bend = a_flags.w;
+  vec3 rest = p;
   p.x += wind * 0.105 * height * amp * bend;
   p.z += -abs(wind) * 0.012 * height * amp * bend;
   vec3 n = a_nrm;
   vec2 rn = vec2(ca * n.x - sa * n.y, sa * n.x + ca * n.y);
   v_nrm = normalize(vec3(rn.x, rn.y, n.z));
-  v_pos = p;
+  v_pos = rest;
   v_uv = a_uv;
   v_rect = i_rect;
   v_tint = i_tint;
@@ -496,6 +584,30 @@ float linearToSrgb1(float x) {
 }
 vec3 linearToSrgb(vec3 c) { return vec3(linearToSrgb1(c.r), linearToSrgb1(c.g), linearToSrgb1(c.b)); }
 
+float hash31(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+
 void main() {
   vec3 albedoLin;
   float part = v_aux.x;
@@ -504,8 +616,10 @@ void main() {
   } else {
     vec2 uv = vec2(mix(v_uv.x, 1.0 - v_uv.x, step(0.5, v_aux.y)), mix(v_uv.y, 1.0 - v_uv.y, step(0.5, v_aux.z)));
     vec2 auv = vec2(mix(v_rect.x, v_rect.z, uv.x), mix(v_rect.y, v_rect.w, uv.y));
-    vec4 tex = texture(u_canopy, auv);
-    if (tex.a < 0.46) discard;
+    float foot = max(fwidth(v_uv.x), fwidth(v_uv.y));
+    float cut = mix(0.46, 0.24, smoothstep(0.008, 0.085, foot));
+    vec4 tex = texture(u_canopy, auv, -0.55);
+    if (tex.a < cut) discard;
     albedoLin = srgbToLinear(tex.rgb) * v_tint;
   }
   vec3 n = normalize(v_nrm);
@@ -518,10 +632,20 @@ void main() {
     outColor = vec4(linearToSrgb(clay), 1.0);
     return;
   }
-  float nl = max(dot(n, u_lightDir), 0.0);
+  if (part > 0.5) {
+    float bark = noise3(v_pos * vec3(8.0, 8.0, 3.0));
+    albedoLin *= 0.80 + 0.35 * bark;
+  } else {
+    float clump = noise3(v_pos * vec3(1.35, 1.35, 1.05) + v_tint * 11.0);
+    float fine = noise3(v_pos * vec3(3.6, 3.6, 2.6) + vec3(7.3, 1.9, 4.1));
+    albedoLin *= 0.88 + 0.18 * clump + 0.06 * (fine - 0.5);
+  }
+  float ndl = dot(n, u_lightDir);
+  float nl = clamp(ndl * 0.74 + 0.26, 0.0, 1.0);
+  float back = part < 0.5 ? pow(clamp(-ndl, 0.0, 1.0), 2.0) * 0.12 : 0.0;
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
-  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * 0.95) + u_skyColor * (skyTerm * 0.97));
-  if (part < 0.5) col *= mix(0.72, 1.0, smoothstep(0.0, 0.55, v_local));
+  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * (nl * 0.95 + back)) + u_skyColor * (skyTerm * 0.97));
+  if (part < 0.5) col *= mix(0.72, 1.0, smoothstep(0.0, 0.58, v_local));
   else col *= mix(0.80, 1.0, smoothstep(0.0, 0.35, v_local));
   outColor = vec4(linearToSrgb(col), 1.0);
 }`;
@@ -704,6 +828,26 @@ async function loadTreeRecords(fixture: any, indexUrl: string, binUrl: string, f
 	return out;
 }
 
+async function loadTreeIndex(indexUrl: string, fetchImpl: any, signal?: AbortSignal): Promise<Map<string, { o: number; n: number }> | null> {
+	try {
+		const res = await fetchImpl(indexUrl, { signal });
+		if (!res.ok) throw new Error(`tree index HTTP ${res.status}`);
+		const json = await res.json();
+		const out = new Map<string, { o: number; n: number }>();
+		for (const [key, value] of Object.entries(json?.tiles ?? {})) {
+			const parts = String(key).split("/");
+			if (parts.length !== 3 || Number(parts[0]) !== 14) continue;
+			const o = Number((value as any)?.o);
+			const n = Number((value as any)?.n);
+			if (!Number.isFinite(o) || !Number.isFinite(n) || n <= 0) continue;
+			out.set(key, { o, n });
+		}
+		return out;
+	} catch {
+		return null;
+	}
+}
+
 function probeDefinitions(fixture: any, mesh: any) {
 	const origin = fixture.originLngLat as [number, number];
 	const mpLon = Number(fixture.projection?.metresPerDegreeLon) || 111320;
@@ -762,7 +906,8 @@ export function createSharedWorldLayer(options: any = {}) {
 	const opts = Object.assign({
 		id: "atlas-world-shared",
 		tier: "desktop",
-		fixtureUrl: DEFAULT_FIXTURE_URL,
+		// Explicit diagnostic fixtures pass a URL; the default runtime ingests the live map source.
+		fixtureUrl: null as string | null,
 		treeIndexUrl: DEFAULT_TREE_INDEX_URL,
 		treeBinUrl: DEFAULT_TREE_BIN_URL,
 		fetchImpl: (u: string, o?: any) => fetch(u, o),
@@ -771,8 +916,10 @@ export function createSharedWorldLayer(options: any = {}) {
 		onError: null as null | ((message: string) => void),
 		onFallback: null as null | ((message?: string) => void),
 		onOwnershipChange: null as null | ((masked: boolean) => void),
+		onOwnershipUpdate: null as null | (() => void),
 		onCoarseTrees: null as null | ((disabled: boolean) => void),
 	}, options || {});
+	if ((options as any)?.fixtureUrl === true) opts.fixtureUrl = DEFAULT_FIXTURE_URL;
 	const tier = opts.tier === "mobile" ? "mobile" : "desktop";
 	const createdAt = Date.now();
 	const state: any = {
@@ -822,6 +969,9 @@ export function createSharedWorldLayer(options: any = {}) {
 		disposedObjects: new WeakSet<object>(),
 		ownership: { reliable: false, keys: [] as any[], missing: [] as string[] },
 		ownershipMasked: false,
+		ownershipDirty: false,
+		dynamicMode: false,
+		dynamic: null as any,
 		coarseTreesDisabled: false,
 		celestial: { azimuthDeg: 180, elevationDeg: 60, source: "sun" as const, sunElevationDeg: 60 },
 		lightOpts: {} as any,
@@ -860,6 +1010,7 @@ export function createSharedWorldLayer(options: any = {}) {
 			foliage: null as any,
 			ownership: { masked: false, keys: 0, reliable: false },
 			coarseTreesDisabled: false,
+			dynamic: null as any,
 			disposed: { geometries: 0, materials: 0, textures: 0, renderer: 0, total: 0, doubleDispose: 0 },
 			phase: "idle" as string,
 		},
@@ -893,8 +1044,15 @@ export function createSharedWorldLayer(options: any = {}) {
 	function notifyOwnership(masked: boolean) {
 		const next = Boolean(masked && state.ownership.reliable && state.ownership.keys.length > 0);
 		state.stats.ownership.masked = next;
+		if (next && state.ownershipMasked && state.ownershipDirty) {
+			state.ownershipDirty = false;
+			try { opts.onOwnershipUpdate?.(); } catch {}
+			return;
+		}
+		if (!next) state.ownershipDirty = false;
 		if (state.ownershipMasked === next) return;
 		state.ownershipMasked = next;
+		state.ownershipDirty = false;
 		try { opts.onOwnershipChange?.(next); } catch {}
 	}
 
@@ -1268,7 +1426,25 @@ export function createSharedWorldLayer(options: any = {}) {
 		};
 	}
 
-	function buildThreeScene(cached: any) {
+	function disposeGeometryAndMaterials() {
+		const seen = state.disposedObjects ?? (state.disposedObjects = new WeakSet());
+		const once = (obj: any, fn: () => void) => {
+			if (!obj) return;
+			if (seen.has(obj)) { state.stats.disposed.doubleDispose += 1; return; }
+			seen.add(obj);
+			try { fn(); } catch {}
+		};
+		let geometries = 0, materials = 0;
+		for (const g of state.geometries ?? []) { once(g, () => g.dispose()); geometries += 1; }
+		for (const m of state.materialList ?? []) { once(m, () => m?.dispose?.()); materials += 1; }
+		state.stats.disposed.geometries += geometries;
+		state.stats.disposed.materials += materials;
+		state.stats.disposed.total += geometries + materials;
+		state.geometries = [];
+		state.materialList = [];
+	}
+
+	function buildThreeScene(cached: any, sceneOptions: any = {}) {
 		const THREE = state.THREE;
 		const sceneStart = nowMs();
 		const scene = new THREE.Scene();
@@ -1282,21 +1458,32 @@ export function createSharedWorldLayer(options: any = {}) {
 		camera.projectionMatrix = new THREE.Matrix4();
 		camera.projectionMatrixInverse = new THREE.Matrix4();
 
-		state.geometries = [];
-		state.textures = [];
-		state.materialList = [];
+		const reuseTextures = Boolean(sceneOptions.reuseTextures && state.renderer && state.texturesByName);
+		if (reuseTextures) {
+			disposeGeometryAndMaterials();
+		} else {
+			state.geometries = [];
+			state.textures = [];
+			state.materialList = [];
+		}
 		state.materials = { facade: null, roof: null, foliage: null, foliageClusters: null, contact: null, prop: null, marker: null, sentinel: null };
 		state.meshes = { facade: null, roof: null, foliage: null, probes: null, sentinel: null, arch: [], trim: null, propsBase: null, propDetailed: [], foliageBaseline: null, foliageEnhanced: [], contact: null };
 		state.enhancementBuilt = new Set<string>();
 		state.detailedPropStats = [];
 		const maxAniso = Number(state.renderer?.capabilities?.getMaxAnisotropy?.() || 1);
-		const tex = {
-			facadeAlbedo: trackTexture(makeDataTexture(THREE, cached.textureData.facadeAlbedo, maxAniso)),
-			facadeMask: trackTexture(makeDataTexture(THREE, cached.textureData.facadeMask, maxAniso)),
-			roofAlbedo: trackTexture(makeDataTexture(THREE, cached.textureData.roofAlbedo, maxAniso)),
-			canopy: trackTexture(makeDataTexture(THREE, cached.textureData.canopy, maxAniso)),
-		};
-		state.texturesByName = tex;
+		let tex: any;
+		if (reuseTextures) {
+			tex = state.texturesByName;
+			state.textures = Object.values(tex);
+		} else {
+			tex = {
+				facadeAlbedo: trackTexture(makeDataTexture(THREE, cached.textureData.facadeAlbedo, maxAniso)),
+				facadeMask: trackTexture(makeDataTexture(THREE, cached.textureData.facadeMask, maxAniso)),
+				roofAlbedo: trackTexture(makeDataTexture(THREE, cached.textureData.roofAlbedo, maxAniso)),
+				canopy: trackTexture(makeDataTexture(THREE, cached.textureData.canopy, maxAniso)),
+			};
+			state.texturesByName = tex;
+		}
 
 		const facadeMat = trackMaterial(makeArchMaterial(THREE, tex.facadeAlbedo, tex.facadeMask));
 		const roofMat = trackMaterial(makeArchMaterial(THREE, tex.roofAlbedo, tex.facadeMask));
@@ -1546,9 +1733,642 @@ export function createSharedWorldLayer(options: any = {}) {
 		};
 	}
 
+	// ---------------------------------------------------------------------------
+	// Dynamic runtime: ingest live source features + archive foliage in bounded batches
+	// ---------------------------------------------------------------------------
+	const DYNAMIC_KIT_VERSION = "atlas-world-kit-p06b-1";
+
+	function createDynamicState() {
+		const mobile = tier === "mobile";
+		return {
+			listeners: [] as [string, any][],
+			viewSig: "",
+			ingest: null as DynamicIngest | null,
+			byId: new Map<string, DynamicFootprint>(),
+			metaById: new Map<string, { score: number; x: number; y: number }>(),
+			accepted: new Map<string, any>(),
+			candidateOrder: [] as string[],
+			cursor: 0,
+			groups: new Map<string, any>(),
+			origin: null as [number, number] | null,
+			treeIndex: null as Map<string, { o: number; n: number }> | null,
+			treeTiles: new Map<string, any>(),
+			treeInflight: new Map<string, Promise<any>>(),
+			treeNeededActive: [] as string[],
+			treeBounds: null as [number, number, number, number] | null,
+			treeBoundsKey: "",
+			foliageKey: "",
+			foliageCpu: null as any,
+			foliageInstanced: null as any,
+			foliageCpuMs: 0,
+			treeRecords: [] as SharedFoliageRecord[],
+			treeRecordsCount: 0,
+			textureData: null as any,
+			propTemplates: null as any,
+			propTemplatesDetailed: null as any,
+			batchSize: mobile ? 120 : 240,
+			maxFeatures: mobile ? 600 : 1200,
+			maxTreeTiles: mobile ? 4 : 6,
+			maxCachedTreeTiles: mobile ? 8 : 12,
+			updates: 0,
+			sceneBuilds: 0,
+			builtCount: 0,
+			lastBuildMs: 0,
+			extractTimer: null as any,
+			idleScheduled: null as { kind: "idle" | "timeout"; id: any } | null,
+			lastReason: "init",
+			appliedSignature: "",
+			errors: [] as string[],
+		};
+	}
+
+	function dynamicViewSignature(map: any) {
+		const c = map?.getCenter?.();
+		const zoom = Number(map?.getZoom?.() ?? 0);
+		const pitch = Number(map?.getPitch?.() ?? 0);
+		const bearing = Number(map?.getBearing?.() ?? 0);
+		const canvas = map?.getCanvas?.();
+		const w = Number(canvas?.clientWidth || map?.getContainer?.()?.clientWidth || 0);
+		const h = Number(canvas?.clientHeight || map?.getContainer?.()?.clientHeight || 0);
+		let tiles = "";
+		try {
+			const ids = map?.style?.tileManagers?.heights?.getRenderableIds?.();
+			if (Array.isArray(ids)) tiles = ids.slice().sort().join(",");
+		} catch {}
+		return `${c ? Number(c.lng).toFixed(5) : ""},${c ? Number(c.lat).toFixed(5) : ""}|${zoom.toFixed(3)}|${pitch.toFixed(1)}|${bearing.toFixed(1)}|${w}x${h}|${tiles}`;
+	}
+
+	function queryHeightFeatures(map: any): any[] {
+		try {
+			if (!map?.style?.tileManagers?.heights && !map?.getSource?.("heights")) return [];
+			const features = map.querySourceFeatures("heights", { sourceLayer: "buildings" });
+			return Array.isArray(features) ? features : [];
+		} catch {
+			return [];
+		}
+	}
+
+	function tileCenterDistance(key: string, center: [number, number]): number {
+		const [z, x, y] = key.split("/").map(Number);
+		const n = 2 ** z;
+		const lon = ((x + 0.5) / n) * 360 - 180;
+		const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI;
+		const dx = (lon - center[0]) * Math.cos((center[1] * Math.PI) / 180);
+		const dy = lat - center[1];
+		return Math.hypot(dx, dy);
+	}
+
+	function extractDynamicView(preserveAccepted: boolean, initial: boolean, viewSig?: string) {
+		const dyn = state.dynamic;
+		const map = state.map;
+		if (!dyn || !map) return;
+		const centerLL: [number, number] = [Number(map.getCenter?.().lng ?? 0), Number(map.getCenter?.().lat ?? 0)];
+		const zoom = Number(map.getZoom?.() ?? 0);
+		const canvas = map.getCanvas?.();
+		const W = Number(canvas?.clientWidth || map.getContainer?.()?.clientWidth || 1440);
+		const H = Number(canvas?.clientHeight || map.getContainer?.()?.clientHeight || 900);
+		const raw = queryHeightFeatures(map);
+		const ingest = ingestSourceFeatures(raw);
+		dyn.ingest = ingest;
+		dyn.groups = ingest.groups;
+		dyn.byId = new Map<string, DynamicFootprint>(ingest.footprints.map((f) => [f.canonicalId, f]));
+		if (!dyn.origin || initial) dyn.origin = centerLL;
+		else if (dyn.origin) {
+			const mpLon = 111320 * Math.cos((dyn.origin[1] * Math.PI) / 180);
+			const dx = (centerLL[0] - dyn.origin[0]) * mpLon;
+			const dy = (centerLL[1] - dyn.origin[1]) * 110574;
+			if (Math.hypot(dx, dy) > 2500) dyn.origin = centerLL;
+		}
+		const marginPx = 160;
+		const scored: { id: string; score: number; x: number; y: number }[] = [];
+		for (const fp of ingest.footprints) {
+			let x = NaN, y = NaN;
+			try {
+				const p = map.project([fp.centroid[0], fp.centroid[1]]);
+				x = Number(p.x); y = Number(p.y);
+			} catch {}
+			if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+			if (x < -marginPx || x > W + marginPx || y < -marginPx || y > H + marginPx) continue;
+			scored.push({ id: fp.canonicalId, score: Math.hypot(x - W * 0.5, y - H * 0.5), x, y });
+		}
+		scored.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id));
+		dyn.metaById = new Map(scored.map((s) => [s.id, { score: s.score, x: s.x, y: s.y }]));
+		dyn.candidateOrder = scored.map((s) => s.id);
+		dyn.detailIds = new Set(dyn.candidateOrder.slice(0, tier === "mobile" ? 36 : 96));
+		let accepted = new Map<string, any>();
+		if (preserveAccepted) {
+			const preferred = new Set(dyn.candidateOrder.slice(0, dyn.maxFeatures));
+			const retained: { id: string; fp: DynamicFootprint; score: number; x: number; y: number }[] = [];
+			for (const [id] of dyn.accepted) {
+				if (!preferred.has(id)) continue;
+				const fp = dyn.byId.get(id);
+				const meta = dyn.metaById.get(id);
+				if (!fp || !meta) continue;
+				retained.push({ id, fp, score: meta.score, x: meta.x, y: meta.y });
+			}
+			retained.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id));
+			for (const item of retained.slice(0, dyn.maxFeatures)) accepted.set(item.id, { fp: item.fp, score: item.score, x: item.x, y: item.y });
+		}
+		let cursor = 0;
+		let added = 0;
+		while (cursor < scored.length && accepted.size < dyn.maxFeatures && added < dyn.batchSize) {
+			const item = scored[cursor++];
+			if (accepted.has(item.id)) continue;
+			const fp = dyn.byId.get(item.id);
+			if (!fp) continue;
+			accepted.set(item.id, { fp, score: item.score, x: item.x, y: item.y });
+			added += 1;
+		}
+		dyn.accepted = accepted;
+		dyn.cursor = cursor;
+		const treeBoundsInfo = dynamicTreeBounds(centerLL, zoom, W, H);
+		const treeBoundsKey = treeBoundsInfo.boundsLonLat.map((v) => v.toFixed(6)).join(",");
+		if (treeBoundsKey !== dyn.treeBoundsKey) {
+			dyn.treeBoundsKey = treeBoundsKey;
+			dyn.treeBounds = treeBoundsInfo.boundsLonLat;
+		}
+		let needed = treeTileRangeForBounds(treeBoundsInfo.boundsLonLat, 14);
+		if (dyn.treeIndex) needed = needed.filter((k) => dyn.treeIndex!.has(k));
+		else needed = [];
+		needed.sort((a, b) => tileCenterDistance(a, centerLL) - tileCenterDistance(b, centerLL) || a.localeCompare(b));
+		dyn.treeNeededActive = needed.slice(0, dyn.maxTreeTiles);
+		// Keep the archive cache bounded while roaming: evict distant inactive tiles once over cap.
+		if (dyn.treeTiles.size > dyn.maxCachedTreeTiles) {
+			const active = new Set(dyn.treeNeededActive as string[]);
+			const evictable = [...dyn.treeTiles.keys()]
+				.filter((k: string) => !active.has(k) && !dyn.treeInflight.has(k))
+				.sort((a: string, b: string) => tileCenterDistance(b, centerLL) - tileCenterDistance(a, centerLL) || a.localeCompare(b));
+			for (const key of evictable) {
+				if (dyn.treeTiles.size <= dyn.maxCachedTreeTiles) break;
+				dyn.treeTiles.delete(key);
+			}
+		}
+		dyn.viewSig = viewSig ?? dynamicViewSignature(map);
+	}
+
+	async function fetchDynamicTreeTile(dyn: any, key: string): Promise<any> {
+		const cachedTile = dyn.treeTiles.get(key);
+		if (cachedTile) return cachedTile;
+		const inflight = dyn.treeInflight.get(key);
+		if (inflight) return inflight;
+		const entry = dyn.treeIndex?.get(key);
+		if (!entry) {
+			const missing = { records: [] as SharedFoliageRecord[], failed: true, bytes: 0 };
+			dyn.treeTiles.set(key, missing);
+			return missing;
+		}
+		const signal = state.controller?.signal;
+		const promise = (async () => {
+			try {
+				const start = Number(entry.o);
+				const count = Number(entry.n);
+				const end = start + count * 8 - 1;
+				const r = await opts.fetchImpl(opts.treeBinUrl, { headers: { Range: `bytes=${start}-${end}` }, signal });
+				if (!r.ok && r.status !== 206) throw new Error(`${key} tree range HTTP ${r.status}`);
+				const buf = await r.arrayBuffer();
+				const view = new DataView(buf);
+				const parts = key.split("/");
+				const tileX = Number(parts[1]);
+				const tileY = Number(parts[2]);
+				const n = Math.min(count, Math.floor(buf.byteLength / 8));
+				const records: SharedFoliageRecord[] = new Array(n);
+				for (let i = 0; i < n; i += 1) {
+					const o = i * 8;
+					records[i] = {
+						tileKey: key,
+						tileX,
+						tileY,
+						recordIndex: i,
+						x: view.getUint16(o, true),
+						y: view.getUint16(o + 2, true),
+						heightDm: view.getUint8(o + 4),
+						radiusDm: view.getUint8(o + 5),
+						seed: view.getUint8(o + 6),
+					};
+				}
+				const loaded = { records, failed: false, bytes: buf.byteLength };
+				dyn.treeTiles.set(key, loaded);
+				return loaded;
+			} catch (error: any) {
+				if (signal?.aborted || state.disposed) return { records: [] as SharedFoliageRecord[], failed: true, aborted: true, bytes: 0 };
+				const failed = { records: [] as SharedFoliageRecord[], failed: true, error: String(error?.message ?? error).slice(0, 120), bytes: 0 };
+				dyn.treeTiles.set(key, failed);
+				return failed;
+			} finally {
+				dyn.treeInflight.delete(key);
+			}
+		})();
+		dyn.treeInflight.set(key, promise);
+		return promise;
+	}
+
+	async function loadDynamicTreeTiles(dyn: any, maxTiles: number) {
+		const pending = dyn.treeNeededActive.filter((k: string) => !dyn.treeTiles.has(k) && !dyn.treeInflight.has(k));
+		const batch = pending.slice(0, Math.max(0, maxTiles));
+		if (!batch.length) return 0;
+		await Promise.all(batch.map((key: string) => fetchDynamicTreeTile(dyn, key)));
+		return batch.length;
+	}
+
+	function collectDynamicTreeRecords(dyn: any): SharedFoliageRecord[] {
+		const bounds = dyn.treeBounds;
+		if (!bounds) return [];
+		const centerLat = (bounds[1] + bounds[3]) * 0.5;
+		const marginLon = 280 / (111320 * Math.cos((centerLat * Math.PI) / 180));
+		const marginLat = 280 / 110574;
+		const minLon = bounds[0] - marginLon, maxLon = bounds[2] + marginLon;
+		const minLat = bounds[1] - marginLat, maxLat = bounds[3] + marginLat;
+		const out: SharedFoliageRecord[] = [];
+		for (const key of dyn.treeNeededActive) {
+			const tile = dyn.treeTiles.get(key);
+			if (!tile || !tile.records?.length) continue;
+			for (const rec of tile.records as SharedFoliageRecord[]) {
+				const [lon, lat] = tileLngLat(rec.tileX, rec.tileY, rec.x, rec.y);
+				if (lon < minLon || lon > maxLon || lat < minLat || lat > maxLat) continue;
+				out.push(rec);
+			}
+		}
+		return out;
+	}
+
+	function dynamicPendingTreeKeys(dyn: any): string[] {
+		return (dyn.treeNeededActive as string[]).filter((k: string) => !dyn.treeTiles.has(k) && !dyn.treeInflight.has(k));
+	}
+
+	function dynamicPendingCandidateIds(dyn: any): string[] {
+		if (!dyn.ingest || dyn.accepted.size >= dyn.maxFeatures) return [];
+		const out: string[] = [];
+		const budget = dyn.maxFeatures - dyn.accepted.size;
+		for (let i = dyn.cursor; i < dyn.candidateOrder.length && out.length < budget; i += 1) {
+			const id = dyn.candidateOrder[i];
+			if (!dyn.accepted.has(id) && dyn.byId.has(id)) out.push(id);
+		}
+		return out;
+	}
+
+	function dynamicBuiltFootprints(dyn: any): DynamicFootprint[] {
+		return completeTupleFootprints(dyn.ingest, dyn.accepted.keys());
+	}
+
+	function dynamicLoadedTreeKeys(dyn: any): string[] {
+		return (dyn.treeNeededActive as string[])
+			.filter((k: string) => dyn.treeTiles.get(k)?.records?.length)
+			.map((k: string) => `${k}:${dyn.treeTiles.get(k).records.length}`);
+	}
+
+	function dynamicSceneSignature(dyn: any, built: DynamicFootprint[]): string {
+		const origin: [number, number] = dyn.origin ? [dyn.origin[0], dyn.origin[1]] : [0, 0];
+		return hashStable(`${built.map((f) => f.canonicalId).join(",")}|${[...(dyn.detailIds ?? [])].sort().join(",")}|${origin[0].toFixed(5)},${origin[1].toFixed(5)}|${dynamicLoadedTreeKeys(dyn).join(",")}|${dyn.treeBoundsKey}|${tier}`);
+	}
+
+	function buildDynamicCached(dyn: any) {
+		const built = dynamicBuiltFootprints(dyn);
+		dyn.builtCount = built.length;
+		const origin: [number, number] = dyn.origin ? [dyn.origin[0], dyn.origin[1]] : [0, 0];
+		const buildStart = nowMs();
+		let fixture: any;
+		let mesh: any;
+		if (built.length) {
+			const fx = fixtureFromFootprints(built, { originLngLat: origin, kitVersion: DYNAMIC_KIT_VERSION });
+			fixture = fx.fixture;
+			// Illustrative relief only. Keep all neighbours in the setback/collision test.
+			mesh = buildWorldMesh(fixture, { expectedKitVersion: fixture.kitVersion, propIds: dyn.detailIds });
+		} else {
+			const b = dyn.treeBounds ?? [origin[0] - 0.01, origin[1] - 0.01, origin[0] + 0.01, origin[1] + 0.01];
+			fixture = emptyDynamicFixture(origin, b, DYNAMIC_KIT_VERSION);
+			mesh = {
+				key: "dynamic-live",
+				revision: fixture.revision,
+				originLngLat: [origin[0], origin[1]],
+				kitVersion: fixture.kitVersion,
+				positionsENU: new Float32Array(),
+				normalsENU: new Float32Array(),
+				uv: new Float32Array(),
+				indices: new Uint32Array(),
+				groups: [],
+				instances: [],
+				instanceMeta: [],
+				features: [],
+				gaps: [],
+				bounds: { minE: 0, maxE: 0, minN: 0, maxN: 0, minU: 0, maxU: 0 },
+				vertexCount: 0,
+				triangleCount: 0,
+			};
+		}
+		const arch = buildSharedArchitectureByMaterial(mesh, fixture);
+		if (!dyn.propTemplates) dyn.propTemplates = { basic: buildPropTemplate("basic") };
+		if (!dyn.propTemplatesDetailed) dyn.propTemplatesDetailed = { tank: buildPropTemplate("tank"), shade: buildPropTemplate("shade"), vent: buildPropTemplate("vent") };
+		const tRecess0 = nowMs();
+		const trim = buildSharedRecessTrim(mesh, fixture);
+		const recessCpuMs = nowMs() - tRecess0;
+		const propTemplates = dyn.propTemplates;
+		const propTemplatesDetailed = dyn.propTemplatesDetailed;
+		const treeRecords = collectDynamicTreeRecords(dyn);
+		dyn.treeRecords = treeRecords;
+		dyn.treeRecordsCount = treeRecords.length;
+		const proj = projectionOf(fixture);
+		const tb = dyn.treeBounds ?? fixture.boundsLonLat;
+		const a = lonLatToENU(proj, tb[0], tb[1]);
+		const c = lonLatToENU(proj, tb[2], tb[3]);
+		const bounds = { minE: Math.min(a[0], c[0]), maxE: Math.max(a[0], c[0]), minN: Math.min(a[1], c[1]), maxN: Math.max(a[1], c[1]) };
+		const loadedTreeKeys = dynamicLoadedTreeKeys(dyn);
+		const foliageKey = hashStable(`${loadedTreeKeys.join(",")}|${dyn.treeBoundsKey}|${origin[0].toFixed(6)},${origin[1].toFixed(6)}|${tier}`);
+		let foliageCpu = dyn.foliageCpu;
+		let foliageInstanced = dyn.foliageInstanced;
+		if (dyn.foliageKey !== foliageKey || !foliageInstanced) {
+			const tFoliage0 = nowMs();
+			const cap = tier === "mobile" ? 120 : 190;
+			foliageCpu = buildSharedFoliage(treeRecords, fixture, { cap, marginM: 190, bounds });
+			foliageInstanced = buildSharedFoliageInstanced(treeRecords, fixture, { cap, marginM: 190, bounds });
+			dyn.foliageCpuMs = nowMs() - tFoliage0;
+			dyn.foliageCpu = foliageCpu;
+			dyn.foliageInstanced = foliageInstanced;
+			dyn.foliageKey = foliageKey;
+		}
+		const ownership = nativeOwnershipKeys(fixture.features ?? []);
+		const enhancementTimes: Record<string, any> = {
+			recesses: { cpuMs: recessCpuMs, gpuMs: 0 },
+			roofscape: { cpuMs: 0, gpuMs: 0 },
+			foliage: { cpuMs: dyn.foliageCpuMs ?? 0, gpuMs: 0 },
+			materials: { cpuMs: 0, gpuMs: 0 },
+			lighting: { cpuMs: 0, gpuMs: 0 },
+		};
+		const dataBuildMs = nowMs() - buildStart;
+		dyn.lastBuildMs = dataBuildMs;
+		return {
+			fixture,
+			mesh,
+			arch,
+			trim,
+			propTemplates,
+			propTemplatesDetailed,
+			foliageCpu,
+			foliageCpuBaseBytes: foliageCpu?.bytes ?? 0,
+			foliageInstanced,
+			treeRecords,
+			textureData: dyn.textureData,
+			ownership,
+			enhancementTimes,
+			enhancementCpuTiming: { dataBuildMs, recessCpuMs, roofCpuMs: 0, foliageCpuMs: dyn.foliageCpuMs ?? 0 },
+		};
+	}
+
+	function syncDynamicStats(dyn: any) {
+		const fixtureFeatures = state.stats.fixture?.features?.length ?? 0;
+		const pendingIds = dynamicPendingCandidateIds(dyn);
+		state.stats.dynamic = {
+			mode: "dynamic",
+			updates: dyn.updates,
+			sceneBuilds: dyn.sceneBuilds,
+			lastReason: dyn.lastReason,
+			accepted: dyn.accepted.size,
+			built: dyn.builtCount,
+			builtFeatures: fixtureFeatures,
+			cap: dyn.maxFeatures,
+			batchSize: dyn.batchSize,
+			pendingBatches: Math.ceil(pendingIds.length / dyn.batchSize),
+			pendingCandidates: pendingIds.length,
+			pendingTreeTiles: dynamicPendingTreeKeys(dyn).length,
+			sourceFeatures: dyn.ingest?.stats.sourceFeatures ?? 0,
+			sourceFootprints: dyn.ingest?.footprints.length ?? 0,
+			validSourceFeatures: dyn.ingest?.stats.valid ?? 0,
+			invalidSourceFeatures: dyn.ingest?.stats.skippedInvalid ?? 0,
+			clippedFragments: dyn.ingest?.stats.clippedFragments ?? 0,
+			clippedMergedComponents: dyn.ingest?.stats.clippedMergedComponents ?? 0,
+			clippedMergedFootprints: dyn.ingest?.stats.clippedMergedFootprints ?? 0,
+			clippedUnresolved: dyn.ingest?.stats.clippedUnresolved ?? 0,
+			duplicateDropped: dyn.ingest?.stats.duplicateDropped ?? 0,
+			blockedTuples: dyn.ingest?.stats.blockedTuples ?? 0,
+			multiInstanceTuples: dyn.ingest?.stats.multiInstanceTuples ?? 0,
+			ownershipKeys: state.ownership.keys.length,
+			ownershipReliable: state.ownership.reliable,
+			treesNeeded: dyn.treeNeededActive.length,
+			treeTilesLoaded: dyn.treeNeededActive.filter((k: string) => dyn.treeTiles.get(k)?.records?.length).length,
+			treeTilesFailed: dyn.treeNeededActive.filter((k: string) => dyn.treeTiles.get(k)?.failed).length,
+			treeTiles: [...dyn.treeTiles.entries()].filter(([, t]: any) => t?.records?.length).map(([k, t]: any) => `${k}:${t.records.length}`),
+			archiveRecords: dyn.treeRecordsCount,
+			foliageTrees: dyn.foliageInstanced?.trees ?? 0,
+			foliageBroadleaf: dyn.foliageInstanced?.broadleafCount ?? 0,
+			foliagePalm: dyn.foliageInstanced?.palmCount ?? 0,
+			foliageUnderstory: dyn.foliageInstanced?.understoryCount ?? 0,
+			originLngLat: dyn.origin ? [...dyn.origin] : null,
+			treeBoundsLonLat: dyn.treeBounds ? [...dyn.treeBounds] : null,
+			lastBuildMs: Math.round((dyn.lastBuildMs ?? 0) * 10) / 10,
+			foliageCpuMs: Math.round((dyn.foliageCpuMs ?? 0) * 10) / 10,
+			listenerCount: dyn.listeners.length,
+			errors: dyn.errors.slice(-6),
+		};
+	}
+
+	function applyDynamicScene(reason: string) {
+		const dyn = state.dynamic;
+		if (!dyn || state.disposed || state.contextLost || state.failed) return;
+		dyn.lastReason = reason;
+		const builtNow = dynamicBuiltFootprints(dyn);
+		const signature = dynamicSceneSignature(dyn, builtNow);
+		if (dyn.appliedSignature === signature && state.cached && state.fixture) {
+			syncDynamicStats(dyn);
+			notifyOwnership(Boolean(state.dayVisible && state.ownership.reliable && state.ownership.keys.length > 0));
+			return;
+		}
+		dyn.appliedSignature = signature;
+		let cached: any;
+		try {
+			cached = buildDynamicCached(dyn);
+		} catch (error: any) {
+			dyn.errors.push(String(error?.message ?? error).slice(0, 160));
+			if (dyn.errors.length > 16) dyn.errors.shift();
+			fail(String(error?.message ?? error));
+			return;
+		}
+		state.fixture = cached.fixture;
+		state.mesh = cached.mesh;
+		state.arch = cached.arch;
+		state.foliageCpu = cached.foliageCpu;
+		state.foliageInstanced = cached.foliageInstanced;
+		state.treeRecords = cached.treeRecords;
+		state.textureData = cached.textureData;
+		state.cached = cached;
+		state.ownership = { reliable: cached.ownership.reliable, keys: cached.ownership.keys, missing: cached.ownership.missing };
+		state.stats.ownership = { masked: Boolean(state.ownershipMasked && state.ownership.reliable), keys: cached.ownership.keys.length, reliable: cached.ownership.reliable };
+		state.ownershipDirty = true;
+		const reuseTextures = Boolean(state.ready && state.renderer && state.texturesByName);
+		buildThreeScene(cached, { reuseTextures });
+		dyn.sceneBuilds += 1;
+		dyn.updates += 1;
+		syncDynamicStats(dyn);
+		notifyOwnership(Boolean(state.dayVisible && state.ownership.reliable && state.ownership.keys.length > 0));
+		try { state.map?.triggerRepaint?.(); } catch {}
+	}
+
+	function scheduleDynamicIdle() {
+		const dyn = state.dynamic;
+		if (!dyn || state.disposed || state.contextLost || state.failed || dyn.idleScheduled) return;
+		if (!dynamicPendingTreeKeys(dyn).length && !dynamicPendingCandidateIds(dyn).length) return;
+		const gen = state.generation;
+		const timer = dyn;
+		const run = async () => {
+			if (timer.idleScheduled === null) return;
+			timer.idleScheduled = null;
+			if (state.disposed || state.contextLost || state.failed || state.generation !== gen || state.dynamic !== timer) return;
+			let changed = false;
+			const pendingTrees = dynamicPendingTreeKeys(timer);
+			if (pendingTrees.length) {
+				await Promise.all(pendingTrees.slice(0, 1).map((key: string) => fetchDynamicTreeTile(timer, key)));
+				if (state.disposed || state.contextLost || state.failed || state.generation !== gen || state.dynamic !== timer) return;
+				changed = true;
+			}
+			if (timer.ingest && timer.accepted.size < timer.maxFeatures) {
+				let added = 0;
+				while (timer.cursor < timer.candidateOrder.length && timer.accepted.size < timer.maxFeatures && added < timer.batchSize) {
+					const id = timer.candidateOrder[timer.cursor++];
+					if (timer.accepted.has(id)) continue;
+					const fp = timer.byId.get(id);
+					if (!fp) continue;
+					const meta = timer.metaById.get(id);
+					timer.accepted.set(id, { fp, score: meta?.score ?? 0, x: meta?.x ?? 0, y: meta?.y ?? 0 });
+					added += 1;
+				}
+				if (added) changed = true;
+			}
+			if (changed && state.dynamic === timer) applyDynamicScene("idle-batch");
+			if (state.dynamic === timer && dynamicPendingTreeKeys(timer).length + dynamicPendingCandidateIds(timer).length > 0) scheduleDynamicIdle();
+		};
+		if (typeof (window as any).requestIdleCallback === "function") {
+			const id = (window as any).requestIdleCallback(() => { run(); }, { timeout: 400 });
+			dyn.idleScheduled = { kind: "idle", id };
+		} else {
+			const id = window.setTimeout(() => { run(); }, 50);
+			dyn.idleScheduled = { kind: "timeout", id };
+		}
+	}
+
+	function handleDynamicMapEvent(reason: string) {
+		const dyn = state.dynamic;
+		if (!dyn || state.disposed || state.contextLost || state.failed) return;
+		const map = state.map;
+		if (map?.isMoving?.()) return;
+		const sig = dynamicViewSignature(map);
+		if (sig === dyn.viewSig) return;
+		// Debounce camera updates: a descent or ease fires moveend every frame, so only the
+		// settled pose extracts and rebuilds the scene instead of rebuilding 60 times a second.
+		if (dyn.extractTimer != null) clearTimeout(dyn.extractTimer);
+		const gen = state.generation;
+		dyn.extractTimer = window.setTimeout(() => {
+			dyn.extractTimer = null;
+			if (state.disposed || state.contextLost || state.failed || state.generation !== gen || state.dynamic !== dyn) return;
+			if (state.map?.isMoving?.()) return;
+			const nextSig = dynamicViewSignature(state.map);
+			if (nextSig === dyn.viewSig) return;
+			extractDynamicView(true, false, nextSig);
+			dyn.lastReason = `view:${reason}`;
+			applyDynamicScene(`view:${reason}`);
+			scheduleDynamicIdle();
+		}, 140);
+	}
+
+	function attachDynamicListeners() {
+		const dyn = state.dynamic;
+		const map = state.map;
+		if (!dyn || !map || typeof map.on !== "function") return;
+		const onMoveEnd = () => handleDynamicMapEvent("moveend");
+		const onIdle = () => handleDynamicMapEvent("idle");
+		const onSourceData = (event: any) => {
+			if (event?.sourceId === "heights") handleDynamicMapEvent("sourcedata");
+		};
+		map.on("moveend", onMoveEnd);
+		map.on("idle", onIdle);
+		map.on("sourcedata", onSourceData);
+		dyn.listeners = [["moveend", onMoveEnd], ["idle", onIdle], ["sourcedata", onSourceData]];
+		syncDynamicStats(dyn);
+	}
+
+	function detachDynamic() {
+		const dyn = state.dynamic;
+		if (!dyn) return;
+		for (const [event, fn] of dyn.listeners ?? []) {
+			try { state.map?.off?.(event, fn); } catch {}
+		}
+		dyn.listeners = [];
+		if (dyn.extractTimer != null) {
+			try { clearTimeout(dyn.extractTimer); } catch {}
+			dyn.extractTimer = null;
+		}
+		if (dyn.idleScheduled) {
+			const s = dyn.idleScheduled;
+			dyn.idleScheduled = null;
+			try {
+				if (s.kind === "idle" && typeof (window as any).cancelIdleCallback === "function") (window as any).cancelIdleCallback(s.id);
+				else clearTimeout(s.id);
+			} catch {}
+		}
+	}
+
+	async function initDynamic(gen: number, gl: WebGL2RenderingContext, map: any) {
+		try {
+			state.stats.phase = "loading-data";
+			state.dynamicMode = true;
+			const dyn = createDynamicState();
+			state.dynamic = dyn;
+			const fetchImpl = opts.fetchImpl;
+			const signal = state.controller?.signal;
+			const dataStart = nowMs();
+			const [facadeAlbedo, facadeMask, roofAlbedo, canopy, treeIndex] = await Promise.all([
+				decodeLevels(filesFor("facade-modular", "albedo", tier), fetchImpl, signal),
+				decodeLevels(filesFor("facade-modular", "mask", tier), fetchImpl, signal),
+				decodeLevels(filesFor("roofscape-modular", "albedo", tier), fetchImpl, signal),
+				decodeLevels(filesFor("canopy-cutout", "albedoAlpha", tier), fetchImpl, signal),
+				loadTreeIndex(opts.treeIndexUrl, fetchImpl, signal),
+			]);
+			if (state.disposed || state.contextLost || state.generation !== gen || state.dynamic !== dyn) return;
+			dyn.textureData = { facadeAlbedo, facadeMask, roofAlbedo, canopy };
+			dyn.treeIndex = treeIndex;
+			state.textureData = dyn.textureData;
+			state.stats.timeline.dataLoadedAt = nowMs();
+			state.stats.phase = "importing-three";
+			const THREE = await import("three");
+			if (state.disposed || state.contextLost || state.generation !== gen || state.dynamic !== dyn) return;
+			state.THREE = THREE;
+			state.stats.timeline.threeImportedAt = nowMs();
+			if (String(THREE.REVISION) !== "180") throw new Error(`unexpected three revision ${THREE.REVISION}`);
+			createRendererFromContext();
+			state.stats.phase = "building-scene";
+			extractDynamicView(false, true);
+			await loadDynamicTreeTiles(dyn, tier === "mobile" ? 3 : 4);
+			if (state.disposed || state.contextLost || state.generation !== gen || state.dynamic !== dyn) return;
+			applyDynamicScene("initial");
+			if (state.failed) return;
+			attachDynamicListeners();
+			state.ready = true;
+			state.failed = false;
+			state.stats.phase = "ready";
+			state.stats.timeline.readyAt = nowMs();
+			state.enhancementBaseTiming.dataBuildMs = nowMs() - dataStart;
+			syncDynamicStats(dyn);
+			notifyCoarseTrees(true);
+			notifyOwnership(Boolean(state.dayVisible && state.ownership.reliable && state.ownership.keys.length > 0));
+			if (!state.readyNotified) {
+				state.readyNotified = true;
+				try { opts.onReady?.(); } catch {}
+			}
+			try { map?.triggerRepaint?.(); } catch {}
+			scheduleDynamicIdle();
+		} catch (error: any) {
+			if (state.disposed || state.contextLost || state.generation !== gen) return;
+			if (error?.name === "AbortError") return;
+			fail(String(error?.message ?? error));
+		}
+	}
+
 	async function init() {
 		const gen = ++state.generation;
-		const gl = state.gl;
+		state.controller?.abort?.();
+		state.controller = new AbortController();
+		if (opts.fixtureUrl) return initFixture(gen);
+		return initDynamic(gen, state.gl as WebGL2RenderingContext, state.map);
+	}
+
+	async function initFixture(gen: number) {
 		const map = state.map;
 		try {
 			state.stats.phase = "loading-data";
@@ -2046,9 +2866,12 @@ export function createSharedWorldLayer(options: any = {}) {
 				buildThreeScene(state.cached);
 				state.ready = true;
 				state.stats.phase = "ready";
+				state.ownershipDirty = true;
+				if (state.dynamic) syncDynamicStats(state.dynamic);
 				notifyCoarseTrees(true);
 				try { opts.onReady?.(); } catch {}
 				try { state.map?.triggerRepaint?.(); } catch {}
+				scheduleDynamicIdle();
 			} catch (error: any) {
 				fail(String(error?.message ?? error));
 			}
@@ -2182,6 +3005,7 @@ export function createSharedWorldLayer(options: any = {}) {
 			};
 		},
 		onRemove(_map: any, _gl: WebGL2RenderingContext) {
+			detachDynamic();
 			state.disposed = true;
 			state.onRemoveCount += 1;
 			state.stats.onRemoveCount = state.onRemoveCount;
@@ -2202,6 +3026,8 @@ export function createSharedWorldLayer(options: any = {}) {
 			state.propTemplates = null;
 			state.propTemplatesDetailed = null;
 			state.treeRecords = [];
+			state.dynamic = null;
+			state.dynamicMode = false;
 			state.THREE = null;
 			state.stats.phase = "disposed";
 		},

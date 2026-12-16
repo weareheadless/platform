@@ -618,6 +618,10 @@ await validateP07cSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 })
 const { validateP07dSuite } = await import("./test-atlas-world-p07d.mjs");
 await validateP07dSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
+// Dynamic shared-world runtime (pure CPU; live source ingestion, seam merge/dedupe, tuple ownership, fixture/build, archive bounds, default-vs-fixture contract).
+const { validateDynamicSuite } = await import("./test-atlas-world-dynamic.mjs");
+await validateDynamicSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
 	fixture: existsSync(fixturePath) ? "checked" : "UNVERIFIED",

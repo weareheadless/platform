@@ -1,0 +1,194 @@
+{
+  "url": "/explore?focus=unfolded&city=tulum&hood=aldea+zama&dev=muwan&t=12%3A30&date=2026-12-12&world=shared&enhance=none",
+  "depth": "home",
+  "center": [
+    -87.460141,
+    20.193747
+  ],
+  "zoom": 15.9,
+  "pitch": 66,
+  "bounds": [
+    -87.46277,
+    20.17598,
+    -87.44831,
+    20.19812
+  ],
+  "phase": "ready",
+  "failed": false,
+  "error": null,
+  "ready": true,
+  "frames": 12,
+  "draws": 6,
+  "triangles": 20950,
+  "dynamic": {
+    "mode": "dynamic",
+    "updates": 5,
+    "sceneBuilds": 5,
+    "lastReason": "idle-batch",
+    "accepted": 600,
+    "built": 597,
+    "builtFeatures": 597,
+    "cap": 600,
+    "batchSize": 120,
+    "pendingBatches": 0,
+    "pendingCandidates": 0,
+    "pendingTreeTiles": 0,
+    "sourceFeatures": 4877,
+    "sourceFootprints": 4701,
+    "validSourceFeatures": 4876,
+    "invalidSourceFeatures": 1,
+    "clippedFragments": 209,
+    "clippedMergedComponents": 34,
+    "clippedMergedFootprints": 34,
+    "clippedUnresolved": 141,
+    "duplicateDropped": 0,
+    "blockedTuples": 138,
+    "multiInstanceTuples": 22,
+    "ownershipKeys": 597,
+    "ownershipReliable": true,
+    "treesNeeded": 1,
+    "treeTilesLoaded": 1,
+    "treeTilesFailed": 0,
+    "treeTiles": [
+      "14/4211/7253:43811"
+    ],
+    "archiveRecords": 19629,
+    "foliageTrees": 120,
+    "foliageBroadleaf": 94,
+    "foliagePalm": 26,
+    "foliageUnderstory": 14,
+    "originLngLat": [
+      -87.4601411,
+      20.1937468
+    ],
+    "treeBoundsLonLat": [
+      -87.46547548873535,
+      20.18996660166776,
+      -87.45480671126465,
+      20.19752699833224
+    ],
+    "lastBuildMs": 102.1,
+    "foliageCpuMs": 47.6,
+    "listenerCount": 3,
+    "errors": []
+  },
+  "ownership": {
+    "shared": {
+      "masked": true,
+      "keys": 597,
+      "reliable": true
+    },
+    "world": {
+      "masked": true,
+      "layers": [
+        "buildings-wall",
+        "buildings-bevel",
+        "buildings",
+        "buildings-flat"
+      ],
+      "previousFilters": 4,
+      "keys": {
+        "reliable": true,
+        "keys": 597,
+        "missing": 0
+      }
+    }
+  },
+  "filterMasked": true,
+  "fixture": {
+    "id": "dynamic:53699a5cd0dda8d0",
+    "featureCount": 597,
+    "synthetic": 0,
+    "sourceValues": [
+      null
+    ]
+  },
+  "foliage": {
+    "mode": "instanced-clusters",
+    "trees": 120,
+    "broadleaf": 94,
+    "palm": 26,
+    "understory": 14,
+    "archiveRecords": 19629,
+    "triangles": 4308
+  },
+  "geometry": {
+    "vertices": 49926,
+    "triangles": 16642,
+    "bytes": 4792896,
+    "batches": [
+      {
+        "material": "wall",
+        "sheet": "facade",
+        "featureCount": 597,
+        "vertices": 18384,
+        "triangles": 6128,
+        "bytes": 1764864
+      },
+      {
+        "material": "roof-cap",
+        "sheet": "roof",
+        "featureCount": 597,
+        "vertices": 18576,
+        "triangles": 6192,
+        "bytes": 1783296
+      },
+      {
+        "material": "parapet",
+        "sheet": "roof",
+        "featureCount": 421,
+        "vertices": 12966,
+        "triangles": 4322,
+        "bytes": 1244736
+      }
+    ]
+  },
+  "textures": {
+    "totalBytes": 356928,
+    "totalDecodedBytes": 4526080
+  },
+  "gl": {
+    "error": 0,
+    "mismatches": 0,
+    "passed": true,
+    "fbFail": 0,
+    "forbidden": {
+      "setSize": 0,
+      "setPixelRatio": 0,
+      "setAnimationLoop": 0,
+      "shadowTarget": 0,
+      "forceContextLoss": 0,
+      "newContext": 0
+    }
+  },
+  "dayVisible": true,
+  "opacity": 1,
+  "coarseTreesDisabled": true,
+  "context": {
+    "restoreCount": 0,
+    "onAddCount": 1,
+    "onRemoveCount": 0,
+    "contextLost": false
+  },
+  "disposed": {
+    "geometries": 36,
+    "materials": 32,
+    "textures": 0,
+    "renderer": 0,
+    "total": 68,
+    "doubleDispose": 0
+  },
+  "canvasCount": 2,
+  "workspace": {
+    "home": "muwan",
+    "scope": "home",
+    "hood": "aldea zama"
+  },
+  "reveal": {
+    "open": true,
+    "slug": "muwan",
+    "card": "muwan",
+    "lantern": "muwan",
+    "readingOpen": true
+  }
+}

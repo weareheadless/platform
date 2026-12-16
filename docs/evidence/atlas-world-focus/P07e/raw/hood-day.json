@@ -1,0 +1,197 @@
+{
+  "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&world=shared&enhance=none&hood=aldea+zama",
+  "depth": "neighbourhood",
+  "center": [
+    -87.461947,
+    20.198614
+  ],
+  "zoom": 15.8,
+  "pitch": 54,
+  "bounds": [
+    -87.48786,
+    20.193,
+    -87.45507,
+    20.21376
+  ],
+  "phase": "ready",
+  "failed": false,
+  "error": null,
+  "ready": true,
+  "frames": 24,
+  "draws": 6,
+  "triangles": 36119,
+  "dynamic": {
+    "mode": "dynamic",
+    "updates": 6,
+    "sceneBuilds": 6,
+    "lastReason": "view:moveend",
+    "accepted": 1200,
+    "built": 1200,
+    "builtFeatures": 1200,
+    "cap": 1200,
+    "batchSize": 240,
+    "pendingBatches": 0,
+    "pendingCandidates": 0,
+    "pendingTreeTiles": 0,
+    "sourceFeatures": 18646,
+    "sourceFootprints": 18284,
+    "validSourceFeatures": 18640,
+    "invalidSourceFeatures": 6,
+    "clippedFragments": 626,
+    "clippedMergedComponents": 270,
+    "clippedMergedFootprints": 270,
+    "clippedUnresolved": 81,
+    "duplicateDropped": 0,
+    "blockedTuples": 81,
+    "multiInstanceTuples": 29,
+    "ownershipKeys": 1200,
+    "ownershipReliable": true,
+    "treesNeeded": 2,
+    "treeTilesLoaded": 2,
+    "treeTilesFailed": 0,
+    "treeTiles": [
+      "14/4211/7253:43811",
+      "14/4211/7252:17862",
+      "14/4210/7253:45864",
+      "14/4210/7252:23301"
+    ],
+    "archiveRecords": 14065,
+    "foliageTrees": 190,
+    "foliageBroadleaf": 156,
+    "foliagePalm": 34,
+    "foliageUnderstory": 20,
+    "originLngLat": [
+      -87.4663641622951,
+      20.197748447540995
+    ],
+    "treeBoundsLonLat": [
+      -87.46766455848052,
+      20.194562666097323,
+      -87.45622968857833,
+      20.20266569860856
+    ],
+    "lastBuildMs": 262.3,
+    "foliageCpuMs": 53.6,
+    "listenerCount": 3,
+    "errors": []
+  },
+  "ownership": {
+    "shared": {
+      "masked": true,
+      "keys": 1200,
+      "reliable": true
+    },
+    "world": {
+      "masked": true,
+      "layers": [
+        "buildings-wall",
+        "buildings-bevel",
+        "buildings",
+        "buildings-flat"
+      ],
+      "previousFilters": 4,
+      "keys": {
+        "reliable": true,
+        "keys": 1200,
+        "missing": 0
+      }
+    }
+  },
+  "filterMasked": true,
+  "fixture": {
+    "id": "dynamic:b6af06e1af4f229d",
+    "featureCount": 1200,
+    "synthetic": 0,
+    "sourceValues": [
+      null
+    ]
+  },
+  "foliage": {
+    "mode": "instanced-clusters",
+    "trees": 190,
+    "broadleaf": 156,
+    "palm": 34,
+    "understory": 20,
+    "archiveRecords": 14065,
+    "triangles": 6692
+  },
+  "geometry": {
+    "vertices": 88281,
+    "triangles": 29427,
+    "bytes": 8474976,
+    "batches": [
+      {
+        "material": "wall",
+        "sheet": "facade",
+        "featureCount": 1200,
+        "vertices": 36318,
+        "triangles": 12106,
+        "bytes": 3486528
+      },
+      {
+        "material": "roof-cap",
+        "sheet": "roof",
+        "featureCount": 1200,
+        "vertices": 31467,
+        "triangles": 10489,
+        "bytes": 3020832
+      },
+      {
+        "material": "parapet",
+        "sheet": "roof",
+        "featureCount": 660,
+        "vertices": 20496,
+        "triangles": 6832,
+        "bytes": 1967616
+      }
+    ]
+  },
+  "textures": {
+    "totalBytes": 1232498,
+    "totalDecodedBytes": 18157568
+  },
+  "gl": {
+    "error": 0,
+    "mismatches": 0,
+    "passed": true,
+    "fbFail": 0,
+    "forbidden": {
+      "setSize": 0,
+      "setPixelRatio": 0,
+      "setAnimationLoop": 0,
+      "shadowTarget": 0,
+      "forceContextLoss": 0,
+      "newContext": 0
+    }
+  },
+  "dayVisible": true,
+  "opacity": 1,
+  "coarseTreesDisabled": true,
+  "context": {
+    "restoreCount": 0,
+    "onAddCount": 1,
+    "onRemoveCount": 0,
+    "contextLost": false
+  },
+  "disposed": {
+    "geometries": 45,
+    "materials": 40,
+    "textures": 0,
+    "renderer": 0,
+    "total": 85,
+    "doubleDispose": 0
+  },
+  "canvasCount": 2,
+  "workspace": {
+    "home": null,
+    "scope": "neighbourhood",
+    "hood": "aldea zama"
+  },
+  "reveal": {
+    "open": false,
+    "slug": null,
+    "card": null,
+    "lantern": null,
+    "readingOpen": false
+  }
+}

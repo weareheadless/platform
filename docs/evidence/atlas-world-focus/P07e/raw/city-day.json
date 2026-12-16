@@ -1,0 +1,197 @@
+{
+  "url": "/explore?city=tulum&focus=unfolded&t=12%3A30&date=2026-12-12&world=shared&enhance=none",
+  "depth": "city",
+  "center": [
+    -87.466364,
+    20.197748
+  ],
+  "zoom": 15.35,
+  "pitch": 56,
+  "bounds": [
+    -87.50424,
+    20.18987,
+    -87.45631,
+    20.22101
+  ],
+  "phase": "ready",
+  "failed": false,
+  "error": null,
+  "ready": true,
+  "frames": 14,
+  "draws": 6,
+  "triangles": 35995,
+  "dynamic": {
+    "mode": "dynamic",
+    "updates": 5,
+    "sceneBuilds": 5,
+    "lastReason": "idle-batch",
+    "accepted": 1200,
+    "built": 1199,
+    "builtFeatures": 1199,
+    "cap": 1200,
+    "batchSize": 240,
+    "pendingBatches": 0,
+    "pendingCandidates": 0,
+    "pendingTreeTiles": 0,
+    "sourceFeatures": 20646,
+    "sourceFootprints": 20255,
+    "validSourceFeatures": 20640,
+    "invalidSourceFeatures": 6,
+    "clippedFragments": 702,
+    "clippedMergedComponents": 317,
+    "clippedMergedFootprints": 317,
+    "clippedUnresolved": 63,
+    "duplicateDropped": 0,
+    "blockedTuples": 63,
+    "multiInstanceTuples": 37,
+    "ownershipKeys": 1199,
+    "ownershipReliable": true,
+    "treesNeeded": 4,
+    "treeTilesLoaded": 4,
+    "treeTilesFailed": 0,
+    "treeTiles": [
+      "14/4211/7253:43811",
+      "14/4211/7252:17862",
+      "14/4210/7253:45864",
+      "14/4210/7252:23301"
+    ],
+    "archiveRecords": 20347,
+    "foliageTrees": 190,
+    "foliageBroadleaf": 159,
+    "foliagePalm": 31,
+    "foliageUnderstory": 23,
+    "originLngLat": [
+      -87.4663641622951,
+      20.197748447540995
+    ],
+    "treeBoundsLonLat": [
+      -87.474174365188,
+      20.192213913234923,
+      -87.45855395940218,
+      20.203282981847067
+    ],
+    "lastBuildMs": 253.3,
+    "foliageCpuMs": 71,
+    "listenerCount": 3,
+    "errors": []
+  },
+  "ownership": {
+    "shared": {
+      "masked": true,
+      "keys": 1199,
+      "reliable": true
+    },
+    "world": {
+      "masked": true,
+      "layers": [
+        "buildings-wall",
+        "buildings-bevel",
+        "buildings",
+        "buildings-flat"
+      ],
+      "previousFilters": 4,
+      "keys": {
+        "reliable": true,
+        "keys": 1199,
+        "missing": 0
+      }
+    }
+  },
+  "filterMasked": true,
+  "fixture": {
+    "id": "dynamic:b8887acf2c6f252b",
+    "featureCount": 1199,
+    "synthetic": 0,
+    "sourceValues": [
+      null
+    ]
+  },
+  "foliage": {
+    "mode": "instanced-clusters",
+    "trees": 190,
+    "broadleaf": 159,
+    "palm": 31,
+    "understory": 23,
+    "archiveRecords": 20347,
+    "triangles": 6638
+  },
+  "geometry": {
+    "vertices": 88071,
+    "triangles": 29357,
+    "bytes": 8454816,
+    "batches": [
+      {
+        "material": "wall",
+        "sheet": "facade",
+        "featureCount": 1199,
+        "vertices": 36270,
+        "triangles": 12090,
+        "bytes": 3481920
+      },
+      {
+        "material": "roof-cap",
+        "sheet": "roof",
+        "featureCount": 1199,
+        "vertices": 31377,
+        "triangles": 10459,
+        "bytes": 3012192
+      },
+      {
+        "material": "parapet",
+        "sheet": "roof",
+        "featureCount": 658,
+        "vertices": 20424,
+        "triangles": 6808,
+        "bytes": 1960704
+      }
+    ]
+  },
+  "textures": {
+    "totalBytes": 1232498,
+    "totalDecodedBytes": 18157568
+  },
+  "gl": {
+    "error": 0,
+    "mismatches": 0,
+    "passed": true,
+    "fbFail": 0,
+    "forbidden": {
+      "setSize": 0,
+      "setPixelRatio": 0,
+      "setAnimationLoop": 0,
+      "shadowTarget": 0,
+      "forceContextLoss": 0,
+      "newContext": 0
+    }
+  },
+  "dayVisible": true,
+  "opacity": 1,
+  "coarseTreesDisabled": true,
+  "context": {
+    "restoreCount": 0,
+    "onAddCount": 1,
+    "onRemoveCount": 0,
+    "contextLost": false
+  },
+  "disposed": {
+    "geometries": 36,
+    "materials": 32,
+    "textures": 0,
+    "renderer": 0,
+    "total": 68,
+    "doubleDispose": 0
+  },
+  "canvasCount": 2,
+  "workspace": {
+    "home": null,
+    "scope": "city",
+    "hood": null
+  },
+  "reveal": {
+    "open": false,
+    "slug": null,
+    "card": null,
+    "lantern": null,
+    "readingOpen": false
+  }
+}
