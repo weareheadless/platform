@@ -48,6 +48,8 @@ Exposure: credential files under `/SOCIAL/configs`, `/srv/content-platform/{mcp,
 accounts (`ftpuser`, `ftuser`) with shells while SSH allows passwords and root login. `/home/admin`
 is 0750, so files under it were not reachable. auth.log (four weeks) shows SSH logins by `admin`
 only and no FTP logins. Modes were fixed on 2026-12-16; exposed values are rotated in wave 2.
+Host hardening (SSH, local accounts) is not done on this dev box; the production box gets it in
+step 12.
 
 Duplicates to split (one value, several names or callers):
 - `INTERNAL_SERVICE_TOKEN` = `SITE_INTEL_INTERNAL_TOKEN` (Cicero → CrawlSEO brand; site-intel and
