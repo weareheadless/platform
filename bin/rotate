@@ -11,6 +11,9 @@ put via stdin). issuer and runbook methods are refused with their runbook text.
 """
 
 import argparse
+import base64
+import datetime
+import hashlib
 import json
 import os
 import re
@@ -21,6 +24,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _credential_registry as cr  # noqa: E402
@@ -34,7 +38,7 @@ def print_plan(cred):
     method = rot.get("method")
     print(f"method: {method}")
     homes = cred.get("homes") or []
-    print("homes to write:" if method == "generate" else "homes:")
+    print("homes to write:" if method in ("generate", "signing-key") else "homes:")
     if homes:
         for home in homes:
             print(f"  - {home}")
@@ -57,6 +61,10 @@ def print_plan(cred):
             print(f"  {idx}. {check}")
     else:
         print("  (none)")
+    if method == "signing-key":
+        print(f"previous home: {rot.get('previous_home')}")
+        print(f"jwks url: {rot.get('jwks_url')}")
+        print(f"kid prefix: {rot.get('kid_prefix', 'ta')}")
     if rot.get("runbook"):
         print("runbook:")
         print(f"  {rot['runbook']}")
@@ -372,6 +380,199 @@ def remove_old_homes(homes, value):
     return 0
 
 
+def _b64url_uint(value, length=32):
+    return base64.urlsafe_b64encode(int(value).to_bytes(length, "big")).rstrip(b"=").decode("ascii")
+
+
+def _generate_ec_p256_jwk(kid):
+    """Generate an ES256 private JWK (EC P-256) carrying ``kid``."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    numbers = key.private_numbers()
+    public = numbers.public_numbers
+    return {
+        "kty": "EC",
+        "crv": "P-256",
+        "kid": kid,
+        "x": _b64url_uint(public.x),
+        "y": _b64url_uint(public.y),
+        "d": _b64url_uint(numbers.private_value),
+        "alg": "ES256",
+        "use": "sig",
+    }
+
+
+def _validate_ec_public_jwk(key, label):
+    if not isinstance(key, dict):
+        raise RuntimeError(f"{label} is not a JSON object")
+    if key.get("kty") != "EC" or key.get("crv") != "P-256":
+        raise RuntimeError(f"{label} is not an EC P-256 key")
+    if not isinstance(key.get("kid"), str) or not key["kid"]:
+        raise RuntimeError(f"{label} has no kid")
+    if not isinstance(key.get("x"), str) or not key["x"] or not isinstance(key.get("y"), str) or not key["y"]:
+        raise RuntimeError(f"{label} is missing x/y")
+    return key
+
+
+def _fetch_jwks(url):
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "headless-credential-registry/1", "Accept": "application/json"}
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        body = json.loads(response.read().decode("utf-8"))
+    keys = body.get("keys") if isinstance(body, dict) else None
+    if not isinstance(keys, list):
+        raise RuntimeError("JWKS response has no keys list")
+    return [_validate_ec_public_jwk(key, "JWKS key") for key in keys]
+
+
+def _read_readable_private_jwk(homes):
+    """Read the current private JWK if a current home is a readable host file.
+
+    Worker secrets are write-only, so their current private material cannot be read
+    back; callers fall back to the old public JWK from the live JWKS.
+    """
+    for home in homes or []:
+        kind = cr.parse_home(home)
+        if kind[0] != "host" or kind[2] is None:
+            continue
+        if len(kind) > 3 and kind[3] is not None:
+            continue
+        try:
+            data = cr.read_file_bytes(kind[1], sudo=True)
+            value = cr.parse_value(data, kind[1], kind[2])
+        except (OSError, PermissionError):
+            continue
+        if not value:
+            continue
+        try:
+            candidate = json.loads(value)
+        except ValueError:
+            continue
+        if (
+            isinstance(candidate, dict)
+            and candidate.get("kty") == "EC"
+            and candidate.get("crv") == "P-256"
+            and candidate.get("d")
+            and isinstance(candidate.get("kid"), str)
+            and candidate["kid"]
+        ):
+            return candidate
+    return None
+
+
+def _next_signing_kid(prefix, existing_kids, now=None):
+    """Pick ``<prefix>-<utc-date>``, then ``-b``, ``-c`` … when that kid is taken."""
+    stamp = (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y-%m-%d")
+    base = f"{prefix}-{stamp}"
+    taken = {kid for kid in existing_kids if isinstance(kid, str)}
+    if base not in taken:
+        return base
+    for code in range(ord("b"), ord("z") + 1):
+        candidate = f"{base}-{chr(code)}"
+        if candidate not in taken:
+            return candidate
+    for first in range(ord("b"), ord("z") + 1):
+        for second in range(ord("a"), ord("z") + 1):
+            candidate = f"{base}-{chr(first)}{chr(second)}"
+            if candidate not in taken:
+                return candidate
+    raise RuntimeError("no free tenant assertion kid suffix")
+
+
+def _previous_signing_jwk(old_private, old_public):
+    """The value for TENANT_ASSERTION_JWK_PREVIOUS.
+
+    The dashboard publishes only the public half of this key and never signs with it.
+    When the old private key is readable (host-file home) copy it; when the old home is
+    a write-only Worker secret, publish the old public JWK with a non-secret placeholder
+    ``d`` that satisfies the dashboard's private-JWK parser.
+    """
+    if old_private is not None:
+        if old_private.get("kid") != old_public.get("kid"):
+            raise RuntimeError("current key on disk does not match the JWKS current kid")
+        return json.dumps(old_private, ensure_ascii=False, separators=(",", ":"))
+    placeholder = {
+        "kty": old_public["kty"],
+        "crv": old_public["crv"],
+        "kid": old_public["kid"],
+        "x": old_public["x"],
+        "y": old_public["y"],
+        "d": "verification-only",
+    }
+    return json.dumps(placeholder, ensure_ascii=False, separators=(",", ":"))
+
+
+def apply_signing_key(cred):
+    rot = cred.get("rotation") or {}
+    homes = cred.get("homes") or []
+    previous_home = rot.get("previous_home")
+    if isinstance(previous_home, list):
+        previous_homes = previous_home
+    elif previous_home:
+        previous_homes = [previous_home]
+    else:
+        previous_homes = []
+    if not previous_homes:
+        print("REFUSED: signing-key rotation needs previous_home", file=sys.stderr)
+        return 2
+    if not homes:
+        print("REFUSED: signing-key rotation needs current homes", file=sys.stderr)
+        return 2
+    jwks_url = rot.get("jwks_url")
+    if not jwks_url:
+        print("REFUSED: signing-key rotation needs JWKS jwks_url", file=sys.stderr)
+        return 2
+    prefix = str(rot.get("kid_prefix") or "ta")
+    try:
+        keys = _fetch_jwks(jwks_url)
+    except Exception as exc:  # noqa: BLE001 - report one clear refusal
+        print(f"REFUSED: could not read JWKS {jwks_url}: {exc}", file=sys.stderr)
+        return 2
+    if not keys:
+        print("REFUSED: JWKS has no keys", file=sys.stderr)
+        return 2
+    old_public = keys[0]
+    old_private = _read_readable_private_jwk(homes)
+    new_kid = _next_signing_kid(prefix, [key.get("kid") for key in keys])
+    new_jwk = _generate_ec_p256_jwk(new_kid)
+    try:
+        previous_value = _previous_signing_jwk(old_private, old_public)
+    except RuntimeError as exc:
+        print(f"REFUSED: {exc}", file=sys.stderr)
+        return 2
+    new_value = json.dumps(new_jwk, ensure_ascii=False, separators=(",", ":"))
+    # Publish the previous key before switching current so no request sees a gap.
+    rc = write_homes(previous_homes, previous_value)
+    if rc:
+        return rc
+    rc = write_homes(homes, new_value)
+    if rc:
+        return rc
+    for action in rot.get("restart") or []:
+        if action.startswith("manual:"):
+            print(f"manual: {action[7:].strip()}")
+            continue
+        print(f"restart: {action}")
+        ok, msg = run_command(action)
+        if not ok:
+            print(f"restart failed: {msg}", file=sys.stderr)
+            return 1
+    for check in rot.get("verify") or []:
+        if check.startswith("manual:"):
+            print(f"verify (manual): {check[7:].strip()}")
+            continue
+        print(f"verify: {check}")
+        ok, msg = run_command(check)
+        if not ok:
+            print(f"verification failed: {msg}", file=sys.stderr)
+            return 1
+    fp = hashlib.sha256(new_value.encode("utf-8")).hexdigest()[:8]
+    print(f"rotated {cred['id']} signing key: {old_public.get('kid')} -> {new_kid} (sha256:{fp})")
+    return 0
+
+
 def apply_generate(cred):
     value = secrets.token_urlsafe(32)
     rot = cred.get("rotation") or {}
@@ -442,7 +643,7 @@ def main():
         if runbook:
             print(f"runbook: {runbook}")
         return 2
-    if method != "generate":
+    if method not in ("generate", "signing-key"):
         print(f"REFUSED: unknown rotation method '{method}'.")
         return 2
     if status != "active":
@@ -453,6 +654,8 @@ def main():
     if dry_run:
         print("dry-run: no changes written. Re-run with --apply to rotate.")
         return 0
+    if method == "signing-key":
+        return apply_signing_key(cred)
     return apply_generate(cred)
 
 

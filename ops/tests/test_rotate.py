@@ -349,5 +349,217 @@ class RotateTest(unittest.TestCase):
         self.assertEqual(open(self.env_file, encoding="utf-8").read(), before)
 
 
+class SigningKeyRotateTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = self.tmp.name
+        self.current_file = os.path.join(self.base, "current.env")
+        self.previous_file = os.path.join(self.base, "previous.env")
+        self.registry = os.path.join(self.base, "credentials.yaml")
+        for path in (self.current_file, self.previous_file):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("PLACEHOLDER=1\n")
+            os.chmod(path, 0o600)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def _b64(value):
+        import base64
+        return base64.urlsafe_b64encode(int(value).to_bytes(32, "big")).rstrip(b"=").decode("ascii")
+
+    def make_jwk(self, kid):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        key = ec.generate_private_key(ec.SECP256R1())
+        nums = key.private_numbers()
+        return {
+            "kty": "EC",
+            "crv": "P-256",
+            "kid": kid,
+            "x": self._b64(nums.public_numbers.x),
+            "y": self._b64(nums.public_numbers.y),
+            "d": self._b64(nums.private_value),
+            "alg": "ES256",
+            "use": "sig",
+        }
+
+    @staticmethod
+    def public(jwk):
+        return {k: jwk[k] for k in ("kty", "crv", "kid", "x", "y")}
+
+    def write_signing_registry(self, jwks_url, homes=None, previous_home=None, extra=""):
+        homes = homes or [f"{self.current_file}:TENANT_ASSERTION_JWK"]
+        previous_home = previous_home or f"{self.previous_file}:TENANT_ASSERTION_JWK_PREVIOUS"
+        lines = [
+            "credentials:",
+            "  - id: sample-signing-key",
+            "    names:",
+            "      - consumer: sample",
+            "        name: TENANT_ASSERTION_JWK",
+            "    class: signing",
+            "    issuer: test",
+            "    verifiers:",
+            "      - test",
+            "    homes:",
+        ]
+        for home in homes:
+            lines.append(f"      - {home}")
+        lines += [
+            "    consumers:",
+            "      - sample.service",
+            "    rotation:",
+            "      method: signing-key",
+            f'      jwks_url: "{jwks_url}"',
+            "      kid_prefix: ta",
+            f"      previous_home: {previous_home}",
+            "      restart: []",
+            "      verify: []",
+        ]
+        lines.append(extra)
+        lines += [
+            "    status: active",
+            '    notes: "fixture"',
+            "",
+        ]
+        with open(self.registry, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+
+    def serve_jwks(self, keys):
+        import json, threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        payload = json.dumps({"keys": keys}).encode("utf-8")
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        return f"http://127.0.0.1:{server.server_address[1]}/jwks.json"
+
+    def parse_env(self, path, key):
+        import json, re
+        text = open(path, encoding="utf-8").read()
+        m = re.search(r"^" + re.escape(key) + r"=(.*)$", text, re.M)
+        self.assertIsNotNone(m)
+        return json.loads(m.group(1))
+
+    def run_signing(self, *args, env=None):
+        full_env = os.environ.copy()
+        if env:
+            full_env.update(env)
+        return subprocess.run(
+            [SCRIPT, "sample-signing-key", "--registry", self.registry, *args],
+            capture_output=True, text=True, env=full_env,
+        )
+
+    def test_signing_key_dry_run_prints_plan_without_writing_or_fetching(self):
+        self.write_signing_registry("http://127.0.0.1:9/not-read-in-dry-run")
+        with open(self.current_file, "a", encoding="utf-8") as fh:
+            fh.write("TENANT_ASSERTION_JWK=" + __import__("json").dumps(self.make_jwk("ta-2026-12-16")) + "\n")
+        before_current = open(self.current_file, encoding="utf-8").read()
+        before_previous = open(self.previous_file, encoding="utf-8").read()
+        proc = self.run_signing("--dry-run")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("credential: sample-signing-key", proc.stdout)
+        self.assertIn("method: signing-key", proc.stdout)
+        self.assertIn("homes to write:", proc.stdout)
+        self.assertIn(f"previous home: {self.previous_file}:TENANT_ASSERTION_JWK_PREVIOUS", proc.stdout)
+        self.assertIn("dry-run", proc.stdout)
+        self.assertEqual(open(self.current_file, encoding="utf-8").read(), before_current)
+        self.assertEqual(open(self.previous_file, encoding="utf-8").read(), before_previous)
+
+    def test_signing_key_apply_crafts_previous_pair_and_keeps_values_out_of_output(self):
+        import datetime
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        old = self.make_jwk(f"ta-{today}")
+        with open(self.current_file, "a", encoding="utf-8") as fh:
+            fh.write("TENANT_ASSERTION_JWK=" + __import__("json").dumps(old) + "\n")
+        with open(self.previous_file, "a", encoding="utf-8") as fh:
+            fh.write("TENANT_ASSERTION_JWK_PREVIOUS=old-previous-placeholder\n")
+        url = self.serve_jwks([self.public(old)])
+        self.write_signing_registry(url)
+        proc = self.run_signing("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        new = self.parse_env(self.current_file, "TENANT_ASSERTION_JWK")
+        previous = self.parse_env(self.previous_file, "TENANT_ASSERTION_JWK_PREVIOUS")
+        self.assertEqual(new["kid"], f"ta-{today}-b")
+        self.assertEqual(new["kty"], "EC")
+        self.assertEqual(new["crv"], "P-256")
+        self.assertTrue(new["d"])
+        self.assertNotEqual(new["x"], old["x"])
+        self.assertNotEqual(new["y"], old["y"])
+        self.assertEqual(previous, old)
+        # the generated key is a usable P-256 private key
+        def num(text):
+            import base64
+            return int.from_bytes(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)), "big")
+        pub = ec.EllipticCurvePublicNumbers(num(new["x"]), num(new["y"]), ec.SECP256R1()).public_key()
+        priv = ec.EllipticCurvePrivateNumbers(num(new["d"]), pub.public_numbers()).private_key()
+        signature = priv.sign(b"assertion", ec.ECDSA(hashes.SHA256()))
+        r, s = utils.decode_dss_signature(signature)
+        pub.verify(utils.encode_dss_signature(r, s), b"assertion", ec.ECDSA(hashes.SHA256()))
+        self.assertIn(f"rotated sample-signing-key signing key: ta-{today} -> ta-{today}-b", proc.stdout)
+        for secret in (old["d"], new["d"]):
+            self.assertNotIn(secret, proc.stdout + proc.stderr)
+
+    def test_signing_key_worker_home_publishes_old_public_and_writes_previous_first(self):
+        import datetime, json
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        old = self.make_jwk(f"ta-{today}")
+        rec = os.path.join(self.base, "wrangler-sign-record.jsonl")
+        fake = os.path.join(self.base, "fake-wrangler-sign")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                "secret = sys.stdin.read().strip()\n"
+                "obj = json.loads(secret)\n"
+                f"with open({rec!r}, 'a', encoding='utf-8') as out:\n"
+                "    out.write(json.dumps({'argv': sys.argv[1:], 'kid': obj.get('kid'), 'x': obj.get('x'), 'y': obj.get('y'), 'd': obj.get('d'), 'has_d': bool(obj.get('d'))}) + '\\n')\n"
+            )
+        os.chmod(fake, 0o755)
+        url = self.serve_jwks([self.public(old)])
+        self.write_signing_registry(
+            url,
+            homes=[f"worker:fake-signer:TENANT_ASSERTION_JWK@{self.base}#wrangler.jsonc"],
+            previous_home=f"worker:fake-signer:TENANT_ASSERTION_JWK_PREVIOUS@{self.base}#wrangler.jsonc",
+        )
+        proc = self.run_signing("--apply", env={"WRANGLER_CMD": fake})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        rows = [json.loads(line) for line in open(rec, encoding="utf-8") if line.strip()]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["argv"], ["secret", "put", "TENANT_ASSERTION_JWK_PREVIOUS", "--name", "fake-signer", "--config", "wrangler.jsonc"])
+        self.assertEqual(rows[1]["argv"], ["secret", "put", "TENANT_ASSERTION_JWK", "--name", "fake-signer", "--config", "wrangler.jsonc"])
+        self.assertEqual(rows[0]["kid"], old["kid"])
+        self.assertEqual(rows[0]["x"], old["x"])
+        self.assertEqual(rows[0]["y"], old["y"])
+        self.assertTrue(rows[0]["has_d"])
+        self.assertEqual(rows[1]["kid"], f"ta-{today}-b")
+        self.assertNotEqual(rows[1]["x"], old["x"])
+        for secret in (old["d"], rows[0]["d"], rows[1]["d"]):
+            self.assertNotIn(secret, proc.stdout + proc.stderr)
+
+    def test_signing_key_refuses_missing_jwks_config(self):
+        self.write_signing_registry("")
+        proc = self.run_signing("--apply")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("JWKS", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
