@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Credential rotation framework.
+
+Usage: bin/rotate <credential-id> [--dry-run] [--apply]
+
+Reads ops/credentials.yaml and prints the rotation plan: homes to write, ordered
+consumer restart/redeploy actions and verifications. Dry-run is the default.
+Real mode requires --apply. generate writers support host env files (atomic,
+preserve mode/owner, value never in argv) and Worker secrets (wrangler secret
+put via stdin). issuer and runbook methods are refused with their runbook text.
+"""
+
+import argparse
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _credential_registry as cr  # noqa: E402
+
+
+def print_plan(cred):
+    print(f"credential: {cred['id']}")
+    print(f"status: {cred.get('status')}")
+    print(f"class: {cred.get('class')}")
+    rot = cred.get("rotation") or {}
+    method = rot.get("method")
+    print(f"method: {method}")
+    homes = cred.get("homes") or []
+    print("homes to write:" if method == "generate" else "homes:")
+    if homes:
+        for home in homes:
+            print(f"  - {home}")
+    else:
+        print("  (none)")
+    print("consumers:")
+    for c in cred.get("consumers") or []:
+        print(f"  - {c}")
+    print("restart/redeploy order:")
+    restart = rot.get("restart") or []
+    if restart:
+        for idx, action in enumerate(restart, 1):
+            print(f"  {idx}. {action}")
+    else:
+        print("  (none)")
+    print("verifications:")
+    verify = rot.get("verify") or []
+    if verify:
+        for idx, check in enumerate(verify, 1):
+            print(f"  {idx}. {check}")
+    else:
+        print("  (none)")
+    if rot.get("runbook"):
+        print("runbook:")
+        print(f"  {rot['runbook']}")
+
+
+def run_command(action, stdin_bytes=None):
+    """Run a registry command without a shell; return (ok, message)."""
+    argv = shlex.split(action)
+    if not argv:
+        return True, ""
+    try:
+        proc = subprocess.run(argv, input=stdin_bytes, capture_output=True)
+    except FileNotFoundError:
+        return False, f"command not found: {argv[0]}"
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace").strip()
+        if stdin_bytes is not None:
+            # never risk echoing a value written to stdin
+            err = ""
+        return False, f"exit {proc.returncode}: {err[:200]}"
+    return True, ""
+
+
+def _atomic_write_local(target, content_bytes, mode, uid, gid):
+    directory = os.path.dirname(os.path.abspath(target)) or "."
+    fd, tmp = tempfile.mkstemp(prefix=".rotate-", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content_bytes)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, stat.S_IMODE(mode))
+        try:
+            os.chown(tmp, uid, gid)
+        except PermissionError:
+            pass
+        os.replace(tmp, target)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _atomic_write_sudo(target, content_bytes, mode, uid, gid):
+    helper = r"""
+import json, os, stat, sys, tempfile
+p = json.load(sys.stdin)
+target = os.path.realpath(p["path"])
+directory = os.path.dirname(target) or "."
+fd, tmp = tempfile.mkstemp(prefix=".rotate-", dir=directory)
+try:
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(p["content"].encode("utf-8"))
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.chmod(tmp, p["mode"])
+    try:
+        os.chown(tmp, p["uid"], p["gid"])
+    except PermissionError:
+        pass
+    os.replace(tmp, target)
+except Exception:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    raise
+"""
+    payload = json.dumps({
+        "path": target,
+        "content": content_bytes.decode("utf-8"),
+        "mode": stat.S_IMODE(mode),
+        "uid": uid,
+        "gid": gid,
+    }).encode("utf-8")
+    proc = subprocess.run(["sudo", "-n", "python3", "-c", helper], input=payload, capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError("sudo atomic write failed")
+
+
+def write_env_homes(path, keys, value):
+    """Atomically set every key in one host env file to value; keep mode/owner."""
+    target = os.path.realpath(path)
+    st = os.stat(target)
+    original = cr.read_file_bytes(path)
+    text = original.decode("utf-8", "replace")
+    lines = text.splitlines(keepends=True)
+    remaining = set(keys)
+    out = []
+    for line in lines:
+        matched = None
+        for key in keys:
+            m = re.match(r'^(\s*(?:export\s+)?)' + re.escape(key) + r'(\s*=)(.*?)(\r?\n)?$', line)
+            if m:
+                matched = (key, m)
+                break
+        if matched:
+            key, m = matched
+            newline = m.group(4) or ""
+            out.append(f"{m.group(1)}{key}{m.group(2)}{value}{newline}")
+            remaining.discard(key)
+        else:
+            out.append(line)
+    if text and not text.endswith(("\n", "\r")):
+        out.append("\n")
+    for key in sorted(remaining):
+        out.append(f"{key}={value}\n")
+    new_bytes = "".join(out).encode("utf-8")
+    try:
+        _atomic_write_local(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
+    except PermissionError:
+        _atomic_write_sudo(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
+
+
+def write_worker_secret(script, secret_name, value):
+    wrangler = os.environ.get("WRANGLER_CMD", "npx wrangler")
+    argv = shlex.split(wrangler) + ["secret", "put", secret_name, "--name", script]
+    proc = subprocess.run(argv, input=(value + "\n").encode("utf-8"), capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"wrangler secret put failed for {script}:{secret_name}")
+    return True
+
+
+def apply_generate(cred):
+    value = secrets.token_urlsafe(32)
+    homes = cred.get("homes") or []
+    host_groups = {}
+    workers = []
+    unsupported = []
+    for home in homes:
+        kind = cr.parse_home(home)
+        if kind[0] == "host":
+            if kind[2] is None:
+                unsupported.append(home)
+            else:
+                host_groups.setdefault(kind[1], set()).add(kind[2])
+        elif kind[0] == "worker":
+            workers.append((kind[1], kind[2]))
+        else:
+            unsupported.append(home)
+    if unsupported:
+        print("REFUSED: generate cannot write these homes: " + ", ".join(unsupported), file=sys.stderr)
+        return 2
+    for path, keys in host_groups.items():
+        write_env_homes(path, sorted(keys), value)
+        print(f"wrote {path} ({len(keys)} key(s))")
+    for script, secret_name in workers:
+        write_worker_secret(script, secret_name, value)
+        print(f"wrote worker:{script}:{secret_name}")
+    rot = cred.get("rotation") or {}
+    for action in rot.get("restart") or []:
+        if action.startswith("manual:"):
+            print(f"manual: {action[7:].strip()}")
+            continue
+        print(f"restart: {action}")
+        ok, msg = run_command(action)
+        if not ok:
+            print(f"restart failed: {msg}", file=sys.stderr)
+            return 1
+    for check in rot.get("verify") or []:
+        if check.startswith("manual:"):
+            print(f"verify (manual): {check[7:].strip()}")
+            continue
+        print(f"verify: {check}")
+        ok, msg = run_command(check)
+        if not ok:
+            print(f"verification failed: {msg}", file=sys.stderr)
+            return 1
+    import hashlib
+    fp = hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+    print(f"rotated {cred['id']} (sha256:{fp})")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Rotate a registered credential (dry-run default).")
+    ap.add_argument("id", help="credential id from ops/credentials.yaml")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan only (default)")
+    ap.add_argument("--apply", action="store_true", help="write homes, run restarts and verifications")
+    ap.add_argument("--registry", default=None, help="path to credentials.yaml (default ops/credentials.yaml)")
+    args = ap.parse_args()
+    if args.apply and args.dry_run:
+        print("error: choose either --dry-run or --apply", file=sys.stderr)
+        return 2
+    registry = cr.load_registry(args.registry)
+    cred = next((c for c in registry if c.get("id") == args.id), None)
+    if cred is None:
+        print(f"error: unknown credential id: {args.id}", file=sys.stderr)
+        return 2
+    dry_run = not args.apply
+    print_plan(cred)
+    rot = cred.get("rotation") or {}
+    method = rot.get("method")
+    status = cred.get("status")
+    if method in ("issuer", "runbook"):
+        print(f"REFUSED: rotation method '{method}' is not automated.")
+        runbook = rot.get("runbook") or cred.get("notes") or ""
+        if runbook:
+            print(f"runbook: {runbook}")
+        return 2
+    if method != "generate":
+        print(f"REFUSED: unknown rotation method '{method}'.")
+        return 2
+    if status != "active":
+        if args.apply:
+            print(f"REFUSED: credential status is '{status}', only active credentials can be rotated.")
+            return 2
+        print(f"warning: status is '{status}'; --apply would refuse.")
+    if dry_run:
+        print("dry-run: no changes written. Re-run with --apply to rotate.")
+        return 0
+    return apply_generate(cred)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
