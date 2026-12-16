@@ -6,6 +6,25 @@ Evidence (file:line) for the "today" state was gathered read-only on 2026-12-16;
 the work below must make true. `TARGET-ARCHITECTURE.md` (shapes and cadence) still holds;
 `INVENTORY-2026-12-10.md` is superseded where it disagrees with this file.
 
+## What this is for
+
+Nothing here is a goal of its own. It exists so three things work, identically and reliably for
+every tenant:
+
+1. **The owner workspace** (`OWNER-EXPERIENCE-PLAN.md`): "Does anything need me?" → research and
+   evidence → a proposed edit → review → publish.
+2. **One website workspace** (`ONE-WEBSITE-WORKSPACE.md`): edit in the tenant's container, preview
+   privately, publish the approved version.
+3. **The content platform**: weekly market research → CrawlSEO findings → verified bilingual articles
+   and social posts → the owner's approval.
+
+An architecture change that does not unblock one of these, or remove a source of mix-ups for them,
+waits. The single sequence at the end of this file is the order of work for all three plans.
+
+**Placement.** Customer-facing and stateful-at-request work runs on Cloudflare (high availability).
+This box is a development box. What must stay off Cloudflare moves to one clean production box with
+nothing else on it; legacy is retired completely, not left running beside the new system.
+
 ## Rules this architecture enforces
 
 1. **One app, many tenants.** A tenant is the customer id. It is a parameter, never a branch in code,
@@ -27,28 +46,32 @@ the work below must make true. `TARGET-ARCHITECTURE.md` (shapes and cadence) sti
 
 ## Components
 
-| # | Component | Runs as | Owns | Status |
+| # | Component | Runs as today | Owns | Target home |
 |---|---|---|---|---|
-| 1 | **Dashboard** `headless-platform` Worker, `app.weareheadless.com` | Cloudflare Worker; D1 `headless-platform`, queue `wh-site-jobs`, R2 releases/snapshots | Customers (tenant ids), mappings, jobs, approvals, publishing, the tenant assertion issuer | Current |
-| 2 | **Workspace coordinator** `headless-platform-api` :3025 | systemd, `/srv/headless-platform/apps/platform-workspace` | Chat turns, revisions, preview lifecycle | Current |
-| 3 | **Tenant sandbox** `headless-sandbox` Worker + `TenantSandbox` DO + one container per tenant | Cloudflare Containers | The tenant's working copy, agent, preview; **the tenant gateway** (outbound handlers) | Current; gateway is new |
-| 4 | **Editorial** :8790 | systemd, `/srv/headless-platform/apps/editorial` | Bilingual articles and social copy: research → draft → verify → approval → publish | Current |
-| 5 | **CrawlSEO** web :3001, MCP :3006, worker (timers), Postgres | pm2 + systemd + docker, `/SEO/.releases/*/current` | Crawls, search/analytics, findings, weekly research, brand records | Current |
-| 6 | **Evidence** `wh-evidence` Worker, `evidence.weareheadless.com` | Cloudflare Worker + Workflow + D1/R2 | Market research runs, source manifests | Current |
-| 7 | **Cicero** :8101 | systemd, `/srv/headless-platform/apps/cicero` | Rendering social media; Facebook/Instagram delivery; per-brand Meta credentials | Current; rebuilt on Editorial's model (below) |
-| 8 | **Site-intel** :3015 | systemd | Audits, recrawl sweep | Current |
-| 9 | **Social cycle** timer | systemd timer | Schedules social posts: copy from Editorial → render/deliver via Cicero | Current; becomes a dashboard job (phase E) |
-| 10 | **Collector** + **autopilot** timers | systemd timers | Lane records → dashboard ledger; autopilot trigger | Current |
-| 11 | **City Guide lane** (REAI/content-platform) | cron + pm2, `/srv/content-platform` | Real-estate City Guides through Editorial | Current lane, own caller token |
-| 12 | `wh-dispatch` + `wh-sites` | Cloudflare | Customer sites on `weareheadless.com`/`.site` | Current |
+| 1 | **Dashboard** `headless-platform` Worker, `app.weareheadless.com` | Cloudflare Worker; D1 `headless-platform`, queue `wh-site-jobs`, R2 releases/snapshots | Customers (tenant ids), mappings, jobs, approvals, publishing, the tenant assertion issuer | Cloudflare (as is) |
+| 2 | **Workspace coordinator** `headless-platform-api` :3025 | systemd, `/srv/headless-platform/apps/platform-workspace` | Chat turns, revisions, preview lifecycle | Cloudflare: folded into the sandbox Worker/DO |
+| 3 | **Tenant sandbox** `headless-sandbox` Worker + `TenantSandbox` DO + one container per tenant | Cloudflare Containers | The tenant's working copy, agent, preview; **the tenant gateway** (outbound handlers) | Cloudflare (as is); gateway is new |
+| 4 | **Editorial** :8790 | systemd, `/srv/headless-platform/apps/editorial` | Bilingual articles and social copy: research → draft → verify → approval → publish | Cloudflare: Container driven by a Workflow, state in D1/R2 |
+| 5 | **CrawlSEO** web :3001, MCP :3006, worker (timers), Postgres | pm2 + systemd + docker, `/SEO/.releases/*/current` | Crawls, search/analytics, findings, weekly research, brand records | Production box (Postgres + crawler) |
+| 6 | **Evidence** `wh-evidence` Worker, `evidence.weareheadless.com` | Cloudflare Worker + Workflow + D1/R2 | Market research runs, source manifests | Cloudflare (as is) |
+| 7 | **Cicero** :8101 | systemd, `/srv/headless-platform/apps/cicero` | Rendering social media; Facebook/Instagram delivery; per-brand Meta credentials | Cloudflare: Container, D1 store, media in R2 |
+| 8 | **Site-intel** :3015 | systemd | Audits, recrawl sweep | Production box, merged into CrawlSEO |
+| 9 | **Social cycle** timer | systemd timer | Schedules social posts: copy from Editorial → render/deliver via Cicero | Dashboard job (cron + queue) |
+| 10 | **Collector** + **autopilot** timers | systemd timers | Lane records → dashboard ledger; autopilot trigger | Autopilot → dashboard cron; collector retired once lanes report directly |
+| 11 | **City Guide lane** (REAI/content-platform) | cron + pm2, `/srv/content-platform` | Real-estate City Guides through Editorial | Production box, own caller token; public routes locked down |
+| 12 | `wh-dispatch` + `wh-sites` | Cloudflare | Customer sites on `weareheadless.com`/`.site` | Cloudflare (as is) |
+
+The production box ends up with CrawlSEO (web, MCP, worker, Postgres) and the City Guide lane, and
+nothing else.
 
 **Retired** (stopped and disabled once their last consumer is moved; files stay on disk):
 legacy `site-agent-api` :3014 and its restart broker, `helloada-release` timer, nginx sites
 `preview.helloada.app`, `preview-origin.helloada.app`, `preview.astridrincon.com`, the `/v1/` route on
 `api.helloada.app`, the `helloada` Worker, `social-cycle-api` (a `next dev` copy of CrawlSEO on
 :3020), the stray Cicero on :8152, nginx `opencode-internal` :8100, ad-hoc listeners on
-3012/8123/8191/8199/8877/8914/8917/8918/18077. Outside the platform and decided separately: Ada
-(chat, feed), `oceanicvibes-admin`, REAI admin routes on `static.casamigo.net`.
+3012/8123/8191/8199/8877/8914/8917/8918/18077, Ada (chat, OpenCode, feed and prune timers, the
+`/ada/` routes), `oceanicvibes-admin` and its `api.oceanicvibes.com` routes. REAI's public routes on
+`static.casamigo.net` are locked down (dead upstreams removed, unauthenticated routes closed).
 
 ## Paths and credentials (target)
 
@@ -136,16 +159,23 @@ the current release; Cicero reads brands from production CrawlSEO (:3001); no li
 nginx; no credentials in git remotes or argv; secret backups are removed after rotation; UFW allows
 22, 80, 443 and Tailscale only; one checkout per running service.
 
-## Work order
+## One sequence for all three plans
 
-Each phase is proved on a disposable tenant (`cust_disposable_intake`) or our own (`weareheadless`),
-then reaches every tenant by changing the template and running the fleet mechanism once.
+This is the order of work for this file, `ONE-WEBSITE-WORKSPACE.md` and `OWNER-EXPERIENCE-PLAN.md`.
+Each step says which product outcome it serves. Each is proved on the disposable tenant
+(`cust_disposable_intake`) or our own (`weareheadless`), then reaches every tenant by changing the
+template and running the fleet mechanism once. Standing check throughout: every Monday's research
+and articles complete unattended, verified, for every tenant.
 
-| Phase | Outcome | Gate |
-|---|---|---|
-| A · Hygiene + legacy | Portfolio served by the dashboard (CrawlSEO route accepts the platform caller); site-agent and other retired surfaces stopped; loopback binds; Cicero → :3001; stale tokens, nginx literal and git credential rotated | marketing site portfolio live; nothing calls retired ports for 24 h |
-| B · Tenant assertions | Dashboard issuer + JWKS; verification in Editorial, CrawlSEO, Cicero, Evidence; token registries at CrawlSEO and Cicero | a wrong-tenant assertion is refused by each service |
-| C · Gateway | `enableInternet: false`, outbound handlers, CA trust, `llm.internal`, per-repo GitHub tokens, public GET egress; secrets purged from images and snapshots | disposable container: no secret on disk, tools reach each service, cross-tenant call refused, a normal design turn still passes |
-| D · Platform MCP | Tool catalogue in the image and `opencode.json` | the agent answers a CrawlSEO question and creates an Editorial draft for its own tenant |
-| E · Cicero rebuild | Editorial-model Cicero; social cycle becomes a dashboard job with owner approval | disposable brand: render → approval → draft publish → receipt |
-| F · Ingress consolidation | Dashboard reaches the workspace through `workspace.weareheadless.com`; per-site tokens leave D1 | no Worker calls `api.helloada.app` |
+| # | Step | Serves | Gate |
+|---|---|---|---|
+| 1 | **Clean slate.** Portfolio served by the dashboard; site-agent, helloada, Ada, oceanicvibes-admin, social-cycle-api, strays retired; REAI public routes locked; loopback binds; Cicero reads production CrawlSEO; stale tokens, nginx literal, git credential rotated; one checkout per running service | removes mix-ups for all three | marketing portfolio live; nothing calls a retired port for 24 h; `ss -tlnp` matches this file |
+| 2 | **Tenant gateway + signed tenant assertions.** Container without internet or secrets; credentials, AI keys, per-repo GitHub tokens and the tenant's Wix credentials attached by the gateway | workspace (closes its check C, credential delivery) | disposable container: no secret on disk; cross-tenant call refused; Wix preview marker for two isolated identities; a normal design turn still passes |
+| 3 | **Workspace acceptance A, B, D** (rollback, CMS undo, integrated run) | workspace | as in `ONE-WEBSITE-WORKSPACE.md` |
+| 4 | **Platform tools in the container** (one MCP server: CrawlSEO, Editorial, Evidence, Cicero previews, owner context) | owner journey "research → proposed edit" | the agent answers from its tenant's findings and drafts an edit and an article for that tenant only |
+| 5 | **Owner experience phases 0–3** (audit, decision model, prototype, first working slice) on those tools | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
+| 6 | **Cicero on Editorial's model, on Cloudflare**; social becomes a dashboard job with owner approval | content platform (Posts) | disposable brand: render → approval → draft publish → receipt; media URLs resolve |
+| 7 | **Off the box.** Coordinator into the sandbox Worker; Editorial on Cloudflare; autopilot as a dashboard cron; collector retired; CrawlSEO + City Guide lane on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
+| 8 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
+
+Out of order only for a live regression. New ideas are recorded and slotted here, not started.

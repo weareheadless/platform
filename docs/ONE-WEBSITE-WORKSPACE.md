@@ -1,5 +1,7 @@
 # One website workspace
 
+> **Order of work:** this plan is sequenced together with the platform architecture in `docs/ARCHITECTURE.md` ("One sequence for all three plans"). Follow that order.
+
 **Edit the website. Deploy it privately. If the owner approves, publish that version.**
 
 Use the same repository, lockfile, rendering code and build instructions for

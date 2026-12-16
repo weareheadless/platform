@@ -1,5 +1,7 @@
 # The owner workspace — product and implementation plan
 
+> **Order of work:** this plan is sequenced together with the platform architecture in `docs/ARCHITECTURE.md` ("One sequence for all three plans"). Follow that order.
+
 15 December 2026 · Proposed working plan · Dashboard baseline `6d96568`, live CrawlSEO web `62e6ba1`
 
 **The first screen answers “Does anything actually need me?” The second question is “What have we learned?” A professional can follow either answer all the way back to the record.**
