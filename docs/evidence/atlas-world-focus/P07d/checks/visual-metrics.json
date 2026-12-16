@@ -1,0 +1,1596 @@
+{
+  "schema": "atlas-world-focus/P07d/visual-metrics/1",
+  "generatedUtc": "2026-12-16T04:39:58.490Z",
+  "fixtureHash": "99cf540f3871982fde7bd6d1935ef4bbf2bfae35f9287ce1fbc4cd3b205d193c",
+  "visualPresent": true,
+  "checks": [
+    {
+      "id": "coast-horizon/A",
+      "verdict": "pass",
+      "observed": {
+        "noBlack": true,
+        "highlightTracks": true,
+        "brightShiftPx": 98.27,
+        "tracksTurn": true,
+        "movingOk": true,
+        "edgeOk": true,
+        "longestDarkRun": {
+          "155": null,
+          "175": null,
+          "195": null
+        },
+        "bearingDiffs": {
+          "155-175": {
+            "meanAbs": 8.4005,
+            "maxAbs": 144,
+            "changedShare": 0.48018
+          },
+          "175-195": {
+            "meanAbs": 8.2149,
+            "maxAbs": 169,
+            "changedShare": 0.4772
+          }
+        },
+        "movingDiff": {
+          "meanAbs": 0.4692,
+          "maxAbs": 9,
+          "changedShare": 0.00001
+        },
+        "seaFrames0": 36,
+        "seaFrames1": 50,
+        "driverDelta": 1.4,
+        "edgeEnergy": {
+          "155": 1.4097,
+          "175": 1.3962,
+          "195": 1.4131
+        },
+        "brightCentroids": {
+          "155": {
+            "x": 719,
+            "y": 261,
+            "n": 10073,
+            "normX": 0.4996
+          },
+          "175": {
+            "x": 719,
+            "y": 261,
+            "n": 10124,
+            "normX": 0.4995
+          },
+          "195": {
+            "x": 803,
+            "y": 210,
+            "n": 18147,
+            "normX": 0.5575
+          }
+        }
+      }
+    },
+    {
+      "id": "coast-horizon/B",
+      "verdict": "pass",
+      "observed": {
+        "noBlack": true,
+        "highlightTracks": true,
+        "brightShiftPx": 98.27,
+        "tracksTurn": true,
+        "movingOk": true,
+        "edgeOk": true,
+        "longestDarkRun": {
+          "155": null,
+          "175": null,
+          "195": null
+        },
+        "bearingDiffs": {
+          "155-175": {
+            "meanAbs": 8.4005,
+            "maxAbs": 144,
+            "changedShare": 0.48018
+          },
+          "175-195": {
+            "meanAbs": 8.2149,
+            "maxAbs": 169,
+            "changedShare": 0.4772
+          }
+        },
+        "movingDiff": {
+          "meanAbs": 0.4673,
+          "maxAbs": 11,
+          "changedShare": 0.00001
+        },
+        "seaFrames0": 58,
+        "seaFrames1": 70,
+        "driverDelta": 1.2,
+        "edgeEnergy": {
+          "155": 1.4097,
+          "175": 1.3962,
+          "195": 1.4131
+        },
+        "brightCentroids": {
+          "155": {
+            "x": 719,
+            "y": 261,
+            "n": 10073,
+            "normX": 0.4996
+          },
+          "175": {
+            "x": 719,
+            "y": 261,
+            "n": 10124,
+            "normX": 0.4995
+          },
+          "195": {
+            "x": 803,
+            "y": 210,
+            "n": 18147,
+            "normX": 0.5575
+          }
+        }
+      }
+    },
+    {
+      "id": "diagnostic-replay-stationary/A",
+      "verdict": "pass",
+      "observed": {
+        "cameraStayed": true,
+        "pose0": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "pose1": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "framesDiffer": true,
+        "diff": {
+          "meanAbs": 1.27,
+          "maxAbs": 176,
+          "changedShare": 0.03024
+        },
+        "clipFrames": 12
+      }
+    },
+    {
+      "id": "diagnostic-replay-stationary/B",
+      "verdict": "pass",
+      "observed": {
+        "cameraStayed": true,
+        "pose0": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "pose1": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "framesDiffer": true,
+        "diff": {
+          "meanAbs": 0.6292,
+          "maxAbs": 176,
+          "changedShare": 0.01671
+        },
+        "clipFrames": 14
+      }
+    },
+    {
+      "id": "city-to-block-lod/A",
+      "verdict": "pass",
+      "observed": {
+        "traceCount": 14,
+        "allInside": true,
+        "countsOk": true,
+        "returnOk": true,
+        "stateOk": true,
+        "tierOk": true,
+        "tierFwd": [
+          "material",
+          "material",
+          "material",
+          "relief",
+          "relief",
+          "relief",
+          "relief"
+        ],
+        "tierRev": [
+          "relief",
+          "relief",
+          "relief",
+          "relief",
+          "material",
+          "material",
+          "material"
+        ],
+        "markerContrastOk": true,
+        "rapidOwnerOk": true,
+        "frameOk": true,
+        "labelled": 6,
+        "returnDiffs": [
+          {
+            "zoom": 13.6,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 14.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 15.2,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 16.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 17.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 18.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 19.2,
+            "maxReturnDeltaPx": 0
+          }
+        ],
+        "contrast": [
+          {
+            "step": "fwd-16_4",
+            "edge": 7.7964,
+            "lumaStd": 38.794
+          },
+          {
+            "step": "fwd-19_2",
+            "edge": 2.5188,
+            "lumaStd": 36.988
+          },
+          {
+            "step": "rev-19_2",
+            "edge": 2.5188,
+            "lumaStd": 36.988
+          },
+          {
+            "step": "rev-16_4",
+            "edge": 7.7964,
+            "lumaStd": 38.794
+          }
+        ],
+        "traceTiers": [
+          {
+            "step": "fwd-13_6",
+            "tier": "material",
+            "draws": 2,
+            "triangles": 1011
+          },
+          {
+            "step": "fwd-14_4",
+            "tier": "material",
+            "draws": 2,
+            "triangles": 1011
+          },
+          {
+            "step": "fwd-15_2",
+            "tier": "material",
+            "draws": 2,
+            "triangles": 1011
+          },
+          {
+            "step": "fwd-16_4",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "fwd-17_4",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "fwd-18_4",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "fwd-19_2",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "rev-19_2",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "rev-18_4",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "rev-17_4",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "rev-16_4",
+            "tier": "relief",
+            "draws": 2,
+            "triangles": 1047
+          },
+          {
+            "step": "rev-15_2",
+            "tier": "material",
+            "draws": 2,
+            "triangles": 1011
+          },
+          {
+            "step": "rev-14_4",
+            "tier": "material",
+            "draws": 2,
+            "triangles": 1011
+          },
+          {
+            "step": "rev-13_6",
+            "tier": "material",
+            "draws": 2,
+            "triangles": 1011
+          }
+        ]
+      }
+    },
+    {
+      "id": "city-to-block-lod/B",
+      "verdict": "pass",
+      "observed": {
+        "traceCount": 14,
+        "allInside": true,
+        "countsOk": true,
+        "returnOk": true,
+        "stateOk": true,
+        "tierOk": true,
+        "tierFwd": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tierRev": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "markerContrastOk": true,
+        "rapidOwnerOk": true,
+        "frameOk": true,
+        "labelled": 6,
+        "returnDiffs": [
+          {
+            "zoom": 13.6,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 14.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 15.2,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 16.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 17.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 18.4,
+            "maxReturnDeltaPx": 0
+          },
+          {
+            "zoom": 19.2,
+            "maxReturnDeltaPx": 0
+          }
+        ],
+        "contrast": [
+          {
+            "step": "fwd-16_4",
+            "edge": 6.6556,
+            "lumaStd": 38.015
+          },
+          {
+            "step": "fwd-19_2",
+            "edge": 2.9073,
+            "lumaStd": 36.561
+          },
+          {
+            "step": "rev-19_2",
+            "edge": 2.9073,
+            "lumaStd": 36.561
+          },
+          {
+            "step": "rev-16_4",
+            "edge": 6.6556,
+            "lumaStd": 38.015
+          }
+        ],
+        "traceTiers": [
+          {
+            "step": "fwd-13_6",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "fwd-14_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "fwd-15_2",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "fwd-16_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "fwd-17_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "fwd-18_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "fwd-19_2",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-19_2",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-18_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-17_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-16_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-15_2",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-14_4",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          },
+          {
+            "step": "rev-13_6",
+            "tier": null,
+            "draws": 11,
+            "triangles": 9181
+          }
+        ]
+      }
+    },
+    {
+      "id": "close-side/buildingA_bearing1",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 14.7909,
+            "maxAbs": 174,
+            "changedShare": 0.19989
+          },
+          "litAlb": {
+            "meanAbs": 10.3748,
+            "maxAbs": 178,
+            "changedShare": 0.19899
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0537,
+          "maxAbs": 73,
+          "changedShare": 0.00113
+        },
+        "clayGeoOn": {
+          "edge": 1.285,
+          "lumaStd": 37.192
+        },
+        "clayGeoOff": {
+          "edge": 1.2771,
+          "lumaStd": 37.116
+        },
+        "building": "350",
+        "foliage": null
+      }
+    },
+    {
+      "id": "close-side/buildingA_bearing2",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 13.5617,
+            "maxAbs": 180,
+            "changedShare": 0.18039
+          },
+          "litAlb": {
+            "meanAbs": 7.6129,
+            "maxAbs": 175,
+            "changedShare": 0.1778
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0319,
+          "maxAbs": 67,
+          "changedShare": 0.00097
+        },
+        "clayGeoOn": {
+          "edge": 1.4025,
+          "lumaStd": 40.917
+        },
+        "clayGeoOff": {
+          "edge": 1.3975,
+          "lumaStd": 40.886
+        },
+        "building": "350",
+        "foliage": null
+      }
+    },
+    {
+      "id": "close-side/buildingB_bearing1",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 28.277,
+            "maxAbs": 137,
+            "changedShare": 0.60918
+          },
+          "litAlb": {
+            "meanAbs": 37.1328,
+            "maxAbs": 181,
+            "changedShare": 0.61065
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0202,
+          "maxAbs": 76,
+          "changedShare": 0.00035
+        },
+        "clayGeoOn": {
+          "edge": 1.3377,
+          "lumaStd": 48.446
+        },
+        "clayGeoOff": {
+          "edge": 1.3399,
+          "lumaStd": 48.439
+        },
+        "building": "9",
+        "foliage": null
+      }
+    },
+    {
+      "id": "close-side/buildingB_bearing2",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 27.5099,
+            "maxAbs": 168,
+            "changedShare": 0.632
+          },
+          "litAlb": {
+            "meanAbs": 35.7303,
+            "maxAbs": 180,
+            "changedShare": 0.63236
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0219,
+          "maxAbs": 69,
+          "changedShare": 0.00046
+        },
+        "clayGeoOn": {
+          "edge": 1.1375,
+          "lumaStd": 49.675
+        },
+        "clayGeoOff": {
+          "edge": 1.1387,
+          "lumaStd": 49.669
+        },
+        "building": "9",
+        "foliage": null
+      }
+    },
+    {
+      "id": "close-side/gable_bearing1",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 21.0431,
+            "maxAbs": 182,
+            "changedShare": 0.2462
+          },
+          "litAlb": {
+            "meanAbs": 7.8751,
+            "maxAbs": 175,
+            "changedShare": 0.24198
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.1149,
+          "maxAbs": 150,
+          "changedShare": 0.00248
+        },
+        "clayGeoOn": {
+          "edge": 2.2305,
+          "lumaStd": 40.249
+        },
+        "clayGeoOff": {
+          "edge": 2.1817,
+          "lumaStd": 40.198
+        },
+        "building": "synthetic:gable-20deg",
+        "foliage": null
+      }
+    },
+    {
+      "id": "close-side/gable_bearing2",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 15.4552,
+            "maxAbs": 185,
+            "changedShare": 0.18133
+          },
+          "litAlb": {
+            "meanAbs": 6.3765,
+            "maxAbs": 178,
+            "changedShare": 0.18
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0814,
+          "maxAbs": 133,
+          "changedShare": 0.00198
+        },
+        "clayGeoOn": {
+          "edge": 1.8685,
+          "lumaStd": 39.958
+        },
+        "clayGeoOff": {
+          "edge": 1.8341,
+          "lumaStd": 39.913
+        },
+        "building": "synthetic:gable-20deg",
+        "foliage": null
+      }
+    },
+    {
+      "id": "close-side/crown_bearing1",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 12.3422,
+            "maxAbs": 178,
+            "changedShare": 0.16698
+          },
+          "litAlb": {
+            "meanAbs": 6.5609,
+            "maxAbs": 159,
+            "changedShare": 0.16559
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0359,
+          "maxAbs": 105,
+          "changedShare": 0.00066
+        },
+        "clayGeoOn": {
+          "edge": 2.2758,
+          "lumaStd": 37.321
+        },
+        "clayGeoOff": {
+          "edge": 2.2566,
+          "lumaStd": 37.302
+        },
+        "building": null,
+        "foliage": {
+          "broadleaf": 159,
+          "palm": 31,
+          "trees": 190
+        }
+      }
+    },
+    {
+      "id": "close-side/crown_bearing2",
+      "verdict": "pass",
+      "observed": {
+        "modeDiffs": {
+          "litClay": {
+            "meanAbs": 7.003,
+            "maxAbs": 177,
+            "changedShare": 0.08814
+          },
+          "litAlb": {
+            "meanAbs": 3.6236,
+            "maxAbs": 150,
+            "changedShare": 0.08691
+          }
+        },
+        "clayGeometryDiff": {
+          "meanAbs": 0.0129,
+          "maxAbs": 88,
+          "changedShare": 0.00023
+        },
+        "clayGeoOn": {
+          "edge": 1.6766,
+          "lumaStd": 39.971
+        },
+        "clayGeoOff": {
+          "edge": 1.6698,
+          "lumaStd": 39.967
+        },
+        "building": null,
+        "foliage": {
+          "broadleaf": 159,
+          "palm": 31,
+          "trees": 190
+        }
+      }
+    },
+    {
+      "id": "close-side/two-buildings-two-bearings-two-crown-families",
+      "verdict": "pass",
+      "observed": {
+        "buildings": [
+          "#350",
+          "#9"
+        ],
+        "jambDiagnostic": {
+          "poses": [
+            "gable_bearing1",
+            "gable_bearing2"
+          ],
+          "feature": "synthetic:gable-20deg",
+          "openings": 24,
+          "note": "frozen P06 gable diagnostic labelled separately from real buildings"
+        },
+        "bearings": {
+          "buildingA": [
+            290,
+            332
+          ],
+          "buildingB": [
+            200,
+            245
+          ],
+          "gable": [
+            290,
+            332
+          ],
+          "crown": [
+            200,
+            255
+          ]
+        },
+        "bearingDiffs": {
+          "building #350 two bearings": {
+            "meanAbs": 29.2953,
+            "maxAbs": 160,
+            "changedShare": 0.55204
+          },
+          "building #9 two bearings": {
+            "meanAbs": 31.4015,
+            "maxAbs": 154,
+            "changedShare": 0.64472
+          },
+          "crown two bearings": {
+            "meanAbs": 39.4925,
+            "maxAbs": 173,
+            "changedShare": 0.8076
+          }
+        },
+        "foliageStats": {
+          "broadleaf": 159,
+          "palm": 31,
+          "trees": 190,
+          "mode": "instanced-clusters"
+        },
+        "twoBuildingsOk": true,
+        "twoCrownsOk": true,
+        "cropPoses": [
+          "buildingA_bearing1",
+          "buildingA_bearing2",
+          "buildingB_bearing1",
+          "buildingB_bearing2",
+          "gable_bearing1",
+          "gable_bearing2",
+          "crown_bearing1",
+          "crown_bearing2"
+        ]
+      }
+    },
+    {
+      "id": "reverse-interruption/determinism",
+      "verdict": "pass",
+      "observed": {
+        "partsSameI": true,
+        "partsSameR": true,
+        "foliageSameI": true,
+        "foliageSameR": true,
+        "fixtureSame": true,
+        "keysSame": true,
+        "poseSameI": true,
+        "poseSameR": true,
+        "paddingSameI": true,
+        "paddingSameR": true,
+        "selOk": true,
+        "frameDiffI": {
+          "meanAbs": 0,
+          "maxAbs": 0,
+          "changedShare": 0
+        },
+        "frameDiffR": {
+          "meanAbs": 0,
+          "maxAbs": 0,
+          "changedShare": 0
+        },
+        "paddingBefore": {
+          "top": 223,
+          "bottom": 223,
+          "left": 887,
+          "right": 51
+        },
+        "revealBefore": {
+          "open": true,
+          "slug": "muwan",
+          "cards": 1,
+          "lanterns": 1,
+          "rise": 1,
+          "settledAt": 1474.6000003814697,
+          "requestedAt": 1474.8999996185303,
+          "shownAt": 1476.8999996185303,
+          "openedAt": 1476.8999996185303,
+          "ms": 2
+        },
+        "poseBefore": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "poseAfterInterruption": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "poseAfterRebuild": {
+          "center": [
+            -87.4601411,
+            20.1937468
+          ],
+          "zoom": 16.4,
+          "pitch": 70,
+          "bearing": 160.8
+        },
+        "frames": {
+          "before": "b892bc597e90",
+          "afterInterruption": "b892bc597e90",
+          "afterRebuild": "b892bc597e90"
+        },
+        "rebuild": {
+          "remove": {
+            "ok": true,
+            "disposed": {
+              "geometries": 15,
+              "materials": 8,
+              "textures": 4,
+              "renderer": 1,
+              "total": 28,
+              "doubleDispose": 0
+            },
+            "disposedOnce": true
+          },
+          "reinsert": {
+            "ok": true,
+            "layerId": "atlas-world-shared"
+          }
+        }
+      }
+    },
+    {
+      "id": "night-reduced-motion/R9-R7",
+      "verdict": "pass",
+      "observed": {
+        "ambientOk": true,
+        "revealOk": true,
+        "dayHiddenOk": true,
+        "r9Ok": true,
+        "nightDiff": {
+          "meanAbs": 1.2808,
+          "maxAbs": 199,
+          "changedShare": 0.04087
+        },
+        "runs": {
+          "desktop-night-B-reduced": {
+            "ambient": {
+              "running": false,
+              "paused": "reduced-motion",
+              "ticks": 0,
+              "time": 0
+            },
+            "repaintTest": {
+              "settledRenders": 0,
+              "framesBefore": 2,
+              "framesSettled": 2,
+              "framesAfter": 3,
+              "framesStable": true,
+              "rendersAfterExplicitRepaint": 1,
+              "repaintWorks": true,
+              "explicitRepaintFrameIncremented": true
+            },
+            "reveal": {
+              "open": true,
+              "slug": "muwan",
+              "revealState": {
+                "open": true,
+                "slug": "muwan",
+                "cards": 1,
+                "lanterns": 1,
+                "rise": 1,
+                "settledAt": 1514,
+                "requestedAt": 1514.1999998092651,
+                "shownAt": 1516.1000003814697,
+                "openedAt": 1516.1000003814697,
+                "ms": 2
+              },
+              "beacons": 3,
+              "heroes": 1,
+              "layers": [
+                "atlas-beacon"
+              ],
+              "datasetReveal": "muwan",
+              "home": "muwan",
+              "scope": "home",
+              "card": {
+                "slug": "muwan",
+                "text": "Muwan · Aldea Zama$145,419 · 1–2 · 312 ft²Open listing ↗"
+              },
+              "lantern": {
+                "slug": "muwan"
+              },
+              "subjectName": "Muwan",
+              "subjectPrice": "$145,419",
+              "readingOpen": true
+            },
+            "stats": {
+              "shared": {
+                "ready": true,
+                "failed": false,
+                "frames": 3,
+                "draws": 3,
+                "triangles": 6638,
+                "dayVisible": false,
+                "opacity": 0,
+                "ownership": {
+                  "masked": false,
+                  "keys": 4,
+                  "reliable": true
+                },
+                "glError": 0,
+                "glState": {
+                  "boundaryFrames": 3,
+                  "totalMismatches": 0,
+                  "constructorMismatches": 0,
+                  "lastMismatches": [],
+                  "lastPreDigest": "38346328",
+                  "lastPostDigest": "38346328",
+                  "constructorMismatchesList": [],
+                  "passed": true
+                },
+                "framebuffer": {
+                  "checks": 3,
+                  "failbacks": 0,
+                  "lastBindingKind": "default",
+                  "lastAllowed": true,
+                  "threeRenderTarget": "default/null",
+                  "matchedFrames": 3
+                },
+                "forbiddenCalls": {
+                  "setSize": 0,
+                  "setPixelRatio": 0,
+                  "setAnimationLoop": 0,
+                  "shadowTarget": 0,
+                  "forceContextLoss": 0,
+                  "newContext": 0
+                }
+              },
+              "world": {
+                "mode": "shared",
+                "ownership": {
+                  "masked": false,
+                  "layers": [],
+                  "previousFilters": 0,
+                  "keys": {
+                    "reliable": true,
+                    "keys": [
+                      {
+                        "height": 12.6,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 0,
+                        "wall": 173,
+                        "canonicalId": "15/8422/14506#350"
+                      },
+                      {
+                        "height": 12.6,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 243,
+                        "wall": 13,
+                        "canonicalId": "15/8422/14506#349"
+                      },
+                      {
+                        "height": 16.8,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 22,
+                        "wall": 67,
+                        "canonicalId": "15/8423/14506#356"
+                      },
+                      {
+                        "height": 18.9,
+                        "source": "ob25d",
+                        "tone": 4,
+                        "roof": 26,
+                        "wall": 56,
+                        "canonicalId": "15/8423/14506#9"
+                      }
+                    ],
+                    "missing": []
+                  }
+                },
+                "coarseTreesDisabled": true,
+                "architecture": {
+                  "ready": false
+                },
+                "foliage": {
+                  "ready": false
+                }
+              }
+            },
+            "clean": {
+              "file": "frames/night/desktop-night-B-reduced-clean.jpg",
+              "width": 1440,
+              "height": 833,
+              "bytes": 187379,
+              "sha256": "c3df60b42b92d3e96fd4eb501170dcf85ee8a006e24f1a2078f2db4315db87de",
+              "lumaMean": 31.131,
+              "lumaStd": 20.415,
+              "darkShare": 0.65903,
+              "warmShare": 0.0163,
+              "entropyBits": 3.474,
+              "edgeEnergy": 3.4911,
+              "brightCentroid": {
+                "x": 1023,
+                "y": 422,
+                "n": 194,
+                "normX": 0.7107
+              },
+              "horizonDarkRuns": [
+                {
+                  "start": 181,
+                  "end": 270,
+                  "rows": 90
+                },
+                {
+                  "start": 274,
+                  "end": 338,
+                  "rows": 65
+                },
+                {
+                  "start": 118,
+                  "end": 152,
+                  "rows": 35
+                },
+                {
+                  "start": 100,
+                  "end": 104,
+                  "rows": 5
+                },
+                {
+                  "start": 350,
+                  "end": 352,
+                  "rows": 3
+                },
+                {
+                  "start": 106,
+                  "end": 107,
+                  "rows": 2
+                },
+                {
+                  "start": 114,
+                  "end": 114,
+                  "rows": 1
+                },
+                {
+                  "start": 272,
+                  "end": 272,
+                  "rows": 1
+                }
+              ],
+              "longestDarkRun": {
+                "start": 181,
+                "end": 270,
+                "rows": 90
+              },
+              "detectedBlackHorizon": true
+            }
+          },
+          "phone-night-B-reduced": {
+            "ambient": {
+              "running": false,
+              "paused": "reduced-motion",
+              "ticks": 0,
+              "time": 0
+            },
+            "repaintTest": {
+              "settledRenders": 0,
+              "framesBefore": 2,
+              "framesSettled": 2,
+              "framesAfter": 3,
+              "framesStable": true,
+              "rendersAfterExplicitRepaint": 1,
+              "repaintWorks": true,
+              "explicitRepaintFrameIncremented": true
+            },
+            "reveal": {
+              "open": true,
+              "slug": "muwan",
+              "revealState": {
+                "open": true,
+                "slug": "muwan",
+                "cards": 1,
+                "lanterns": 1,
+                "rise": 1,
+                "settledAt": 1380.9000005722046,
+                "requestedAt": 1381.2000007629395,
+                "shownAt": 1383.9000005722046,
+                "openedAt": 1383.9000005722046,
+                "ms": 3
+              },
+              "beacons": 0,
+              "heroes": 1,
+              "layers": [
+                "atlas-beacon"
+              ],
+              "datasetReveal": "muwan",
+              "home": "muwan",
+              "scope": "home",
+              "card": {
+                "slug": "muwan",
+                "text": "Muwan · Aldea Zama$145,419 · 1–2 · 312 ft²Open listing ↗"
+              },
+              "lantern": {
+                "slug": "muwan"
+              },
+              "subjectName": "Muwan",
+              "subjectPrice": "$145,419",
+              "readingOpen": true
+            },
+            "stats": {
+              "shared": {
+                "ready": true,
+                "failed": false,
+                "frames": 3,
+                "draws": 3,
+                "triangles": 4236,
+                "dayVisible": false,
+                "opacity": 0,
+                "ownership": {
+                  "masked": false,
+                  "keys": 4,
+                  "reliable": true
+                },
+                "glError": 0,
+                "glState": {
+                  "boundaryFrames": 3,
+                  "totalMismatches": 0,
+                  "constructorMismatches": 0,
+                  "lastMismatches": [],
+                  "lastPreDigest": "1247800359",
+                  "lastPostDigest": "1247800359",
+                  "constructorMismatchesList": [],
+                  "passed": true
+                },
+                "framebuffer": {
+                  "checks": 3,
+                  "failbacks": 0,
+                  "lastBindingKind": "default",
+                  "lastAllowed": true,
+                  "threeRenderTarget": "default/null",
+                  "matchedFrames": 3
+                },
+                "forbiddenCalls": {
+                  "setSize": 0,
+                  "setPixelRatio": 0,
+                  "setAnimationLoop": 0,
+                  "shadowTarget": 0,
+                  "forceContextLoss": 0,
+                  "newContext": 0
+                }
+              },
+              "world": {
+                "mode": "shared",
+                "ownership": {
+                  "masked": false,
+                  "layers": [],
+                  "previousFilters": 0,
+                  "keys": {
+                    "reliable": true,
+                    "keys": [
+                      {
+                        "height": 12.6,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 0,
+                        "wall": 173,
+                        "canonicalId": "15/8422/14506#350"
+                      },
+                      {
+                        "height": 12.6,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 243,
+                        "wall": 13,
+                        "canonicalId": "15/8422/14506#349"
+                      },
+                      {
+                        "height": 16.8,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 22,
+                        "wall": 67,
+                        "canonicalId": "15/8423/14506#356"
+                      },
+                      {
+                        "height": 18.9,
+                        "source": "ob25d",
+                        "tone": 4,
+                        "roof": 26,
+                        "wall": 56,
+                        "canonicalId": "15/8423/14506#9"
+                      }
+                    ],
+                    "missing": []
+                  }
+                },
+                "coarseTreesDisabled": true,
+                "architecture": {
+                  "ready": false
+                },
+                "foliage": {
+                  "ready": false
+                }
+              }
+            },
+            "clean": {
+              "file": "frames/night/phone-night-B-reduced-clean.jpg",
+              "width": 780,
+              "height": 1040,
+              "bytes": 94667,
+              "sha256": "ce5176dface51f8165b9117e41cc4e66029031ebfae1f8b3022a292b0a74bc60",
+              "lumaMean": 36.691,
+              "lumaStd": 23.155,
+              "darkShare": 0.59141,
+              "warmShare": 0.05262,
+              "entropyBits": 3.56,
+              "edgeEnergy": 2.4773,
+              "brightCentroid": {
+                "x": 395,
+                "y": 450,
+                "n": 427,
+                "normX": 0.5065
+              },
+              "horizonDarkRuns": [
+                {
+                  "start": 218,
+                  "end": 315,
+                  "rows": 98
+                },
+                {
+                  "start": 125,
+                  "end": 159,
+                  "rows": 35
+                },
+                {
+                  "start": 162,
+                  "end": 188,
+                  "rows": 27
+                },
+                {
+                  "start": 191,
+                  "end": 209,
+                  "rows": 19
+                },
+                {
+                  "start": 331,
+                  "end": 344,
+                  "rows": 14
+                },
+                {
+                  "start": 350,
+                  "end": 357,
+                  "rows": 8
+                }
+              ],
+              "longestDarkRun": {
+                "start": 218,
+                "end": 315,
+                "rows": 98
+              },
+              "detectedBlackHorizon": true
+            }
+          },
+          "desktop-night-A-reduced": {
+            "ambient": {
+              "running": false,
+              "paused": "reduced-motion",
+              "ticks": 0,
+              "time": 0
+            },
+            "repaintTest": {
+              "settledRenders": 0,
+              "framesBefore": null,
+              "framesSettled": null,
+              "framesAfter": null,
+              "framesStable": true,
+              "rendersAfterExplicitRepaint": 1,
+              "repaintWorks": true,
+              "explicitRepaintFrameIncremented": null
+            },
+            "reveal": {
+              "open": true,
+              "slug": "muwan",
+              "revealState": {
+                "open": true,
+                "slug": "muwan",
+                "cards": 1,
+                "lanterns": 1,
+                "rise": 1,
+                "settledAt": 1380,
+                "requestedAt": 1380.1999998092651,
+                "shownAt": 1381.9000005722046,
+                "openedAt": 1381.9000005722046,
+                "ms": 2
+              },
+              "beacons": 3,
+              "heroes": 1,
+              "layers": [
+                "atlas-beacon"
+              ],
+              "datasetReveal": "muwan",
+              "home": "muwan",
+              "scope": "home",
+              "card": {
+                "slug": "muwan",
+                "text": "Muwan · Aldea Zama$145,419 · 1–2 · 312 ft²Open listing ↗"
+              },
+              "lantern": {
+                "slug": "muwan"
+              },
+              "subjectName": "Muwan",
+              "subjectPrice": "$145,419",
+              "readingOpen": true
+            },
+            "stats": {
+              "shared": null,
+              "world": {
+                "mode": "both",
+                "ownership": {
+                  "masked": false,
+                  "layers": [],
+                  "previousFilters": 0,
+                  "keys": {
+                    "reliable": true,
+                    "keys": [
+                      {
+                        "height": 12.6,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 0,
+                        "wall": 173,
+                        "canonicalId": "15/8422/14506#350"
+                      },
+                      {
+                        "height": 12.6,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 243,
+                        "wall": 13,
+                        "canonicalId": "15/8422/14506#349"
+                      },
+                      {
+                        "height": 16.8,
+                        "source": "ob25d",
+                        "tone": 2,
+                        "roof": 22,
+                        "wall": 67,
+                        "canonicalId": "15/8423/14506#356"
+                      },
+                      {
+                        "height": 18.9,
+                        "source": "ob25d",
+                        "tone": 4,
+                        "roof": 26,
+                        "wall": 56,
+                        "canonicalId": "15/8423/14506#9"
+                      }
+                    ],
+                    "missing": []
+                  }
+                },
+                "coarseTreesDisabled": true,
+                "architecture": {
+                  "ready": true
+                },
+                "foliage": {
+                  "ready": true
+                }
+              }
+            },
+            "clean": {
+              "file": "frames/night/desktop-night-A-reduced-clean.jpg",
+              "width": 1440,
+              "height": 833,
+              "bytes": 229978,
+              "sha256": "f68891018478f3bc941e6dd2995d7d367266e24361335e85cfbb1227dd843f47",
+              "lumaMean": 30.461,
+              "lumaStd": 20.746,
+              "darkShare": 0.65987,
+              "warmShare": 0.01607,
+              "entropyBits": 3.661,
+              "edgeEnergy": 4.3033,
+              "brightCentroid": {
+                "x": 1022,
+                "y": 422,
+                "n": 194,
+                "normX": 0.7101
+              },
+              "horizonDarkRuns": [
+                {
+                  "start": 274,
+                  "end": 338,
+                  "rows": 65
+                },
+                {
+                  "start": 225,
+                  "end": 270,
+                  "rows": 46
+                },
+                {
+                  "start": 182,
+                  "end": 223,
+                  "rows": 42
+                },
+                {
+                  "start": 118,
+                  "end": 152,
+                  "rows": 35
+                },
+                {
+                  "start": 100,
+                  "end": 104,
+                  "rows": 5
+                },
+                {
+                  "start": 106,
+                  "end": 108,
+                  "rows": 3
+                },
+                {
+                  "start": 350,
+                  "end": 352,
+                  "rows": 3
+                },
+                {
+                  "start": 114,
+                  "end": 114,
+                  "rows": 1
+                },
+                {
+                  "start": 272,
+                  "end": 272,
+                  "rows": 1
+                }
+              ],
+              "longestDarkRun": {
+                "start": 274,
+                "end": 338,
+                "rows": 65
+              },
+              "detectedBlackHorizon": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

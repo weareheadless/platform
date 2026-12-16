@@ -102,6 +102,7 @@ uniform float u_recessRelief;
 uniform float u_weathering;
 uniform float u_lighting;
 uniform float u_roofscape;
+uniform float u_diagMode;
 uniform int u_boxCount;
 uniform vec4 u_boxes[8];
 uniform vec2 u_boxZ[8];
@@ -233,8 +234,21 @@ void main() {
     skyOcc = u_contactSky;
   }
   vec3 n = normalize(v_nrm);
-  float nl = max(dot(n, u_lightDir), 0.0);
   float hemi = 0.5 + 0.5 * n.z;
+  if (u_diagMode > 0.5 && u_diagMode < 1.5) {
+    // P07d diagnostic clay: geometry, normals and cavity only; no texture sample contribution.
+    float clayNl = max(dot(n, u_lightDir), 0.0);
+    float cavity = clamp(v_meta.z, 0.0, 1.0);
+    vec3 clay = vec3(0.56, 0.53, 0.47) * (0.32 + 0.68 * clayNl) * (1.0 - 0.32 * cavity) + vec3(0.08, 0.09, 0.10) * hemi;
+    outColor = vec4(linearToSrgb(clay), u_opacity);
+    return;
+  }
+  if (u_diagMode > 1.5) {
+    // P07d diagnostic albedo-only: base colour texture without sun/sky lighting or weathering.
+    outColor = vec4(linearToSrgb(albedoLin), u_opacity);
+    return;
+  }
+  float nl = max(dot(n, u_lightDir), 0.0);
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
   vec3 v = normalize(u_camPosENU - v_pos);
   vec3 h = normalize(u_lightDir + v);
@@ -374,6 +388,7 @@ uniform vec3 u_sunColor;
 uniform vec3 u_skyColor;
 uniform float u_sunIntensity;
 uniform float u_skyFill;
+uniform float u_diagMode;
 out vec4 outColor;
 
 vec3 srgbToLinear(vec3 c) {
@@ -391,8 +406,14 @@ void main() {
   if (tex.a < 0.46) discard;
   vec3 albedoLin = srgbToLinear(tex.rgb) * v_tint;
   vec3 n = normalize(v_nrm);
-  float nl = max(dot(n, u_lightDir), 0.0);
   float hemi = 0.5 + 0.5 * n.z;
+  if (u_diagMode > 1.5) { outColor = vec4(linearToSrgb(albedoLin), 1.0); return; }
+  if (u_diagMode > 0.5) {
+    float clayNl = max(dot(n, u_lightDir), 0.0);
+    outColor = vec4(linearToSrgb(vec3(0.42, 0.45, 0.34) * (0.34 + 0.66 * clayNl) + vec3(0.06, 0.07, 0.07) * hemi), 1.0);
+    return;
+  }
+  float nl = max(dot(n, u_lightDir), 0.0);
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
   vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * 0.92) + u_skyColor * (skyTerm * 0.95));
   outColor = vec4(linearToSrgb(col), 1.0);
@@ -463,6 +484,7 @@ uniform vec3 u_skyColor;
 uniform float u_sunIntensity;
 uniform float u_skyFill;
 uniform float u_dayVisible;
+uniform float u_diagMode;
 out vec4 outColor;
 
 vec3 srgbToLinear(vec3 c) {
@@ -487,8 +509,16 @@ void main() {
     albedoLin = srgbToLinear(tex.rgb) * v_tint;
   }
   vec3 n = normalize(v_nrm);
-  float nl = max(dot(n, u_lightDir), 0.0);
   float hemi = 0.5 + 0.5 * n.z;
+  if (u_diagMode > 1.5) { outColor = vec4(linearToSrgb(albedoLin), 1.0); return; }
+  if (u_diagMode > 0.5) {
+    float clayNl = max(dot(n, u_lightDir), 0.0);
+    vec3 clay = vec3(0.42, 0.45, 0.34) * (0.34 + 0.66 * clayNl) + vec3(0.06, 0.07, 0.07) * hemi;
+    if (part > 0.5) clay *= 0.8;
+    outColor = vec4(linearToSrgb(clay), 1.0);
+    return;
+  }
+  float nl = max(dot(n, u_lightDir), 0.0);
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
   vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * 0.95) + u_skyColor * (skyTerm * 0.97));
   if (part < 0.5) col *= mix(0.72, 1.0, smoothstep(0.0, 0.55, v_local));
@@ -779,6 +809,7 @@ export function createSharedWorldLayer(options: any = {}) {
 		cached: null as any,
 		disposed: false,
 		contextLost: false,
+		diagnosticMode: 0,
 		ready: false,
 		readyNotified: false,
 		failed: false,
@@ -949,6 +980,7 @@ export function createSharedWorldLayer(options: any = {}) {
 				u_weathering: { value: 0 },
 				u_lighting: { value: 0 },
 				u_roofscape: { value: 0 },
+				u_diagMode: { value: 0 },
 				u_boxCount: { value: 0 },
 				u_boxes: { value: state.boxBuffers.minmax },
 				u_boxZ: { value: state.boxBuffers.z },
@@ -981,6 +1013,7 @@ export function createSharedWorldLayer(options: any = {}) {
 				u_skyColor: { value: [1, 1, 1] },
 				u_sunIntensity: { value: 1 },
 				u_skyFill: { value: 0.4 },
+				u_diagMode: { value: 0 },
 			},
 		});
 	}
@@ -1005,6 +1038,7 @@ export function createSharedWorldLayer(options: any = {}) {
 				u_sunIntensity: { value: 1 },
 				u_skyFill: { value: 0.4 },
 				u_dayVisible: { value: 1 },
+				u_diagMode: { value: 0 },
 			},
 		});
 	}
@@ -1578,6 +1612,7 @@ export function createSharedWorldLayer(options: any = {}) {
 		if (u.u_weathering) u.u_weathering.value = state.enhancements.materials ? 1 : 0;
 		if (u.u_lighting) u.u_lighting.value = state.enhancements.lighting ? 1 : 0;
 		if (u.u_roofscape) u.u_roofscape.value = state.enhancements.roofscape ? 1 : 0;
+		if (u.u_diagMode) u.u_diagMode.value = state.diagnosticMode;
 		if (u.u_boxCount) u.u_boxCount.value = state.boxCount;
 		if (u.u_boxes) u.u_boxes.value = state.boxBuffers.minmax;
 		if (u.u_boxZ) u.u_boxZ.value = state.boxBuffers.z;
@@ -2039,6 +2074,21 @@ export function createSharedWorldLayer(options: any = {}) {
 			try { state.map?.triggerRepaint?.(); } catch {}
 			return { ok: true, ...layer.getEnhancements() };
 		},
+		setDiagnosticMode(mode: string = "lit") {
+			const key = String(mode ?? "lit").toLowerCase();
+			const value = key === "clay" ? 1 : key === "albedo" || key === "albedo-only" ? 2 : key === "lit" ? 0 : null;
+			if (value === null) return { ok: false, error: `unknown diagnostic mode ${mode}` };
+			state.diagnosticMode = value;
+			for (const m of state.materialList ?? []) {
+				const u = m?.uniforms?.u_diagMode;
+				if (u) u.value = value;
+			}
+			try { state.map?.triggerRepaint?.(); } catch {}
+			return { ok: true, mode: value === 1 ? "clay" : value === 2 ? "albedo" : "lit" };
+		},
+		getDiagnosticMode() {
+			return state.diagnosticMode === 1 ? "clay" : state.diagnosticMode === 2 ? "albedo" : "lit";
+		},
 		setEnhancements(next: any = {}) {
 			for (const id of WORLD_ENHANCEMENT_IDS) if (id in (next ?? {})) state.enhancements[id] = Boolean(next[id]);
 			applyEnhancementState();
@@ -2071,6 +2121,7 @@ export function createSharedWorldLayer(options: any = {}) {
 			return {
 				...state.stats,
 				mode: "shared",
+				diagnosticMode: state.diagnosticMode === 1 ? "clay" : state.diagnosticMode === 2 ? "albedo" : "lit",
 				tier,
 				threeVersion: THREE?.REVISION ? String(THREE.REVISION) : null,
 				ready: state.ready,

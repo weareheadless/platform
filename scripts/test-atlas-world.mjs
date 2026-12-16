@@ -614,6 +614,10 @@ await validateP07Suite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 const { validateP07cSuite } = await import("./test-atlas-world-p07c.mjs");
 await validateP07cSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
 
+// P07d lifecycle + Stop D evidence package (pure CPU; comparison schema, §6 checks, budgets, rollback, determinism).
+const { validateP07dSuite } = await import("./test-atlas-world-p07d.mjs");
+await validateP07dSuite({ check, unverified, ROOT, P05, P06, readJson, sha256 });
+
 const failed = results.filter((r) => !r.ok);
 const summary = {
 	fixture: existsSync(fixturePath) ? "checked" : "UNVERIFIED",

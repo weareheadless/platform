@@ -2279,6 +2279,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 	const WORLD_MASK_LAYERS = ["buildings-wall", "buildings-bevel", "buildings", "buildings-flat", "atlas-mat-walls", "atlas-mat-roofs"];
 	const worldFallbackEvents: { layer: string; reason: string; atMs: number }[] = [];
 	let worldOriginalOrder: string[] | null = null;
+	let worldBaselineOrder: string[] | null = null;
 	let worldContextLossCount = 0;
 	let worldContextRestoreCount = 0;
 	let worldContextCanvas: any = null;
@@ -2847,6 +2848,179 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 		try { if (map.getLayer(id)) map.removeLayer(id); } catch {}
 		worldRecordFallback(kind, reason);
 		map.triggerRepaint?.();
+	};
+	// P07d shared-context lifecycle: every created adapter instance is accounted for once. The
+	// adapter disposes its owned geometry/materials/textures/renderer in onRemove; MapLibre's
+	// style reload drops custom layers without calling onRemove, so the wiring records and
+	// retires the stale instance explicitly before a fresh one replaces it.
+	const worldSharedLifecycle: {
+		adds: number; removes: number; reinserts: number; styleRecoveries: number;
+		history: any[];
+	} = { adds: 0, removes: 0, reinserts: 0, styleRecoveries: 0, history: [] };
+	const sharedStatsSummary = (layer: any) => {
+		try {
+			const s = layer?.getStats?.();
+			if (!s) return null;
+			return {
+				ready: Boolean(s.ready), failed: Boolean(s.failed), error: s.error ?? null, phase: s.phase ?? null,
+				frames: s.frames ?? 0, draws: s.draws ?? 0, triangles: s.triangles ?? 0, glError: s.glError ?? null,
+				enhancements: s.enhancements?.list ?? null,
+				disposed: s.disposed ? { ...s.disposed } : null,
+				context: s.context ? { ...s.context } : null,
+				forbiddenCalls: s.forbiddenCalls ? { ...s.forbiddenCalls } : null,
+				glState: s.glState ? { boundaryFrames: s.glState.boundaryFrames, totalMismatches: s.glState.totalMismatches, constructorMismatches: s.glState.constructorMismatches } : null,
+				framebuffer: s.framebuffer ? { ...s.framebuffer } : null,
+				ownership: s.ownership ? { ...s.ownership } : null,
+				coarseTreesDisabled: Boolean(s.coarseTreesDisabled),
+				sentinel: s.sentinel ? { ok: s.sentinel.ok, match: s.sentinel.match?.match ?? null, maxDelta: s.sentinel.match?.maxDelta ?? null, stateResetCalled: s.sentinel.stateResetCalled, restoreCalled: s.sentinel.restoreCalled } : null,
+				timeline: s.timeline ? { ...s.timeline } : null,
+			};
+		} catch { return null; }
+	};
+	const restoreBaselineOrder = () => {
+		if (!worldBaselineOrder) return;
+		let now: string[] = [];
+		try { now = worldOrderNow(); } catch { now = []; }
+		if (now.length === worldBaselineOrder.length && now.every((id, i) => id === worldBaselineOrder![i])) return;
+		const present = new Set(now);
+		const wanted = worldBaselineOrder.filter((id) => present.has(id));
+		if (wanted.length < 2) return;
+		// Restore the full runtime layer order after a MapLibre style reload or layer reinsertion.
+		// The baseline includes every layer present when the shared layer first became ready.
+		// Work from the end so each layer is anchored immediately before the next one;
+		// moving forward would displace earlier layers as later ones are re-anchored.
+		for (let i = wanted.length - 2; i >= 0; i -= 1) {
+			const id = wanted[i];
+			const next = wanted[i + 1];
+			try {
+				if (map.getLayer(id) && map.getLayer(next)) {
+					const current = worldOrderNow();
+					if (current.indexOf(id) + 1 !== current.indexOf(next)) map.moveLayer(id, next);
+				}
+			} catch {}
+		}
+	};
+	const sharedLayerOptions = () => ({
+		id: "atlas-world-shared",
+		tier: phone ? "mobile" : "desktop",
+		time: ambient ? () => ambient.time() : undefined,
+		onReady: () => {
+			try { map.triggerRepaint?.(); } catch {}
+		},
+		onError: () => {
+			// recorded/restored through onFallback (deferred by the adapter)
+		},
+		onFallback: (message: string = "fallback") => {
+			applyWorldOwnership(false);
+			const failed = worldSharedLayer;
+			const summary = sharedStatsSummary(failed);
+			worldSharedLayer = null;
+			try { if (map.getLayer("atlas-world-shared")) map.removeLayer("atlas-world-shared"); } catch {}
+			if (failed) {
+				// MapLibre's removeLayer calls onRemove; if it did not, retire the failed instance once.
+				const after = sharedStatsSummary(failed);
+				if (after && after.phase !== "disposed") { try { failed.onRemove?.(map, (map as any).painter?.context?.gl); } catch {} }
+				worldSharedLifecycle.history.push({ reason: "fallback", atMs: Math.round(performance.now()), before: summary, after: sharedStatsSummary(failed) });
+			}
+			worldRecordFallback("shared", message);
+			try { map.triggerRepaint?.(); } catch {}
+		},
+		onOwnershipChange: (masked: boolean) => applyWorldOwnership(masked),
+		onCoarseTrees: (disabled: boolean) => {
+			if (TREES_ENABLED) treesVisible = !disabled;
+			map.triggerRepaint?.();
+		},
+	});
+	const createAndAddSharedLayerInstance = (reason: string) => {
+		if (!worldSharedModule) return null;
+		const layer = worldSharedModule.createSharedWorldLayer(sharedLayerOptions());
+		worldSharedLayer = layer;
+		layer.setLight(worldLightPayload(worldCelestialState), { day: dayKey, cinematic: MATERIALS });
+		map.addLayer(layer, "buildings-flat");
+		worldSharedLifecycle.adds += 1;
+		try {
+			if (reason === "start" && !worldBaselineOrder) worldBaselineOrder = worldOrderNow();
+			else if (worldBaselineOrder) restoreBaselineOrder();
+		} catch {}
+		try { map.triggerRepaint?.(); } catch {}
+		return { layer, reason, addIndex: worldSharedLifecycle.adds };
+	};
+	const retireSharedLayer = (reason: string) => {
+		const layer = worldSharedLayer;
+		if (!layer) {
+			applyWorldOwnership(false);
+			if (TREES_ENABLED) treesVisible = true;
+			return null;
+		}
+		const before = sharedStatsSummary(layer);
+		let present = false;
+		try { present = Boolean(map.getLayer("atlas-world-shared")); } catch { present = false; }
+		if (present) {
+			try { map.removeLayer("atlas-world-shared"); } catch {}
+		}
+		let after = sharedStatsSummary(layer);
+		if (after && after.phase !== "disposed") {
+			// The style reload path (or a raw external drop) left the instance undisposed; retire once.
+			try { layer.onRemove?.(map, (map as any).painter?.context?.gl); } catch {}
+			after = sharedStatsSummary(layer);
+		}
+		worldSharedLayer = null;
+		worldSharedLifecycle.removes += 1;
+		const record = {
+			reason, atMs: Math.round(performance.now()), removedFromMap: present,
+			before, after,
+			disposedOnce: Boolean(after?.phase === "disposed" && (after?.disposed?.doubleDispose ?? 0) === 0 && after?.context?.onRemoveCount === 1),
+		};
+		worldSharedLifecycle.history.push(record);
+		if (worldSharedLifecycle.history.length > 32) worldSharedLifecycle.history.shift();
+		applyWorldOwnership(false);
+		if (TREES_ENABLED) treesVisible = true;
+		try { map.triggerRepaint?.(); } catch {}
+		return record;
+	};
+	const worldSharedRemove = () => {
+		if (!worldSharedLayer) return { ok: false, error: "no shared layer instance" };
+		const record = retireSharedLayer("api-remove");
+		worldSharedStarted = true;
+		return { ok: Boolean(record?.disposedOnce), record, lifecycle: { adds: worldSharedLifecycle.adds, removes: worldSharedLifecycle.removes, reinserts: worldSharedLifecycle.reinserts, history: worldSharedLifecycle.history.map((h) => ({ ...h })) } };
+	};
+	const ensureSharedAfterDisruption = (reason: "style-reload" | "context-restore") => {
+		if (WORLD !== "shared" || revealed !== true) return false;
+		let present = false;
+		try { present = Boolean(map.getLayer("atlas-world-shared")); } catch { present = false; }
+		let phase: string | null = null;
+		try { phase = worldSharedLayer?.getStats?.()?.phase ?? null; } catch { phase = null; }
+		if (present && worldSharedLayer && phase !== "disposed" && phase !== "failed") return false;
+		if (worldSharedLayer) retireSharedLayer(reason);
+		else { applyWorldOwnership(false); if (TREES_ENABLED) treesVisible = true; }
+		worldSharedStarted = false;
+		if (reason === "style-reload") worldSharedLifecycle.styleRecoveries += 1;
+		startWorldShared();
+		return true;
+	};
+	const worldSharedReinsert = async () => {
+		if (!WORLD || revealed !== true) return { ok: false, error: "shared preview not active" };
+		const existing = worldSharedLayer;
+		let has = false;
+		try { has = Boolean(map.getLayer("atlas-world-shared")); } catch { has = false; }
+		if (existing && has) {
+			return { ok: true, already: true, ready: Boolean(existing.isReady?.()), lifecycle: { adds: worldSharedLifecycle.adds, removes: worldSharedLifecycle.removes, reinserts: worldSharedLifecycle.reinserts, history: worldSharedLifecycle.history.map((h) => ({ ...h })) } };
+		}
+		if (existing) retireSharedLayer("reinsert-stale");
+		applyWorldOwnership(false);
+		if (TREES_ENABLED) treesVisible = true;
+		try {
+			if (!worldSharedModule) worldSharedModule = await import("./world-shared/adapter.ts");
+			if (!worldSharedModule) return { ok: false, error: "adapter module unavailable" };
+			const created = createAndAddSharedLayerInstance("reinsert");
+			if (!created) return { ok: false, error: "layer creation failed" };
+			worldSharedStarted = true;
+			worldSharedLifecycle.reinserts += 1;
+			return { ok: true, ready: false, layerId: created.layer?.id ?? "atlas-world-shared", lifecycle: { adds: worldSharedLifecycle.adds, removes: worldSharedLifecycle.removes, reinserts: worldSharedLifecycle.reinserts, history: worldSharedLifecycle.history.map((h) => ({ ...h })) } };
+		} catch (error: any) {
+			worldRecordFallback("shared", String(error?.message ?? error));
+			return { ok: false, error: String(error?.message ?? error) };
+		}
 	};
 	// The map is *ready to command* when its style is parsed. That is not the same as useful
 	// geography being painted, so readiness and reveal are two separate moments.
@@ -3432,6 +3606,18 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							setEnhancements: (next: Record<string, boolean>) => worldSharedLayer?.setEnhancements?.(next) ?? null,
 							projectLocal: (local: [number, number, number]) => worldSharedLayer?.projectLocal?.(local) ?? null,
 							setPartVisible: (part: string, visible: boolean) => worldSharedLayer?.setPartVisible?.(part, visible) ?? false,
+							setDiagnosticMode: (mode: string) => worldSharedLayer?.setDiagnosticMode?.(mode) ?? null,
+							getDiagnosticMode: () => worldSharedLayer?.getDiagnosticMode?.() ?? null,
+							// P07d lifecycle harness surface: remove/reinsert the shared layer and read the
+							// accounted disposal history (adds/removes/reinserts/style recoveries).
+							hasLayer: () => { try { return Boolean(map.getLayer("atlas-world-shared")); } catch { return false; } },
+							remove: () => worldSharedRemove(),
+							reinsert: () => worldSharedReinsert(),
+							lifecycle: () => ({
+								adds: worldSharedLifecycle.adds, removes: worldSharedLifecycle.removes,
+								reinserts: worldSharedLifecycle.reinserts, styleRecoveries: worldSharedLifecycle.styleRecoveries,
+								history: worldSharedLifecycle.history.map((h) => ({ ...h })),
+							}),
 						},
 						stats: () => ({
 							mode: WORLD,
@@ -3451,6 +3637,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							orderRestored: worldOriginalOrder ? worldOrderNow().join("|") === worldOriginalOrder.join("|") : null,
 							selection: worldSelectionNow(),
 							fallbackEvents: worldFallbackEvents.map((e) => ({ ...e })),
+							sharedLifecycle: { adds: worldSharedLifecycle.adds, removes: worldSharedLifecycle.removes, reinserts: worldSharedLifecycle.reinserts, styleRecoveries: worldSharedLifecycle.styleRecoveries },
 							context: { lossCount: worldContextLossCount, restoreCount: worldContextRestoreCount },
 							diagnostics: worldDiag?.snapshot?.() ?? null,
 							gaps: worldModule?.WORLD_OWNERSHIP_GAPS ?? null,
@@ -3631,6 +3818,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 					["architecture", worldArchLayer, "atlas-world-architecture"],
 					["shared", worldSharedLayer, "atlas-world-shared"],
 				] as const) {
+					// Shared B is recreated below through the lifecycle helper; never re-add a
+					// disposed instance or bypass its once-only retirement accounting here.
+					if (kind === "shared") continue;
 					if (!layer) continue;
 					let has = false;
 					try { has = Boolean(map.getLayer(id)); } catch { has = false; }
@@ -3646,6 +3836,9 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 						worldRecordFallback(kind, `reattach failed: ${String((error as any)?.message ?? error)}`);
 					}
 				}
+				// Shared B is recreated through the lifecycle helper so a disposed instance is
+				// never re-added to the map and is retired exactly once.
+				try { ensureSharedAfterDisruption("context-restore"); } catch (error) { worldRecordFallback("shared", `reattach failed: ${String((error as any)?.message ?? error)}`); }
 				try { map.triggerRepaint?.(); } catch {}
 			};
 			reattach(0);
@@ -3845,33 +4038,7 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 				worldSharedModule = mod;
 				if (!worldOriginalOrder) worldOriginalOrder = worldOrderNow();
 				if (!worldSharedLayer && !map.getLayer("atlas-world-shared")) {
-					const layer = mod.createSharedWorldLayer({
-						id: "atlas-world-shared",
-						tier: phone ? "mobile" : "desktop",
-						time: ambient ? () => ambient.time() : undefined,
-						onReady: () => {
-							try { map.triggerRepaint?.(); } catch {}
-						},
-						onError: () => {
-							// recorded/restored through onFallback (deferred by the adapter)
-						},
-						onFallback: (message: string = "fallback") => {
-							applyWorldOwnership(false);
-							const failed = worldSharedLayer;
-							worldSharedLayer = null;
-							try { if (map.getLayer("atlas-world-shared")) map.removeLayer("atlas-world-shared"); } catch {}
-							worldRecordFallback("shared", message);
-							try { map.triggerRepaint?.(); } catch {}
-						},
-						onOwnershipChange: (masked: boolean) => applyWorldOwnership(masked),
-						onCoarseTrees: (disabled: boolean) => {
-							if (TREES_ENABLED) treesVisible = !disabled;
-							map.triggerRepaint?.();
-						},
-					});
-					worldSharedLayer = layer;
-					layer.setLight(worldLightPayload(worldCelestialState), { day: dayKey, cinematic: MATERIALS });
-					map.addLayer(layer, "buildings-flat");
+					createAndAddSharedLayerInstance("start");
 				}
 				map.triggerRepaint?.();
 			} catch (error) {
@@ -3881,6 +4048,161 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 			}
 		})();
 	};
+	// P07d: a full style reload drops MapLibre custom layers without invoking their onRemove.
+	// Rebuild the coast runtime layers, retire any stale shared adapter instance exactly once,
+	// and re-add the shared layer so ownership/coarse-tree/R7/labels/picking contracts survive.
+	let coastStyleRecoveryRunning = false;
+	const recoverCoastStyle = () => {
+		if (!MODEL_LOOK || payload.variant !== "coast" || revealed !== true) return;
+		if (coastStyleRecoveryRunning) return;
+		coastStyleRecoveryRunning = true;
+		try {
+			const gl = (map as any).painter?.context?.gl;
+			const retireCustom = (layer: any) => {
+				if (!layer || typeof layer.onRemove !== "function") return;
+				try { layer.onRemove(map, gl); } catch {}
+			};
+			for (const [image, background] of [["canopy-dark", COAST.vegDark], ["canopy-mid", COAST.vegMid], ["canopy-park", COAST.vegPark]] as [string, string][]) {
+				try { if (!map.hasImage(image)) map.addImage(image, canopyPattern(background)); } catch {}
+			}
+			if (!map.getLayer("atlas-sea") && map.getLayer("buildings-flat")) {
+				retireCustom(seaLayer);
+				try {
+					seaLayer = createSeaLayer({
+						sunAzimuth: 110,
+						time: ambient ? () => ambient.time() : undefined,
+						enabled: () => map.getZoom() >= 12.6 && !travelling && (window as any).__atlasMap?.descending !== true,
+						preview: ATMOSPHERE,
+						assets: ATMOSPHERE ? selectSkySeaAssets(phone) : null,
+					});
+					map.addLayer(seaLayer, "buildings-flat");
+				} catch (error) { console.warn("sea layer reload failed", error); seaLayer = null; }
+			}
+			if (TREES_ENABLED && !map.getLayer("atlas-trees") && map.getLayer("buildings-flat")) {
+				retireCustom(treesLayer);
+				try {
+					const treesMaterial = MATERIALS ? { url: MATERIAL_KIT.sheets.canopy.url, meanRGB: [...MATERIAL_KIT.sheets.canopy.meanRGB], strength: 0.9 } : null;
+					if (treesMaterial) { materialsDiag.requested.canopy = true; materialsDiag.trees.requested = true; materialsDiag.trees.strength = treesMaterial.strength; }
+					treesLayer = createTreesLayer({
+						binUrl: TREES.url,
+						indexUrl: TREES.indexUrl,
+						light: COAST_LIGHT,
+						time: ambient ? () => ambient.time() : undefined,
+						enabled: () => treesVisible,
+						...(treesMaterial ? { material: treesMaterial, onMaterialChange: (state: any) => {
+							materialsDiag.trees.active = Boolean(state?.active); materialsDiag.trees.bytes = Number(state?.bytes) || 0;
+							materialsDiag.trees.error = state?.error ?? null; if (state?.error) materialsDiag.errors.push(`canopy: ${String(state.error).slice(0, 140)}`);
+						} } : {}),
+						onReady: () => { treesGrainFade = true; repaintClock(); map.triggerRepaint(); },
+					});
+					map.addLayer(treesLayer, "buildings-flat");
+				} catch (error) { console.warn("trees layer reload failed", error); treesLayer = null; }
+			}
+			if (SHADOWS_ENABLED && !map.getLayer("atlas-shadows") && map.getLayer("buildings-wall")) {
+				retireCustom(shadowLayer);
+				try {
+					shadowLayer = createShadowLayer({
+						binUrl: mapAsset("shadows.bin"), indexUrl: mapAsset("shadows.index.json"),
+						enabled: () => shadowsVisible, onReady: () => map.triggerRepaint(),
+					});
+					map.addLayer(shadowLayer, "buildings-wall");
+				} catch (error) { console.warn("shadow layer reload failed", error); shadowLayer = null; }
+			}
+			if (!map.getLayer("roofmesh") && map.getLayer("buildings")) {
+				retireCustom(roofMeshLayer);
+				try {
+					const roofMaterial = MATERIALS ? { url: MATERIAL_KIT.sheets.roof.url, strength: 1.1 } : null;
+					if (roofMaterial) { materialsDiag.requested.roof = true; materialsDiag.roofmesh.requested = true; materialsDiag.roofmesh.strength = roofMaterial.strength; }
+					roofMeshLayer = createRoofMeshLayer({
+						url: mapAsset("roofmesh.bin"), minzoom: 13, light: COAST_LIGHT, desat: MODEL_LOOK ? 0.45 : 0,
+						enabled: () => roofMeshVisible,
+						...(roofMaterial ? { material: roofMaterial, onMaterialChange: (state: any) => {
+							materialsDiag.roofmesh.active = Boolean(state?.active); materialsDiag.roofmesh.bytes = Number(state?.bytes) || 0;
+							materialsDiag.roofmesh.error = state?.error ?? null; if (state?.error) materialsDiag.errors.push(`roof: ${String(state.error).slice(0, 140)}`);
+						} } : {}),
+					});
+					map.addLayer(roofMeshLayer, map.getLayer("places") ? "places" : undefined);
+				} catch (error) { console.warn("roofmesh layer reload failed", error); roofMeshLayer = null; }
+			}
+			if (MATERIALS) { installMaterialPattern("wall"); installMaterialPattern("roof"); }
+			if (REVEAL_PAGE && !map.getLayer("atlas-beacon") && map.getLayer("places")) {
+				retireCustom(beaconLayer);
+				try {
+					beaconLayer = createBeaconLayer({
+						points: () => beaconPoints,
+						revealed: () => beaconRevealed(),
+						enabled: () => map.getZoom() >= 13.4,
+					});
+					map.addLayer(beaconLayer, "places");
+				} catch (error) { console.warn("reveal beacons reload failed", error); beaconLayer = null; }
+			}
+			if (enhance.bloom && !map.getLayer("atlas-bloom") && map.getLayer("places")) {
+				retireCustom(bloomLayer);
+				try {
+					bloomLayer = createBloomLayer({
+						threshold: bloomSettings.threshold, knee: bloomSettings.knee, strength: bloomSettings.strength,
+						downscale: bloomSettings.downscale, enabled: () => enhance.bloom,
+					});
+					map.addLayer(bloomLayer, "places");
+				} catch (error) { console.warn("bloom layer reload failed", error); bloomLayer = null; }
+			}
+			if (MINIATURE) {
+				if (!map.getLayer("buildings-ao") && map.getLayer("buildings-wall")) {
+					const tall = ["min", 1.6, ["max", 0.7, ["/", ["coalesce", ["get", "height"], 6], 8]]];
+					map.addLayer({
+						id: "buildings-ao", type: "line", source: "heights", "source-layer": "buildings", minzoom: 13.4,
+						layout: { "line-join": "round" },
+						paint: {
+							"line-color": "#000000", "line-opacity": 0,
+							"line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, ["*", 1.4, tall], 18, ["*", 22, tall]],
+							"line-blur": ["interpolate", ["exponential", 2], ["zoom"], 14, ["*", 1.2, tall], 18, ["*", 19, tall]],
+						},
+					}, "buildings-wall");
+				}
+				if (!map.getLayer("atlas-miniature") && map.getLayer("places")) {
+					retireCustom(miniatureLayer);
+					try {
+						miniatureLayer = createMiniatureLayer({
+							reduced,
+							lensEnabled: () => !travelling && (window as any).__atlasMap?.descending !== true && map.getZoom() >= 12,
+							spot: () => revealSpot(),
+						});
+						map.addLayer(miniatureLayer, "places");
+						if (map.getLayer("road-names")) map.moveLayer("road-names", "places");
+					} catch (error) { console.warn("miniature layer reload failed", error); miniatureLayer = null; }
+				}
+			}
+			if (WORLD === "shared") ensureSharedAfterDisruption("style-reload");
+			// Selection-driven label/capsule visibility is runtime state changed after ready();
+			// re-apply it after a style reload so labels/picking/R7 match the pre-reload contract.
+			try {
+				const ws = (document.querySelector("[data-workspace]") as any)?.__atlasWorkspaceApi?.state?.();
+				const scope = ws?.scope ?? (document.querySelector("[data-workspace]") as any)?.dataset?.focusDepth ?? null;
+				if (scope) {
+					const cityScope = scope === "city";
+					for (const id of ["hood-name", "places"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", cityScope ? "visible" : "none");
+				}
+				if (map.getLayer("listing-name")) {
+					const capsule = Boolean(document.querySelector(".cw__reveal-card") || document.querySelector(".cw__lantern"));
+					map.setLayoutProperty("listing-name", "visibility", capsule ? "none" : "visible");
+				}
+			} catch {}
+			if (revealId !== null) {
+				try { map.setFeatureState({ source: "listings", id: revealId }, { reveal: true }); } catch {}
+			}
+			if (worldBaselineOrder) { try { restoreBaselineOrder(); } catch {} }
+			try { repaintClock(); } catch {}
+			try { map.triggerRepaint?.(); } catch {}
+		} finally {
+			coastStyleRecoveryRunning = false;
+		}
+	};
+	let coastStyleLoadsSeen = map.isStyleLoaded() ? 1 : 0;
+	map.on("style.load", () => {
+		coastStyleLoadsSeen += 1;
+		if (coastStyleLoadsSeen <= 1) return;
+		recoverCoastStyle();
+	});
 	const reveal = () => {
 		if (revealed) return;
 		revealed = true;

@@ -1,0 +1,237 @@
+{
+  "schema": "atlas-world-focus/P07d/lifecycle-checks/1",
+  "generatedUtc": "2026-12-16T03:25:16.341Z",
+  "checks": [
+    {
+      "id": "baseline-shared-ready",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "baseline-ownership-4-keys",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "baseline-order-shared-before-flat",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "baseline-reveal-r7",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "baseline-picking",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "remove-returns-and-disposes-once",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "remove-disposal-counts",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "remove-no-forbidden-or-force-context-loss",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "remove-restores-native-filter-ownership-coarse",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "remove-no-leaked-draws-or-frames",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "remove-no-double-remove",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-api-ok",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-new-instance-disposes-old-once",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-shared-ready-and-gl-proof",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-ownership-coarse-order-filter",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-selection-reveal-r7-labels-picking-restored",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-sentinel-passes",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "reinsert-frame-restored-byte-identical",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-recovered-shared",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-stale-disposed-once",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-ownership-coarse-order-filter",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-selection-reveal-labels-picking-restored",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-sentinel-passes",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-gl-boundary-proof",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "style-reload-frame-restored-byte-identical",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-observed-loading",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-loss-disposed-once-no-forbidden",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-loss-releases-ownership-coarse",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-restored-ready-gl-sentinel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-restored-ownership-r7-picking-labels-order",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-retired-old-instance-once",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-fixture-new-instance-ready",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-observed-loading",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-loss-disposed-once-no-forbidden",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-loss-releases-ownership-coarse",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-restored-ready-gl-sentinel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-restored-ownership-r7-picking-labels-order",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-retired-old-instance-once",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "decode-loss-texture-new-instance-ready",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "ten-journey-loops-count",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "journey-loops-distributed-desktop-phone-day-night-reduced-normal",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "journey-loops-zero-unexpected-errors",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "journey-loops-zero-leaks-invariants",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "journey-normal-motion-ambient-advances",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "journey-reduced-motion-ambient-paused-zero-repaints",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "lifecycle-zero-unexpected-page-errors",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "failures": []
+}

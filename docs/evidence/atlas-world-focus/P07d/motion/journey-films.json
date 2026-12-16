@@ -1,0 +1,980 @@
+{
+  "schema": "atlas-world-focus/P07d/motion/1",
+  "generatedUtc": "2026-12-16T04:39:58.489Z",
+  "note": "Large A|B 1x journey films and raw CDP screencast clips live outside git under the stable path below; left A native / right B enhanced, no labels burned. Stills/comparison frames live in the evidence package.",
+  "filmsDir": "/home/admin/atlas-p07d-films",
+  "journeyFilms": [
+    {
+      "cell": "desktop-day",
+      "abs": "/home/admin/atlas-p07d-films/journey/desktop-day-ab-1x.mp4",
+      "relFilm": "journey/desktop-day-ab-1x.mp4",
+      "bytes": 26230772,
+      "sha256": "8be67baa63a39911af33fb6c1603557aaa45754f2b8b73601c9fff66d10cd711",
+      "durationSec": 111.334,
+      "fps": 6,
+      "stagedFrames": 668,
+      "labelled": false,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 105,
+          "durationB": 102,
+          "clipFramesA": 2,
+          "clipFramesB": 2,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 35570,
+          "durationA": 35570,
+          "durationB": 29589,
+          "clipFramesA": 213,
+          "clipFramesB": 202,
+          "stillFallback": false,
+          "framesWritten": 213
+        },
+        {
+          "stage": "hood",
+          "durationMs": 14348,
+          "durationA": 14348,
+          "durationB": 8017,
+          "clipFramesA": 33,
+          "clipFramesB": 27,
+          "stillFallback": false,
+          "framesWritten": 86
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 16790,
+          "durationA": 16790,
+          "durationB": 9291,
+          "clipFramesA": 30,
+          "clipFramesB": 38,
+          "stillFallback": false,
+          "framesWritten": 101
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 7864,
+          "durationA": 7864,
+          "durationB": 4421,
+          "clipFramesA": 13,
+          "clipFramesB": 11,
+          "stillFallback": false,
+          "framesWritten": 47
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 19658,
+          "durationA": 19658,
+          "durationB": 10854,
+          "clipFramesA": 38,
+          "clipFramesB": 40,
+          "stillFallback": false,
+          "framesWritten": 118
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 14243,
+          "durationA": 14243,
+          "durationB": 5971,
+          "clipFramesA": 23,
+          "clipFramesB": 22,
+          "stillFallback": false,
+          "framesWritten": 85
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 2735,
+          "durationA": 2735,
+          "durationB": 1492,
+          "clipFramesA": 9,
+          "clipFramesB": 11,
+          "stillFallback": false,
+          "framesWritten": 16
+        }
+      ]
+    },
+    {
+      "cell": "phone-day",
+      "abs": "/home/admin/atlas-p07d-films/journey/phone-day-ab-1x.mp4",
+      "relFilm": "journey/phone-day-ab-1x.mp4",
+      "bytes": 6137957,
+      "sha256": "d97bf77122f96b1af5b9262125e82a5d67348a8899a52bba80c6ccd66b2febf7",
+      "durationSec": 69.667,
+      "fps": 6,
+      "stagedFrames": 418,
+      "labelled": false,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 181,
+          "durationB": 190,
+          "clipFramesA": 3,
+          "clipFramesB": 3,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 28360,
+          "durationA": 28360,
+          "durationB": 26796,
+          "clipFramesA": 206,
+          "clipFramesB": 188,
+          "stillFallback": false,
+          "framesWritten": 170
+        },
+        {
+          "stage": "hood",
+          "durationMs": 4689,
+          "durationA": 4689,
+          "durationB": 4471,
+          "clipFramesA": 24,
+          "clipFramesB": 25,
+          "stillFallback": false,
+          "framesWritten": 28
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 11383,
+          "durationA": 11383,
+          "durationB": 6563,
+          "clipFramesA": 18,
+          "clipFramesB": 21,
+          "stillFallback": false,
+          "framesWritten": 68
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 3764,
+          "durationA": 3764,
+          "durationB": 1686,
+          "clipFramesA": 5,
+          "clipFramesB": 4,
+          "stillFallback": false,
+          "framesWritten": 23
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 10954,
+          "durationA": 10954,
+          "durationB": 6263,
+          "clipFramesA": 17,
+          "clipFramesB": 18,
+          "stillFallback": false,
+          "framesWritten": 66
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 8282,
+          "durationA": 8282,
+          "durationB": 3092,
+          "clipFramesA": 14,
+          "clipFramesB": 13,
+          "stillFallback": false,
+          "framesWritten": 50
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 1812,
+          "durationA": 1648,
+          "durationB": 1812,
+          "clipFramesA": 4,
+          "clipFramesB": 6,
+          "stillFallback": false,
+          "framesWritten": 11
+        }
+      ]
+    },
+    {
+      "cell": "desktop-night",
+      "abs": "/home/admin/atlas-p07d-films/journey/desktop-night-ab-1x.mp4",
+      "relFilm": "journey/desktop-night-ab-1x.mp4",
+      "bytes": 16595354,
+      "sha256": "a3a2ee5d284e200c75751a111f22ae7e93ab19a63fead002cb0c7181370fae74",
+      "durationSec": 99.667,
+      "fps": 6,
+      "stagedFrames": 598,
+      "labelled": false,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 104,
+          "durationB": 96,
+          "clipFramesA": 2,
+          "clipFramesB": 2,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 33897,
+          "durationA": 33897,
+          "durationB": 30293,
+          "clipFramesA": 207,
+          "clipFramesB": 191,
+          "stillFallback": false,
+          "framesWritten": 203
+        },
+        {
+          "stage": "hood",
+          "durationMs": 11306,
+          "durationA": 11306,
+          "durationB": 8820,
+          "clipFramesA": 29,
+          "clipFramesB": 24,
+          "stillFallback": false,
+          "framesWritten": 68
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 16070,
+          "durationA": 16070,
+          "durationB": 11805,
+          "clipFramesA": 29,
+          "clipFramesB": 37,
+          "stillFallback": false,
+          "framesWritten": 96
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 8490,
+          "durationA": 8490,
+          "durationB": 4646,
+          "clipFramesA": 14,
+          "clipFramesB": 13,
+          "stillFallback": false,
+          "framesWritten": 51
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 14549,
+          "durationA": 14549,
+          "durationB": 10653,
+          "clipFramesA": 39,
+          "clipFramesB": 41,
+          "stillFallback": false,
+          "framesWritten": 87
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 12546,
+          "durationA": 12546,
+          "durationB": 6613,
+          "clipFramesA": 21,
+          "clipFramesB": 23,
+          "stillFallback": false,
+          "framesWritten": 75
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 2628,
+          "durationA": 2628,
+          "durationB": 1490,
+          "clipFramesA": 12,
+          "clipFramesB": 11,
+          "stillFallback": false,
+          "framesWritten": 16
+        }
+      ]
+    },
+    {
+      "cell": "phone-night",
+      "abs": "/home/admin/atlas-p07d-films/journey/phone-night-ab-1x.mp4",
+      "relFilm": "journey/phone-night-ab-1x.mp4",
+      "bytes": 4740759,
+      "sha256": "2c5039e2aedbcb0b225c55d09c17dc608053546d17f1f5abf248cdbd09ee7d9c",
+      "durationSec": 70,
+      "fps": 6,
+      "stagedFrames": 420,
+      "labelled": false,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 166,
+          "durationB": 184,
+          "clipFramesA": 3,
+          "clipFramesB": 3,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 28907,
+          "durationA": 28907,
+          "durationB": 27272,
+          "clipFramesA": 212,
+          "clipFramesB": 207,
+          "stillFallback": false,
+          "framesWritten": 173
+        },
+        {
+          "stage": "hood",
+          "durationMs": 5251,
+          "durationA": 5251,
+          "durationB": 4217,
+          "clipFramesA": 23,
+          "clipFramesB": 25,
+          "stillFallback": false,
+          "framesWritten": 32
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 12012,
+          "durationA": 12012,
+          "durationB": 7025,
+          "clipFramesA": 19,
+          "clipFramesB": 23,
+          "stillFallback": false,
+          "framesWritten": 72
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 3755,
+          "durationA": 3755,
+          "durationB": 1430,
+          "clipFramesA": 5,
+          "clipFramesB": 5,
+          "stillFallback": false,
+          "framesWritten": 23
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 10422,
+          "durationA": 10422,
+          "durationB": 7054,
+          "clipFramesA": 14,
+          "clipFramesB": 18,
+          "stillFallback": false,
+          "framesWritten": 63
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 7376,
+          "durationA": 7376,
+          "durationB": 3496,
+          "clipFramesA": 14,
+          "clipFramesB": 14,
+          "stillFallback": false,
+          "framesWritten": 44
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 1846,
+          "durationA": 1781,
+          "durationB": 1846,
+          "clipFramesA": 5,
+          "clipFramesB": 5,
+          "stillFallback": false,
+          "framesWritten": 11
+        }
+      ]
+    }
+  ],
+  "journeyClips": [
+    {
+      "cell": "desktop-day",
+      "variant": "A",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/desktop-day-A/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/desktop-day-A",
+      "frameCount": 348,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 899,
+          "epochMs": 1797393188755
+        },
+        "stage:region:end": {
+          "atMs": 1004,
+          "epochMs": 1797393188860
+        },
+        "stage:city:start": {
+          "atMs": 1010,
+          "epochMs": 1797393188866
+        },
+        "stage:city:end": {
+          "atMs": 36580,
+          "epochMs": 1797393224436
+        },
+        "stage:hood:start": {
+          "atMs": 36580,
+          "epochMs": 1797393224436
+        },
+        "stage:hood:end": {
+          "atMs": 50928,
+          "epochMs": 1797393238784
+        },
+        "stage:home-open:start": {
+          "atMs": 50928,
+          "epochMs": 1797393238784
+        },
+        "stage:home-open:end": {
+          "atMs": 67718,
+          "epochMs": 1797393255574
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 67718,
+          "epochMs": 1797393255574
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 75582,
+          "epochMs": 1797393263438
+        },
+        "stage:baktun-open:start": {
+          "atMs": 75582,
+          "epochMs": 1797393263438
+        },
+        "stage:baktun-open:end": {
+          "atMs": 95240,
+          "epochMs": 1797393283096
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 95240,
+          "epochMs": 1797393283096
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 109483,
+          "epochMs": 1797393297339
+        },
+        "stage:coast-out:start": {
+          "atMs": 109483,
+          "epochMs": 1797393297339
+        },
+        "stage:coast-out:end": {
+          "atMs": 112218,
+          "epochMs": 1797393300074
+        }
+      }
+    },
+    {
+      "cell": "desktop-day",
+      "variant": "B",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/desktop-day-B/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/desktop-day-B",
+      "frameCount": 340,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 760,
+          "epochMs": 1797393301303
+        },
+        "stage:region:end": {
+          "atMs": 862,
+          "epochMs": 1797393301405
+        },
+        "stage:city:start": {
+          "atMs": 875,
+          "epochMs": 1797393301418
+        },
+        "stage:city:end": {
+          "atMs": 30464,
+          "epochMs": 1797393331007
+        },
+        "stage:hood:start": {
+          "atMs": 30464,
+          "epochMs": 1797393331007
+        },
+        "stage:hood:end": {
+          "atMs": 38481,
+          "epochMs": 1797393339024
+        },
+        "stage:home-open:start": {
+          "atMs": 38481,
+          "epochMs": 1797393339024
+        },
+        "stage:home-open:end": {
+          "atMs": 47772,
+          "epochMs": 1797393348315
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 47772,
+          "epochMs": 1797393348315
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 52193,
+          "epochMs": 1797393352736
+        },
+        "stage:baktun-open:start": {
+          "atMs": 52193,
+          "epochMs": 1797393352736
+        },
+        "stage:baktun-open:end": {
+          "atMs": 63047,
+          "epochMs": 1797393363590
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 63047,
+          "epochMs": 1797393363590
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 69018,
+          "epochMs": 1797393369561
+        },
+        "stage:coast-out:start": {
+          "atMs": 69018,
+          "epochMs": 1797393369561
+        },
+        "stage:coast-out:end": {
+          "atMs": 70510,
+          "epochMs": 1797393371053
+        }
+      }
+    },
+    {
+      "cell": "phone-day",
+      "variant": "B",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/phone-day-B/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/phone-day-B",
+      "frameCount": 271,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 770,
+          "epochMs": 1797393372215
+        },
+        "stage:region:end": {
+          "atMs": 960,
+          "epochMs": 1797393372405
+        },
+        "stage:city:start": {
+          "atMs": 970,
+          "epochMs": 1797393372415
+        },
+        "stage:city:end": {
+          "atMs": 27766,
+          "epochMs": 1797393399211
+        },
+        "stage:hood:start": {
+          "atMs": 27766,
+          "epochMs": 1797393399211
+        },
+        "stage:hood:end": {
+          "atMs": 32237,
+          "epochMs": 1797393403682
+        },
+        "stage:home-open:start": {
+          "atMs": 32237,
+          "epochMs": 1797393403682
+        },
+        "stage:home-open:end": {
+          "atMs": 38800,
+          "epochMs": 1797393410245
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 38800,
+          "epochMs": 1797393410245
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 40486,
+          "epochMs": 1797393411931
+        },
+        "stage:baktun-open:start": {
+          "atMs": 40486,
+          "epochMs": 1797393411931
+        },
+        "stage:baktun-open:end": {
+          "atMs": 46749,
+          "epochMs": 1797393418194
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 46749,
+          "epochMs": 1797393418194
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 49841,
+          "epochMs": 1797393421286
+        },
+        "stage:coast-out:start": {
+          "atMs": 49841,
+          "epochMs": 1797393421286
+        },
+        "stage:coast-out:end": {
+          "atMs": 51653,
+          "epochMs": 1797393423098
+        }
+      }
+    },
+    {
+      "cell": "phone-day",
+      "variant": "A",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/phone-day-A/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/phone-day-A",
+      "frameCount": 282,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 778,
+          "epochMs": 1797393424063
+        },
+        "stage:region:end": {
+          "atMs": 959,
+          "epochMs": 1797393424244
+        },
+        "stage:city:start": {
+          "atMs": 966,
+          "epochMs": 1797393424251
+        },
+        "stage:city:end": {
+          "atMs": 29326,
+          "epochMs": 1797393452611
+        },
+        "stage:hood:start": {
+          "atMs": 29326,
+          "epochMs": 1797393452611
+        },
+        "stage:hood:end": {
+          "atMs": 34015,
+          "epochMs": 1797393457300
+        },
+        "stage:home-open:start": {
+          "atMs": 34015,
+          "epochMs": 1797393457300
+        },
+        "stage:home-open:end": {
+          "atMs": 45398,
+          "epochMs": 1797393468683
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 45398,
+          "epochMs": 1797393468683
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 49162,
+          "epochMs": 1797393472447
+        },
+        "stage:baktun-open:start": {
+          "atMs": 49162,
+          "epochMs": 1797393472447
+        },
+        "stage:baktun-open:end": {
+          "atMs": 60116,
+          "epochMs": 1797393483401
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 60116,
+          "epochMs": 1797393483401
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 68398,
+          "epochMs": 1797393491683
+        },
+        "stage:coast-out:start": {
+          "atMs": 68398,
+          "epochMs": 1797393491683
+        },
+        "stage:coast-out:end": {
+          "atMs": 70046,
+          "epochMs": 1797393493331
+        }
+      }
+    },
+    {
+      "cell": "desktop-night",
+      "variant": "A",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/desktop-night-A/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/desktop-night-A",
+      "frameCount": 341,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 722,
+          "epochMs": 1797393494228
+        },
+        "stage:region:end": {
+          "atMs": 826,
+          "epochMs": 1797393494332
+        },
+        "stage:city:start": {
+          "atMs": 832,
+          "epochMs": 1797393494338
+        },
+        "stage:city:end": {
+          "atMs": 34729,
+          "epochMs": 1797393528235
+        },
+        "stage:hood:start": {
+          "atMs": 34729,
+          "epochMs": 1797393528235
+        },
+        "stage:hood:end": {
+          "atMs": 46035,
+          "epochMs": 1797393539541
+        },
+        "stage:home-open:start": {
+          "atMs": 46035,
+          "epochMs": 1797393539541
+        },
+        "stage:home-open:end": {
+          "atMs": 62105,
+          "epochMs": 1797393555611
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 62105,
+          "epochMs": 1797393555611
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 70595,
+          "epochMs": 1797393564101
+        },
+        "stage:baktun-open:start": {
+          "atMs": 70595,
+          "epochMs": 1797393564101
+        },
+        "stage:baktun-open:end": {
+          "atMs": 85144,
+          "epochMs": 1797393578650
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 85144,
+          "epochMs": 1797393578650
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 97690,
+          "epochMs": 1797393591196
+        },
+        "stage:coast-out:start": {
+          "atMs": 97690,
+          "epochMs": 1797393591196
+        },
+        "stage:coast-out:end": {
+          "atMs": 100318,
+          "epochMs": 1797393593824
+        }
+      }
+    },
+    {
+      "cell": "desktop-night",
+      "variant": "B",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/desktop-night-B/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/desktop-night-B",
+      "frameCount": 328,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 724,
+          "epochMs": 1797393594936
+        },
+        "stage:region:end": {
+          "atMs": 820,
+          "epochMs": 1797393595032
+        },
+        "stage:city:start": {
+          "atMs": 823,
+          "epochMs": 1797393595035
+        },
+        "stage:city:end": {
+          "atMs": 31116,
+          "epochMs": 1797393625328
+        },
+        "stage:hood:start": {
+          "atMs": 31116,
+          "epochMs": 1797393625328
+        },
+        "stage:hood:end": {
+          "atMs": 39936,
+          "epochMs": 1797393634148
+        },
+        "stage:home-open:start": {
+          "atMs": 39936,
+          "epochMs": 1797393634148
+        },
+        "stage:home-open:end": {
+          "atMs": 51741,
+          "epochMs": 1797393645953
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 51741,
+          "epochMs": 1797393645953
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 56387,
+          "epochMs": 1797393650599
+        },
+        "stage:baktun-open:start": {
+          "atMs": 56387,
+          "epochMs": 1797393650599
+        },
+        "stage:baktun-open:end": {
+          "atMs": 67040,
+          "epochMs": 1797393661252
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 67040,
+          "epochMs": 1797393661252
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 73653,
+          "epochMs": 1797393667865
+        },
+        "stage:coast-out:start": {
+          "atMs": 73653,
+          "epochMs": 1797393667865
+        },
+        "stage:coast-out:end": {
+          "atMs": 75143,
+          "epochMs": 1797393669355
+        }
+      }
+    },
+    {
+      "cell": "phone-night",
+      "variant": "B",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/phone-night-B/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/phone-night-B",
+      "frameCount": 293,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 733,
+          "epochMs": 1797393670435
+        },
+        "stage:region:end": {
+          "atMs": 917,
+          "epochMs": 1797393670619
+        },
+        "stage:city:start": {
+          "atMs": 928,
+          "epochMs": 1797393670630
+        },
+        "stage:city:end": {
+          "atMs": 28200,
+          "epochMs": 1797393697902
+        },
+        "stage:hood:start": {
+          "atMs": 28200,
+          "epochMs": 1797393697902
+        },
+        "stage:hood:end": {
+          "atMs": 32417,
+          "epochMs": 1797393702119
+        },
+        "stage:home-open:start": {
+          "atMs": 32417,
+          "epochMs": 1797393702119
+        },
+        "stage:home-open:end": {
+          "atMs": 39442,
+          "epochMs": 1797393709144
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 39442,
+          "epochMs": 1797393709144
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 40872,
+          "epochMs": 1797393710574
+        },
+        "stage:baktun-open:start": {
+          "atMs": 40872,
+          "epochMs": 1797393710574
+        },
+        "stage:baktun-open:end": {
+          "atMs": 47926,
+          "epochMs": 1797393717628
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 47926,
+          "epochMs": 1797393717628
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 51422,
+          "epochMs": 1797393721124
+        },
+        "stage:coast-out:start": {
+          "atMs": 51422,
+          "epochMs": 1797393721124
+        },
+        "stage:coast-out:end": {
+          "atMs": 53268,
+          "epochMs": 1797393722970
+        }
+      }
+    },
+    {
+      "cell": "phone-night",
+      "variant": "A",
+      "clipJson": "/home/admin/atlas-p07d-films/clips/journey/phone-night-A/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/journey/phone-night-A",
+      "frameCount": 285,
+      "marks": {
+        "stage:region:start": {
+          "atMs": 748,
+          "epochMs": 1797393723907
+        },
+        "stage:region:end": {
+          "atMs": 914,
+          "epochMs": 1797393724073
+        },
+        "stage:city:start": {
+          "atMs": 921,
+          "epochMs": 1797393724080
+        },
+        "stage:city:end": {
+          "atMs": 29828,
+          "epochMs": 1797393752987
+        },
+        "stage:hood:start": {
+          "atMs": 29828,
+          "epochMs": 1797393752987
+        },
+        "stage:hood:end": {
+          "atMs": 35079,
+          "epochMs": 1797393758238
+        },
+        "stage:home-open:start": {
+          "atMs": 35079,
+          "epochMs": 1797393758238
+        },
+        "stage:home-open:end": {
+          "atMs": 47091,
+          "epochMs": 1797393770250
+        },
+        "stage:dashboard-closed:start": {
+          "atMs": 47091,
+          "epochMs": 1797393770250
+        },
+        "stage:dashboard-closed:end": {
+          "atMs": 50846,
+          "epochMs": 1797393774005
+        },
+        "stage:baktun-open:start": {
+          "atMs": 50846,
+          "epochMs": 1797393774005
+        },
+        "stage:baktun-open:end": {
+          "atMs": 61268,
+          "epochMs": 1797393784427
+        },
+        "stage:reverse-muwan:start": {
+          "atMs": 61268,
+          "epochMs": 1797393784427
+        },
+        "stage:reverse-muwan:end": {
+          "atMs": 68644,
+          "epochMs": 1797393791803
+        },
+        "stage:coast-out:start": {
+          "atMs": 68644,
+          "epochMs": 1797393791803
+        },
+        "stage:coast-out:end": {
+          "atMs": 70425,
+          "epochMs": 1797393793584
+        }
+      }
+    }
+  ],
+  "stationaryClips": {
+    "A": {
+      "clipJson": "/home/admin/atlas-p07d-films/clips/stationary/A/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/stationary/A",
+      "frameCount": 12,
+      "cameraStayed": true
+    },
+    "B": {
+      "clipJson": "/home/admin/atlas-p07d-films/clips/stationary/B/clip.json",
+      "rawDir": "/home/admin/atlas-p07d-films/clips/stationary/B",
+      "frameCount": 14,
+      "cameraStayed": true
+    }
+  }
+}

@@ -1,0 +1,2277 @@
+{
+  "schema": "atlas-world-focus/P07d/run/1",
+  "generatedUtc": "2026-12-16T04:39:58.690Z",
+  "status": "P07d evidence assembled; Stop D decision NOT recorded by agent; decision.md left absent/empty for owner",
+  "build": {
+    "branch": "feat/first-light",
+    "head": "1851c34dd1f0fbb5f02ff6310ba733d801fd59ec",
+    "commit": "1851c34dd1f0fbb5f02ff6310ba733d801fd59ec",
+    "dirty": true,
+    "dirtyPaths": [
+      " M docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+      " M docs/ATLAS_LIVING_COAST_IMPLEMENTATION_PLAN.md",
+      " M docs/art-direction/PLAN.md",
+      " M front/src/designs/atlas/lib/map-client.ts",
+      " M front/src/designs/atlas/lib/world-shared/adapter.ts",
+      " M scripts/test-atlas-world.mjs",
+      "?? docs/ATLAS_CINEMATIC_WORLD_BUILD.md",
+      "?? docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md",
+      "?? docs/art-direction/concepts/atlas-focus-unfolded.png",
+      "?? docs/evidence/atlas-world-focus/P00/",
+      "?? docs/evidence/atlas-world-focus/P02/",
+      "?? docs/evidence/atlas-world-focus/P07d/",
+      "?? scripts/analyze-atlas-world-p07d.mjs",
+      "?? scripts/capture-atlas-world-p07d.mjs",
+      "?? scripts/test-atlas-world-p07d.mjs"
+    ],
+    "browser": "145.0.7632.6"
+  },
+  "base": "http://127.0.0.1:4348",
+  "ssrControl": "http://127.0.0.1:4350",
+  "filmsDir": "/home/admin/atlas-p07d-films",
+  "fixtureArg": null,
+  "fixtureHash": "99cf540f3871982fde7bd6d1935ef4bbf2bfae35f9287ce1fbc4cd3b205d193c",
+  "mapAssetManifest": {
+    "mapAssetSet": "857163f0c0d1",
+    "manifestSha256": "4fcdc9eb90c0151b3ca1bc917bd99ab8b597aa552d940bf7f17cbfd186398a6b"
+  },
+  "order": {
+    "journey": [
+      "desktop-day:A",
+      "desktop-day:B",
+      "phone-day:B",
+      "phone-day:A",
+      "desktop-night:A",
+      "desktop-night:B",
+      "phone-night:B",
+      "phone-night:A"
+    ],
+    "visual": [
+      "coast",
+      "stationary",
+      "lod",
+      "close",
+      "reverse",
+      "night"
+    ]
+  },
+  "recommendation": {
+    "answer": "A",
+    "label": "A on a passing visual tie (recommended)",
+    "rationale": "A native preserves the complete journey, R9/R7 night reveal, ownership/coarse-tree restoration and rollback with zero Three.js/adapter network on default and A routes. B enhanced demonstrates real geometry/material/lighting gains at diagnostic close/LOD poses, but across the complete dashboard journey the comparison shows no demonstrated worthwhile end-to-end gain over A, while B adds a lazy Three.js engine, extra lifetime/resource burden, and software-only budgets cannot establish a device pass. Per §6, recommend A on the visual tie and keep B behind the default-off preview door with removal instructions; owner records the actual Stop D verdict."
+  },
+  "stopD": {
+    "claimed": false,
+    "ownerVerdict": "NOT RECORDED — decision.md intentionally absent/empty; Stop D remains open for owner",
+    "rationaleNote": "Recommendation only; this package does not record an owner verdict or call Stop D passed."
+  },
+  "summary": {
+    "checks": 120,
+    "pass": 107,
+    "fail": 0,
+    "unverified": 13,
+    "failures": 0,
+    "unverifiedItems": [
+      "Hardware GPU and physical-phone FPS/VRAM/thermal/network budgets are UNVERIFIED: all browser measurements are headed Chromium + SwiftShader software WebGL2 on a shared Linux box; no device pass is claimed.",
+      "Phone viewport 390x844 DPR2 is Chromium/Playwright device emulation (MapLibre phone tier); physical phone hardware remains UNVERIFIED.",
+      "Close/LOD diagnostic poses call map.setMaxZoom(22) beyond committed style maxZoom 17; labelled harness diagnostics only, never the default camera.",
+      "SwiftShader is slow: matched journey films encode at 6 fps at real 1x stage duration (no cap/time-lapse) from CDP screencast frames, aligned on max(A,B) stage duration, with static still fallback where a stage had no changed clip frame; no production compressed-HAR bandwidth claim (dev server module transfer measured).",
+      "Frozen P06 fixtures emit roof props shade/tank only; vent template is implemented/tested on CPU but not emitted by frozen fixtures.",
+      "budget/frame-times/desktop-day: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+      "budget/cold-transfer/desktop-day: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+      "budget/resident-memory/desktop-day: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+      "budget/frame-times/phone-day: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+      "budget/cold-transfer/phone-day: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+      "budget/resident-memory/phone-day: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+      "budget/frame-times/desktop-night: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+      "budget/cold-transfer/desktop-night: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+      "budget/resident-memory/desktop-night: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+      "budget/frame-times/phone-night: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+      "budget/cold-transfer/phone-night: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+      "budget/resident-memory/phone-night: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+      "budget/device-unverified: Hardware GPU and physical-phone FPS/VRAM/thermal/network budgets are explicitly UNVERIFIED; software renderer is diagnostic only."
+    ]
+  },
+  "checks": [
+    {
+      "id": "lifecycle/baseline-shared-ready",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "baseline-shared-ready"
+    },
+    {
+      "id": "lifecycle/baseline-ownership-4-keys",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "baseline-ownership-4-keys"
+    },
+    {
+      "id": "lifecycle/baseline-order-shared-before-flat",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "baseline-order-shared-before-flat"
+    },
+    {
+      "id": "lifecycle/baseline-reveal-r7",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "baseline-reveal-r7"
+    },
+    {
+      "id": "lifecycle/baseline-picking",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "baseline-picking"
+    },
+    {
+      "id": "lifecycle/remove-returns-and-disposes-once",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "remove-returns-and-disposes-once"
+    },
+    {
+      "id": "lifecycle/remove-disposal-counts",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "remove-disposal-counts"
+    },
+    {
+      "id": "lifecycle/remove-no-forbidden-or-force-context-loss",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "remove-no-forbidden-or-force-context-loss"
+    },
+    {
+      "id": "lifecycle/remove-restores-native-filter-ownership-coarse",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "remove-restores-native-filter-ownership-coarse"
+    },
+    {
+      "id": "lifecycle/remove-no-leaked-draws-or-frames",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "remove-no-leaked-draws-or-frames"
+    },
+    {
+      "id": "lifecycle/remove-no-double-remove",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "remove-no-double-remove"
+    },
+    {
+      "id": "lifecycle/reinsert-api-ok",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-api-ok"
+    },
+    {
+      "id": "lifecycle/reinsert-new-instance-disposes-old-once",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-new-instance-disposes-old-once"
+    },
+    {
+      "id": "lifecycle/reinsert-shared-ready-and-gl-proof",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-shared-ready-and-gl-proof"
+    },
+    {
+      "id": "lifecycle/reinsert-ownership-coarse-order-filter",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-ownership-coarse-order-filter"
+    },
+    {
+      "id": "lifecycle/reinsert-selection-reveal-r7-labels-picking-restored",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-selection-reveal-r7-labels-picking-restored"
+    },
+    {
+      "id": "lifecycle/reinsert-sentinel-passes",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-sentinel-passes"
+    },
+    {
+      "id": "lifecycle/reinsert-frame-restored-byte-identical",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "reinsert-frame-restored-byte-identical"
+    },
+    {
+      "id": "lifecycle/style-reload-recovered-shared",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-recovered-shared"
+    },
+    {
+      "id": "lifecycle/style-reload-stale-disposed-once",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-stale-disposed-once"
+    },
+    {
+      "id": "lifecycle/style-reload-ownership-coarse-order-filter",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-ownership-coarse-order-filter"
+    },
+    {
+      "id": "lifecycle/style-reload-selection-reveal-labels-picking-restored",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-selection-reveal-labels-picking-restored"
+    },
+    {
+      "id": "lifecycle/style-reload-sentinel-passes",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-sentinel-passes"
+    },
+    {
+      "id": "lifecycle/style-reload-gl-boundary-proof",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-gl-boundary-proof"
+    },
+    {
+      "id": "lifecycle/style-reload-frame-restored-byte-identical",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "style-reload-frame-restored-byte-identical"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-observed-loading",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-observed-loading"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-loss-disposed-once-no-forbidden",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-loss-disposed-once-no-forbidden"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-loss-releases-ownership-coarse",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-loss-releases-ownership-coarse"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-restored-ready-gl-sentinel",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-restored-ready-gl-sentinel"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-restored-ownership-r7-picking-labels-order",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-restored-ownership-r7-picking-labels-order"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-retired-old-instance-once",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-retired-old-instance-once"
+    },
+    {
+      "id": "lifecycle/decode-loss-fixture-new-instance-ready",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-fixture-new-instance-ready"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-observed-loading",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-observed-loading"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-loss-disposed-once-no-forbidden",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-loss-disposed-once-no-forbidden"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-loss-releases-ownership-coarse",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-loss-releases-ownership-coarse"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-restored-ready-gl-sentinel",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-restored-ready-gl-sentinel"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-restored-ownership-r7-picking-labels-order",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-restored-ownership-r7-picking-labels-order"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-retired-old-instance-once",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-retired-old-instance-once"
+    },
+    {
+      "id": "lifecycle/decode-loss-texture-new-instance-ready",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "decode-loss-texture-new-instance-ready"
+    },
+    {
+      "id": "lifecycle/ten-journey-loops-count",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "ten-journey-loops-count"
+    },
+    {
+      "id": "lifecycle/journey-loops-distributed-desktop-phone-day-night-reduced-normal",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "journey-loops-distributed-desktop-phone-day-night-reduced-normal"
+    },
+    {
+      "id": "lifecycle/journey-loops-zero-unexpected-errors",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "journey-loops-zero-unexpected-errors"
+    },
+    {
+      "id": "lifecycle/journey-loops-zero-leaks-invariants",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "journey-loops-zero-leaks-invariants"
+    },
+    {
+      "id": "lifecycle/journey-normal-motion-ambient-advances",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "journey-normal-motion-ambient-advances"
+    },
+    {
+      "id": "lifecycle/journey-reduced-motion-ambient-paused-zero-repaints",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "journey-reduced-motion-ambient-paused-zero-repaints"
+    },
+    {
+      "id": "lifecycle/lifecycle-zero-unexpected-page-errors",
+      "verdict": "pass",
+      "device": "desktop-day-reduced",
+      "shot": "lifecycle-zero-unexpected-page-errors"
+    },
+    {
+      "id": "journey/desktop-day/region/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day region"
+    },
+    {
+      "id": "journey/desktop-day/city/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day city"
+    },
+    {
+      "id": "journey/desktop-day/hood/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day hood"
+    },
+    {
+      "id": "journey/desktop-day/home-open/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day home-open"
+    },
+    {
+      "id": "journey/desktop-day/dashboard-closed/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day dashboard-closed"
+    },
+    {
+      "id": "journey/desktop-day/baktun-open/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day baktun-open"
+    },
+    {
+      "id": "journey/desktop-day/reverse-muwan/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day reverse-muwan"
+    },
+    {
+      "id": "journey/desktop-day/coast-out/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day coast-out"
+    },
+    {
+      "id": "dashboard-open/desktop-day",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day home dashboard open settled"
+    },
+    {
+      "id": "journey/phone-day/region/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day region"
+    },
+    {
+      "id": "journey/phone-day/city/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day city"
+    },
+    {
+      "id": "journey/phone-day/hood/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day hood"
+    },
+    {
+      "id": "journey/phone-day/home-open/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day home-open"
+    },
+    {
+      "id": "journey/phone-day/dashboard-closed/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day dashboard-closed"
+    },
+    {
+      "id": "journey/phone-day/baktun-open/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day baktun-open"
+    },
+    {
+      "id": "journey/phone-day/reverse-muwan/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day reverse-muwan"
+    },
+    {
+      "id": "journey/phone-day/coast-out/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day coast-out"
+    },
+    {
+      "id": "dashboard-open/phone-day",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-day home dashboard open settled"
+    },
+    {
+      "id": "journey/desktop-night/region/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night region"
+    },
+    {
+      "id": "journey/desktop-night/city/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night city"
+    },
+    {
+      "id": "journey/desktop-night/hood/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night hood"
+    },
+    {
+      "id": "journey/desktop-night/home-open/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night home-open"
+    },
+    {
+      "id": "journey/desktop-night/dashboard-closed/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night dashboard-closed"
+    },
+    {
+      "id": "journey/desktop-night/baktun-open/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night baktun-open"
+    },
+    {
+      "id": "journey/desktop-night/reverse-muwan/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night reverse-muwan"
+    },
+    {
+      "id": "journey/desktop-night/coast-out/side-by-side",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night coast-out"
+    },
+    {
+      "id": "dashboard-open/desktop-night",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night home dashboard open settled"
+    },
+    {
+      "id": "journey/phone-night/region/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night region"
+    },
+    {
+      "id": "journey/phone-night/city/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night city"
+    },
+    {
+      "id": "journey/phone-night/hood/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night hood"
+    },
+    {
+      "id": "journey/phone-night/home-open/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night home-open"
+    },
+    {
+      "id": "journey/phone-night/dashboard-closed/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night dashboard-closed"
+    },
+    {
+      "id": "journey/phone-night/baktun-open/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night baktun-open"
+    },
+    {
+      "id": "journey/phone-night/reverse-muwan/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night reverse-muwan"
+    },
+    {
+      "id": "journey/phone-night/coast-out/side-by-side",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night coast-out"
+    },
+    {
+      "id": "dashboard-open/phone-night",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "phone-night home dashboard open settled"
+    },
+    {
+      "id": "journey-film/desktop-day",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "complete dashboard journey 1x film: region -> city -> hood -> home open -> dashboard close -> Baktun -> reverse Muwan -> coast"
+    },
+    {
+      "id": "journey-film/phone-day",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "complete dashboard journey 1x film: region -> city -> hood -> home open -> dashboard close -> Baktun -> reverse Muwan -> coast"
+    },
+    {
+      "id": "journey-film/desktop-night",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "complete dashboard journey 1x film: region -> city -> hood -> home open -> dashboard close -> Baktun -> reverse Muwan -> coast"
+    },
+    {
+      "id": "journey-film/phone-night",
+      "verdict": "pass",
+      "device": "phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "complete dashboard journey 1x film: region -> city -> hood -> home open -> dashboard close -> Baktun -> reverse Muwan -> coast"
+    },
+    {
+      "id": "coast-horizon/A",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "coast and horizon through 40-degree turn (bearings 155/175/195) + moving vs frozen fixed 175 pose"
+    },
+    {
+      "id": "coast-horizon/B",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "coast and horizon through 40-degree turn (bearings 155/175/195) + moving vs frozen fixed 175 pose"
+    },
+    {
+      "id": "diagnostic-replay-stationary/A",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "unobstructed clean-map diagnostic replay at home, camera unchanged"
+    },
+    {
+      "id": "diagnostic-replay-stationary/B",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "unobstructed clean-map diagnostic replay at home, camera unchanged"
+    },
+    {
+      "id": "city-to-block-lod/A",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "three marked seam buildings (#349,#350,#356) + three archive crowns across 7 zoom LOD steps forward and reverse, plus rapid reverse"
+    },
+    {
+      "id": "city-to-block-lod/B",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "three marked seam buildings (#349,#350,#356) + three archive crowns across 7 zoom LOD steps forward and reverse, plus rapid reverse"
+    },
+    {
+      "id": "close-side/buildingA_bearing1",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "buildingA_bearing1 (building #350, bearing 290) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/buildingA_bearing2",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "buildingA_bearing2 (building #350, bearing 332) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/buildingB_bearing1",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "buildingB_bearing1 (building #9, bearing 200) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/buildingB_bearing2",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "buildingB_bearing2 (building #9, bearing 245) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/gable_bearing1",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "gable_bearing1 (building #synthetic:gable-20deg, bearing 290) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/gable_bearing2",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "gable_bearing2 (building #synthetic:gable-20deg, bearing 332) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/crown_bearing1",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "crown_bearing1 (crown family close-up, bearing 200) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/crown_bearing2",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "crown_bearing2 (crown family close-up, bearing 255) clay / albedo-only / lit + geometry on/off"
+    },
+    {
+      "id": "close-side/two-buildings-two-bearings-two-crown-families",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "relief/occlusion proof at two bearings for two distinct buildings and two crown families"
+    },
+    {
+      "id": "reverse-interruption/determinism",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "select Baktun -> reverse Muwan + camera jump away/back, and remove/reinsert rebuild at matched frozen pose"
+    },
+    {
+      "id": "night-reduced-motion/R9-R7",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 + phone-390x844-dpr2 (emulated) (Chromium 145 SwiftShader)",
+      "shot": "desktop + phone night 21:00 reduced-motion settled home: zero ambient repaints, R7 reveal, R9 day-surface hiding vs native A"
+    },
+    {
+      "id": "budget/frame-times/desktop-day",
+      "verdict": "UNVERIFIED",
+      "device": "desktop 1440x900 DPR1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day settled frame pacing (rAF intervals + adapter renderTiming)"
+    },
+    {
+      "id": "budget/cold-transfer/desktop-day",
+      "verdict": "UNVERIFIED",
+      "device": "desktop 1440x900 DPR1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day fresh-context resource transfer bytes (dev server) and lazy engine/kit/fixture split"
+    },
+    {
+      "id": "budget/resident-memory/desktop-day",
+      "verdict": "UNVERIFIED",
+      "device": "desktop 1440x900 DPR1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-day resident memory ledger: B decoded textures + geometry + foliage vs A architecture memory"
+    },
+    {
+      "id": "budget/frame-times/phone-day",
+      "verdict": "UNVERIFIED",
+      "device": "phone emulation 390x844 DPR2 (Chromium 145 SwiftShader)",
+      "shot": "phone-day settled frame pacing (rAF intervals + adapter renderTiming)"
+    },
+    {
+      "id": "budget/cold-transfer/phone-day",
+      "verdict": "UNVERIFIED",
+      "device": "phone emulation 390x844 DPR2 (Chromium 145 SwiftShader)",
+      "shot": "phone-day fresh-context resource transfer bytes (dev server) and lazy engine/kit/fixture split"
+    },
+    {
+      "id": "budget/resident-memory/phone-day",
+      "verdict": "UNVERIFIED",
+      "device": "phone emulation 390x844 DPR2 (Chromium 145 SwiftShader)",
+      "shot": "phone-day resident memory ledger: B decoded textures + geometry + foliage vs A architecture memory"
+    },
+    {
+      "id": "budget/frame-times/desktop-night",
+      "verdict": "UNVERIFIED",
+      "device": "desktop 1440x900 DPR1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night settled frame pacing (rAF intervals + adapter renderTiming)"
+    },
+    {
+      "id": "budget/cold-transfer/desktop-night",
+      "verdict": "UNVERIFIED",
+      "device": "desktop 1440x900 DPR1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night fresh-context resource transfer bytes (dev server) and lazy engine/kit/fixture split"
+    },
+    {
+      "id": "budget/resident-memory/desktop-night",
+      "verdict": "UNVERIFIED",
+      "device": "desktop 1440x900 DPR1 (Chromium 145 SwiftShader)",
+      "shot": "desktop-night resident memory ledger: B decoded textures + geometry + foliage vs A architecture memory"
+    },
+    {
+      "id": "budget/frame-times/phone-night",
+      "verdict": "UNVERIFIED",
+      "device": "phone emulation 390x844 DPR2 (Chromium 145 SwiftShader)",
+      "shot": "phone-night settled frame pacing (rAF intervals + adapter renderTiming)"
+    },
+    {
+      "id": "budget/cold-transfer/phone-night",
+      "verdict": "UNVERIFIED",
+      "device": "phone emulation 390x844 DPR2 (Chromium 145 SwiftShader)",
+      "shot": "phone-night fresh-context resource transfer bytes (dev server) and lazy engine/kit/fixture split"
+    },
+    {
+      "id": "budget/resident-memory/phone-night",
+      "verdict": "UNVERIFIED",
+      "device": "phone emulation 390x844 DPR2 (Chromium 145 SwiftShader)",
+      "shot": "phone-night resident memory ledger: B decoded textures + geometry + foliage vs A architecture memory"
+    },
+    {
+      "id": "budget/recovery",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "context-loss-during-decode restore + style reload + remove/reinsert recovery"
+    },
+    {
+      "id": "budget/device-unverified",
+      "verdict": "UNVERIFIED",
+      "device": "hardware GPU + physical phone",
+      "shot": "§15 device budgets: hardware GPU, physical phone FPS/VRAM/thermal/network"
+    },
+    {
+      "id": "rollback/default-ssr-4-of-4-vs-1851c34",
+      "verdict": "pass",
+      "device": "dev SSR (working tree vs committed 1851c34 control checkout)",
+      "shot": "default SSR documents identical vs 1851c34"
+    },
+    {
+      "id": "rollback/default-route-zero-three-adapter",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "default /explore route with no world flag"
+    },
+    {
+      "id": "rollback/native-a-zero-three-adapter",
+      "verdict": "pass",
+      "device": "desktop-1440x900-dpr1 (Chromium 145 SwiftShader)",
+      "shot": "native A ?world=both&enhance=none route"
+    }
+  ],
+  "failures": [],
+  "unverified": [
+    "Hardware GPU and physical-phone FPS/VRAM/thermal/network budgets are UNVERIFIED: all browser measurements are headed Chromium + SwiftShader software WebGL2 on a shared Linux box; no device pass is claimed.",
+    "Phone viewport 390x844 DPR2 is Chromium/Playwright device emulation (MapLibre phone tier); physical phone hardware remains UNVERIFIED.",
+    "Close/LOD diagnostic poses call map.setMaxZoom(22) beyond committed style maxZoom 17; labelled harness diagnostics only, never the default camera.",
+    "SwiftShader is slow: matched journey films encode at 6 fps at real 1x stage duration (no cap/time-lapse) from CDP screencast frames, aligned on max(A,B) stage duration, with static still fallback where a stage had no changed clip frame; no production compressed-HAR bandwidth claim (dev server module transfer measured).",
+    "Frozen P06 fixtures emit roof props shade/tank only; vent template is implemented/tested on CPU but not emitted by frozen fixtures.",
+    "budget/frame-times/desktop-day: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+    "budget/cold-transfer/desktop-day: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+    "budget/resident-memory/desktop-day: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+    "budget/frame-times/phone-day: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+    "budget/cold-transfer/phone-day: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+    "budget/resident-memory/phone-day: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+    "budget/frame-times/desktop-night: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+    "budget/cold-transfer/desktop-night: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+    "budget/resident-memory/desktop-night: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+    "budget/frame-times/phone-night: SwiftShader software WebGL2 on a shared box; not a hardware GPU or physical-phone frame-time pass. Adapter renderTiming is CPU submission time, not GPU frame time.",
+    "budget/cold-transfer/phone-night: Measured from local Vite dev server resource timing (unminified modules, no production compression/CDN HTTP cache); not a production or device network budget.",
+    "budget/resident-memory/phone-night: Resident bytes are CPU/adapter ledgers (texture decoded estimate, buffer bytes), not GPU driver VRAM; no hardware GPU memory probe.",
+    "budget/device-unverified: Hardware GPU and physical-phone FPS/VRAM/thermal/network budgets are explicitly UNVERIFIED; software renderer is diagnostic only."
+  ],
+  "films": [
+    {
+      "cell": "desktop-day",
+      "path": "/home/admin/atlas-p07d-films/journey/desktop-day-ab-1x.mp4",
+      "relFilm": "journey/desktop-day-ab-1x.mp4",
+      "bytes": 26230772,
+      "sha256": "8be67baa63a39911af33fb6c1603557aaa45754f2b8b73601c9fff66d10cd711",
+      "durationSec": 111.334,
+      "fps": 6,
+      "stagedFrames": 668,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 105,
+          "durationB": 102,
+          "clipFramesA": 2,
+          "clipFramesB": 2,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 35570,
+          "durationA": 35570,
+          "durationB": 29589,
+          "clipFramesA": 213,
+          "clipFramesB": 202,
+          "stillFallback": false,
+          "framesWritten": 213
+        },
+        {
+          "stage": "hood",
+          "durationMs": 14348,
+          "durationA": 14348,
+          "durationB": 8017,
+          "clipFramesA": 33,
+          "clipFramesB": 27,
+          "stillFallback": false,
+          "framesWritten": 86
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 16790,
+          "durationA": 16790,
+          "durationB": 9291,
+          "clipFramesA": 30,
+          "clipFramesB": 38,
+          "stillFallback": false,
+          "framesWritten": 101
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 7864,
+          "durationA": 7864,
+          "durationB": 4421,
+          "clipFramesA": 13,
+          "clipFramesB": 11,
+          "stillFallback": false,
+          "framesWritten": 47
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 19658,
+          "durationA": 19658,
+          "durationB": 10854,
+          "clipFramesA": 38,
+          "clipFramesB": 40,
+          "stillFallback": false,
+          "framesWritten": 118
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 14243,
+          "durationA": 14243,
+          "durationB": 5971,
+          "clipFramesA": 23,
+          "clipFramesB": 22,
+          "stillFallback": false,
+          "framesWritten": 85
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 2735,
+          "durationA": 2735,
+          "durationB": 1492,
+          "clipFramesA": 9,
+          "clipFramesB": 11,
+          "stillFallback": false,
+          "framesWritten": 16
+        }
+      ],
+      "labelled": false
+    },
+    {
+      "cell": "phone-day",
+      "path": "/home/admin/atlas-p07d-films/journey/phone-day-ab-1x.mp4",
+      "relFilm": "journey/phone-day-ab-1x.mp4",
+      "bytes": 6137957,
+      "sha256": "d97bf77122f96b1af5b9262125e82a5d67348a8899a52bba80c6ccd66b2febf7",
+      "durationSec": 69.667,
+      "fps": 6,
+      "stagedFrames": 418,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 181,
+          "durationB": 190,
+          "clipFramesA": 3,
+          "clipFramesB": 3,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 28360,
+          "durationA": 28360,
+          "durationB": 26796,
+          "clipFramesA": 206,
+          "clipFramesB": 188,
+          "stillFallback": false,
+          "framesWritten": 170
+        },
+        {
+          "stage": "hood",
+          "durationMs": 4689,
+          "durationA": 4689,
+          "durationB": 4471,
+          "clipFramesA": 24,
+          "clipFramesB": 25,
+          "stillFallback": false,
+          "framesWritten": 28
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 11383,
+          "durationA": 11383,
+          "durationB": 6563,
+          "clipFramesA": 18,
+          "clipFramesB": 21,
+          "stillFallback": false,
+          "framesWritten": 68
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 3764,
+          "durationA": 3764,
+          "durationB": 1686,
+          "clipFramesA": 5,
+          "clipFramesB": 4,
+          "stillFallback": false,
+          "framesWritten": 23
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 10954,
+          "durationA": 10954,
+          "durationB": 6263,
+          "clipFramesA": 17,
+          "clipFramesB": 18,
+          "stillFallback": false,
+          "framesWritten": 66
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 8282,
+          "durationA": 8282,
+          "durationB": 3092,
+          "clipFramesA": 14,
+          "clipFramesB": 13,
+          "stillFallback": false,
+          "framesWritten": 50
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 1812,
+          "durationA": 1648,
+          "durationB": 1812,
+          "clipFramesA": 4,
+          "clipFramesB": 6,
+          "stillFallback": false,
+          "framesWritten": 11
+        }
+      ],
+      "labelled": false
+    },
+    {
+      "cell": "desktop-night",
+      "path": "/home/admin/atlas-p07d-films/journey/desktop-night-ab-1x.mp4",
+      "relFilm": "journey/desktop-night-ab-1x.mp4",
+      "bytes": 16595354,
+      "sha256": "a3a2ee5d284e200c75751a111f22ae7e93ab19a63fead002cb0c7181370fae74",
+      "durationSec": 99.667,
+      "fps": 6,
+      "stagedFrames": 598,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 104,
+          "durationB": 96,
+          "clipFramesA": 2,
+          "clipFramesB": 2,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 33897,
+          "durationA": 33897,
+          "durationB": 30293,
+          "clipFramesA": 207,
+          "clipFramesB": 191,
+          "stillFallback": false,
+          "framesWritten": 203
+        },
+        {
+          "stage": "hood",
+          "durationMs": 11306,
+          "durationA": 11306,
+          "durationB": 8820,
+          "clipFramesA": 29,
+          "clipFramesB": 24,
+          "stillFallback": false,
+          "framesWritten": 68
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 16070,
+          "durationA": 16070,
+          "durationB": 11805,
+          "clipFramesA": 29,
+          "clipFramesB": 37,
+          "stillFallback": false,
+          "framesWritten": 96
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 8490,
+          "durationA": 8490,
+          "durationB": 4646,
+          "clipFramesA": 14,
+          "clipFramesB": 13,
+          "stillFallback": false,
+          "framesWritten": 51
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 14549,
+          "durationA": 14549,
+          "durationB": 10653,
+          "clipFramesA": 39,
+          "clipFramesB": 41,
+          "stillFallback": false,
+          "framesWritten": 87
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 12546,
+          "durationA": 12546,
+          "durationB": 6613,
+          "clipFramesA": 21,
+          "clipFramesB": 23,
+          "stillFallback": false,
+          "framesWritten": 75
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 2628,
+          "durationA": 2628,
+          "durationB": 1490,
+          "clipFramesA": 12,
+          "clipFramesB": 11,
+          "stillFallback": false,
+          "framesWritten": 16
+        }
+      ],
+      "labelled": false
+    },
+    {
+      "cell": "phone-night",
+      "path": "/home/admin/atlas-p07d-films/journey/phone-night-ab-1x.mp4",
+      "relFilm": "journey/phone-night-ab-1x.mp4",
+      "bytes": 4740759,
+      "sha256": "2c5039e2aedbcb0b225c55d09c17dc608053546d17f1f5abf248cdbd09ee7d9c",
+      "durationSec": 70,
+      "fps": 6,
+      "stagedFrames": 420,
+      "stageInfo": [
+        {
+          "stage": "region",
+          "durationMs": 250,
+          "durationA": 166,
+          "durationB": 184,
+          "clipFramesA": 3,
+          "clipFramesB": 3,
+          "stillFallback": false,
+          "framesWritten": 2
+        },
+        {
+          "stage": "city",
+          "durationMs": 28907,
+          "durationA": 28907,
+          "durationB": 27272,
+          "clipFramesA": 212,
+          "clipFramesB": 207,
+          "stillFallback": false,
+          "framesWritten": 173
+        },
+        {
+          "stage": "hood",
+          "durationMs": 5251,
+          "durationA": 5251,
+          "durationB": 4217,
+          "clipFramesA": 23,
+          "clipFramesB": 25,
+          "stillFallback": false,
+          "framesWritten": 32
+        },
+        {
+          "stage": "home-open",
+          "durationMs": 12012,
+          "durationA": 12012,
+          "durationB": 7025,
+          "clipFramesA": 19,
+          "clipFramesB": 23,
+          "stillFallback": false,
+          "framesWritten": 72
+        },
+        {
+          "stage": "dashboard-closed",
+          "durationMs": 3755,
+          "durationA": 3755,
+          "durationB": 1430,
+          "clipFramesA": 5,
+          "clipFramesB": 5,
+          "stillFallback": false,
+          "framesWritten": 23
+        },
+        {
+          "stage": "baktun-open",
+          "durationMs": 10422,
+          "durationA": 10422,
+          "durationB": 7054,
+          "clipFramesA": 14,
+          "clipFramesB": 18,
+          "stillFallback": false,
+          "framesWritten": 63
+        },
+        {
+          "stage": "reverse-muwan",
+          "durationMs": 7376,
+          "durationA": 7376,
+          "durationB": 3496,
+          "clipFramesA": 14,
+          "clipFramesB": 14,
+          "stillFallback": false,
+          "framesWritten": 44
+        },
+        {
+          "stage": "coast-out",
+          "durationMs": 1846,
+          "durationA": 1781,
+          "durationB": 1846,
+          "clipFramesA": 5,
+          "clipFramesB": 5,
+          "stillFallback": false,
+          "framesWritten": 11
+        }
+      ],
+      "labelled": false
+    }
+  ],
+  "filmErrors": [],
+  "artifactHashes": {
+    "README.md": {
+      "bytes": 6990,
+      "sha256": "0433c126d1e5c52464c231aa0f01f988e33b1afc71b2e4acd96f1989752fd948"
+    },
+    "capture.json": {
+      "bytes": 5976458,
+      "sha256": "73fcfb78ff63edfa51f31d2bb6fc7ac6b767d8dacd7283cb11f7f5d86fe4a92e"
+    },
+    "checks/budgets.json": {
+      "bytes": 45410,
+      "sha256": "f0db90fa0912e688118af2fb1cedf8282497e32f71524095cf15c77ebd9cc884"
+    },
+    "checks/close-metrics.json": {
+      "bytes": 10115,
+      "sha256": "02f9daafc9ed7310359eabef1fa5ab98bfe29fb74aa12b111dcfb69998e2ecee"
+    },
+    "checks/lifecycle.json": {
+      "bytes": 5015,
+      "sha256": "532e55a2f03d6b4696cbc018069f7393e44b4b90a14ca1e76853c40baa044d61"
+    },
+    "checks/visual-metrics.json": {
+      "bytes": 41664,
+      "sha256": "a9c3d96c130083f321a82aa6500af2a7c73f1a4b163c317726fdd4171c3aa916"
+    },
+    "comparison.json": {
+      "bytes": 197147,
+      "sha256": "60a020e79c1d1a59ef08ac2ed722d3f507f0baeb24ef5c6abf81c2298db9906e"
+    },
+    "frames/close/buildingA_bearing1-albedo.jpg": {
+      "bytes": 145183,
+      "sha256": "83c7adc83f724c304caeed2ec5af357fed3310b6c8a1122c4dfcaf27f49c8dc5"
+    },
+    "frames/close/buildingA_bearing1-clay-geo-off.jpg": {
+      "bytes": 93512,
+      "sha256": "c16906dbf4a97927f75fe84a2720df89bb7376d448f408e0901a79e86bbb82ca"
+    },
+    "frames/close/buildingA_bearing1-clay-geo-on.jpg": {
+      "bytes": 93642,
+      "sha256": "1ddadda608e27f0a18e383ab90d3dfd97f6bbfc6a6758a94fea534e4a2a839c7"
+    },
+    "frames/close/buildingA_bearing1-clay.jpg": {
+      "bytes": 93642,
+      "sha256": "1ddadda608e27f0a18e383ab90d3dfd97f6bbfc6a6758a94fea534e4a2a839c7"
+    },
+    "frames/close/buildingA_bearing1-lit.jpg": {
+      "bytes": 128931,
+      "sha256": "877ec3627e7c7e6e7b4dd2e85e35b5843439af749708ddb1b9dbeb4e6d3d816d"
+    },
+    "frames/close/buildingA_bearing2-albedo.jpg": {
+      "bytes": 136543,
+      "sha256": "bc887556ef63c643ac3e459699236821dec0737c79f26558b99a37f9a9e488f3"
+    },
+    "frames/close/buildingA_bearing2-clay-geo-off.jpg": {
+      "bytes": 101532,
+      "sha256": "d204bbcfc5cf24cf9025b480d4aeeb39ecd3794e455901109770ff1c82b096c9"
+    },
+    "frames/close/buildingA_bearing2-clay-geo-on.jpg": {
+      "bytes": 101728,
+      "sha256": "cb54dd6bfd1844b9b5ca3119d823983d53017092bcbfce21f211837b66c13f91"
+    },
+    "frames/close/buildingA_bearing2-clay.jpg": {
+      "bytes": 101728,
+      "sha256": "cb54dd6bfd1844b9b5ca3119d823983d53017092bcbfce21f211837b66c13f91"
+    },
+    "frames/close/buildingA_bearing2-lit.jpg": {
+      "bytes": 122885,
+      "sha256": "8a0604a1b99f04e95f4b8ddba641fb3332912ffb094fc518fb934ba6d7647c4b"
+    },
+    "frames/close/buildingB_bearing1-albedo.jpg": {
+      "bytes": 252219,
+      "sha256": "f022eae37236faa7369f356d288d84d1fb3a31778b977f36d05db13ce9eacc6d"
+    },
+    "frames/close/buildingB_bearing1-clay-geo-off.jpg": {
+      "bytes": 100745,
+      "sha256": "0bcc6aac7e5afc522d676b3790a9e3d0cc9a08f4e9fa150d2e68a938bdb09ce0"
+    },
+    "frames/close/buildingB_bearing1-clay-geo-on.jpg": {
+      "bytes": 100599,
+      "sha256": "8b7c8f485c993d805d3399f1c140f6b3503d13f385af6ceaf5881999567734fb"
+    },
+    "frames/close/buildingB_bearing1-clay.jpg": {
+      "bytes": 100599,
+      "sha256": "8b7c8f485c993d805d3399f1c140f6b3503d13f385af6ceaf5881999567734fb"
+    },
+    "frames/close/buildingB_bearing1-lit.jpg": {
+      "bytes": 219840,
+      "sha256": "99f9323b668ebe83e77e3166b5134876d96b7473ee77bfb0e2ee60928af6f1d9"
+    },
+    "frames/close/buildingB_bearing2-albedo.jpg": {
+      "bytes": 197015,
+      "sha256": "60d8d63141d2522f5aa0d0fb336be468095f37d5d56285475485bf4f6c2dbdce"
+    },
+    "frames/close/buildingB_bearing2-clay-geo-off.jpg": {
+      "bytes": 87736,
+      "sha256": "16d221e8e830dbfbd49b98b0fd021d94245a96b2a54d6f35bfc3d2ac217b35e5"
+    },
+    "frames/close/buildingB_bearing2-clay-geo-on.jpg": {
+      "bytes": 87661,
+      "sha256": "cd56a9a09fe5308f67a4aa1fb189a57d736b8426ff5af4c4469809c366669c9f"
+    },
+    "frames/close/buildingB_bearing2-clay.jpg": {
+      "bytes": 87661,
+      "sha256": "cd56a9a09fe5308f67a4aa1fb189a57d736b8426ff5af4c4469809c366669c9f"
+    },
+    "frames/close/buildingB_bearing2-lit.jpg": {
+      "bytes": 178900,
+      "sha256": "cc8356f9e129eae9cbaaa77205cb9713916a5f66c9ef3e29e13445e8cf58f64e"
+    },
+    "frames/close/crops/buildingA_bearing1-albedo.jpg": {
+      "bytes": 65507,
+      "sha256": "d7c450b8fc9dec5a4601387ffa0635d5eff1d64ef79566dc7cd824499c1e8ee4"
+    },
+    "frames/close/crops/buildingA_bearing1-clay.jpg": {
+      "bytes": 30383,
+      "sha256": "17771a578122ce1e32387ab935abf314214237eb8a3e0a11c653a9060b55f1a4"
+    },
+    "frames/close/crops/buildingA_bearing1-lit.jpg": {
+      "bytes": 58019,
+      "sha256": "df155f5e99d3f88b0fe32b892c06a3ed6a6c964b17c14f6eed61376768485300"
+    },
+    "frames/close/crops/buildingA_bearing2-albedo.jpg": {
+      "bytes": 44802,
+      "sha256": "dce5e10e5d0637833e0b5616345755aeca868d192462bf7a680953c1d7961bc8"
+    },
+    "frames/close/crops/buildingA_bearing2-clay.jpg": {
+      "bytes": 29545,
+      "sha256": "c17fccb7359630399a93345a5a7a551f9c05e5c9443c0e11a697bf4463ce5105"
+    },
+    "frames/close/crops/buildingA_bearing2-lit.jpg": {
+      "bytes": 41646,
+      "sha256": "e9506dc236273b2b814a5701fe00e8d9d100c390ea6155357f95faa355ef4ed4"
+    },
+    "frames/close/crops/buildingB_bearing1-albedo.jpg": {
+      "bytes": 251772,
+      "sha256": "c710e3cb53d8d8bef9c4ca7489eddc3c977506ed10270a71bf9c460329d5f476"
+    },
+    "frames/close/crops/buildingB_bearing1-clay.jpg": {
+      "bytes": 100424,
+      "sha256": "b7c9acc7a6097ad609d03f9a813122196adf9491175ef6cb0435a8326a4e7b74"
+    },
+    "frames/close/crops/buildingB_bearing1-lit.jpg": {
+      "bytes": 219486,
+      "sha256": "38e1cf1000e1b292e069c483f08ff1d97e936a899d40e42ac76124ead9f043c9"
+    },
+    "frames/close/crops/buildingB_bearing2-albedo.jpg": {
+      "bytes": 196732,
+      "sha256": "de448a64abbbfaad61e4f629cb6ac3cce47b05f28b3e855540a318ccce9cba8d"
+    },
+    "frames/close/crops/buildingB_bearing2-clay.jpg": {
+      "bytes": 87572,
+      "sha256": "131ec51da255894d83a61e059a44effa623f7707a91fbc04eb7f9beaca2d4dc7"
+    },
+    "frames/close/crops/buildingB_bearing2-lit.jpg": {
+      "bytes": 178658,
+      "sha256": "7f11feacce21035942d13fe986c543dbb37dd4b487acec62df3bd21ed4fda0c5"
+    },
+    "frames/close/crops/crown_bearing1-albedo.jpg": {
+      "bytes": 46107,
+      "sha256": "eb051579f43fb5d35928cd1b2b6ffe931080fdaa61379ed6fe878f1db6bd2a92"
+    },
+    "frames/close/crops/crown_bearing1-clay.jpg": {
+      "bytes": 42614,
+      "sha256": "bffc84d69b47a0f7971b0286b6536c9c9a718de2e1866c58d3d38215d112d522"
+    },
+    "frames/close/crops/crown_bearing1-lit.jpg": {
+      "bytes": 42671,
+      "sha256": "37742373354d0b54b6754ef0a945a77f1fa3deb1bcf561ccb120e57dd7ffd9ad"
+    },
+    "frames/close/crops/crown_bearing2-albedo.jpg": {
+      "bytes": 46256,
+      "sha256": "ee8e3913f05584e1c920d5e5937ff83942fc60fa5aea1359934965c6f2db9150"
+    },
+    "frames/close/crops/crown_bearing2-clay.jpg": {
+      "bytes": 40732,
+      "sha256": "f40bccfde92c52faaaeaa69dba301a9fc5134b284be3ba3e9dc7a733e80b1e86"
+    },
+    "frames/close/crops/crown_bearing2-lit.jpg": {
+      "bytes": 42400,
+      "sha256": "07324310ca1d6f59652136c252ecb11643dbb5b6d992c00ca0fad6edd5384b4c"
+    },
+    "frames/close/crops/gable_bearing1-albedo.jpg": {
+      "bytes": 31757,
+      "sha256": "0f71ac66b90a9b54eee4d768fb3bc6d7bacafb909855f6a47b74c0adc379c570"
+    },
+    "frames/close/crops/gable_bearing1-clay.jpg": {
+      "bytes": 21164,
+      "sha256": "d6a477e0982dffb4094f642ede292ca5a2545b621cff58be30f4975b462bfab0"
+    },
+    "frames/close/crops/gable_bearing1-lit.jpg": {
+      "bytes": 27965,
+      "sha256": "db54191889d6215f96cca53332eef837165bd4be843b1b6154af7d24b20584d8"
+    },
+    "frames/close/crops/gable_bearing2-albedo.jpg": {
+      "bytes": 35783,
+      "sha256": "d6d1a1f6fdf518e1ec191777efdeb549ba47ede5667e8033e0b9eb0f6293a6ec"
+    },
+    "frames/close/crops/gable_bearing2-clay.jpg": {
+      "bytes": 21999,
+      "sha256": "56fdf47cbf179cd5eb468d217377a5fbededb46b57a730336a47ebe944c6a267"
+    },
+    "frames/close/crops/gable_bearing2-lit.jpg": {
+      "bytes": 31677,
+      "sha256": "a8d75a6b3f009bda217f150c1a69b7bdf577f884e8c5780400ca7fb0c9a98644"
+    },
+    "frames/close/crown_bearing1-albedo.jpg": {
+      "bytes": 185218,
+      "sha256": "916f6dbcfe3da666a8a6313ac9a6d2bb9381f8fa029026a813850fd7ceeda584"
+    },
+    "frames/close/crown_bearing1-clay-geo-off.jpg": {
+      "bytes": 147297,
+      "sha256": "682babd821301e128e3985b1d9bd9b7620b4487b7e9563f8f4b61a054998d8e3"
+    },
+    "frames/close/crown_bearing1-clay-geo-on.jpg": {
+      "bytes": 147950,
+      "sha256": "08f6a11056c0a9ec0d555e90a740340c3ee76b7e7de15a4262381446e8ccc9e8"
+    },
+    "frames/close/crown_bearing1-clay.jpg": {
+      "bytes": 147950,
+      "sha256": "08f6a11056c0a9ec0d555e90a740340c3ee76b7e7de15a4262381446e8ccc9e8"
+    },
+    "frames/close/crown_bearing1-lit.jpg": {
+      "bytes": 165330,
+      "sha256": "a34a3595bcda38d299c0be4c17badd46d8340543fc61833c26fa3c0dc71b4f42"
+    },
+    "frames/close/crown_bearing2-albedo.jpg": {
+      "bytes": 140943,
+      "sha256": "8ebb38319232c504a2ac52b91a47c195bda5babcb1c0db886d90dbb1bd8f9712"
+    },
+    "frames/close/crown_bearing2-clay-geo-off.jpg": {
+      "bytes": 118683,
+      "sha256": "5e59010977f237be92fc6a1e9cccb12d530d6c0a5d691547b6c8462dec1ac645"
+    },
+    "frames/close/crown_bearing2-clay-geo-on.jpg": {
+      "bytes": 118978,
+      "sha256": "f43ea83e336e1d63f58567c285a60a23993f538383c156ab373b5c8ff9ba9484"
+    },
+    "frames/close/crown_bearing2-clay.jpg": {
+      "bytes": 118978,
+      "sha256": "f43ea83e336e1d63f58567c285a60a23993f538383c156ab373b5c8ff9ba9484"
+    },
+    "frames/close/crown_bearing2-lit.jpg": {
+      "bytes": 131538,
+      "sha256": "5568cb2ba3bc9d2fafb5c6a63c90711eee157be9104bdc649c143c243ced978f"
+    },
+    "frames/close/gable_bearing1-albedo.jpg": {
+      "bytes": 198613,
+      "sha256": "21e6174771e29a76707954540803fbe29ca26dab2b57af101b145142d67e619a"
+    },
+    "frames/close/gable_bearing1-clay-geo-off.jpg": {
+      "bytes": 141968,
+      "sha256": "ed24b3ff3bdbfc8874b73cd3072151d70cf580a09b3ee98e6f4dbce645c77b17"
+    },
+    "frames/close/gable_bearing1-clay-geo-on.jpg": {
+      "bytes": 143736,
+      "sha256": "ebcc83d446a63e2437c2c8a5ae06341e3c04f752007200cac287a75576201cbd"
+    },
+    "frames/close/gable_bearing1-clay.jpg": {
+      "bytes": 143736,
+      "sha256": "ebcc83d446a63e2437c2c8a5ae06341e3c04f752007200cac287a75576201cbd"
+    },
+    "frames/close/gable_bearing1-lit.jpg": {
+      "bytes": 172313,
+      "sha256": "8883d486f6340990e648725c6c8d2aaec132cd8d0d34e250b5dba7e61ef8c73a"
+    },
+    "frames/close/gable_bearing2-albedo.jpg": {
+      "bytes": 167617,
+      "sha256": "cd1a8894e3e8671e646b81cb7d1e6ebce2f4889cea3cf18fdb907ebd0dcee709"
+    },
+    "frames/close/gable_bearing2-clay-geo-off.jpg": {
+      "bytes": 124513,
+      "sha256": "aabd1dde542d3944f2504e606accbaaf7dcf9aed07ca947a058d553724cf926c"
+    },
+    "frames/close/gable_bearing2-clay-geo-on.jpg": {
+      "bytes": 125747,
+      "sha256": "06ff5edc22c000be14521723596d64ca161c38845ac5aa78d43147d36cfc7d8e"
+    },
+    "frames/close/gable_bearing2-clay.jpg": {
+      "bytes": 125747,
+      "sha256": "06ff5edc22c000be14521723596d64ca161c38845ac5aa78d43147d36cfc7d8e"
+    },
+    "frames/close/gable_bearing2-lit.jpg": {
+      "bytes": 148094,
+      "sha256": "98450e530bbd8cd1804fb114182663c7e268c0785b124fee70618392feb5d22a"
+    },
+    "frames/coast/A-frozen-bearing-155.jpg": {
+      "bytes": 97760,
+      "sha256": "b8cf34d2bef1ca15209dcc0578bf8afe145b7a242908d85918eb3b4292ab4639"
+    },
+    "frames/coast/A-frozen-bearing-175.jpg": {
+      "bytes": 96158,
+      "sha256": "346382e5fe34c91c97f2f6d66a1aa1ba272a399fe899e9eb59439db38d3d514b"
+    },
+    "frames/coast/A-frozen-bearing-195.jpg": {
+      "bytes": 97374,
+      "sha256": "55874c9c3c188561ff3143e273f5775eb0abc77168b126810c6e6e614566acd9"
+    },
+    "frames/coast/A-moving-t0.jpg": {
+      "bytes": 96264,
+      "sha256": "59b9863bb77c894393514eb1840c8843d75dd1a5a1419f0f33e97f4e8bdedfb6"
+    },
+    "frames/coast/A-moving-t1.jpg": {
+      "bytes": 96215,
+      "sha256": "3b286ee53a652ab105132ef33aba8aa7a7ae3021e1af63245567595487b322cd"
+    },
+    "frames/coast/B-frozen-bearing-155.jpg": {
+      "bytes": 97760,
+      "sha256": "b8cf34d2bef1ca15209dcc0578bf8afe145b7a242908d85918eb3b4292ab4639"
+    },
+    "frames/coast/B-frozen-bearing-175.jpg": {
+      "bytes": 96158,
+      "sha256": "346382e5fe34c91c97f2f6d66a1aa1ba272a399fe899e9eb59439db38d3d514b"
+    },
+    "frames/coast/B-frozen-bearing-195.jpg": {
+      "bytes": 97374,
+      "sha256": "55874c9c3c188561ff3143e273f5775eb0abc77168b126810c6e6e614566acd9"
+    },
+    "frames/coast/B-moving-t0.jpg": {
+      "bytes": 96259,
+      "sha256": "a2e0d89bc9a30804a5401cbf6350a84606605020e9dff3593d1616bc1008434c"
+    },
+    "frames/coast/B-moving-t1.jpg": {
+      "bytes": 96196,
+      "sha256": "3d2e7f44be6dd0a33f7aaf520275dadde6460f8fcc6b0fa7b9bee0f0119a7892"
+    },
+    "frames/comparison/desktop-day-baktun-open-ab.jpg": {
+      "bytes": 719465,
+      "sha256": "55fefc9118873c790a0bbf21aa329a46e97e54de7c73eccb83fe50be7aba5b9a"
+    },
+    "frames/comparison/desktop-day-city-ab.jpg": {
+      "bytes": 697150,
+      "sha256": "6dcc153cfae17503284cd3e322db47b66362c2e2a8f318137c6d12d06d40e15b"
+    },
+    "frames/comparison/desktop-day-coast-out-ab.jpg": {
+      "bytes": 282464,
+      "sha256": "7b3d009acb1c5a72d2729f06baed29b24989d6ff3d19da5709829b93ff5dfc46"
+    },
+    "frames/comparison/desktop-day-dashboard-closed-ab.jpg": {
+      "bytes": 766091,
+      "sha256": "f02d00d0826b6605e842fe1fda473a1c1db40de9cefdbebc646c3dfd9aba5930"
+    },
+    "frames/comparison/desktop-day-home-open-ab.jpg": {
+      "bytes": 498822,
+      "sha256": "d3aeb8375fc8c59b536b672e776f6a3ea8329e2606cc2a05a9afedc5757c18bd"
+    },
+    "frames/comparison/desktop-day-hood-ab.jpg": {
+      "bytes": 765948,
+      "sha256": "6b913522cb0dcc98656618a753f491a0227f16fd217c4cff0b2ae8be09a3de35"
+    },
+    "frames/comparison/desktop-day-region-ab.jpg": {
+      "bytes": 282464,
+      "sha256": "7b3d009acb1c5a72d2729f06baed29b24989d6ff3d19da5709829b93ff5dfc46"
+    },
+    "frames/comparison/desktop-day-reverse-muwan-ab.jpg": {
+      "bytes": 485489,
+      "sha256": "4b29757ef3d5bcd8d4de34796b0d4fcaf3d8b97a5536a0b1ae73ebce532d7bdf"
+    },
+    "frames/comparison/desktop-night-baktun-open-ab.jpg": {
+      "bytes": 554159,
+      "sha256": "5c4f4d3dc7dc28c5b05674fc82cfd756fbce714644341df73fe1ec4b1a68ccd6"
+    },
+    "frames/comparison/desktop-night-city-ab.jpg": {
+      "bytes": 520564,
+      "sha256": "c29ce57b3b31923438470344c407cb6bf01ac157c729e3b5055acb351f350554"
+    },
+    "frames/comparison/desktop-night-coast-out-ab.jpg": {
+      "bytes": 282464,
+      "sha256": "7b3d009acb1c5a72d2729f06baed29b24989d6ff3d19da5709829b93ff5dfc46"
+    },
+    "frames/comparison/desktop-night-dashboard-closed-ab.jpg": {
+      "bytes": 575668,
+      "sha256": "38bacb8aa1264b99bfded9aa706b729a86ea90b38a09396c9408cc961ca644a6"
+    },
+    "frames/comparison/desktop-night-home-open-ab.jpg": {
+      "bytes": 418741,
+      "sha256": "23e88c7bc9a34ad6722e3430109e767281a57d2a53c92b9f67085d57115f912c"
+    },
+    "frames/comparison/desktop-night-hood-ab.jpg": {
+      "bytes": 575625,
+      "sha256": "f2862fd18b0e769bdc4f3221a8bc3df388007a8100bd4b5f181c75e875748e8c"
+    },
+    "frames/comparison/desktop-night-region-ab.jpg": {
+      "bytes": 282464,
+      "sha256": "7b3d009acb1c5a72d2729f06baed29b24989d6ff3d19da5709829b93ff5dfc46"
+    },
+    "frames/comparison/desktop-night-reverse-muwan-ab.jpg": {
+      "bytes": 412020,
+      "sha256": "1fdad9ba3a355aa6d9d7e9d7d273f90bf7fa02770aae91e5935a00b37229e5a4"
+    },
+    "frames/comparison/phone-day-baktun-open-ab.jpg": {
+      "bytes": 463031,
+      "sha256": "4af2a85634770d428719627f8285fdc67b3eedb52e5f084a40d12efcfa2c2e7d"
+    },
+    "frames/comparison/phone-day-city-ab.jpg": {
+      "bytes": 446523,
+      "sha256": "22faf47aeb430e706bb8b0f83c3c83bc260d49f6a1361413f14c547cffe6bdda"
+    },
+    "frames/comparison/phone-day-coast-out-ab.jpg": {
+      "bytes": 267372,
+      "sha256": "244635e9679921177aa0f2d8b128961a91945f540af1121dd168f3bf7fbfd7f0"
+    },
+    "frames/comparison/phone-day-dashboard-closed-ab.jpg": {
+      "bytes": 385744,
+      "sha256": "1459ca3150c1fa7698f71eb25cfe1fcea352669b2067842a9b325f860ff0eb4e"
+    },
+    "frames/comparison/phone-day-home-open-ab.jpg": {
+      "bytes": 362915,
+      "sha256": "dfd8741d64ff810d3427b1bbfa04e0ef64ddb3b020c099e3446de58e67fe8edd"
+    },
+    "frames/comparison/phone-day-hood-ab.jpg": {
+      "bytes": 478930,
+      "sha256": "263f416af476569ca1929df4c7be222146dedddf7f1275f7c1d77e4a63ba22c8"
+    },
+    "frames/comparison/phone-day-region-ab.jpg": {
+      "bytes": 267372,
+      "sha256": "244635e9679921177aa0f2d8b128961a91945f540af1121dd168f3bf7fbfd7f0"
+    },
+    "frames/comparison/phone-day-reverse-muwan-ab.jpg": {
+      "bytes": 357684,
+      "sha256": "34ccc015c0c16fdf2dc4348bf88a73a45b614c765704026ada9579cf04679c64"
+    },
+    "frames/comparison/phone-night-baktun-open-ab.jpg": {
+      "bytes": 361204,
+      "sha256": "49dbab0c0de94760d9fd0f95b80c6d8d5ab0ffdd9fee6ebe1bc55d7989449f40"
+    },
+    "frames/comparison/phone-night-city-ab.jpg": {
+      "bytes": 370385,
+      "sha256": "9e04d14af91af59d3aa7afae0f8345cf30d09b362e90ad9ff77566407b5188a3"
+    },
+    "frames/comparison/phone-night-coast-out-ab.jpg": {
+      "bytes": 267372,
+      "sha256": "244635e9679921177aa0f2d8b128961a91945f540af1121dd168f3bf7fbfd7f0"
+    },
+    "frames/comparison/phone-night-dashboard-closed-ab.jpg": {
+      "bytes": 337697,
+      "sha256": "10d1a55fb0b0163717cd5b4a919cc0f991840f433e2a19269bafae69135c0d58"
+    },
+    "frames/comparison/phone-night-home-open-ab.jpg": {
+      "bytes": 310488,
+      "sha256": "da4a61a06ef900330332dde8f2fd02c97db3da29d9db8869f5872882aea6068e"
+    },
+    "frames/comparison/phone-night-hood-ab.jpg": {
+      "bytes": 388377,
+      "sha256": "d0477bb5e934ef8ab3c47c109705f8fb77619920471028649e96687620fd0ad0"
+    },
+    "frames/comparison/phone-night-region-ab.jpg": {
+      "bytes": 267372,
+      "sha256": "244635e9679921177aa0f2d8b128961a91945f540af1121dd168f3bf7fbfd7f0"
+    },
+    "frames/comparison/phone-night-reverse-muwan-ab.jpg": {
+      "bytes": 308038,
+      "sha256": "cd4060f66313b350e86c99f963a15d7d9c12d995d8bc61407be2a7a5b29232cc"
+    },
+    "frames/contact/contact-sheet.jpg": {
+      "bytes": 2553547,
+      "sha256": "df25aec7d363388b9235b42c67e551e3db9081d1c680acf0319ea7b70dbf73e2"
+    },
+    "frames/journey/desktop-day/A-baktun-open.jpg": {
+      "bytes": 363861,
+      "sha256": "24477fd3bc96561a98e492f9ba91adfb3e73b38b686c044b891781bdce3cb9f5"
+    },
+    "frames/journey/desktop-day/A-city.jpg": {
+      "bytes": 352630,
+      "sha256": "4329a86cd81d8485dcad1d0582da002fc9d7d98f837c91b28b58f91001149518"
+    },
+    "frames/journey/desktop-day/A-coast-out.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-day/A-dashboard-closed.jpg": {
+      "bytes": 389882,
+      "sha256": "fa9fb862e8880facbba6dba4edbbb28d01392dd8c8e29722726cdfdeb31355bc"
+    },
+    "frames/journey/desktop-day/A-home-open.jpg": {
+      "bytes": 250470,
+      "sha256": "b307a7dc46e9b2b901496fea0af300910388f1652f8eeb07ba50ea571daa3604"
+    },
+    "frames/journey/desktop-day/A-hood.jpg": {
+      "bytes": 389799,
+      "sha256": "f4c2b6fbea05f9f4fca2000bafc5886cc76b26ff3d5111315c2340ee42c2a543"
+    },
+    "frames/journey/desktop-day/A-region.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-day/A-reverse-muwan.jpg": {
+      "bytes": 243443,
+      "sha256": "2a145de58894814118c7f5655e6b6b27bbeb681649518fc9854d62aa60468aba"
+    },
+    "frames/journey/desktop-day/B-baktun-open.jpg": {
+      "bytes": 356338,
+      "sha256": "fcf0fafde280ad1326f88e7e19865578e700ed5d484d70fc9d7cca658d842b4a"
+    },
+    "frames/journey/desktop-day/B-city.jpg": {
+      "bytes": 345720,
+      "sha256": "1a2b203b36a2830d188c60bd42cd2c13c45a3698d5679289675c12ddd7ae2e50"
+    },
+    "frames/journey/desktop-day/B-coast-out.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-day/B-dashboard-closed.jpg": {
+      "bytes": 377597,
+      "sha256": "47b2e1cf95a637a3dec120ccbd6d1e0b4fd4ee27a66cb364ec3c0d018a756935"
+    },
+    "frames/journey/desktop-day/B-home-open.jpg": {
+      "bytes": 248693,
+      "sha256": "ff596533aad9bdfe00a16cb4d93a0836a6d213352c648cae7854b25e90183d8b"
+    },
+    "frames/journey/desktop-day/B-hood.jpg": {
+      "bytes": 377596,
+      "sha256": "f2aaa7933c1dd985acc969fe8f911c27677ba5f654d89f3e523f9a31bc59f8f5"
+    },
+    "frames/journey/desktop-day/B-region.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-day/B-reverse-muwan.jpg": {
+      "bytes": 242423,
+      "sha256": "fcbe8dfb6999a44503e5ba74259429e345749c1da930a5484d09568beef68d77"
+    },
+    "frames/journey/desktop-night/A-baktun-open.jpg": {
+      "bytes": 283746,
+      "sha256": "224e535ee1b9e800d14a0a8bc6b29e1349f750db88c58c097d24136d271d8b9f"
+    },
+    "frames/journey/desktop-night/A-city.jpg": {
+      "bytes": 265708,
+      "sha256": "32ad51944cb2511489b8aba209158369747e15ad6d2a4d698ffb51e4d6ba49f4"
+    },
+    "frames/journey/desktop-night/A-coast-out.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-night/A-dashboard-closed.jpg": {
+      "bytes": 295165,
+      "sha256": "51433aea0d8db135573493c6623eb9260d73b92cf2b39c54b9f6a68b690bb2b9"
+    },
+    "frames/journey/desktop-night/A-home-open.jpg": {
+      "bytes": 217094,
+      "sha256": "a539e6c74d61840d4defaaa09789b09b0c6cdcef607a8aa9faec11e5c2d5d554"
+    },
+    "frames/journey/desktop-night/A-hood.jpg": {
+      "bytes": 295159,
+      "sha256": "aa0be64d8f084fabcf515c5d01a89c46520058192b48d2409cd7bd53d31ee80f"
+    },
+    "frames/journey/desktop-night/A-region.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-night/A-reverse-muwan.jpg": {
+      "bytes": 215235,
+      "sha256": "2c41be1d29afdcecd4ff6559b8843a20ae438407b34b5061068506103fed67fe"
+    },
+    "frames/journey/desktop-night/B-baktun-open.jpg": {
+      "bytes": 270618,
+      "sha256": "e5c8d706b795b6958e9ab406bef75d3e21e28e0c5c408ccb58d168f3d0c3ac3a"
+    },
+    "frames/journey/desktop-night/B-city.jpg": {
+      "bytes": 255117,
+      "sha256": "c2697ea22c128c916e061f805873b51462cd0049fe10bf935651ab8e0c1c86be"
+    },
+    "frames/journey/desktop-night/B-coast-out.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-night/B-dashboard-closed.jpg": {
+      "bytes": 281157,
+      "sha256": "0a40bebf9d9c919fc78fa181ece6f0090cb2a26dbc6a0b9f6e5a5f9c9ff37f07"
+    },
+    "frames/journey/desktop-night/B-home-open.jpg": {
+      "bytes": 201481,
+      "sha256": "6b64e451fb896df5928878b20922e1ff1eb904b6ddf92f64c2e88726fbd966df"
+    },
+    "frames/journey/desktop-night/B-hood.jpg": {
+      "bytes": 281143,
+      "sha256": "0f138cee2e5ccd7a466a552dbd4e13589b645d83d630802dbef40f3cb2ec680a"
+    },
+    "frames/journey/desktop-night/B-region.jpg": {
+      "bytes": 141167,
+      "sha256": "0117c4c8ca6e3b25f5dd09ce660b44bdabdc1bb6334e5156e56a732c654d4f48"
+    },
+    "frames/journey/desktop-night/B-reverse-muwan.jpg": {
+      "bytes": 196547,
+      "sha256": "0e96434905eccb91872965ce38539e2d45daa3698890c195bd64668278d7b2c6"
+    },
+    "frames/journey/phone-day/A-baktun-open.jpg": {
+      "bytes": 217985,
+      "sha256": "95a20feba18e9909fa4a4b11d914b1e05fcdc933775b9aa0576703cfdf8b5963"
+    },
+    "frames/journey/phone-day/A-city.jpg": {
+      "bytes": 207829,
+      "sha256": "de318341b590b5e1aa2dfdb24e21cfe4cf6c5f8cbfaef4ab30bfa64a51c47756"
+    },
+    "frames/journey/phone-day/A-coast-out.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-day/A-dashboard-closed.jpg": {
+      "bytes": 181798,
+      "sha256": "b52cf34090775a095ef77ac9b818c62cd8a08e851474203a9f4f241799671220"
+    },
+    "frames/journey/phone-day/A-home-open.jpg": {
+      "bytes": 171774,
+      "sha256": "b62876a73ba382c5150936818afa761b184658ee330920086378cfab59e17f32"
+    },
+    "frames/journey/phone-day/A-hood.jpg": {
+      "bytes": 224649,
+      "sha256": "16b848b46d3896201167fcd90d018fd74d05ebd97a0ff1103da60549bec7d99e"
+    },
+    "frames/journey/phone-day/A-region.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-day/A-reverse-muwan.jpg": {
+      "bytes": 170358,
+      "sha256": "502c55bd2fce8391357ad068c50c626beffe4e827b405b11141aceca0bf8adf4"
+    },
+    "frames/journey/phone-day/B-baktun-open.jpg": {
+      "bytes": 207443,
+      "sha256": "284aa64c5ea98b94bc64cc986795ac6a11f8e733da204db5be4f75048ee18e1d"
+    },
+    "frames/journey/phone-day/B-city.jpg": {
+      "bytes": 202529,
+      "sha256": "3dc920f5663910ab8c05167600c0dca1f5955f6852a2975ab1f6788329db7250"
+    },
+    "frames/journey/phone-day/B-coast-out.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-day/B-dashboard-closed.jpg": {
+      "bytes": 171501,
+      "sha256": "ff800742f3e0ecf61aa22ab2196be18723f29038dbd167b412c2c4ac6b0c53a3"
+    },
+    "frames/journey/phone-day/B-home-open.jpg": {
+      "bytes": 160444,
+      "sha256": "561d9f9897298593e8b531f042ae8f09891f8acc39bc5c9cd1c5afae9a333010"
+    },
+    "frames/journey/phone-day/B-hood.jpg": {
+      "bytes": 215900,
+      "sha256": "626cd2358872f9c6a1d1e9546a679860d84f792b0eaf37271fff79806c78b344"
+    },
+    "frames/journey/phone-day/B-region.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-day/B-reverse-muwan.jpg": {
+      "bytes": 156950,
+      "sha256": "18977b425ad8e0baf4801992ee166d2998319506ed280312428d4c7f1e7cd5b0"
+    },
+    "frames/journey/phone-night/A-baktun-open.jpg": {
+      "bytes": 170999,
+      "sha256": "d976ca597d341d542a786b1120b197f4acc3100d15032f5f626043e320621551"
+    },
+    "frames/journey/phone-night/A-city.jpg": {
+      "bytes": 172874,
+      "sha256": "66a17f3fb9597db5d5ad072d86efc1ae1da9dbc45080469bdd8d61a71a3c34d8"
+    },
+    "frames/journey/phone-night/A-coast-out.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-night/A-dashboard-closed.jpg": {
+      "bytes": 162554,
+      "sha256": "c44ae39ec50e801ba5ea0b638384937995e2bd82773f9317a121bce861ddf440"
+    },
+    "frames/journey/phone-night/A-home-open.jpg": {
+      "bytes": 150675,
+      "sha256": "c78df502d9d71835865aa532826bca4e354bfe51302d61206fc2ba641c209a48"
+    },
+    "frames/journey/phone-night/A-hood.jpg": {
+      "bytes": 182585,
+      "sha256": "7d691c689c0bff7f24838c3b6b0f121fc90d09e792c18e6fec1cce2552a62c81"
+    },
+    "frames/journey/phone-night/A-region.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-night/A-reverse-muwan.jpg": {
+      "bytes": 150555,
+      "sha256": "5cca9bec79e724a0f18fdf7281adde39aa0de96468acc02f8e7886d91c043ac2"
+    },
+    "frames/journey/phone-night/B-baktun-open.jpg": {
+      "bytes": 159908,
+      "sha256": "1643f388c16b5bd585a2117b8316c3d83723eebd18882b0cc7fd11f04a9092b9"
+    },
+    "frames/journey/phone-night/B-city.jpg": {
+      "bytes": 166403,
+      "sha256": "c971587c35ef1f60b0cf1cafe1fe6637548786f4cafc628773ca7d713583f855"
+    },
+    "frames/journey/phone-night/B-coast-out.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-night/B-dashboard-closed.jpg": {
+      "bytes": 146589,
+      "sha256": "e46c311e9d2ae770ea7a9d2fd13b663044516f16e94929d3fe30655b0a8df9fe"
+    },
+    "frames/journey/phone-night/B-home-open.jpg": {
+      "bytes": 133304,
+      "sha256": "cb0df86a92b5b6307203549afd1346bfd945fcac54b6ccb4463f1cd75ece2c65"
+    },
+    "frames/journey/phone-night/B-hood.jpg": {
+      "bytes": 173226,
+      "sha256": "bc2753034b6dbe400f1e90af4723d081b021d5083eb399629efea258f5b5cc42"
+    },
+    "frames/journey/phone-night/B-region.jpg": {
+      "bytes": 120966,
+      "sha256": "1fa5731ab327bd014789bb25b52859706a21cd948e094900e937f30002e2713e"
+    },
+    "frames/journey/phone-night/B-reverse-muwan.jpg": {
+      "bytes": 131060,
+      "sha256": "e2c75f2f3dbcb95b8d89401c9122c5108ee7b76577c1b06e26c3ffac4f6810c1"
+    },
+    "frames/lifecycle/after-decode-loss-fixture.jpg": {
+      "bytes": 260303,
+      "sha256": "827d202a5018c4a298ebcb3f6eac02e911f71886d4a007cf44786bdbd9eb564b"
+    },
+    "frames/lifecycle/after-decode-loss-texture.jpg": {
+      "bytes": 260303,
+      "sha256": "827d202a5018c4a298ebcb3f6eac02e911f71886d4a007cf44786bdbd9eb564b"
+    },
+    "frames/lifecycle/after-reinsert.jpg": {
+      "bytes": 286547,
+      "sha256": "796fdd068e7b2795c0e6570c7e4c685b5dbfe6cf7e40ead22781faeb08504c29"
+    },
+    "frames/lifecycle/after-style-reload.jpg": {
+      "bytes": 286547,
+      "sha256": "796fdd068e7b2795c0e6570c7e4c685b5dbfe6cf7e40ead22781faeb08504c29"
+    },
+    "frames/lifecycle/baseline.jpg": {
+      "bytes": 286547,
+      "sha256": "796fdd068e7b2795c0e6570c7e4c685b5dbfe6cf7e40ead22781faeb08504c29"
+    },
+    "frames/lod/A-fwd-13_6.jpg": {
+      "bytes": 322560,
+      "sha256": "059bc557ba120e0765e995e29eba55f040aee928bd1964be22d2fe0eadeb19f5"
+    },
+    "frames/lod/A-fwd-14_4.jpg": {
+      "bytes": 383180,
+      "sha256": "794870b42fe85de403c42a9abaae7e85d41445d8390ecb11d62f9615b62fed36"
+    },
+    "frames/lod/A-fwd-15_2.jpg": {
+      "bytes": 365542,
+      "sha256": "de720380b447146b03147680047376abc9ea24b7f5ed22782a1fb2d227aa66d3"
+    },
+    "frames/lod/A-fwd-16_4.jpg": {
+      "bytes": 264419,
+      "sha256": "a4a933e7e7696b7604f1cc87ea5105ba3a22242193081f45fca942deaa25451d"
+    },
+    "frames/lod/A-fwd-17_4.jpg": {
+      "bytes": 191839,
+      "sha256": "954d078d3aec60ad466e1ad312e7256eb8f16ae3bd26be19afe0a3592eca64e2"
+    },
+    "frames/lod/A-fwd-18_4.jpg": {
+      "bytes": 147144,
+      "sha256": "8dd8028adaa08b0b30458604abe29b509b6667861b01fb9ac8c105c8e36bff39"
+    },
+    "frames/lod/A-fwd-19_2.jpg": {
+      "bytes": 115078,
+      "sha256": "17511ede85328ea39377c10ec9c239bcb02ddee420a1ec2c10f12f91544e6007"
+    },
+    "frames/lod/A-rapid-mid.jpg": {
+      "bytes": 322235,
+      "sha256": "eb7a80e13d7d4348beda809c986bcfaf1d2676ff45e4d4ccc4b9552919bd59f6"
+    },
+    "frames/lod/A-rapid-post.jpg": {
+      "bytes": 92564,
+      "sha256": "8fca581c1e4a4388c7aa0880d6ff230fc4124d4c7805841781faa30f0f2458a3"
+    },
+    "frames/lod/A-rev-13_6.jpg": {
+      "bytes": 322235,
+      "sha256": "eb7a80e13d7d4348beda809c986bcfaf1d2676ff45e4d4ccc4b9552919bd59f6"
+    },
+    "frames/lod/A-rev-14_4.jpg": {
+      "bytes": 384070,
+      "sha256": "8f3d716a975347fdc5d50b59ca6e0bec1f7fb06d7e45374a3213d1178e9f210c"
+    },
+    "frames/lod/A-rev-15_2.jpg": {
+      "bytes": 362234,
+      "sha256": "ec4c50a6dbb694b1d8cfc04ae102c2cf2784cf5d1898bc5e79469431106a6850"
+    },
+    "frames/lod/A-rev-16_4.jpg": {
+      "bytes": 264419,
+      "sha256": "a4a933e7e7696b7604f1cc87ea5105ba3a22242193081f45fca942deaa25451d"
+    },
+    "frames/lod/A-rev-17_4.jpg": {
+      "bytes": 191839,
+      "sha256": "954d078d3aec60ad466e1ad312e7256eb8f16ae3bd26be19afe0a3592eca64e2"
+    },
+    "frames/lod/A-rev-18_4.jpg": {
+      "bytes": 147144,
+      "sha256": "8dd8028adaa08b0b30458604abe29b509b6667861b01fb9ac8c105c8e36bff39"
+    },
+    "frames/lod/A-rev-19_2.jpg": {
+      "bytes": 115078,
+      "sha256": "17511ede85328ea39377c10ec9c239bcb02ddee420a1ec2c10f12f91544e6007"
+    },
+    "frames/lod/B-fwd-13_6.jpg": {
+      "bytes": 322459,
+      "sha256": "40c5091fa43b124dd0b838e50a811ae21b67829c9dcc300f579c407238df0179"
+    },
+    "frames/lod/B-fwd-14_4.jpg": {
+      "bytes": 383333,
+      "sha256": "c9e2726146fc6c812cb4092b2df4f25ef3d2f97ddda93eb7dae11a0539040325"
+    },
+    "frames/lod/B-fwd-15_2.jpg": {
+      "bytes": 347730,
+      "sha256": "c3139b82cd353e6e7d964e55d4ebeaf2bff816b16160e52644072365d7e21c1a"
+    },
+    "frames/lod/B-fwd-16_4.jpg": {
+      "bytes": 221711,
+      "sha256": "7b2213d845377b58dc0eeaedcbac3bde33f900c02f665988ba095041acc03302"
+    },
+    "frames/lod/B-fwd-17_4.jpg": {
+      "bytes": 159543,
+      "sha256": "c570ca1397adc8ca83f5a6005f9121ae102a7d1a5f94c39c58ef93b3b368c105"
+    },
+    "frames/lod/B-fwd-18_4.jpg": {
+      "bytes": 142939,
+      "sha256": "93c7758fcd72b4c930a7bc11f396afb398daf9005875cec05dd4ed8c38a57858"
+    },
+    "frames/lod/B-fwd-19_2.jpg": {
+      "bytes": 125203,
+      "sha256": "8131d5db44386e4e823ac447cf97723c82ce94d60294af7ecc5de3259637bcfe"
+    },
+    "frames/lod/B-rapid-mid.jpg": {
+      "bytes": 322227,
+      "sha256": "20525933c748b1ffe72d7e125738cef5ae2e97c0f212dc78e4c5313fe3c38ebc"
+    },
+    "frames/lod/B-rapid-post.jpg": {
+      "bytes": 125203,
+      "sha256": "8131d5db44386e4e823ac447cf97723c82ce94d60294af7ecc5de3259637bcfe"
+    },
+    "frames/lod/B-rev-13_6.jpg": {
+      "bytes": 322227,
+      "sha256": "20525933c748b1ffe72d7e125738cef5ae2e97c0f212dc78e4c5313fe3c38ebc"
+    },
+    "frames/lod/B-rev-14_4.jpg": {
+      "bytes": 384185,
+      "sha256": "198d02b53b8427a3f8b23e2d4dd75872d49e0a7162b790ea5e05d07144de0cee"
+    },
+    "frames/lod/B-rev-15_2.jpg": {
+      "bytes": 344631,
+      "sha256": "20d02d35e871a4ea25f5686e79c859092c69774b7dfa1ecc4b1fd156dbe2224d"
+    },
+    "frames/lod/B-rev-16_4.jpg": {
+      "bytes": 221711,
+      "sha256": "7b2213d845377b58dc0eeaedcbac3bde33f900c02f665988ba095041acc03302"
+    },
+    "frames/lod/B-rev-17_4.jpg": {
+      "bytes": 159543,
+      "sha256": "c570ca1397adc8ca83f5a6005f9121ae102a7d1a5f94c39c58ef93b3b368c105"
+    },
+    "frames/lod/B-rev-18_4.jpg": {
+      "bytes": 142939,
+      "sha256": "93c7758fcd72b4c930a7bc11f396afb398daf9005875cec05dd4ed8c38a57858"
+    },
+    "frames/lod/B-rev-19_2.jpg": {
+      "bytes": 125203,
+      "sha256": "8131d5db44386e4e823ac447cf97723c82ce94d60294af7ecc5de3259637bcfe"
+    },
+    "frames/lod/labeled/A-fwd-13_6-labelled.jpg": {
+      "bytes": 323256,
+      "sha256": "e15a29208f8330b3a239091d5d83b422c9dd5abeb50d770b904aa5f47c9478fd"
+    },
+    "frames/lod/labeled/A-fwd-16_4-labelled.jpg": {
+      "bytes": 266744,
+      "sha256": "44844c4d3cc70aa6466f53f320429eda608499a43ec0cdf3b10f3619ab970e2b"
+    },
+    "frames/lod/labeled/A-fwd-19_2-labelled.jpg": {
+      "bytes": 122817,
+      "sha256": "6928795c84902cdb94d1f2859ce0e7d574748a1dcafa1ecc630162662e341826"
+    },
+    "frames/lod/labeled/A-rev-13_6-labelled.jpg": {
+      "bytes": 322926,
+      "sha256": "8e5f117ea6b393e18cfb01d4ef8d155666963e814607035cb578d5276ddcd027"
+    },
+    "frames/lod/labeled/A-rev-16_4-labelled.jpg": {
+      "bytes": 266744,
+      "sha256": "44844c4d3cc70aa6466f53f320429eda608499a43ec0cdf3b10f3619ab970e2b"
+    },
+    "frames/lod/labeled/A-rev-19_2-labelled.jpg": {
+      "bytes": 122817,
+      "sha256": "6928795c84902cdb94d1f2859ce0e7d574748a1dcafa1ecc630162662e341826"
+    },
+    "frames/lod/labeled/B-fwd-13_6-labelled.jpg": {
+      "bytes": 323118,
+      "sha256": "49542061df47a7eda339f6f8358f6b41de4b19ff51cdeaca15961976d472a281"
+    },
+    "frames/lod/labeled/B-fwd-16_4-labelled.jpg": {
+      "bytes": 224256,
+      "sha256": "c442e27297abe4d49a43835586f84ffb7465346f4fc10acaff2019e059f972c7"
+    },
+    "frames/lod/labeled/B-fwd-19_2-labelled.jpg": {
+      "bytes": 133579,
+      "sha256": "307a5100b7a94ff4caa33dcfcc8da6408caf92dc31a1f863f61ef8870db60725"
+    },
+    "frames/lod/labeled/B-rev-13_6-labelled.jpg": {
+      "bytes": 322942,
+      "sha256": "a78dbfbd0e6f69108b025226847fed717421a71a4027f6afa7e17401f87eb229"
+    },
+    "frames/lod/labeled/B-rev-16_4-labelled.jpg": {
+      "bytes": 224256,
+      "sha256": "c442e27297abe4d49a43835586f84ffb7465346f4fc10acaff2019e059f972c7"
+    },
+    "frames/lod/labeled/B-rev-19_2-labelled.jpg": {
+      "bytes": 133579,
+      "sha256": "307a5100b7a94ff4caa33dcfcc8da6408caf92dc31a1f863f61ef8870db60725"
+    },
+    "frames/night/desktop-night-A-reduced-clean.jpg": {
+      "bytes": 229978,
+      "sha256": "f68891018478f3bc941e6dd2995d7d367266e24361335e85cfbb1227dd843f47"
+    },
+    "frames/night/desktop-night-A-reduced-dashboard.jpg": {
+      "bytes": 216814,
+      "sha256": "d0d787deefe9c5717290395b3b8f4a1a665247bf5b69da7d945c1eaa09266517"
+    },
+    "frames/night/desktop-night-B-reduced-clean.jpg": {
+      "bytes": 187379,
+      "sha256": "c3df60b42b92d3e96fd4eb501170dcf85ee8a006e24f1a2078f2db4315db87de"
+    },
+    "frames/night/desktop-night-B-reduced-dashboard.jpg": {
+      "bytes": 197853,
+      "sha256": "7b650cad80bf7c53213d5cae656c77e35e38c5fe8e7ab67fa92183cdd8f8b608"
+    },
+    "frames/night/phone-night-B-reduced-clean.jpg": {
+      "bytes": 94667,
+      "sha256": "ce5176dface51f8165b9117e41cc4e66029031ebfae1f8b3022a292b0a74bc60"
+    },
+    "frames/night/phone-night-B-reduced-dashboard.jpg": {
+      "bytes": 136589,
+      "sha256": "315f308a76ad27d02b96b188e2d0a3a704530af24aed23532c27d7be40ac981a"
+    },
+    "frames/reverse/after-interruption.jpg": {
+      "bytes": 286246,
+      "sha256": "b892bc597e909eef15f57b1bc6510d4dd5d87b4a668fa4a4afa4feb73c5965c8"
+    },
+    "frames/reverse/after-rebuild.jpg": {
+      "bytes": 286246,
+      "sha256": "b892bc597e909eef15f57b1bc6510d4dd5d87b4a668fa4a4afa4feb73c5965c8"
+    },
+    "frames/reverse/before.jpg": {
+      "bytes": 286246,
+      "sha256": "b892bc597e909eef15f57b1bc6510d4dd5d87b4a668fa4a4afa4feb73c5965c8"
+    },
+    "frames/visual/stationary-A-t0.jpg": {
+      "bytes": 297792,
+      "sha256": "3308d9f99fd5ae7f65e600adff34fd3c4f182d9de1709f9b4b5c53233207b855"
+    },
+    "frames/visual/stationary-A-t1.jpg": {
+      "bytes": 296758,
+      "sha256": "a0973d78f310791e7e30ffedc8fb5733fdbb69eadc8752d42b876c3d4724ddb0"
+    },
+    "frames/visual/stationary-B-t0.jpg": {
+      "bytes": 261752,
+      "sha256": "40b3bfdd13639e83d2775e343c3b664c6a407504a2000b8284acb7abf200104d"
+    },
+    "frames/visual/stationary-B-t1.jpg": {
+      "bytes": 259786,
+      "sha256": "be8991ac747165ff3f263d783fc1cc2ccd71af52814190f8d897905404dd2329"
+    },
+    "logs/capture-controls-p07d.log": {
+      "bytes": 1126,
+      "sha256": "352bdd917364d1d01ba74b6fa3446da4bd4581415caa163572a20b5671e19399"
+    },
+    "logs/capture-journey-p07d.log": {
+      "bytes": 2201,
+      "sha256": "2960419fd91bf1c983638a3f49516fb22d45c4c250eb4e51103f0901205da57d"
+    },
+    "logs/capture-lifecycle-p07d.log": {
+      "bytes": 4793,
+      "sha256": "4c994e8115bee1f5d7265107103f666de81404db283a610a772fefc6bb49f3ba"
+    },
+    "logs/capture-p07d.log": {
+      "bytes": 12647,
+      "sha256": "89bb8ba34c5663adfb9feab4b98e73ca05037169f95643dd5578c76c509b8513"
+    },
+    "logs/capture-reverse-p07d.log": {
+      "bytes": 825,
+      "sha256": "4bed10d7898d5102b38c39ff97a3768238eeacf9f61aaf38aa101162d3bead2d"
+    },
+    "logs/capture-visual-p07d.log": {
+      "bytes": 3565,
+      "sha256": "728b5a83864fcdffa2e384b83bd73501f3da7e4e8b597e66d93bd53d345aa2f9"
+    },
+    "logs/development/analyze-run1-reverse-selOk-fail.log": {
+      "bytes": 4948,
+      "sha256": "72b94a038380f5835d25becca4eaae66fbc7747f7316bb6b5ec997f6f9c1ce8d"
+    },
+    "logs/development/reverse-run3-intermediate.log": {
+      "bytes": 787,
+      "sha256": "dd3b6ac8f648e8a8bfad7bb42d0af5b39e612d8425084f11a4c15ce73cb2e256"
+    },
+    "logs/development/test-early.log": {
+      "bytes": 1182,
+      "sha256": "dd50130648d2c504f378677990bfcc053548d9e5d0e9eed53dd8edb3cf539477"
+    },
+    "logs/development/visual-run1.log": {
+      "bytes": 3304,
+      "sha256": "307ece7fb9a50d194945adfeddc725f44cc2ba346c3df1ead1e07882cc38cf19"
+    },
+    "logs/gate-build.log": {
+      "bytes": 1611,
+      "sha256": "f3d551fd3606df50400c61f4fdf7d43000992809bfe4a622c12ee4a4426fcb62"
+    },
+    "logs/gate-diff-check.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/gate-p04-arrival.log": {
+      "bytes": 162,
+      "sha256": "a16e567f694c574d627794877074d4175f07ecb061f94967d74d3b518561f597"
+    },
+    "logs/gate-p04-discovery-state.log": {
+      "bytes": 77,
+      "sha256": "619352f84654535d32a34752f6df0691e9fc0e9f77b4d8dc62cde3391f9a13d5"
+    },
+    "logs/gate-p04-discovery-view.log": {
+      "bytes": 88,
+      "sha256": "80e803e258a3028737a29fa8b4b53f114c0b31624e33e671c29548faaf4e2f5a"
+    },
+    "logs/gate-p04-focus-motion.log": {
+      "bytes": 47,
+      "sha256": "13070a79510e6472ef65c0afe165f9d4fee84fcd58714c4eaf23a1310337ec22"
+    },
+    "logs/gate-p04-focus-view.log": {
+      "bytes": 45,
+      "sha256": "8549a9ff610a613ba1d8eda2d7b45f095c1b1b63dd42fb00d6714b17f458ae79"
+    },
+    "logs/gate-p04-focus.log": {
+      "bytes": 88,
+      "sha256": "7c405d4900f526fc1fe4a96ef103d75c524983a486428ba2f47d78274205a6af"
+    },
+    "logs/gate-p04-journey.log": {
+      "bytes": 985,
+      "sha256": "2fe58fb02feb32b0a52cf5b9e72fc47d530f332a6458b2f1b58d59e4606ffaf1"
+    },
+    "logs/gate-p04-workspace-state.log": {
+      "bytes": 77,
+      "sha256": "ad8f65ceaa84105b2a513438c72bcbac70cd5eae289fb44d26ead0ccc80677e3"
+    },
+    "logs/gate-test-atlas-world.log": {
+      "bytes": 3888,
+      "sha256": "7a9d6e85fb17f55ed07fb28bf22cb96ec61fe3ecfdb14e3494d0f721250287f9"
+    },
+    "motion/journey-films.json": {
+      "bytes": 26517,
+      "sha256": "3f20708d3db5c42075b0f0064d71a66c660280ef6cea629fb5317e5be9894be9"
+    },
+    "report.md": {
+      "bytes": 80039,
+      "sha256": "097224065f1d7bf8c827e829e0878ff762dd6496edd51bb986944285923c8233"
+    }
+  },
+  "contactSheet": {
+    "file": "frames/contact/contact-sheet.jpg",
+    "bytes": 2553547,
+    "sha256": "df25aec7d363388b9235b42c67e551e3db9081d1c680acf0319ea7b70dbf73e2",
+    "tiles": 68
+  },
+  "comparison": "comparison.json",
+  "lifecycle": "checks/lifecycle.json",
+  "budgets": "checks/budgets.json",
+  "visualMetrics": "checks/visual-metrics.json"
+}

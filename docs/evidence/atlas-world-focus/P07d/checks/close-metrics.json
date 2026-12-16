@@ -1,0 +1,395 @@
+{
+  "generatedUtc": "2026-12-16T04:39:54.931Z",
+  "modeDiffs": {
+    "buildingA_bearing1": {
+      "litClay": {
+        "meanAbs": 14.7909,
+        "maxAbs": 174,
+        "changedShare": 0.19989
+      },
+      "litAlb": {
+        "meanAbs": 10.3748,
+        "maxAbs": 178,
+        "changedShare": 0.19899
+      }
+    },
+    "buildingA_bearing2": {
+      "litClay": {
+        "meanAbs": 13.5617,
+        "maxAbs": 180,
+        "changedShare": 0.18039
+      },
+      "litAlb": {
+        "meanAbs": 7.6129,
+        "maxAbs": 175,
+        "changedShare": 0.1778
+      }
+    },
+    "buildingB_bearing1": {
+      "litClay": {
+        "meanAbs": 28.277,
+        "maxAbs": 137,
+        "changedShare": 0.60918
+      },
+      "litAlb": {
+        "meanAbs": 37.1328,
+        "maxAbs": 181,
+        "changedShare": 0.61065
+      }
+    },
+    "buildingB_bearing2": {
+      "litClay": {
+        "meanAbs": 27.5099,
+        "maxAbs": 168,
+        "changedShare": 0.632
+      },
+      "litAlb": {
+        "meanAbs": 35.7303,
+        "maxAbs": 180,
+        "changedShare": 0.63236
+      }
+    },
+    "gable_bearing1": {
+      "litClay": {
+        "meanAbs": 21.0431,
+        "maxAbs": 182,
+        "changedShare": 0.2462
+      },
+      "litAlb": {
+        "meanAbs": 7.8751,
+        "maxAbs": 175,
+        "changedShare": 0.24198
+      }
+    },
+    "gable_bearing2": {
+      "litClay": {
+        "meanAbs": 15.4552,
+        "maxAbs": 185,
+        "changedShare": 0.18133
+      },
+      "litAlb": {
+        "meanAbs": 6.3765,
+        "maxAbs": 178,
+        "changedShare": 0.18
+      }
+    },
+    "crown_bearing1": {
+      "litClay": {
+        "meanAbs": 12.3422,
+        "maxAbs": 178,
+        "changedShare": 0.16698
+      },
+      "litAlb": {
+        "meanAbs": 6.5609,
+        "maxAbs": 159,
+        "changedShare": 0.16559
+      }
+    },
+    "crown_bearing2": {
+      "litClay": {
+        "meanAbs": 7.003,
+        "maxAbs": 177,
+        "changedShare": 0.08814
+      },
+      "litAlb": {
+        "meanAbs": 3.6236,
+        "maxAbs": 150,
+        "changedShare": 0.08691
+      }
+    }
+  },
+  "clayGeoDiffs": {
+    "buildingA_bearing1": {
+      "meanAbs": 0.0537,
+      "maxAbs": 73,
+      "changedShare": 0.00113
+    },
+    "buildingA_bearing2": {
+      "meanAbs": 0.0319,
+      "maxAbs": 67,
+      "changedShare": 0.00097
+    },
+    "buildingB_bearing1": {
+      "meanAbs": 0.0202,
+      "maxAbs": 76,
+      "changedShare": 0.00035
+    },
+    "buildingB_bearing2": {
+      "meanAbs": 0.0219,
+      "maxAbs": 69,
+      "changedShare": 0.00046
+    },
+    "gable_bearing1": {
+      "meanAbs": 0.1149,
+      "maxAbs": 150,
+      "changedShare": 0.00248
+    },
+    "gable_bearing2": {
+      "meanAbs": 0.0814,
+      "maxAbs": 133,
+      "changedShare": 0.00198
+    },
+    "crown_bearing1": {
+      "meanAbs": 0.0359,
+      "maxAbs": 105,
+      "changedShare": 0.00066
+    },
+    "crown_bearing2": {
+      "meanAbs": 0.0129,
+      "maxAbs": 88,
+      "changedShare": 0.00023
+    }
+  },
+  "bearingDiffs": {
+    "building #350 two bearings": {
+      "meanAbs": 29.2953,
+      "maxAbs": 160,
+      "changedShare": 0.55204
+    },
+    "building #9 two bearings": {
+      "meanAbs": 31.4015,
+      "maxAbs": 154,
+      "changedShare": 0.64472
+    },
+    "crown two bearings": {
+      "meanAbs": 39.4925,
+      "maxAbs": 173,
+      "changedShare": 0.8076
+    }
+  },
+  "crops": {
+    "buildingA_bearing1": {
+      "lit": {
+        "file": "frames/close/crops/buildingA_bearing1-lit.jpg",
+        "bytes": 58019,
+        "sha256": "df155f5e99d3f88b0fe32b892c06a3ed6a6c964b17c14f6eed61376768485300",
+        "x": 490,
+        "y": 126,
+        "w": 578,
+        "h": 501
+      },
+      "clay": {
+        "file": "frames/close/crops/buildingA_bearing1-clay.jpg",
+        "bytes": 30383,
+        "sha256": "17771a578122ce1e32387ab935abf314214237eb8a3e0a11c653a9060b55f1a4",
+        "x": 490,
+        "y": 126,
+        "w": 578,
+        "h": 501
+      },
+      "albedo": {
+        "file": "frames/close/crops/buildingA_bearing1-albedo.jpg",
+        "bytes": 65507,
+        "sha256": "d7c450b8fc9dec5a4601387ffa0635d5eff1d64ef79566dc7cd824499c1e8ee4",
+        "x": 490,
+        "y": 126,
+        "w": 578,
+        "h": 501
+      }
+    },
+    "buildingA_bearing2": {
+      "lit": {
+        "file": "frames/close/crops/buildingA_bearing2-lit.jpg",
+        "bytes": 41646,
+        "sha256": "e9506dc236273b2b814a5701fe00e8d9d100c390ea6155357f95faa355ef4ed4",
+        "x": 541,
+        "y": 71,
+        "w": 482,
+        "h": 563
+      },
+      "clay": {
+        "file": "frames/close/crops/buildingA_bearing2-clay.jpg",
+        "bytes": 29545,
+        "sha256": "c17fccb7359630399a93345a5a7a551f9c05e5c9443c0e11a697bf4463ce5105",
+        "x": 541,
+        "y": 71,
+        "w": 482,
+        "h": 563
+      },
+      "albedo": {
+        "file": "frames/close/crops/buildingA_bearing2-albedo.jpg",
+        "bytes": 44802,
+        "sha256": "dce5e10e5d0637833e0b5616345755aeca868d192462bf7a680953c1d7961bc8",
+        "x": 541,
+        "y": 71,
+        "w": 482,
+        "h": 563
+      }
+    },
+    "buildingB_bearing1": {
+      "lit": {
+        "file": "frames/close/crops/buildingB_bearing1-lit.jpg",
+        "bytes": 219486,
+        "sha256": "38e1cf1000e1b292e069c483f08ff1d97e936a899d40e42ac76124ead9f043c9",
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 833
+      },
+      "clay": {
+        "file": "frames/close/crops/buildingB_bearing1-clay.jpg",
+        "bytes": 100424,
+        "sha256": "b7c9acc7a6097ad609d03f9a813122196adf9491175ef6cb0435a8326a4e7b74",
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 833
+      },
+      "albedo": {
+        "file": "frames/close/crops/buildingB_bearing1-albedo.jpg",
+        "bytes": 251772,
+        "sha256": "c710e3cb53d8d8bef9c4ca7489eddc3c977506ed10270a71bf9c460329d5f476",
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 833
+      }
+    },
+    "buildingB_bearing2": {
+      "lit": {
+        "file": "frames/close/crops/buildingB_bearing2-lit.jpg",
+        "bytes": 178658,
+        "sha256": "7f11feacce21035942d13fe986c543dbb37dd4b487acec62df3bd21ed4fda0c5",
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 833
+      },
+      "clay": {
+        "file": "frames/close/crops/buildingB_bearing2-clay.jpg",
+        "bytes": 87572,
+        "sha256": "131ec51da255894d83a61e059a44effa623f7707a91fbc04eb7f9beaca2d4dc7",
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 833
+      },
+      "albedo": {
+        "file": "frames/close/crops/buildingB_bearing2-albedo.jpg",
+        "bytes": 196732,
+        "sha256": "de448a64abbbfaad61e4f629cb6ac3cce47b05f28b3e855540a318ccce9cba8d",
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 833
+      }
+    },
+    "gable_bearing1": {
+      "lit": {
+        "file": "frames/close/crops/gable_bearing1-lit.jpg",
+        "bytes": 27965,
+        "sha256": "db54191889d6215f96cca53332eef837165bd4be843b1b6154af7d24b20584d8",
+        "x": 569,
+        "y": 200,
+        "w": 295,
+        "h": 361
+      },
+      "clay": {
+        "file": "frames/close/crops/gable_bearing1-clay.jpg",
+        "bytes": 21164,
+        "sha256": "d6a477e0982dffb4094f642ede292ca5a2545b621cff58be30f4975b462bfab0",
+        "x": 569,
+        "y": 200,
+        "w": 295,
+        "h": 361
+      },
+      "albedo": {
+        "file": "frames/close/crops/gable_bearing1-albedo.jpg",
+        "bytes": 31757,
+        "sha256": "0f71ac66b90a9b54eee4d768fb3bc6d7bacafb909855f6a47b74c0adc379c570",
+        "x": 569,
+        "y": 200,
+        "w": 295,
+        "h": 361
+      }
+    },
+    "gable_bearing2": {
+      "lit": {
+        "file": "frames/close/crops/gable_bearing2-lit.jpg",
+        "bytes": 31677,
+        "sha256": "a8d75a6b3f009bda217f150c1a69b7bdf577f884e8c5780400ca7fb0c9a98644",
+        "x": 533,
+        "y": 215,
+        "w": 369,
+        "h": 333
+      },
+      "clay": {
+        "file": "frames/close/crops/gable_bearing2-clay.jpg",
+        "bytes": 21999,
+        "sha256": "56fdf47cbf179cd5eb468d217377a5fbededb46b57a730336a47ebe944c6a267",
+        "x": 533,
+        "y": 215,
+        "w": 369,
+        "h": 333
+      },
+      "albedo": {
+        "file": "frames/close/crops/gable_bearing2-albedo.jpg",
+        "bytes": 35783,
+        "sha256": "d6d1a1f6fdf518e1ec191777efdeb549ba47ede5667e8033e0b9eb0f6293a6ec",
+        "x": 533,
+        "y": 215,
+        "w": 369,
+        "h": 333
+      }
+    },
+    "crown_bearing1": {
+      "lit": {
+        "file": "frames/close/crops/crown_bearing1-lit.jpg",
+        "bytes": 42671,
+        "sha256": "37742373354d0b54b6754ef0a945a77f1fa3deb1bcf561ccb120e57dd7ffd9ad",
+        "x": 360,
+        "y": 150,
+        "w": 720,
+        "h": 533
+      },
+      "clay": {
+        "file": "frames/close/crops/crown_bearing1-clay.jpg",
+        "bytes": 42614,
+        "sha256": "bffc84d69b47a0f7971b0286b6536c9c9a718de2e1866c58d3d38215d112d522",
+        "x": 360,
+        "y": 150,
+        "w": 720,
+        "h": 533
+      },
+      "albedo": {
+        "file": "frames/close/crops/crown_bearing1-albedo.jpg",
+        "bytes": 46107,
+        "sha256": "eb051579f43fb5d35928cd1b2b6ffe931080fdaa61379ed6fe878f1db6bd2a92",
+        "x": 360,
+        "y": 150,
+        "w": 720,
+        "h": 533
+      }
+    },
+    "crown_bearing2": {
+      "lit": {
+        "file": "frames/close/crops/crown_bearing2-lit.jpg",
+        "bytes": 42400,
+        "sha256": "07324310ca1d6f59652136c252ecb11643dbb5b6d992c00ca0fad6edd5384b4c",
+        "x": 360,
+        "y": 150,
+        "w": 720,
+        "h": 533
+      },
+      "clay": {
+        "file": "frames/close/crops/crown_bearing2-clay.jpg",
+        "bytes": 40732,
+        "sha256": "f40bccfde92c52faaaeaa69dba301a9fc5134b284be3ba3e9dc7a733e80b1e86",
+        "x": 360,
+        "y": 150,
+        "w": 720,
+        "h": 533
+      },
+      "albedo": {
+        "file": "frames/close/crops/crown_bearing2-albedo.jpg",
+        "bytes": 46256,
+        "sha256": "ee8e3913f05584e1c920d5e5937ff83942fc60fa5aea1359934965c6f2db9150",
+        "x": 360,
+        "y": 150,
+        "w": 720,
+        "h": 533
+      }
+    }
+  },
+  "closeOk": true
+}

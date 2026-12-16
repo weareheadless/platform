@@ -1,0 +1,1408 @@
+{
+  "schema": "atlas-world-focus/P07d/budgets/1",
+  "generatedUtc": "2026-12-16T04:39:55.375Z",
+  "browser": "145.0.7632.6",
+  "build": {
+    "head": "1851c34dd1f0fbb5f02ff6310ba733d801fd59ec",
+    "branch": "feat/first-light"
+  },
+  "budgets": {
+    "source": "docs/ATLAS_WORLD_AND_DASHBOARD_PLAN.md §15.1 / docs/ATLAS_IMMERSIVE_EXPERIENCE_PLAN.md",
+    "frameTarget": "60 fps target; real mid-range Android p95 <=25 ms, <1% over 50 ms; real iOS Safari",
+    "optionalArt": "proposed first visible upgrade <=512 KiB phone / <=1 MiB desktop",
+    "gpuAdditions": "proposed <=24 MiB phone / <=48 MiB desktop resident above control; <=8 extra draw calls per visible pass group"
+  },
+  "samples": {
+    "desktop-day": {
+      "A": {
+        "run": "desktop-day-A",
+        "url": "/explore?focus=unfolded&t=12:30&date=2026-12-12&world=both&enhance=none",
+        "framePacing": {
+          "durationMs": 1800,
+          "rafCount": 6,
+          "medianMs": 50,
+          "p95Ms": 833.3000000000029,
+          "maxMs": 833.3000000000029,
+          "meanMs": 291.5166666666664,
+          "fps": 3.333333333333333,
+          "mapRenderEvents": 3,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 0,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 8448939,
+          "atlas": 2526999,
+          "mapAssets": 1378678,
+          "kit": 1140796,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "A_architectureMemory": {
+            "ledger": {
+              "caps": {
+                "firstVisibleBytes": 1048576,
+                "residentBytes": 50331648
+              },
+              "residentBytes": 18706640,
+              "firstVisibleBytes": 1077614,
+              "pendingStagingBytes": 0,
+              "generation": 0,
+              "ready": 7,
+              "pending": 0,
+              "failed": 0,
+              "entries": [
+                {
+                  "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:desktop",
+                  "bytes": 1396736,
+                  "transferBytes": 154884,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                  "bytes": 5760,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "texture:facade-modular:albedo:bebe1761b8cd:desktop",
+                  "bytes": 5586944,
+                  "transferBytes": 657652,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:facade-modular:mask:bebe1761b8cd:desktop",
+                  "bytes": 5586944,
+                  "transferBytes": 41844,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:roofscape-modular:albedo:bebe1761b8cd:desktop",
+                  "bytes": 5586944,
+                  "transferBytes": 378118,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                  "bytes": 266904,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                  "bytes": 276408,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                }
+              ]
+            },
+            "caps": {
+              "firstVisibleBytes": 1048576,
+              "residentBytes": 50331648
+            },
+            "drawBudget": 8,
+            "draws": 2,
+            "stagingBytes": 0
+          },
+          "A_shared": null
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 19,
+          "requests": 17,
+          "time": 1.7,
+          "fps": 30
+        }
+      },
+      "B": {
+        "run": "desktop-day-B",
+        "url": "/explore?focus=unfolded&t=12:30&date=2026-12-12&world=shared&enhance=none",
+        "framePacing": {
+          "durationMs": 1800,
+          "rafCount": 9,
+          "medianMs": 333.29999999999563,
+          "p95Ms": 350,
+          "maxMs": 350,
+          "meanMs": 198.86666668785944,
+          "fps": 5,
+          "mapRenderEvents": 6,
+          "adapterRenderTiming": {
+            "calls": 132,
+            "totalMs": 279.8999938964844,
+            "lastMs": 0.40000057220458984,
+            "avgMs": 2.1204544992157905
+          },
+          "frames": 132
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 0,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 12399032,
+          "atlas": 7225501,
+          "mapAssets": 1633638,
+          "kit": 1238498,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "texturesDecodedBytes": 18157568,
+          "texturesTransferBytes": 1232498,
+          "geometryBytes": 622944,
+          "foliageBytes": 31112,
+          "residentEstimateBytes": 18811624
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 25,
+          "requests": 23,
+          "time": 2.05,
+          "fps": 30
+        }
+      }
+    },
+    "phone-day": {
+      "B": {
+        "run": "phone-day-B",
+        "url": "/explore?focus=unfolded&t=12:30&date=2026-12-12&world=shared&enhance=none",
+        "framePacing": {
+          "durationMs": 1400,
+          "rafCount": 12,
+          "medianMs": 166.8000000000029,
+          "p95Ms": 216.59999999999854,
+          "maxMs": 216.59999999999854,
+          "meanMs": 111.69999995231653,
+          "fps": 8.571428571428571,
+          "mapRenderEvents": 8,
+          "adapterRenderTiming": {
+            "calls": 222,
+            "totalMs": 341.80000591278076,
+            "lastMs": 0.3000001907348633,
+            "avgMs": 1.5396396662737872
+          },
+          "frames": 222
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 1,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 11821933,
+          "atlas": 6682686,
+          "mapAssets": 1967593,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "texturesDecodedBytes": 4526080,
+          "texturesTransferBytes": 356928,
+          "geometryBytes": 622944,
+          "foliageBytes": 23832,
+          "residentEstimateBytes": 5172856
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 43,
+          "requests": 40,
+          "time": 3.8,
+          "fps": 30
+        }
+      },
+      "A": {
+        "run": "phone-day-A",
+        "url": "/explore?focus=unfolded&t=12:30&date=2026-12-12&world=both&enhance=none",
+        "framePacing": {
+          "durationMs": 1400,
+          "rafCount": 7,
+          "medianMs": 16.69999999999709,
+          "p95Ms": 466.6999999999971,
+          "maxMs": 466.6999999999971,
+          "meanMs": 198.28571431296172,
+          "fps": 5,
+          "mapRenderEvents": 4,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 1,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 7763200,
+          "atlas": 2184512,
+          "mapAssets": 1815259,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "A_architectureMemory": {
+            "ledger": {
+              "caps": {
+                "firstVisibleBytes": 524288,
+                "residentBytes": 25165824
+              },
+              "residentBytes": 5075152,
+              "firstVisibleBytes": 315696,
+              "pendingStagingBytes": 0,
+              "generation": 0,
+              "ready": 7,
+              "pending": 0,
+              "failed": 0,
+              "entries": [
+                {
+                  "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:mobile",
+                  "bytes": 348160,
+                  "transferBytes": 41232,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                  "bytes": 5760,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "texture:facade-modular:albedo:bebe1761b8cd:mobile",
+                  "bytes": 1392640,
+                  "transferBytes": 173424,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:facade-modular:mask:bebe1761b8cd:mobile",
+                  "bytes": 1392640,
+                  "transferBytes": 29164,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:roofscape-modular:albedo:bebe1761b8cd:mobile",
+                  "bytes": 1392640,
+                  "transferBytes": 113108,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                  "bytes": 266904,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                  "bytes": 276408,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                }
+              ]
+            },
+            "caps": {
+              "firstVisibleBytes": 524288,
+              "residentBytes": 25165824
+            },
+            "drawBudget": 8,
+            "draws": 2,
+            "stagingBytes": 0
+          },
+          "A_shared": null
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 33,
+          "requests": 31,
+          "time": 2.83,
+          "fps": 30
+        }
+      }
+    },
+    "desktop-night": {
+      "A": {
+        "run": "desktop-night-A",
+        "url": "/explore?focus=unfolded&t=21:00&date=2026-12-12&world=both&enhance=none",
+        "framePacing": {
+          "durationMs": 1800,
+          "rafCount": 4,
+          "medianMs": 50,
+          "p95Ms": 916.5999999999985,
+          "maxMs": 916.5999999999985,
+          "meanMs": 246.97500000000036,
+          "fps": 2.2222222222222223,
+          "mapRenderEvents": 2,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 0,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 8055513,
+          "atlas": 2442541,
+          "mapAssets": 1294220,
+          "kit": 1140796,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "A_architectureMemory": {
+            "ledger": {
+              "caps": {
+                "firstVisibleBytes": 1048576,
+                "residentBytes": 50331648
+              },
+              "residentBytes": 18706640,
+              "firstVisibleBytes": 1077614,
+              "pendingStagingBytes": 0,
+              "generation": 0,
+              "ready": 7,
+              "pending": 0,
+              "failed": 0,
+              "entries": [
+                {
+                  "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:desktop",
+                  "bytes": 1396736,
+                  "transferBytes": 154884,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                  "bytes": 5760,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "texture:facade-modular:albedo:bebe1761b8cd:desktop",
+                  "bytes": 5586944,
+                  "transferBytes": 657652,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:facade-modular:mask:bebe1761b8cd:desktop",
+                  "bytes": 5586944,
+                  "transferBytes": 41844,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:roofscape-modular:albedo:bebe1761b8cd:desktop",
+                  "bytes": 5586944,
+                  "transferBytes": 378118,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                  "bytes": 266904,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                  "bytes": 276408,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                }
+              ]
+            },
+            "caps": {
+              "firstVisibleBytes": 1048576,
+              "residentBytes": 50331648
+            },
+            "drawBudget": 8,
+            "draws": 0,
+            "stagingBytes": 0
+          },
+          "A_shared": null
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 19,
+          "requests": 17,
+          "time": 1.63,
+          "fps": 30
+        }
+      },
+      "B": {
+        "run": "desktop-night-B",
+        "url": "/explore?focus=unfolded&t=21:00&date=2026-12-12&world=shared&enhance=none",
+        "framePacing": {
+          "durationMs": 1800,
+          "rafCount": 10,
+          "medianMs": 50,
+          "p95Ms": 366.59999999999854,
+          "maxMs": 366.59999999999854,
+          "meanMs": 158.36000005722016,
+          "fps": 5.555555555555555,
+          "mapRenderEvents": 5,
+          "adapterRenderTiming": {
+            "calls": 127,
+            "totalMs": 81.19999885559082,
+            "lastMs": 0.5,
+            "avgMs": 0.6393700697290616
+          },
+          "frames": 127
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 0,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 12381881,
+          "atlas": 7208350,
+          "mapAssets": 1616487,
+          "kit": 1238498,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "texturesDecodedBytes": 18157568,
+          "texturesTransferBytes": 1232498,
+          "geometryBytes": 622944,
+          "foliageBytes": 31112,
+          "residentEstimateBytes": 18811624
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 26,
+          "requests": 25,
+          "time": 2.13,
+          "fps": 30
+        }
+      }
+    },
+    "phone-night": {
+      "B": {
+        "run": "phone-night-B",
+        "url": "/explore?focus=unfolded&t=21:00&date=2026-12-12&world=shared&enhance=none",
+        "framePacing": {
+          "durationMs": 1400,
+          "rafCount": 11,
+          "medianMs": 183.29999999999563,
+          "p95Ms": 250,
+          "maxMs": 250,
+          "meanMs": 120.01818174882382,
+          "fps": 7.857142857142858,
+          "mapRenderEvents": 8,
+          "adapterRenderTiming": {
+            "calls": 250,
+            "totalMs": 107.20000743865967,
+            "lastMs": 0.20000076293945312,
+            "avgMs": 0.42880002975463866
+          },
+          "frames": 250
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 1,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 12323810,
+          "atlas": 7184563,
+          "mapAssets": 2469470,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "texturesDecodedBytes": 4526080,
+          "texturesTransferBytes": 356928,
+          "geometryBytes": 622944,
+          "foliageBytes": 23832,
+          "residentEstimateBytes": 5172856
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 40,
+          "requests": 37,
+          "time": 3.62,
+          "fps": 30
+        }
+      },
+      "A": {
+        "run": "phone-night-A",
+        "url": "/explore?focus=unfolded&t=21:00&date=2026-12-12&world=both&enhance=none",
+        "framePacing": {
+          "durationMs": 1400,
+          "rafCount": 5,
+          "medianMs": 16.69999999999709,
+          "p95Ms": 516.6000000000058,
+          "maxMs": 516.6000000000058,
+          "meanMs": 203.87999992370607,
+          "fps": 3.5714285714285716,
+          "mapRenderEvents": 3,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "renderer": {
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+          "platform": "Linux x86_64",
+          "hardwareConcurrency": 6,
+          "deviceMemory": 8,
+          "maxTouchPoints": 1,
+          "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "glVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "headedChromiumUnderXvfb": true
+        },
+        "coldTransferBytes": {
+          "total": 8386497,
+          "atlas": 2807809,
+          "mapAssets": 2438556,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "resident": {
+          "A_architectureMemory": {
+            "ledger": {
+              "caps": {
+                "firstVisibleBytes": 524288,
+                "residentBytes": 25165824
+              },
+              "residentBytes": 5075152,
+              "firstVisibleBytes": 315696,
+              "pendingStagingBytes": 0,
+              "generation": 0,
+              "ready": 7,
+              "pending": 0,
+              "failed": 0,
+              "entries": [
+                {
+                  "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:mobile",
+                  "bytes": 348160,
+                  "transferBytes": 41232,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                  "bytes": 5760,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "texture:facade-modular:albedo:bebe1761b8cd:mobile",
+                  "bytes": 1392640,
+                  "transferBytes": 173424,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:facade-modular:mask:bebe1761b8cd:mobile",
+                  "bytes": 1392640,
+                  "transferBytes": 29164,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "texture:roofscape-modular:albedo:bebe1761b8cd:mobile",
+                  "bytes": 1392640,
+                  "transferBytes": 113108,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                },
+                {
+                  "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                  "bytes": 266904,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": false
+                },
+                {
+                  "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                  "bytes": 276408,
+                  "transferBytes": 0,
+                  "status": "ready",
+                  "refs": 1,
+                  "visible": true
+                }
+              ]
+            },
+            "caps": {
+              "firstVisibleBytes": 524288,
+              "residentBytes": 25165824
+            },
+            "drawBudget": 8,
+            "draws": 0,
+            "stagingBytes": 0
+          },
+          "A_shared": null
+        },
+        "ambientDriver": {
+          "running": true,
+          "paused": null,
+          "ticks": 32,
+          "requests": 30,
+          "time": 2.82,
+          "fps": 30
+        }
+      }
+    }
+  },
+  "checks": [
+    {
+      "type": "frame-times",
+      "key": "desktop-day",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "durationMs": 1800,
+          "rafCount": 6,
+          "medianMs": 50,
+          "p95Ms": 833.3000000000029,
+          "maxMs": 833.3000000000029,
+          "meanMs": 291.5166666666664,
+          "fps": 3.333333333333333,
+          "mapRenderEvents": 3,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "B": {
+          "durationMs": 1800,
+          "rafCount": 9,
+          "medianMs": 333.29999999999563,
+          "p95Ms": 350,
+          "maxMs": 350,
+          "meanMs": 198.86666668785944,
+          "fps": 5,
+          "mapRenderEvents": 6,
+          "adapterRenderTiming": {
+            "calls": 132,
+            "totalMs": 279.8999938964844,
+            "lastMs": 0.40000057220458984,
+            "avgMs": 2.1204544992157905
+          },
+          "frames": 132
+        }
+      }
+    },
+    {
+      "type": "cold-transfer",
+      "key": "desktop-day",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "total": 8448939,
+          "atlas": 2526999,
+          "mapAssets": 1378678,
+          "kit": 1140796,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "B": {
+          "total": 12399032,
+          "atlas": 7225501,
+          "mapAssets": 1633638,
+          "kit": 1238498,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        }
+      }
+    },
+    {
+      "type": "resident-memory",
+      "key": "desktop-day",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "B": {
+          "texturesDecodedBytes": 18157568,
+          "texturesTransferBytes": 1232498,
+          "geometryBytes": 622944,
+          "foliageBytes": 31112,
+          "residentEstimateBytes": 18811624
+        },
+        "A": {
+          "ledger": {
+            "caps": {
+              "firstVisibleBytes": 1048576,
+              "residentBytes": 50331648
+            },
+            "residentBytes": 18706640,
+            "firstVisibleBytes": 1077614,
+            "pendingStagingBytes": 0,
+            "generation": 0,
+            "ready": 7,
+            "pending": 0,
+            "failed": 0,
+            "entries": [
+              {
+                "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:desktop",
+                "bytes": 1396736,
+                "transferBytes": 154884,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                "bytes": 5760,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "texture:facade-modular:albedo:bebe1761b8cd:desktop",
+                "bytes": 5586944,
+                "transferBytes": 657652,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:facade-modular:mask:bebe1761b8cd:desktop",
+                "bytes": 5586944,
+                "transferBytes": 41844,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:roofscape-modular:albedo:bebe1761b8cd:desktop",
+                "bytes": 5586944,
+                "transferBytes": 378118,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                "bytes": 266904,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                "bytes": 276408,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              }
+            ]
+          },
+          "caps": {
+            "firstVisibleBytes": 1048576,
+            "residentBytes": 50331648
+          },
+          "drawBudget": 8,
+          "draws": 2,
+          "stagingBytes": 0
+        }
+      }
+    },
+    {
+      "type": "frame-times",
+      "key": "phone-day",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "durationMs": 1400,
+          "rafCount": 7,
+          "medianMs": 16.69999999999709,
+          "p95Ms": 466.6999999999971,
+          "maxMs": 466.6999999999971,
+          "meanMs": 198.28571431296172,
+          "fps": 5,
+          "mapRenderEvents": 4,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "B": {
+          "durationMs": 1400,
+          "rafCount": 12,
+          "medianMs": 166.8000000000029,
+          "p95Ms": 216.59999999999854,
+          "maxMs": 216.59999999999854,
+          "meanMs": 111.69999995231653,
+          "fps": 8.571428571428571,
+          "mapRenderEvents": 8,
+          "adapterRenderTiming": {
+            "calls": 222,
+            "totalMs": 341.80000591278076,
+            "lastMs": 0.3000001907348633,
+            "avgMs": 1.5396396662737872
+          },
+          "frames": 222
+        }
+      }
+    },
+    {
+      "type": "cold-transfer",
+      "key": "phone-day",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "total": 7763200,
+          "atlas": 2184512,
+          "mapAssets": 1815259,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "B": {
+          "total": 11821933,
+          "atlas": 6682686,
+          "mapAssets": 1967593,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        }
+      }
+    },
+    {
+      "type": "resident-memory",
+      "key": "phone-day",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "B": {
+          "texturesDecodedBytes": 4526080,
+          "texturesTransferBytes": 356928,
+          "geometryBytes": 622944,
+          "foliageBytes": 23832,
+          "residentEstimateBytes": 5172856
+        },
+        "A": {
+          "ledger": {
+            "caps": {
+              "firstVisibleBytes": 524288,
+              "residentBytes": 25165824
+            },
+            "residentBytes": 5075152,
+            "firstVisibleBytes": 315696,
+            "pendingStagingBytes": 0,
+            "generation": 0,
+            "ready": 7,
+            "pending": 0,
+            "failed": 0,
+            "entries": [
+              {
+                "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:mobile",
+                "bytes": 348160,
+                "transferBytes": 41232,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                "bytes": 5760,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "texture:facade-modular:albedo:bebe1761b8cd:mobile",
+                "bytes": 1392640,
+                "transferBytes": 173424,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:facade-modular:mask:bebe1761b8cd:mobile",
+                "bytes": 1392640,
+                "transferBytes": 29164,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:roofscape-modular:albedo:bebe1761b8cd:mobile",
+                "bytes": 1392640,
+                "transferBytes": 113108,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                "bytes": 266904,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                "bytes": 276408,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              }
+            ]
+          },
+          "caps": {
+            "firstVisibleBytes": 524288,
+            "residentBytes": 25165824
+          },
+          "drawBudget": 8,
+          "draws": 2,
+          "stagingBytes": 0
+        }
+      }
+    },
+    {
+      "type": "frame-times",
+      "key": "desktop-night",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "durationMs": 1800,
+          "rafCount": 4,
+          "medianMs": 50,
+          "p95Ms": 916.5999999999985,
+          "maxMs": 916.5999999999985,
+          "meanMs": 246.97500000000036,
+          "fps": 2.2222222222222223,
+          "mapRenderEvents": 2,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "B": {
+          "durationMs": 1800,
+          "rafCount": 10,
+          "medianMs": 50,
+          "p95Ms": 366.59999999999854,
+          "maxMs": 366.59999999999854,
+          "meanMs": 158.36000005722016,
+          "fps": 5.555555555555555,
+          "mapRenderEvents": 5,
+          "adapterRenderTiming": {
+            "calls": 127,
+            "totalMs": 81.19999885559082,
+            "lastMs": 0.5,
+            "avgMs": 0.6393700697290616
+          },
+          "frames": 127
+        }
+      }
+    },
+    {
+      "type": "cold-transfer",
+      "key": "desktop-night",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "total": 8055513,
+          "atlas": 2442541,
+          "mapAssets": 1294220,
+          "kit": 1140796,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "B": {
+          "total": 12381881,
+          "atlas": 7208350,
+          "mapAssets": 1616487,
+          "kit": 1238498,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        }
+      }
+    },
+    {
+      "type": "resident-memory",
+      "key": "desktop-night",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "B": {
+          "texturesDecodedBytes": 18157568,
+          "texturesTransferBytes": 1232498,
+          "geometryBytes": 622944,
+          "foliageBytes": 31112,
+          "residentEstimateBytes": 18811624
+        },
+        "A": {
+          "ledger": {
+            "caps": {
+              "firstVisibleBytes": 1048576,
+              "residentBytes": 50331648
+            },
+            "residentBytes": 18706640,
+            "firstVisibleBytes": 1077614,
+            "pendingStagingBytes": 0,
+            "generation": 0,
+            "ready": 7,
+            "pending": 0,
+            "failed": 0,
+            "entries": [
+              {
+                "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:desktop",
+                "bytes": 1396736,
+                "transferBytes": 154884,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                "bytes": 5760,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "texture:facade-modular:albedo:bebe1761b8cd:desktop",
+                "bytes": 5586944,
+                "transferBytes": 657652,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:facade-modular:mask:bebe1761b8cd:desktop",
+                "bytes": 5586944,
+                "transferBytes": 41844,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:roofscape-modular:albedo:bebe1761b8cd:desktop",
+                "bytes": 5586944,
+                "transferBytes": 378118,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                "bytes": 266904,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:desktop",
+                "bytes": 276408,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              }
+            ]
+          },
+          "caps": {
+            "firstVisibleBytes": 1048576,
+            "residentBytes": 50331648
+          },
+          "drawBudget": 8,
+          "draws": 0,
+          "stagingBytes": 0
+        }
+      }
+    },
+    {
+      "type": "frame-times",
+      "key": "phone-night",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "durationMs": 1400,
+          "rafCount": 5,
+          "medianMs": 16.69999999999709,
+          "p95Ms": 516.6000000000058,
+          "maxMs": 516.6000000000058,
+          "meanMs": 203.87999992370607,
+          "fps": 3.5714285714285716,
+          "mapRenderEvents": 3,
+          "adapterRenderTiming": null,
+          "frames": null
+        },
+        "B": {
+          "durationMs": 1400,
+          "rafCount": 11,
+          "medianMs": 183.29999999999563,
+          "p95Ms": 250,
+          "maxMs": 250,
+          "meanMs": 120.01818174882382,
+          "fps": 7.857142857142858,
+          "mapRenderEvents": 8,
+          "adapterRenderTiming": {
+            "calls": 250,
+            "totalMs": 107.20000743865967,
+            "lastMs": 0.20000076293945312,
+            "avgMs": 0.42880002975463866
+          },
+          "frames": 250
+        }
+      }
+    },
+    {
+      "type": "cold-transfer",
+      "key": "phone-night",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "A": {
+          "total": 8386497,
+          "atlas": 2807809,
+          "mapAssets": 2438556,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 327722,
+          "modules": 4147818,
+          "fonts": 90480,
+          "resourceCount": 250
+        },
+        "B": {
+          "total": 12323810,
+          "atlas": 7184563,
+          "mapAssets": 2469470,
+          "kit": 361728,
+          "fixture": 7525,
+          "lazyEngine": 4345840,
+          "modules": 3708353,
+          "fonts": 90480,
+          "resourceCount": 250
+        }
+      }
+    },
+    {
+      "type": "resident-memory",
+      "key": "phone-night",
+      "verdict": "UNVERIFIED",
+      "observed": {
+        "B": {
+          "texturesDecodedBytes": 4526080,
+          "texturesTransferBytes": 356928,
+          "geometryBytes": 622944,
+          "foliageBytes": 23832,
+          "residentEstimateBytes": 5172856
+        },
+        "A": {
+          "ledger": {
+            "caps": {
+              "firstVisibleBytes": 524288,
+              "residentBytes": 25165824
+            },
+            "residentBytes": 5075152,
+            "firstVisibleBytes": 315696,
+            "pendingStagingBytes": 0,
+            "generation": 0,
+            "ready": 7,
+            "pending": 0,
+            "failed": 0,
+            "entries": [
+              {
+                "key": "texture:canopy-cutout:albedoAlpha:bebe1761b8cd:mobile",
+                "bytes": 348160,
+                "transferBytes": 41232,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:massing:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                "bytes": 5760,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "texture:facade-modular:albedo:bebe1761b8cd:mobile",
+                "bytes": 1392640,
+                "transferBytes": 173424,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:facade-modular:mask:bebe1761b8cd:mobile",
+                "bytes": 1392640,
+                "transferBytes": 29164,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "texture:roofscape-modular:albedo:bebe1761b8cd:mobile",
+                "bytes": 1392640,
+                "transferBytes": 113108,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              },
+              {
+                "key": "geometry:architecture:material:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                "bytes": 266904,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": false
+              },
+              {
+                "key": "geometry:architecture:relief:aldea-zama-seam-block:atlas-world-kit-p05-frozen-1:mobile",
+                "bytes": 276408,
+                "transferBytes": 0,
+                "status": "ready",
+                "refs": 1,
+                "visible": true
+              }
+            ]
+          },
+          "caps": {
+            "firstVisibleBytes": 524288,
+            "residentBytes": 25165824
+          },
+          "drawBudget": 8,
+          "draws": 0,
+          "stagingBytes": 0
+        }
+      }
+    }
+  ],
+  "unverified": [
+    "hardware GPU frame times and driver VRAM — UNVERIFIED (SwiftShader only)",
+    "physical phone FPS/thermal/network/battery and production network cold transfer — UNVERIFIED",
+    "prod production-compressed CDN/HAR transfer not measured; local dev resource timing recorded with limitation"
+  ]
+}
