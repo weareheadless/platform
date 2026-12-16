@@ -25,6 +25,9 @@ found by the leak check that is not in the registry is a finding.
 - Dev and proof environments use their own values, never production ones.
 - No credential in a tenant container, a tenant repo, a site working copy or a snapshot.
 - Backups of credential files are not kept after the change they protect is verified.
+- No command prints a credential file's lines: no grep/cat/head/sed on env or secret JSON files;
+  read them in a script that outputs names and fingerprints only. Agent output reaches an AI
+  provider, so a printed value is an exposed value and is rotated.
 - Every credential file is 0600 (0640 to a service group), in a directory other users cannot list.
 
 ## Rotate
